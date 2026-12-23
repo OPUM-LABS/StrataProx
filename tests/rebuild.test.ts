@@ -184,6 +184,7 @@ describe('a project in the store', () => {
       history: [],
       follows: '0123456789abcdef',
       rebuild: { of: 'prod', at: AT },
+      ready: {},
     };
     // A new part of a project belongs in here, and in `pickProjectData`.
     const parts = Object.keys(

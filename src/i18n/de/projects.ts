@@ -233,7 +233,7 @@ export const projects: Translation<typeof en> = {
     loading: 'Die Nächte werden gesucht …',
     failed: 'Die Nächte liessen sich nicht laden. Versuch es nochmals.',
     onlyLast:
-      'Es gibt keine Nächte zur Auswahl, weil dieses Projekt keinem Server folgt. Es hat aber noch das letzte Auslesen seiner Server.',
+      'Hier gibt es keine Nächte zur Auswahl. Das Projekt hat aber noch das letzte Auslesen seiner Server.',
     onlyDesign:
       'Die Server dieses Projekts wurden nie ausgelesen. Das neue Projekt hat dann nur, was im Entwurf steht.',
     last: (at) => `Zuletzt ausgelesen: ${at}`,
@@ -307,6 +307,89 @@ export const projects: Translation<typeof en> = {
         'Halte den Schlüssel der verschlüsselten Backups bereit. Ohne ihn sind sie nicht lesbar.',
         'Andere Hardware? Ändere zuerst Server, Netzwerkkarten und Disks im Entwurf.',
       ],
+    },
+  },
+  /** Was fehlen würde, ginge der Cluster heute verloren. */
+  ready: {
+    title: 'Bereit für einen Verlust?',
+    text: 'Was du morgen bräuchtest, wäre heute Nacht der ganze Cluster weg. StrataProx prüft, was es kann; den Rest bestätigst du.',
+    allReady: 'Du bist bereit',
+    allReadyText:
+      'Alles, was es für den Neuaufbau braucht, ist da. Schau nach grösseren Änderungen wieder hin.',
+    open: (n, all) => `${n} von ${all} Punkten sind offen`,
+    openText: 'Am besten von oben nach unten: Die ersten wiegen am schwersten.',
+    states: { ok: 'in Ordnung', missing: 'fehlt', old: 'veraltet', unknown: 'nicht bekannt' },
+    takeBack: 'Zurücknehmen',
+    act: {
+      reads: 'Den Server wählen',
+      read: 'Server auslesen',
+      look: 'Ansehen',
+      setting: 'Zur Einstellung',
+      key: 'Ausgedruckt und weggelegt',
+      file: 'Rettungsdatei herunterladen',
+      notes: 'Ist aufgeschrieben',
+      guide: 'So geht das Üben',
+      rehearsal: 'Heute geübt',
+    },
+    items: {
+      reads: {
+        title: 'Ein Stand, zu dem es zurückgeht',
+        ok: (at) => `Zuletzt ausgelesen am ${at}.`,
+        missing:
+          'Dieses Projekt folgt keinem Server, darum behält StrataProx keine Nächte. Wähl einen, dann liest es den Cluster jede Nacht aus.',
+        byHand:
+          'Lies die Server ab und zu aus: Ein Neuaufbau beginnt beim letzten Auslesen. Ein eigenes StrataProx im Netz macht es jede Nacht.',
+        old: (at) => `Zuletzt ausgelesen am ${at}. Seither nicht mehr: Ist der Server erreichbar?`,
+      },
+      guests: {
+        title: 'Ein Backup von jedem Gast',
+        ok: 'Jeder Gast ist in einem Backup-Job, und die letzten endeten gut.',
+        missing: 'Kein Auslesen sagt, ob jeder Gast gesichert wird.',
+        without: (names) => `Ohne Backup, und nach einem Verlust weg: ${names}`,
+        failed: (names) => `Das letzte Backup schlug fehl auf ${names}.`,
+        none: 'Dieser Entwurf hat keine Backups. Nach einem Verlust wären alle Daten weg.',
+        veeam: 'StrataProx sieht die Jobs von Veeam nicht. Schau dort, ob jeder Gast in einem ist.',
+      },
+      offsite: {
+        title: 'Backups, die den Verlust überstehen',
+        ok: 'Eine Kopie der Backups ist an einem anderen Ort.',
+        missing:
+          'Alle Backups sind dort, wo der Cluster ist. Ein Brand oder Angriff kann beides treffen. Eine Kopie an einem anderen Ort, die vom Cluster aus niemand löschen kann, übersteht das.',
+        unknown:
+          'Kein Auslesen sagt, ob eine Kopie der Backups an einem anderen Ort ist. Gibt es eine, trag sie im Entwurf ein.',
+        inCluster:
+          'Der Backup-Server ist eine VM dieses Clusters: Er ginge mit ihm verloren, und alle Backups auch.',
+        none: 'Es gibt keine Backups zum Kopieren.',
+      },
+      key: {
+        title: 'Der Schlüssel der Backups, auf Papier',
+        ok: (at) => `Bestätigt am ${at}. Druck ihn neu aus, falls der Schlüssel je ändert.`,
+        missing:
+          'Ohne ihn ist kein verschlüsseltes Backup lesbar, und StrataProx hat ihn nie. Auf einem Server: `proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text`. Statt pbs1 nimm den Namen deines Backup-Storage.',
+      },
+      file: {
+        title: 'Eine Rettungsdatei ausserhalb des Clusters',
+        ok: (at) =>
+          `Heruntergeladen am ${at}. Liegt sie auf einem anderen Computer, weg vom Cluster?`,
+        missing:
+          'Der Entwurf, das letzte Auslesen und die Liste der Gäste in einer Datei. Damit kann jedes StrataProx den Neuaufbau beginnen, auch ein neues. Namen und Adressen stehen darin, aber keine Passwörter.',
+        old: (at) => `Die letzte ist vom ${at}. Lade eine neue herunter.`,
+        changed: 'Der Entwurf wurde seit der letzten geändert. Lade eine neue herunter.',
+      },
+      notes: {
+        title: 'Was StrataProx nie hat',
+        ok: (at) => `Bestätigt am ${at}.`,
+        missing:
+          'Passwörter, Zertifikate, Firewall-Regeln, Benutzer und Rechte: aufgeschrieben oder gesichert, ausserhalb des Clusters.',
+        old: (at) => `Bestätigt am ${at}, vor über einem Jahr. Stimmt es noch?`,
+      },
+      rehearsal: {
+        title: 'Eine Übung',
+        ok: (at) => `Geübt am ${at}.`,
+        missing:
+          'Nur eine Übung zeigt, ob alles klappt: den Cluster auf anderen Maschinen in einem eigenen Netz neu einrichten und ein paar Gäste zurückholen.',
+        old: (at) => `Geübt am ${at}, vor über einem Jahr. Zeit für die nächste.`,
+      },
     },
   },
   importCluster: {

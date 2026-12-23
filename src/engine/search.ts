@@ -415,6 +415,14 @@ export function searchEntries(
       '#/operation',
       [section(id)],
     );
+  page(
+    'op-ready',
+    'page',
+    [t.projects.ready.title, alt.projects.ready.title],
+    t.output.operation.title,
+    '#/operation',
+    [section('op-ready')],
+  );
 
   const guide = guestGuide(config, {}, locale);
   const altGuide = guestGuide(config, {}, other(locale));

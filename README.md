@@ -116,7 +116,7 @@ docker compose logs strataprox              # shows the setup code
   monitoring system, and a handover record to fill in and sign.
 - **After a loss:** from the last good night of a cluster that is gone, StrataProx makes a new project to set it up again,
   also on other hardware. It keeps old backups and their encryption key, and restores every guest from its last
-  backup before that night.
+  backup before that night. A list shows today what would be missing.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
   All guests are in a list as in Proxmox VE and saved in the project, tagged on the servers, listed in

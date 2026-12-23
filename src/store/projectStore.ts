@@ -1,3 +1,4 @@
+import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { withSuggestions } from '../model/suggested.ts';
@@ -209,6 +210,8 @@ export interface ProjectState extends ProjectData {
   ) => void;
   /** The day the handover record was signed; null = it is not. */
   setRecordSigned: (day: string | null) => void;
+  /** Confirms something for the case of a loss, or takes it back with null. */
+  setReady: (what: ReadyDate, at: string | null) => void;
   /** After a read of the servers: completes the tasks that are due and that it proves. */
   completeByRead: () => void;
   /** Takes an entry out of the log; the task counts from the one before it. */
@@ -299,6 +302,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.history ? { history: state.history } : {}),
     ...(state.follows ? { follows: state.follows } : {}),
     ...(state.rebuild ? { rebuild: state.rebuild } : {}),
+    ...(state.ready ? { ready: state.ready } : {}),
   };
 }
 
@@ -963,6 +967,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               asRuns: undefined,
               follows: undefined,
               rebuild: undefined,
+              ready: undefined,
             });
             const before: ProjectData = {
               ...structuredClone(kept),
@@ -1008,6 +1013,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               history: undefined,
               follows: undefined,
               rebuild: undefined,
+              ready: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1026,6 +1032,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               history: undefined,
               follows: undefined,
               rebuild: undefined,
+              ready: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1036,6 +1043,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             });
           },
           setRecordSigned: (day) => set({ recordSigned: day ?? undefined }),
+          setReady: (what, at) =>
+            set((s) => {
+              const ready = { ...s.ready, [what]: at ?? undefined };
+              if (!at) delete ready[what];
+              return { ready: Object.keys(ready).length > 0 ? ready : undefined };
+            }),
           setFollows: (server) => set({ follows: server ?? undefined }),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),
         };

@@ -1,0 +1,131 @@
+import { derive } from '../model/derive.ts';
+import type { ProjectData } from '../model/schema.ts';
+import { currentReads, type LiveGuest } from '../model/serverFacts.ts';
+import { runningState } from '../lib/operation.ts';
+
+/**
+ * What would be missing if the whole cluster were lost today (PLAN.md, “Rebuild after a loss”,
+ * round 4). Some of it a read or the design tells; what only a person knows, someone confirms
+ * with a date (`ready` in the project). Pure.
+ */
+
+export const READY_IDS = [
+  /** A recent read of the servers, to go back to. */
+  'reads',
+  'guests',
+  /** A copy of the backups that the loss does not take along. */
+  'offsite',
+  'key',
+  /** The rescue file, outside the cluster. */
+  'file',
+  /** Passwords, firewall rules, users: what StrataProx never has. */
+  'notes',
+  'rehearsal',
+] as const;
+export type ReadyId = (typeof READY_IDS)[number];
+/** What someone confirms, or does here, with a date. */
+export type ReadyDate = Extract<ReadyId, 'key' | 'file' | 'notes' | 'rehearsal'>;
+
+/** `old`: it was right once. `unknown`: nothing tells, someone has to look. */
+export type ReadyState = 'ok' | 'missing' | 'old' | 'unknown';
+
+export interface ReadyItem {
+  id: ReadyId;
+  state: ReadyState;
+  /** The day it was confirmed, or the time of the last read. */
+  at?: string;
+  /**
+   * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
+   * the last backup, `veeam` its jobs are not read, `none` no backup at all.
+   */
+  why?: 'changed' | 'inCluster' | 'failed' | 'veeam' | 'none';
+  /** Guests without a backup, or servers whose last backup failed. */
+  names?: string[];
+}
+
+const DAY = 86_400_000;
+/** With a self-hosted StrataProx every night is read; without, someone reads now and then. */
+const READ_DAYS = { service: 2, file: 30 };
+/** A rescue file older than this may miss guests and disks. */
+const FILE_DAYS = 30;
+const YEAR = 366;
+
+const older = (at: string, days: number, now: number) => now - Date.parse(at) > days * DAY;
+
+function readsItem(project: ProjectData, now: number, service: boolean): ReadyItem {
+  const at = Object.values(currentReads(project.servers))
+    .map((f) => f.collectedAt)
+    .sort()
+    .at(-1);
+  if (!at) return { id: 'reads', state: 'missing' };
+  // One read by hand goes out of date; only following a server keeps it new.
+  if (service && !project.follows) return { id: 'reads', state: 'missing', at };
+  const old = older(at, service ? READ_DAYS.service : READ_DAYS.file, now);
+  return { id: 'reads', state: old ? 'old' : 'ok', at };
+}
+
+const nameOf = (g: LiveGuest) => (g.name ? `${g.id} ${g.name}` : String(g.id));
+
+function guestsItem(project: ProjectData): ReadyItem {
+  const { config } = runningState(project);
+  const id = 'guests';
+  if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
+  if (!derive(config).usesPbs) return { id, state: 'unknown', why: 'veeam' };
+  const reads = Object.values(currentReads(project.servers)).sort((a, b) =>
+    b.collectedAt.localeCompare(a.collectedAt),
+  );
+  const list = reads.find((f) => f.guests.list !== null)?.guests.list;
+  if (!list) return { id, state: 'unknown' };
+  const without = list.filter((g) => g.check?.backup === false);
+  if (without.length > 0) return { id, state: 'missing', names: without.map(nameOf) };
+  // On a server the last job can be of one guest only; a failed one is worth a look all the same.
+  const failed = reads.filter((f) => f.backups?.[0]?.result === 'failed').map((f) => f.host);
+  if (failed.length > 0) return { id, state: 'missing', why: 'failed', names: failed.sort() };
+  const told = list.every((g) => typeof g.check?.backup === 'boolean');
+  return { id, state: told ? 'ok' : 'unknown' };
+}
+
+function offsiteItem(project: ProjectData): ReadyItem {
+  const { config } = runningState(project);
+  const { backup, meta } = config;
+  const id = 'offsite';
+  if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
+  if (backup.offsiteCopy || (derive(config).usesPbs && backup.pbsPlacement === 'remote'))
+    return { id, state: 'ok' };
+  // An import cannot tell; until someone answers, the design only says what it starts with.
+  if (meta.running && meta.unread?.includes('backup.no-offsite')) return { id, state: 'unknown' };
+  const inCluster = derive(config).usesPbs && backup.pbsPlacement === 'vm';
+  return { id, state: 'missing', ...(inCluster && { why: 'inCluster' as const }) };
+}
+
+function dated(id: ReadyDate, at: string | undefined, days: number, now: number): ReadyItem {
+  if (!at) return { id, state: 'missing' };
+  return { id, state: older(at, days, now) ? 'old' : 'ok', at };
+}
+
+function fileItem(project: ProjectData, now: number): ReadyItem {
+  const at = project.ready?.file;
+  const item = dated('file', at, FILE_DAYS, now);
+  const changed = at !== undefined && Date.parse(project.config.meta.updatedAt) > Date.parse(at);
+  return item.state === 'ok' && changed ? { ...item, state: 'old', why: 'changed' } : item;
+}
+
+/** Everything that has to be there after a loss, in the order it would be needed. */
+export function readiness(
+  project: ProjectData,
+  { now, service }: { now: number; service: boolean },
+): ReadyItem[] {
+  const { config } = runningState(project);
+  const ready = project.ready ?? {};
+  return [
+    readsItem(project, now, service),
+    guestsItem(project),
+    offsiteItem(project),
+    ...(derive(config).usesPbs && config.backup.encrypt
+      ? [dated('key', ready.key, Infinity, now)]
+      : []),
+    fileItem(project, now),
+    dated('notes', ready.notes, YEAR, now),
+    dated('rehearsal', ready.rehearsal, YEAR, now),
+  ];
+}

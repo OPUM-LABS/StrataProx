@@ -26,6 +26,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { MailPanel } from './MailPanel.tsx';
+import { ReadyPanel } from './ReadyPanel.tsx';
 import { TaskList } from './TaskList.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
@@ -100,6 +101,13 @@ export function OperationView() {
           <TaskLogTable />
           {hasService && <HistoryPanel />}
           {hasService && <MailPanel />}
+          <FormSection
+            id="op-ready"
+            title={t.projects.ready.title}
+            description={t.projects.ready.text}
+          >
+            <ReadyPanel />
+          </FormSection>
           <AfterLoss />
         </>
       )}

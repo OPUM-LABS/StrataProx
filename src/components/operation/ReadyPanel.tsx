@@ -1,0 +1,160 @@
+import { Check, CircleHelp, Clock, Download, X } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import { readiness, type ReadyDate, type ReadyItem } from '../../engine/readiness.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { downloadText } from '../../lib/download.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { localDay } from '../../lib/routines.ts';
+import { goToSection } from '../../lib/sections.ts';
+import { hasService } from '../../lib/service.ts';
+import { projectFileName, serializeProject } from '../../model/projectFile.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { useNow } from './useOperation.ts';
+
+const ICON = {
+  ok: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },
+  missing: { icon: X, className: 'text-red-600 dark:text-red-400' },
+  old: { icon: Clock, className: 'text-amber-600 dark:text-amber-400' },
+  unknown: { icon: CircleHelp, className: 'text-slate-500 dark:text-slate-400' },
+} as const;
+/** So many guests are named. */
+const NAMED = 6;
+const GUIDE =
+  'https://github.com/OPUM-LABS/StrataProx/blob/main/service/docs/after-a-loss.md#rehearse-it';
+const link =
+  'text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+
+/**
+ * What would be missing if the cluster were lost today (engine/readiness.ts): each thing with
+ * its state and the one thing to do about it; the first open one is the next.
+ */
+export function ReadyPanel() {
+  const t = useT().projects.ready;
+  const dates = useDateLocale();
+  const now = useNow();
+  const project = useProject((s) => s);
+  const setReady = useProject((s) => s.setReady);
+  const items = useMemo(
+    () => readiness(pickProjectData(project), { now, service: hasService }),
+    [project, now],
+  );
+  const open = items.filter((i) => i.state !== 'ok');
+  const next = open[0]?.id;
+
+  const day = (at: string) => new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' });
+  const download = () => {
+    // With the date in it, so the file itself is no reason to call it old.
+    setReady('file', new Date().toISOString());
+    const data = pickProjectData(projectStore.getState());
+    downloadText(
+      projectFileName(data.config.meta.name).replace('.strataprox.json', '-rescue.strataprox.json'),
+      serializeProject(data),
+      'application/json',
+    );
+  };
+  const names = (i: ReadyItem) =>
+    `${(i.names ?? []).slice(0, NAMED).join(', ')}${(i.names?.length ?? 0) > NAMED ? ', …' : ''}`;
+
+  const detail = (i: ReadyItem): string => {
+    const x: Partial<Record<string, string | ((arg: string) => string)>> = t.items[i.id];
+    if (i.id === 'guests' && i.state === 'missing' && !i.why)
+      return t.items.guests.without(names(i));
+    if (i.id === 'reads' && !hasService && i.state !== 'ok') return t.items.reads.byHand;
+    const text = (i.why && x[i.why]) ?? x[i.state] ?? x.missing!;
+    return typeof text === 'string' ? text : text(i.names ? names(i) : i.at ? day(i.at) : '');
+  };
+
+  const confirm = (what: ReadyDate, label: string) => (
+    <Button
+      variant={next === what ? 'primary' : undefined}
+      onClick={() => setReady(what, localDay())}
+    >
+      {label}
+    </Button>
+  );
+  const takeBack = (what: ReadyDate) => (
+    <Button variant="ghost" onClick={() => setReady(what, null)}>
+      {t.takeBack}
+    </Button>
+  );
+  const go = (label: string, run: () => void, id: ReadyItem['id']) => (
+    <Button variant={next === id ? 'primary' : undefined} onClick={run}>
+      {label}
+    </Button>
+  );
+  const action = (i: ReadyItem): ReactNode => {
+    const ok = i.state === 'ok';
+    switch (i.id) {
+      case 'reads':
+        if (ok) return null;
+        if (!hasService) return go(t.act.read, () => goToSection('op-health'), i.id);
+        return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToSection('history'), i.id);
+      case 'guests':
+        return ok ? null : go(t.act.look, () => goToSection('op-health'), i.id);
+      case 'offsite':
+        return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
+      case 'file':
+        return (
+          <Button
+            variant={next === 'file' ? 'primary' : undefined}
+            icon={<Download className="h-4 w-4" aria-hidden />}
+            onClick={download}
+          >
+            {t.act.file}
+          </Button>
+        );
+      case 'key':
+        return ok ? takeBack('key') : confirm('key', t.act.key);
+      case 'notes':
+        return ok ? takeBack('notes') : confirm('notes', t.act.notes);
+      case 'rehearsal':
+        return (
+          <>
+            <a className={link} href={GUIDE} target="_blank" rel="noreferrer">
+              {t.act.guide}
+            </a>
+            {ok ? takeBack('rehearsal') : confirm('rehearsal', t.act.rehearsal)}
+          </>
+        );
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="status">
+        <Banner
+          tone={open.length === 0 ? 'success' : 'warning'}
+          title={open.length === 0 ? t.allReady : t.open(open.length, items.length)}
+        >
+          <p>{open.length === 0 ? t.allReadyText : t.openText}</p>
+        </Banner>
+      </div>
+      <ul className="flex flex-col divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        {items.map((i) => {
+          const { icon: Icon, className } = ICON[i.state];
+          return (
+            <li
+              key={i.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 text-sm"
+            >
+              <span className="flex min-w-0 flex-1 basis-72 items-start gap-2">
+                <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
+                <span className="min-w-0">
+                  <span className="font-medium">{t.items[i.id].title}</span>
+                  <span className="sr-only">, {t.states[i.state]}</span>
+                  <span className="block break-words text-slate-600 dark:text-slate-400">
+                    <InlineCode text={detail(i)} />
+                  </span>
+                </span>
+              </span>
+              <span className="flex flex-wrap items-center gap-2">{action(i)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

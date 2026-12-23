@@ -15,7 +15,7 @@ import {
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { goToGuide } from '../../lib/scroll.ts';
 import { hasService } from '../../lib/service.ts';
-import { dayRead, readDays } from '../../lib/serviceApi.ts';
+import { dayRead, readDays, ServiceFailure } from '../../lib/serviceApi.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { newProject } from '../../store/newProject.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
@@ -67,9 +67,10 @@ export function RebuildView({
     let gone = false;
     readDays(follows).then(
       (days) => !gone && setNights(nightsOf(days)),
-      () => {
+      (e: unknown) => {
         if (gone) return;
-        setFailed(true);
+        // A new StrataProx does not know the server of before: its nights are gone, not hidden.
+        setFailed(!(e instanceof ServiceFailure && e.code === 'notFound'));
         setNights([]);
       },
     );

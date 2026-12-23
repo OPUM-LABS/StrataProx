@@ -1610,6 +1610,17 @@ export const ProjectDataSchema = z.preprocess(
       .string()
       .regex(/^[0-9a-f]{16}$/)
       .optional(),
+    /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
+    ready: z
+      .object({
+        /** The key of the backups is printed and kept outside the cluster. */
+        key: z.iso.date().optional(),
+        /** The rescue file was downloaded: a time, as the design can change on the same day. */
+        file: isoDate.optional(),
+        notes: z.iso.date().optional(),
+        rehearsal: z.iso.date().optional(),
+      })
+      .optional(),
     /**
      * Made to set a lost cluster up again (engine/rebuild.ts): the project it comes from, and the
      * read it follows. `server` and `day` find that read again in the self-hosted service.

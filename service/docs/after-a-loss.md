@@ -8,8 +8,11 @@ set up like the old ones. They do not have to be the same machines.
 
 **You need**
 
-- StrataProx's data. If it is lost too, set up a new StrataProx and put its backup back first:
-  [Docker](docker-reference.md#put-a-backup-back) or [Debian container](../DEBIAN.md#back-up).
+- The lost project, from one of these:
+  - StrataProx itself, if it is still there.
+  - Its backup, put back into a new one: [Docker](docker-reference.md#put-a-backup-back) or
+    [Debian container](../DEBIAN.md#back-up). It has every kept night.
+  - The rescue file, opened in a new one under **Projects → New project → A project file**. It has only the last read.
 - The backups of the guests and, if they are encrypted, their key.
 - New or erased servers.
 
@@ -72,8 +75,44 @@ The cluster script asks for the old encryption key and checks that it fits.
 
 ## Be prepared
 
-- Print the encryption key, and keep it away from the cluster.
-- Keep a backup of StrataProx where the loss of the cluster cannot reach it. If StrataProx is a container on
-  the cluster, its normal backup is not enough.
-- Keep an offsite copy of the backups that nobody can delete from the cluster.
-- Let the project follow a server (**Operation → History of the servers**), so there are nights to choose from.
+**Operation → Ready for a loss?** shows what would be missing today, from top to bottom:
+
+| What                            | Who checks it                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| A state to go back to           | StrataProx: does the project follow a server, and was it read?                  |
+| A backup of every guest         | StrataProx, from the last read. The jobs of Veeam it cannot see.                |
+| Backups that survive the loss   | StrataProx, from the design: a copy at another place?                           |
+| The key of the backups on paper | You. Without it, encrypted backups cannot be read.                              |
+| A rescue file                   | You download it there. After a month or a change of the design, take a new one. |
+| What StrataProx never has       | You: passwords, certificates, firewall rules, users and permissions.            |
+| A rehearsal                     | You, once a year.                                                               |
+
+- **The rescue file** is the project with its last read. It has names and addresses in it, but no passwords.
+  Keep it off the cluster, for example with the printed key.
+- **It does not replace a backup of StrataProx,** which also has every kept night. If StrataProx runs on the
+  cluster, keep that backup elsewhere.
+- **The offsite copy** must be one that nobody can delete from the cluster. An attacker tries that first.
+
+## Rehearse it
+
+Once a year, on spare machines or virtual ones. It shows whether the key fits, whether the backups can be read,
+and how long it takes.
+
+> [!WARNING]
+> The rehearsal makes a second cluster with the **same names and addresses** as yours. Use a network with no
+> connection to the real one, not even over the backup server. Never erase or connect a server that is in use.
+
+1. **Set up a network of its own:** a switch without an uplink, or a bridge without a network card for virtual
+   machines.
+2. **Put a copy of the backups into it:** set up a second Proxmox Backup Server in the real network, let it
+   copy a few guests (a sync job), and move it over. Once it is there, give it the address the design has for the backup server. Your real one
+   stays where it is.
+3. **Set up a second StrataProx** in that network, and open the **rescue file** there. That also shows whether
+   the file is enough.
+4. **Follow the [steps](#steps)** as if it were real. Take the encryption key from the **paper**.
+5. **Bring a few guests back,** start them, and look whether their data are there. Restore only what fits.
+6. **Write down** how long it took and what was missing.
+7. **Erase the test machines** before they go back into any network.
+8. In the **real** project, press **Rehearsed today**.
+
+Virtual machines are enough for that. They need nested virtualization to start guests in them.

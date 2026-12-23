@@ -231,7 +231,7 @@ export const projects = {
     loading: 'Looking up the nights …',
     failed: 'The nights could not be loaded. Try again.',
     onlyLast:
-      'There are no nights to choose from, as this project follows no server. It still has the last read of its servers.',
+      'There are no nights to choose from here. The project still has the last read of its servers.',
     onlyDesign:
       'The servers of this project were never read. The new project then has only what is in the design.',
     last: (at: string) => `Last read: ${at}`,
@@ -309,6 +309,89 @@ export const projects = {
         'Have the key of the encrypted backups at hand. Without it they cannot be read.',
         'Other hardware? Change the servers, network cards and disks in the design first.',
       ],
+    },
+  },
+  /** What would be missing if the cluster were lost today. */
+  ready: {
+    title: 'Ready for a loss?',
+    text: 'What you would need tomorrow if the whole cluster were gone tonight. StrataProx checks what it can; the rest you confirm.',
+    allReady: 'You are ready',
+    allReadyText: 'Everything a rebuild needs is there. Look again after larger changes.',
+    open: (n: number, all: number) => `${n} of ${all} things are open`,
+    openText: 'Best from top to bottom: the first ones weigh the most.',
+    states: { ok: 'in order', missing: 'missing', old: 'out of date', unknown: 'not known' },
+    takeBack: 'Take back',
+    act: {
+      reads: 'Choose the server',
+      read: 'Read the servers',
+      look: 'Look at it',
+      setting: 'To the setting',
+      key: 'Printed and put away',
+      file: 'Download the rescue file',
+      notes: 'It is written down',
+      guide: 'How to rehearse',
+      rehearsal: 'Rehearsed today',
+    },
+    items: {
+      reads: {
+        title: 'A state to go back to',
+        ok: (at: string) => `Last read on ${at}.`,
+        missing:
+          'This project follows no server, so StrataProx keeps no nights. Choose one, and it reads the cluster every night.',
+        byHand:
+          'Read the servers now and then: a rebuild starts from the last read. A self-hosted StrataProx does it every night.',
+        old: (at: string) =>
+          `Last read on ${at}. Since then nothing was read: is the server reachable?`,
+      },
+      guests: {
+        title: 'A backup of every guest',
+        ok: 'Every guest is in a backup job, and the last ones ended well.',
+        missing: 'No read tells whether every guest is backed up.',
+        without: (names: string) => `Without a backup, and gone after a loss: ${names}`,
+        failed: (names: string) => `The last backup failed on ${names}.`,
+        none: 'This design has no backups. After a loss, all data would be gone.',
+        veeam: 'StrataProx cannot see the jobs of Veeam. Look there whether every guest is in one.',
+      },
+      offsite: {
+        title: 'Backups that survive the loss',
+        ok: 'A copy of the backups is at another place.',
+        missing:
+          'All backups are where the cluster is. A fire or an attack can take both. A copy at another place, which nobody can delete from the cluster, survives.',
+        unknown:
+          'No read tells whether a copy of the backups is at another place. If there is one, say so in the design.',
+        inCluster:
+          'The backup server is a VM of this cluster: it would be lost together with it, and all backups too.',
+        none: 'There are no backups to copy.',
+      },
+      key: {
+        title: 'The key of the backups, on paper',
+        ok: (at: string) => `Confirmed on ${at}. Print it again if the key is ever changed.`,
+        missing:
+          'Without it, no encrypted backup can be read, and StrataProx never has it. On a server: `proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text`. In place of pbs1, take the name of your backup storage.',
+      },
+      file: {
+        title: 'A rescue file outside the cluster',
+        ok: (at: string) =>
+          `Downloaded on ${at}. Is it on another computer, away from the cluster?`,
+        missing:
+          'The design, the last read and the list of guests in one file. With it, any StrataProx can start the rebuild, also a new one. It has names and addresses in it, but no passwords.',
+        old: (at: string) => `The last one is of ${at}. Download a new one.`,
+        changed: 'The design was changed since the last one. Download a new one.',
+      },
+      notes: {
+        title: 'What StrataProx never has',
+        ok: (at: string) => `Confirmed on ${at}.`,
+        missing:
+          'Passwords, certificates, firewall rules, users and permissions: written down or saved somewhere outside the cluster.',
+        old: (at: string) => `Confirmed on ${at}, over a year ago. Does it still fit?`,
+      },
+      rehearsal: {
+        title: 'A rehearsal',
+        ok: (at: string) => `Rehearsed on ${at}.`,
+        missing:
+          'Only a rehearsal shows whether it all works: set the cluster up again on spare machines, in a network of its own, and restore a few guests.',
+        old: (at: string) => `Rehearsed on ${at}, over a year ago. Time for the next one.`,
+      },
     },
   },
   importCluster: {

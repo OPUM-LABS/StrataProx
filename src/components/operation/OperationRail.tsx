@@ -44,6 +44,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
                   { id: 'op-mail', title: t.service.mail.title },
                 ]
               : []),
+            { id: 'op-ready', title: t.projects.ready.title },
             { id: 'op-loss', title: t.projects.rebuild.section },
           ]}
         />

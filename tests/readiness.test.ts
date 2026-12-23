@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { readiness, READY_IDS, type ReadyId } from '../src/engine/readiness.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
+import { sharedProject } from '../src/lib/shareLink.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
+import type { ProjectData } from '../src/model/schema.ts';
+import { createProjectStore, pickProjectData } from '../src/store/projectStore.ts';
+import { fakeCluster } from './clusterFixture.ts';
+
+const START = new Date('2026-12-20T08:00:00Z');
+const READ = '2026-12-22T01:30:00.000Z';
+const NOW = Date.parse('2026-12-22T09:00:00Z');
+
+/** The cluster of the fixture, read last night, with a backup server of its own. */
+function running(): ProjectData {
+  const r = importCluster(fakeCluster() as never, createDefaultProject(START));
+  if (!r.ok) throw new Error(r.error);
+  const p = structuredClone(r.project);
+  delete p.asRuns;
+  p.config.backup = { ...p.config.backup, solution: 'pbs', pbsPlacement: 'dedicated' } as never;
+  p.config.backup.encrypt = true;
+  p.config.meta.unread = [];
+  p.config.meta.updatedAt = START.toISOString();
+  p.follows = '0123456789abcdef';
+  for (const f of Object.values(p.servers)) {
+    f.collectedAt = READ;
+    f.backups = [{ end: Date.parse(READ) / 1000, guest: null, result: 'ok' }];
+    for (const g of f.guests.list ?? []) if (g.check) g.check.backup = true;
+  }
+  return p;
+}
+const check = (p: ProjectData, id: ReadyId, service = true, now = NOW) =>
+  readiness(p, { now, service }).find((i) => i.id === id);
+
+describe('ready for a loss', () => {
+  it('says that nothing is there for a project without reads and dates', () => {
+    const items = readiness(createDefaultProject(START), { now: NOW, service: true });
+    expect(items.every((i) => i.state !== 'ok')).toBe(true);
+    const order = items.map((i) => READY_IDS.indexOf(i.id));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('is ready when everything is there', () => {
+    const p = running();
+    p.config.backup.offsiteCopy = true;
+    p.ready = {
+      key: '2026-12-21',
+      file: '2026-12-21T10:00:00.000Z',
+      notes: '2026-12-21',
+      rehearsal: '2026-12-21',
+    };
+    const items = readiness(p, { now: NOW, service: true });
+    expect(items.map((i) => [i.id, i.state])).toEqual(READY_IDS.map((id) => [id, 'ok']));
+  });
+
+  it('wants reads every night with a service, and now and then without', () => {
+    const p = running();
+    const later = NOW + 5 * 86_400_000;
+    expect(check(p, 'reads')).toMatchObject({ state: 'ok', at: READ });
+    expect(check(p, 'reads', true, later)?.state).toBe('old');
+    expect(check(p, 'reads', false, later)?.state).toBe('ok');
+    delete p.follows;
+    expect(check(p, 'reads')?.state).toBe('missing');
+    expect(check(p, 'reads', false)?.state).toBe('ok');
+  });
+
+  it('names the guests without a backup, and the servers where the last one failed', () => {
+    const p = running();
+    expect(check(p, 'guests')?.state).toBe('ok');
+    const facts = Object.values(p.servers).sort((a, b) => a.host.localeCompare(b.host));
+    facts[1]!.backups = [{ end: 1, guest: null, result: 'failed' }];
+    expect(check(p, 'guests')).toEqual({
+      id: 'guests',
+      state: 'missing',
+      why: 'failed',
+      names: [facts[1]!.host],
+    });
+    for (const f of facts)
+      for (const g of f.guests.list ?? []) if (g.id === 100) g.check!.backup = false;
+    const without = check(p, 'guests');
+    expect(without).toMatchObject({ state: 'missing' });
+    expect(without?.why).toBeUndefined();
+    expect(without?.names).toHaveLength(1);
+    expect(without?.names?.[0]).toMatch(/^100/);
+  });
+
+  it('does not claim what it cannot see', () => {
+    const p = running();
+    for (const f of Object.values(p.servers))
+      for (const g of f.guests.list ?? []) if (g.check) g.check.backup = null;
+    expect(check(p, 'guests')?.state).toBe('unknown');
+    p.config.backup.solution = 'veeam';
+    expect(check(p, 'guests')).toMatchObject({ state: 'unknown', why: 'veeam' });
+    // Its key is not one of Proxmox Backup Server.
+    expect(check(p, 'key')).toBeUndefined();
+  });
+
+  it('wants the backups to survive the loss of the cluster', () => {
+    const p = running();
+    expect(check(p, 'offsite')?.state).toBe('missing');
+    p.config.backup.pbsPlacement = 'vm';
+    expect(check(p, 'offsite')?.why).toBe('inCluster');
+    p.config.meta.unread = ['backup.no-offsite'];
+    expect(check(p, 'offsite')?.state).toBe('unknown');
+    p.config.backup.offsiteCopy = true;
+    expect(check(p, 'offsite')?.state).toBe('ok');
+  });
+
+  it('takes a rescue file for old after a month or a change of the design', () => {
+    const p = running();
+    p.ready = { file: '2026-12-21T10:00:00.000Z' };
+    expect(check(p, 'file')?.state).toBe('ok');
+    expect(check(p, 'file', true, NOW + 40 * 86_400_000)).toMatchObject({ state: 'old' });
+    p.config.meta.updatedAt = '2026-12-21T11:00:00.000Z';
+    expect(check(p, 'file')).toMatchObject({ state: 'old', why: 'changed' });
+  });
+
+  it('keeps the dates in the project, but not in a shared link', () => {
+    const store = createProjectStore();
+    const before = store.getState().config.meta.updatedAt;
+    store.getState().setReady('key', '2026-12-21');
+    store.getState().setReady('notes', '2026-12-21');
+    store.getState().setReady('notes', null);
+    const p = pickProjectData(store.getState());
+    expect(p.ready).toEqual({ key: '2026-12-21' });
+    // Confirming is no change of the design, or the rescue file would be old at once.
+    expect(p.config.meta.updatedAt).toBe(before);
+    const again = parseProjectFile(serializeProject(p));
+    expect(again.ok && again.project.ready).toEqual({ key: '2026-12-21' });
+    expect(sharedProject(p).ready).toBeUndefined();
+    store.getState().setReady('key', null);
+    expect(store.getState().ready).toBeUndefined();
+  });
+
+  it('has a text for every state it can be in', () => {
+    for (const locale of ['en', 'de'] as const) {
+      const { items, states } = MESSAGES[locale].projects.ready;
+      for (const id of READY_IDS) expect(items[id]).toHaveProperty('missing');
+      expect(Object.keys(states).sort()).toEqual(['missing', 'ok', 'old', 'unknown']);
+    }
+  });
+});
