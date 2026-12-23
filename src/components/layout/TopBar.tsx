@@ -54,6 +54,7 @@ export type View =
   | 'check'
   | 'rebuild'
   | 'updates'
+  | 'restore-test'
   | 'guests'
   | 'compare'
   | 'import'
@@ -168,6 +169,14 @@ export function TopBar({
     },
     {
       ...text(
+        'restore-test',
+        (m) => m.guided.restore.title,
+        'backup recovery verify pbs sicherung wiederherstellung prüfen',
+      ),
+      run: () => (window.location.hash = toHash({ view: 'restore-test' })),
+    },
+    {
+      ...text(
         'updates',
         (m) => m.guided.updates.title,
         'upgrade patch apt security kernel reboot maintenance aktualisieren neustart wartung sicherheit',
@@ -274,7 +283,11 @@ export function TopBar({
 
   // Its deployment plan belongs to the Operation page.
   const shown =
-    view === 'check' || view === 'rebuild' || view === 'updates' || (running && view === 'output')
+    view === 'check' ||
+    view === 'rebuild' ||
+    view === 'updates' ||
+    view === 'restore-test' ||
+    (running && view === 'output')
       ? 'operation'
       : view;
   const tab = (

@@ -175,4 +175,99 @@ export const guided = {
       keep: 'Go on with it',
     },
   },
+  restore: {
+    title: 'Test a restore',
+    intro:
+      'A backup is only worth something when it can be restored. This brings one guest back beside itself, without network, looks whether it works, and deletes the copy again. The guest itself goes on running. You run the commands yourself.',
+    section: 'Restore test',
+    sectionText: 'Whether the backups can really be restored, one guest at a time.',
+    start: 'Test the next guest',
+    goOn: 'Go on with the test',
+    running: (name: string) => `A test is open: ${name}`,
+    count: (n: number, of: number) => `${n} of ${of} guests have come back in a test.`,
+    noGuests: 'No guest with a backup is known. Read the servers first.',
+    lastTests: 'The last tests',
+    ok: 'came back',
+    problem: 'did not work',
+    took: (minutes: number) => `${minutes} min`,
+    guide: 'The way through the test',
+    steps: {
+      choose: 'Choose a guest',
+      restore: 'Restore it, cut off',
+      look: 'Start it and look',
+      remove: 'Delete the copy',
+    },
+    now: {
+      choose: {
+        title: 'Choose the guest to restore',
+        text: 'The one that has waited longest is chosen already.',
+      },
+      restore: {
+        title: 'Restore the copy and cut it off',
+        text: 'It must not start before its network is off.',
+      },
+      look: {
+        title: 'Start the copy and look at it',
+        text: 'Only a look inside shows that the data is there.',
+      },
+      remove: {
+        title: 'Delete the copy',
+        text: 'It takes room, and the next backup would include it.',
+      },
+    },
+    locked: 'Opens when the step before it is done.',
+    choose: {
+      backup: (when: string, storage: string) => `Backup of ${when} on ${storage}`,
+      unknown: 'In a backup job',
+      never: 'never tested',
+      tested: (day: string) => `last tested on ${day}`,
+      failed: (day: string) => `did not work on ${day}`,
+      suggested: 'Suggested',
+      more: (n: number) => `Show ${n} more`,
+      storage: 'Where the copy goes',
+      storageHint: (gb: number) => `It needs room for about ${gb} GB while the test runs.`,
+      volume: 'Name of the backup',
+      volumeHint: 'This lists the backups of the guest; the first column is the name:',
+      volumeKnown: 'The newest one. Another one works too.',
+      volumeBad: 'It looks like pbs1:backup/vm/100/2026-12-20T01:00:05Z',
+      noRoom: (gb: number, host: string) =>
+        `No server has ${gb} GB of RAM free, not even ${host}. Choose a smaller guest, or give the copy less memory before it starts.`,
+      go: 'Start the test',
+    },
+    restore: {
+      text: (id: number) => `The copy gets the number ${id}, which nobody has.`,
+      isolateTitle: 'Then, before it starts: cut it off',
+      isolate:
+        'This pulls its network cables and takes away the hardware and folders of the server, so that the copy cannot touch the real guest or its data. It also names it as a test.',
+      check:
+        'The last command shows its settings. Every line that begins with net has to end in link_down=1.',
+      minutes: 'Minutes the restore took',
+      minutesHint: 'Optional. Good to know for the day it counts.',
+      done: 'Restored and cut off',
+    },
+    look: {
+      text: 'Start it, open its console in Proxmox VE and sign in.',
+      points:
+        'Does it come up to the sign-in? Are yesterday’s files or records there? Do its services run, apart from what needs the network?',
+      ask: 'These ask the copy without a network:',
+      agent: 'They only work with the QEMU guest agent in it.',
+      result: 'How did it go?',
+      results: { ok: 'It works', problem: 'Something is wrong' },
+      note: 'What did you look at?',
+      noteProblem: 'What is wrong?',
+      next: 'Go on to delete it',
+    },
+    remove: {
+      text: (id: number) =>
+        `The commands only delete the guest ${id} when it bears the name of the test, so a slip of the hand hits nothing else.`,
+      who: 'Done by',
+      done: 'Deleted: record the test',
+      log: (guest: string, minutes: string) =>
+        minutes ? `${guest}, restored in ${minutes} minutes` : guest,
+    },
+    giveUp: 'Give the test up',
+    giveUpText: 'If the copy is there already, delete it first:',
+    giveUpGo: 'Give it up',
+    keep: 'Go on with it',
+  },
 };

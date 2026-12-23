@@ -123,12 +123,12 @@ function Row({ routine }: { routine: Routine }) {
               <InlineCode text={step.detail} />
             </p>
           )}
-          {step.id === 'operate.updates' && (
+          {(step.id === 'operate.updates' || step.id === 'operate.restore-test') && (
             <a
-              href={toHash({ view: 'updates' })}
+              href={toHash({ view: step.id === 'operate.updates' ? 'updates' : 'restore-test' })}
               className="w-fit text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
             >
-              {guided.updates.start}
+              {step.id === 'operate.updates' ? guided.updates.start : guided.restore.start}
             </a>
           )}
           <StepBody step={step} />

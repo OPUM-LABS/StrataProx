@@ -15,6 +15,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
   const o = t.output.operation;
   const v = t.output.view;
   const running = useProject((s) => s.config.meta.running === true);
+  const backup = useProject((s) => s.config.backup.solution !== 'none');
   const plan = useDeploymentPlan();
   const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
   const logged = useProject((s) => (s.taskLog?.length ?? 0) > 0);
@@ -38,6 +39,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
               : []),
             { id: 'op-health', title: o.health },
             { id: 'op-updates', title: t.guided.updates.section },
+            ...(backup ? [{ id: 'op-restore', title: t.guided.restore.section }] : []),
             ...(logged ? [{ id: 'op-log', title: o.log.title }] : []),
             ...(hasService
               ? [

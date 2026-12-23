@@ -189,6 +189,7 @@ describe('a project in the store', () => {
       followsBackup: '0123456789abcdef',
       backupServer: { collectedAt: AT, host: 'pbs', version: '4', datastores: [], jobs: [] },
       updateRound: startRound(lost.config, lost.servers, NOW),
+      restoreTests: { done: [] },
     };
     // A new part of a project belongs in here, and in `pickProjectData`.
     const parts = Object.keys(

@@ -1641,6 +1641,48 @@ export const UpdateRoundSchema = z.object({
 });
 export type UpdateRound = z.infer<typeof UpdateRoundSchema>;
 
+/** A restore test at work, and those that are done (engine/restoreTest.ts). */
+export const RestoreTestSchema = z.object({
+  guest: z.number().int().min(1),
+  name: z.string().max(256),
+  type: z.enum(['vm', 'container']),
+  /** The number of the copy. */
+  id: z.number().int().min(100).max(999_999_999),
+  volume: z
+    .string()
+    .max(500)
+    .regex(/^[\w.-]+:backup\/[\w.:/+-]+$/),
+  storage: z
+    .string()
+    .max(100)
+    .regex(/^[\w.-]+$/),
+  /** The server it is restored on. */
+  on: z.string().max(253),
+  startedAt: isoDate,
+  part: z.enum(['restore', 'look', 'remove']),
+  result: z.enum(['ok', 'problem']).default('ok'),
+  note: z.string().max(1000).default(''),
+  /** How long the restore took. */
+  minutes: z.number().int().min(0).max(100_000).nullable().default(null),
+});
+export type RestoreTest = z.infer<typeof RestoreTestSchema>;
+export const RestoreTestsSchema = z.object({
+  open: RestoreTestSchema.optional(),
+  /** The oldest first. */
+  done: z
+    .array(
+      z.object({
+        guest: z.number().int().min(1),
+        name: z.string().max(256),
+        day: z.iso.date(),
+        result: z.enum(['ok', 'problem']),
+        minutes: z.number().int().min(0).nullable(),
+      }),
+    )
+    .max(200),
+});
+export type RestoreTests = z.infer<typeof RestoreTestsSchema>;
+
 export const ProjectDataSchema = z.preprocess(
   upgradeProject,
   z.object({
@@ -1684,6 +1726,7 @@ export const ProjectDataSchema = z.preprocess(
     /** What the backup server said about itself when it was last read. */
     backupServer: BackupServerFactsSchema.optional(),
     updateRound: UpdateRoundSchema.optional(),
+    restoreTests: RestoreTestsSchema.optional(),
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z
       .object({

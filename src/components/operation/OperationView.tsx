@@ -27,6 +27,7 @@ import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { MailPanel } from './MailPanel.tsx';
 import { ReadyPanel } from './ReadyPanel.tsx';
+import { RestoreTestPanel } from './RestoreTestPanel.tsx';
 import { TaskList } from './TaskList.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
@@ -100,6 +101,7 @@ export function OperationView() {
             </div>
           </div>
           <UpdatesPanel />
+          <RestoreTestPanel />
           <TaskLogTable />
           {hasService && <HistoryPanel />}
           {hasService && <MailPanel />}

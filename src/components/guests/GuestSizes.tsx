@@ -16,16 +16,19 @@ export function GuestSizes() {
   const report = useMemo(() => guestSizing(config, servers), [config, servers]);
   if (!report || report.told === 0) return null;
   const num = (n: number) => T.common.num(String(n));
-  const what = (s: GuestSizing) =>
-    [
-      s.ram && t.ram(num(s.guest.memoryGb), num(s.ram.enoughGb)),
-      s.cpu && t.cpu(s.guest.cores, s.cpu.enough),
-      s.small?.includes('cpu') && T.guests.list.gaps.cpuSmall,
-      s.small?.includes('ram') && T.guests.list.gaps.ramSmall,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  const list = (title: string, all: GuestSizing[]) =>
+  const more = (s: GuestSizing) => [
+    s.small?.includes('cpu') && T.guests.list.gaps.cpuSmall,
+    s.small?.includes('ram') && T.guests.list.gaps.ramSmall,
+  ];
+  const less = (s: GuestSizing) => [
+    s.ram && t.ram(num(s.guest.memoryGb), num(s.ram.enoughGb)),
+    s.cpu && t.cpu(s.guest.cores, s.cpu.enough),
+  ];
+  const list = (
+    title: string,
+    all: GuestSizing[],
+    what: (s: GuestSizing) => (string | false | undefined)[],
+  ) =>
     all.length > 0 && (
       <div className="flex flex-col gap-1">
         <h4 className="text-sm font-medium">{title}</h4>
@@ -38,7 +41,9 @@ export function GuestSizes() {
               >
                 {s.guest.name} ({s.guest.id})
               </a>
-              <span className="text-slate-600 tabular-nums dark:text-slate-400">{what(s)}</span>
+              <span className="text-slate-600 tabular-nums dark:text-slate-400">
+                {what(s).filter(Boolean).join(' · ')}
+              </span>
             </li>
           ))}
         </ul>
@@ -57,8 +62,8 @@ export function GuestSizes() {
         <p className="text-sm">{t.fits(report.told)}</p>
       ) : (
         <>
-          {list(t.small(report.small.length), report.small)}
-          {list(t.large(report.large.length), report.large)}
+          {list(t.small(report.small.length), report.small, more)}
+          {list(t.large(report.large.length), report.large, less)}
           {report.freeGb + report.freeCores > 0 && (
             <p className="text-sm font-medium">{t.free(num(report.freeGb), report.freeCores)}</p>
           )}

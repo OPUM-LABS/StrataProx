@@ -8,7 +8,7 @@ import {
   moveBridge,
   removeBridge,
 } from '../engine/moreBridges.ts';
-import type { MoreBridge, UpdateRound } from '../model/schema.ts';
+import type { MoreBridge, RestoreTests, UpdateRound } from '../model/schema.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -277,6 +277,7 @@ export interface ProjectState extends ProjectData {
   storeBackupServer: (facts: BackupServerFacts) => void;
   /** The open round of updates; undefined ends it. */
   setUpdateRound: (round: UpdateRound | undefined) => void;
+  setRestoreTests: (tests: RestoreTests | undefined) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
 }
@@ -330,6 +331,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.followsBackup ? { followsBackup: state.followsBackup } : {}),
     ...(state.backupServer ? { backupServer: state.backupServer } : {}),
     ...(state.updateRound ? { updateRound: state.updateRound } : {}),
+    ...(state.restoreTests ? { restoreTests: state.restoreTests } : {}),
   };
 }
 
@@ -1025,6 +1027,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               followsBackup: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              restoreTests: undefined,
             });
             const before: ProjectData = {
               ...structuredClone(kept),
@@ -1074,6 +1077,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               followsBackup: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              restoreTests: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1096,6 +1100,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               followsBackup: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              restoreTests: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1115,6 +1120,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setFollows: (server) => set({ follows: server ?? undefined }),
           setFollowsBackup: (server) => set({ followsBackup: server ?? undefined }),
           setUpdateRound: (updateRound) => set({ updateRound }),
+          setRestoreTests: (restoreTests) => set({ restoreTests }),
           storeBackupServer: (backupServer) => set({ backupServer }),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),
         };

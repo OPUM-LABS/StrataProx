@@ -177,4 +177,99 @@ export const guided: Translation<typeof en> = {
       keep: 'Weitermachen',
     },
   },
+  restore: {
+    title: 'Wiederherstellung testen',
+    intro:
+      'Ein Backup ist nur etwas wert, wenn es sich wiederherstellen lässt. Hier holst du einen Gast neben sich selbst zurück, ohne Netzwerk, schaust, ob er funktioniert, und löschst die Kopie wieder. Der Gast selbst läuft weiter. Die Befehle führst du selbst aus.',
+    section: 'Wiederherstellungstest',
+    sectionText: 'Ob sich die Backups wirklich wiederherstellen lassen, ein Gast nach dem anderen.',
+    start: 'Nächsten Gast testen',
+    goOn: 'Mit dem Test weitermachen',
+    running: (name) => `Ein Test ist offen: ${name}`,
+    count: (n, of) => `${n} von ${of} Gästen kamen in einem Test zurück.`,
+    noGuests: 'Kein Gast mit einem Backup ist bekannt. Lies zuerst die Server aus.',
+    lastTests: 'Die letzten Tests',
+    ok: 'kam zurück',
+    problem: 'klappte nicht',
+    took: (minutes) => `${minutes} Min.`,
+    guide: 'Der Weg durch den Test',
+    steps: {
+      choose: 'Gast wählen',
+      restore: 'Abgeschottet wiederherstellen',
+      look: 'Starten und anschauen',
+      remove: 'Kopie löschen',
+    },
+    now: {
+      choose: {
+        title: 'Wähle den Gast zum Wiederherstellen',
+        text: 'Der, der am längsten wartet, ist schon gewählt.',
+      },
+      restore: {
+        title: 'Stell die Kopie wieder her und schotte sie ab',
+        text: 'Sie darf nicht starten, bevor ihr Netzwerk aus ist.',
+      },
+      look: {
+        title: 'Starte die Kopie und schau sie an',
+        text: 'Erst ein Blick hinein zeigt, ob die Daten da sind.',
+      },
+      remove: {
+        title: 'Lösch die Kopie',
+        text: 'Sie braucht Platz, und das nächste Backup würde sie mitsichern.',
+      },
+    },
+    locked: 'Öffnet sich, wenn der Schritt davor erledigt ist.',
+    choose: {
+      backup: (when, storage) => `Backup vom ${when} auf ${storage}`,
+      unknown: 'In einem Backup-Job',
+      never: 'nie getestet',
+      tested: (day) => `zuletzt getestet am ${day}`,
+      failed: (day) => `klappte am ${day} nicht`,
+      suggested: 'Vorgeschlagen',
+      more: (n) => `${n} weitere zeigen`,
+      storage: 'Wohin die Kopie kommt',
+      storageHint: (gb) => `Während des Tests braucht sie Platz für etwa ${gb} GB.`,
+      volume: 'Name des Backups',
+      volumeHint: 'Das listet die Backups des Gastes auf; in der ersten Spalte steht der Name:',
+      volumeKnown: 'Das neuste. Ein anderes geht auch.',
+      volumeBad: 'Er sieht so aus: pbs1:backup/vm/100/2026-12-20T01:00:05Z',
+      noRoom: (gb, host) =>
+        `Kein Server hat ${gb} GB RAM frei, auch ${host} nicht. Wähle einen kleineren Gast, oder gib der Kopie weniger Speicher, bevor sie startet.`,
+      go: 'Test beginnen',
+    },
+    restore: {
+      text: (id) => `Die Kopie bekommt die Nummer ${id}, die niemand hat.`,
+      isolateTitle: 'Danach, bevor sie startet: abschotten',
+      isolate:
+        'Das zieht ihre Netzwerkkabel und nimmt ihr die Hardware und die Ordner des Servers weg, damit die Kopie weder den echten Gast noch seine Daten berühren kann. Und es benennt sie als Test.',
+      check:
+        'Der letzte Befehl zeigt ihre Einstellungen. Jede Zeile, die mit net beginnt, muss mit link_down=1 enden.',
+      minutes: 'Minuten, die es dauerte',
+      minutesHint: 'Freiwillig. Gut zu wissen für den Tag, an dem es zählt.',
+      done: 'Wiederhergestellt und abgeschottet',
+    },
+    look: {
+      text: 'Starte sie, öffne ihre Konsole in Proxmox VE und melde dich an.',
+      points:
+        'Kommt sie bis zur Anmeldung? Sind die Dateien oder Einträge von gestern da? Laufen ihre Dienste, abgesehen von dem, was das Netzwerk braucht?',
+      ask: 'Diese Befehle fragen die Kopie ohne Netzwerk:',
+      agent: 'Sie funktionieren nur, wenn der QEMU-Gast-Agent darin läuft.',
+      result: 'Wie ging es?',
+      results: { ok: 'Sie funktioniert', problem: 'Etwas stimmt nicht' },
+      note: 'Was hast du angeschaut?',
+      noteProblem: 'Was stimmt nicht?',
+      next: 'Weiter zum Löschen',
+    },
+    remove: {
+      text: (id) =>
+        `Die Befehle löschen den Gast ${id} nur, wenn er den Namen des Tests trägt. Ein Vertipper trifft so nichts anderes.`,
+      who: 'Erledigt von',
+      done: 'Gelöscht: Test festhalten',
+      log: (guest, minutes) =>
+        minutes ? `${guest}, in ${minutes} Minuten wiederhergestellt` : guest,
+    },
+    giveUp: 'Test aufgeben',
+    giveUpText: 'Wenn die Kopie schon da ist, lösch sie zuerst:',
+    giveUpGo: 'Aufgeben',
+    keep: 'Weitermachen',
+  },
 };
