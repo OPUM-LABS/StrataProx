@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { importCluster } from '../../engine/clusterImport.ts';
+import { canRestore } from '../../engine/restoreScript.ts';
 import { collectorRoots } from '../../engine/collector.ts';
 import { applyRead } from '../../engine/readHistory.ts';
 import {
@@ -327,7 +328,9 @@ function NightLine({ night }: { night: Night }) {
 /** What the new project has, what someone has to look at, and what StrataProx never had. */
 function Outcome({ result: r }: { result: Rebuild & { unclear: string[] } }) {
   const t = useT().projects.rebuild;
-  const { config, guests } = r.project;
+  const { config, guests, rebuild } = r.project;
+  // They come back with the script that restores the guests.
+  const kept = rebuild?.kept !== undefined && canRestore(r.project);
   const planned = guests.filter((g) => !g.draft).length;
   const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   const told = (d: Difference) =>
@@ -346,11 +349,16 @@ function Outcome({ result: r }: { result: Rebuild & { unclear: string[] } }) {
           t.returns.guests(planned),
           ...(r.added.length > 0 ? [t.returns.added(r.added.length, names(r.added))] : []),
           ...(r.gone.length > 0 ? [t.returns.gone(r.gone.length, names(r.gone))] : []),
+          ...(kept ? [t.returns.access] : []),
           ...r.taken.map((d) => t.returns.taken(told(d))),
         ]}
       />
       {look.length > 0 && <Group title={t.look.title} text={t.look.text} lines={look} />}
-      <Group title={t.never.title} text={t.never.text} lines={[...t.never.lines]} />
+      <Group
+        title={t.never.title}
+        text={t.never.text}
+        lines={[...t.never.lines, ...(kept ? [] : [t.never.access])]}
+      />
     </>
   );
 }

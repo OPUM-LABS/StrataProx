@@ -4,6 +4,7 @@ import { derive } from '../model/derive.ts';
 import { mainStorageId } from '../model/extraStorage.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectData } from '../model/schema.ts';
+import { accessSection } from './accessRestore.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
@@ -231,6 +232,8 @@ export function renderRestoreScript(
     ),
     '  done',
     'fi',
+
+    ...accessSection(rebuild!.kept, hosts, locale),
 
     ...section(base.sections.done),
     'if [ "${#BRIDGES[@]}" -gt 0 ]; then',

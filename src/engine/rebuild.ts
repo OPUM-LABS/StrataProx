@@ -1,3 +1,4 @@
+import { keptAccess } from './accessState.ts';
 import { guestsOnBridge } from './mainBridge.ts';
 import type { Locale } from '../i18n/types.ts';
 import { runningState } from '../lib/operation.ts';
@@ -145,6 +146,7 @@ export function rebuildFrom(
   }
   const after = differences(config, servers, locale);
 
+  const kept = keptAccess(servers);
   const live = liveGuests(servers, config.cluster.nodeCount);
   const found = (g: Guest) => live?.guests.find((l) => l.id === g.id && sameKind(g, l));
   const gone = live?.complete ? lost.guests.filter((g) => wasThere(g) && !found(g)) : [];
@@ -196,6 +198,7 @@ export function rebuildFrom(
         at: source.at,
         ...(source.server && { server: source.server }),
         ...(source.day && { day: source.day }),
+        ...(kept && { kept }),
         ...(live && {
           nodes: Object.fromEntries(live.guests.map((g) => [String(g.id), g.node])),
         }),

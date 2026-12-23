@@ -77,6 +77,9 @@ function forOthers(config: ProjectConfig): ProjectConfig {
   return c;
 }
 
+/** Who may do what, and what the firewall lets through, is nobody else's business. */
+const PRIVATE = { access: undefined, firewallRules: undefined };
+
 /** The project as it goes into a link. */
 export function sharedProject(
   project: ProjectData,
@@ -93,12 +96,14 @@ export function sharedProject(
       !servers || !names
         ? {}
         : guests
-          ? project.servers
+          ? Object.fromEntries(
+              Object.entries(project.servers).map(([node, f]) => [node, { ...f, ...PRIVATE }]),
+            )
           : Object.fromEntries(
               // What was read names the guests on the servers too.
               Object.entries(project.servers).map(([node, f]) => [
                 node,
-                { ...f, guests: { ...f.guests, list: null }, templates: undefined },
+                { ...f, ...PRIVATE, guests: { ...f.guests, list: null }, templates: undefined },
               ]),
             ),
     guests: guests && names ? project.guests : [],

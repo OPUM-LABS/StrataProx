@@ -33,7 +33,8 @@ belong to this cluster, take it over with **Use for this project**.
   files.
 - StrataProx connects only to a server whose fingerprint you confirmed.
 - The newest read is kept in the data folder. It holds names, addresses and serial numbers, the
-  names of the admin accounts and the mail addresses that get the notifications, but no passwords, tokens or keys.
+  names of the accounts and what they may do, the firewall rules and the mail addresses that get the
+  notifications, but no passwords, keys or values of tokens.
 
 ## Take it away
 

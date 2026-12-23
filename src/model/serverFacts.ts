@@ -1,3 +1,4 @@
+import { AccessFactsSchema, RulesFactsSchema } from './accessFacts.ts';
 import { StoredBackupsSchema } from './backupFacts.ts';
 import { z } from 'zod';
 
@@ -424,6 +425,9 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** Accounts and permissions of the cluster, and the firewall files; missing = not read. */
+  access: AccessFactsSchema.optional(),
+  firewallRules: RulesFactsSchema.optional(),
   /** What a dry run of apt would do (engine/updateRound.ts); missing = not read. */
   updates: z
     .object({

@@ -272,4 +272,25 @@ export const guided: Translation<typeof en> = {
     giveUpGo: 'Aufgeben',
     keep: 'Weitermachen',
   },
+  access: {
+    title: 'Firewall-Regeln und Rechte',
+    text: 'Wer in Proxmox VE was darf und was seine Firewall durchlässt, Stand der letzten Auslesung. StrataProx bewahrt beides auf, damit es nach einem Verlust zurückkommt. Passwörter, zweite Faktoren und die Werte von API-Tokens hat es nie.',
+    oldScript:
+      'Die letzte Auslesung sagt es nicht. Verbinde die Server neu oder lies sie mit dem aktuellen Skript aus.',
+    accounts: (n, admins) =>
+      `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, davon dürfen ${admins} alles`,
+    who: 'Konto',
+    may: 'Darf',
+    token: 'API-Token',
+    off: 'ausgeschaltet',
+    until: (day) => `bis ${day}`,
+    nothing: 'Nichts',
+    everywhere: (role) => `${role}, überall`,
+    on: (role, path) => `${role} auf ${path}`,
+    group: (name) => `über die Gruppe ${name}`,
+    noRules: 'Es sind keine Firewall-Regeln gesetzt.',
+    rules: (n, files) =>
+      `${n === 1 ? '1 Firewall-Regel' : `${n} Firewall-Regeln`} in ${files === 1 ? '1 Datei' : `${files} Dateien`}`,
+    tooLong: (files) => `Zu lang zum Aufbewahren, sichere sie anderswo: ${files}`,
+  },
 };

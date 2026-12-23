@@ -131,7 +131,7 @@ export const wizard: Translation<typeof en> = {
       scriptHint:
         'Kopiere es auf den Server oder lade es herunter. Ist deines älter als diese Version, nimm dieses: Es liest mehr.',
       privacy:
-        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Admin-Konten und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
+        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Konten und was sie dürfen, die Firewall-Regeln und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
       load: '2. Seine Datei laden',
     },
     drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',

@@ -260,6 +260,8 @@ export const projects: Translation<typeof en> = {
         `${n === 1 ? '1 davon war' : `${n} davon waren`} nicht in diesem Projekt: ${names}`,
       gone: (n, names) => `Weggelassen, weil schon vorher gelöscht (${n}): ${names}`,
       taken: (what) => `Gesetzt wie in jener Nacht. ${what}`,
+      access:
+        'Die Benutzer, Rechte und Firewall-Regeln jener Nacht. Sie kommen mit den Gästen, und die Firewall bleibt aus, bis du sie einschaltest.',
     },
     look: {
       title: 'Schau dir das im neuen Projekt an',
@@ -272,10 +274,10 @@ export const projects: Translation<typeof en> = {
       text: 'Es muss von anderswo kommen oder von Hand eingerichtet werden:',
       lines: [
         'die Daten der VMs und Container: nur aus den Backups',
-        'Passwörter, Schlüssel und Zertifikate',
-        'Benutzer und Rechte ausser den Admins im Entwurf',
-        'Firewall-Regeln, die in Proxmox VE erstellt wurden',
+        'Passwörter, zweite Faktoren, Schlüssel, Zertifikate und die Werte von API-Tokens',
       ],
+      access:
+        'Benutzer, Rechte und Firewall-Regeln, die in Proxmox VE erstellt wurden: Diese Auslesung hat sie nicht',
     },
     createText: (lost) =>
       `„${lost}“ bleibt, wie es ist, mit allen Nächten. Ist davon noch eine Bereitstellung offen, beende sie zuerst: Zwei können nicht dieselben Server einrichten.`,
@@ -383,10 +385,10 @@ export const projects: Translation<typeof en> = {
         changed: 'Der Entwurf wurde seit der letzten geändert. Lade eine neue herunter.',
       },
       notes: {
-        title: 'Passwörter, Firewall-Regeln und Benutzer',
+        title: 'Passwörter, Zertifikate und zweite Faktoren',
         ok: (at) => `Bestätigt am ${at}.`,
         missing:
-          'StrataProx hat sie nie. Schreib sie auf oder sichere sie ausserhalb des Clusters, auch die Zertifikate und Rechte.',
+          'StrataProx hat sie nie. Schreib sie auf oder sichere sie ausserhalb des Clusters, auch die Werte von API-Tokens.',
         old: (at) => `Bestätigt am ${at}, vor über einem Jahr. Stimmt es noch?`,
       },
       rehearsal: {

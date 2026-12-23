@@ -69,23 +69,24 @@ The cluster script asks for the old encryption key and checks that it fits.
 ## What does not come back by itself
 
 - The data of the guests: only from the backups.
-- Passwords, keys and certificates.
-- Users and permissions beyond the admins in the design.
-- Firewall rules made in Proxmox VE.
+- Passwords, second factors, keys, certificates and the values of API tokens.
+
+Users, permissions and firewall rules come back with the guests, if the read of that night has them. For
+that, connect the servers again once after this update. The firewall stays off until you have looked at its rules and switch it on.
 
 ## Be prepared
 
 **Operation → Ready for a loss?** shows what would be missing today, from top to bottom:
 
-| What                                | Who checks it                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------- |
-| A state to go back to               | StrataProx: does the project follow a server, and was it read?                  |
-| A backup of every guest             | StrataProx, from the last read. The jobs of Veeam it cannot see.                |
-| Backups that survive the loss       | StrataProx, from the design: a copy at another place?                           |
-| The key of the backups on paper     | You. Without it, encrypted backups cannot be read.                              |
-| A rescue file                       | You download it there. After a month or a change of the design, take a new one. |
-| Passwords, firewall rules and users | You. StrataProx never has them, nor the certificates and permissions.           |
-| A rehearsal                         | You, once a year.                                                               |
+| What                                    | Who checks it                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| A state to go back to                   | StrataProx: does the project follow a server, and was it read?                  |
+| A backup of every guest                 | StrataProx, from the last read. The jobs of Veeam it cannot see.                |
+| Backups that survive the loss           | StrataProx, from the design: a copy at another place?                           |
+| The key of the backups on paper         | You. Without it, encrypted backups cannot be read.                              |
+| A rescue file                           | You download it there. After a month or a change of the design, take a new one. |
+| Passwords, certificates, second factors | You. StrataProx never has them, nor the values of API tokens.                   |
+| A rehearsal                             | You, once a year.                                                               |
 
 - **The nightly email** tells the open points too, if it is set up. For the same point it sends no second one.
   What you accepted as a risk is left out.

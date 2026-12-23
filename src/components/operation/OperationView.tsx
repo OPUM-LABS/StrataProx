@@ -25,6 +25,7 @@ import { ReadPanel } from '../service/ReadPanel.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { AccessPanel } from './AccessPanel.tsx';
 import { MailPanel } from './MailPanel.tsx';
 import { ReadyPanel } from './ReadyPanel.tsx';
 import { RestoreTestPanel } from './RestoreTestPanel.tsx';
@@ -102,6 +103,7 @@ export function OperationView() {
           </div>
           <UpdatesPanel />
           <RestoreTestPanel />
+          <AccessPanel />
           <TaskLogTable />
           {hasService && <HistoryPanel />}
           {hasService && <MailPanel />}

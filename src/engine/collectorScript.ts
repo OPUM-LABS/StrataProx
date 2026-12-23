@@ -28,8 +28,9 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # there; without a key, ssh asks for the password. Only this script is sent; it runs there
 # read-only and prints its JSON back. A server that cannot be read is listed with its error.
 #
-# The file holds serial numbers, MAC and IP addresses, the names of the admin accounts and the
-# mail addresses that get the notifications; no passwords or keys. StrataProx reads it in your browser
+# The file holds serial numbers, MAC and IP addresses, the names of the accounts with their
+# permissions, the firewall rules and the mail addresses that get the notifications; no passwords
+# or keys. StrataProx reads it in your browser
 # only; nothing is uploaded.
 set -u
 export LC_ALL=C
@@ -404,6 +405,46 @@ stored() {
   printf ']'
 }
 
+# The firewall files as they are, without comments: of the cluster, of this server, and of the
+# guests on it. They come back with the guests after a loss.
+firewall_rules() {
+  [ -d "$ROOT/etc/pve" ] || { echo null; return; }
+  perl -MJSON::PP -e 'my ($root, $host) = @ARGV;
+    sub rules { open(my $f, "<", "$root$_[0]") or return ""; my $t = "";
+      while (<$f>) { s/\\s*#.*//s; s/\\s+\\z//; $t .= "$_\\n" if length } $t }
+    my %g;
+    for (glob("$root/etc/pve/nodes/$host/qemu-server/*.conf"), glob("$root/etc/pve/nodes/$host/lxc/*.conf")) {
+      next unless m{/(\\d+)\\.conf$}; my $t = rules("/etc/pve/firewall/$1.fw"); $g{$1} = $t if length $t }
+    print JSON::PP->new->canonical->encode({ cluster => rules("/etc/pve/firewall/cluster.fw"),
+      host => rules("/etc/pve/nodes/$host/host.fw"), guests => \\%g })' "$ROOT" "$HOST" 2>/dev/null || echo null
+}
+
+# Who may do what: accounts, groups, roles, permissions, pools, names of API tokens and where
+# sign-ins are checked. Names, notes, mail addresses, second factors and secrets are left out:
+# only the fields and settings named here are read.
+access() {
+  [ -r "$ROOT/etc/pve/user.cfg" ] || { echo null; return; }
+  perl -MJSON::PP -e 'my $root = $ARGV[0]; my %d = map { $_ => [] } qw(users groups roles acl pools tokens realms);
+    my $list = sub { [grep { length } split /[,; ]+/, $_[0] // ""] };
+    open(my $f, "<", "$root/etc/pve/user.cfg") or exit 1;
+    while (<$f>) { chomp; my @p = split /:/, $_, -1; my $k = shift @p // "";
+      if ($k eq "user") { push @{$d{users}}, { id => $p[0], on => $p[1], until => $p[2] } }
+      elsif ($k eq "group") { push @{$d{groups}}, { id => $p[0], users => $list->($p[1]) } }
+      elsif ($k eq "role") { push @{$d{roles}}, { id => $p[0], privs => $list->($p[1]) } }
+      elsif ($k eq "acl") { push @{$d{acl}}, { down => $p[0], path => $p[1], who => $list->($p[2]), roles => $list->($p[3]) } }
+      elsif ($k eq "pool") { push @{$d{pools}}, { id => $p[0], storages => $list->($p[3]) } }
+      elsif ($k eq "token") { push @{$d{tokens}}, { id => $p[0], privsep => $p[2] } } }
+    my %ok = map { $_ => 1 } qw(server1 server2 port mode secure verify base_dn bind_dn user_attr user_classes
+      filter group_dn group_filter group_classes group_name_attr sync_attributes sync-defaults-options domain
+      case-sensitive issuer-url client-id username-claim autocreate scopes prompt acr-values groups-claim
+      groups-autocreate groups-overwrite default);
+    if (open(my $r, "<", "$root/etc/pve/domains.cfg")) { my $one;
+      while (<$r>) {
+        if (/^(\\S+):\\s*(\\S+)/) { $one = { type => $1, id => $2, options => [] }; push @{$d{realms}}, $one }
+        elsif ($one && /^\\s+(\\S+)\\s+(.*?)\\s*$/ && $ok{$1}) { push @{$one->{options}}, { key => $1, value => $2 } } } }
+    print JSON::PP->new->canonical->encode(\\%d)' "$ROOT" 2>/dev/null || echo null
+}
+
 # Which updates wait here: a dry run of apt, which installs nothing and writes nothing, also not to
 # apt's own cache. When it last looked for them shows how much that says.
 updates() {
@@ -471,7 +512,7 @@ backup_server() {
   printf '}}'
 }
 
-# Whether the firewall works on this server: its state and the switch, none of its rules.
+# Whether the firewall works on this server: its state and the switch.
 firewall() {
   have pve-firewall || { echo null; return; }
   printf '{"status":%s,"host":%s}' "$(text pve-firewall status)" \\
@@ -647,6 +688,7 @@ trap 'rm -f "$TMP"' EXIT
   # Without a single job there is no file: that is an answer too.
   printf '"replication":%s,' "$(if [ -d "$ROOT/etc/pve" ] && [ ! -e "$ROOT/etc/pve/replication.cfg" ]; then echo '""'; else only '^local:|^[[:space:]]+(target|disable)[[:space:]]' /etc/pve/replication.cfg; fi)"
   printf '"notifications":%s,"admins":%s,' "$(notifications)" "$(admins)"
+  printf '"access":%s,"firewallRules":%s,' "$(access)" "$(firewall_rules)"
   printf '"adminSources":%s,"metrics":%s,' "$(admin_sources)" "$(metric_servers)"
   printf '"datacenter":%s' "$(only '^migration:' /etc/pve/datacenter.cfg)"
   printf '},'

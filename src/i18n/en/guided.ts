@@ -270,4 +270,25 @@ export const guided = {
     giveUpGo: 'Give it up',
     keep: 'Go on with it',
   },
+  access: {
+    title: 'Firewall rules and permissions',
+    text: 'Who may do what in Proxmox VE, and what its firewall lets through, as of the last read. StrataProx keeps both, so they come back after a loss. It never has passwords, second factors or the values of API tokens.',
+    oldScript:
+      'The last read does not tell. Connect the servers again, or read them with the current script.',
+    accounts: (n: number, admins: number) =>
+      `${n === 1 ? '1 account or token' : `${n} accounts and tokens`}, ${admins} of them may do everything`,
+    who: 'Account',
+    may: 'May',
+    token: 'API token',
+    off: 'switched off',
+    until: (day: string) => `until ${day}`,
+    nothing: 'Nothing',
+    everywhere: (role: string) => `${role}, everywhere`,
+    on: (role: string, path: string) => `${role} on ${path}`,
+    group: (name: string) => `through the group ${name}`,
+    noRules: 'No firewall rules are set.',
+    rules: (n: number, files: number) =>
+      `${n === 1 ? '1 firewall rule' : `${n} firewall rules`} in ${files === 1 ? '1 file' : `${files} files`}`,
+    tooLong: (files: string) => `Too long to keep, so save them elsewhere: ${files}`,
+  },
 };

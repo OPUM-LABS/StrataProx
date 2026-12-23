@@ -213,10 +213,9 @@ describe('collector script', SCRIPT_TEST, () => {
     );
   });
 
-  it('reads whether the firewall works, but none of its rules', () => {
+  it('reads whether the firewall works', () => {
     const text = runCollectorSandbox();
     expect(facts(text).firewall).toEqual({ on: true, running: true });
-    expect(text).not.toMatch(/IN ACCEPT/);
     const of = (firewall: unknown) => {
       const root = JSON.parse(text) as { operations: Record<string, unknown> };
       root.operations.firewall = firewall;

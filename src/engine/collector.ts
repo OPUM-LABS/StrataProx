@@ -1,3 +1,4 @@
+import { AccessFactsSchema, MAX_GUEST_RULES, MAX_RULES } from '../model/accessFacts.ts';
 import { BACKUP_JOBS, type BackupServerFacts } from '../model/backupFacts.ts';
 import { parseSections } from './pveConfig.ts';
 import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
@@ -169,6 +170,8 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const backups = readBackups(operations.backups);
   const stored = readStored(operations.stored);
   const guestUsage = readUsage(root.guestUsage);
+  const access = readAccess(obj(root.cluster).access);
+  const firewallRules = readRules(obj(root.cluster).firewallRules);
   const updates = readUpdates(operations.updates, str(system.kernel).trim());
   const firewall = readFirewall(operations.firewall);
   const zfs = readZfs(str(storage.zpoolStatus));
@@ -218,6 +221,8 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(stored && { stored }),
     ...(guestUsage && { guestUsage }),
     ...(updates && { updates }),
+    ...(access && { access }),
+    ...(firewallRules && { firewallRules }),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
     ...(typeof cluster.replication === 'string'
@@ -343,6 +348,81 @@ function readBackups(v: Json): ServerFacts['backups'] {
     })
     .sort((a, b) => b.end - a.end)
     .slice(0, 100);
+}
+
+/** Names as Proxmox VE allows them; anything else is not written into a command later. */
+const ACCOUNT = /^[^\s:/,;'"`$\\<>|&()]+@[A-Za-z][\w.-]*$/;
+const TOKEN = /^[^\s:/,;'"`$\\<>|&()]+@[A-Za-z][\w.-]*![A-Za-z][\w.-]*$/;
+const NAME = /^[A-Za-z0-9][\w.-]*$/;
+const PATH = /^\/[\w./@-]*$/;
+
+function readAccess(v: Json): ServerFacts['access'] {
+  const a = obj(v);
+  if (!Array.isArray(a.users)) return undefined;
+  const items = (key: string) => arr(a[key]).map(obj);
+  const texts = (x: Json, ok: RegExp) => arr(x).map(str).filter((t) => ok.test(t)); // prettier-ignore
+  const name = (x: Record<string, Json>) => NAME.test(str(x.id));
+  return AccessFactsSchema.safeParse({
+    users: items('users')
+      .filter((u) => ACCOUNT.test(str(u.id)))
+      .map((u) => ({ id: str(u.id), on: flag(u.on), until: Math.max(0, num(u.until) ?? 0) })),
+    groups: items('groups')
+      .filter(name)
+      .map((g) => ({ id: str(g.id), users: texts(g.users, ACCOUNT) })),
+    roles: items('roles')
+      .filter(name)
+      .map((r) => ({ id: str(r.id), privs: texts(r.privs, /^[A-Za-z.]+$/) })),
+    acl: items('acl')
+      .filter((x) => PATH.test(str(x.path)))
+      .flatMap((x) =>
+        arr(x.who)
+          .map(str)
+          .filter(
+            (w) => ACCOUNT.test(w) || TOKEN.test(w) || (w[0] === '@' && NAME.test(w.slice(1))),
+          ) // prettier-ignore
+          .flatMap((who) =>
+            texts(x.roles, NAME).map((role) => ({
+              ...{ path: str(x.path), who, role, down: flag(x.down) },
+            })),
+          ),
+      ),
+    pools: items('pools')
+      .filter((p) => /^[A-Za-z0-9][\w./-]*$/.test(str(p.id)))
+      .map((p) => ({ id: str(p.id), storages: texts(p.storages, NAME) })),
+    tokens: items('tokens')
+      .filter((t) => TOKEN.test(str(t.id)))
+      .map((t) => ({ id: str(t.id), privsep: flag(t.privsep) })),
+    realms: items('realms')
+      .filter((r) => name(r) && !['pam', 'pve'].includes(str(r.type)))
+      .map((r) => ({
+        ...{ id: str(r.id), type: str(r.type) },
+        options: arr(r.options)
+          .map(obj)
+          .map((o) => ({ key: str(o.key), value: str(o.value) }))
+          .filter((o) => /^[\w-]+$/.test(o.key) && o.value !== ''),
+      })),
+  }).data;
+}
+
+function readRules(v: Json): ServerFacts['firewallRules'] {
+  const r = obj(v);
+  if (typeof r.cluster !== 'string') return undefined;
+  const left: string[] = [];
+  const fits = (file: string, text: string, max: number) => {
+    if (text.length <= max) return text;
+    left.push(file);
+    return '';
+  };
+  return {
+    cluster: fits('cluster.fw', str(r.cluster), MAX_RULES),
+    host: fits('host.fw', str(r.host), MAX_GUEST_RULES),
+    guests: Object.entries(obj(r.guests))
+      .filter(([id]) => /^[1-9]\d{2,8}$/.test(id))
+      .map(([id, text]) => ({ id: Number(id), text: fits(`${id}.fw`, str(text), MAX_GUEST_RULES) }))
+      .filter((g) => g.text !== '')
+      .slice(0, 5000),
+    left: left.slice(0, 100),
+  };
 }
 
 const KERNEL = /^(proxmox-kernel|pve-kernel|linux-image)-/;

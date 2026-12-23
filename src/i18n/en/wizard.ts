@@ -133,7 +133,7 @@ export const wizard = {
       scriptHint:
         'Copy it to the server, or download it. If yours is older than this version, take this one: it reads more.',
       privacy:
-        'It only reads and changes nothing. It writes one file to /root and prints its name: copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, the names of the admin accounts and who gets the notifications, but no passwords or keys. It is read in your browser only; nothing is uploaded.',
+        'It only reads and changes nothing. It writes one file to /root and prints its name: copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, the names of the accounts and what they may do, the firewall rules and who gets the notifications, but no passwords or keys. It is read in your browser only; nothing is uploaded.',
       load: '2. Load its file',
     },
     drop: 'Drop the collector files here (several at once)',

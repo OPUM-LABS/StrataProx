@@ -12,7 +12,22 @@ export const restoreScript = {
   before: 'Only backups from before the chosen night (seconds since 1970).',
   newest: 'No night was chosen: the newest backup of each guest.',
   columns: 'Kind and ID, server, HA, pool, name; the first ones first.',
-  sections: { guests: 'Guests and their backups', restore: 'Restore' },
+  sections: {
+    guests: 'Guests and their backups',
+    restore: 'Restore',
+    access: 'Firewall rules and permissions',
+  },
+  access: {
+    ask: 'Put %s permissions and %s firewall files back? The firewall stays off.',
+    nothing: '= Everything of before is there.',
+    notNow: 'The firewall rules and permissions were not put back.',
+    fileThere: '= %s is there already and stays as it is',
+    failed: '! This did not work: %s',
+    off: '! The firewall is off. Look at the rules first, then switch it on with a console on a server open: Datacenter > Firewall > Options.',
+    later:
+      '! This needs a secret that StrataProx never had. Do it by hand; an API token gets a new value that has to be entered where it is used:',
+    factors: '! Second factors have to be set up again by their users.',
+  },
   ask: 'Restore %s guests now? This can take hours. They are not started.',
   msg: {
     needRoot: 'Run as root: --apply restores guests.',

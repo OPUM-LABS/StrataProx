@@ -40,6 +40,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
             { id: 'op-health', title: o.health },
             { id: 'op-updates', title: t.guided.updates.section },
             ...(backup ? [{ id: 'op-restore', title: t.guided.restore.section }] : []),
+            { id: 'op-access', title: t.guided.access.title },
             ...(logged ? [{ id: 'op-log', title: o.log.title }] : []),
             ...(hasService
               ? [

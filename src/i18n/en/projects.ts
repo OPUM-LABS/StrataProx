@@ -263,6 +263,8 @@ export const projects = {
       gone: (n: number, names: string) =>
         `Left out, as ${n === 1 ? 'it was' : 'they were'} deleted before: ${names}`,
       taken: (what: string) => `Set as it was that night. ${what}`,
+      access:
+        'The users, permissions and firewall rules of that night. They come with the guests, and the firewall stays off until you switch it on.',
     },
     look: {
       title: 'Look at this in the new project',
@@ -275,10 +277,10 @@ export const projects = {
       text: 'It has to come from somewhere else, or be set up by hand:',
       lines: [
         'the data of the VMs and containers: only from the backups',
-        'passwords, keys and certificates',
-        'users and permissions beyond the admins in the design',
-        'firewall rules made in Proxmox VE',
+        'passwords, second factors, keys, certificates and the values of API tokens',
       ],
+      access:
+        'users, permissions and firewall rules made in Proxmox VE: that read does not have them',
     },
     createText: (lost: string) =>
       `“${lost}” stays as it is, with all its nights. If a deployment of it is still open, end that first: two cannot set up the same servers.`,
@@ -386,10 +388,10 @@ export const projects = {
         changed: 'The design was changed since the last one. Download a new one.',
       },
       notes: {
-        title: 'Passwords, firewall rules and users',
+        title: 'Passwords, certificates and second factors',
         ok: (at: string) => `Confirmed on ${at}.`,
         missing:
-          'StrataProx never has them. Write them down or save them outside the cluster, also the certificates and permissions.',
+          'StrataProx never has them. Write them down or save them outside the cluster, also the values of API tokens.',
         old: (at: string) => `Confirmed on ${at}, over a year ago. Does it still fit?`,
       },
       rehearsal: {

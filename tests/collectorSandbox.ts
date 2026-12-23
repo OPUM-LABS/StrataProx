@@ -191,7 +191,10 @@ export function runCollectorSandbox(
           'user:gone@pve:0:0::::::',
           'user:reader@pve:1:0::::::',
           'user:root@pam:1:0:::S3cret@example.com:::',
-          'token:alice@pve!S3cret:0:0::',
+          'token:alice@pve!mon:0:1:S3cret:',
+          'role:VMstart:VM.Audit,VM.PowerMgmt:',
+          'pool:web:S3cret:100,101:ceph::',
+          'acl:0:/pool/web:alice@pve!mon,@readers:VMstart:',
           '',
           'group:admins:alice@pve,gone@pve:S3cret:',
           'group:readers:reader@pve::',
@@ -205,6 +208,14 @@ export function runCollectorSandbox(
       put(
         'etc/pve/firewall/cluster.fw',
         '[OPTIONS]\n\nenable: 1\n\n[IPSET management] # S3cret\n\n10.10.10.0/24 # S3cret\n192.0.2.7\n\n[IPSET other]\n\n198.51.100.1\n',
+      );
+      put(
+        'etc/pve/domains.cfg',
+        'pam: pam\n\tcomment S3cret\n\npve: pve\n\tdefault 1\n\nldap: corp\n\tserver1 ldap.example.com\n\tbase_dn dc=example,dc=com\n\tbind_dn cn=reader,dc=example,dc=com\n\tcomment S3cret\n\ttfa type=yubico,id=S3cret,key=S3cret\n\nopenid: sso\n\tissuer-url https://sso.example.com\n\tclient-id pve\n\tclient-key S3cret\n',
+      );
+      put(
+        'etc/pve/firewall/100.fw',
+        '[OPTIONS]\n\nenable: 1\n\n[RULES]\n\nIN HTTPS(ACCEPT) -log nolog # S3cret\n|IN SSH(ACCEPT) -source +management\n# S3cret\n',
       );
       put(
         'etc/pve/status.cfg',
@@ -465,7 +476,10 @@ esac`,
 L`,
     );
     stub('pve-firewall', '[ "$1" = status ] && echo "Status: enabled/running (pending changes)"');
-    put('etc/pve/nodes/pve1/host.fw', '[OPTIONS]\nenable: 1\n[RULES]\nIN ACCEPT -source S3cret\n');
+    put(
+      'etc/pve/nodes/pve1/host.fw',
+      '[OPTIONS]\nenable: 1\n[RULES]\nIN ACCEPT -source 192.0.2.9 # S3cret\n',
+    );
     // A graphics card has a power value too; only the power meter is the server's.
     put('sys/class/hwmon/hwmon0/name', 'amdgpu\n');
     put('sys/class/hwmon/hwmon0/power1_average', '900000000\n');

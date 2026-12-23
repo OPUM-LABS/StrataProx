@@ -1,3 +1,4 @@
+import { KeptAccessSchema } from './accessFacts.ts';
 import { BackupServerFactsSchema } from './backupFacts.ts';
 import { GuestKeySchema, GuestsSchema } from './guests.ts';
 import { ServerFactsSchema } from './serverFacts.ts';
@@ -1753,6 +1754,8 @@ export const ProjectDataSchema = z.preprocess(
         day: z.iso.date().optional(),
         /** The server each guest was on that night, by its ID. */
         nodes: z.record(z.string().regex(/^\d{1,9}$/), z.string().max(253)).optional(),
+        /** Firewall rules and permissions of that night (engine/accessState.ts). */
+        kept: KeptAccessSchema.optional(),
       })
       .optional(),
   }),
