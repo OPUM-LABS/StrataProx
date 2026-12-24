@@ -1,4 +1,4 @@
-import { Box, Computer, Monitor, Package, Server } from 'lucide-react';
+import { Box, Computer, HardDrive, Monitor, Package, Server } from 'lucide-react';
 import { attackedHoles, canBeRepaired, isWhole } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -11,7 +11,7 @@ const chip = 'rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** What to run for the updates of a machine; the servers have a guide of their own. */
 function commandOf(m: CheckedMachine): string | null {
-  if (m.kind === 'server' || m.kind === 'app') return null;
+  if (m.kind === 'server' || m.kind === 'app' || m.nas) return null;
   const from = m.findings[0]?.from;
   const update =
     from === 'alpine'
@@ -33,9 +33,10 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const attacked = attackedHoles(m).length;
   const repair = m.findings.filter(canBeRepaired);
   const waiting = m.findings.filter((f) => !canBeRepaired(f));
-  const Icon = { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[
-    m.kind
-  ];
+  const n = T.security.devices.nas;
+  const Icon = m.nas
+    ? HardDrive
+    : { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[m.kind];
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">
@@ -88,10 +89,25 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
           <p className="text-sm">{t.unknown[m.unknown](m.system || m.name)}</p>
         ) : (
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            {t.checked(m.checked)}
-            {m.minor > 0 && ` ${t.minor(m.minor)}`}
+            {m.nas ? n.checked(m.checked - 1) : t.checked(m.checked)}
+            {m.minor > 0 && ` ${(m.nas ? n.minor : t.minor)(m.minor)}`}
             {m.onlyFixed && ` ${t.onlyFixed}`}
             {m.kind === 'app' && ` ${t.app.only}`}
+          </p>
+        )}
+        {m.quietSince !== undefined && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            {n.quiet(
+              m.quietSince && new Date(m.quietSince).toLocaleDateString(dates, { timeZone: 'UTC' }),
+            )}
+          </p>
+        )}
+        {m.noApps && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">{n.noApps}</p>
+        )}
+        {m.nas && repair.length > 0 && (
+          <p className="text-sm">
+            <InlineCode text={n.update[m.nas]} />
           </p>
         )}
         {m.cut && !m.unknown && (
@@ -129,7 +145,8 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         {m.findings.length > 0 && <Findings findings={m.findings} />}
         {m.elsewhere.length > 0 && (
           <p className="text-xs break-words text-slate-600 dark:text-slate-400">
-            {t.elsewhere(m.elsewhere.length)} {m.elsewhere.slice(0, 20).join(', ')}
+            {(m.nas ? n.elsewhere : t.elsewhere)(m.elsewhere.length)}{' '}
+            {m.elsewhere.slice(0, 20).join(', ')}
             {m.elsewhere.length > 20 && ' …'}
           </p>
         )}

@@ -101,6 +101,8 @@ export const security: Translation<typeof en> = {
       'Dieses Image enthält nur sein Programm, also gibt es keine Liste der Pakete. Schau auf der Seite des Herstellers.',
     database: () =>
       'Die Pakete in diesem Image liegen in einer Datenbank, die StrataProx von aussen nicht lesen konnte.',
+    release: (system) =>
+      `Zu genau dieser Version hat TrueNAS nichts veröffentlicht (${system}). Seine Liste führt jede Version einzeln, deshalb lässt sich hier nichts sagen. Die neuesten stehen darin.`,
     agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
     refused: () =>
       'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie AlmaLinux und Rocky Linux schalten das aus.',
@@ -136,16 +138,16 @@ export const security: Translation<typeof en> = {
     points: [
       'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
       'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
-      'Das geht mit Debian, Ubuntu und Alpine. Für AlmaLinux, Rocky Linux und für Docker in einer VM verbinde sie stattdessen unter „Andere Linux-Maschinen“.',
+      'Das geht mit Debian, Ubuntu und Alpine. Für AlmaLinux, Rocky Linux und für Docker in einer VM verbinde sie stattdessen unter „Andere Maschinen und NAS“.',
     ],
     which: 'Welche VMs?',
     run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
     after: 'Lass danach die Server neu lesen, oder warte auf die nächste Nacht.',
   },
   devices: {
-    title: 'Andere Linux-Maschinen',
+    title: 'Andere Maschinen und NAS',
     intro:
-      'Was neben dem Cluster steht, zählt auch: das QDevice, ein Raspberry Pi, ein eigener Server. In einer VM geht es ebenfalls und prüft dort auch Docker.',
+      'Was neben dem Cluster steht, zählt auch: ein NAS, das QDevice, ein Raspberry Pi, ein eigener Server. In einer VM geht es ebenfalls und prüft dort auch Docker.',
     works:
       'Geht mit Debian, Ubuntu, Alpine sowie AlmaLinux und Rocky Linux ab 9. Bei anderen sieht StrataProx das System, hat aber keine Liste dafür.',
     none: 'Noch ist keine verbunden.',
@@ -170,6 +172,69 @@ export const security: Translation<typeof en> = {
     ranIt: 'Der Block lief dort, verbinden',
     last: (at) => `ausgelesen ${at}`,
     never: 'noch nicht ausgelesen',
+    kind: {
+      label: 'Was ist es?',
+      linux: 'Linux-Maschine',
+      nas: 'Synology oder QNAP',
+      truenas: 'TrueNAS',
+      hand: 'NAS ohne SSH',
+    },
+    nas: {
+      leaves:
+        'StrataProx legt einen Schlüssel in ein Konto des NAS. Er kann nur die Version des Systems und die seiner Apps zeigen. Dort wird kein Programm installiert, und an deine Daten kommt er nicht heran.',
+      leavesTrueNas:
+        'Ein Schlüssel in einem Konto des NAS zeigt StrataProx die Version des Systems, sonst nichts. Dort wird kein Programm installiert, und an deine Daten kommt er nicht heran. Die Apps von TrueNAS sind Container: Sie werden nicht geprüft.',
+      needs: [
+        'Schalte SSH ein. Synology: Systemsteuerung → Terminal & SNMP. QNAP: in der Systemsteuerung unter Telnet / SSH, bei den Netzwerk- und Dateidiensten.',
+        'Nimm ein Konto der Administratoren, denn sonst darf dort niemand SSH verwenden. Bei Synology braucht es einen eigenen Ordner: Systemsteuerung → Benutzer & Gruppe → Erweitert.',
+        'SSH ist eine eigene Tür: Lass mit der Firewall des NAS nur die Adresse von StrataProx herein.',
+      ],
+      truenas: [
+        'Lege nur dafür ein Konto an: Credentials → Users → Add. Es braucht keine Administrator-Rechte, aber einen eigenen Ordner auf einem Pool und die Shell `sh`.',
+        'Trag die Zeile unten in sein Feld für den öffentlichen SSH-Schlüssel ein.',
+        'Schalte SSH ein: System → Services.',
+      ],
+      line: 'Der Schlüssel für dieses Konto',
+      there: 'Der Schlüssel ist dort, verbinden',
+      userHint: 'Das Konto auf dem NAS, das den Schlüssel hat.',
+      byHandText:
+        'Für ein NAS, auf dem sich niemand mit einem Passwort anmeldet: Führ den Block dort aus, mit diesem Konto angemeldet. Er fügt nur den Schlüssel hinzu.',
+      hand: 'Schau die Version auf der Seite des NAS nach und trag sie ein. StrataProx vergleicht sie jede Nacht mit neuen Sicherheitshinweisen. Ein Update kann es nicht bemerken: Trag deshalb nach jedem die neue Version ein. Die Apps werden so nicht geprüft.',
+      name: 'Name des NAS',
+      system: 'System',
+      version: 'Version',
+      example: (text) => `Zum Beispiel ${text}`,
+      save: 'Vergleichen',
+      renew: 'Neue Version eintragen',
+      entered: (at) => `Version eingetragen ${at}`,
+      removeText: (name) =>
+        `Mit dem Passwort nimmt StrataProx auch seinen Schlüssel von ${name}. In beiden Fällen wird hier gelöscht, was ausgelesen wurde.`,
+      removeConfirm: (name) =>
+        `${name} nur aus StrataProx entfernen? Der Schlüssel bleibt im Konto auf dem NAS, bis du seine Zeile löschst. Sie endet mit „strataprox-nas“.`,
+      removeEntered: (name) => `${name} aus StrataProx entfernen?`,
+      checked: (apps) =>
+        apps === 0
+          ? 'Die Version des Systems wurde mit den Sicherheitshinweisen des Herstellers verglichen.'
+          : `Die Versionen des Systems und von ${apps} ${apps === 1 ? 'App' : 'Apps'} wurden mit den Sicherheitshinweisen des Herstellers verglichen.`,
+      minor: (n) =>
+        `${n} weitere ${n === 1 ? 'ist' : 'sind'} ohne Lösung, aber laut TrueNAS mit kleinem Risiko.`,
+      quiet: (day) =>
+        day
+          ? `Der Hersteller hat diese Versionsreihe zuletzt am ${day} in einem Sicherheitshinweis genannt. Was seither gefunden wurde, kann sie trotzdem betreffen: Wechsle auf eine aktuelle Version.`
+          : 'Der Hersteller nennt diese Versionsreihe in keinem Sicherheitshinweis. Das macht sie nicht sicher: Schau nach, ob sie noch gepflegt wird.',
+      noApps:
+        'Welche Apps installiert sind, wurde nicht gelesen. Über sie ist deshalb nichts gesagt.',
+      elsewhere: (n) =>
+        n === 1
+          ? '1 App ist von einem anderen Hersteller, dafür gibt es keine Liste:'
+          : `${n} Apps sind von anderen Herstellern, dafür gibt es keine Liste:`,
+      update: {
+        synology:
+          'Installiere das Update auf dem NAS selbst: Systemsteuerung → Aktualisieren & Wiederherstellen, und die Apps im Paket-Zentrum.',
+        qnap: 'Installiere das Update auf dem NAS selbst: in der Systemsteuerung bei der Firmware, und die Apps im App Center.',
+        truenas: 'Installiere das Update auf dem NAS selbst: System → Update.',
+      },
+    },
     guest: (id) => `VM ${id} dieses Clusters, von innen ausgelesen`,
     outdated:
       'Das Skript dort ist von einem älteren StrataProx. Richte es neu ein; das nächtliche Auslesen läuft weiter.',
@@ -258,7 +323,7 @@ export const security: Translation<typeof en> = {
     intro: 'Keine Lücken in Programmen, aber ein ebenso guter Weg hinein.',
     link: 'Zur Prüfung',
   },
-  look: 'Hinweise von Proxmox zum Selberlesen, weil kein Programm erkennt, um welche Versionen es geht',
+  look: 'Sicherheitshinweise zum Selberlesen, weil kein Programm sagen kann, welche Versionen sie betreffen',
   compare: 'Jetzt vergleichen',
   lists: {
     title: 'Woher die Antworten kommen',
@@ -288,10 +353,13 @@ export const security: Translation<typeof en> = {
     list: 'Maschinen, deren Liste nicht geholt werden konnte',
     image: 'Images, in denen nur ein Programm steckt',
     database: 'Images, deren Pakete nicht gelesen werden konnten',
+    release: 'NAS mit einer Version, zu der ihr Hersteller nichts sagt',
+    quiet: 'NAS mit einer Versionsreihe, die ihr Hersteller nicht mehr nennt',
+    noApps: 'Die Apps auf diesen NAS',
     docker: 'Docker in diesen, weil keiner seiner Container gelesen werden konnte',
     devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
     devicesText:
-      'Den Backup-Server verbindest du auf der Seite „Betrieb“, Linux-Maschinen weiter unten. Zu Switches, USVs und Ähnlichem hat StrataProx noch keinen Weg: Schau ab und zu auf der Seite des Herstellers nach neuer Firmware.',
+      'Den Backup-Server verbindest du auf der Seite „Betrieb“, Linux-Maschinen und NAS weiter unten. Zu Switches, USVs und Ähnlichem hat StrataProx noch keinen Weg: Schau ab und zu auf der Seite des Herstellers nach neuer Firmware.',
     appsOther: (n) =>
       `${n} Container auf den anderen Maschinen, die weder Docker noch Podman von root ${n === 1 ? 'kennt' : 'kennen'}, etwa von Kubernetes oder einem anderen Benutzer`,
     elsewhere: 'Einzelne Pakete von anderswo in diesen',

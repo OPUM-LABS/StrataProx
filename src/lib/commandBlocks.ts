@@ -124,8 +124,8 @@ export function commandBlocks(text: string, locale: Locale): CommandPart[] {
 export const blockText = (lines: CommandLine[]) => lines.map((l) => l.code).join('\n');
 
 /** A name in the GUI: words that start with a capital, a number or a bracket, e.g. “ZFS (RAID1)”. */
-const WORD = String.raw`(?:[\p{Lu}\d][\p{L}\d.\-]*|\([^)]*\))`;
-const NAME = String.raw`${WORD}(?:(?: | / )${WORD})*`;
+const WORD = String.raw`(?:[\p{Lu}\d](?:[\p{L}\d\-]|\.(?=[\p{L}\d]))*|\([^)]*\))`;
+const NAME = String.raw`${WORD}(?:(?: | / | & )${WORD})*`;
 const PATH = new RegExp(String.raw`${NAME}(?: → ${NAME})+`, 'gu');
 
 /** Text with the paths through the GUI (“Datacenter → Options → Migration Settings”) apart. */

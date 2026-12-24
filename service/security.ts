@@ -4,6 +4,8 @@ import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
 import { ALLOWED_TAG } from '../src/engine/allowVms.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
+import { checkNas } from '../src/engine/nasCheck.ts';
+import type { NasFacts } from '../src/engine/nasRead.ts';
 import { guestMacs, openHoles } from '../src/engine/onceEach.ts';
 import {
   advisoriesToLookAt,
@@ -31,7 +33,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 9;
+const RULES = 10;
 /** So long nobody waits for a slow mirror: then the page shows what there is, and the rest later. */
 const PATIENCE = 20_000;
 /** One comparison must never hold up the reads of the next night. */
@@ -77,6 +79,9 @@ function oneOfEach(lists: readonly PackageList[]): { list: PackageList; name: st
   });
   return [...by.values()].map(({ list, names }) => ({ list, name: names.sort().join(', ') }));
 }
+
+/** A NAS tells its version and those of its apps instead of packages. */
+const nasOf = (root: Root) => (root.strataprox === 'nas' ? (root.nas as NasFacts) : null);
 
 /** What keeps StrataProx from looking into a VM. */
 function whyNot(
@@ -226,13 +231,14 @@ export class Security {
       for (const p of l.packages) set.add(p.source);
       if (l.vm || (l.id === undefined && !l.app)) set.add('linux');
     }
-    const fetched = this.lists.refresh(Object.keys(wanted), [...releases.values()]);
+    const nas = [...new Set(roots.flatMap((r) => nasOf(r)?.maker ?? []))];
+    const fetched = this.lists.refresh(Object.keys(wanted), [...releases.values()], nas);
     /** false = there was nothing to say yet. */
     const write = async (last: boolean): Promise<boolean> => {
       // Switched off, or the server removed in the meantime.
       if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return true;
       const stamp = last ? this.stampOf(id, readAt) : '';
-      const lists = await this.lists.read(wanted, makers);
+      const lists = await this.lists.read(wanted, makers, nas);
       const report = this.reportOf(machines, failed, all, lists);
       if (!this.on) return true;
       if (!last && report.machines.every((m) => m.unknown)) return false;
@@ -271,8 +277,21 @@ export class Security {
     const checked: CheckedMachine[] = [];
     const oldVms: SecurityReport['oldVms'] = [];
     const macs = guestMacs(roots);
+    const look: SecurityReport['look'] = [];
     for (const { root, lists: mine } of machines) {
       const node = str(obj(root.system).hostname);
+      const nas = nasOf(root);
+      if (nas) {
+        const { look: more, ...got } = checkNas(nas, lists.nas ?? {}, lists, this.now());
+        look.push(...more);
+        checked.push({
+          ...{ kind: 'device', nas: nas.maker, node, name: node, docker: nas.docker },
+          system: `${nas.system} ${nas.version}`,
+          ...got,
+          ...(nas.apps === null && nas.maker !== 'truenas' ? { noApps: true } : {}),
+        });
+        continue;
+      }
       const device = root.strataprox === 'machine';
       const itself = device ? ('device' as const) : ('server' as const);
       const kernel = str(obj(root.system).kernel).trim();
@@ -353,11 +372,10 @@ export class Security {
         }))
         .sort((a, b) => a.id - b.id),
       oldVms: oldVms.sort((a, b) => a.id - b.id),
-      look: advisoriesToLookAt(lists.advisories, all).map(({ id: a, title, url }) => ({
-        id: a,
-        title,
-        url,
-      })),
+      look: [
+        ...advisoriesToLookAt(lists.advisories, all).map(({ id: a, title, url }) => ({ id: a, title, url })), // prettier-ignore
+        ...look,
+      ],
       ...(lists.missing?.length ? { missing: [...lists.missing] } : {}),
       ...(appsLeft > 0 ? { appsLeft } : {}),
       ...(appsOther > 0 ? { appsOther } : {}),

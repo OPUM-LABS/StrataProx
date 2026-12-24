@@ -10,7 +10,8 @@ export const LIKELY_FROM = 0.1;
 export const canBeRepaired = (f: Finding): boolean => f.state !== 'waiting';
 
 /** Everything in it that has a list was compared; only then may it look well. */
-export const isWhole = (m: CheckedMachine): boolean => !m.unknown && !m.cut && !m.noAdvisories;
+export const isWhole = (m: CheckedMachine): boolean =>
+  !m.unknown && !m.cut && !m.noAdvisories && !m.noApps && m.quietSince === undefined;
 
 export const attackedHoles = (m: CheckedMachine): Hole[] => [
   ...new Map(

@@ -99,6 +99,12 @@ describe('the commands of a step, taken apart for reading', () => {
       ['Datacenter', 'Options', 'Migration Settings'],
       ', or the file.',
     ]);
+    expect(guiPaths('Control Panel → Update & Restore. Then choose PVE 9.4 → Options.')).toEqual([
+      ['Control Panel', 'Update & Restore'],
+      '. Then choose ',
+      ['PVE 9.4', 'Options'],
+      '.',
+    ]);
     expect(guiPaths('(Administration → Storage / Disks, Directory)')).toEqual([
       '(',
       ['Administration', 'Storage / Disks'],

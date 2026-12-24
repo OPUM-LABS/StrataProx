@@ -25,12 +25,12 @@ run in the VM, and without the tag nothing is read any more.
 This works with Debian, Ubuntu and Alpine. AlmaLinux and Rocky Linux do not let their agent hand out files: connect such
 a VM as described below. There is no list for Windows.
 
-## Other Linux machines
+## Other machines and NAS
 
 What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server of its own. It also works in a VM, and
 then covers what the guest agent cannot: Docker in the VM, AlmaLinux and Rocky Linux. Such a VM counts once.
 
-1. Under **Other Linux machines**, choose **“Connect a machine”** and enter its address.
+1. Under **Other machines and NAS**, choose **“Connect a machine”** and enter its address.
 2. Compare the fingerprint with the one on the console of the machine.
 3. Enter an account and its password, then **“Connect and read”**. It has to be root or an account that may use `sudo`.
 
@@ -44,6 +44,23 @@ PermitRootLogin forced-commands-only
 ```
 
 A Proxmox VE server or Proxmox Backup Server does not belong here: [connect it as a server](read-servers.md).
+
+### A NAS
+
+StrataProx compares the version of the system with the advisories of its maker, and with Synology and QNAP also those of
+the apps. For that it gets a key that can show these versions and nothing else. No program is installed on the NAS.
+
+| NAS         | How to connect it                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| Synology    | Switch on SSH. Take an account of the administrators, with the user home service on                  |
+| QNAP        | Switch on SSH. Take an account of the administrators                                                 |
+| TrueNAS     | Create an account just for this, put the line from StrataProx into its public SSH key, switch on SSH |
+| Any, no SSH | Choose **“NAS without SSH”** and enter the version from the page of the NAS, again after each update |
+
+SSH is a door of its own: with the firewall of the NAS, let only the address of StrataProx in. OpenMediaVault is Debian,
+so connect it as a Linux machine. For Unraid there is no list.
+
+Some advisories do not say which versions they are about. These are listed under **Advisories to read yourself**.
 
 ## Docker and Podman
 
@@ -63,11 +80,12 @@ checked. Docker inside a VM is checked if you connect the VM as another Linux ma
 
 ## What it can and cannot tell
 
-| Checked                                                           | Not checked                                                 |
-| ----------------------------------------------------------------- | ----------------------------------------------------------- |
-| Packages of Debian 12, 13 and 14                                  | Programs installed by hand, and packages from other sources |
-| Packages of Alpine, Ubuntu, AlmaLinux and Rocky Linux (from 9 on) | Other systems, such as Fedora, openSUSE or Arch             |
-| Packages of Proxmox, by its security advisories                   | Mistakes in the configuration, web applications, firmware   |
+| Checked                                                            | Not checked                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Packages of Debian 12, 13 and 14                                   | Programs installed by hand, and packages from other sources |
+| Packages of Alpine, Ubuntu, AlmaLinux and Rocky Linux (from 9 on)  | Other systems, such as Fedora, openSUSE or Arch             |
+| DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP | Unraid, containers on a NAS, apps of other makers           |
+| Packages of Proxmox, by its security advisories                    | Mistakes in the configuration, web applications, firmware   |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -102,6 +120,13 @@ A list can only hold what somebody has reported. No finding does not mean that n
 - **Another Linux machine** gets `/usr/local/lib/strataprox/machine.sh` and a line in root's `authorized_keys`. By hand it
   goes away with `sh /root/strataprox-machine.sh --remove`. Docker and Podman are asked with `ps`, `inspect` and `cp`;
   nothing is run in a container. Those of Kubernetes, or of Podman without root, are only counted.
+- **On a NAS** the key is a line in `~/.ssh/authorized_keys` of the account, which ends with `strataprox-nas`. It is bound
+  to one command that shows the version files. Delete the line, and the key is gone.
+- **Advisories of the NAS makers:** the [list of TrueNAS](https://security.truenas.com/), which has every version by
+  itself; the [advisories of Synology](https://www.synology.com/en-global/security/advisory) since 2021, each with a
+  table of what is repaired; and the [list of QNAP](https://www.qnap.com/en/security-advisories). The list of a maker
+  is fetched once such a NAS is connected, and always as a whole: the maker can tell at most that somebody has one,
+  not which version. A line of versions that its maker has not named for a year and a half is shown as such.
 - **Limits,** so that no container can disturb the read: 20,000 packages for each machine and 300 containers of Docker
   on each server. What goes beyond is named as not checked.
 - **Files:** `security/` in the data folder. Switching it off deletes them.

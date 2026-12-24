@@ -9,6 +9,7 @@ import type { InstalledPackage, PackageList } from './installedPackages.ts';
 import { Findings, rate } from './findings.ts';
 import { debianKernel, kernelName } from './guestKernel.ts';
 import { checkByMaker, type MakerList, makerOf } from './makers.ts';
+import type { NasLists } from './nasCheck.ts';
 import { compareDeb } from './packageVersion.ts';
 import type { Advisory, AdvisoryFix } from './proxmoxAdvisories.ts';
 
@@ -67,6 +68,8 @@ export interface SecurityLists {
   debianSources: Readonly<Record<string, ReadonlySet<string>>>;
   /** `alpine-3.22`, `ubuntu-noble`; one that is missing has no list. */
   makers: Readonly<Record<string, MakerList>>;
+  /** Of the makers of NAS; missing = none was needed. */
+  nas?: NasLists;
   advisories: readonly Advisory[];
   attacked: ReadonlySet<string>;
   likely: ReadonlyMap<string, number>;

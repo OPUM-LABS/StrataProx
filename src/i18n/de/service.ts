@@ -229,6 +229,15 @@ export const service: Translation<typeof en> = {
       'Das ist ein Proxmox-Server. Verbinde ihn auf der Seite „Betrieb“ unter „Über SSH auslesen“: Dort liest StrataProx mehr als seine Pakete.',
     rootLogin:
       'Der SSH-Server dort lässt niemanden als root herein, auch nicht mit einem Schlüssel. Erlaube es nur für Schlüssel, die einen einzigen Befehl starten können: Schreib `PermitRootLogin forced-commands-only` in /etc/ssh/sshd_config, lade den SSH-Server neu und versuch es noch einmal.',
+    noNas: 'Das ist weder ein Synology- noch ein QNAP-NAS. Verbinde es als Linux-Maschine.',
+    trueNas:
+      'Das ist ein TrueNAS. Es verwaltet die Schlüssel seiner Konten selbst: Wähl „TrueNAS“ und trag den Schlüssel dort ein.',
+    noHome:
+      'Dieses Konto hat auf dem NAS keinen eigenen Ordner, und dort muss der Schlüssel hin. Schalte ihn bei Synology ein: Systemsteuerung, Benutzer & Gruppe, Erweitert, Benutzer-Home-Dienst. Dann versuch es noch einmal.',
+    homeOpen:
+      'In den Ordner dieses Kontos dürfen auch andere schreiben, deshalb nimmt der SSH-Server keinen Schlüssel daraus. Melde dich dort mit diesem Konto an, führ `chmod 755 ~` aus und versuch es noch einmal.',
+    version:
+      'So sieht eine Version dieses Systems nicht aus. Trag sie ein, wie das NAS sie zeigt, mit der Nummer des Builds.',
     noSudo:
       'Dieses Konto bekommt dort mit seinem Passwort keine Root-Rechte. Nimm eines, das sudo verwenden darf, oder root, oder führ den Block selbst aus.',
     noPassword: 'Lege zuerst das Root-Passwort der installierten Server fest.',

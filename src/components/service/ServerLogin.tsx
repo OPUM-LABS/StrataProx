@@ -20,6 +20,7 @@ export function ServerLogin({
   onSubmit,
   children,
   otherwise,
+  instead,
   start = '',
   password,
   wrong,
@@ -33,6 +34,8 @@ export function ServerLogin({
   children?: ReactNode;
   /** Another way than the password, once the server answered. */
   otherwise?: (server: FoundServer) => ReactNode;
+  /** In place of the password, below the fingerprint. */
+  instead?: (server: FoundServer) => ReactNode;
   /** The address, when it is known. */
   start?: string;
   /** As in the form for the password. */
@@ -60,6 +63,15 @@ export function ServerLogin({
       setBusy(false);
     }
   };
+  const proof = found && (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{f.text}</p>
+      <p className="font-mono text-sm break-all">{found.fingerprint}</p>
+      <p className="text-sm">{t.service.reading.compareOn}</p>
+      <Commands text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
+      <p className="text-sm text-slate-600 dark:text-slate-400">{f.trust}</p>
+    </div>
+  );
   return (
     <div className="flex flex-col gap-3">
       <form
@@ -102,21 +114,22 @@ export function ServerLogin({
       )}
       {found && (
         <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
-          <PasswordForm
-            action={action}
-            onSubmit={(given) => onSubmit(found, given)}
-            {...(password ? { label: password } : {})}
-            {...(wrong ? { wrong } : {})}
-          >
-            <div className="flex flex-col gap-2">
-              <p className="text-sm">{f.text}</p>
-              <p className="font-mono text-sm break-all">{found.fingerprint}</p>
-              <p className="text-sm">{t.service.reading.compareOn}</p>
-              <Commands text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
-              <p className="text-sm text-slate-600 dark:text-slate-400">{f.trust}</p>
-            </div>
-            {children}
-          </PasswordForm>
+          {instead ? (
+            <>
+              {proof}
+              {instead(found)}
+            </>
+          ) : (
+            <PasswordForm
+              action={action}
+              onSubmit={(given) => onSubmit(found, given)}
+              {...(password ? { label: password } : {})}
+              {...(wrong ? { wrong } : {})}
+            >
+              {proof}
+              {children}
+            </PasswordForm>
+          )}
           {otherwise?.(found)}
         </div>
       )}

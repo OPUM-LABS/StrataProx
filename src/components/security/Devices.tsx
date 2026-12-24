@@ -1,6 +1,7 @@
 import { Plug, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceList } from '../../engine/deviceList.ts';
+import { nasKeyLine } from '../../engine/nasRead.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { canEdit, isAdmin } from '../../lib/service.ts';
 import {
@@ -16,8 +17,10 @@ import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { PasswordForm } from '../service/PasswordForm.tsx';
 import { Button } from '../ui/Button.tsx';
+import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Account, ConnectDevice } from './ConnectDevice.tsx';
+import { EnterNas } from './EnterNas.tsx';
 
 const POLL_MS = 2000;
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
@@ -86,10 +89,12 @@ export function Devices({
       reading.current.add(id);
       await refresh();
     });
-  const add = (id: string, of: string) => {
+  const add = (id: string, of: string, entered = false) => {
     setAdding(null);
     set([...devices.filter((d) => d.connection !== id), { connection: id, ...(of ? { of } : {}) }]);
-    void read(id);
+    if (!entered) return void read(id);
+    // The project knows of it only after this.
+    void refresh().then(() => done.current());
   };
   const forget = (id: string) => {
     set(devices.filter((d) => d.connection !== id));
@@ -98,7 +103,9 @@ export function Devices({
   };
 
   const remove = (s: ServiceServer, then: () => void) => {
-    if (!window.confirm(t.removeConfirm(s.last?.name || s.address))) return;
+    const name = s.last?.name || s.address;
+    const ask = s.manual ? t.nas.removeEntered : s.nas ? t.nas.removeConfirm : t.removeConfirm;
+    if (!window.confirm(ask(name))) return;
     void attempt(async () => {
       await removeServer(s.id);
       then();
@@ -106,9 +113,9 @@ export function Devices({
   };
 
   const labels = new Map(deviceList(config, locale).map((d) => [d.key, d.label]));
-  // The one device of a design that always is a small Linux machine.
-  const waiting = ['qdevice', 'witness'].filter(
-    (k) => labels.has(k) && !devices.some((d) => d.of === k),
+  // The devices of a design that can be connected here.
+  const waiting = [...labels.keys()].filter(
+    (k) => /^(?:qdevice|witness|nas-.*)$/.test(k) && !devices.some((d) => d.of === k),
   );
   const mine = devices.map((d) => ({ ...d, server: machines.find((s) => s.id === d.connection) }));
   const others = machines.filter((s) => !devices.some((d) => d.connection === s.id));
@@ -155,6 +162,8 @@ export function Devices({
                   label={(of && labels.get(of)) ?? ''}
                   guest={guests.get(connection)}
                   onRead={() => void read(connection)}
+                  onEntered={() => add(connection, of ?? '', true)}
+                  publicKey={state.key}
                   onRemoved={() => forget(connection)}
                   onRemove={() => remove(server, () => forget(connection))}
                 />
@@ -195,7 +204,9 @@ function Device({
   server: s,
   label,
   guest,
+  publicKey,
   onRead,
+  onEntered,
   onRemoved,
   onRemove,
 }: {
@@ -204,7 +215,10 @@ function Device({
   label: string;
   /** The VM of the cluster it is. */
   guest: number | undefined;
+  publicKey: string;
   onRead: () => void;
+  /** A new version was typed in. */
+  onEntered: () => void;
   onRemoved: () => void;
   /** Only here: the key stays there. */
   onRemove: () => void;
@@ -214,11 +228,12 @@ function Device({
   const r = T.service.reading;
   const dates = useDateLocale();
   const [removing, setRemoving] = useState(false);
+  const [entering, setEntering] = useState(false);
   const [user, setUser] = useState(s.signIn ?? 'root');
   const time = (at: string) => new Date(at).toLocaleString(dates);
   const name = s.last?.name || s.address;
   const why = s.error && { ...r.kinds, failed: t.failed, data: t.data }[s.error.kind];
-  const broken = s.outdated || s.error?.kind === 'denied' || s.error?.kind === 'failed';
+  const broken = s.outdated || ['denied', 'failed', ...(s.nas ? ['data'] : [])].includes(s.error?.kind ?? ''); // prettier-ignore
   const form = { label: t.password, wrong: t.wrong };
   return (
     <div className="flex flex-col gap-2">
@@ -229,14 +244,18 @@ function Device({
             {label && <span className="font-normal"> ({label})</span>}
           </p>
           <p className={muted}>
-            <span className="font-mono">{s.address}</span>
-            {', '}
-            {s.last ? t.last(time(s.last.at)) : t.never}
+            {!s.manual && <span className="font-mono">{s.address}, </span>}
+            {!s.last ? t.never : (s.manual ? t.nas.entered : t.last)(time(s.last.at))}
           </p>
           {guest !== undefined && <p className={muted}>{t.guest(guest)}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canEdit && (
+          {s.manual && isAdmin && (
+            <Button onClick={() => setEntering(!entering)}>
+              {entering ? t.cancel : t.nas.renew}
+            </Button>
+          )}
+          {canEdit && !s.manual && (
             <Button
               disabled={s.reading}
               icon={<RefreshCw className={`h-4 w-4 ${s.reading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden />} // prettier-ignore
@@ -246,12 +265,23 @@ function Device({
             </Button>
           )}
           {isAdmin && !removing && (
-            <Button variant="danger" onClick={() => setRemoving(true)}>
+            <Button variant="danger" onClick={() => (s.manual ? onRemove() : setRemoving(true))}>
               {r.remove}
             </Button>
           )}
         </div>
       </div>
+      {entering && (
+        <div className={box}>
+          <EnterNas
+            id={s.id}
+            onDone={() => {
+              setEntering(false);
+              onEntered();
+            }}
+          />
+        </div>
+      )}
       {s.error && !s.reading && (
         <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">
           {r.failedAt(time(s.error.at))} {why}
@@ -271,8 +301,13 @@ function Device({
               return null;
             }}
           >
-            <Account user={user} onChange={setUser} />
+            <Account user={user} {...(s.nas ? { hint: '' } : {})} onChange={setUser} withPassword />
           </PasswordForm>
+          {s.nas && (
+            <div className="mt-3">
+              <CodeBlock title={t.nas.line} code={nasKeyLine(publicKey)} />
+            </div>
+          )}
         </div>
       )}
       {removing && (
@@ -295,8 +330,8 @@ function Device({
               </>
             }
           >
-            <p className="text-sm">{t.removeText(name)}</p>
-            <Account user={user} onChange={setUser} />
+            <p className="text-sm">{(s.nas ? t.nas.removeText : t.removeText)(name)}</p>
+            {!s.nas && <Account user={user} onChange={setUser} withPassword />}
           </PasswordForm>
         </div>
       )}

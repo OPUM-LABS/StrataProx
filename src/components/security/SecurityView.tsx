@@ -412,6 +412,9 @@ const MAKERS: Record<string, { name: string; url: string }> = {
   ubuntu: { name: 'Ubuntu', url: 'https://ubuntu.com/security/notices' },
   almalinux: { name: 'AlmaLinux', url: 'https://errata.almalinux.org/' },
   rocky: { name: 'Rocky Linux', url: 'https://errata.rockylinux.org/' },
+  synology: { name: 'Synology', url: 'https://www.synology.com/en-global/security/advisory' },
+  qnap: { name: 'QNAP', url: 'https://www.qnap.com/en/security-advisories' },
+  truenas: { name: 'TrueNAS', url: 'https://security.truenas.com/' },
 };
 
 /** Where the answers come from and how old the lists are. */
@@ -432,7 +435,7 @@ function Lists({
     ...Object.entries(makers).map(([key, state]) => {
       const [maker = '', release = ''] = key.split('-');
       const { name, url } = MAKERS[maker] ?? { name: maker, url: '' };
-      return { id: key, url, name: t.lists.maker(`${name} ${release}`), state };
+      return { id: key, url, name: t.lists.maker(`${name} ${release}`.trim()), state };
     }),
   ];
   return (

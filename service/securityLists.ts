@@ -32,7 +32,9 @@ import {
 } from '../src/engine/securityCheck.ts';
 import type { MakerFix, MakerList, makerOf } from '../src/engine/makers.ts';
 import type { ListId, ListState } from '../src/lib/serviceTypes.ts';
+import { NAS_MAKERS, type NasMaker } from '../src/engine/nasRead.ts';
 import { fetchMakerList, type KeptMakerList } from './makerLists.ts';
+import { fetchNasList, type KeptNas, nasCves, nasListOf } from './nasLists.ts';
 import { readPrivate, writePrivate } from './privateFile.ts';
 
 /**
@@ -308,17 +310,25 @@ export class SecurityListStore {
   private textOf = async (url: string) =>
     (await this.bytesOf(url, 30 * 1024 * 1024)).toString('utf8');
 
-  private keptMaker(key: string): KeptMakerList | null {
+  private packed(key: string): unknown {
     try {
-      const at = this.path(`maker-${key}.json.gz`);
-      return JSON.parse(gunzipSync(readFileSync(at)).toString('utf8')) as KeptMakerList;
+      return JSON.parse(gunzipSync(readFileSync(this.path(`maker-${key}.json.gz`))).toString('utf8')); // prettier-ignore
     } catch {
       return null;
     }
   }
+  private keptMaker = (key: string) => this.packed(key) as KeptMakerList | null;
+  private pack = (key: string, list: unknown) =>
+    writeFileSync(this.path(`maker-${key}.json.gz`), gzipSync(JSON.stringify(list)), {
+      mode: 0o600,
+    });
 
   /** Everything that is not fresh, for the releases of Debian and the others the machines have. */
-  async refresh(releases: readonly string[], makers: readonly MakerRelease[] = []): Promise<void> {
+  async refresh(
+    releases: readonly string[],
+    makers: readonly MakerRelease[] = [],
+    nas: readonly NasMaker[] = [],
+  ): Promise<void> {
     const mine = DEBIAN_RELEASES.filter((r) => releases.includes(r));
     if (mine.length > 0)
       await this.renew('debian.json.gz', FRESH, () =>
@@ -350,12 +360,17 @@ export class SecurityListStore {
     const theirs = makers.slice(0, MAX_MAKERS).map(({ maker, release, key }) =>
       this.renew(`maker-${key}.json.gz`, FRESH, async () => {
         const get = (url: string, max: number) => this.bytesOf(url, max);
-        const list = await fetchMakerList(maker, release, get, this.keptMaker(key), this.now());
-        writeFileSync(this.path(`maker-${key}.json.gz`), gzipSync(JSON.stringify(list)), {
-          mode: 0o600,
-        });
+        this.pack(key, await fetchMakerList(maker, release, get, this.keptMaker(key), this.now()));
       }),
     );
+    for (const maker of NAS_MAKERS.filter((m) => nas.includes(m)))
+      theirs.push(
+        this.renew(`maker-${maker}.json.gz`, FRESH, async () => {
+          const get = (url: string, max: number) => this.bytesOf(url, max);
+          const kept = this.packed(maker) as KeptNas | null;
+          this.pack(maker, await fetchNasList(maker, get, kept, this.now()));
+        }),
+      );
     await this.renew('advisories.json', FRESH, () => this.fetchAdvisories());
     await this.renew('attacked.json', FRESH, async () => {
       const d = JSON.parse(await this.textOf(ATTACKED)) as { vulnerabilities?: unknown[] };
@@ -401,7 +416,15 @@ export class SecurityListStore {
     wanted: Readonly<Record<string, ReadonlySet<string>>>,
     /** By key: the names to look for. */
     others: Readonly<Record<string, ReadonlySet<string>>> = {},
+    nasMakers: readonly NasMaker[] = [],
   ): Promise<SecurityLists> {
+    const nas = Object.assign(
+      {},
+      ...nasMakers.map((m) => {
+        const kept = this.packed(m) as KeptNas | null;
+        return kept ? nasListOf(kept) : {};
+      }),
+    ) as NonNullable<SecurityLists['nas']>;
     const makers: Record<string, MakerList> = {};
     for (const [key, names] of Object.entries(others)) {
       const kept = this.keptMaker(key);
@@ -455,6 +478,7 @@ export class SecurityListStore {
       ...Object.values(makers).flatMap((m) =>
         [...m.fixes.values()].flatMap((l) => l.flatMap((f) => f.cves)),
       ),
+      ...nasCves(nas),
     ]);
     const likely = new Map<string, number>();
     if (existsSync(this.path('likely.csv.gz'))) {
@@ -478,6 +502,7 @@ export class SecurityListStore {
       debian,
       debianSources,
       makers,
+      nas,
       advisories,
       attacked: new Set(json<string[]>('attacked.json', [])),
       likely,

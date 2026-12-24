@@ -242,7 +242,7 @@ const runInput = (args: string) =>
  * The same with `sh`, as a small Linux has no bash. Someone else than root becomes it by `sudo`:
  * the first line of the input is the password then, and it only ever goes on through a pipe.
  */
-const runAsRoot = (user: string) =>
+const runWithSh = (user: string) =>
   user === 'root'
     ? `sh -c 'f=$(mktemp) && cat > "$f" && sh "$f"; r=$?; rm -f "$f"; exit $r'`
     : `sh -c 'IFS= read -r p; f=$(mktemp) && cat > "$f" || exit 1; if command -v sudo > /dev/null; then printf "%s\\n" "$p" | sudo -S -p "" sh "$f"; r=$?; else echo "strataprox-no sudo"; r=5; fi; rm -f "$f"; exit $r'`;
@@ -270,8 +270,8 @@ export function runWithPassword(
   /** Options of the script, fixed or checked: never as a user typed them. */
   scriptArgs = '',
   onOutput: (chunk: Buffer) => void = () => undefined,
-  /** A Linux machine that is no Proxmox server; the script gets no options there. */
-  machine = false,
+  /** Beside the cluster: the script runs with `sh`, as root or as the account itself. */
+  machine: '' | 'root' | 'account' = '',
 ): Promise<PasswordRun> {
   const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
   writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
@@ -297,7 +297,7 @@ export function runWithPassword(
   const args = [
     ...['-F', '/dev/null', '-T', ...options],
     ...['-p', String(target.port), '-l', target.user, '--', target.host],
-    machine ? runAsRoot(target.user) : runInput(scriptArgs),
+    machine ? runWithSh(machine === 'root' ? target.user : 'root') : runInput(scriptArgs),
   ];
   return new Promise((resolve) => {
     const ssh = spawn('ssh', args, {
@@ -325,7 +325,7 @@ export function runWithPassword(
       onOutput(c);
     };
     ssh.stdin.on('error', () => undefined);
-    ssh.stdin.end(machine && target.user !== 'root' ? `${password}\n${script}` : script);
+    ssh.stdin.end(machine === 'root' && target.user !== 'root' ? `${password}\n${script}` : script);
     ssh.stdout.on('data', (c: Buffer) => {
       add(c);
       size += c.length;

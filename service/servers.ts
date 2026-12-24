@@ -8,6 +8,14 @@ import { parseCollected } from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import { machineRead } from '../src/engine/machineRead.ts';
 import { MACHINE_SCRIPT, machineRemoval, machineSetup } from '../src/engine/machineScript.ts';
+import {
+  NAS_LINE_VERSION,
+  nasByHand,
+  nasFactsOf,
+  nasRemoval,
+  nasRoot,
+  nasSetup,
+} from '../src/engine/nasRead.ts';
 import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import {
   isAccount,
@@ -50,6 +58,12 @@ interface Settings extends ReadSchedule {
   lastNight: string;
 }
 
+/** What the key on a NAS shows, as it is kept. */
+function nasRead(text: string, address: string, at: string) {
+  const got = nasFactsOf(text);
+  return got && nasRoot(got.host || address, got.facts, at);
+}
+
 const MAX_SERVERS = 100;
 /** What `sudo` says when it gives no root rights, also the one in Rust of a newer Ubuntu. */
 const NO_SUDO =
@@ -70,7 +84,7 @@ export class ServiceError extends Error {
 function describe(text: string): Omit<NonNullable<ServiceServer['last']>, 'at'> | null {
   try {
     const d = JSON.parse(text) as Record<string, unknown>;
-    if (d.strataprox === 'machine')
+    if (d.strataprox === 'machine' || d.strataprox === 'nas')
       return { name: String((d.system as { hostname?: unknown }).hostname), servers: 1, failed: 0 };
     if (d.strataprox === 'collector') {
       const system = d.system as { hostname?: unknown } | undefined;
@@ -183,7 +197,7 @@ export class Servers {
     this.nightly = (async () => {
       this.log(`Nightly read of ${this.list.length} servers`);
       for (const s of [...this.list]) {
-        if (!this.list.includes(s) || this.running.has(s.id)) continue;
+        if (!this.list.includes(s) || s.manual || this.running.has(s.id)) continue;
         await this.read(s.id, s.peers ?? []).catch(() => undefined);
       }
       if (this.list.length > 0) await this.onNight();
@@ -273,16 +287,18 @@ export class Servers {
       key: readKey(this.dataDir),
       schedule: { at: this.settings.at, keepDays: this.settings.keepDays },
       zone: currentZone(),
-      servers: this.list.map(
-        ({ id, address, last, error, hostKey, collector, machine, signIn }) => ({
-          ...{ id, address, last, error },
-          fingerprint: fingerprintOf(hostKey),
-          reading: this.running.has(id),
-          outdated: collector !== '' && collector !== (machine ? CURRENT_MACHINE : CURRENT),
-          ...(machine ? { machine } : {}),
-          ...(signIn ? { signIn } : {}),
-        }),
-      ),
+      servers: this.list.map((s) => ({
+        ...{ id: s.id, address: s.address, last: s.last, error: s.error },
+        fingerprint: s.hostKey && fingerprintOf(s.hostKey),
+        reading: this.running.has(s.id),
+        outdated:
+          s.collector !== '' &&
+          s.collector !== (s.nas ? NAS_LINE_VERSION : s.machine ? CURRENT_MACHINE : CURRENT),
+        ...(s.machine ? { machine: s.machine } : {}),
+        ...(s.nas ? { nas: s.nas } : {}),
+        ...(s.manual ? { manual: s.manual } : {}),
+        ...(s.signIn ? { signIn: s.signIn } : {}),
+      })),
     };
   }
 
@@ -302,7 +318,8 @@ export class Servers {
   }
 
   /** `hostKey` is the one whose fingerprint was compared. */
-  add(address: string, hostKey: string, machine = false): string {
+  add(address: string, hostKey: string, kind: '' | 'machine' | 'nas' = '', user = ''): string {
+    if (user && !isAccount(user)) throw new ServiceError('input');
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
     if (!isHostKey(hostKey)) throw new ServiceError('input');
@@ -312,7 +329,8 @@ export class Servers {
     const id = randomBytes(8).toString('hex');
     this.list.push({
       ...{ id, address: name, hostKey, collector: '', last: null, error: null },
-      ...(machine ? { machine: true as const } : {}),
+      ...(kind ? { machine: true as const } : {}),
+      ...(kind === 'nas' ? { nas: true as const, signIn: user || 'admin' } : {}),
     });
     this.save();
     this.log(`Server added: ${name}`);
@@ -325,13 +343,15 @@ export class Servers {
    * that. The password is used for this one connection and kept nowhere. A server that is known
    * keeps its ID and its kept days, also with another host key: `hostKey` is the compared one.
    *
-   * With `user` it is a Linux machine that is no Proxmox server, and `user` signs in there.
+   * With `user` it is a Linux machine that is no Proxmox server, and `user` signs in there. On a
+   * NAS the key stays with this account, and shows nothing but versions.
    */
   async connect(
     address: string,
     hostKey: string,
     password: string,
     user?: string,
+    nas = false,
   ): Promise<{ id: string } | { output: string }> {
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
@@ -340,15 +360,16 @@ export class Servers {
     const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
     const before = this.list.find((s) => s.address === name);
     // A server of the cluster does not become a machine beside it, or the other way round.
-    if (before && !!before.machine !== (user !== undefined)) throw new ServiceError('known');
+    if (before && (!!before.machine !== (user !== undefined) || !!before.nas !== nas))
+      throw new ServiceError('known');
     const key = readKey(this.dataDir);
-    const script = user === undefined ? readerScript(key) : machineSetup(key);
-    const r = await this.block({ address: name, hostKey }, password, script, user);
+    const script = user === undefined ? readerScript(key) : nas ? nasSetup(key) : machineSetup(key);
+    const r = await this.block({ address: name, hostKey }, password, script, user, nas);
     if ('output' in r) return r;
     this.log(`Allowed to read ${name}, with its password`);
     const known =
       this.list.find((s) => s.address === name) ??
-      this.get(this.add(name, hostKey, user !== undefined));
+      this.get(this.add(name, hostKey, user === undefined ? '' : nas ? 'nas' : 'machine'));
     if (user !== undefined) known.signIn = user;
     known.hostKey = hostKey;
     known.error = null;
@@ -360,8 +381,9 @@ export class Servers {
 
   /** The same for a server that is connected, with the host key confirmed before. */
   reconnect(id: string, password: string, user = '') {
-    const { address, hostKey, machine, signIn } = this.get(id);
-    return this.connect(address, hostKey, password, machine && (user || signIn || 'root'));
+    const { address, hostKey, machine, nas, signIn } = this.get(id);
+    const as = machine && (user || signIn || 'root');
+    return this.connect(address, hostKey, password, as, nas);
   }
 
   /** Takes the key and the collector off the server, then forgets it. */
@@ -373,7 +395,11 @@ export class Servers {
     const server = this.get(id);
     if (user && !isAccount(user)) throw new ServiceError('input');
     const r = server.machine
-      ? await this.block(server, password, machineRemoval(), user || server.signIn || 'root')
+      ? await this.block(
+          ...([server, password, server.nas ? nasRemoval() : machineRemoval()] as const),
+          // On a NAS the key lies with the account that reads.
+          ...([(!server.nas && user) || server.signIn || 'root', server.nas] as const),
+        )
       : await this.block(server, password, readerRemoval());
     if ('output' in r) return r;
     this.remove(id);
@@ -387,6 +413,7 @@ export class Servers {
     script: string,
     /** Of a Linux machine: who signs in there. */
     machine?: string,
+    nas = false,
   ): Promise<{ ok: true } | { output: string }> {
     if (password === '' || password.length > 1024 || /[\0\r\n]/.test(password))
       throw new ServiceError('input');
@@ -400,7 +427,7 @@ export class Servers {
       const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(120_000)]);
       const r = await runWithPassword(
         ...([this.dataDir, target, password, script, signal] as const),
-        ...([undefined, undefined, machine !== undefined] as const),
+        ...([undefined, undefined, machine === undefined ? '' : nas ? 'account' : 'root'] as const),
       );
       if (r.failure?.kind === 'denied') throw new ServiceError('password');
       if (r.failure?.kind === 'hostKey') throw new ServiceError('otherHostKey');
@@ -408,12 +435,44 @@ export class Servers {
       const no = machine && /^strataprox-no (\w+)$/m.exec(r.output)?.[1];
       if (no === 'proxmox') throw new ServiceError('proxmox');
       if (no === 'login') throw new ServiceError('rootLogin');
+      if (no === 'nas') throw new ServiceError('noNas');
+      if (no === 'truenas') throw new ServiceError('trueNas');
+      if (no === 'home') throw new ServiceError('noHome');
+      if (no === 'homeOpen') throw new ServiceError('homeOpen');
       if (no || (machine && r.code !== 0 && NO_SUDO.test(r.output)))
         throw new ServiceError('noSudo');
       return r.code === 0 ? { ok: true } : { output: r.output };
     } finally {
       this.running.delete(key);
     }
+  }
+
+  /**
+   * A NAS without a way in: what stands on its own page is typed in, and compared every night like
+   * any other. The same for one that is there, after an update.
+   */
+  enterNas(id: string, name: string, system: string, version: string): string {
+    const facts = nasByHand(system, version);
+    if (!facts) throw new ServiceError('version');
+    const before = id ? this.get(id) : null;
+    if (before && !before.manual) throw new ServiceError('input');
+    const address = before?.address ?? name.trim();
+    if (!/^[\p{L}\d](?:[\p{L}\d ._-]{0,61}[\p{L}\d])?$/u.test(address))
+      throw new ServiceError('input');
+    if (!before && this.list.some((s) => s.address === address)) throw new ServiceError('known');
+    if (!before && this.list.length >= MAX_SERVERS) throw new ServiceError('input');
+    const at = new Date(this.now()).toISOString();
+    const entry: Stored = before ?? {
+      ...{ id: randomBytes(8).toString('hex'), address, hostKey: '', collector: '', error: null },
+      ...{ last: null, machine: true, nas: true, manual: true },
+    };
+    writePrivate(this.path(entry.id), JSON.stringify(nasRoot(address, facts, at)));
+    entry.last = { at, name: address, servers: 1, failed: 0 };
+    if (!before) this.list.push(entry);
+    this.save();
+    this.log(`NAS entered: ${address}`);
+    this.onRead(entry.id, '');
+    return entry.id;
   }
 
   remove(id: string) {
@@ -471,6 +530,8 @@ export class Servers {
     if (peers.length > 500 || peers.some((p) => !/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/.test(p)))
       throw new ServiceError('input');
     if (this.running.has(id)) throw new ServiceError('busy');
+    // Somebody typed it in; there is nothing to read.
+    if (server.manual) return Promise.resolve();
     const stop = new AbortController();
     this.running.set(id, stop);
     server.peers = peers;
@@ -478,7 +539,7 @@ export class Servers {
     readKey(this.dataDir);
     return readServer(
       this.dataDir,
-      { id, host, port, hostKey: server.hostKey, user: this.user },
+      { id, host, port, hostKey: server.hostKey, user: (server.nas && server.signIn) || this.user },
       peers,
       stop.signal,
     )
@@ -487,7 +548,13 @@ export class Servers {
         if (!this.list.includes(server)) return;
         const at = new Date(this.now()).toISOString();
         const text =
-          'text' in r ? (server.machine ? JSON.stringify(machineRead(r.text, at)) : r.text) : '';
+          'text' in r
+            ? server.machine
+              ? JSON.stringify(
+                  server.nas ? nasRead(r.text, server.address, at) : machineRead(r.text, at),
+                )
+              : r.text
+            : '';
         const found = 'text' in r ? describe(text) : null;
         if ('text' in r && found) {
           writePrivate(this.path(id), text);
@@ -500,7 +567,7 @@ export class Servers {
           }
           server.last = { at, ...found };
           server.error = null;
-          server.collector = r.collector;
+          server.collector = server.nas ? NAS_LINE_VERSION : r.collector;
           this.log(`Read ${server.address}: ${found.servers} servers, ${found.failed} failed`);
         } else {
           server.error =

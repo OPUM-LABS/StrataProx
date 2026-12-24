@@ -98,6 +98,8 @@ export const security = {
       'This image holds nothing but its program, so there is no list of packages. Look at the site of its maker.',
     database: () =>
       'The packages in this image lie in a database StrataProx could not read from outside.',
+    release: (system: string) =>
+      `TrueNAS has published nothing about exactly this version (${system}). Its list has each version by itself, so nothing can be said here. The newest ones are in it.`,
     agent: () => 'The guest agent of this VM did not answer.',
     refused: () =>
       'The guest agent of this VM may not hand out files. Some systems, such as AlmaLinux and Rocky Linux, switch that off.',
@@ -131,16 +133,16 @@ export const security = {
     points: [
       'The guest agent then hands out the name of the system, its kernel and the list of its installed packages. Nothing else is read, and nothing is run in the VM.',
       'Everybody sees the tag in Proxmox VE. Take it away, and StrataProx no longer looks into that VM.',
-      'This works with Debian, Ubuntu and Alpine. For AlmaLinux, Rocky Linux and for Docker in a VM, connect it under “Other Linux machines” instead.',
+      'This works with Debian, Ubuntu and Alpine. For AlmaLinux, Rocky Linux and for Docker in a VM, connect it under “Other machines and NAS” instead.',
     ],
     which: 'Which VMs?',
     run: (node: string) => `Run this on ${node}. The tags the VMs have are kept:`,
     after: 'Then have the servers read again, or wait for the next night.',
   },
   devices: {
-    title: 'Other Linux machines',
+    title: 'Other machines and NAS',
     intro:
-      'What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server of its own. In a VM it works as well, and also checks Docker in there.',
+      'What stands beside the cluster counts too: a NAS, the QDevice, a Raspberry Pi, a server of its own. In a VM it works as well, and also checks Docker in there.',
     works:
       'Works with Debian, Ubuntu, Alpine, and AlmaLinux and Rocky Linux from 9 on. On others StrataProx sees the system, but has no list for it.',
     none: 'None is connected yet.',
@@ -165,6 +167,68 @@ export const security = {
     ranIt: 'The block ran there, connect',
     last: (at: string) => `read ${at}`,
     never: 'not read yet',
+    kind: {
+      label: 'What is it?',
+      linux: 'Linux machine',
+      nas: 'Synology or QNAP',
+      truenas: 'TrueNAS',
+      hand: 'NAS without SSH',
+    },
+    nas: {
+      leaves:
+        'StrataProx puts a key into one account of the NAS. All it can do is show the version of the system and those of its apps. No program is installed there, and your data stay out of reach.',
+      leavesTrueNas:
+        'A key in one account of the NAS shows StrataProx the version of the system, and nothing else. No program is installed there, and your data stay out of reach. The apps of TrueNAS are containers: they are not checked.',
+      needs: [
+        'Switch on SSH. Synology: Control Panel → Terminal & SNMP. QNAP: Control Panel → Network & File Services → Telnet / SSH.',
+        'Take an account of the administrators, as nobody else may use SSH there. On Synology it needs a home folder: Control Panel → User & Group → Advanced.',
+        'SSH is a door of its own: with the firewall of the NAS, let only the address of StrataProx in.',
+      ],
+      truenas: [
+        'Create an account just for this: Credentials → Users → Add. It needs no administrator rights, but a home folder on a pool and the shell `sh`.',
+        'Put the line below into its field for the public SSH key.',
+        'Switch on SSH: System → Services.',
+      ],
+      line: 'The key for this account',
+      there: 'The key is there, connect',
+      userHint: 'The account on the NAS that has the key.',
+      byHandText:
+        'For a NAS where nobody signs in with a password: run the block there, signed in with this account. It only adds the key.',
+      hand: 'Look up the version on the page of the NAS and enter it. StrataProx compares it with new advisories every night. It cannot notice an update, so enter the new version after each one. Its apps are not checked this way.',
+      name: 'Name of the NAS',
+      system: 'System',
+      version: 'Version',
+      example: (text: string) => `For example ${text}`,
+      save: 'Compare it',
+      renew: 'Enter a new version',
+      entered: (at: string) => `version entered ${at}`,
+      removeText: (name: string) =>
+        `With the password, StrataProx also takes its key off ${name}. In both cases what was read is deleted here.`,
+      removeConfirm: (name: string) =>
+        `Remove ${name} from StrataProx only? The key stays in the account on the NAS until you delete its line, which ends with “strataprox-nas”.`,
+      removeEntered: (name: string) => `Remove ${name} from StrataProx?`,
+      checked: (apps: number) =>
+        apps === 0
+          ? 'The version of the system was compared with the advisories of its maker.'
+          : `The versions of the system and of ${apps} ${apps === 1 ? 'app' : 'apps'} were compared with the advisories of the maker.`,
+      minor: (n: number) =>
+        `${n} more ${n === 1 ? 'is' : 'are'} without a fix, but of low risk as TrueNAS sees it.`,
+      quiet: (day: string) =>
+        day
+          ? `Its maker last named this line of versions in an advisory on ${day}. What was found since can concern it all the same: move it to a current version.`
+          : 'Its maker names this line of versions in no advisory. That does not make it safe: see whether it is still looked after.',
+      noApps: 'Which apps are installed was not read, so nothing is said about them.',
+      elsewhere: (n: number) =>
+        n === 1
+          ? '1 app is from another maker, and there is no list for it:'
+          : `${n} apps are from other makers, and there is no list for them:`,
+      update: {
+        synology:
+          'Install the update on the NAS itself: Control Panel → Update & Restore, and the apps in the Package Center.',
+        qnap: 'Install the update on the NAS itself: Control Panel → Firmware Update, and the apps in the App Center.',
+        truenas: 'Install the update on the NAS itself: System → Update.',
+      },
+    },
     guest: (id: number) => `VM ${id} of this cluster, read from the inside`,
     outdated:
       'The script there is from an older StrataProx. Set it up again; the nightly read goes on.',
@@ -254,7 +318,7 @@ export const security = {
     intro: 'Not vulnerabilities in software, but just as good a way in.',
     link: 'To the health check',
   },
-  look: 'Advisories of Proxmox to read yourself, as no program can tell which versions they are about',
+  look: 'Advisories to read yourself, as no program can tell which versions they are about',
   compare: 'Compare now',
   lists: {
     title: 'Where the answers come from',
@@ -284,10 +348,13 @@ export const security = {
     list: 'Machines whose list could not be fetched',
     image: 'Images with nothing but a program in them',
     database: 'Images whose packages could not be read',
+    release: 'NAS with a version its maker says nothing about',
+    quiet: 'NAS with a line of versions its maker names no more',
+    noApps: 'The apps on these NAS',
     docker: 'Docker in these, as none of its containers could be read',
     devices: 'Devices of your design that are not connected here',
     devicesText:
-      'Connect the backup server on the page “Operation”, and Linux machines below. For switches, UPSs and the like StrataProx has no way in yet: look for new firmware on the site of the maker now and then.',
+      'Connect the backup server on the page “Operation”, and Linux machines and NAS below. For switches, UPSs and the like StrataProx has no way in yet: look for new firmware on the site of the maker now and then.',
     appsOther: (n: number) =>
       `${n} ${n === 1 ? 'container' : 'containers'} on the other machines that neither Docker nor Podman of root knows, such as those of Kubernetes or of another user`,
     elsewhere: 'Some packages from elsewhere in these',

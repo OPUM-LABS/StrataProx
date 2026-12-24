@@ -137,7 +137,7 @@ docker compose logs strataprox              # shows the setup code
 - **Look after the cluster:** what is wrong and what is due today, how old the newest backup of each guest is and whether
   it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
   who may do what, and the firewall rules
-- **Known vulnerabilities:** which ones your servers, containers, Docker images, other Linux machines and (if you
+- **Known vulnerabilities:** which ones your servers, containers, Docker images, NAS, other Linux machines and (if you
   allow it) VMs have, which are used in attacks, what to update, and what could not be checked. Only by what the
   makers of the packages say, and nothing about your network goes out.
 - **Guided work on the running cluster:** install updates server by server while the guests go on running, and test the

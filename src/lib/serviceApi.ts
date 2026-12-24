@@ -59,8 +59,18 @@ export const scanServer = async (address: string) =>
     fingerprint: string;
   };
 /** Connects a server and returns its ID. */
-export const addServer = async (address: string, hostKey: string, machine = false) =>
-  ((await (await ask('servers', { address, hostKey, machine })).json()) as { id: string }).id;
+export const addServer = async (
+  address: string,
+  hostKey: string,
+  as: { machine?: true; nas?: true; user?: string } = {},
+) => ((await (await ask('servers', { address, hostKey, ...as })).json()) as { id: string }).id;
+/** A NAS without a way in, or its new version (`id`). */
+export const enterNas = async (given: {
+  id?: string;
+  name: string;
+  system: string;
+  version: string;
+}) => ((await (await ask('servers/nas', given)).json()) as { id: string }).id;
 /** Lets StrataProx read a server from now on; `output` = what its block printed when it failed. */
 export type Connected = { id: string } | { output: string };
 export const connectServer = async (address: string, hostKey: string, password: string) =>
@@ -71,9 +81,10 @@ export const connectMachine = async (
   hostKey: string,
   user: string,
   password: string,
+  nas = false,
 ) =>
   (await (
-    await ask('servers/connect', { address, hostKey, user, password, machine: true })
+    await ask('servers/connect', { address, hostKey, user, password, machine: true, nas })
   ).json()) as Connected;
 /** The same for a server that is in the list, to repair it; `user` only of a machine. */
 export const reconnectServer = async (id: string, password: string, user = '') =>

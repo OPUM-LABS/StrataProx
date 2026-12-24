@@ -24,6 +24,10 @@ export interface ServiceServer {
   outdated: boolean;
   /** A Linux machine that is no Proxmox server (engine/machineScript.ts). */
   machine?: true;
+  /** A NAS: its key shows nothing but versions, and signs in as `signIn`. */
+  nas?: true;
+  /** Entered by somebody, as there is no way in: nothing is read. */
+  manual?: true;
   /** Of a machine: who signed in there when it was set up. */
   signIn?: string;
 }
@@ -74,6 +78,13 @@ export type ServiceErrorCode =
   | 'proxmox'
   | 'rootLogin'
   | 'noSudo'
+  /** A NAS: it is none, keeps its keys itself, or has no folder for them that is safe. */
+  | 'noNas'
+  | 'trueNas'
+  | 'noHome'
+  | 'homeOpen'
+  /** This is not what a version of that system looks like. */
+  | 'version'
   /** Installing by itself (item 6): no root password set yet. */
   | 'noPassword'
   /** Another machine is assigned to this server already. */

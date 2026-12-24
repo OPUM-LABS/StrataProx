@@ -32,7 +32,16 @@ export interface Finding {
   /** From here on it is repaired. */
   fixed?: string;
   /** Who says so. */
-  from: 'debian' | 'proxmox' | 'alpine' | 'ubuntu' | 'almalinux' | 'rocky';
+  from:
+    | 'debian'
+    | 'proxmox'
+    | 'alpine'
+    | 'ubuntu'
+    | 'almalinux'
+    | 'rocky'
+    | 'synology'
+    | 'qnap'
+    | 'truenas';
   holes: Hole[];
 }
 
@@ -77,6 +86,11 @@ export interface CheckedMachine {
   inside?: string;
   /** Docker or Podman is there, but none of its containers was read. */
   docker: boolean;
+  /** A NAS: who made it. `noApps`: which apps it has is not known. */
+  nas?: 'truenas' | 'synology' | 'qnap';
+  noApps?: true;
+  /** The day its maker last named this line of versions, long ago; '' = never. */
+  quietSince?: string;
   /** Its list of packages is not complete, so there can be more. */
   cut?: true;
   /** The advisories of Proxmox could not be fetched so far, and it has packages of Proxmox. */
@@ -93,7 +107,8 @@ export interface CheckedMachine {
    * Why nothing could be said at all; missing = it was compared. Of a VM: its `agent` does not
    * answer, it `refused` to hand out files, or the list of its packages was not found (`files`).
    * An `image` with nothing but a program has no list of packages; that of others lies in a
-   * `database` that could not be read there. The read took too long (`late`),
+   * `database` that could not be read there. Of a NAS: its maker has said nothing about this very
+   * `release`. The read took too long (`late`),
    * or the server could not be read (`unread`).
    */
   unknown?:
@@ -106,6 +121,7 @@ export interface CheckedMachine {
     | 'files'
     | 'image'
     | 'database'
+    | 'release'
     | 'late'
     | 'unread';
 }

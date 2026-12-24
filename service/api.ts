@@ -40,6 +40,11 @@ const STATUS: Record<ServiceError['code'], number> = {
   proxmox: 409,
   rootLogin: 409,
   noSudo: 403,
+  noNas: 409,
+  trueNas: 409,
+  noHome: 409,
+  homeOpen: 409,
+  version: 400,
   noPassword: 409,
   taken: 409,
   noTool: 409,
@@ -347,11 +352,16 @@ export async function api(
         await servers.connect(
           ...([text('address'), text('hostKey'), text('password')] as const),
           given.machine === true ? text('user') || 'root' : undefined,
+          given.nas === true,
         ),
       );
-    if (path === '/api/servers')
+    if (path === '/api/servers') {
+      const kind = given.nas === true ? 'nas' : given.machine === true ? 'machine' : '';
+      return json(200, { id: servers.add(text('address'), text('hostKey'), kind, text('user')) });
+    }
+    if (path === '/api/servers/nas')
       return json(200, {
-        id: servers.add(text('address'), text('hostKey'), given.machine === true),
+        id: servers.enterNas(text('id'), text('name'), text('system'), text('version')),
       });
     if (path === '/api/servers/schedule') {
       servers.schedule({ at: text('at'), keepDays: Number(given.keepDays) });
