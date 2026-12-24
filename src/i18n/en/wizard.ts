@@ -744,6 +744,21 @@ export const wizard = {
     drawOne: (name: string) => `Draw ${name}`,
     cables: (n: number) => (n === 1 ? '1 cable of this design' : `${n} cables of this design`),
     how: 'Drag a cable to another port, or click a port. On a port in use, the two change places.',
+    howSeveral: (key: string) =>
+      `To change several at once, hold ${key} and click them, hold Shift for a range, or draw a frame around them.`,
+    several: 'Select several',
+    severalHint: 'Each click then selects one more port, and dragging draws a frame.',
+    portsTitle: (n: number) => (n === 1 ? '1 port selected' : `${n} ports selected`),
+    portsSpeed: 'Speed of these ports',
+    different: 'different',
+    dragTogether: 'Drag one of the cables, and the others move with it.',
+    slowSome: (n: number) =>
+      n === 1 ? 'One cable is faster than its port.' : `${n} cables are faster than their ports.`,
+    itemsName: (n: number) => (n === 1 ? 'Name of your device' : `Name of your ${n} devices`),
+    addItems: (n: number) =>
+      n === 1 ? 'Add a device in the free port' : `Add a device in ${n} free ports`,
+    removeItems: (n: number) => (n === 1 ? 'Remove your device' : `Remove your ${n} devices`),
+    movedMany: (n: number, ports: string) => `${n} cables are now in ports ${ports}`,
     howRead: 'Where a switch says who it is, its real ports are taken over.',
     byYou: 'Arranged by you',
     byApp: 'Arranged by StrataProx',

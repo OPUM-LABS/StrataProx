@@ -10,6 +10,7 @@ import {
   arranged,
   cableName,
   frontOf,
+  portList,
   portRows,
   portsInUse,
   rowsOf,
@@ -18,11 +19,13 @@ import {
   switchFaces,
   switchSvg,
   withCableAt,
+  withCablesMoved,
   withGroups,
   withItem,
+  withItems,
   withPortSpeed,
   withoutFace,
-  withoutItem,
+  withoutItems,
   withReadPlaces,
   withRows,
   type SwitchFace,
@@ -109,7 +112,7 @@ describe('the switches from the front', () => {
     expect(port.cable).toMatchObject({ key: id, of: 'own', device: 'Other device' });
     expect(switchFaces(c, planNetwork(c), {}, 'de')[0]!.ports[free.number - 1]!.cable!.device).toBe('Anderes Gerät'); // prettier-ignore
     expect(switchPortPlan(c, planNetwork(c))).toEqual(before);
-    c.switchFaces = withoutItem(c.switchFaces, id);
+    c.switchFaces = withoutItems(c.switchFaces, [id]);
     expect(facesOf(c)[0]!.ports[free.number - 1]!.cable).toBeNull();
     let left: ProjectConfig['switchFaces'] = c.switchFaces;
     for (const x of facesOf(c)) left = withoutFace(left!, x.id);
@@ -182,7 +185,7 @@ describe('the switches from the front', () => {
     let f = facesOf(c)[0]!;
     const port = f.ports[2]!;
     const before = where(f);
-    c.switchFaces = withPortSpeed(c.switchFaces, f, port, '100G');
+    c.switchFaces = withPortSpeed(c.switchFaces, f, [port], '100G');
     expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
     f = facesOf(c)[0]!;
     expect(f.ports.filter((p) => p.speed === '100G').map((p) => p.number)).toEqual([port.number]);
@@ -194,15 +197,78 @@ describe('the switches from the front', () => {
     f = facesOf(c)[0]!;
     expect(f.ports.filter((p) => p.speed === '100G').map((p) => p.number)).toEqual([port.number + 4]); // prettier-ignore
     // Back to that of the others: nothing is left of it.
-    c.switchFaces = withPortSpeed(c.switchFaces, f, f.ports[port.number + 3]!, port.speed);
+    c.switchFaces = withPortSpeed(c.switchFaces, f, [f.ports[port.number + 3]!], port.speed);
     expect(c.switchFaces.faces['0']).not.toHaveProperty('speeds');
+  });
+
+  it('change several ports at once: speed, devices and place', () => {
+    const c = drawn(sample());
+    let f = facesOf(c)[0]!;
+    const before = where(f);
+    c.switchFaces = withPortSpeed(c.switchFaces, f, f.ports.slice(0, 4), '100G');
+    f = facesOf(c)[0]!;
+    expect(f.ports.filter((p) => p.speed === '100G').map((p) => p.number)).toEqual([1, 2, 3, 4]);
+    expect(where(f)).toEqual(before);
+
+    // A device in each free port of them, and none where a cable is.
+    const free = f.ports.filter((p) => !p.cable).slice(0, 3);
+    c.switchFaces = withItems(c.switchFaces, f, [f.ports.find((p) => p.cable)!, ...free]);
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+    f = facesOf(c)[0]!;
+    const own = f.ports.filter((p) => p.cable?.of === 'own');
+    expect(own.map((p) => p.number)).toEqual(free.map((p) => p.number));
+    expect(where(f)).toMatchObject(before);
+    c.switchFaces = withoutItems(c.switchFaces, own.map((p) => p.cable!.key)); // prettier-ignore
+    expect(c.switchFaces.own).toBeUndefined();
+    expect(where(facesOf(c)[0]!)).toEqual(before);
+  });
+
+  it('move several cables together, and what is in their way takes the ports they leave', () => {
+    const c = drawn(sample());
+    const f = facesOf(c)[0]!;
+    const all = Object.keys(where(f)).sort();
+    for (const [from, by] of [
+      [[1, 2, 3], 1],
+      [[1, 3], 4],
+      [[2, 3], -1],
+    ] as const) {
+      // prettier-ignore
+      const next = facesOf({ ...c, switchFaces: withCablesMoved(c.switchFaces, f, from, by)! })[0]!;
+      const now = where(next);
+      expect(Object.keys(now).sort()).toEqual(all);
+      expect(new Set(Object.values(now)).size).toBe(all.length);
+      for (const n of from) {
+        const cable = f.ports[n - 1]!.cable;
+        if (cable) expect(now[cable.key]).toBe(n + by);
+      }
+      // Only ports that are left or taken have something else in them.
+      const touched = new Set([...from, ...from.map((n) => n + by)]);
+      for (const p of f.ports)
+        if (!touched.has(p.number)) expect(next.ports[p.number - 1]!.cable?.key).toBe(p.cable?.key);
+    }
+    expect(withCablesMoved(c.switchFaces, f, [1, 2], -1)).toBeNull();
+    expect(withCablesMoved(c.switchFaces, f, [1, 2], f.ports.length - 1)).toBeNull();
+  });
+
+  it('name several ports in short', () => {
+    const c = drawn(sample());
+    const groups = [{ count: 8, speed: '1G' as const, name: '' }, { count: 4, speed: '10G' as const, name: 'sfp' }]; // prettier-ignore
+    c.switchFaces = withGroups(c.switchFaces, facesOf(c)[0]!, groups);
+    const { ports } = facesOf(c)[0]!;
+    const list = (...n: number[]) => portList(n.map((x) => ports[x - 1]!));
+    expect(list(3, 1, 2, 5)).toBe('1–3, 5');
+    // Not across two kinds of ports, unless their numbers go on.
+    expect(list(7, 8, 9, 10, 12)).toBe('7–8, sfp1–2, sfp4');
+    const plain = drawn(sample());
+    plain.switchFaces = withGroups(plain.switchFaces, facesOf(plain)[0]!, groups.map((g) => ({ ...g, name: '' }))); // prettier-ignore
+    expect(portList(facesOf(plain)[0]!.ports)).toBe('1–12');
   });
 
   it('warn about a cable in a port that was made slower', () => {
     const c = drawn(sample());
     const f = facesOf(c)[0]!;
     const fast = f.ports.find((p) => p.cable?.speed && NIC_SPEED_GBPS[p.cable.speed] >= 10)!;
-    c.switchFaces = withPortSpeed(c.switchFaces, f, fast, '1G');
+    c.switchFaces = withPortSpeed(c.switchFaces, f, [fast], '1G');
     const now = facesOf(c)[0]!.ports[fast.number - 1]!;
     expect(now).toMatchObject({ speed: '1G', slow: true, cable: { key: fast.cable!.key } });
   });

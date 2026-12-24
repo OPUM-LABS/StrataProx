@@ -19,6 +19,8 @@ export function FloatingCard({
   title,
   anchor,
   side = 'under',
+  within,
+  quiet = false,
   spot = '',
   width,
   focusInput = false,
@@ -29,8 +31,12 @@ export function FloatingCard({
   title: string;
   /** What it belongs to, or a selector for it in the `relative` element. */
   anchor: Element | string;
-  /** `beside`: right of it, or left, where there is room; otherwise under it. */
-  side?: 'beside' | 'under';
+  /** `beside`: right of it, or left, where there is room; otherwise under it, at its left end. */
+  side?: 'beside' | 'under' | 'underRight';
+  /** Clicks in here do not close it either: this decides by itself what they do. */
+  within?: string;
+  /** Leaves the keyboard where it is. */
+  quiet?: boolean;
   /** The card is placed again when this changes, not with every change in it. */
   spot?: string;
   /** In pixels. */
@@ -60,7 +66,8 @@ export function FloatingCard({
       const right = a.right + GAP * 2;
       const left = a.left - GAP * 2 - w;
       const beside = side === 'beside' && (right + w <= most || left >= least);
-      const x = beside ? (right + w <= most ? right : left) : Math.max(least, Math.min(a.left, most - w)); // prettier-ignore
+      const under = side === 'underRight' ? a.right - w : a.left;
+      const x = beside ? (right + w <= most ? right : left) : Math.max(least, Math.min(under, most - w)); // prettier-ignore
       let y = beside ? a.top : a.bottom + GAP;
       // As far up as it needs to be seen whole, when the thing itself is in view.
       if (beside && a.top < window.innerHeight && a.bottom > 0)
@@ -78,25 +85,35 @@ export function FloatingCard({
     const el = card.current!;
     const frame = el.offsetParent;
     const first = focusInput ? el.querySelector('input') : null;
-    (first ?? el).focus({ preventScroll: true });
+    if (!quiet) (first ?? el).focus({ preventScroll: true });
     return () => {
       // Back to where it was opened, unless something else was chosen meanwhile.
       if (document.activeElement !== document.body) return;
       const to = find(anchor, frame);
       if (to instanceof HTMLElement || to instanceof SVGElement) to.focus({ preventScroll: true });
     };
-  }, [anchor, focusInput]);
+  }, [anchor, focusInput, quiet]);
 
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const el = card.current;
       const at = e.target as Node;
       // What it belongs to opens and closes it by itself.
-      if (el && !el.contains(at) && !find(anchor, el.offsetParent)?.contains(at)) onClose();
+      if (!el || el.contains(at)) return;
+      if ([anchor, within ?? anchor].some((x) => find(x, el.offsetParent)?.contains(at))) return;
+      onClose();
+    };
+    /** Also when nothing has the keyboard, such as after a button of the card that is gone. */
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && document.activeElement === document.body) onClose();
     };
     window.addEventListener('pointerdown', outside);
-    return () => window.removeEventListener('pointerdown', outside);
-  }, [anchor, onClose]);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('pointerdown', outside);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [anchor, within, onClose]);
 
   return (
     <div

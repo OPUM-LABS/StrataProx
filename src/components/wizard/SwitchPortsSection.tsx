@@ -1,15 +1,24 @@
-import { Plus, RotateCcw, Settings2, Trash2, TriangleAlert } from 'lucide-react';
-import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import {
+  Plus,
+  RotateCcw,
+  Settings2,
+  SquareMousePointer,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   arranged,
   speedsOf,
   cableName,
+  portList,
   portsInUse,
   rowsOf,
   startedOver,
   suggestedGroups,
   switchFaces,
   withCableAt,
+  withCablesMoved,
   withGroups,
   withItem,
   withRows,
@@ -21,6 +30,7 @@ import {
 } from '../../engine/switchFaces.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { APPLE } from '../../lib/platform.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
@@ -41,8 +51,9 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-import { SwitchFront } from './SwitchFront.tsx';
+import { SwitchFront, type Choice } from './SwitchFront.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
+import { SwitchPortsCard } from './SwitchPortsCard.tsx';
 
 const parseName = zodParser(SwitchPortGroupSchema.shape.name.unwrap());
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
@@ -94,7 +105,8 @@ export function SwitchPortsSection() {
       ) : (
         <>
           <p className={muted}>
-            {s.how} {faces.some((f) => f.cables.some((c) => c.read)) && s.howRead}
+            {s.how} {s.howSeveral(APPLE ? '⌘' : 'Ctrl')}{' '}
+            {faces.some((f) => f.cables.some((c) => c.read)) && s.howRead}
           </p>
           {drawn.map((f) => (
             <Face key={f.id} face={f} onMoved={setMoved} />
@@ -117,29 +129,75 @@ export function SwitchPortsSection() {
   );
 }
 
+interface Chosen {
+  chosen: number[];
+  many: boolean;
+}
+const NONE: Chosen = { chosen: [], many: false };
+const union = (a: readonly number[], b: readonly number[]) => [...new Set([...a, ...b])];
+
 function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => void }) {
   const t = useT();
   const s = t.wizard.faces;
   const all = useProject((x) => x.config.switchFaces)!;
   const set = useProject((x) => x.setSwitchFaces);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const close = useCallback(() => setChosen(null), []);
-  const port = face.ports.find((p) => p.number === chosen);
+  /** `many`: they were chosen to be changed together, even if it is only one so far. */
+  const [{ chosen, many }, setChosen] = useState<Chosen>(NONE);
+  const [several, setSeveral] = useState(false);
+  /** Where a range begins. */
+  const last = useRef<number | null>(null);
+  const close = useCallback(() => setChosen(NONE), []);
+  const ports = face.ports.filter((p) => chosen.includes(p.number));
   const used = portsInUse(face);
   // Management ports are RJ45, and fast ports mostly SFP.
   const needsModule = face.ports.some(
     (p) => p.cable?.of === 'mgmt' && NIC_SPEED_GBPS[p.speed] >= 10,
   );
+  const choose = (n: number, how: Choice) => {
+    const range = how === 'range' && last.current !== null;
+    if (!range) last.current = n;
+    setChosen((now) => {
+      if (range) {
+        const [from, to] = [last.current!, n].sort((a, b) => a - b) as [number, number];
+        const list = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+        return { chosen: several ? union(now.chosen, list) : list, many: true };
+      }
+      const there = now.chosen.includes(n);
+      if (how === 'only' && !several)
+        return there && !now.many ? NONE : { chosen: [n], many: false };
+      return { chosen: there ? now.chosen.filter((x) => x !== n) : [...now.chosen, n], many: true };
+    });
+  };
+  const frame = (list: number[], add: boolean) => {
+    last.current = list[0] ?? null;
+    setChosen((now) => ({ chosen: add ? union(now.chosen, list) : list, many: true }));
+  };
   const move = (cable: Plugged, to: FacePort) => {
     set(withCableAt(all, face, cable.key, to.number));
     // The card goes with the cable.
-    setChosen((now) => (now === null ? null : to.number));
+    setChosen({ chosen: [to.number], many: false });
     onMoved(s.moved(cableName(cable), to.label));
+  };
+  const moveBy = (from: number[], by: number) => {
+    const next = withCablesMoved(all, face, from, by);
+    if (!next) return;
+    set(next);
+    // What is chosen goes along, when it is what moves.
+    setChosen((now) =>
+      from.every((n) => now.chosen.includes(n)) ? { ...now, chosen: from.map((n) => n + by) } : now,
+    );
+    const to = face.ports.filter((p) => from.includes(p.number - by));
+    const [first] = from;
+    onMoved(
+      from.length === 1
+        ? s.moved(cableName(face.ports[first! - 1]!.cable!), to[0]!.label)
+        : s.movedMany(from.length, portList(to)),
+    );
   };
   const add = () => {
     const free = face.ports.findLast((p) => !p.cable);
     set(withItem(all, face, free?.number).next);
-    setChosen(free?.number ?? null);
+    setChosen(free ? { chosen: [free.number], many: false } : NONE);
   };
   return (
     <section className="flex flex-col gap-2" aria-label={face.title}>
@@ -201,15 +259,25 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
       )}
       {/* The card may stand out of the picture, which scrolls by itself where it is narrow. */}
       <div className="relative">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" data-front>
           <SwitchFront
             face={face}
             chosen={chosen}
-            onChoose={(n) => setChosen((now) => (now === n ? null : n))}
-            onMove={move}
+            several={several}
+            onChoose={choose}
+            onFrame={frame}
+            onMove={moveBy}
+            onLeave={() => {
+              close();
+              setSeveral(false);
+            }}
           />
         </div>
-        {port && <SwitchPortCard face={face} port={port} onMove={move} onClose={close} />}
+        {many && ports.length > 0 ? (
+          <SwitchPortsCard face={face} ports={ports} onClose={close} />
+        ) : (
+          ports[0] && <SwitchPortCard face={face} port={ports[0]} onMove={move} onClose={close} />
+        )}
       </div>
       <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${muted}`}>
         {speedsOf(face).map(({ speed, count }) => (
@@ -240,6 +308,18 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
           onClick={add}
         >
           {s.addItem}
+        </Button>
+        <Button
+          className={`px-2! py-1! text-xs! ${several ? 'border-accent-500! bg-accent-500/14!' : ''}`}
+          icon={<SquareMousePointer className="h-3.5 w-3.5" aria-hidden />}
+          aria-pressed={several}
+          title={s.severalHint}
+          onClick={() => {
+            close();
+            setSeveral(!several);
+          }}
+        >
+          {s.several}
         </Button>
         <FaceSettings face={face} />
       </div>

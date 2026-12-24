@@ -2,8 +2,7 @@ import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import {
   cableName,
   withItem,
-  withoutItem,
-  withPortSpeed,
+  withoutItems,
   type FacePort,
   type Plugged,
   type SwitchFace,
@@ -11,17 +10,13 @@ import {
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import {
-  MAX_SWITCH_ITEMS,
-  NIC_SPEEDS,
-  SwitchItemSchema,
-  type NicSpeed,
-} from '../../model/schema.ts';
+import { MAX_SWITCH_ITEMS, SwitchItemSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { PortSpeed } from './PortSpeed.tsx';
 
 const parseName = zodParser(SwitchItemSchema.shape.name);
 const parseNote = zodParser(SwitchItemSchema.shape.note.unwrap());
@@ -66,6 +61,7 @@ export function SwitchPortCard({
       title={s.portTitle(port.label)}
       anchor={`[data-port="${port.number}"]`}
       spot={String(port.number)}
+      within="[data-front]"
       width={300}
       onClose={onClose}
     >
@@ -113,7 +109,7 @@ export function SwitchPortCard({
               </Field>
             </>
           )}
-          <Speed face={face} port={port} />
+          <PortSpeed face={face} ports={[port]} />
           <Field label={s.goesTo}>
             {(id) => (
               <select
@@ -137,7 +133,7 @@ export function SwitchPortCard({
               icon={<Trash2 className="h-4 w-4" aria-hidden />}
               onClick={() => {
                 onClose();
-                set(withoutItem(all!, own.id));
+                set(withoutItems(all!, [own.id]));
               }}
             >
               {s.removeItem(c.device)}
@@ -146,7 +142,7 @@ export function SwitchPortCard({
         </>
       ) : (
         <>
-          <Speed face={face} port={port} />
+          <PortSpeed face={face} ports={[port]} />
           {others.length > 0 && (
             <Field label={s.putHere}>
               {(id) => (
@@ -180,30 +176,5 @@ export function SwitchPortCard({
         </>
       )}
     </FloatingCard>
-  );
-}
-
-/** What this one port can do; the others of its kind keep theirs. */
-function Speed({ face, port }: { face: SwitchFace; port: FacePort }) {
-  const t = useT();
-  const all = useProject((x) => x.config.switchFaces);
-  const set = useProject((x) => x.setSwitchFaces);
-  return (
-    <Field label={t.wizard.faces.portSpeed}>
-      {(id) => (
-        <select
-          id={id}
-          value={port.speed}
-          onChange={(e) => set(withPortSpeed(all, face, port, e.target.value as NicSpeed))}
-          className={inputClass}
-        >
-          {NIC_SPEEDS.map((x) => (
-            <option key={x} value={x}>
-              {t.common.num(NIC_SPEED_LABEL[x])}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
   );
 }

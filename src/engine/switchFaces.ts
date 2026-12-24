@@ -337,6 +337,27 @@ export function withCableAt(
   return withFace(all, face.id, { place });
 }
 
+/**
+ * The cables in these ports go `by` ports further together; what was in their way takes the ports
+ * they leave. Null when one of them would be beyond the switch.
+ */
+export function withCablesMoved(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  ports: readonly number[],
+  by: number,
+): SwitchFacesConfig | null {
+  const moving = face.ports.filter((p) => p.cable && ports.includes(p.number));
+  const to = new Set(moving.map((p) => p.number + by));
+  if (moving.length === 0 || [...to].some((n) => !face.ports[n - 1])) return null;
+  const place = placesOf(face);
+  const left = moving.filter((p) => !to.has(p.number)).map((p) => p.number);
+  for (const p of face.ports)
+    if (p.cable && to.has(p.number) && !moving.includes(p)) place[p.cable.key] = left.shift()!;
+  for (const p of moving) place[p.cable!.key] = p.number + by;
+  return withFace(all, face.id, { place });
+}
+
 /** The places as the switches tell them, for what is said to be elsewhere. */
 export function withReadPlaces(
   all: SwitchFacesConfig | undefined,
@@ -387,16 +408,18 @@ export function withGroups(
   });
 }
 
-/** Another speed for one port. */
+/** Another speed for these ports. */
 export function withPortSpeed(
   all: SwitchFacesConfig | undefined,
   face: SwitchFace,
-  port: FacePort,
+  ports: readonly FacePort[],
   speed: NicSpeed,
 ): SwitchFacesConfig {
   const speeds = { ...all?.faces[face.id]?.speeds };
-  delete speeds[port.number];
-  if (speed !== face.groups[port.group]!.speed) speeds[port.number] = speed;
+  for (const port of ports) {
+    delete speeds[port.number];
+    if (speed !== face.groups[port.group]!.speed) speeds[port.number] = speed;
+  }
   // What is plugged in stays there, whatever the port can do then.
   return withFace(all, face.id, {
     speeds: Object.keys(speeds).length > 0 ? speeds : undefined,
@@ -454,10 +477,27 @@ export function withItem(
   return { next: port ? withCableAt(base, face, id, port) : base, id };
 }
 
-export function withoutItem(all: SwitchFacesConfig, id: string): SwitchFacesConfig {
-  const own = (all.own ?? []).filter((o) => o.id !== id);
+/** An own device in each of these ports that is free. */
+export function withItems(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  ports: readonly FacePort[],
+): SwitchFacesConfig {
+  const place = placesOf(face);
+  let next: SwitchFacesConfig = { faces: {}, ...all };
+  for (const p of ports) {
+    if (p.cable) continue;
+    const added = withItem(next, face);
+    next = added.next;
+    place[added.id] = p.number;
+  }
+  return withFace(next, face.id, { place });
+}
+
+export function withoutItems(all: SwitchFacesConfig, ids: readonly string[]): SwitchFacesConfig {
+  const own = (all.own ?? []).filter((o) => !ids.includes(o.id));
   const faces = structuredClone(all.faces);
-  for (const f of Object.values(faces)) if (f?.place) delete f.place[id];
+  for (const f of Object.values(faces)) for (const id of ids) if (f?.place) delete f.place[id];
   return { faces, ...(own.length > 0 ? { own } : {}) };
 }
 
@@ -486,6 +526,22 @@ export const frontOf = (face: SwitchFace): FrontBlock[] =>
       ),
     };
   });
+
+/** `1–4, 7, sfp1–3`: these ports in short, those beside each other as one. */
+export function portList(ports: readonly FacePort[]): string {
+  const runs: FacePort[][] = [];
+  for (const p of [...ports].sort((a, b) => a.number - b.number)) {
+    const before = runs.at(-1)?.at(-1);
+    // Ports without a name are counted on into the next kind.
+    const goesOn =
+      before && (before.group === p.group || Number(p.label) === Number(before.label) + 1);
+    if (goesOn && before.number === p.number - 1) runs.at(-1)!.push(p);
+    else runs.push([p]);
+  }
+  return runs
+    .map((r) => (r.length > 1 ? `${r[0]!.label}–${r.at(-1)!.short}` : r[0]!.label))
+    .join(', ');
+}
 
 /** The speeds of its ports, slowest first, with how many there are. */
 export const speedsOf = (face: SwitchFace): { speed: NicSpeed; count: number }[] =>

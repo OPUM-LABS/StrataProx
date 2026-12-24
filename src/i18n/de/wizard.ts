@@ -734,6 +734,23 @@ export const wizard: Translation<typeof en> = {
     drawOne: (name) => `${name} zeichnen`,
     cables: (n) => (n === 1 ? '1 Kabel dieser Planung' : `${n} Kabel dieser Planung`),
     how: 'Zieh ein Kabel an einen anderen Port, oder klick einen Port an. Auf einem belegten Port tauschen die beiden den Platz.',
+    howSeveral: (key) =>
+      `Um mehrere auf einmal zu ändern, halte ${key} und klick sie an, halte Shift für einen Bereich, oder zieh einen Rahmen um sie.`,
+    several: 'Mehrere auswählen',
+    severalHint: 'Jeder Klick wählt dann einen Port mehr aus, und Ziehen zeichnet einen Rahmen.',
+    portsTitle: (n) => (n === 1 ? '1 Port ausgewählt' : `${n} Ports ausgewählt`),
+    portsSpeed: 'Tempo dieser Ports',
+    different: 'verschieden',
+    dragTogether: 'Zieh eines der Kabel, und die anderen gehen mit.',
+    slowSome: (n) =>
+      n === 1
+        ? 'Ein Kabel ist schneller als sein Port.'
+        : `${n} Kabel sind schneller als ihre Ports.`,
+    itemsName: (n) => (n === 1 ? 'Name deines Geräts' : `Name deiner ${n} Geräte`),
+    addItems: (n) =>
+      n === 1 ? 'Gerät im freien Port hinzufügen' : `Gerät in ${n} freien Ports hinzufügen`,
+    removeItems: (n) => (n === 1 ? 'Dein Gerät entfernen' : `Deine ${n} Geräte entfernen`),
+    movedMany: (n, ports) => `${n} Kabel sind jetzt in den Ports ${ports}`,
     howRead: 'Wo ein Switch sagt, wer er ist, werden seine echten Ports übernommen.',
     byYou: 'Von dir angeordnet',
     byApp: 'Von StrataProx angeordnet',
