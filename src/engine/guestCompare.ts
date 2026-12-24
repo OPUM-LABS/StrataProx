@@ -4,6 +4,7 @@ import { ensurePool } from './guestGuide.ts';
 import { GUEST_TAG, GuestNameSchema, GuestPoolSchema, type Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
+import { usedDevice } from './deviceChoice.ts';
 import { allNodes } from './networkRenderer.ts';
 
 /**
@@ -197,7 +198,7 @@ export function unknownGuests(guests: readonly Guest[], live: readonly LiveGuest
 }
 
 /** A guest of the servers as a saved one; what the server does not tell stays open. */
-export function adoptGuest(live: LiveGuest): Guest {
+export function adoptGuest(live: LiveGuest, servers: Record<string, ServerFacts> = {}): Guest {
   const container = live.type === 'container';
   return {
     kind: container ? 'container' : 'linux',
@@ -217,7 +218,7 @@ export function adoptGuest(live: LiveGuest): Guest {
     pool: GuestPoolSchema.safeParse(live.pool).success ? live.pool : '',
     onboot: false,
     ha: false,
-    device: 'none',
+    ...(usedDevice(live, servers) ?? { device: 'none' as const }),
     folders: [],
     disks: [],
     nets: [],

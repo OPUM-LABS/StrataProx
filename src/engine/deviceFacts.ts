@@ -1,4 +1,11 @@
-import type { Mapping, PciDevice, ServerFacts, Template, UsbDevice } from '../model/serverFacts.ts';
+import type {
+  GuestLiveCheck,
+  Mapping,
+  PciDevice,
+  ServerFacts,
+  Template,
+  UsbDevice,
+} from '../model/serverFacts.ts';
 import { flag, natural, num, obj, arr, str, type Json } from './collector.ts';
 import { options, splitFiles } from './pveConfig.ts';
 
@@ -161,7 +168,7 @@ export function readVolumes(lists: Json, allowed: RegExp): string[] | undefined 
 
 /** The devices and folders of the server in a guest's configuration. */
 export function devicesOf(lines: ReadonlyMap<string, string>) {
-  const out: { type: 'pci' | 'usb' | 'file' | 'dir'; ref: string }[] = [];
+  const out: NonNullable<GuestLiveCheck['devices']> = [];
   for (const [key, value] of [...lines].sort(([a], [b]) => natural(a, b))) {
     const o = options(value);
     const first = value.split(',')[0]!;
@@ -169,10 +176,20 @@ export function devicesOf(lines: ReadonlyMap<string, string>) {
     const mapped = o.mapping ? `mapping:${o.mapping}` : '';
     if (/^hostpci\d+$/.test(key))
       // Several functions of a card are separated by `;`, the domain may be missing.
-      out.push({ type: 'pci', ref: mapped || pciAddress((o.host ?? plain).split(';')[0]!) });
-    if (/^usb\d+$/.test(key)) out.push({ type: 'usb', ref: mapped || (o.host ?? plain) });
-    if (/^dev\d+$/.test(key)) out.push({ type: 'file', ref: o.path ?? plain });
-    if (/^virtiofs\d+$/.test(key)) out.push({ type: 'dir', ref: o.dirid ?? plain });
+      out.push({ type: 'pci', slot: key, ref: mapped || pciAddress((o.host ?? plain).split(';')[0]!) }); // prettier-ignore
+    if (/^usb\d+$/.test(key))
+      out.push({ type: 'usb', slot: key, ref: mapped || (o.host ?? plain) });
+    if (/^dev\d+$/.test(key)) {
+      const [uid, gid] = [num(o.uid ?? null), num(o.gid ?? null)];
+      out.push({
+        ...{ type: 'file', slot: key, ref: o.path ?? plain },
+        ...(/^[0-7]{3,4}$/.test(o.mode ?? '') ? { mode: o.mode!.padStart(4, '0') } : {}),
+        ...(uid === null ? {} : { uid }),
+        ...(gid === null ? {} : { gid }),
+        ...(o['deny-write'] === '1' ? { readOnly: true as const } : {}),
+      });
+    }
+    if (/^virtiofs\d+$/.test(key)) out.push({ type: 'dir', slot: key, ref: o.dirid ?? plain });
   }
   // `spice` is no device of the server.
   return out.filter((d) => d.ref && d.ref !== 'spice' && d.ref.length <= 128).slice(0, 64);

@@ -150,7 +150,9 @@ export function rebuildFrom(
   const live = liveGuests(servers, config.cluster.nodeCount);
   const found = (g: Guest) => live?.guests.find((l) => l.id === g.id && sameKind(g, l));
   const gone = live?.complete ? lost.guests.filter((g) => wasThere(g) && !found(g)) : [];
-  const added = live ? unknownGuests(lost.guests, live.guests).map(adoptGuest) : [];
+  const added = live
+    ? unknownGuests(lost.guests, live.guests).map((g) => adoptGuest(g, servers))
+    : [];
   /** Guests of that night as they were then: also whether HA watched over them. */
   const asThen = (g: Guest): Guest => {
     const check = found(g)?.check;

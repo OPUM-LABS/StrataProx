@@ -15,6 +15,7 @@ import { useRoute } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import {
+  isGraphics,
   GUEST_KINDS,
   GuestAddressSchema,
   GuestGatewaySchema,
@@ -24,6 +25,7 @@ import {
   type Guest,
   type GuestKind,
 } from '../../model/guests.ts';
+import { withRealGraphics } from '../../engine/deviceChoice.ts';
 import { editGuest, guestBefore } from '../../store/guestEdits.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -37,7 +39,9 @@ import { PanelRow } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { guestStatus } from '../../engine/guestStatus.ts';
+import { DeviceAccess } from './DeviceAccess.tsx';
 import { DevicePicker } from './DevicePicker.tsx';
+import { RealDevices } from './RealDevices.tsx';
 import { ImagePicker } from './ImagePicker.tsx';
 import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
 import { GuestKeyField } from './GuestKeyField.tsx';
@@ -97,6 +101,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const { status, check } = guestStatus(guest, live, locale);
   const onServers = !!check?.live && sameKind(guest, check.live);
+  const shown = withRealGraphics(guest, onServers ? check.live : null, servers);
   const number = (
     key: 'cores' | 'memoryGb' | 'diskGb',
     label: string,
@@ -321,11 +326,23 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         <FormSection id="guest-extras" title={b.extras}>
           <Segmented
             label={f.device}
-            value={guest.device}
-            options={devicesFor(guest.kind).map((d) => ({ value: d, label: b.device[d] }))}
-            onChange={(device) => set({ device, deviceId: undefined })}
+            value={shown.device}
+            options={devicesFor(guest.kind)
+              // Only of a guest whose card nobody knows.
+              .filter((d) => d !== 'igpu' || shown.device === 'igpu')
+              .map((d) => ({ value: d, label: b.device[d] }))}
+            onChange={(device) =>
+              set({ device, deviceId: undefined, deviceCard: undefined, deviceAccess: undefined })
+            }
           />
-          <DevicePicker guest={guest} onChange={(deviceId) => set({ deviceId })} />
+          <DevicePicker
+            guest={shown}
+            onChange={(deviceId) => set({ device: shown.device, deviceId })}
+          />
+          {isGraphics(shown.device) && guest.kind === 'container' && !onServers && (
+            <DeviceAccess guest={shown} onChange={set} />
+          )}
+          {onServers && <RealDevices live={check!.live!} />}
           <SharedFolders
             kind={guest.kind}
             folders={guest.folders}

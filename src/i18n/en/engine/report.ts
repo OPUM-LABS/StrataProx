@@ -613,6 +613,7 @@ export const report = {
     backup: 'In backups',
     extrasTitle: 'Devices and shared folders',
     device: 'Device of the host',
+    files: 'Path and permission',
     folders: 'Shared folders (host → guest)',
     tag: (tag: string) =>
       `Guests created with the commands of this plan carry the tag \`${tag}\` in Proxmox VE.`,

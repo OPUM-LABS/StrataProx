@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { DEVICE_DOCS, guestGuide, guideItems } from '../../engine/guestGuide.ts';
+import { DEVICE_DOCS, deviceTopic, guestGuide, guideItems } from '../../engine/guestGuide.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash, useRoute } from '../../lib/hashNav.ts';
 import type { Guest } from '../../model/guests.ts';
@@ -22,8 +22,8 @@ export function GuestTips({ guest }: { guest: Guest }) {
       : [
           {
             id: device,
-            title: t.devices.kinds[device].title,
-            text: `${t.devices.kinds[device].text} ${t.devices.kinds[device].effect}`,
+            title: t.devices.kinds[deviceTopic(device)].title,
+            text: `${t.devices.kinds[deviceTopic(device)].text} ${t.devices.kinds[deviceTopic(device)].effect}`,
             doc: DEVICE_DOCS[device],
           },
         ]),

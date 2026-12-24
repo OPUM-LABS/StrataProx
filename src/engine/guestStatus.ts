@@ -10,6 +10,7 @@ import {
   sameKind,
   wasThere,
 } from './guestCompare.ts';
+import { withRealGraphics } from './deviceChoice.ts';
 import { guestAddresses, guestDiskGb, guestNetworkIds, guestStorageIds } from './guestList.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 
@@ -48,7 +49,8 @@ export function guestStatus(
 
 /**
  * Remembers which guests the last read found, so one that is missing later was deleted and is
- * not merely planned. The same list when nothing is new.
+ * not merely planned, and which graphics card it is that a guest uses. The same list when nothing
+ * is new.
  */
 export function markSeen(
   guests: Guest[],
@@ -62,7 +64,12 @@ export function markSeen(
     const found = byId.get(g.id);
     return !g.seen && found !== undefined && sameKind(g, found);
   };
-  return guests.some(isNew) ? guests.map((g) => (isNew(g) ? { ...g, seen: true } : g)) : guests;
+  const next = guests.map((g) => {
+    const found = byId.get(g.id);
+    const known = found && sameKind(g, found) ? withRealGraphics(g, found, servers) : g;
+    return isNew(g) ? { ...known, seen: true } : known;
+  });
+  return next.some((g, i) => g !== guests[i]) ? next : guests;
 }
 
 /** The guest is wanted, though the servers do not have it: it is to be created again. */

@@ -1,4 +1,4 @@
-import type { GuestDevice } from '../model/guests.ts';
+import { graphicsOf, isGraphics, type Guest, type GuestDevice } from '../model/guests.ts';
 import {
   currentReads,
   type LiveGuest,
@@ -51,9 +51,6 @@ export interface DeviceChoice {
 
 /** Cards nobody passes on by accident: the host needs its network and disks itself. */
 const OFFERED: readonly PciDevice['kind'][] = ['gpu', 'accelerator', 'media', 'other'];
-/** Intel and AMD: their graphics can be shared with containers through the render file. */
-const SHARED = /^(8086|1002):/;
-
 /** The ways to give a guest this kind of device; null = no server was asked about devices. */
 export function deviceChoices(
   device: GuestDevice,
@@ -70,8 +67,11 @@ export function deviceChoices(
         ? (f.devices?.usb ?? [])
         : device === 'pci'
           ? cards(f).filter((d) => OFFERED.includes(d.kind))
-          : device === 'igpu'
-            ? cards(f).filter((d) => d.render && SHARED.test(d.id))
+          : isGraphics(device)
+            ? cards(f).filter((d) => {
+                const maker = d.render && graphicsOf(d.id);
+                return maker && (device === 'igpu' || device === maker);
+              })
             : [];
     for (const { id, name } of list) {
       const known = found.get(id);
@@ -118,7 +118,7 @@ export function freeMappingId(base: string, taken: readonly string[]): string {
 
 /** Commands for the chosen device; null = nothing is chosen, or no server has it. */
 export function chosenCommands(
-  guest: { id: number; device: GuestDevice; deviceId?: string },
+  guest: { id: number } & KeptDevice,
   container: boolean,
   servers: Servers,
   locale: Locale = 'en',
@@ -140,14 +140,19 @@ export function chosenCommands(
   const on = reads.filter((f) => nodes.includes(f.host));
   if (container) {
     const first = on[0]!;
-    if (device === 'igpu') {
-      const render = first.devices!.pci.find((d) => d.id === deviceId && d.render)!.render;
+    if (isGraphics(device)) {
+      const files = on.map((f) => ({
+        host: f.host,
+        render: f.devices!.pci.find((d) => d.id === deviceId && d.render)!.render,
+      }));
+      const { render } = files[0]!;
       return {
         code: [
-          `# ${t.containerRuns}`,
-          `GID=$(pct exec ${id} -- getent group render | cut -d: -f3)`,
-          `pct set ${id} --dev0 /dev/dri/${render},gid=$GID`,
-          `pct reboot ${id}`,
+          // The same card can have another number on another server.
+          ...files
+            .filter((f) => f.render !== render)
+            .map((f) => `# ${t.otherRender(f.host, f.render)}`),
+          ...graphicsCommands(id, render, guest, locale),
         ],
         nodes,
         noIommu: [],
@@ -215,23 +220,59 @@ export function chosenCommands(
   };
 }
 
-/** The device a real guest uses, as the project keeps it; null = it uses none it can keep. */
-export function usedDevice(
-  live: LiveGuest,
-  servers: Servers,
-): { device: GuestDevice; deviceId?: string } | null {
-  const facts = Object.values(servers).find((f) => f.host === live.node);
+/** What of a guest the project keeps about its device. */
+export type KeptDevice = Pick<Guest, 'device' | 'deviceId' | 'deviceCard' | 'deviceAccess'>;
+
+type Used = NonNullable<NonNullable<LiveGuest['check']>['devices']>[number];
+const RENDER = /^\/dev\/dri\/(renderD\d+)$/;
+const isDri = ({ type, ref }: Used) => type === 'file' && ref.startsWith('/dev/dri/');
+/** Everybody may read and write it. */
+const forAll = (d: Used) => d.mode !== undefined && (Number.parseInt(d.mode, 8) & 6) === 6;
+
+/** The facts of the server a guest is on. */
+const factsOf = (live: LiveGuest, servers: Servers) =>
+  Object.values(servers).find((f) => f.host === live.node);
+
+/**
+ * The card behind a file in /dev/dri. Only `renderD128` tells which one it is; `card1` counts for
+ * the card of the other files, or for the only graphics card of the server.
+ */
+function driCard(d: Used, all: readonly Used[], f: ServerFacts | undefined) {
+  const gpus = f?.devices?.pci.filter((x) => x.kind === 'gpu' || x.render) ?? [];
+  const by = (x: Used) => {
+    const render = RENDER.exec(x.ref)?.[1];
+    return render === undefined ? undefined : gpus.find((g) => g.render === render);
+  };
+  if (RENDER.test(d.ref)) return by(d);
+  const others = [...new Set(all.filter(isDri).map(by))].filter((x) => x !== undefined);
+  if (others.length > 0) return others.length === 1 ? others[0] : undefined;
+  return gpus.length === 1 ? gpus[0] : undefined;
+}
+
+/** The first device a real guest uses, as the project keeps it; null = it uses none it can keep. */
+export function usedDevice(live: LiveGuest, servers: Servers): KeptDevice | null {
+  const facts = factsOf(live, servers);
   const mappings = mappingsOf(servers);
-  for (const { type, ref } of live.check?.devices ?? []) {
+  const all = live.check?.devices ?? [];
+  for (const d of all) {
+    const { type, ref } = d;
     if (type === 'dir') continue;
     if (type === 'file') {
       if (ref.startsWith('/dev/nvidia')) return { device: 'nvidia' };
-      const render = /^\/dev\/dri\/(renderD\d+)$/.exec(ref)?.[1];
-      const gpu = render && facts?.devices?.pci.find((d) => d.render === render);
-      if (ref.startsWith('/dev/dri/'))
-        return { device: 'igpu', ...(gpu ? { deviceId: gpu.id } : {}) };
+      if (isDri(d)) {
+        // All files of a card belong together, in whatever order they are.
+        const gpu = driCard(d, all, facts);
+        if (gpu?.id.startsWith('10de:')) return { device: 'nvidia' };
+        const mine = all.filter((x) => isDri(x) && driCard(x, all, facts) === gpu);
+        return {
+          device: graphicsOf(gpu?.id ?? '') ?? 'igpu',
+          ...(gpu ? { deviceId: gpu.id } : {}),
+          ...(mine.some((x) => !RENDER.test(x.ref)) ? { deviceCard: true as const } : {}),
+          ...(mine.some(forAll) ? { deviceAccess: 'all' as const } : {}),
+        };
+      }
       const tty = /^\/dev\/(tty(?:USB|ACM)\d+)$/.exec(ref)?.[1];
-      const stick = tty && facts?.devices?.usb.find((d) => d.tty === tty);
+      const stick = tty && facts?.devices?.usb.find((x) => x.tty === tty);
       if (tty || /^\/dev\/(bus\/usb|serial)\//.test(ref))
         return { device: 'usb', ...(stick ? { deviceId: stick.id } : {}) };
       continue;
@@ -242,11 +283,110 @@ export function usedDevice(
     }
     const id =
       type === 'usb'
-        ? facts?.devices?.usb.find((d) => d.id === ref.toLowerCase() || d.path === ref)?.id
-        : facts?.devices?.pci.find((d) => d.address === ref || slotOf(d.address) === ref)?.id;
+        ? facts?.devices?.usb.find((x) => x.id === ref.toLowerCase() || x.path === ref)?.id
+        : facts?.devices?.pci.find((x) => x.address === ref || slotOf(x.address) === ref)?.id;
     return { device: type, ...(id ? { deviceId: id } : {}) };
   }
   return null;
+}
+
+/** A guest whose graphics card the project does not know, with what the server tells of it. */
+export function withRealGraphics(guest: Guest, live: LiveGuest | null, servers: Servers): Guest {
+  if (!isGraphics(guest.device) || guest.deviceId || !live) return guest;
+  const used = usedDevice(live, servers);
+  const same =
+    guest.device === 'igpu'
+      ? used?.device === 'nvidia' || (used && isGraphics(used.device) && used.device !== 'igpu')
+      : used?.deviceId && used.device === guest.device;
+  return same ? { ...guest, ...used } : guest;
+}
+
+/** Whether it uses more than the one device a project keeps; the files of a card count once. */
+export function severalDevices(live: LiveGuest, servers: Servers): boolean {
+  const all = live.check?.devices ?? [];
+  const facts = factsOf(live, servers);
+  const keys = all.flatMap((d) => {
+    if (d.type === 'dir') return [];
+    if (isDri(d)) return [`dri ${driCard(d, all, facts)?.address ?? ''}`];
+    return [d.ref.startsWith('/dev/nvidia') ? 'nvidia' : d.ref];
+  });
+  return new Set(keys).size > 1;
+}
+
+/** A device of a real guest, as Proxmox VE shows it. */
+export interface RealDevice {
+  /** `dev0`; '' = read before it was told. */
+  slot: string;
+  /** The path of the file, the address of a card or the name of its mapping. */
+  ref: string;
+  /** What it is; '' = not known. */
+  name: string;
+  /** As in the configuration, `mode=0666`; '' = none. */
+  options: string;
+  /** Who may use the file in the container; '' = no file, or not told. */
+  access: string;
+}
+
+export function realDevices(
+  live: LiveGuest,
+  servers: Servers,
+  locale: Locale = 'en',
+): RealDevice[] {
+  const t = MESSAGES[locale].guests.builder.real;
+  const facts = factsOf(live, servers);
+  const all = live.check?.devices ?? [];
+  const nameOf = (d: Used): string => {
+    if (isDri(d)) return driCard(d, all, facts)?.name ?? '';
+    if (d.type === 'file')
+      return facts?.devices?.usb.find((u) => u.tty && `/dev/${u.tty}` === d.ref)?.name ?? '';
+    const used = usedDevice({ ...live, check: { ...live.check!, devices: [d] } }, servers);
+    return used ? (chosenDevice(used, false, servers)?.name ?? '') : '';
+  };
+  return all
+    .filter((d) => d.type !== 'dir')
+    .map((d) => ({
+      slot: d.slot ?? '',
+      ref: d.ref,
+      name: nameOf(d),
+      options: [
+        d.mode && `mode=${d.mode}`,
+        d.uid !== undefined && `uid=${d.uid}`,
+        d.gid !== undefined && `gid=${d.gid}`,
+        d.readOnly && 'deny-write=1',
+      ]
+        .filter(Boolean)
+        .join(','),
+      access:
+        d.type !== 'file' || !d.slot
+          ? ''
+          : [
+              forAll(d) ? t.everyone : d.gid ? t.group(d.gid) : d.uid ? t.user(d.uid) : t.root,
+              d.readOnly && t.readOnly,
+            ]
+              .filter(Boolean)
+              .join(', '),
+    }));
+}
+
+/** Gives a container the files of a shared card; the number of its `card` file can change. */
+export function graphicsCommands(
+  id: number,
+  render: string,
+  { deviceCard: card, deviceAccess }: Pick<Guest, 'deviceCard' | 'deviceAccess'>,
+  locale: Locale,
+): string[] {
+  const t = MESSAGES[locale].guests.comments;
+  const all = deviceAccess === 'all';
+  const group = (name: string) => `$(pct exec ${id} -- getent group ${name} | cut -d: -f3)`;
+  return [
+    ...(all ? [] : [`# ${t.containerRuns}`, `GID=${group('render')}`]),
+    ...(card && !all ? [`VIDEO=${group('video')}`] : []),
+    ...(card
+      ? [`CARD=$(basename /sys/class/drm/${render}/device/drm/card[0-9]*)   # ${t.cardFile}`]
+      : []),
+    `pct set ${id} --dev0 /dev/dri/${render},${all ? 'mode=0666' : 'gid=$GID'}${card ? ` --dev1 /dev/dri/$CARD,${all ? 'mode=0666' : 'gid=$VIDEO'}` : ''}`,
+    `pct reboot ${id}`,
+  ];
 }
 
 export interface DeviceRow {
@@ -299,7 +439,14 @@ export function deviceRows(servers: Servers, guests: readonly LiveGuest[]): Devi
       if (!r.nodes.includes(f.host)) r.nodes.push(f.host);
       const on = (type: string, ref: string) => `${f.host} ${type} ${ref}`;
       usedBy(r, on('pci', d.address), on('pci', slotOf(d.address)), ...maps(r, 'pci'));
-      if (d.render) usedBy(r, on('file', `/dev/dri/${d.render}`));
+      // Its files by the guest: `card1` alone does not tell whose it is.
+      for (const g of guests)
+        if (
+          g.node === f.host &&
+          (g.check?.devices ?? []).some((x, _, all) => isDri(x) && driCard(x, all, f) === d)
+        )
+          // prettier-ignore
+          if (!r.guests.some((x) => x.id === g.id)) r.guests.push({ id: g.id, name: g.name });
       if (d.id.startsWith('10de:')) usedBy(r, on('file', '/dev/nvidia0'));
     }
     for (const d of f.devices?.usb ?? []) {

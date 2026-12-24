@@ -16,6 +16,7 @@ export function GuestServerCheck() {
   const l = t.guests.list;
   const guests = useProject((s) => s.guests);
   const saveGuest = useProject((s) => s.saveGuest);
+  const servers = useProject((s) => s.servers);
   const unknown = live ? unknownGuests(guests, live.guests) : [];
   const num = (x: number) => t.common.num(String(x));
   return (
@@ -33,7 +34,7 @@ export function GuestServerCheck() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-medium">{c.unknownTitle}</h3>
                 {unknown.length > 1 && (
-                  <Button onClick={() => unknown.forEach((g) => saveGuest(adoptGuest(g)))}>
+                  <Button onClick={() => unknown.forEach((g) => saveGuest(adoptGuest(g, servers)))}>
                     {c.adoptAll}
                   </Button>
                 )}
@@ -58,7 +59,7 @@ export function GuestServerCheck() {
                     </div>
                     <Button
                       aria-label={c.adoptOne(g.name)}
-                      onClick={() => saveGuest(adoptGuest(g))}
+                      onClick={() => saveGuest(adoptGuest(g, servers))}
                     >
                       {c.adopt}
                     </Button>

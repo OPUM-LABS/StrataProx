@@ -647,6 +647,7 @@ export const report: Translation<typeof en> = {
     backup: 'In Backups',
     extrasTitle: 'Geräte und geteilte Ordner',
     device: 'Gerät des Hosts',
+    files: 'Pfad und Berechtigung',
     folders: 'Geteilte Ordner (Host → Gast)',
     tag: (tag) =>
       `Gäste, die mit den Befehlen dieses Plans angelegt wurden, tragen in Proxmox VE den Tag \`${tag}\`.`,

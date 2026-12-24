@@ -235,7 +235,7 @@ export const guests = {
     kinds: {
       igpu: {
         title: 'Intel or AMD graphics, shared with containers',
-        text: 'For video transcoding (Jellyfin, Plex, Frigate). The driver stays on the host, and any number of containers can use the card at once. Install only the matching VA-API driver in the container and check with `vainfo`.',
+        text: 'For video transcoding (Jellyfin, Plex, Frigate). The driver stays on the host, and any number of containers can use the card at once. In the container, install only the VA-API driver and check with `vainfo`: on Debian and Ubuntu that is `intel-media-va-driver` for Intel and `mesa-va-drivers` for AMD. The file `renderD128` is for computing and video, and enough for most programs. `card1` is the same card for putting out a picture; only some programs ask for it.',
         effect:
           'The container runs on every server that has such a card under the same name. It is moved with a restart, as always.',
       },
@@ -317,6 +317,36 @@ export const guests = {
       none: 'No server has such a device, as last read.',
       unread:
         'Read the servers again with the current collector, and you can choose from their devices here.',
+    },
+    /** What a container may do with a shared graphics card. */
+    share: {
+      card: 'Pass on the card file too',
+      cardHint:
+        '`renderD128` is enough for video and computing. `card1` is the same card for putting out a picture; turn this on when a program asks for it.',
+      access: 'Who may use it in the container',
+      group: 'Only its group',
+      groupText: 'As `gid=…` of the group `render`. The user of the program must be in this group.',
+      all: 'Everybody',
+      allText: 'As `mode=0666`. Works for every user, but also for every program in the container.',
+    },
+    /** The devices a guest has on its server. */
+    real: {
+      title: 'As in Proxmox VE',
+      line: 'Device',
+      path: 'Path or mapping',
+      permission: 'Permission',
+      everyone: 'everybody in the container',
+      group: (gid: number) => `only group ${gid} in the container`,
+      user: (uid: number) => `only user ${uid} in the container`,
+      root: 'only root in the container',
+      readOnly: 'read only',
+      again: 'Read the servers again to see the permissions as well.',
+    },
+    graphicsDriver: {
+      intel:
+        'For video, install the driver and test it: on Debian and Ubuntu apt install intel-media-va-driver vainfo, then vainfo.',
+      amd: 'For video, install the driver and test it: on Debian and Ubuntu apt install mesa-va-drivers vainfo, then vainfo.',
+      igpu: 'For video, install the driver of the card (intel-media-va-driver or mesa-va-drivers on Debian and Ubuntu) and test it with vainfo.',
     },
     settings: 'Settings',
     extras: 'Devices and shared folders',
@@ -405,6 +435,8 @@ export const guests = {
     },
     device: {
       none: 'None',
+      intel: 'Intel graphics',
+      amd: 'AMD graphics',
       igpu: 'Intel/AMD graphics',
       nvidia: 'NVIDIA',
       pci: 'Card, e.g. a GPU',
@@ -935,6 +967,8 @@ export const guests = {
     ha: 'HA watches the guest from now on',
     renderNode: 'the card is renderD128; a second one is renderD129',
     containerRuns: 'the container must be running',
+    cardFile: 'its number can change, so it is looked up',
+    otherRender: (host: string, file: string) => `on ${host} the same card is ${file}`,
     nvidiaHost: 'the driver on the host works',
     nvidiaNodes: 'creates the device files; also needed after every boot of the host',
     nvidiaGuest: 'in the container: the same driver version, with --no-kernel-module',

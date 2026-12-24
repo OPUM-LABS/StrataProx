@@ -29,8 +29,10 @@ import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials, lineText } from '../billOfMaterials.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
+import { chosenDevice, realDevices, withRealGraphics } from '../deviceChoice.ts';
+import { sameKind } from '../guestCompare.ts';
 import { guestStatus } from '../guestStatus.ts';
-import { guestNetworks, networkCalled } from '../guestGuide.ts';
+import { guestNetworks, networkCalled, plannedFiles } from '../guestGuide.ts';
 import { guestOs } from '../guestOs.ts';
 import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
@@ -758,7 +760,29 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
   const address = (g: Guest, own = g.address) =>
     own || (!g.adopted && (g.kind === 'container' || g.kind === 'cloud') ? 'DHCP' : '–');
   const shared = saved.filter((g) => g.folders.length > 0);
-  const extras = saved.filter((g) => g.device !== 'none' || g.folders.length > 0);
+  /** What it really has, on the servers; before that, what is planned. */
+  const device = (g: Guest): { name: string; files: string } => {
+    const real = live?.guests.find((l) => l.id === g.id && sameKind(g, l)) ?? null;
+    const own = withRealGraphics(g, real, servers);
+    const has = real ? realDevices(real, servers, locale) : [];
+    const kind = own.device === 'none' ? '' : M.guests.builder.device[own.device];
+    const card = chosenDevice(own, g.kind === 'container', servers)?.name;
+    const files = has.length
+      ? has.map((d) => {
+          const more = [d.options, d.access].filter(Boolean).join(': ');
+          return `${d.slot && `${d.slot}: `}${d.ref}${more && ` (${more})`}`;
+        })
+      : plannedFiles(own, servers);
+    return {
+      name:
+        [...new Set(has.map((d) => d.name).filter(Boolean))].join(', ') ||
+        [kind, card ?? own.deviceId?.replace('mapping:', '')].filter(Boolean).join(': '),
+      files: files.join('; '),
+    };
+  };
+  const extras = saved
+    .map((g) => ({ g, ...device(g) }))
+    .filter((x) => x.name || x.files || x.g.folders.length > 0);
   const adopted = saved.filter((g) => g.adopted);
   const disks = saved.flatMap((g) => g.disks.map((d) => ({ g, d })));
   const network = (id: string) => networkCalled(networks, id)?.label ?? (id || '–');
@@ -821,14 +845,11 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
       ? [
           heading(2, t.extrasTitle),
           table(
-            [t.name, t.device, t.folders],
-            extras.map((g) => [
+            [t.name, t.device, t.files, t.folders],
+            extras.map(({ g, name, files }) => [
               g.name,
-              g.device === 'none'
-                ? '–'
-                : [M.guests.builder.device[g.device], g.deviceId?.replace('mapping:', '')]
-                    .filter(Boolean)
-                    .join(': '),
+              name || '–',
+              files || '–',
               g.folders
                 .map((f) => (g.kind === 'windows' ? f.host : `${f.host} → ${f.guest}`))
                 .join(', ') || '–',

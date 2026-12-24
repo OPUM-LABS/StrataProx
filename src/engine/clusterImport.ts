@@ -21,7 +21,7 @@ import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
 import { withGuestLoad } from './guestLoad.ts';
-import { mappingsOf, usedDevice } from './deviceChoice.ts';
+import { mappingsOf, severalDevices, usedDevice } from './deviceChoice.ts';
 import { byServer } from './perServer.ts';
 import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -1779,9 +1779,7 @@ class Importer {
       if (list.some((g) => g.check && !g.check.snapshots))
         this.add('missing', 'guests', t.guestChecksOld);
     }
-    const several = list.filter(
-      (g) => (g.check?.devices?.filter((d) => d.type !== 'dir').length ?? 0) > 1,
-    );
+    const several = list.filter((g) => severalDevices(g, project.servers));
     if (several.length > 0)
       this.add(
         'unclear',

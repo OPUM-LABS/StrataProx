@@ -4,6 +4,7 @@ import { containsIp } from '../lib/ipv4.ts';
 import { planStorages, type PlanStorage, isLocal } from '../model/extraStorage.ts';
 import {
   GUEST_TAG,
+  isGraphics,
   type Guest,
   type GuestDevice,
   type GuestKind,
@@ -12,7 +13,7 @@ import {
 } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
-import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
+import { chosenCommands, devicesRead, graphicsCommands, mappingsOf } from './deviceChoice.ts';
 import { chosenSystem, downloadTemplate } from './containerSystems.ts';
 import { chosenImage, driversOf } from './guestImages.ts';
 import { mainBridge } from './mainBridge.ts';
@@ -313,14 +314,18 @@ export function guideItems(guide: readonly GuideSection[], guest: Guest): GuideI
 }
 
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>
-  kind === 'container' ? ['none', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb'];
+  kind === 'container' ? ['none', 'intel', 'amd', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb'];
 
 export const DEVICE_DOCS: Record<Exclude<GuestDevice, 'none'>, string> = {
+  intel: `${PCT}#pct_options`,
+  amd: `${PCT}#pct_options`,
   igpu: `${PCT}#pct_options`,
   nvidia: `${PCT}#pct_options`,
   pci: `${QM}#qm_pci_passthrough`,
   usb: `${QM}#qm_usb_passthrough`,
 };
+/** Intel and AMD have one text in the guide. */
+export const deviceTopic = (d: Exclude<GuestDevice, 'none'>) => (isGraphics(d) ? 'igpu' : d);
 export const VIRTIOFS_DOC = `${QM}#qm_virtiofs`;
 export const BIND_DOC = `${PCT}#_bind_mount_points`;
 export const MAPPING_DOC = `${QM}#resource_mapping`;
@@ -342,19 +347,22 @@ const mapping = (type: 'usb' | 'dir', id: string, nodes: readonly string[], what
 export function deviceCommands(
   device: Exclude<GuestDevice, 'none'>,
   id: number,
-  { container, nodes }: { container: boolean; nodes: readonly string[] },
+  {
+    container,
+    nodes,
+    ...files
+  }: { container: boolean; nodes: readonly string[] } & Pick<Guest, 'deviceCard' | 'deviceAccess'>,
   locale: Locale = 'en',
 ): string[] {
   const t = MESSAGES[locale].guests.comments;
   const cluster = nodes.length > 1;
   switch (device) {
+    case 'intel':
+    case 'amd':
     case 'igpu':
       return [
         `ls -l /dev/dri   # ${t.renderNode}`,
-        `# ${t.containerRuns}`,
-        `GID=$(pct exec ${id} -- getent group render | cut -d: -f3)`,
-        `pct set ${id} --dev0 /dev/dri/renderD128,gid=$GID`,
-        `pct reboot ${id}`,
+        ...graphicsCommands(id, 'renderD128', files, locale),
       ];
     case 'nvidia':
       return [
@@ -551,6 +559,22 @@ export interface GuestCommands {
 }
 
 /** What is left to do in a new container, which depends on its system. */
+const filesOf = ({ deviceCard, deviceAccess }: Pick<Guest, 'deviceCard' | 'deviceAccess'>) => ({
+  ...(deviceCard ? { deviceCard } : {}),
+  ...(deviceAccess ? { deviceAccess } : {}),
+});
+
+/** The files a planned container gets, as its commands name them; empty = none, or by hand. */
+export function plannedFiles(guest: Guest, servers: Record<string, ServerFacts>): string[] {
+  if (guest.kind !== 'container' || guest.device === 'none') return [];
+  const code =
+    chosenCommands(guest, true, servers)?.code ??
+    deviceCommands(guest.device, guest.id, { container: true, nodes: [], ...filesOf(guest) });
+  return [...code.join('\n').matchAll(/--dev\d+ (\/dev\/\S+)/g)].map((m) =>
+    m[1]!.replace('$CARD', 'card*').replace('$GID', 'render').replace('$VIDEO', 'video'),
+  );
+}
+
 function afterContainer(spec: GuestSpec, key: boolean, locale: Locale): string[] {
   const t = MESSAGES[locale].guests.builder.afterContainer;
   const { info } = chosenSystem(spec);
@@ -752,10 +776,13 @@ export function guestCommands(
   if (device !== 'none') {
     out.push(
       '',
-      `# ${t.devices.kinds[device].title}`,
+      `# ${isGraphics(device) ? t.builder.device[device] : t.devices.kinds[deviceTopic(device)].title}`,
       ...(few && cluster ? [`# ${c.onlyOn(few)}`] : []),
     );
-    add('device', chosen?.code ?? deviceCommands(device, id, { container, nodes }, locale));
+    add(
+      'device',
+      chosen?.code ?? deviceCommands(device, id, { container, nodes, ...filesOf(spec) }, locale),
+    );
   }
   const { folders } = spec;
   if (folders.length > 0) {
@@ -826,7 +853,10 @@ export function guestCommands(
     ...(kind === 'cloud' && picked.image === null && !picked.found?.cloudInit
       ? [t.builder.ownTemplate]
       : kind === 'container'
-        ? afterContainer(spec, key !== '', locale)
+        ? [
+            ...afterContainer(spec, key !== '', locale),
+            ...(isGraphics(device) ? [t.builder.graphicsDriver[device]] : []),
+          ]
         : t.builder.after[kind]),
     ...(spec.disks.length > 0 && !container ? [t.builder.formatDisks(spec.disks.length)] : []),
     ...(spec.nets.length > 0 && kind !== 'cloud' && !container ? [t.builder.setNets] : []),

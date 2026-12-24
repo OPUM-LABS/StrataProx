@@ -1,4 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { readCollectorFile } from '../src/engine/collector.ts';
@@ -7,20 +10,33 @@ import {
   chosenDevice,
   deviceChoices,
   deviceRows,
+  graphicsCommands,
+  realDevices,
+  severalDevices,
   usedDevice,
 } from '../src/engine/deviceChoice.ts';
-import { folderCommands, guestCommands } from '../src/engine/guestGuide.ts';
+import { folderCommands, guestCommands, plannedFiles } from '../src/engine/guestGuide.ts';
 import { chosenImage } from '../src/engine/guestImages.ts';
 import { changeKind, newGuest } from '../src/engine/guestList.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { decodeShare, encodeShare } from '../src/lib/shareLink.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
-import type { Guest } from '../src/model/guests.ts';
-import type { Mapping, PciDevice, ServerFacts, Template } from '../src/model/serverFacts.ts';
+import { type Guest, GuestsSchema } from '../src/model/guests.ts';
+import { markSeen } from '../src/engine/guestStatus.ts';
+import { buildReport } from '../src/engine/report/build.ts';
+import { reportMarkdown } from '../src/engine/report/markdown.ts';
+import type {
+  LiveGuest,
+  Mapping,
+  PciDevice,
+  ServerFacts,
+  Template,
+} from '../src/model/serverFacts.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
 import { cleanConfig, SCRIPT_TEST } from './helpers.ts';
 
+const NOW = '2026-12-24T12:00:00Z';
 const card = (address: string, id: string, patch: Partial<PciDevice> = {}): PciDevice => ({
   address,
   id,
@@ -100,10 +116,13 @@ describe('the collector', () => {
       { type: 'dir', id: 'media', maps: [{ node: 'pve1', path: '/mnt/media', device: '' }] },
     ]);
     expect(f.guests.list![0]!.check!.devices).toEqual([
-      { type: 'pci', ref: 'mapping:gpu' },
-      { type: 'usb', ref: '10c4:ea60' },
-      { type: 'dir', ref: 'media' },
+      { type: 'pci', slot: 'hostpci0', ref: 'mapping:gpu' },
+      { type: 'usb', slot: 'usb0', ref: '10c4:ea60' },
+      { type: 'dir', slot: 'virtiofs0', ref: 'media' },
     ]);
+    // With its mode and group, as Proxmox VE keeps them.
+    expect(raw).toContain('dev0: /dev/dri/card1,mode=0666');
+    expect(raw).toContain('dev1: /dev/dri/renderD128,gid=104');
   });
 
   it('tells a file from before apart from a server without devices', () => {
@@ -270,6 +289,143 @@ describe('a VM from a template', () => {
   });
 });
 
+describe('the graphics card of a container', () => {
+  const ARC = card('0000:03:00.0', '8086:56a5', { render: 'renderD128', name: 'Intel Arc A380' });
+  const VEGA = card('0000:06:00.0', '1002:1636', { render: 'renderD128', name: 'AMD Vega' });
+  const BOARD = card('0000:07:00.0', '1a03:2000', { kind: 'console', name: 'ASPEED' });
+  const s = {
+    '1': server('pve1', { devices: { pci: [BOARD, ARC], usb: [] } }),
+    '2': server('pve2', { devices: { pci: [{ ...ARC, render: 'renderD129' }], usb: [] } }),
+    '3': server('pve3', { devices: { pci: [VEGA], usb: [] } }),
+  };
+  type Used = NonNullable<LiveGuest['check']>['devices'];
+  const live = (devices: Used, node = 'pve1'): LiveGuest => ({
+    ...structuredClone(base.guests.list!.find((g) => g.type === 'container')!),
+    ...{ id: 200, name: 'media', node },
+    check: { ...structuredClone(base.guests.list![0]!.check!), devices },
+  });
+  const file = (slot: string, ref: string, more = {}) => ({ type: 'file' as const, slot, ref, ...more }); // prettier-ignore
+  const both = [
+    file('dev0', '/dev/dri/card1', { mode: '0666' }),
+    file('dev1', '/dev/dri/renderD128', { mode: '0666' }),
+  ];
+
+  it('is known by either of its files, in any order, and is one device', () => {
+    const arc = { device: 'intel', deviceId: '8086:56a5', deviceCard: true, deviceAccess: 'all' };
+    expect(usedDevice(live(both), s)).toEqual(arc);
+    expect(usedDevice(live([...both].reverse()), s)).toEqual(arc);
+    expect(usedDevice(live([both[0]!]), s)).toEqual(arc);
+    expect(usedDevice(live([file('dev0', '/dev/dri/renderD128', { gid: 104 })], 'pve3'), s)).toEqual({ device: 'amd', deviceId: '1002:1636' }); // prettier-ignore
+    expect(severalDevices(live(both), s)).toBe(false);
+    expect(severalDevices(live([...both, file('dev2', '/dev/ttyUSB0')]), s)).toBe(true);
+  });
+
+  it('comes from the servers with an import, without a word about several devices', () => {
+    const raw = fakeCluster();
+    for (const r of raw) {
+      r.guestConfigs = r.guestConfigs.replace(/(lxc\/200\.conf\n)/, '$1dev0: /dev/dri/card1,mode=0666\ndev1: /dev/dri/renderD128,mode=0666\n'); // prettier-ignore
+      r.system.pciNames = '0000:03:00.0 "VGA compatible controller" "Intel Corporation" "DG2 [Arc A380]" -r05 "ASRock" "Device 6006"'; // prettier-ignore
+      r.system.devices = { usb: [], pci: [{ address: '0000:03:00.0', class: '0x030000', vendor: '0x8086', device: '0x56a5', driver: 'i915', render: 'renderD128' }] }; // prettier-ignore
+    }
+    const text = JSON.stringify({ strataprox: 'collector-bundle', version: 1, collectedAt: NOW, name: 'prod', servers: raw, errors: [] }); // prettier-ignore
+    const facts = readCollectorFile(text).map((x) =>
+      x.parse.ok ? x.parse.value : (null as never),
+    );
+    const ct = facts[0]!.guests.list!.find((g) => g.id === 200)!;
+    expect(ct.check!.devices).toEqual(both);
+    const at = Object.fromEntries(facts.map((f, i) => [String(i + 1), f]));
+    expect(usedDevice(ct, at)).toMatchObject({ device: 'intel', deviceId: '8086:56a5' });
+    expect(realDevices(ct, at)[0]!.name).toBe('Intel Arc A380');
+  });
+
+  it('is not guessed when a server has several and only the card file tells', () => {
+    const two = { '1': server('pve1', { devices: { pci: [ARC, { ...VEGA, render: 'renderD129' }], usb: [] } }) }; // prettier-ignore
+    expect(usedDevice(live([both[0]!]), two)).toMatchObject({ device: 'igpu' });
+    expect(usedDevice(live([both[0]!]), two)).not.toHaveProperty('deviceId');
+    expect(usedDevice(live(both), two)).toMatchObject({ deviceId: '8086:56a5' });
+  });
+
+  it('is shown as Proxmox VE has it, with who may use it', () => {
+    expect(realDevices(live(both), s)).toEqual([
+      { slot: 'dev0', ref: '/dev/dri/card1', name: 'Intel Arc A380', options: 'mode=0666', access: 'everybody in the container' }, // prettier-ignore
+      { slot: 'dev1', ref: '/dev/dri/renderD128', name: 'Intel Arc A380', options: 'mode=0666', access: 'everybody in the container' }, // prettier-ignore
+    ]);
+    const access = (more: object) =>
+      realDevices(live([file('dev0', '/dev/dri/renderD128', more)]), s)[0]!.access;
+    expect(access({ gid: 104 })).toBe('only group 104 in the container');
+    expect(access({})).toBe('only root in the container');
+    expect(access({ mode: '0666', readOnly: true })).toContain('read only');
+    // From a read before that told no more than the path.
+    const old = live([{ type: 'file', ref: '/dev/dri/renderD128' }]);
+    expect(realDevices(old, s)[0]).toMatchObject({ slot: '', options: '', access: '' });
+    const rows = deviceRows(s, [live([both[0]!])]);
+    expect(rows.find((r) => r.key === '8086:56a5')!.guests).toEqual([{ id: 200, name: 'media' }]);
+  });
+
+  it('is offered by its maker', () => {
+    const of = (d: 'intel' | 'amd' | 'igpu') => deviceChoices(d, true, s)!.map((c) => c.value);
+    expect(of('intel')).toEqual(['8086:56a5']);
+    expect(of('amd')).toEqual(['1002:1636']);
+    expect(of('igpu')).toEqual(['8086:56a5', '1002:1636']);
+  });
+
+  it('gets the files and permissions that were chosen', () => {
+    const code = (patch: Partial<Guest>) =>
+      chosenCommands(guest('container', { id: 200, device: 'intel', deviceId: '8086:56a5', ...patch }), true, s)!.code.join('\n'); // prettier-ignore
+    expect(code({})).toContain('pct set 200 --dev0 /dev/dri/renderD128,gid=$GID\n');
+    expect(code({})).not.toContain('CARD');
+    expect(code({})).toContain('on pve2 the same card is renderD129');
+    const all = code({ deviceCard: true, deviceAccess: 'all' });
+    expect(all).toContain('--dev0 /dev/dri/renderD128,mode=0666 --dev1 /dev/dri/$CARD,mode=0666');
+    expect(all).not.toContain('getent');
+    expect(code({ deviceCard: true })).toContain('--dev1 /dev/dri/$CARD,gid=$VIDEO');
+    const planned = guest('container', { device: 'intel', deviceId: '8086:56a5', deviceCard: true }); // prettier-ignore
+    expect(plannedFiles(planned, s)).toEqual([
+      '/dev/dri/renderD128,gid=render',
+      '/dev/dri/card*,gid=video',
+    ]);
+  });
+
+  it('finds the card file of a render file', () => {
+    const root = mkdtempSync(join(tmpdir(), 'spx-dri-'));
+    for (const d of ['card1', 'renderD128'])
+      mkdirSync(join(root, 'renderD128/device/drm', d), { recursive: true });
+    const line = graphicsCommands(200, 'renderD128', { deviceCard: true, deviceAccess: 'all' }, 'en')[0]!; // prettier-ignore
+    const run = spawnSync('bash', ['-c', `${line.replace('/sys/class/drm', root)}\necho "$CARD"`]);
+    expect(run.stdout.toString()).toBe('card1\n');
+    rmSync(root, { recursive: true });
+  });
+
+  it('is put right in projects from before, by its ID or by the next read', () => {
+    const at = (deviceId?: string) =>
+      GuestsSchema.parse([guest('container', { device: 'igpu', ...(deviceId ? { deviceId } : {}) })])[0]!.device; // prettier-ignore
+    expect([at('8086:56a5'), at('1002:1636'), at()]).toEqual(['intel', 'amd', 'igpu']);
+    const g = guest('container', { id: 200, name: 'media', device: 'igpu', seen: true });
+    const read = { ...s, '1': { ...s['1'], guests: { ...s['1'].guests, list: [live(both)] } } };
+    expect(markSeen([g], config, read)[0]).toMatchObject({
+      device: 'intel',
+      deviceId: '8086:56a5',
+    });
+    const known = markSeen([g], config, read);
+    expect(markSeen(known, config, read)).toBe(known);
+  });
+
+  it('is in the documents with path and permission, as it is or as planned', () => {
+    const doc = (g: Guest, list: LiveGuest[]) => {
+      const c = cleanConfig();
+      c.report = { ...c.report, level: 'full' };
+      const read = { ...s, '1': { ...s['1'], guests: { ...s['1'].guests, list } } };
+      return reportMarkdown(buildReport({ ...createDefaultProject(), config: c, guests: [g], servers: read }, { locale: 'en' }).report); // prettier-ignore
+    };
+    const g = guest('container', { id: 200, name: 'media', device: 'igpu', seen: true });
+    const text = doc(g, [live(both)]);
+    expect(text).toContain('Path and permission');
+    expect(text).toContain('| media | Intel Arc A380 | dev0: /dev/dri/card1 (mode=0666: everybody in the container); dev1: /dev/dri/renderD128 (mode=0666: everybody in the container)'); // prettier-ignore
+    const planned = doc({ ...g, id: 300, seen: false, device: 'intel', deviceId: '8086:56a5' }, []);
+    expect(planned).toContain('Intel graphics: Intel Arc A380 | /dev/dri/renderD128,gid=render');
+  });
+});
+
 describe('what the guests use', () => {
   const live = (devices: { type: 'pci' | 'usb' | 'file' | 'dir'; ref: string }[]) => ({
     ...structuredClone(base.guests.list![0]!),
@@ -284,7 +440,7 @@ describe('what the guests use', () => {
     expect(of('pci', 'mapping:gpu')).toEqual({ device: 'pci', deviceId: 'mapping:gpu' });
     expect(of('pci', '0000:01:00')).toEqual({ device: 'pci', deviceId: '10de:2204' });
     expect(of('usb', '1-4')).toEqual({ device: 'usb', deviceId: '10c4:ea60' });
-    expect(of('file', '/dev/dri/renderD129')).toEqual({ device: 'igpu', deviceId: '8086:4680' });
+    expect(of('file', '/dev/dri/renderD129')).toEqual({ device: 'intel', deviceId: '8086:4680' });
     expect(of('file', '/dev/nvidia0')).toEqual({ device: 'nvidia' });
     expect(of('dir', 'media')).toBeNull();
   });

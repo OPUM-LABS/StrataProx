@@ -17,9 +17,18 @@ export const MAX_MORE_NETS = 7;
 
 export const GUEST_KINDS = ['linux', 'cloud', 'windows', 'container'] as const;
 export type GuestKind = (typeof GUEST_KINDS)[number];
-/** `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM. */
-export const GUEST_DEVICES = ['none', 'igpu', 'nvidia', 'pci', 'usb'] as const;
+/**
+ * `intel`, `amd` and `nvidia` share the card with the host; `pci` gives a whole card to one VM.
+ * `igpu` = Intel or AMD, and nobody knows which: of a guest that was read, or an older project.
+ */
+export const GUEST_DEVICES = ['none', 'intel', 'amd', 'igpu', 'nvidia', 'pci', 'usb'] as const;
 export type GuestDevice = (typeof GUEST_DEVICES)[number];
+/** Whose card is shared through the files in /dev/dri. */
+export const isGraphics = (d: GuestDevice): d is 'intel' | 'amd' | 'igpu' =>
+  d === 'intel' || d === 'amd' || d === 'igpu';
+/** By the ID of the card, 8086:56a5. */
+export const graphicsOf = (id: string): 'intel' | 'amd' | undefined =>
+  id.startsWith('8086:') ? 'intel' : id.startsWith('1002:') ? 'amd' : undefined;
 
 // English messages: ValidatedInput translates them (i18n/de/common.ts).
 /** A DNS name, as Proxmox VE asks for; dots separate its parts. */
@@ -148,6 +157,10 @@ export const GuestSchema = z.object({
     .string()
     .regex(/^(?:mapping:[A-Za-z][A-Za-z0-9_-]{1,127}|[0-9a-f]{4}:[0-9a-f]{4})$/)
     .optional(),
+  /** Of a shared graphics card: its `card` file too, not only the one for computing. */
+  deviceCard: z.literal(true).optional(),
+  /** Everybody in the container may use it; not set = only its group. */
+  deviceAccess: z.literal('all').optional(),
   /** What a VM from a template is made of: a cloud image, or a template on the servers. */
   image: z
     .string()
@@ -178,7 +191,12 @@ export type Guest = z.infer<typeof GuestSchema>;
 
 /** The ID is what identifies a guest, so each one can be there only once. */
 export const GuestsSchema = z
-  .array(GuestSchema)
+  .array(
+    // Intel and AMD were one choice before.
+    GuestSchema.transform((g) =>
+      g.device === 'igpu' ? { ...g, device: graphicsOf(g.deviceId ?? '') ?? g.device } : g,
+    ),
+  )
   .max(MAX_GUESTS)
   .refine((g) => new Set(g.map((x) => x.id)).size === g.length, {
     error: 'Two guests have the same ID',

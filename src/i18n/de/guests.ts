@@ -236,7 +236,7 @@ export const guests: Translation<typeof en> = {
     kinds: {
       igpu: {
         title: 'Intel- oder AMD-Grafik, mit Containern geteilt',
-        text: 'Für die Umwandlung von Videos (Jellyfin, Plex, Frigate). Der Treiber bleibt auf dem Host, und beliebig viele Container können die Karte gleichzeitig nutzen. Installiere im Container nur den passenden VA-API-Treiber und prüfe mit `vainfo`.',
+        text: 'Für die Umwandlung von Videos (Jellyfin, Plex, Frigate). Der Treiber bleibt auf dem Host, und beliebig viele Container können die Karte gleichzeitig nutzen. Installiere im Container nur den VA-API-Treiber und prüfe mit `vainfo`: Unter Debian und Ubuntu ist das `intel-media-va-driver` für Intel und `mesa-va-drivers` für AMD. Die Datei `renderD128` ist zum Rechnen und für Videos da und reicht den meisten Programmen. `card1` ist dieselbe Karte für die Bildausgabe; nur manche Programme verlangen sie.',
         effect:
           'Der Container läuft auf jedem Server, der so eine Karte unter demselben Namen hat. Verschoben wird er wie immer mit einem Neustart.',
       },
@@ -318,6 +318,36 @@ export const guests: Translation<typeof en> = {
       none: 'Beim letzten Einlesen hatte kein Server so ein Gerät.',
       unread:
         'Lies die Server mit dem aktuellen Collector neu ein, dann kannst du hier aus ihren Geräten wählen.',
+    },
+    share: {
+      card: 'Auch die card-Datei durchreichen',
+      cardHint:
+        '`renderD128` reicht für Videos und zum Rechnen. `card1` ist dieselbe Karte für die Bildausgabe; schalte das ein, wenn ein Programm sie verlangt.',
+      access: 'Wer sie im Container nutzen darf',
+      group: 'Nur ihre Gruppe',
+      groupText:
+        'Als `gid=…` der Gruppe `render`. Der Benutzer des Programms muss in dieser Gruppe sein.',
+      all: 'Alle',
+      allText:
+        'Als `mode=0666`. Geht für jeden Benutzer, aber auch für jedes Programm im Container.',
+    },
+    real: {
+      title: 'So steht es in Proxmox VE',
+      line: 'Gerät',
+      path: 'Pfad oder Mapping',
+      permission: 'Berechtigung',
+      everyone: 'alle im Container',
+      group: (gid) => `nur Gruppe ${gid} im Container`,
+      user: (uid) => `nur Benutzer ${uid} im Container`,
+      root: 'nur root im Container',
+      readOnly: 'nur lesen',
+      again: 'Lies die Server neu ein, dann siehst du auch die Berechtigungen.',
+    },
+    graphicsDriver: {
+      intel:
+        'Installiere für Videos den Treiber und teste ihn: unter Debian und Ubuntu apt install intel-media-va-driver vainfo, danach vainfo.',
+      amd: 'Installiere für Videos den Treiber und teste ihn: unter Debian und Ubuntu apt install mesa-va-drivers vainfo, danach vainfo.',
+      igpu: 'Installiere für Videos den Treiber der Karte (unter Debian und Ubuntu intel-media-va-driver oder mesa-va-drivers) und teste ihn mit vainfo.',
     },
     settings: 'Einstellungen',
     extras: 'Geräte und geteilte Ordner',
@@ -408,6 +438,8 @@ export const guests: Translation<typeof en> = {
     },
     device: {
       none: 'Keines',
+      intel: 'Intel-Grafik',
+      amd: 'AMD-Grafik',
       igpu: 'Intel-/AMD-Grafik',
       nvidia: 'NVIDIA',
       pci: 'Karte, z. B. GPU',
@@ -944,6 +976,8 @@ export const guests: Translation<typeof en> = {
     ha: 'ab jetzt überwacht HA den Gast',
     renderNode: 'die Karte ist renderD128; eine zweite ist renderD129',
     containerRuns: 'der Container muss laufen',
+    cardFile: 'ihre Nummer kann sich ändern, darum wird sie nachgesehen',
+    otherRender: (host, file) => `auf ${host} ist dieselbe Karte ${file}`,
     nvidiaHost: 'der Treiber auf dem Host läuft',
     nvidiaNodes: 'legt die Gerätedateien an; auch nach jedem Start des Hosts nötig',
     nvidiaGuest: 'im Container: dieselbe Treiberversion, mit --no-kernel-module',

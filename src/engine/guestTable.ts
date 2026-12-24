@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { newestBackup, storedBackups } from './backupState.ts';
+import { realDevices } from './deviceChoice.ts';
 import { sameKind } from './guestCompare.ts';
 import { guestNetworks, networkCalled } from './guestGuide.ts';
 import {
@@ -143,6 +144,7 @@ export function guestTable(
     const full = live && used ? memoryFull(live, used, readAt) : null;
     const backup = live && stored ? newestBackup(stored, live.id) : undefined;
     const silent = live && agentSilent(live, servers);
+    const real = live ? realDevices(live, servers, locale) : [];
     const notes = warnings.get(g.id) ?? [];
     /** The project's value; where the server has another one, it says so. */
     const planned = (value: number, real: number | undefined, unit = ''): TableCell => ({
@@ -248,9 +250,11 @@ export function guestTable(
               : { text: silent === false ? t.answers : t.on, sort: 0 },
       cpuType: words(check?.cpu ? [check.cpu] : []),
       device: words(
-        g.device !== 'none'
-          ? [M.guests.builder.device[g.device]]
-          : (check?.devices ?? []).map((d) => d.ref),
+        real.length > 0
+          ? [...new Set(real.map((d) => d.name || d.ref))]
+          : g.device !== 'none'
+            ? [M.guests.builder.device[g.device]]
+            : [],
       ),
       folders: count(g.folders.length, g.folders.map((f) => `${f.host} → ${f.guest}`).join('\n')),
       pool: words(g.pool ? [g.pool] : []),

@@ -208,7 +208,7 @@ export function runCollectorSandbox(
       for (const id of [200, 201])
         put(
           `etc/pve/nodes/pve1/lxc/${id}.conf`,
-          `hostname: S3cret\nostype: debian\n${id === 200 ? 'swap: 512\n' : ''}`,
+          `hostname: S3cret\nostype: debian\n${id === 200 ? 'swap: 512\ndev0: /dev/dri/card1,mode=0666\ndev1: /dev/dri/renderD128,gid=104\n' : ''}`,
         );
       put(
         'etc/pve/vzdump.cron',

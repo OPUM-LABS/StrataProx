@@ -183,7 +183,19 @@ export const GuestCheckSchema = z.object({
    * of a USB device, a device file, or the mapping of a folder; missing = not read.
    */
   devices: z
-    .array(z.object({ type: z.enum(['pci', 'usb', 'file', 'dir']), ref: text(128) }))
+    .array(
+      z.object({
+        type: z.enum(['pci', 'usb', 'file', 'dir']),
+        ref: text(128),
+        /** Its line in the configuration, `dev0`; missing = read before v2.0 told it. */
+        slot: text(16).optional(),
+        /** Of a device file, as entered: 0666, and the user and group inside the container. */
+        mode: text(4).optional(),
+        uid: z.number().int().min(0).optional(),
+        gid: z.number().int().min(0).optional(),
+        readOnly: z.literal(true).optional(),
+      }),
+    )
     .max(64)
     .optional(),
 });
