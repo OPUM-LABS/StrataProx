@@ -413,6 +413,16 @@ export function arranged(all: SwitchFacesConfig, id: SwitchId): SwitchFacesConfi
   return withFace(all, id, { place: undefined });
 }
 
+/** As when it was drawn first: suggested ports, arranged by StrataProx. The own devices stay. */
+export const startedOver = (
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+): SwitchFacesConfig =>
+  withFace(all, face.id, {
+    ...{ groups: suggestedGroups(face.cables), speeds: undefined, place: undefined },
+    oneRow: undefined,
+  });
+
 /** Without its picture; the own devices on it go with it. Undefined = nothing is left. */
 export function withoutFace(all: SwitchFacesConfig, id: SwitchId): SwitchFacesConfig | undefined {
   const faces = { ...all.faces };

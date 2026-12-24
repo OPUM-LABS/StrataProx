@@ -153,12 +153,10 @@ export function SwitchPortCard({
                 <select
                   id={id}
                   value=""
-                  onChange={(e) =>
-                    onMove(
-                      others.find((x) => x.key === e.target.value)!,
-                      port,
-                    )
-                  }
+                  onChange={(e) => {
+                    const cable = others.find((x) => x.key === e.target.value);
+                    if (cable) onMove(cable, port);
+                  }}
                   className={inputClass}
                 >
                   <option value="">{s.choose}</option>

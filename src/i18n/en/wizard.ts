@@ -759,6 +759,8 @@ export const wizard = {
     nameHint: 'As the switch calls them, such as ether or sfp-sfpplus. Empty = only numbers.',
     addGroup: 'Add ports of another kind',
     removeGroup: (n: number) => `Remove row ${n}`,
+    startOver: 'Start over',
+    startOverHint: 'Suggested ports, arranged by StrataProx. The devices you added stay.',
     remove: 'Do not draw this switch',
     removeConfirm: (name: string) =>
       `Take ${name} out of the picture? The devices you added to it go too.`,

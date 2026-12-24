@@ -1,6 +1,20 @@
 /** English texts — namespace "app". Keys are referenced as t.app.<key>. */
 export const app = {
   wizardSteps: 'Steps of the design',
+  /** The way back in the design. */
+  undo: {
+    undo: 'Undo',
+    redo: 'Redo',
+    nothing: 'Nothing to undo since the project was opened here',
+    undoOf: (step: string) => `Undo the last change under ${step}`,
+    redoOf: (step: string) => `Make the change under ${step} again`,
+    discard: (n: number) => (n === 1 ? 'Discard 1 change' : `Discard ${n} changes`),
+    discardShort: (n: number) => `Discard (${n})`,
+    discardHint: 'Back to how the design was when you opened it. Redo brings it all back.',
+    undone: (step: string) => `Undone: a change under ${step}`,
+    redone: (step: string) => `Made again: a change under ${step}`,
+    discarded: 'All changes discarded',
+  },
   openCount: (n: number) => (n === 1 ? '1 thing open' : `${n} things open`),
   stepClear: 'nothing open',
   criticalCount: (n: number) => `${n} critical`,

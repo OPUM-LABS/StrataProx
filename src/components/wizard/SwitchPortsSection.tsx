@@ -1,10 +1,11 @@
-import { Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
+import { Plus, RotateCcw, Settings2, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import {
   arranged,
   speedsOf,
   cableName,
   portsInUse,
+  startedOver,
   suggestedGroups,
   switchFaces,
   withCableAt,
@@ -354,6 +355,17 @@ function FaceSettings({ face }: { face: SwitchFace }) {
             }
           >
             {s.addGroup}
+          </Button>
+          <Button
+            className="w-fit"
+            title={s.startOverHint}
+            icon={<RotateCcw className="h-4 w-4" aria-hidden />}
+            onClick={() => {
+              close();
+              set(startedOver(all(), face));
+            }}
+          >
+            {s.startOver}
           </Button>
           <Button
             variant="danger"

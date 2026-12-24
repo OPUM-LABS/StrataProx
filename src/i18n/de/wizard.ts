@@ -749,6 +749,9 @@ export const wizard: Translation<typeof en> = {
     nameHint: 'Wie der Switch sie nennt, etwa ether oder sfp-sfpplus. Leer = nur Nummern.',
     addGroup: 'Ports einer anderen Art hinzufügen',
     removeGroup: (n) => `Zeile ${n} entfernen`,
+    startOver: 'Neu anfangen',
+    startOverHint:
+      'Vorgeschlagene Ports, von StrataProx angeordnet. Die Geräte, die du hinzugefügt hast, bleiben.',
     remove: 'Diesen Switch nicht zeichnen',
     removeConfirm: (name) =>
       `${name} aus dem Bild nehmen? Die Geräte, die du dort hinzugefügt hast, gehen mit.`,

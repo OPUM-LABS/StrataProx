@@ -1,0 +1,219 @@
+import type { WizardStep } from '../lib/routes.ts';
+import type { ProjectConfig, ProjectData } from '../model/schema.ts';
+
+/**
+ * The way back in the design: what was changed on its pages, edit by edit, until the project is
+ * closed or the page is loaded again. It watches the project and holds on to the parts an edit
+ * replaced; undoing puts exactly those back. What came another way is never undone: a read of the
+ * servers, another project or a change of the cluster ends the history, and an edit on another
+ * page ends it for the parts it touched.
+ */
+
+/** Beside the design itself, what an edit of it can change along with it. */
+const ALONG = [
+  ...['asRuns', 'change', 'guests', 'riskAcceptances', 'checklistState', 'testResults'],
+] as (keyof ProjectData)[];
+
+type Store = {
+  getState: () => ProjectData;
+  setState: (patch: Partial<ProjectData>) => void;
+  subscribe: (listener: (now: ProjectData, was: ProjectData) => void) => () => void;
+};
+
+interface Part {
+  before: unknown;
+  after: unknown;
+}
+interface Edit {
+  /** By part: `config.network`, `guests`. */
+  parts: Map<string, Part>;
+  step: WizardStep;
+  at: number;
+  /** What exactly was changed, to take typing or counting up for one edit. */
+  what: string;
+}
+
+export interface HistoryView {
+  /** Edits that can be undone. */
+  count: number;
+  /** The page the next one to undo, or to do again, was made on. */
+  undo: WizardStep | null;
+  redo: WizardStep | null;
+}
+
+const EMPTY: HistoryView = { count: 0, undo: null, redo: null };
+const MAX_EDITS = 200;
+/** One click can change the project in several goes. */
+const AT_ONCE_MS = 50;
+const TYPING_MS = 1500;
+
+/** Without the time stamp, which every edit changes. */
+const plain = (key: string, v: unknown): unknown =>
+  key === 'config.meta' && v ? { ...(v as object), updatedAt: '' } : v;
+const same = (key: string, a: unknown, b: unknown): boolean =>
+  a === b || JSON.stringify(plain(key, a)) === JSON.stringify(plain(key, b));
+
+function partsOf(p: ProjectData): Map<string, unknown> {
+  const out = new Map<string, unknown>(ALONG.map((k) => [k, p[k]]));
+  for (const [k, v] of Object.entries(p.config)) out.set(`config.${k}`, v);
+  return out;
+}
+
+function changed(was: ProjectData, now: ProjectData): Map<string, Part> {
+  const [a, b] = [partsOf(was), partsOf(now)];
+  const out = new Map<string, Part>();
+  for (const key of new Set([...a.keys(), ...b.keys()]))
+    if (!same(key, a.get(key), b.get(key))) out.set(key, { before: a.get(key), after: b.get(key) });
+  return out;
+}
+
+/** The places that differ, `config.network.nicGroups.0.count`. */
+function places(a: unknown, b: unknown, at: string): string[] {
+  if (a === b) return [];
+  const deep = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+  if (!deep(a) || !deep(b)) return [at];
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) =>
+    k === 'updatedAt' ? [] : places(a[k], b[k], `${at}.${k}`),
+  );
+}
+
+/** Two edits as one, in this order; parts that are as at the start are left out. */
+function joined(first: ReadonlyMap<string, Part>, then: ReadonlyMap<string, Part>) {
+  const out = new Map(first);
+  for (const [key, part] of then)
+    out.set(key, { before: out.has(key) ? out.get(key)!.before : part.before, after: part.after });
+  for (const [key, { before, after }] of out) if (same(key, before, after)) out.delete(key);
+  return out;
+}
+
+const isDesign = (parts: ReadonlyMap<string, Part>) =>
+  [...parts.keys()].some((k) => k.startsWith('config.'));
+
+export function createDesignHistory(
+  store: Store,
+  /** The page of the design that is open; null = another page. */
+  step: () => WizardStep | null,
+  now: () => Date = () => new Date(),
+) {
+  let done: Edit[] = [];
+  let undone: Edit[] = [];
+  let view = EMPTY;
+  /** It is this history that changes the project. */
+  let busy = false;
+  const listeners = new Set<() => void>();
+  const tell = () => {
+    const next = {
+      count: done.length,
+      undo: done.at(-1)?.step ?? null,
+      redo: undone.at(-1)?.step ?? null,
+    };
+    if (JSON.stringify(next) === JSON.stringify(view)) return;
+    view = next;
+    listeners.forEach((l) => l());
+  };
+  const clear = () => {
+    done = [];
+    undone = [];
+    tell();
+  };
+
+  const stop = store.subscribe((to, from) => {
+    if (busy || to === from) return;
+    // Another project, a read of the servers, or a change of the cluster that begins or ends.
+    if (
+      to.servers !== from.servers ||
+      to.history !== from.history ||
+      !to.change !== !from.change ||
+      to.config.meta.createdAt !== from.config.meta.createdAt ||
+      (from.asRuns && !to.asRuns)
+    )
+      return clear();
+    if (to.config === from.config && ALONG.every((k) => to[k] === from[k])) return;
+    const parts = changed(from, to);
+    if (parts.size === 0) return;
+    const page = step();
+    const last = done.at(-1);
+    const at = now().getTime();
+    if (page && last && at - last.at < AT_ONCE_MS) {
+      last.parts = joined(last.parts, parts);
+      last.what = '';
+    } else if (page && isDesign(parts)) {
+      const what = [...parts].flatMap(([k, p]) => places(p.before, p.after, k)).join('|');
+      if (last && last.what === what && at - last.at < TYPING_MS) {
+        last.parts = joined(last.parts, parts);
+        last.at = at;
+      } else done.push({ parts, step: page, at, what });
+      undone = [];
+    } else {
+      // From another page: what it touched has no way back any more.
+      const touched = (e: Edit) => [...parts.keys()].some((k) => e.parts.has(k));
+      done = done.slice(done.findLastIndex(touched) + 1);
+      if (undone.some(touched)) undone = [];
+    }
+    if (done.at(-1)?.parts.size === 0) done.pop();
+    done = done.slice(-MAX_EDITS);
+    tell();
+  });
+
+  /** Puts one side of an edit in place; false = the project is not as it was left. */
+  const put = (edit: Edit, side: 'before' | 'after'): boolean => {
+    const state = store.getState();
+    const parts = partsOf(state);
+    const other = side === 'before' ? 'after' : 'before';
+    if ([...edit.parts].some(([k, p]) => !same(k, parts.get(k), p[other]))) return false;
+    const config = { ...state.config } as Record<string, unknown>;
+    const patch: Record<string, unknown> = {};
+    for (const [key, part] of edit.parts) {
+      const own = key.startsWith('config.') ? key.slice(7) : null;
+      if (own === null) patch[key] = part[side];
+      else if (part[side] === undefined) delete config[own];
+      else config[own] = part[side];
+    }
+    config.meta = { ...(config.meta as ProjectConfig['meta']), updatedAt: now().toISOString() };
+    busy = true;
+    try {
+      store.setState({ ...patch, config: config as unknown as ProjectConfig });
+    } finally {
+      busy = false;
+    }
+    return true;
+  };
+  const move = (from: Edit[], to: Edit[], side: 'before' | 'after'): WizardStep | null => {
+    const edit = from.pop();
+    if (!edit) return null;
+    if (!put(edit, side)) {
+      clear();
+      return null;
+    }
+    // What comes next is an edit of its own.
+    for (const e of [edit, from.at(-1)]) if (e) e.at = 0;
+    to.push(edit);
+    tell();
+    return edit.step;
+  };
+
+  return {
+    /** Both give the page the edit was made on; null = there was none. */
+    undo: () => move(done, undone, 'before'),
+    redo: () => move(undone, done, 'after'),
+    /** Everything at once, as one edit that can be done again. */
+    discard: () => {
+      if (done.length === 0) return;
+      const all = done.reduce<ReadonlyMap<string, Part>>(
+        (sum, e) => joined(sum, e.parts),
+        new Map(),
+      );
+      const edit = { ...done.at(-1)!, parts: new Map(all) };
+      if (!put(edit, 'before')) return clear();
+      done = [];
+      undone = [{ ...edit, at: 0 }];
+      tell();
+    },
+    view: () => view,
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    stop,
+  };
+}

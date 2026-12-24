@@ -6,6 +6,7 @@ import { HealthRail } from '../health/HealthRail.tsx';
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
+import { DesignUndo } from './DesignUndo.tsx';
 import { SectionList } from './SectionList.tsx';
 import { readsServers } from '../../lib/serverState.ts';
 import { STEP_META } from '../wizard/steps.ts';
@@ -41,9 +42,10 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
       : rail[id];
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
+      {current && <DesignUndo current={current} />}
       <ol
         ref={listRef}
-        className="flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-2rem)] lg:flex-col"
+        className="flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col"
       >
         {STEP_META.map((step, i) => {
           const active = step.id === current;

@@ -1,9 +1,9 @@
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
+import { APPLE } from '../../lib/platform.ts';
 import { SearchDialog, type SearchAction } from './SearchDialog.tsx';
 
-const APPLE = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const KEYS = APPLE ? '⌘K' : 'Ctrl K';
 
 /** The search in the top bar; ⌘K or Ctrl+K opens it from anywhere. */

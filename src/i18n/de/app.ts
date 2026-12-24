@@ -3,6 +3,20 @@ import type { Translation } from '../types.ts';
 
 export const app: Translation<typeof en> = {
   wizardSteps: 'Schritte der Planung',
+  undo: {
+    undo: 'Rückgängig',
+    redo: 'Wiederholen',
+    nothing: 'Nichts rückgängig zu machen, seit das Projekt hier geöffnet wurde',
+    undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,
+    redoOf: (step) => `Änderung unter ${step} wiederholen`,
+    discard: (n) => (n === 1 ? '1 Änderung verwerfen' : `${n} Änderungen verwerfen`),
+    discardShort: (n) => `Verwerfen (${n})`,
+    discardHint:
+      'Zurück zum Stand, als du die Planung geöffnet hast. „Wiederholen“ holt alles zurück.',
+    undone: (step) => `Rückgängig gemacht: eine Änderung unter ${step}`,
+    redone: (step) => `Wiederholt: eine Änderung unter ${step}`,
+    discarded: 'Alle Änderungen verworfen',
+  },
   openCount: (n) => (n === 1 ? '1 Punkt offen' : `${n} Punkte offen`),
   stepClear: 'nichts offen',
   criticalCount: (n) => `${n} kritisch`,
