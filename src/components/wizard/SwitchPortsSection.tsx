@@ -1,8 +1,8 @@
 import { Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import {
   arranged,
-  CABLE_KINDS_SHOWN,
+  speedsOf,
   cableName,
   portsInUse,
   suggestedGroups,
@@ -10,6 +10,7 @@ import {
   withCableAt,
   withGroups,
   withItem,
+  withOneRow,
   withoutFace,
   withReadPlaces,
   type FacePort,
@@ -18,7 +19,9 @@ import {
 } from '../../engine/switchFaces.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { SPEED_COLOR } from '../../engine/speedColors.ts';
+import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
   MAX_SWITCH_GROUPS,
   MAX_SWITCH_ITEMS,
@@ -34,8 +37,8 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-import { CABLE_LOOK } from './cableLook.ts';
 import { SwitchFront } from './SwitchFront.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
 
@@ -78,6 +81,7 @@ export function SwitchPortsSection() {
             {open.map((f) => (
               <li key={f.id}>
                 {f.title}: {s.cables(f.cables.length)}
+                {f.id === 'oob' && <span className={`block ${muted}`}>{s.oobShort}</span>}
               </li>
             ))}
           </ul>
@@ -93,16 +97,6 @@ export function SwitchPortsSection() {
           {drawn.map((f) => (
             <Face key={f.id} face={f} onMoved={setMoved} />
           ))}
-          <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${muted}`}>
-            {CABLE_KINDS_SHOWN.filter((of) =>
-              drawn.some((f) => f.ports.some((p) => p.cable?.of === of)),
-            ).map((of) => (
-              <li key={of} className="flex items-center gap-1.5">
-                <span aria-hidden className={`h-3 w-3 rounded-xs border ${CABLE_LOOK[of]}`} />
-                {t.engine.switchFaces.kinds[of]}
-              </li>
-            ))}
-          </ul>
           {open.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {open.map((f) => (
@@ -130,6 +124,10 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
   const close = useCallback(() => setChosen(null), []);
   const port = face.ports.find((p) => p.number === chosen);
   const used = portsInUse(face);
+  // Management ports are RJ45, and fast ports mostly SFP.
+  const needsModule = face.ports.some(
+    (p) => p.cable?.of === 'mgmt' && NIC_SPEED_GBPS[p.speed] >= 10,
+  );
   const move = (cable: Plugged, to: FacePort) => {
     set(withCableAt(all, face, cable.key, to.number));
     // The card goes with the cable.
@@ -161,6 +159,20 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
           )}
         </span>
       </div>
+      {(face.id === 'oob' || needsModule) && (
+        <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${muted}`}>
+          <span className="min-w-0 flex-1 basis-80">
+            {face.id === 'oob' ? s.oob : s.needsModule}
+          </span>
+          <Button
+            variant="ghost"
+            className="text-xs!"
+            onClick={() => goToField('network', 'network.oob.placement')}
+          >
+            {s.oobGo}
+          </Button>
+        </p>
+      )}
       {face.homeless.length > 0 && (
         <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -197,6 +209,27 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
         </div>
         {port && <SwitchPortCard face={face} port={port} onMove={move} onClose={close} />}
       </div>
+      <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${muted}`}>
+        {speedsOf(face).map(({ speed, count }) => (
+          <li
+            key={speed}
+            className="flex items-center gap-1.5"
+            style={{ '--speed': SPEED_COLOR[speed].light, '--speed-dark': SPEED_COLOR[speed].dark } as CSSProperties} // prettier-ignore
+          >
+            <span aria-hidden className="h-3 w-3 rounded-xs bg-(--speed) dark:bg-(--speed-dark)" />
+            {count} × {t.common.num(NIC_SPEED_LABEL[speed])}
+          </li>
+        ))}
+        {face.ports.some((p) => p.cable?.of === 'own') && (
+          <li className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="h-3 w-3 rounded-xs border border-dashed border-slate-500"
+            />
+            {t.engine.switchFaces.own}
+          </li>
+        )}
+      </ul>
       <div className="flex flex-wrap items-start gap-2">
         <Button
           className="px-2! py-1! text-xs!"
@@ -293,7 +326,18 @@ function FaceSettings({ face }: { face: SwitchFace }) {
               </li>
             ))}
           </ul>
-          <p className={muted}>{s.nameHint}</p>
+          <p className={muted}>
+            {s.nameHint} {s.speedHint}
+          </p>
+          <Segmented
+            label={s.rows}
+            value={face.oneRow ? 'one' : 'two'}
+            options={[
+              { value: 'two', label: s.twoRows },
+              { value: 'one', label: s.oneRow },
+            ]}
+            onChange={(v) => set(withOneRow(all(), face.id, v === 'one'))}
+          />
           <Button
             className="w-fit"
             icon={<Plus className="h-4 w-4" aria-hidden />}

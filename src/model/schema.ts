@@ -1366,6 +1366,10 @@ export const SwitchFacesSchema = z.object({
     SwitchIdSchema,
     z.object({
       groups: z.array(SwitchPortGroupSchema).min(1).max(MAX_SWITCH_GROUPS),
+      /** Ports with another speed than their group, by their number over all groups. */
+      speeds: z.record(z.string().regex(/^\d{1,4}$/), NicSpeedSchema).optional(),
+      /** All ports beside each other; missing = in pairs, one above the other. */
+      oneRow: z.literal(true).optional(),
       /** The port of each cable, counted from 1 over all groups; missing = StrataProx arranges them. */
       place: z.record(z.string().max(100), z.int().min(1).max(1024)).optional(),
     }),

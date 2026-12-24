@@ -3,6 +3,7 @@ import {
   cableName,
   withItem,
   withoutItem,
+  withPortSpeed,
   type FacePort,
   type Plugged,
   type SwitchFace,
@@ -10,7 +11,12 @@ import {
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { MAX_SWITCH_ITEMS, SwitchItemSchema } from '../../model/schema.ts';
+import {
+  MAX_SWITCH_ITEMS,
+  NIC_SPEEDS,
+  SwitchItemSchema,
+  type NicSpeed,
+} from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -107,6 +113,7 @@ export function SwitchPortCard({
               </Field>
             </>
           )}
+          <Speed face={face} port={port} />
           <Field label={s.goesTo}>
             {(id) => (
               <select
@@ -139,9 +146,7 @@ export function SwitchPortCard({
         </>
       ) : (
         <>
-          <p className={muted}>
-            {s.free} · {speed(port.speed)}
-          </p>
+          <Speed face={face} port={port} />
           {others.length > 0 && (
             <Field label={s.putHere}>
               {(id) => (
@@ -177,5 +182,30 @@ export function SwitchPortCard({
         </>
       )}
     </FloatingCard>
+  );
+}
+
+/** What this one port can do; the others of its kind keep theirs. */
+function Speed({ face, port }: { face: SwitchFace; port: FacePort }) {
+  const t = useT();
+  const all = useProject((x) => x.config.switchFaces);
+  const set = useProject((x) => x.setSwitchFaces);
+  return (
+    <Field label={t.wizard.faces.portSpeed}>
+      {(id) => (
+        <select
+          id={id}
+          value={port.speed}
+          onChange={(e) => set(withPortSpeed(all, face, port, e.target.value as NicSpeed))}
+          className={inputClass}
+        >
+          {NIC_SPEEDS.map((x) => (
+            <option key={x} value={x}>
+              {t.common.num(NIC_SPEED_LABEL[x])}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }

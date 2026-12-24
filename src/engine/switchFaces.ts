@@ -3,13 +3,14 @@ import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, isMetro } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { deviceName } from '../model/naming.ts';
-import type {
-  NicSpeed,
-  ProjectConfig,
-  SwitchFacesConfig,
-  SwitchId,
-  SwitchItem,
-  SwitchPortGroup,
+import {
+  NIC_SPEEDS,
+  type NicSpeed,
+  type ProjectConfig,
+  type SwitchFacesConfig,
+  type SwitchId,
+  type SwitchItem,
+  type SwitchPortGroup,
 } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { cableRuns, deviceCables } from './cables.ts';
@@ -19,6 +20,7 @@ import type { NetworkPlan } from './networkGenerator.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { backupSwitch, qdeviceSwitch, storageSwitch, switchCount } from './switchFailure.ts';
 import { allRows, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
+import { SPEED_COLOR } from './speedColors.ts';
 import { fit } from './topologySvg.ts';
 
 /**
@@ -71,6 +73,8 @@ export interface SwitchFace {
   ports: FacePort[];
   /** What found no port. */
   homeless: Plugged[];
+  /** All ports beside each other, not in pairs one above the other. */
+  oneRow: boolean;
   /** The user has moved something. */
   byUser: boolean;
   /** Cables the switch says are in another port. */
@@ -88,14 +92,18 @@ function portNumber(read: string): { name: string; number: number } | null {
   return { name, number: Number(m[2]) };
 }
 
-function portsOf(groups: readonly SwitchPortGroup[]): FacePort[] {
+function portsOf(
+  groups: readonly SwitchPortGroup[],
+  speeds: Record<string, NicSpeed> = {},
+): FacePort[] {
   const out: FacePort[] = [];
   let plain = 0;
   groups.forEach((g, group) => {
     for (let i = 1; i <= g.count; i++) {
       const label = g.name ? `${g.name}${i}` : String(++plain);
       const short = g.name ? String(i) : label;
-      out.push({ number: out.length + 1, label, short, speed: g.speed, group, cable: null, slow: false }); // prettier-ignore
+      const number = out.length + 1;
+      out.push({ number, label, short, speed: speeds[number] ?? g.speed, group, cable: null, slow: false }); // prettier-ignore
     }
   });
   return out;
@@ -255,7 +263,7 @@ export function switchFaces(
     const key = id === 'oob' ? 'oob' : `switch-${id}`;
     const label = deviceLabel(config, key, locale);
     const name = deviceName(config, key);
-    const ports = portsOf(set?.groups ?? []);
+    const ports = portsOf(set?.groups ?? [], set?.speeds);
     const homeless: Plugged[] = [];
     const differs: SwitchFace['differs'] = [];
     const put = (p: FacePort | undefined | null, c: Plugged): boolean => {
@@ -283,6 +291,7 @@ export function switchFaces(
     return {
       ...{ id, title: name ? `${label} · ${name}` : label, cables },
       ...{ groups: set?.groups ?? [], ports, homeless, byUser: set?.place !== undefined, differs },
+      oneRow: set?.oneRow === true,
     };
   });
 }
@@ -296,13 +305,15 @@ export const portsInUse = (f: SwitchFace): number => f.ports.filter((p) => p.cab
 const placesOf = (face: SwitchFace): Record<string, number> =>
   Object.fromEntries(face.ports.flatMap((p) => (p.cable ? [[p.cable.key, p.number]] : [])));
 
+type Face = NonNullable<SwitchFacesConfig['faces'][SwitchId]>;
 const withFace = (
   all: SwitchFacesConfig | undefined,
   id: SwitchId,
-  patch: Partial<NonNullable<SwitchFacesConfig['faces'][SwitchId]>>,
+  patch: { [K in keyof Face]?: Face[K] | undefined },
 ): SwitchFacesConfig => {
-  const was = all?.faces[id] ?? { groups: [] };
-  return { ...all, faces: { ...all?.faces, [id]: { ...was, ...patch } } };
+  const next = { groups: [], ...all?.faces[id], ...patch };
+  const face = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)) as Face;
+  return { ...all, faces: { ...all?.faces, [id]: face } };
 };
 
 /** The cable goes into port `to`; what was there takes its old place. */
@@ -349,23 +360,57 @@ export function withGroups(
   groups: SwitchPortGroup[],
   from: readonly (number | null)[] = groups.map((_, i) => i),
 ): SwitchFacesConfig {
-  if (!face.byUser) return withFace(all, face.id, { groups });
   const next = portsOf(groups);
-  const place = Object.fromEntries(
-    face.ports.flatMap((p) => {
-      const group = from.indexOf(p.group);
-      if (!p.cable || group < 0) return [];
-      const at = face.ports.filter((x) => x.group === p.group).indexOf(p);
-      const now = next.filter((x) => x.group === group)[at];
-      return now ? [[p.cable.key, now.number]] : [];
-    }),
-  );
-  return withFace(all, face.id, { groups, place });
+  /** The number a port has then. */
+  const now = (p: FacePort): number | undefined => {
+    const group = from.indexOf(p.group);
+    const at = face.ports.filter((x) => x.group === p.group).indexOf(p);
+    return group < 0 ? undefined : next.filter((x) => x.group === group)[at]?.number;
+  };
+  const speeds: Record<string, NicSpeed> = {};
+  const place: Record<string, number> = {};
+  for (const p of face.ports) {
+    const to = now(p);
+    if (!to) continue;
+    // One that had the speed of its group takes the new one.
+    if (p.speed !== face.groups[p.group]!.speed && p.speed !== next[to - 1]!.speed)
+      speeds[to] = p.speed;
+    if (p.cable) place[p.cable.key] = to;
+  }
+  return withFace(all, face.id, {
+    groups,
+    speeds: Object.keys(speeds).length > 0 ? speeds : undefined,
+    ...(face.byUser ? { place } : {}),
+  });
 }
+
+/** Another speed for one port. */
+export function withPortSpeed(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  port: FacePort,
+  speed: NicSpeed,
+): SwitchFacesConfig {
+  const speeds = { ...all?.faces[face.id]?.speeds };
+  delete speeds[port.number];
+  if (speed !== face.groups[port.group]!.speed) speeds[port.number] = speed;
+  // What is plugged in stays there, whatever the port can do then.
+  return withFace(all, face.id, {
+    speeds: Object.keys(speeds).length > 0 ? speeds : undefined,
+    place: placesOf(face),
+  });
+}
+
+/** In pairs one above the other, or all beside each other. */
+export const withOneRow = (
+  all: SwitchFacesConfig | undefined,
+  id: SwitchId,
+  oneRow: boolean,
+): SwitchFacesConfig => withFace(all, id, { oneRow: oneRow || undefined });
 
 /** StrataProx arranges this switch again. */
 export function arranged(all: SwitchFacesConfig, id: SwitchId): SwitchFacesConfig {
-  return { ...all, faces: { ...all.faces, [id]: { groups: all.faces[id]!.groups } } };
+  return withFace(all, id, { place: undefined });
 }
 
 /** Without its picture; the own devices on it go with it. Undefined = nothing is left. */
@@ -396,28 +441,41 @@ export function withoutItem(all: SwitchFacesConfig, id: string): SwitchFacesConf
   return { faces, ...(own.length > 0 ? { own } : {}) };
 }
 
-/** The ports of a switch in rows as on its front: the odd ones above, the even ones below. */
-export const PER_ROW = 12;
-export function frontRows(face: SwitchFace): { group: SwitchPortGroup; blocks: FacePort[][][] }[] {
-  return face.groups.map((group, i) => {
-    const ports = face.ports.filter((p) => p.group === i);
-    const blocks: FacePort[][][] = [];
-    for (let k = 0; k < ports.length; k += PER_ROW * 2) {
-      const part = ports.slice(k, k + PER_ROW * 2);
-      const upper = part.filter((_, n) => n % 2 === 0);
-      const lower = part.filter((_, n) => n % 2 === 1);
-      blocks.push(lower.length > 0 ? [upper, lower] : [upper]);
-    }
-    return { group, blocks };
-  });
+/** Ports under one name beside each other, as columns from the left: one port, or a pair. */
+export interface FrontBlock {
+  group: number;
+  /** Stands above them: `sfp-sfpplus`; '' = only numbers. */
+  name: string;
+  columns: FacePort[][];
 }
+
+/** The front from left to right, as on the switch: the odd ports above, the even ones below. */
+export const frontOf = (face: SwitchFace): FrontBlock[] =>
+  face.groups.map(({ name }, group) => {
+    const ports = face.ports.filter((p) => p.group === group);
+    const high = face.oneRow ? 1 : 2;
+    return {
+      ...{ group, name },
+      columns: Array.from({ length: Math.ceil(ports.length / high) }, (_, i) =>
+        ports.slice(i * high, (i + 1) * high),
+      ),
+    };
+  });
+
+/** The speeds of its ports, slowest first, with how many there are. */
+export const speedsOf = (face: SwitchFace): { speed: NicSpeed; count: number }[] =>
+  NIC_SPEEDS.map((speed) => ({
+    speed,
+    count: face.ports.filter((p) => p.speed === speed).length,
+  })).filter((x) => x.count > 0);
 
 /** For a table: every port with something in it, and the free ones between them as one row. */
 export function portRows(face: SwitchFace): { from: FacePort; to: FacePort }[] {
   const out: { from: FacePort; to: FacePort }[] = [];
   for (const p of face.ports) {
     const row = out.at(-1);
-    if (!p.cable && row && !row.to.cable && row.to.group === p.group) row.to = p;
+    const same = row && !row.to.cable && row.to.group === p.group && row.to.speed === p.speed;
+    if (!p.cable && same) row.to = p;
     else out.push({ from: p, to: p });
   }
   return out;
@@ -428,22 +486,33 @@ export function portRows(face: SwitchFace): { from: FacePort; to: FacePort }[] {
 const WIDTH = 760;
 const PAD = 12;
 const GAP = 4;
-const CELL_W = (WIDTH - 2 * PAD - (PER_ROW - 1) * GAP) / PER_ROW;
-const CELL_H = 42;
+/** Between two groups of ports. */
+const GROUP_GAP = 12;
+const CELL_H = 46;
+/** More columns than this get too narrow for a page: then the front goes on below. */
+const COLUMNS = 14;
 const SANS = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"; // prettier-ignore
-
-const FILL: Record<CableOf, string> = {
-  server: '#e4e4e7',
-  device: '#dbeafe',
-  mgmt: '#fef3c7',
-  peer: '#ede9fe',
-  own: '#ffffff',
-};
-/** The same kinds as in the app, for the line that explains the colours. */
-export const CABLE_KINDS_SHOWN: readonly CableOf[] = ['server', 'device', 'mgmt', 'peer', 'own'];
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The blocks in lines that fit on a page. */
+function linesOf(blocks: readonly FrontBlock[]): FrontBlock[][] {
+  const lines: FrontBlock[][] = [[]];
+  let left = COLUMNS;
+  for (const b of blocks)
+    for (let i = 0; i < b.columns.length;) {
+      if (left === 0) {
+        lines.push([]);
+        left = COLUMNS;
+      }
+      const columns = b.columns.slice(i, i + left);
+      lines.at(-1)!.push({ ...b, columns });
+      i += columns.length;
+      left -= columns.length;
+    }
+  return lines;
+}
 
 /** The front of a switch as a picture for the documents, in light colours. */
 export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
@@ -452,42 +521,54 @@ export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
   const out: string[] = [];
   const text = (x: number, y: number, size: number, s: string, more = '') =>
     out.push(`<text x="${x.toFixed(1)}" y="${y}" font-size="${size}"${more}>${esc(s)}</text>`);
+  const lines = linesOf(frontOf(face));
+  // The same width in every line, as on the switch.
+  const most = Math.max(...lines.map((l) => l.reduce((n, b) => n + b.columns.length, 0)));
+  const gaps = Math.max(...lines.map((l) => l.length - 1));
+  const w = Math.min(96, (WIDTH - 2 * PAD - (most - 1) * GAP - gaps * (GROUP_GAP - GAP)) / most);
   let y = PAD;
-  for (const { group, blocks } of frontRows(face)) {
-    text(PAD, y + 11, 11, t.group(group.count, M.common.num(NIC_SPEED_LABEL[group.speed]), group.name), ' fill="#52525b"'); // prettier-ignore
-    y += 18;
-    for (const block of blocks) {
-      for (const row of block) {
-        row.forEach((p, i) => {
-          const x = PAD + i * (CELL_W + GAP);
+  for (const line of lines) {
+    const named = line.some((b) => b.name);
+    let x = PAD;
+    for (const { name, columns } of line) {
+      const wide = columns.length * (w + GAP) - GAP;
+      if (name) text(x, y + 10, 10, fit(name, wide, 5.4), ' fill="#52525b"');
+      columns.forEach((column, i) =>
+        column.forEach((p, k) => {
           const c = p.cable;
+          const left = x + i * (w + GAP);
+          const top = y + (named ? 16 : 0) + k * (CELL_H + GAP);
           const look = !c
             ? 'fill="#fafafa" stroke="#d4d4d8"'
-            : `fill="${FILL[c.of]}" stroke="${p.slow ? '#d97706' : '#71717a'}"${c.of === 'own' ? ' stroke-dasharray="3 2"' : ''}`;
+            : c.of === 'own'
+              ? 'fill="#ffffff" stroke="#71717a" stroke-dasharray="3 2"'
+              : 'fill="#e4e4e7" stroke="#71717a"';
           out.push(
-            `<rect x="${x.toFixed(1)}" y="${y}" width="${CELL_W.toFixed(1)}" height="${CELL_H}" rx="2" ${look}/>`,
+            `<rect x="${left.toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="${CELL_H}" rx="2" ${look}/>`,
+            `<rect x="${left.toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="4" rx="1" fill="${SPEED_COLOR[p.speed].light}"/>`,
           );
-          text(x + 4, y + 10, 8, fit(p.short, CELL_W - 6, 4.4), ' fill="#71717a"');
+          text(left + 3, top + 13, 8, p.short, ' fill="#71717a"');
+          text(left + w - 3, top + 13, 7.5, p.speed, ` text-anchor="end" fill="${p.slow ? '#b45309' : '#71717a'}"`); // prettier-ignore
           if (!c) return;
-          text(x + 4, y + 23, 9.5, fit(c.device, CELL_W - 6, 5.2), ' font-weight="600"');
-          if (c.port) text(x + 4, y + 35, 8.5, fit(c.port, CELL_W - 6, 4.6));
-        });
-        y += CELL_H + GAP;
-      }
-      y += GAP;
+          text(left + 3, top + 26, 9.5, fit(c.device, w - 5, 5.8), ' font-weight="600"');
+          if (c.port) text(left + 3, top + 38, 8.5, fit(c.port, w - 5, 4.7));
+        }),
+      );
+      x += wide + GROUP_GAP;
     }
-    y += GAP;
+    y += (named ? 16 : 0) + (face.oneRow ? 1 : 2) * (CELL_H + GAP) + GAP;
   }
-  // Which colour is what, of those that are there.
+  y += GAP;
   let x = PAD;
-  for (const of of CABLE_KINDS_SHOWN) {
-    if (!face.ports.some((p) => p.cable?.of === of)) continue;
-    out.push(
-      `<rect x="${x}" y="${y}" width="10" height="10" rx="1" fill="${FILL[of]}" stroke="#71717a"${of === 'own' ? ' stroke-dasharray="3 2"' : ''}/>`,
-    );
-    text(x + 14, y + 9, 10, t.kinds[of], ' fill="#52525b"');
-    x += 30 + t.kinds[of].length * 5.6;
-  }
+  const entry = (mark: string, label: string) => {
+    out.push(`<rect x="${x.toFixed(1)}" y="${y}" width="10" height="10" rx="1" ${mark}/>`);
+    text(x + 14, y + 9, 10, label, ' fill="#52525b"');
+    x += 34 + label.length * 5.4;
+  };
+  for (const { speed, count } of speedsOf(face))
+    entry(`fill="${SPEED_COLOR[speed].light}"`, `${count} × ${M.common.num(NIC_SPEED_LABEL[speed])}`); // prettier-ignore
+  if (face.ports.some((p) => p.cable?.of === 'own'))
+    entry('fill="#ffffff" stroke="#71717a" stroke-dasharray="3 2"', t.own);
   const height = y + 10 + PAD;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="${SANS}" fill="#18181b"><rect width="${WIDTH}" height="${height}" fill="#ffffff"/><rect x="1" y="1" width="${WIDTH - 2}" height="${height - 2}" rx="4" fill="none" stroke="#a1a1aa"/>${out.join('')}</svg>`;
 }

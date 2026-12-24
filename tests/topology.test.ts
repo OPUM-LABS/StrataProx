@@ -287,4 +287,24 @@ describe('topology model', () => {
       }
     }
   });
+
+  it('shows the management switch under everything, where it is one of its own', () => {
+    for (const width of [380, 760, 1200])
+      for (const servers of [[], ['a', 'a', 'b']] as ('a' | 'b')[][]) {
+        const c = cleanConfig();
+        c.rooms.servers = servers;
+        c.network.oob = { ...c.network.oob, placement: 'separate' };
+        const t = buildTopology(c, undefined, 'en', { width });
+        const oob = t.boxes.find((b) => b.id === 'oob')!;
+        expect(oob).toMatchObject({ title: 'Management switch', steps: ['network'] });
+        expect(oob.sub).toContain(t.nodes[0]!.title);
+        const others = [...t.nodes, ...t.boxes.filter((b) => b !== oob)];
+        for (const b of others) expect(b.y + b.h, b.id).toBeLessThan(oob.y);
+        expect(t.height).toBeGreaterThan(oob.y + oob.h);
+        for (const placement of ['shared', 'none'] as const) {
+          c.network.oob = { ...c.network.oob, placement };
+          expect(ids(buildTopology(c, undefined, 'en', { width }))).not.toContain('oob');
+        }
+      }
+  });
 });

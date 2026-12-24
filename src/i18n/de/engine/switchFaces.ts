@@ -4,15 +4,7 @@ import type { switchFaces as en } from '../../en/engine/switchFaces.ts';
 export const switchFaces: Translation<typeof en> = {
   other: 'Anderes Gerät',
   port: (n) => `Port ${n}`,
-  group: (count, speed, name) =>
-    `${count} × ${speed}${name ? ` (${name}1 bis ${name}${count})` : ''}`,
-  kinds: {
-    server: 'Server',
-    device: 'Geräte des Projekts',
-    mgmt: 'Fernwartung',
-    peer: 'Anderer Switch',
-    own: 'Andere Geräte',
-  },
+  own: 'Andere Geräte',
   free: 'frei',
   usage: (used, all) => `${used} von ${all} Ports belegt`,
   picture: (name) => `Front von ${name} mit dem, was in jedem Port steckt`,

@@ -9,19 +9,24 @@ import { evaluate } from '../src/engine/rulesEngine.ts';
 import {
   arranged,
   cableName,
+  frontOf,
   portRows,
   portsInUse,
+  speedsOf,
   suggestedGroups,
   switchFaces,
   switchSvg,
   withCableAt,
   withGroups,
   withItem,
+  withOneRow,
+  withPortSpeed,
   withoutFace,
   withoutItem,
   withReadPlaces,
   type SwitchFace,
 } from '../src/engine/switchFaces.ts';
+import { SPEED_COLOR } from '../src/engine/speedColors.ts';
 import { allRows, switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { NIC_SPEED_GBPS } from '../src/model/derive.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -126,6 +131,50 @@ describe('the switches from the front', () => {
     expect(at(facesOf(c)[0]!)).toEqual(
       Object.fromEntries(Object.entries(before).map(([k, v]) => [k, `${Number(v[0]) + 1}${v.slice(1)}`])), // prettier-ignore
     );
+  });
+
+  it('stand in one line, every port once, in pairs or in one row', () => {
+    const c = drawn(sample());
+    for (const one of [false, true]) {
+      c.switchFaces = withOneRow(c.switchFaces, '0', one);
+      expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+      const f = facesOf(c)[0]!;
+      const columns = frontOf(f).flatMap((b) => b.columns);
+      expect(columns.flat().map((p) => p.number)).toEqual(f.ports.map((p) => p.number));
+      expect(Math.max(...columns.map((x) => x.length))).toBe(one ? 1 : 2);
+      const numbers = [...switchSvg(f).matchAll(/height="46"/g)];
+      expect(numbers).toHaveLength(f.ports.length);
+    }
+  });
+
+  it('have a speed each: one port changes alone, and keeps it when others are added', () => {
+    const c = drawn(sample());
+    let f = facesOf(c)[0]!;
+    const port = f.ports[2]!;
+    const before = where(f);
+    c.switchFaces = withPortSpeed(c.switchFaces, f, port, '100G');
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+    f = facesOf(c)[0]!;
+    expect(f.ports.filter((p) => p.speed === '100G').map((p) => p.number)).toEqual([port.number]);
+    expect(where(f)).toEqual(before);
+    expect(speedsOf(f).reduce((n, x) => n + x.count, 0)).toBe(f.ports.length);
+    expect(switchSvg(f)).toContain(SPEED_COLOR['100G'].light);
+    // Four more ports in front of them.
+    c.switchFaces = withGroups(c.switchFaces, f, [{ count: 4, speed: '1G', name: 'x' }, ...f.groups], [null, ...f.groups.map((_, i) => i)]); // prettier-ignore
+    f = facesOf(c)[0]!;
+    expect(f.ports.filter((p) => p.speed === '100G').map((p) => p.number)).toEqual([port.number + 4]); // prettier-ignore
+    // Back to that of the others: nothing is left of it.
+    c.switchFaces = withPortSpeed(c.switchFaces, f, f.ports[port.number + 3]!, port.speed);
+    expect(c.switchFaces.faces['0']).not.toHaveProperty('speeds');
+  });
+
+  it('warn about a cable in a port that was made slower', () => {
+    const c = drawn(sample());
+    const f = facesOf(c)[0]!;
+    const fast = f.ports.find((p) => p.cable?.speed && NIC_SPEED_GBPS[p.cable.speed] >= 10)!;
+    c.switchFaces = withPortSpeed(c.switchFaces, f, fast, '1G');
+    const now = facesOf(c)[0]!.ports[fast.number - 1]!;
+    expect(now).toMatchObject({ speed: '1G', slow: true, cable: { key: fast.cable!.key } });
   });
 
   it('say when the ports are too few, as a finding', () => {

@@ -783,6 +783,17 @@ export const wizard = {
       `${cable} is in ${there}, not in ${here}`,
     takeRead: 'Take over what the switch says',
     moved: (cable: string, port: string) => `${cable} is now in port ${port}`,
+    portSpeed: 'Speed of this port',
+    speedHint: 'A click on a port gives this one another speed.',
+    rows: 'The ports stand in',
+    twoRows: 'Two rows',
+    oneRow: 'One row',
+    oobShort:
+      'For the management controllers (BMC) of the servers, as set under Remote maintenance.',
+    oob: 'For remote maintenance: the management controllers (BMC) of the servers and the management ports of the other devices, away from the switches of the cluster. These ports are RJ45 with 1 GbE, so a cluster switch with SFP ports only has no place for them without modules.',
+    needsModule:
+      'Management ports are RJ45. In an SFP port each needs a module; a small switch of their own is the other way.',
+    oobGo: 'Change it under Remote maintenance',
     counted: 'The ports of your switches are drawn under Switch ports, so they are counted there.',
     goTo: 'To the switch ports',
   },

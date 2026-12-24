@@ -773,6 +773,16 @@ export const wizard: Translation<typeof en> = {
     differsRow: (cable, there, here) => `${cable} steckt in ${there}, nicht in ${here}`,
     takeRead: 'Übernehmen, was der Switch sagt',
     moved: (cable, port) => `${cable} ist jetzt in Port ${port}`,
+    portSpeed: 'Tempo dieses Ports',
+    speedHint: 'Mit einem Klick auf einen Port gibst du nur diesem ein anderes Tempo.',
+    rows: 'Die Ports stehen in',
+    twoRows: 'Zwei Reihen',
+    oneRow: 'Einer Reihe',
+    oobShort: 'Für die Management-Controller (BMC) der Server, wie unter Fernwartung eingestellt.',
+    oob: 'Für die Fernwartung: die Management-Controller (BMC) der Server und die Management-Ports der übrigen Geräte, getrennt von den Switches des Clusters. Diese Ports sind RJ45 mit 1 GbE; ein Cluster-Switch nur mit SFP-Ports hat ohne Module keinen Platz für sie.',
+    needsModule:
+      'Management-Ports sind RJ45. In einem SFP-Port braucht jeder ein Modul; der andere Weg ist ein kleiner eigener Switch.',
+    oobGo: 'Unter Fernwartung ändern',
     counted:
       'Die Ports deiner Switches sind unter Switch-Ports gezeichnet und werden dort gezählt.',
     goTo: 'Zu den Switch-Ports',

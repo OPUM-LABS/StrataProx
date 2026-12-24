@@ -43,6 +43,7 @@ export const topology: Translation<typeof en> = {
   },
   veeam: { title: 'Veeam B&R', sub: 'Proxmox-VE-Plug-in' },
   noBackup: { title: 'Kein Backup', sub: 'Daten ungeschützt' },
+  oob: { title: 'Management-Switch', sub: (what) => `eigene Kabel zu ${what}` },
   offsite: 'Offsite-Kopie',
   switchCaps: {
     vlan: '802.1Q',

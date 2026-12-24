@@ -43,6 +43,7 @@ export const topology = {
   veeam: { title: 'Veeam B&R', sub: 'Proxmox VE plug-in' },
   noBackup: { title: 'No backup', sub: 'nothing protects the data' },
   offsite: 'Offsite copy',
+  oob: { title: 'Management switch', sub: (what: string) => `own cables to ${what}` },
   switchCaps: {
     vlan: '802.1Q',
     noVlan: 'no VLANs',

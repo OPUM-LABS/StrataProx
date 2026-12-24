@@ -44,6 +44,8 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
       return to('storage', 'storage.sanMirror.witness');
     case 'router':
       return to('network', 'network.router');
+    case 'oob':
+      return to('network', 'network.oob.placement');
     case 'qdevice':
       return to('cluster', 'cluster.qdevice');
     case 'pbs':

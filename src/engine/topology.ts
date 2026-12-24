@@ -57,6 +57,7 @@ import {
   switchesOf,
   uplinksOf,
 } from './switchFailure.ts';
+import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
 import { hasCeph, onEthernet, planStorages, isLocal } from '../model/extraStorage.ts';
 
@@ -1736,6 +1737,30 @@ export function buildTopology(
     });
   }
 
+  // ---- The management switch: under everything, as it carries none of the networks above. A cable
+  // to each device would hide them, so it says what hangs on it.
+  const oob = oobPlan(config, locale);
+  const oobBox: TopoBox | null =
+    oob.placement === 'separate'
+      ? {
+          ...{ id: 'oob', x: PAD, y: 0, w: W - 2 * PAD, h: SIDE_H },
+          ...named(
+            'oob',
+            t.oob.title,
+            t.oob.sub([...new Set(oob.ports.filter((p) => p.cabled).map((p) => p.device))].join(', ')), // prettier-ignore
+          ),
+          ...{ tone: 'management', traffic: ['management'], steps: ['network'] },
+        }
+      : null;
+  const putOob = () => {
+    if (!oobBox) return;
+    const parts = [...nodes, ...boxes, ...rooms];
+    oobBox.y = Math.max(...parts.map((b) => b.y + (b.h || 14))) + 14;
+    boxes.push(oobBox);
+  };
+  // In its room; where there are two, below both.
+  if (!twoRooms) putOob();
+
   // ---- Rooms as areas (wide): A, or A and B split between their servers, from the frame
   // top down to the last part standing in them. The metro witness stands outside, below.
   if (wide) {
@@ -1766,6 +1791,8 @@ export function buildTopology(
         label: label(roomSite(soleRoom)),
       });
   }
+
+  if (twoRooms) putOob();
 
   const sideBottom = Math.max(0, ...boxes.map((b) => b.y + b.h), ...rooms.map((r) => r.y + r.h));
   const height = Math.max(y + 8, bottom + 24, sideBottom + 12);
@@ -1840,6 +1867,8 @@ export function buildTopology(
         Object.assign(offsite, { failed: true, sub: t.failure.syncStoppedSub });
     }
     for (const r of rooms) if (r.id === `room-${failedRoom}`) r.failed = true;
+    if (oobBox && config.rooms.oob === failedRoom)
+      Object.assign(oobBox, { failed: true, sub: t.failure.failedNode });
   }
   if (sc?.kind === 'router' && routerBox) {
     const [first, ...others] = edges.filter((e) => e.id.startsWith('router-link'));
