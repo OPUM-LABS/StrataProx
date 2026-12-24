@@ -213,7 +213,7 @@ export const storage = {
     bootSize: 'Size of one boot disk (GB)',
     bootSizeHint: 'Proxmox VE itself needs little; 480 GB leaves room for logs and ISO files.',
     bootSizeSystem:
-      'The VMs are on the boot disks: their size is entered with the VM storage above.',
+      'The VMs are on the boot disks: their size is entered with the VM storage below.',
     bootLabel: 'Proxmox VE boot disk',
     bootMirror: 'ZFS RAID1 mirror',
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',

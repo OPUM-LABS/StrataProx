@@ -41,6 +41,7 @@ const LOAD_FIELDS: ComputeFieldProps[] = [
 const parseModel = zodParser(OrderModelSchema);
 const formatOptional = (n: number) => (n === 0 ? '' : String(n));
 
+/** The hardware first, then what runs on it, and the licences. */
 export function ClusterStep() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);
@@ -56,21 +57,6 @@ export function ClusterStep() {
 
   return (
     <>
-      <FormSection id="ha" title={g.titles.ha} question={g.questions.ha} terms={['ha']}>
-        <Segmented
-          field="cluster.haRequired"
-          label={c.haRequired}
-          hideLabel
-          value={cluster.haRequired ? 'yes' : 'no'}
-          onChange={(v) => update({ haRequired: v === 'yes' })}
-          options={[
-            { value: 'yes', label: g.questions.haYes },
-            { value: 'no', label: g.questions.haNo },
-          ]}
-        />
-        <Outcomes items={outcomes.ha} />
-      </FormSection>
-
       <FormSection
         id="compute"
         title={g.titles.compute}
@@ -184,6 +170,21 @@ export function ClusterStep() {
           checked={features.nestedVirt}
           onChange={(nestedVirt) => updateFeatures({ nestedVirt })}
         />
+      </FormSection>
+
+      <FormSection id="ha" title={g.titles.ha} question={g.questions.ha} terms={['ha']}>
+        <Segmented
+          field="cluster.haRequired"
+          label={c.haRequired}
+          hideLabel
+          value={cluster.haRequired ? 'yes' : 'no'}
+          onChange={(v) => update({ haRequired: v === 'yes' })}
+          options={[
+            { value: 'yes', label: g.questions.haYes },
+            { value: 'no', label: g.questions.haNo },
+          ]}
+        />
+        <Outcomes items={outcomes.ha} />
       </FormSection>
 
       <MigrationSection />

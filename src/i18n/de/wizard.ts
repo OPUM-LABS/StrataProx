@@ -474,10 +474,10 @@ export const wizard: Translation<typeof en> = {
     intro: {
       servers: 'Wofür es ist, wie weit die Server sind und wie viele es sind.',
       cluster:
-        'Was beim Ausfall eines Servers passiert und was darauf passt. Der Rest hat sichere Vorgaben und ist eingeklappt.',
+        'Was auf die Server passt und was beim Ausfall eines Servers passiert. Der Rest hat sichere Vorgaben und ist eingeklappt.',
       network:
         'Zuerst, was eingesteckt ist, dann die Netze darauf. Welcher Port was trägt, ergibt sich von selbst.',
-      storage: 'Wo VM-Disks liegen und wie die Server booten.',
+      storage: 'Wie die Server booten, dann wo die VM-Disks liegen.',
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
       rooms: 'Wo alles steht, in welchem Rack, und was ohne Strom passiert.',
       operations: 'Wer sich darum kümmert und wer von Ausfällen erfährt.',

@@ -53,6 +53,7 @@ import { hasCeph } from '../../model/extraStorage.ts';
 
 const parseBootGb = integerParser(0, 100_000, { emptyAs: 0 });
 
+/** From the disks up: those of the system, the storage of the VMs, its disks, and what comes on top. */
 export function StorageStep() {
   const config = useProject((s) => s.config);
   const storage = useProject((s) => s.config.storage);
@@ -107,6 +108,59 @@ export function StorageStep() {
 
   return (
     <>
+      <FormSection
+        id="boot"
+        title={g.titles.boot}
+        question={g.questions.boot}
+        field="storage.bootDisk"
+      >
+        <Segmented
+          field="storage.bootDisk"
+          label={s.bootLabel}
+          hideLabel
+          variant="cards"
+          value={storage.bootDisk}
+          onChange={(bootDisk) => update({ bootDisk })}
+          options={[
+            {
+              value: 'zfs-mirror',
+              label: s.bootMirror,
+              description: s.bootMirrorDesc,
+              badge: s.recommended,
+            },
+            {
+              value: 'hw-raid',
+              label: s.bootHwRaid,
+              description: s.bootHwRaidDesc,
+            },
+            {
+              value: 'single',
+              label: s.bootSingle,
+              description: s.bootSingleDesc,
+            },
+          ]}
+        />
+        {onSystem ? (
+          <p className="text-sm text-slate-600 dark:text-slate-400">{s.bootSizeSystem}</p>
+        ) : (
+          <Field field="storage.bootDiskGb" label={s.bootSize} hint={s.bootSizeHint}>
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={storage.bootDiskGb}
+                parse={parseBootGb}
+                format={(gb) => (gb === 0 ? '' : String(gb))}
+                onCommit={(bootDiskGb) => update({ bootDiskGb })}
+                className="max-w-40"
+                mono
+              />
+            )}
+          </Field>
+        )}
+        <Outcomes items={outcomes.boot} />
+      </FormSection>
+
       <FormSection
         id="storage"
         title={g.titles.storage}
@@ -284,66 +338,13 @@ export function StorageStep() {
       {storage.primary !== 'ceph' && <StorageCapacitySection />}
       {ceph && <CephCapacitySection />}
 
-      <ExtraStorageSection>
-        {switched && !switched.includes('main-') && dualUplink}
-      </ExtraStorageSection>
-
-      <FormSection
-        id="boot"
-        title={g.titles.boot}
-        question={g.questions.boot}
-        field="storage.bootDisk"
-      >
-        <Segmented
-          field="storage.bootDisk"
-          label={s.bootLabel}
-          hideLabel
-          variant="cards"
-          value={storage.bootDisk}
-          onChange={(bootDisk) => update({ bootDisk })}
-          options={[
-            {
-              value: 'zfs-mirror',
-              label: s.bootMirror,
-              description: s.bootMirrorDesc,
-              badge: s.recommended,
-            },
-            {
-              value: 'hw-raid',
-              label: s.bootHwRaid,
-              description: s.bootHwRaidDesc,
-            },
-            {
-              value: 'single',
-              label: s.bootSingle,
-              description: s.bootSingleDesc,
-            },
-          ]}
-        />
-        {onSystem ? (
-          <p className="text-sm text-slate-600 dark:text-slate-400">{s.bootSizeSystem}</p>
-        ) : (
-          <Field field="storage.bootDiskGb" label={s.bootSize} hint={s.bootSizeHint}>
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={storage.bootDiskGb}
-                parse={parseBootGb}
-                format={(gb) => (gb === 0 ? '' : String(gb))}
-                onCommit={(bootDiskGb) => update({ bootDiskGb })}
-                className="max-w-40"
-                mono
-              />
-            )}
-          </Field>
-        )}
-        <Outcomes items={outcomes.boot} />
-      </FormSection>
-
       <SsdSection />
       <SsdWearSection />
       <ZfsCacheSection />
+
+      <ExtraStorageSection>
+        {switched && !switched.includes('main-') && dualUplink}
+      </ExtraStorageSection>
     </>
   );
 }

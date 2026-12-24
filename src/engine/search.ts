@@ -193,24 +193,14 @@ function wizardSections(config: ProjectConfig): Section[] {
       MESSAGES[l].wizard.guide.titles[key];
   return [
     ['servers', 'servers', g('servers')],
-    ['cluster', 'ha', g('ha')],
-    ['rooms', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
     ['cluster', 'compute', g('compute')],
+    ['cluster', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
+    ['cluster', 'ha', g('ha')],
+    ['cluster', 'migration', g('migration')],
     ['cluster', 'licensing', g('licensing')],
     ['cluster', 'windows', g('windows')],
-    ['network', 'ports', g('ports')],
-    ['network', 'networks', g('networks'), 'ip plan ip-plan subnet subnetz layout'],
-    [
-      'network',
-      'switch-ports',
-      g('switchPorts'),
-      'switch port patch cable plugged front kabel stecker belegung patchplan',
-    ],
-    ['network', 'vm-networks', g('vmNetworks'), 'network stack netzwerk-stack sdn vnet zone'],
-    ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
-    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
-    ['storage', 'storage', g('storage')],
     ['storage', 'boot', g('boot')],
+    ['storage', 'storage', g('storage')],
     ...(asksDataSsd(config) || asksBootSsd(config)
       ? ([['storage', 'ssd', (l) => MESSAGES[l].storage.step.ssd.title]] as [
           WizardStep,
@@ -218,10 +208,22 @@ function wizardSections(config: ProjectConfig): Section[] {
           Titles,
         ][])
       : []),
+    ['network', 'ports', g('ports')],
+    [
+      'network',
+      'switch-ports',
+      g('switchPorts'),
+      'switch port patch cable plugged front kabel stecker belegung patchplan',
+    ],
+    ['network', 'networks', g('networks'), 'ip plan ip-plan subnet subnetz layout'],
+    ['network', 'vm-networks', g('vmNetworks'), 'network stack netzwerk-stack sdn vnet zone'],
+    ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
+    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     ['backup', 'backup', g('backup')],
     ...(config.backup.solution.includes('pbs')
       ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
       : []),
+    ['rooms', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
     ['rooms', 'racks', g('racks'), 'rack cabinet serverschrank schrank höheneinheit units pdu'],
     ['rooms', 'power', g('power')],
     ['operations', 'operate', g('operate')],
@@ -229,8 +231,6 @@ function wizardSections(config: ProjectConfig): Section[] {
     ['operations', 'admins', g('admins')],
     ['operations', 'security', g('security')],
     ['operations', 'monitoring', g('monitoring')],
-    ['cluster', 'migration', g('migration')],
-    ['cluster', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
   ];
 }
 

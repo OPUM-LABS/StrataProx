@@ -242,6 +242,40 @@ describe('the order of the steps', () => {
         expect(ids, e.id).toContain(e.id.slice('section-'.length));
   });
 
+  it('goes from the hardware up, on the page, in the summary and in the search', () => {
+    const read = (name: string) => readFileSync(`src/components/wizard/${name}.tsx`, 'utf8');
+    const ORDER = {
+      ClusterStep: ['compute', 'features', 'ha', 'migration', 'licensing', 'windows'],
+      StorageStep: [
+        ...['boot', 'storage', 'storage-capacity', 'ceph-capacity'],
+        ...['ssd', 'ssd-wear', 'zfs-cache', 'extra-storage'],
+      ],
+      NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
+    };
+    const c = createDefaultConfig();
+    const infos = sectionInfos(c, planNetwork(c), MESSAGES.en);
+    const shown = Object.fromEntries(
+      Object.entries(infos).map(([id, x]) => [id, { ...x, isDefault: false }]),
+    );
+    const summary = summaryOf(c, shown, MESSAGES.en).map((x) => x.id);
+    const plan = buildDeploymentPlan(c, planNetwork(c));
+    const found = searchEntries(c, [], plan, 'en')
+      .filter((e) => e.id.startsWith('section-'))
+      .map((e) => e.id.slice('section-'.length));
+    for (const [step, order] of Object.entries(ORDER)) {
+      const sections = [
+        ...read(step).matchAll(/<FormSection\s+id="([\w-]+)"|<([A-Z]\w+Section)( \/)?>/g),
+      ].map(([, id, name]) => id ?? /<FormSection\s+id="([\w-]+)"/.exec(read(name!))?.[1]);
+      expect(sections, step).toEqual(order);
+      // Neither lists every section, but those it lists are in the order of the page.
+      for (const list of [summary, found]) {
+        const own = list.filter((id) => order.includes(id));
+        expect(own.length, step).toBeGreaterThan(2);
+        expect(own, step).toEqual(order.filter((id) => own.includes(id)));
+      }
+    }
+  });
+
   it('finds the sections of the network by what they were called before', () => {
     const c = createDefaultConfig();
     const list = searchEntries(c, [], buildDeploymentPlan(c, planNetwork(c)), 'en');
@@ -371,7 +405,7 @@ describe('the summary after the last step', () => {
     const c = createDefaultConfig();
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
-      ...['purpose', 'mode', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports'],
+      ...['purpose', 'mode', 'servers', 'compute', 'ha', 'storage', 'ceph-capacity', 'ports'],
       ...['networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';

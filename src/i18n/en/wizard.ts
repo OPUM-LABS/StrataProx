@@ -477,10 +477,10 @@ export const wizard = {
     intro: {
       servers: 'What it is for, how far the servers are, and how many there are.',
       cluster:
-        'What happens when a server fails, and what fits on them. The rest has a safe default and is folded.',
+        'What fits on the servers, and what happens when one fails. The rest has a safe default and is folded.',
       network:
         'First what is plugged in, then the networks on it. Which port carries what follows by itself.',
-      storage: 'Where VM disks live and how the servers boot.',
+      storage: 'How the servers boot, then where VM disks live.',
       backup: 'How you get data back after a mistake or a failure.',
       rooms: 'Where everything stands, in which rack, and what happens without power.',
       operations: 'Who looks after it, and who hears about failures.',

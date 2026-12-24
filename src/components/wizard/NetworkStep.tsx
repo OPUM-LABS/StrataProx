@@ -5,13 +5,13 @@ import { PortsSection } from './PortsSection.tsx';
 import { SwitchPortsSection } from './SwitchPortsSection.tsx';
 import { VmNetworksSection } from './VmNetworksSection.tsx';
 
-/** From what is plugged in to the networks on it, those of the VMs, names, and maintenance. */
+/** From the cables up: ports, where they are plugged in, the networks on them, VMs, names, maintenance. */
 export function NetworkStep() {
   return (
     <>
       <PortsSection />
-      <NetworksSection />
       <SwitchPortsSection />
+      <NetworksSection />
       <VmNetworksSection />
       <NamesSection />
       <OobSection />

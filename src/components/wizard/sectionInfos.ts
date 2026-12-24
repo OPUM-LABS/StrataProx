@@ -113,9 +113,9 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
 /** Where each section stands, in the order of the page. */
 const PLACE: [WizardStep, string[]][] = [
   ['servers', ['purpose', 'mode', 'servers']],
-  ['cluster', ['ha', 'compute', 'features', 'migration', 'licensing', 'windows']],
-  ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
-  ['network', [...['ports', 'networks', 'switch-ports', 'vm-networks', 'names', 'oob']]],
+  ['cluster', ['compute', 'features', 'ha', 'migration', 'licensing', 'windows']],
+  ['storage', ['boot', 'storage', 'storage-capacity', 'ceph-capacity', 'ssd', 'extra-storage']],
+  ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
   ['rooms', ['rooms', 'racks', 'power']],
   ['operations', ['alerts', 'admins', 'operate', 'security', 'monitoring']],
