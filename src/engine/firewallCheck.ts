@@ -1,7 +1,10 @@
 import type { CheckedMachine, Hole } from '../model/securityFacts.ts';
 import { rate, Findings } from './findings.ts';
 import type { Bound, FreeBsdHole, OpnNotice, PfNotice, PfRange } from './firewallNotices.ts';
-import { type FirewallFacts, opnEdition } from './firewallRead.ts';
+import type { EuNotice } from './euvd.ts';
+import { type FirewallFacts, ipFireName, opnEdition } from './firewallRead.ts';
+import { compareNumbers } from './nasCheck.ts';
+import { uniFiOf } from './unifi.ts';
 import { comparePkg } from './packageVersion.ts';
 
 /**
@@ -14,6 +17,9 @@ export interface FirewallLists {
   freebsd?: readonly FreeBsdHole[];
   opnsense?: readonly OpnNotice[];
   pfsense?: readonly PfNotice[];
+  /** The reports about each, and the newest version: of UniFi by its name in the list of firmware. */
+  ipfire?: { notices: readonly EuNotice[]; newest: string };
+  unifi?: { notices: readonly EuNotice[]; newest: Readonly<Record<string, string>> };
   /** What OPNsense offers for a version line, by name: `26.7`. Not for the business edition. */
   offers?: Readonly<Record<string, ReadonlyMap<string, string>>>;
 }
@@ -23,6 +29,8 @@ type Checked = Pick<CheckedMachine, 'findings' | 'minor' | 'elsewhere' | 'checke
   quietSince?: string;
   noBase?: true;
   noApps?: true;
+  noList?: true;
+  newest?: string;
   look: { id: string; title: string; url: string }[];
 };
 type Got = { state: 'update' | 'newer' | 'waiting'; fixed?: string } | 'look' | null;
@@ -155,6 +163,87 @@ function quietBase(holes: readonly FreeBsdHole[], release: string): string | nul
   return about.filter((h) => h.day > last).length >= 3 ? last : null;
 }
 
+// ------------------------------------------------------------------ IPFire and UniFi
+
+/** Of IPFire the number of the core update counts, which goes on over all versions. */
+function compareOwn(a: string, b: string): number {
+  const [x, y] = [a, b].map((v) => /-core(\d+)$/.exec(v)?.[1]);
+  return x !== undefined && y !== undefined ? Math.sign(Number(x) - Number(y)) : compareNumbers(a.split('-core')[0]!, b.split('-core')[0]!); // prettier-ignore
+}
+
+function askEu(
+  n: EuNotice,
+  names: readonly string[],
+  version: string,
+  newest: string,
+  now: number,
+): Got {
+  // prettier-ignore
+  let got: Got = null;
+  for (const a of n.affects) {
+    if (!names.includes(a.product)) continue;
+    if (a.op === '?') {
+      if (now - Date.parse(n.day) < QUIET) got ??= 'look';
+      continue;
+    }
+    const c = compareOwn(version, a.version);
+    if (a.op === '<' ? c >= 0 : c > 0) {
+      // One version by itself was tried; the ones after it can have it too. The number tells its age.
+      const tried = Date.UTC(Number(/-(\d{4})-/.exec(n.id)?.[1] ?? 0) + 1, 0);
+      if (a.op === '=' && now - tried < QUIET) got ??= 'look';
+      continue;
+    }
+    if (a.from && compareOwn(version, a.from) < 0) {
+      // “6.1.79 <6.2.72”: some mean the last one affected with the first number, not the first one.
+      got ??= 'look';
+      continue;
+    }
+    if (a.op === '<') {
+      if (typeof got === 'object' && got?.fixed && compareOwn(got.fixed, a.version) >= 0) continue;
+      got = { state: 'update', fixed: a.version };
+    } else if (typeof got !== 'object' || got === null)
+      got = { state: newest && compareOwn(newest, a.version) > 0 ? 'update' : 'waiting' };
+  }
+  return got;
+}
+
+function checkEu(
+  facts: FirewallFacts,
+  lists: FirewallLists,
+  ratings: Ratings,
+  now: number,
+): Checked {
+  // prettier-ignore
+  const thing = uniFiOf(facts.model ?? '');
+  const own = facts.maker === 'ipfire' ? lists.ipfire : lists.unifi;
+  const look: Checked['look'] = [];
+  if (!own) return { findings: [], minor: 0, elsewhere: [], checked: 0, look, unknown: 'list' };
+  const name = facts.maker === 'ipfire' ? 'IPFire' : facts.model!;
+  const names = facts.maker === 'ipfire' ? ['ipfire'] : (thing?.reported ?? []);
+  const newest = typeof own.newest === 'string' ? own.newest : (own.newest[thing?.firmware ?? ''] ?? ''); // prettier-ignore
+  const out = new Findings(compareOwn);
+  const shown = (v: string) => (facts.maker === 'ipfire' ? ipFireName(v).slice(7) : v);
+  for (const n of own.notices) {
+    const got = askEu(n, names, facts.version, newest, now);
+    if (got === 'look') look.push({ id: n.id, title: n.title, url: n.url });
+    else if (got)
+      out.add(
+        name,
+        shown(facts.version),
+        facts.maker,
+        got,
+        { id: n.id, title: n.title, url: n.url, ...(n.cves.length > 1 ? { cves: n.cves } : {}), ...rate(n.cves, ratings) }, // prettier-ignore
+      );
+  }
+  return {
+    findings: out.all().map((f) => (f.fixed ? { ...f, fixed: shown(f.fixed) } : f)),
+    ...{ minor: 0, elsewhere: [], checked: 1, look },
+    ...(newest && compareOwn(newest, facts.version) > 0 ? { newest: shown(newest) } : {}),
+    ...(facts.maker === 'ipfire' ? { noList: true as const } : {}),
+    ...(thing?.os ? { noApps: true as const } : {}),
+  };
+}
+
 /** Packages of the maker itself that nobody has a list for. */
 const OWN = /^(?:os-|pfSense-pkg-)/;
 
@@ -164,6 +253,8 @@ export function checkFirewall(
   ratings: Ratings,
   now: number,
 ): Checked {
+  if (facts.maker === 'ipfire' || facts.maker === 'unifi')
+    return checkEu(facts, lists, ratings, now);
   const out = new Findings(comparePkg);
   const look: Checked['look'] = [];
   const nothing = { findings: [], minor: 0, elsewhere: [], checked: 0, look };
@@ -263,6 +354,7 @@ export function checkFirewall(
     elsewhere: [...ahead, ...others.map((p) => p.name).sort()],
     checked: 1 - ahead.length + (facts.packages?.length ?? 0) - others.length,
     look,
+    ...(behind ? { newest: facts.maker === 'pfsense' ? newest : behind === 'update' ? (offers?.get('opnsense') ?? top) : top } : {}), // prettier-ignore
     ...(quiet === null ? {} : { quietSince: quiet }),
     ...(isListed ? {} : { noBase: true as const }),
     ...(facts.packages ? {} : { noApps: true as const }),

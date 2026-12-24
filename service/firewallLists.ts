@@ -7,6 +7,8 @@ import {
   type PfNotice,
   pfNotice,
 } from '../src/engine/firewallNotices.ts';
+import { euPage, type EuNotice } from '../src/engine/euvd.ts';
+import { UNIFI } from '../src/engine/unifi.ts';
 import type { FirewallLists } from '../src/engine/firewallCheck.ts';
 import { unbzip2 } from './bzip2.ts';
 import { unzstd } from './zstd.ts';
@@ -18,18 +20,25 @@ const OPNSENSE = 'https://api.github.com/repos/opnsense/core/security-advisories
 const OFFERS = 'https://pkg.opnsense.org/FreeBSD:';
 const NETGATE = 'https://docs.netgate.com/';
 
+const EUVD = 'https://euvdservices.enisa.europa.eu/api/search?size=100';
+const IPFIRE = 'https://www.ipfire.org/downloads';
+/** The newest firmware of everything Ubiquiti makes, so nobody learns what somebody has. */
+const UBIQUITI = 'https://fw-update.ui.com/api/firmware-latest?filter=eq~~channel~~release';
+
 const MB = 1024 * 1024;
 const DAY = 24 * 3600_000;
 /** So long the file of an advisory is looked at again each week. */
 const YOUNG = 60 * DAY;
 const LOOKS_DIFFERENT = 'the advisories look different now';
 
-/** `freebsd`, `opnsense`, `pfsense`, or what OPNsense offers: `opnsense-26.7-15`. */
+/** `freebsd`, `opnsense`, `pfsense`, `ipfire`, `unifi`, or what OPNsense offers: `opnsense-26.7-15`. */
 export type FirewallKey = string;
 export type KeptFirewall =
   | { kind: 'freebsd'; holes: FreeBsdHole[] }
   | { kind: 'opnsense'; notices: OpnNotice[] }
   | { kind: 'pfsense'; files: Record<string, { at: number; notice: PfNotice }> }
+  | { kind: 'ipfire'; notices: EuNotice[]; newest: string }
+  | { kind: 'unifi'; notices: EuNotice[]; newest: Record<string, string> }
   | { kind: 'offers'; line: string; packages: [string, string][] };
 type Get = (url: string, max: number) => Promise<Buffer>;
 
@@ -88,6 +97,49 @@ async function pfsense(get: Get, kept: KeptFirewall | null, now: number): Promis
   return { kind: 'pfsense', files };
 }
 
+/** Everything that is reported about one maker, page after page. */
+async function reported(get: Get, vendor: string, least: number): Promise<EuNotice[]> {
+  const notices: EuNotice[] = [];
+  const ids = new Set<string>();
+  for (let page = 0; page < 50; page++) {
+    const got = euPage((await get(`${EUVD}&vendor=${vendor}&page=${page}`, 20 * MB)).toString('utf8')); // prettier-ignore
+    if (!got) throw new Error(LOOKS_DIFFERENT);
+    const before = ids.size;
+    got.ids.forEach((id) => ids.add(id));
+    notices.push(...got.notices);
+    if (ids.size >= got.total || ids.size === before) {
+      // One that is missing would look like no hole.
+      if (ids.size < got.total || notices.filter((n) => n.affects.some((a) => a.op !== '?')).length < least) throw new Error('not the list that was expected'); // prettier-ignore
+      return notices;
+    }
+  }
+  throw new Error(LOOKS_DIFFERENT);
+}
+
+async function ipfire(get: Get): Promise<KeptFirewall> {
+  const page = (await get(IPFIRE, 5 * MB)).toString('utf8');
+  const m = /IPFire (\d+\.\d+) - Core Update (\d+)/.exec(page);
+  if (!m) throw new Error('the download page looks different now');
+  return { kind: 'ipfire', notices: await reported(get, 'ipfire', 15), newest: `${m[1]}-core${m[2]}` }; // prettier-ignore
+}
+
+async function unifi(get: Get): Promise<KeptFirewall> {
+  const d = JSON.parse((await get(UBIQUITI, 20 * MB)).toString('utf8')) as { _embedded?: { firmware?: unknown } }; // prettier-ignore
+  const all = Array.isArray(d._embedded?.firmware) ? (d._embedded.firmware as Record<string, unknown>[]) : []; // prettier-ignore
+  const newest = Object.fromEntries(
+    all.flatMap((f) => {
+      const version = /^v?(\d+(?:\.\d+)+)/.exec(String(f.version))?.[1];
+      return version ? [[`${String(f.product)}/${String(f.platform)}`, version]] : [];
+    }),
+  );
+  const mine = UNIFI.filter((u) => newest[u.firmware]);
+  if (mine.length < UNIFI.length * 0.7) throw new Error('not the list that was expected');
+  return {
+    ...{ kind: 'unifi', notices: await reported(get, 'Ubiquiti', 100) },
+    newest: Object.fromEntries(mine.map((u) => [u.firmware, newest[u.firmware]!])),
+  };
+}
+
 /** One file of a tar archive. */
 function fromTar(tar: Buffer, wanted: string): string | null {
   const text = (from: number, to: number) => tar.subarray(from, to).toString('latin1').replace(/\0[\s\S]*$/, ''); // prettier-ignore
@@ -124,6 +176,8 @@ export function fetchFirewallList(
   if (key === 'freebsd') return freebsd(get);
   if (key === 'opnsense') return opnsense(get);
   if (key === 'pfsense') return pfsense(get, kept, now);
+  if (key === 'ipfire') return ipfire(get);
+  if (key === 'unifi') return unifi(get);
   const m = /^opnsense-(\d{2}\.[17])-(\d{2})$/.exec(key);
   if (!m) return Promise.reject(new Error(`no such list: ${key}`));
   return offers(get, m[1]!, m[2]!);
@@ -135,9 +189,17 @@ export function firewallListsOf(all: readonly (KeptFirewall | null)[]): Firewall
     if (k?.kind === 'freebsd') lists.freebsd = k.holes;
     if (k?.kind === 'opnsense') lists.opnsense = k.notices;
     if (k?.kind === 'pfsense') lists.pfsense = Object.values(k.files).map((f) => f.notice);
+    if (k?.kind === 'ipfire') lists.ipfire = k;
+    if (k?.kind === 'unifi') lists.unifi = k;
     if (k?.kind === 'offers') lists.offers = { ...lists.offers, [k.line]: new Map(k.packages) };
   }
   return lists;
 }
 export const firewallCves = (l: FirewallLists): string[] =>
-  [...(l.freebsd ?? []), ...(l.opnsense ?? []), ...(l.pfsense ?? [])].flatMap((n) => n.cves);
+  [
+    ...(l.freebsd ?? []),
+    ...(l.opnsense ?? []),
+    ...(l.pfsense ?? []),
+    ...(l.ipfire?.notices ?? []),
+    ...(l.unifi?.notices ?? []),
+  ].flatMap((n) => n.cves);

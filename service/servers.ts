@@ -21,6 +21,8 @@ import {
   firewallByHand,
   firewallFactsOf,
   firewallRoot,
+  ipFireRemoval,
+  ipFireSetup,
 } from '../src/engine/firewallRead.ts';
 import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import {
@@ -317,6 +319,8 @@ export class Servers {
         ...(s.machine ? { machine: s.machine } : {}),
         ...(s.nas ? { nas: s.nas } : {}),
         ...(s.firewall ? { firewall: s.firewall } : {}),
+        ...(s.ipfire ? { ipfire: s.ipfire } : {}),
+        ...(s.system ? { system: s.system } : {}),
         ...(s.manual ? { manual: s.manual } : {}),
         ...(s.signIn ? { signIn: s.signIn } : {}),
       })),
@@ -342,7 +346,7 @@ export class Servers {
   add(
     address: string,
     hostKey: string,
-    kind: '' | 'machine' | 'nas' | 'firewall' = '',
+    kind: '' | 'machine' | 'nas' | 'firewall' | 'ipfire' = '',
     user = '',
   ): string {
     if (user && !isAccount(user)) throw new ServiceError('input');
@@ -358,6 +362,9 @@ export class Servers {
       ...(kind ? { machine: true as const } : {}),
       ...(kind === 'nas' ? { nas: true as const, signIn: user || 'admin' } : {}),
       ...(kind === 'firewall' ? { firewall: true as const, signIn: user || 'strataprox' } : {}),
+      ...(kind === 'ipfire'
+        ? { firewall: true as const, ipfire: true as const, signIn: 'root' }
+        : {}),
     });
     this.save();
     this.log(`Server added: ${name}`);
@@ -379,6 +386,7 @@ export class Servers {
     password: string,
     user?: string,
     nas = false,
+    ipfire = false,
   ): Promise<{ id: string } | { output: string }> {
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
@@ -389,17 +397,33 @@ export class Servers {
     // A server of the cluster does not become a machine beside it, or the other way round.
     if (
       before &&
-      (!!before.machine !== (user !== undefined) || !!before.nas !== nas || before.firewall)
+      (!!before.machine !== (user !== undefined) ||
+        !!before.nas !== nas ||
+        !!before.firewall !== ipfire ||
+        !!before.ipfire !== ipfire)
     )
       throw new ServiceError('known');
     const key = readKey(this.dataDir);
-    const script = user === undefined ? readerScript(key) : nas ? nasSetup(key) : machineSetup(key);
-    const r = await this.block({ address: name, hostKey }, password, script, user, nas);
+    const script =
+      user === undefined
+        ? readerScript(key)
+        : ipfire
+          ? ipFireSetup(key)
+          : nas
+            ? nasSetup(key)
+            : machineSetup(key);
+    const r = await this.block({ address: name, hostKey }, password, script, user, nas || ipfire);
     if ('output' in r) return r;
     this.log(`Allowed to read ${name}, with its password`);
     const known =
       this.list.find((s) => s.address === name) ??
-      this.get(this.add(name, hostKey, user === undefined ? '' : nas ? 'nas' : 'machine'));
+      this.get(
+        this.add(
+          name,
+          hostKey,
+          user === undefined ? '' : ipfire ? 'ipfire' : nas ? 'nas' : 'machine',
+        ),
+      );
     if (user !== undefined) known.signIn = user;
     known.hostKey = hostKey;
     known.error = null;
@@ -411,11 +435,11 @@ export class Servers {
 
   /** The same for a server that is connected, with the host key confirmed before. */
   reconnect(id: string, password: string, user = '') {
-    const { address, hostKey, machine, nas, firewall, signIn } = this.get(id);
+    const { address, hostKey, machine, nas, firewall, ipfire, signIn } = this.get(id);
     // It writes the keys anew from its own settings, so only its own page can change them.
-    if (firewall) throw new ServiceError('input');
+    if (firewall && !ipfire) throw new ServiceError('input');
     const as = machine && (user || signIn || 'root');
-    return this.connect(address, hostKey, password, as, nas);
+    return this.connect(address, hostKey, password, as, nas, ipfire);
   }
 
   /** Takes the key and the collector off the server, then forgets it. */
@@ -425,12 +449,20 @@ export class Servers {
     user = '',
   ): Promise<{ ok: true } | { output: string }> {
     const server = this.get(id);
-    if (server.firewall || (user && !isAccount(user))) throw new ServiceError('input');
+    if ((server.firewall && !server.ipfire) || (user && !isAccount(user)))
+      throw new ServiceError('input');
     const r = server.machine
       ? await this.block(
-          ...([server, password, server.nas ? nasRemoval() : machineRemoval()] as const),
+          ...([
+            server,
+            password,
+            server.ipfire ? ipFireRemoval() : server.nas ? nasRemoval() : machineRemoval(),
+          ] as const),
           // On a NAS the key lies with the account that reads.
-          ...([(!server.nas && user) || server.signIn || 'root', server.nas] as const),
+          ...([
+            (!server.nas && !server.ipfire && user) || server.signIn || 'root',
+            server.nas || server.ipfire,
+          ] as const),
         )
       : await this.block(server, password, readerRemoval());
     if ('output' in r) return r;
@@ -467,6 +499,7 @@ export class Servers {
       const no = machine && /^strataprox-no (\w+)$/m.exec(r.output)?.[1];
       if (no === 'proxmox') throw new ServiceError('proxmox');
       if (no === 'login') throw new ServiceError('rootLogin');
+      if (no === 'ipfire') throw new ServiceError('noIpFire');
       if (no === 'nas') throw new ServiceError('noNas');
       if (no === 'truenas') throw new ServiceError('trueNas');
       if (no === 'home') throw new ServiceError('noHome');
@@ -502,6 +535,7 @@ export class Servers {
     // Somebody can have replaced one with the other.
     delete entry.nas;
     delete entry.firewall;
+    entry.system = system;
     if (firewall) entry.firewall = true;
     else entry.nas = true;
     writePrivate(

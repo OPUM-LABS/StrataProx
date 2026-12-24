@@ -49,6 +49,7 @@ export const security = {
   allGood: 'No known vulnerability found in what was checked.',
   onMachines: (n: number) => (n === 1 ? 'On 1 machine:' : `On ${n} machines:`),
   chip: {
+    newest: 'newer version',
     attacked: (n: number) => `${n} used in attacks`,
     repair: (n: number) => `${n} to update`,
     waiting: (n: number) => `${n} without a fix`,
@@ -121,6 +122,8 @@ export const security = {
       `Lists of known vulnerabilities that could not be fetched for more than three days: ${names}`,
     attack: (id: string, what: string, device: string) =>
       `${id} · used in attacks · ${what} · see whether ${device} is affected`,
+    newest: (name: string, system: string, newest: string) =>
+      `${name} · a newer version is out: ${newest} · it has ${system}`,
     lookAgain: (name: string, about: string) =>
       `Look for new firmware: ${name}${about ? ` (${about})` : ''}`,
   },
@@ -177,6 +180,8 @@ export const security = {
       nas: 'Synology or QNAP',
       truenas: 'TrueNAS',
       firewall: 'OPNsense or pfSense',
+      ipfire: 'IPFire',
+      unifi: 'UniFi',
       hand: 'NAS or firewall, no SSH',
       other: 'Another device',
     },
@@ -196,7 +201,9 @@ export const security = {
       each: { 30: 'every month', 90: 'every 3 months', 180: 'every 6 months', 365: 'every year' },
       save: 'Save',
       saved: 'Look now whether there is a newer version, then it counts from today.',
-      better: 'StrataProx can check this firewall itself: choose “OPNsense or pfSense” above.',
+      betterUniFi:
+        'For a gateway, a Cloud Key or an application of UniFi choose “UniFi” above: there StrataProx compares the version. This here is for switches and access points.',
+      better: 'StrataProx can check this firewall itself: choose it above.',
       sameName: 'Another device has this name already.',
       page: (maker: string) => `Security page of ${maker}`,
       looked: (day: string, next: string) => `looked at ${day}, again on ${next}`,
@@ -220,6 +227,24 @@ export const security = {
       planned: (device: string) => `${device}: in your design, but nobody looks after it here yet`,
     },
     firewall: {
+      leavesIpFire:
+        'StrataProx puts a key into the account of root on the firewall. All it can do is show the version. No program is installed there, and your rules and passwords stay out of reach.',
+      ipfire: [
+        'Switch on SSH: System → SSH Access. Allow the login with a public key, and for this setup also the one with a password. You can take the password away again afterwards.',
+        'IPFire uses port 222 for SSH, so add it to the address: `192.0.2.1:222`.',
+        'Let only the address of StrataProx reach SSH on the firewall, and never from the internet.',
+      ],
+      byHandText:
+        'For a firewall where nobody signs in with a password: run the block there as root. It only adds the key.',
+      unifi:
+        'Choose what it is and enter its version, as UniFi shows it under Settings → Control Plane → Updates. StrataProx compares it every night with what Ubiquiti reports, and tells you when a newer version is out. It cannot notice an update, so enter the new version after each one. There is no lasting way in for StrataProx: UniFi can throw a key away at an update.',
+      apps: 'Only UniFi OS was compared. Applications such as Network and Protect have versions of their own: enter them as well.',
+      noList:
+        'IPFire publishes no list of its vulnerabilities, and only a few are known elsewhere. What counts here is to have the newest Core Update.',
+      newest: (version: string) => `A newer version is out: ${version}.`,
+      staged: 'Ubiquiti hands it out step by step, so it can take some days until yours offers it.',
+      removeIpFire: (name: string) =>
+        `Remove ${name} from StrataProx only? The key stays on the firewall until you delete its line in /root/.ssh/authorized_keys, which ends with “strataprox-firewall”.`,
       leaves:
         'A key in an account of the firewall shows StrataProx its version, that of the FreeBSD below, and the list of its packages, and nothing else. No program is installed there, and your rules and passwords stay out of reach.',
       opnsense: [
@@ -243,9 +268,14 @@ export const security = {
         opnsense:
           'Install the update on the firewall itself: System → Firmware. The packages and the FreeBSD below are part of it.',
         pfsense: 'Install the update on the firewall itself: System → Update.',
+        ipfire:
+          'Install the update on the firewall itself: IPFire → Pakfire. Then restart it if it asks for that.',
+        unifi: 'Install the update in UniFi: Settings → Control Plane → Updates.',
       },
       patches:
         'Netgate hands out many repairs before the next version: on the firewall, look for recommended ones under System → Patches (package `System_Patches`). StrataProx does not see which of them you have applied.',
+      checkedReports:
+        'The version was compared with the vulnerabilities that others have reported.',
       checked: 'The version was compared with the advisories of its maker.',
       noPackages:
         'Only the version is known, so nothing is said about its packages and the FreeBSD below.',
@@ -437,6 +467,9 @@ export const security = {
     firewallPackages:
       'Firewalls of which only the version is known: not their packages, nor the FreeBSD below',
     base: 'The FreeBSD below pfSense, as there is no list for it',
+    unifi:
+      'The applications on these UniFi devices, such as Network and Protect, unless you entered them as well',
+    noList: 'Most of IPFire, as it publishes no list of its vulnerabilities',
     byHand: 'Devices you look after yourselves, because StrataProx cannot look into them',
     devices: 'Devices of your design that are not connected here',
     devicesText:

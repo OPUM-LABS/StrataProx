@@ -3,7 +3,7 @@ import { deviceList } from '../../engine/deviceList.ts';
 import { MACHINE_FILENAME, machineSetup } from '../../engine/machineScript.ts';
 import type { Seen } from '../../engine/handDevices.ts';
 import type { HandDevice } from '../../model/schema.ts';
-import { FIREWALL_MAKERS, firewallKeyLine } from '../../engine/firewallRead.ts';
+import { firewallKeyLine, IPFIRE_FILENAME, ipFireSetup } from '../../engine/firewallRead.ts';
 import { NAS_FILENAME, nasKeyLine, nasSetup } from '../../engine/nasRead.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { addServer, connectMachine, ServiceFailure } from '../../lib/serviceApi.ts';
@@ -20,9 +20,11 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { EnterNas } from './EnterNas.tsx';
 import { HandForm } from './HandForm.tsx';
 
-const KINDS = ['linux', 'nas', 'truenas', 'firewall', 'hand', 'other'] as const;
+const KINDS = ['linux', 'nas', 'truenas', 'firewall', 'ipfire', 'unifi', 'hand', 'other'] as const;
 type Kind = (typeof KINDS)[number];
-const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', firewall: 'strataprox', hand: '', other: '' }; // prettier-ignore
+/** A design has none of these. */
+const ALONE: readonly Kind[] = ['firewall', 'ipfire', 'unifi'];
+const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', firewall: 'strataprox', ipfire: 'root', unifi: '', hand: '', other: '' }; // prettier-ignore
 
 /** Devices of a design nobody gets into. */
 export const HAND = /^(?:switch-|oob$|ups|fc-|san-)/;
@@ -69,7 +71,7 @@ export function ConnectDevice({
   // The backup server is connected with the servers, and more of it is read there.
   const free = deviceList(config, locale).filter(
     ({ key }) =>
-      kind !== 'firewall' &&
+      !ALONE.includes(kind) &&
       key !== 'pbs' &&
       HAND.test(key) === (kind === 'other') &&
       !devices?.some((d) => d.of === key),
@@ -77,7 +79,8 @@ export function ConnectDevice({
   const ranIt = (server: FoundServer) => {
     setError(null);
     if (nas && !isAccount(user)) return setError(T.service.failures.input);
-    const as = kind === 'firewall' ? { firewall: true as const, user } : nas ? { nas: true as const, user } : { machine: true as const }; // prettier-ignore
+    const as =
+      kind === 'ipfire' ? { ipfire: true as const, user } : kind === 'firewall' ? { firewall: true as const, user } : nas ? { nas: true as const, user } : { machine: true as const }; // prettier-ignore
     addServer(server.address, server.hostKey, as).then(
       (id) => onDone(id, of),
       (e: unknown) =>
@@ -105,7 +108,7 @@ export function ConnectDevice({
         }))}
         onChange={(k) => {
           setKind(k);
-          setOf(HAND.test(of) === (k === 'other') && k !== 'firewall' ? of : '');
+          setOf(HAND.test(of) === (k === 'other') && !ALONE.includes(k) ? of : '');
           setError(null);
           setUser(ACCOUNT[k]);
         }}
@@ -143,6 +146,8 @@ export function ConnectDevice({
         </>
       ) : kind === 'hand' ? (
         <EnterNas onDone={(id) => onDone(id, of, true)} />
+      ) : kind === 'unifi' ? (
+        <EnterNas unifi onDone={(id) => onDone(id, '', true)} />
       ) : (
         <>
           <p className="text-sm">
@@ -150,13 +155,15 @@ export function ConnectDevice({
               ? t.leaves
               : kind === 'firewall'
                 ? t.firewall.leaves
-                : kind === 'nas'
-                  ? t.nas.leaves
-                  : t.nas.leavesTrueNas}
+                : kind === 'ipfire'
+                  ? t.firewall.leavesIpFire
+                  : kind === 'nas'
+                    ? t.nas.leaves
+                    : t.nas.leavesTrueNas}
           </p>
           {!nas && <p className="text-sm text-slate-600 dark:text-slate-400">{t.works}</p>}
           {kind === 'firewall' &&
-            FIREWALL_MAKERS.map((m) => (
+            (['opnsense', 'pfsense'] as const).map((m) => (
               <div key={m} className="text-sm">
                 <h4 className="mb-1 font-medium">{m === 'opnsense' ? 'OPNsense' : 'pfSense'}</h4>
                 <Steps steps={t.firewall[m]} />
@@ -165,6 +172,7 @@ export function ConnectDevice({
           {kind === 'firewall' && (
             <CodeBlock title={t.nas.line} code={firewallKeyLine(publicKey)} />
           )}
+          {kind === 'ipfire' && <Steps steps={t.firewall.ipfire} />}
           {(kind === 'nas' || kind === 'truenas') && (
             <Steps steps={t.nas[kind === 'nas' ? 'needs' : 'truenas']} />
           )}
@@ -179,7 +187,7 @@ export function ConnectDevice({
             wrong={t.wrong}
             onSubmit={async (server, password) => {
               if (!isAccount(user)) throw new ServiceFailure('input');
-              const made = await connectMachine(server.address, server.hostKey, user, password, nas); // prettier-ignore
+              const made = await connectMachine(server.address, server.hostKey, user, password, kind === 'nas', kind === 'ipfire'); // prettier-ignore
               if ('output' in made) return made.output;
               onDone(made.id, of);
               return null;
@@ -202,10 +210,20 @@ export function ConnectDevice({
                   otherwise: (server: FoundServer) => (
                     <ByHand
                       title={t.byHand}
-                      text={nas ? t.nas.byHandText : t.byHandText}
+                      text={
+                        kind === 'ipfire'
+                          ? t.firewall.byHandText
+                          : nas
+                            ? t.nas.byHandText
+                            : t.byHandText
+                      }
                       name={t.script}
-                      code={nas ? nasSetup(publicKey) : machineSetup(publicKey)}
-                      filename={nas ? NAS_FILENAME : MACHINE_FILENAME}
+                      code={(kind === 'ipfire' ? ipFireSetup : nas ? nasSetup : machineSetup)(
+                        publicKey,
+                      )}
+                      filename={
+                        kind === 'ipfire' ? IPFIRE_FILENAME : nas ? NAS_FILENAME : MACHINE_FILENAME
+                      }
                     >
                       {there(server)}
                       {failed}
@@ -213,7 +231,11 @@ export function ConnectDevice({
                   ),
                 })}
           >
-            <Account user={user} {...(nas ? { hint: '' } : {})} onChange={setUser} withPassword />
+            {kind === 'ipfire' ? (
+              <p className="text-xs text-slate-600 dark:text-slate-400">{t.passwordNote}</p>
+            ) : (
+              <Account user={user} {...(nas ? { hint: '' } : {})} onChange={setUser} withPassword />
+            )}
           </ServerLogin>
         </>
       )}

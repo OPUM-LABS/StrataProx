@@ -117,7 +117,9 @@ export function HandForm({
           )}
         </Field>
       </div>
-      {!device && /^(?:opnsense|pfsense)$/.test(maker) && <p className="text-sm">{t.better}</p>}
+      {!device && /^(?:opnsense|pfsense|ipfire|ubiquiti)$/.test(maker) && (
+        <p className="text-sm">{maker === 'ubiquiti' ? t.betterUniFi : t.better}</p>
+      )}
       {!device && (
         <p id={note} className="text-sm text-slate-600 dark:text-slate-400">
           {t.saved}

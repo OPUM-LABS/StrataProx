@@ -434,6 +434,8 @@ const MAKERS: Record<string, { name: string; url: string }> = {
   qnap: { name: 'QNAP', url: 'https://www.qnap.com/en/security-advisories' },
   freebsd: { name: 'FreeBSD', url: 'https://vuxml.freebsd.org/freebsd/' },
   opnsense: { name: 'OPNsense', url: 'https://github.com/opnsense/core/security/advisories' },
+  ipfire: { name: 'IPFire', url: 'https://www.ipfire.org/downloads' },
+  unifi: { name: 'UniFi', url: 'https://community.ui.com/releases/security-advisory' },
   pfsense: { name: 'pfSense', url: 'https://docs.netgate.com/advisories/index.html' },
   truenas: { name: 'TrueNAS', url: 'https://security.truenas.com/' },
 };

@@ -228,6 +228,7 @@ export const service = {
       'This is a Proxmox server. Connect it on the page “Operation” under “Read over SSH”: there StrataProx reads more than its packages.',
     rootLogin:
       'The SSH server there lets nobody sign in as root, not even with a key. Allow it only for keys that can start a single command: write `PermitRootLogin forced-commands-only` into /etc/ssh/sshd_config, reload the SSH server and try again.',
+    noIpFire: 'This is no IPFire. Connect another Linux machine as one.',
     noNas: 'This is neither a Synology nor a QNAP NAS. Connect it as a Linux machine.',
     trueNas:
       'This is a TrueNAS. It keeps the keys of its accounts itself: choose “TrueNAS” and put the key in there.',

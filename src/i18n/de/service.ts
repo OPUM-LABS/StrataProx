@@ -229,6 +229,7 @@ export const service: Translation<typeof en> = {
       'Das ist ein Proxmox-Server. Verbinde ihn auf der Seite „Betrieb“ unter „Über SSH auslesen“: Dort liest StrataProx mehr als seine Pakete.',
     rootLogin:
       'Der SSH-Server dort lässt niemanden als root herein, auch nicht mit einem Schlüssel. Erlaube es nur für Schlüssel, die einen einzigen Befehl starten können: Schreib `PermitRootLogin forced-commands-only` in /etc/ssh/sshd_config, lade den SSH-Server neu und versuch es noch einmal.',
+    noIpFire: 'Das ist kein IPFire. Verbinde eine andere Linux-Maschine als solche.',
     noNas: 'Das ist weder ein Synology- noch ein QNAP-NAS. Verbinde es als Linux-Maschine.',
     trueNas:
       'Das ist ein TrueNAS. Es verwaltet die Schlüssel seiner Konten selbst: Wähl „TrueNAS“ und trag den Schlüssel dort ein.',

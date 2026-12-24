@@ -40,6 +40,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   proxmox: 409,
   rootLogin: 409,
   noSudo: 403,
+  noIpFire: 409,
   noNas: 409,
   trueNas: 409,
   noHome: 409,
@@ -355,10 +356,11 @@ export async function api(
           ...([text('address'), text('hostKey'), text('password')] as const),
           given.machine === true ? text('user') || 'root' : undefined,
           given.nas === true,
+          given.ipfire === true,
         ),
       );
     if (path === '/api/servers') {
-      const kind = given.firewall === true ? 'firewall' : given.nas === true ? 'nas' : given.machine === true ? 'machine' : ''; // prettier-ignore
+      const kind = given.ipfire === true ? 'ipfire' : given.firewall === true ? 'firewall' : given.nas === true ? 'nas' : given.machine === true ? 'machine' : ''; // prettier-ignore
       return json(200, { id: servers.add(text('address'), text('hostKey'), kind, text('user')) });
     }
     if (path === '/api/servers/nas')

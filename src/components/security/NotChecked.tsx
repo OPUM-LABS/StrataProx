@@ -62,8 +62,13 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
     { text: t.not.noApps, list: machines.filter((m) => m.noApps && !m.firewall && !m.unknown) },
     {
       text: t.not.firewallPackages,
-      list: machines.filter((m) => m.noApps && m.firewall && !m.unknown),
+      list: machines.filter((m) => m.noApps && m.firewall && m.firewall !== 'unifi' && !m.unknown),
     },
+    {
+      text: t.not.unifi,
+      list: machines.filter((m) => m.noApps && m.firewall === 'unifi' && !m.unknown),
+    },
+    { text: t.not.noList, list: machines.filter((m) => m.noList && !m.unknown) },
     { text: t.not.base, list: machines.filter((m) => m.noBase && !m.noApps && !m.unknown) },
     { text: t.not.docker, list: machines.filter((m) => m.docker) },
     { text: t.not.elsewhere, list: machines.filter((m) => m.elsewhere.length > 0) },

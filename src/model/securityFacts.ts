@@ -48,7 +48,9 @@ export interface Finding {
     | 'truenas'
     | 'freebsd'
     | 'opnsense'
-    | 'pfsense';
+    | 'pfsense'
+    | 'ipfire'
+    | 'unifi';
   holes: Hole[];
 }
 
@@ -97,7 +99,11 @@ export interface CheckedMachine {
   nas?: 'truenas' | 'synology' | 'qnap';
   noApps?: true;
   /** A firewall: which one. `noApps`: its packages are not known; `noBase`: nor the FreeBSD below. */
-  firewall?: 'opnsense' | 'pfsense';
+  firewall?: 'opnsense' | 'pfsense' | 'ipfire' | 'unifi';
+  /** Its maker publishes no list of holes: only a few are known. */
+  noList?: true;
+  /** The newest version of a firewall, when it is not that one. */
+  newest?: string;
   noBase?: true;
   /** The day its maker last named this line of versions, long ago; '' = never. */
   quietSince?: string;

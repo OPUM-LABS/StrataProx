@@ -28,6 +28,10 @@ export interface ServiceServer {
   nas?: true;
   /** OPNsense or pfSense, in the same way; its key is put in on its own page. */
   firewall?: true;
+  /** One of these with a key in a file, as root. */
+  ipfire?: true;
+  /** Of one that was entered: which system was chosen. */
+  system?: string;
   /** Entered by somebody, as there is no way in: nothing is read. */
   manual?: true;
   /** Of a machine: who signed in there when it was set up. */
@@ -80,6 +84,8 @@ export type ServiceErrorCode =
   | 'proxmox'
   | 'rootLogin'
   | 'noSudo'
+  /** IPFire: it is none. */
+  | 'noIpFire'
   /** A NAS: it is none, keeps its keys itself, or has no folder for them that is safe. */
   | 'noNas'
   | 'trueNas'

@@ -9,6 +9,7 @@ import { api } from '../service/api.ts';
 import { mayAsk } from '../service/roles.ts';
 import { Security } from '../service/security.ts';
 import { eachHole, type Fetch } from '../service/securityLists.ts';
+import { firewallByHand, firewallRoot } from '../src/engine/firewallRead.ts';
 import { withoutAccepted } from '../src/engine/securityAccept.ts';
 import { securityRows } from '../src/engine/securityReport.ts';
 import { summarizeSecurity } from '../src/engine/securitySummary.ts';
@@ -411,6 +412,33 @@ describe('when something goes wrong', () => {
     expect(s.state().broken).toBeUndefined();
     expect(s.state().report!.machines.filter((m) => (m.id ?? 0) >= 300).every((m) => m.unknown)).toBe(true); // prettier-ignore
     expect(s.state().report!.machines.find((m) => m.id === 200)!.findings).toHaveLength(1);
+  });
+
+  it('a newer version of a firewall without a list reaches the mail, once for each', async () => {
+    const net = internet();
+    let core = 207;
+    const items = Array.from({ length: 20 }, (_, i) => ({ id: `EUVD-2026-${i}`, aliases: `CVE-2026-${5000 + i}`, enisaIdProduct: [{ product: { name: 'IPFire' }, product_version: '0 <2.29 (Core Update 198)' }] })); // prettier-ignore
+    const s = service({
+      ...net,
+      fetch: (url) => {
+        const text = url.includes('euvd') ? JSON.stringify({ total: 20, items }) : url.includes('ipfire') ? `IPFire 2.29 - Core Update ${core}` : null; // prettier-ignore
+        return text === null ? net.fetch(url) : Promise.resolve({ body: Readable.from([Buffer.from(text)]), gzip: false }); // prettier-ignore
+      },
+    });
+    s.read = firewallRoot('fw1', firewallByHand('IPFire', '2.29 Core Update 205')!, '2026-12-24T02:30:00Z') as never; // prettier-ignore
+    s.security.switch(true);
+    await s.security.check(ID);
+    const lines = () => s.security.urgent([ID], 'en').filter((l) => l.key.startsWith('newest'));
+    expect(lines()).toEqual([
+      {
+        key: 'newest:fw1:2.29 Core Update 207',
+        text: 'fw1 · a newer version is out: 2.29 Core Update 207 · it has IPFire 2.29 Core Update 205',
+      },
+    ]);
+    core = 205;
+    s.wait(24);
+    await s.security.check(ID);
+    expect(lines()).toEqual([]);
   });
 
   it('attacks on makers of devices reach the page and the mail, without a server', async () => {

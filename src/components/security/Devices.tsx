@@ -125,11 +125,13 @@ export function Devices({
     const name = s.last?.name || s.address;
     const ask = s.manual
       ? t.nas.removeEntered
-      : s.firewall
-        ? t.firewall.removeConfirm
-        : s.nas
-          ? t.nas.removeConfirm
-          : t.removeConfirm;
+      : s.ipfire
+        ? t.firewall.removeIpFire
+        : s.firewall
+          ? t.firewall.removeConfirm
+          : s.nas
+            ? t.nas.removeConfirm
+            : t.removeConfirm;
     if (!window.confirm(ask(name))) return;
     void attempt(async () => {
       await removeServer(s.id);
@@ -368,7 +370,9 @@ function Device({
           {isAdmin && !removing && (
             <Button
               variant="danger"
-              onClick={() => (s.manual || s.firewall ? onRemove() : setRemoving(true))}
+              onClick={() =>
+                s.manual || (s.firewall && !s.ipfire) ? onRemove() : setRemoving(true)
+              }
             >
               {r.remove}
             </Button>
@@ -379,6 +383,7 @@ function Device({
         <div className={box}>
           <EnterNas
             id={s.id}
+            system={s.system ?? ''}
             onDone={() => {
               setEntering(false);
               onEntered();
@@ -392,16 +397,16 @@ function Device({
           {s.error.detail && <span className="block font-mono text-xs">{s.error.detail}</span>}
         </p>
       )}
-      {s.outdated && !s.firewall && (
+      {s.outdated && (!s.firewall || s.ipfire) && (
         <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>
       )}
-      {isAdmin && broken && !s.reading && s.firewall && (
+      {isAdmin && broken && !s.reading && s.firewall && !s.ipfire && (
         <div className={`${box} flex flex-col gap-2`}>
           <p className="text-sm">{t.firewall.again}</p>
           <CodeBlock title={t.nas.line} code={firewallKeyLine(publicKey)} />
         </div>
       )}
-      {isAdmin && broken && !s.reading && !removing && !s.firewall && (
+      {isAdmin && broken && !s.reading && !removing && (!s.firewall || s.ipfire) && (
         <div className={box}>
           <PasswordForm
             {...form}
@@ -413,7 +418,12 @@ function Device({
               return null;
             }}
           >
-            <Account user={user} {...(s.nas ? { hint: '' } : {})} onChange={setUser} withPassword />
+            <Account
+              user={user}
+              {...(s.nas || s.ipfire ? { hint: '' } : {})}
+              onChange={setUser}
+              withPassword
+            />
           </PasswordForm>
           {s.nas && (
             <div className="mt-3">
@@ -442,8 +452,8 @@ function Device({
               </>
             }
           >
-            <p className="text-sm">{(s.nas ? t.nas.removeText : t.removeText)(name)}</p>
-            {!s.nas && <Account user={user} onChange={setUser} withPassword />}
+            <p className="text-sm">{(s.nas || s.ipfire ? t.nas.removeText : t.removeText)(name)}</p>
+            {!s.nas && !s.ipfire && <Account user={user} onChange={setUser} withPassword />}
           </PasswordForm>
         </div>
       )}

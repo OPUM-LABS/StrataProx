@@ -1,4 +1,13 @@
-import { Box, BrickWall, Computer, HardDrive, Monitor, Package, Server } from 'lucide-react';
+import {
+  Box,
+  BrickWall,
+  Computer,
+  HardDrive,
+  Monitor,
+  Package,
+  Router,
+  Server,
+} from 'lucide-react';
 import { attackedHoles, canBeRepaired, isWhole } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -40,9 +49,11 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const w = T.security.devices.firewall;
   const Icon = m.nas
     ? HardDrive
-    : m.firewall
-      ? BrickWall
-      : { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[m.kind];
+    : m.firewall === 'unifi'
+      ? Router
+      : m.firewall
+        ? BrickWall
+        : { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[m.kind];
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">
@@ -68,6 +79,11 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
               {t.chip.repair(repair.length)}
             </span>
           )}
+          {m.newest && repair.length === 0 && (
+            <span className={`${chip} bg-amber-500/10 text-amber-800 dark:text-amber-300`}>
+              {t.chip.newest}
+            </span>
+          )}
           {waiting.length > 0 && (
             <span className={`${chip} bg-blue-500/10 text-blue-700 dark:text-blue-300`}>
               {t.chip.waiting(waiting.length)}
@@ -83,7 +99,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
               {m.unknown ? t.chip.unknown : t.chip.partly}
             </span>
           )}
-          {isWhole(m) && m.findings.length === 0 && !m.stale?.length && (
+          {isWhole(m) && m.findings.length === 0 && !m.stale?.length && !m.newest && (
             <span className={`${chip} bg-emerald-500/10 text-emerald-800 dark:text-emerald-300`}>
               {t.chip.none}
             </span>
@@ -97,8 +113,10 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {m.nas
               ? n.checked(m.checked - 1)
-              : m.firewall && m.noApps
-                ? w.checked
+              : m.firewall && m.checked === 1
+                ? m.noList
+                  ? w.checkedReports
+                  : w.checked
                 : t.checked(m.checked)}
             {m.minor > 0 && ` ${(m.nas ? n.minor : t.minor)(m.minor)}`}
             {m.onlyFixed && ` ${t.onlyFixed}`}
@@ -114,13 +132,22 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         )}
         {m.noApps && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">
-            {m.firewall ? w.noPackages : n.noApps}
+            {m.firewall === 'unifi' ? w.apps : m.firewall ? w.noPackages : n.noApps}
           </p>
         )}
         {m.noBase && !m.noApps && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">{w.noBase}</p>
         )}
-        {m.firewall && repair.length > 0 && (
+        {m.noList && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">{w.noList}</p>
+        )}
+        {m.newest && !m.unknown && (
+          <p className="text-sm font-medium">
+            {w.newest(m.newest)}
+            {m.firewall === 'unifi' && <span className="font-normal"> {w.staged}</span>}
+          </p>
+        )}
+        {m.firewall && (repair.length > 0 || m.newest) && (
           <p className="text-sm">
             <InlineCode text={w.update[m.firewall]} />
           </p>
@@ -220,7 +247,7 @@ function Findings({ findings }: { findings: Finding[] }) {
             >
               <th scope="row" className={`${cell} min-w-32 text-left font-medium break-words`}>
                 {f.package}
-                <span className="block font-mono text-xs font-normal break-all text-slate-600 dark:text-slate-400">
+                <span className="block font-mono text-xs font-normal [overflow-wrap:anywhere] text-slate-600 dark:text-slate-400">
                   {f.installed}
                 </span>
               </th>
@@ -229,7 +256,7 @@ function Findings({ findings }: { findings: Finding[] }) {
                   {t.state[f.state]}
                 </span>
                 {f.fixed && (
-                  <span className="block font-mono text-xs break-all text-slate-600 dark:text-slate-400">
+                  <span className="block font-mono text-xs [overflow-wrap:anywhere] text-slate-600 dark:text-slate-400">
                     {t.from(f.fixed)}
                   </span>
                 )}

@@ -103,6 +103,7 @@ const firewallOf = (root: Root) =>
 /** Which lists it needs. */
 const firewallKeys = (f: FirewallFacts | null): string[] => {
   if (!f) return [];
+  if (f.maker === 'ipfire' || f.maker === 'unifi') return [f.maker];
   const offer = offerOf(f);
   return ['freebsd', f.maker, ...(offer ? [`opnsense-${offer.line}-${offer.abi}`] : [])];
 };
@@ -459,6 +460,14 @@ export class Security {
         openHoles(all, now).reports.flatMap((r) => r.machines),
         locale,
       ),
+      // Hardly anybody reports holes of these: a newer version is worth a word.
+      ...openHoles(all, now)
+        .reports.flatMap((r) => r.machines)
+        .flatMap((m) =>
+          m.newest && (m.firewall === 'ipfire' || m.firewall === 'unifi')
+            ? [{ key: `newest:${m.name}:${m.newest}`, text: t.newest(m.name, m.system, m.newest) }]
+            : [],
+        ),
       ...this.attackedByHand(byHand, locale),
     ];
   }

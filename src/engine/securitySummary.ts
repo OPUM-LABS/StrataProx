@@ -11,7 +11,13 @@ export const canBeRepaired = (f: Finding): boolean => f.state !== 'waiting';
 
 /** Everything in it that has a list was compared; only then may it look well. */
 export const isWhole = (m: CheckedMachine): boolean =>
-  !m.unknown && !m.cut && !m.noAdvisories && !m.noApps && !m.noBase && m.quietSince === undefined;
+  !m.unknown &&
+  !m.cut &&
+  !m.noAdvisories &&
+  !m.noApps &&
+  !m.noBase &&
+  !m.noList &&
+  m.quietSince === undefined;
 
 export const attackedHoles = (m: CheckedMachine): Hole[] => [
   ...new Map(
@@ -29,7 +35,7 @@ export function sortMachines(machines: readonly CheckedMachine[]): CheckedMachin
   const rank = (m: CheckedMachine) =>
     attackedHoles(m).length > 0
       ? 0
-      : m.findings.some(canBeRepaired) || (m.stale?.length ?? 0) > 0
+      : m.findings.some(canBeRepaired) || (m.stale?.length ?? 0) > 0 || m.newest
         ? 1
         : m.findings.length > 0
           ? 2

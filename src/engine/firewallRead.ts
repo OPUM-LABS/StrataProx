@@ -1,4 +1,5 @@
 import type { Json } from './collector.ts';
+import { uniFiOf } from './unifi.ts';
 
 /**
  * OPNsense and pfSense tell their version, that of the FreeBSD below, and the list of packages.
@@ -7,14 +8,15 @@ import type { Json } from './collector.ts';
  * Pure.
  */
 
-export const FIREWALL_MAKERS = ['opnsense', 'pfsense'] as const;
-export type FirewallMaker = (typeof FIREWALL_MAKERS)[number];
+export type FirewallMaker = 'opnsense' | 'pfsense' | 'ipfire' | 'unifi';
 
 export interface FirewallFacts {
   maker: FirewallMaker;
-  /** OPNsense comes as community and business edition, pfSense as CE and Plus. */
-  edition: 'community' | 'business' | 'ce' | 'plus' | 'development';
-  /** `26.7.10p2`, `26.1.11_10`; `2.8.1`, `2.4.4-p3`, `26.07`. */
+  /** OPNsense comes as community and business edition, pfSense as CE and Plus; the others as one. */
+  edition: 'community' | 'business' | 'ce' | 'plus' | 'development' | 'only';
+  /** Of UniFi: which device or application (engine/unifi.ts). */
+  model?: string;
+  /** `26.7.10p2`, `26.1.11_10`; `2.8.1`, `2.4.4-p3`, `26.07`; `2.29-core207`; `5.1.31`. */
   version: string;
   /** `15.1-RELEASE-p7`; '' = not told. The kernel that runs, the one installed, and the rest. */
   running: string;
@@ -53,10 +55,52 @@ const LINE = [
 ].join('; ');
 
 /** What goes into the field for the keys of an account on the firewall. */
-export function firewallKeyLine(publicKey: string): string {
+export const firewallKeyLine = (publicKey: string): string => bound(publicKey, LINE);
+function bound(publicKey: string, line: string): string {
   if (!/^ssh-ed25519 [A-Za-z0-9+/=]+$/.test(publicKey)) throw new Error('Not an ed25519 key');
-  return `restrict,command="sh -c '${LINE.replace(/(?<!\\)"/g, '\\"')}'" ${publicKey} strataprox-firewall`;
+  return `restrict,command="sh -c '${line.replace(/(?<!\\)"/g, '\\"')}'" ${publicKey} strataprox-firewall`;
 }
+
+/** IPFire is a small Linux, and has its keys in a file like any other. */
+const IPFIRE_LINE = [
+  'exec 2>/dev/null',
+  `echo strataprox-${FIREWALL_LINE_VERSION}`,
+  'hostname',
+  'echo =ipfire',
+  'cat /etc/system-release',
+  'echo',
+  'echo =core',
+  'cat /opt/pakfire/db/core/mine',
+  'echo',
+  'echo =end',
+].join('; ');
+
+export const IPFIRE_FILENAME = 'strataprox-ipfire.sh';
+const KEYS = '/root/.ssh/authorized_keys';
+
+/** Puts the key into the account of root, the only one that may use SSH there. */
+export const ipFireSetup = (publicKey: string): string => `#!/bin/sh
+# StrataProx: lets StrataProx see the version of this IPFire, and nothing else.
+set -eu
+[ -d /opt/pakfire ] || { echo "strataprox-no ipfire"; exit 5; }
+umask 077
+[ -d /root/.ssh ] || mkdir /root/.ssh
+touch ${KEYS}
+rest=$(grep -v ' strataprox-firewall$' ${KEYS} || true)
+{ [ -z "$rest" ] || printf '%s\\n' "$rest"; cat <<'STRATAPROX_KEY'
+${bound(publicKey, IPFIRE_LINE)}
+STRATAPROX_KEY
+} > ${KEYS}
+chmod 700 /root/.ssh; chmod 600 ${KEYS}
+echo "StrataProx can see the version of this IPFire now."
+`;
+
+export const ipFireRemoval = (): string => `#!/bin/sh
+[ -f ${KEYS} ] || { echo "${KEYS} is missing, so nothing was taken away." >&2; exit 1; }
+rest=$(grep -v ' strataprox-firewall$' ${KEYS} || true)
+if [ -n "$rest" ]; then printf '%s\\n' "$rest" > ${KEYS}; else : > ${KEYS}; fi
+echo "The key is removed."
+`;
 
 const MAX_PACKAGES = 5000;
 const RELEASE = /^\d+\.\d+-[A-Z0-9]+(?:-p\d+)?/;
@@ -72,6 +116,13 @@ function pfSense(text: string, patch: string): Pick<FirewallFacts, 'edition' | '
     edition: Number.parseInt(version) >= 20 ? 'plus' : 'ce',
     version: version + (p ? `-p${p}` : ''),
   };
+}
+
+/** “IPFire 2.29 (x86_64) - Core Update 207”; the number of the core update may come by itself. */
+function ipFire(text: string, core: string): Pick<FirewallFacts, 'edition' | 'version'> | null {
+  const line = /\b(\d\.\d{1,3})\b/.exec(text)?.[1];
+  const update = /^\d{1,4}$/.exec(core)?.[0] ?? /core[- ]?(?:update[- ]?)?(\d{1,4})\b/i.exec(text)?.[1]; // prettier-ignore
+  return line && update ? { edition: 'only', version: `${line}-core${update}` } : null;
 }
 
 /** The year and the month say which edition it is: .1 and .7 for all, .4 and .10 for business. */
@@ -98,7 +149,9 @@ export function firewallFactsOf(text: string): { host: string; facts: FirewallFa
   const core = /"CORE_PKGVERSION" *: *"([\w.]{1,40})"/.exec((parts.get('opnsense') ?? []).join('\n'))?.[1]; // prettier-ignore
   const own: Pick<FirewallFacts, 'maker' | 'edition' | 'version'> | null = core
     ? { maker: 'opnsense', edition: opnEdition(core) ?? 'development', version: core }
-    : ((p) => p && { maker: 'pfsense', ...p })(pfSense(first('pfsense'), first('patch')));
+    : parts.has('ipfire')
+      ? ((p) => p && { maker: 'ipfire', ...p })(ipFire(first('ipfire'), first('core')))
+      : ((p) => p && { maker: 'pfsense', ...p })(pfSense(first('pfsense'), first('patch')));
   if (!own) return null;
   const packages = (parts.get('packages') ?? []).slice(0, MAX_PACKAGES).flatMap((l) => {
     const m = /^([\w.+-]{1,100}) ([\w.+,*~-]{1,80})$/.exec(l.trim());
@@ -114,7 +167,7 @@ export function firewallFactsOf(text: string): { host: string; facts: FirewallFa
   };
 }
 
-export const FIREWALL_SYSTEMS = ['OPNsense', 'pfSense'];
+export const FIREWALL_SYSTEMS = ['OPNsense', 'pfSense', 'IPFire'];
 
 /** What somebody typed from the page of the firewall; null = it does not look like a version of it. */
 export function firewallByHand(system: string, typed: string): FirewallFacts | null {
@@ -125,16 +178,32 @@ export function firewallByHand(system: string, typed: string): FirewallFacts | n
     const edition = version && opnEdition(version);
     return version && edition ? { maker: 'opnsense', edition, version, ...rest } : null;
   }
+  if (system === 'IPFire') {
+    const own = ipFire(text.replace(/^IPFire /i, ''), '');
+    return own && { maker: 'ipfire', ...own, ...rest };
+  }
+  if (uniFiOf(system)) {
+    const version = /^v?(\d{1,2}\.\d{1,3}\.\d{1,4})$/.exec(text.replace(/^UniFi (?:OS|Network|Protect|Access|Talk) /i, ''))?.[1]; // prettier-ignore
+    return version ? { maker: 'unifi', edition: 'only', model: system, version, ...rest } : null;
+  }
   if (system !== 'pfSense' || !/^\d+\.\d+(?:\.\d+)?(?:-RELEASE)?(?:-p\d+)?$/i.test(text)) return null; // prettier-ignore
   const own = pfSense(text.replace(/-RELEASE/i, ''), /-p(\d+)$/i.exec(text)?.[1] ?? '');
   return own && own.edition !== 'development' ? { maker: 'pfsense', ...own, ...rest } : null;
 }
 
+/** `IPFire 2.29 Core Update 207`, as it calls itself. */
+export const ipFireName = (version: string): string =>
+  `IPFire ${version.replace('-core', ' Core Update ')}`;
+
 /** `OPNsense 26.7.10p2`, `pfSense Plus 26.07`, `OPNsense Business 26.10.0p1`. */
-export const firewallName = ({ maker, edition, version }: FirewallFacts): string =>
+export const firewallName = ({ maker, edition, model, version }: FirewallFacts): string =>
   maker === 'opnsense'
     ? `OPNsense ${edition === 'business' ? 'Business ' : ''}${version}`
-    : `pfSense ${edition === 'plus' ? 'Plus ' : edition === 'ce' ? 'CE ' : ''}${version}`;
+    : maker === 'ipfire'
+      ? ipFireName(version)
+      : maker === 'unifi'
+        ? `${model} ${version}`
+        : `pfSense ${edition === 'plus' ? 'Plus ' : edition === 'ce' ? 'CE ' : ''}${version}`;
 
 /** As the service keeps it. */
 export const firewallRoot = (host: string, facts: FirewallFacts, at: string) =>

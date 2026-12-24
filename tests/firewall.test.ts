@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,7 +8,9 @@ import { fetchFirewallList, firewallListsOf } from '../service/firewallLists.ts'
 import { Servers } from '../service/servers.ts';
 import { checkFirewall, type FirewallLists, offerOf } from '../src/engine/firewallCheck.ts';
 import { freeBsdHole, opnNotices, pfFiles, pfNotice } from '../src/engine/firewallNotices.ts';
-import { firewallByHand, type FirewallFacts, firewallFactsOf, firewallKeyLine, firewallName } from '../src/engine/firewallRead.ts'; // prettier-ignore
+import { firewallByHand, type FirewallFacts, firewallFactsOf, firewallKeyLine, firewallName, ipFireRemoval, ipFireSetup } from '../src/engine/firewallRead.ts'; // prettier-ignore
+import { euPage, euRange } from '../src/engine/euvd.ts';
+import { UNIFI } from '../src/engine/unifi.ts';
 import { comparePkg } from '../src/engine/packageVersion.ts';
 import { SCRIPT_TEST } from './helpers.ts';
 
@@ -214,6 +216,131 @@ describe('pfSense', () => {
   });
 });
 
+describe('IPFire and UniFi', () => {
+  it.each([
+    ['0 <5.1.31', { from: '', op: '<', version: '5.1.31' }],
+    // The repaired version twice: everything before it.
+    ['10.1.89 <10.1.89', { from: '', op: '<', version: '10.1.89' }],
+    ['8.4.62 ≤8.4.62', { from: '', op: '<=', version: '8.4.62' }],
+    ['3.3.22 ≤3.4.31', { from: '3.3.22', op: '<=', version: '3.4.31' }],
+    ['patch: 3.21.27', { from: '', op: '<', version: '3.21.27' }],
+    ['versions prior to 2.27', { from: '', op: '<', version: '2.27' }],
+    ['0 <2.29 (Core Update 198)', { from: '', op: '<', version: '2.29-core198' }],
+    ['0 <2.19 Core Update 101', { from: '', op: '<', version: '2.19-core101' }],
+    ['IPFire 2.21 - Core Update 127', { from: '', op: '=', version: '2.21-core127' }],
+    ['EdgeOS v1.9.1 and prior', null],
+    ['', null],
+  ])('%s', (text, range) => {
+    expect(euRange(text)).toEqual(range);
+  });
+
+  const item = (n: number, ...affects: [string, string][]) => ({
+    ...{
+      id: `EUVD-2026-${n}`,
+      description: `Hole\n ${n}`,
+      datePublished: 'Sep 22, 2026, 6:49:39 PM',
+    },
+    ...{ aliases: `GHSA-aaaa-bbbb-cccc\nCVE-2026-${n}\n`, references: 'https://community.ui.com/releases/Bulletin-069/07e3\n' }, // prettier-ignore
+    enisaIdProduct: affects.map(([name, v]) => ({ product: { name }, product_version: v })),
+  });
+  const page = (...items: object[]) => euPage(JSON.stringify({ total: items.length, items }))!;
+  const both = (
+    firmware: Record<string, string>,
+    newest: string,
+    ...items: object[]
+  ): FirewallLists => ({
+    // prettier-ignore
+    unifi: { notices: page(...items).notices, newest: firmware },
+    ipfire: { notices: page(...items).notices, newest },
+  });
+  const all = both(
+    { 'unifi-dream/UDMPRO': '6.0.19', 'unifi-controller/debian': '10.6.111' },
+    '2.29-core207',
+    item(3001, ['Dream Machines', '0 <5.1.31'], ['Dream Wall', '0 <5.1.40']),
+    item(3002, ['UDM-Pro', '0 <5.1.15'], ['UniFi OS', '3.1.13 ≤3.1.13']),
+    item(3003, ['UniFi Network Application', '10.5.0 <10.5.67']),
+    item(3004, ['UniFi Network Application', '10.6.111 ≤10.6.111']),
+    item(3005, ['IPFire', '0 <2.29 (Core Update 198)']),
+    item(3006, ['IPFire', 'IPFire 2.29 - Core Update 205']),
+    item(3007, ['Dream Machines', 'some']),
+  );
+  const of = (system: string, version: string, l = all) => {
+    const got = said(firewallByHand(system, version)!, l);
+    return { ...got, look: got.look.map((x) => x.id) };
+  };
+
+  it('a report is read with its versions, and links to the bulletin of the maker', () => {
+    expect(page(item(3001, ['Dream Machines ', '0 <5.1.31']))).toEqual({
+      ...{ total: 1, ids: ['EUVD-2026-3001'] },
+      notices: [
+        {
+          ...{ id: 'CVE-2026-3001', title: 'Hole 3001', day: '2026-09-22', cves: ['CVE-2026-3001'] }, // prettier-ignore
+          url: 'https://community.ui.com/releases/Bulletin-069/07e3',
+          affects: [{ product: 'dream machines', from: '', op: '<', version: '5.1.31' }],
+        },
+      ],
+    });
+    expect(euPage('{"message":"no"}')).toBeNull();
+  });
+
+  it('a device of UniFi goes by its own names only', () => {
+    const pro = 'UniFi Dream Machine Pro';
+    expect(of(pro, '5.1.12')).toMatchObject({
+      lines: [`${pro} 5.1.12 update 5.1.31 CVE-2026-3001 CVE-2026-3002`],
+      ...{ newest: '6.0.19', noApps: true, look: ['CVE-2026-3007'], checked: 1 },
+    });
+    expect(of(pro, '5.1.31').lines).toEqual([]);
+    expect(of(pro, '6.0.19').newest).toBeUndefined();
+  });
+
+  it('an application too: with no repair out it waits, and an unclear start is one to read', () => {
+    expect(of('UniFi Network', '10.6.111').lines).toEqual(['UniFi Network 10.6.111 waiting - CVE-2026-3004']); // prettier-ignore
+    expect(of('UniFi Network', '10.5.60').lines).toEqual(['UniFi Network 10.5.60 update 10.5.67 CVE-2026-3003', 'UniFi Network 10.5.60 waiting - CVE-2026-3004']); // prettier-ignore
+    expect(of('UniFi Network', '9.0.1').look).toEqual(['CVE-2026-3003']);
+    expect(of('UniFi Network', '9.0.1').noApps).toBeUndefined();
+  });
+
+  it('of IPFire the core update counts, and that most is not known is said', () => {
+    expect(of('IPFire', '2.29 Core Update 197')).toMatchObject({
+      lines: [
+        'IPFire 2.29 Core Update 197 update 2.29 Core Update 198 CVE-2026-3005 CVE-2026-3006',
+      ],
+      ...{ newest: '2.29 Core Update 207', noList: true },
+    });
+    expect(of('IPFire', '2.29 Core Update 206')).toMatchObject({ lines: [], look: ['CVE-2026-3006'] }); // prettier-ignore
+    expect(of('IPFire', '2.29 Core Update 207').newest).toBeUndefined();
+    expect(of('IPFire', '2.29 Core Update 207', {}).unknown).toBe('list');
+  });
+
+  it('each thing of UniFi can be entered, and has a place of its own', () => {
+    expect(new Set(UNIFI.map((u) => u.name)).size).toBe(UNIFI.length);
+    expect(new Set(UNIFI.map((u) => u.firmware)).size).toBe(UNIFI.length);
+    for (const u of UNIFI) {
+      expect(firewallName(firewallByHand(u.name, 'v5.1.31')!)).toBe(`${u.name} 5.1.31`);
+      expect(u.reported.every((x) => x === x.toLowerCase())).toBe(true);
+    }
+    expect(firewallByHand('UniFi Network', '10.6')).toBeNull();
+    expect(firewallByHand('IPFire', '2.29')).toBeNull();
+    expect(firewallName(firewallByHand('IPFire', 'IPFire 2.29 (x86_64) - Core Update 207')!)).toBe('IPFire 2.29 Core Update 207'); // prettier-ignore
+  });
+
+  it('the pages of a search are put together, and one that lacks some is no list', async () => {
+    const items = Array.from({ length: 130 }, (_, i) => item(4000 + i, ['IPFire', '0 <2.29 (Core Update 198)'])); // prettier-ignore
+    const get =
+      (n: number, web = '<h1>IPFire 2.29 - Core Update 207</h1>') =>
+      (url: string) => {
+        const at = Number(/page=(\d+)/.exec(url)?.[1] ?? 0) * 100;
+        return Promise.resolve(Buffer.from(url.includes('euvd') ? JSON.stringify({ total: 130, items: items.slice(0, n).slice(at, at + 100) }) : web)); // prettier-ignore
+      };
+    const got = await fetchFirewallList('ipfire', get(130), null, NOW);
+    expect(got).toMatchObject({ kind: 'ipfire', newest: '2.29-core207' });
+    expect(firewallListsOf([got]).ipfire!.notices).toHaveLength(130);
+    await expect(fetchFirewallList('ipfire', get(120), null, NOW)).rejects.toThrow('expected');
+    await expect(fetchFirewallList('ipfire', get(130, 'x'), null, NOW)).rejects.toThrow('download page'); // prettier-ignore
+    await expect(fetchFirewallList('unifi', get(130, '{}'), null, NOW)).rejects.toThrow('expected');
+  });
+});
+
 describe('what a firewall tells', () => {
   const KEY = `ssh-ed25519 ${'A'.repeat(68)}`;
   const answer = (own: string) => `strataprox-firewall-1\nfw1.example.com\n${own}\n=running\n15.1-RELEASE-p6\n=kernel\n15.1-RELEASE-p7\n=base\n15.1-RELEASE-p7\n=packages\nunbound 1.26.1\nsqlite3 3.50.4_2,1\nodd name here\n=end\n`; // prettier-ignore
@@ -267,6 +394,38 @@ describe('what a firewall tells', () => {
       expect(stdout).toMatch(/^strataprox-firewall-1\n[\s\S]*=packages\n[\s\S]*=end\n$/);
     },
   );
+  it(
+    'the block for IPFire keeps the other keys, and can be run again and undone',
+    SCRIPT_TEST,
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), 'spx-ipf-'));
+      try {
+        const here = (s: string) =>
+          s.replaceAll('/root', dir).replace('/opt/pakfire ]', `${dir} ]`);
+        const run = (s: string) => spawnSync('sh', { input: here(s), encoding: 'utf8' });
+        const keys = join(dir, '.ssh/authorized_keys');
+        expect(run(ipFireSetup(KEY))).toMatchObject({ status: 0, stderr: '' });
+        writeFileSync(keys, `ssh-rsa AAAA somebody\n${readFileSync(keys, 'utf8')}`);
+        expect(run(ipFireSetup(KEY)).status).toBe(0);
+        const lines = readFileSync(keys, 'utf8').trim().split('\n');
+        expect([lines.length, lines[0]]).toEqual([2, 'ssh-rsa AAAA somebody']);
+        const command = /command="((?:[^"\\]|\\.)*)"/.exec(lines[1]!)![1]!;
+        expect(spawnSync('sh', ['-c', command], { encoding: 'utf8' }).stdout).toMatch(/^strataprox-firewall-1\n[\s\S]*=end\n$/); // prettier-ignore
+        expect(run(ipFireRemoval()).status).toBe(0);
+        expect(readFileSync(keys, 'utf8')).toBe('ssh-rsa AAAA somebody\n');
+        const other = spawnSync('sh', { input: ipFireSetup(KEY).replaceAll('/root', dir), encoding: 'utf8' }); // prettier-ignore
+        expect(other).toMatchObject({ status: 5, stdout: 'strataprox-no ipfire\n' });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+  it('IPFire tells its version in two places', () => {
+    const own = (release: string, core: string) => firewallFactsOf(`strataprox-firewall-1\nfw\n=ipfire\n${release}\n\n=core\n${core}\n\n=end\n`)?.facts.version; // prettier-ignore
+    expect(own('IPFire 2.29 (x86_64) - core207', '207')).toBe('2.29-core207');
+    expect(own('IPFire 2.27 (x86_64) - Core-Update 165', '')).toBe('2.27-core165');
+    expect(own('IPFire 2.29 (x86_64)', '')).toBeUndefined();
+  });
   it('takes no other key', () => {
     expect(() => firewallKeyLine('ssh-rsa AAAA')).toThrow();
   });
@@ -288,6 +447,11 @@ describe('in the service', () => {
     expect(() => servers.enterNas(id, '', 'pfSense', 'new')).toThrow('version');
     servers.enterNas(id, '', 'TrueNAS', '25.10.9');
     expect([of(id).nas, of(id).firewall]).toEqual([true, undefined]);
+
+    const box = servers.enterNas('', 'gateway', 'UniFi Cloud Gateway Ultra', '5.1.31');
+    expect(of(box)).toMatchObject({ firewall: true, system: 'UniFi Cloud Gateway Ultra' });
+    const fire = servers.add('192.0.2.2:222', `ssh-ed25519 ${'A'.repeat(68)}`, 'ipfire');
+    expect(of(fire)).toMatchObject({ firewall: true, ipfire: true, signIn: 'root' });
 
     const read = servers.add('192.0.2.1', `ssh-ed25519 ${'A'.repeat(68)}`, 'firewall');
     expect(of(read)).toMatchObject({ firewall: true, signIn: 'strataprox' });

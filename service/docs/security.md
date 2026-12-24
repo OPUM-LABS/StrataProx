@@ -102,7 +102,28 @@ advisories of the maker are then compared, but not the packages.
 | The packages, such as Unbound, OpenVPN or PHP        | Patches you applied by hand, as with `System_Patches` |
 | The FreeBSD below OPNsense, and whether it restarted | The FreeBSD below pfSense, as no list gives versions  |
 
-For IPFire and UniFi gateways there is no list that is good enough: enter them as **“Another device”**.
+### IPFire
+
+IPFire publishes no list of its vulnerabilities, and only a few are known elsewhere. StrataProx compares those, and tells
+you, on the page and in the nightly email, when a newer Core Update is out.
+
+1. Choose **“Add”**, then **“IPFire”**.
+2. On the firewall, switch on SSH under **System → SSH Access**, with public keys and, for the setup, with passwords.
+3. Enter the address with the port 222, compare the fingerprint, and enter the password of root. StrataProx leaves only a
+   key that shows the version. After that you can switch the login with a password off again.
+
+### UniFi
+
+Ubiquiti reports for each device and application which versions have a vulnerability. StrataProx compares yours every night
+and tells you when a newer version is out. This covers Cloud Gateways, Dream Machines, Dream Routers, Express, UXG, Cloud
+Keys, NVRs, NAS, UniFi OS Server, and the applications Network, Protect, Access and Talk.
+
+1. Choose **“Add”**, then **“UniFi”**.
+2. Choose what it is and enter its version, as UniFi shows it under **Settings → Control Plane → Updates**.
+3. Enter the new version after each update. StrataProx has no lasting way into UniFi OS, so it cannot see an update.
+
+The applications have versions of their own: enter each as a device. This also works for UniFi Network in a container or
+VM of yours. For switches and access points choose **“Another device”**.
 
 ## Docker and Podman
 
@@ -128,7 +149,7 @@ checked. Docker inside a VM is checked if you connect the VM as another Linux ma
 | Packages of Alpine, Ubuntu, Fedora, openSUSE, SLES from 15 on, and of RHEL, AlmaLinux and Rocky Linux from 8 on | Other systems, such as Arch, CentOS Stream or Debian before 12                     |
 | DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP                                              | Unraid, containers on a NAS, apps of other makers                                  |
 | Packages of Proxmox, by its security advisories                                                                 | Mistakes in the configuration, web applications, firmware (StrataProx reminds you) |
-| OPNsense and pfSense with their packages                                                                        | IPFire, UniFi gateways and other firewalls                                         |
+| OPNsense and pfSense with their packages, UniFi by version                                                      | Most of IPFire, and other firewalls                                                |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -179,6 +200,10 @@ A list can only hold what somebody has reported. No finding does not mean that n
   [Netgate](https://docs.netgate.com/advisories/index.html). Whether a repaired package can be had yet is seen from what
   OPNsense offers for your line of versions; for its business edition and for pfSense it is not known, so there a newer
   version of the firewall counts. Compared with the rules of `pkg audit` on seven releases of OPNsense: the same result.
+- **IPFire and UniFi:** the [vulnerability database of the European Union](https://euvd.enisa.europa.eu/), where Ubiquiti
+  itself reports the affected versions, on the day of its bulletin. For UniFi, what is older than 2022 is not complete
+  there. The newest versions come from the download page of IPFire and from Ubiquiti's list of all its firmware. The makers
+  can tell at most that somebody has something of theirs.
 - **On a firewall** the line binds the key to one command that shows the version files and `pkg query`. Delete the account,
   and the key is gone.
 - **Warnings for devices** go by the maker in the list of CISA, without its products that are no devices. An entry counts

@@ -52,6 +52,7 @@ export const security: Translation<typeof en> = {
   allGood: 'In dem, was geprüft wurde, ist keine Lücke bekannt.',
   onMachines: (n) => (n === 1 ? 'Auf 1 Maschine:' : `Auf ${n} Maschinen:`),
   chip: {
+    newest: 'neuere Version',
     attacked: (n) => `${n} für Angriffe benutzt`,
     repair: (n) => `${n} zu aktualisieren`,
     waiting: (n) => `${n} ohne Reparatur`,
@@ -126,6 +127,8 @@ export const security: Translation<typeof en> = {
       `Listen bekannter Lücken, die seit mehr als drei Tagen nicht geholt werden konnten: ${names}`,
     attack: (id, what, device) =>
       `${id} · für Angriffe benutzt · ${what} · schau, ob es ${device} betrifft`,
+    newest: (name, system, newest) =>
+      `${name} · eine neuere Version ist da: ${newest} · dort läuft ${system}`,
     lookAgain: (name, about) => `Nach neuer Firmware schauen: ${name}${about ? ` (${about})` : ''}`,
   },
   app: {
@@ -181,6 +184,8 @@ export const security: Translation<typeof en> = {
       nas: 'Synology oder QNAP',
       truenas: 'TrueNAS',
       firewall: 'OPNsense oder pfSense',
+      ipfire: 'IPFire',
+      unifi: 'UniFi',
       hand: 'NAS oder Firewall, kein SSH',
       other: 'Anderes Gerät',
     },
@@ -201,7 +206,9 @@ export const security: Translation<typeof en> = {
       each: { 30: 'jeden Monat', 90: 'alle 3 Monate', 180: 'alle 6 Monate', 365: 'jedes Jahr' },
       save: 'Speichern',
       saved: 'Schau jetzt nach, ob es eine neuere Version gibt, dann zählt es ab heute.',
-      better: 'Diese Firewall kann StrataProx selbst prüfen: Wähle oben „OPNsense oder pfSense“.',
+      betterUniFi:
+        'Für ein Gateway, einen Cloud Key oder eine Anwendung von UniFi wähle oben „UniFi“: Dort vergleicht StrataProx die Version. Das hier ist für Switches und Access Points.',
+      better: 'Diese Firewall kann StrataProx selbst prüfen: Wähle sie oben.',
       sameName: 'So heisst schon ein anderes Gerät.',
       page: (maker) => `Sicherheitsseite von ${maker}`,
       looked: (day, next) => `nachgeschaut am ${day}, wieder am ${next}`,
@@ -225,6 +232,25 @@ export const security: Translation<typeof en> = {
         `${device}: in deinem Entwurf, aber hier kümmert sich noch niemand darum`,
     },
     firewall: {
+      leavesIpFire:
+        'StrataProx legt auf der Firewall einen Schlüssel ins Konto von root. Er kann nur die Version zeigen. Es wird dort kein Programm installiert, und deine Regeln und Passwörter bleiben unerreichbar.',
+      ipfire: [
+        'Schalte SSH ein: System → SSH-Zugriff. Erlaube die Anmeldung mit öffentlichem Schlüssel und für die Einrichtung auch die mit Passwort. Die mit Passwort kannst du danach wieder ausschalten.',
+        'IPFire benutzt für SSH den Port 222. Häng ihn an die Adresse an: `192.0.2.1:222`.',
+        'Lass nur die Adresse von StrataProx an das SSH der Firewall, und nie aus dem Internet.',
+      ],
+      byHandText:
+        'Für eine Firewall, an der sich niemand mit Passwort anmeldet: Führe den Block dort als root aus. Er fügt nur den Schlüssel hinzu.',
+      unifi:
+        'Wähle, was es ist, und trag die Version ein, wie UniFi sie unter Einstellungen → Control Plane → Updates zeigt. StrataProx vergleicht sie jede Nacht mit dem, was Ubiquiti meldet, und sagt dir, wenn eine neuere da ist. Ein Update kann es nicht bemerken: Trag deshalb nach jedem die neue Version ein. Einen dauerhaften Zugang gibt es für StrataProx nicht: UniFi kann einen Schlüssel bei einem Update verwerfen.',
+      apps: 'Nur UniFi OS wurde verglichen. Anwendungen wie Network und Protect haben eigene Versionen: Trag sie auch ein.',
+      noList:
+        'IPFire veröffentlicht keine Liste seiner Lücken, und anderswo sind nur wenige bekannt. Wichtig ist hier, dass das neuste Core Update läuft.',
+      newest: (version) => `Eine neuere Version ist da: ${version}.`,
+      staged:
+        'Ubiquiti verteilt sie nach und nach. Es kann einige Tage dauern, bis deines sie anbietet.',
+      removeIpFire: (name) =>
+        `${name} nur aus StrataProx entfernen? Der Schlüssel bleibt auf der Firewall, bis du seine Zeile in /root/.ssh/authorized_keys löschst. Sie endet mit „strataprox-firewall“.`,
       leaves:
         'Ein Schlüssel in einem Konto der Firewall zeigt StrataProx ihre Version, die des FreeBSD darunter und die Liste ihrer Pakete, sonst nichts. Es wird dort kein Programm installiert, und deine Regeln und Passwörter bleiben unerreichbar.',
       opnsense: [
@@ -248,9 +274,13 @@ export const security: Translation<typeof en> = {
         opnsense:
           'Installiere das Update auf der Firewall selbst: System → Firmware. Die Pakete und das FreeBSD darunter gehören dazu.',
         pfsense: 'Installiere das Update auf der Firewall selbst: System → Update.',
+        ipfire:
+          'Installiere das Update auf der Firewall selbst: IPFire → Pakfire. Starte sie danach neu, wenn sie das verlangt.',
+        unifi: 'Installiere das Update in UniFi: Einstellungen → Control Plane → Updates.',
       },
       patches:
         'Viele Korrekturen gibt Netgate schon vor der nächsten Version heraus: Schau auf der Firewall unter System → Patches nach den empfohlenen (Paket `System_Patches`). Welche du davon angewendet hast, sieht StrataProx nicht.',
+      checkedReports: 'Die Version wurde mit den Lücken verglichen, die andere gemeldet haben.',
       checked: 'Die Version wurde mit den Sicherheitshinweisen des Herstellers verglichen.',
       noPackages:
         'Nur die Version ist bekannt. Über ihre Pakete und das FreeBSD darunter ist deshalb nichts gesagt.',
@@ -442,6 +472,9 @@ export const security: Translation<typeof en> = {
     firewallPackages:
       'Firewalls, von denen nur die Version bekannt ist: nicht ihre Pakete und nicht das FreeBSD darunter',
     base: 'Das FreeBSD unter pfSense, denn dafür gibt es keine Liste',
+    unifi:
+      'Die Anwendungen auf diesen UniFi-Geräten, etwa Network und Protect, ausser du hast sie auch eingetragen',
+    noList: 'Das meiste von IPFire, denn es veröffentlicht keine Liste seiner Lücken',
     byHand: 'Geräte, um die du dich selbst kümmerst, weil StrataProx nicht hineinsieht',
     devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
     devicesText:

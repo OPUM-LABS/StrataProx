@@ -63,7 +63,7 @@ export const scanServer = async (address: string) =>
 export const addServer = async (
   address: string,
   hostKey: string,
-  as: { machine?: true; nas?: true; firewall?: true; user?: string } = {},
+  as: { machine?: true; nas?: true; firewall?: true; ipfire?: true; user?: string } = {},
 ) => ((await (await ask('servers', { address, hostKey, ...as })).json()) as { id: string }).id;
 /** What is attacked of makers of devices; `names`: of makers StrataProx does not know. */
 export const knownAttacks = async (names: readonly string[]) => {
@@ -93,9 +93,10 @@ export const connectMachine = async (
   user: string,
   password: string,
   nas = false,
+  ipfire = false,
 ) =>
   (await (
-    await ask('servers/connect', { address, hostKey, user, password, machine: true, nas })
+    await ask('servers/connect', { address, hostKey, user, password, machine: true, nas, ipfire })
   ).json()) as Connected;
 /** The same for a server that is in the list, to repair it; `user` only of a machine. */
 export const reconnectServer = async (id: string, password: string, user = '') =>
