@@ -469,12 +469,14 @@ describe('when something goes wrong', () => {
     expect(readdirSync(join(s.dir, 'security'))).toEqual([]);
   });
 
-  it('a slow mirror holds up only its own machines', async () => {
+  // The second time not even the first list is there when it looks for the first time.
+  it.each([0, 150])('a slow mirror holds up only its own machines (%i ms)', async (wait) => {
     const good = internet();
     let release = () => undefined as void;
     const gate = new Promise<void>((r) => (release = r));
     const fetch: Fetch = async (url) => {
       if (url.includes('alpine')) await gate;
+      else await new Promise((r) => setTimeout(r, wait));
       return good.fetch(url);
     };
     const s = service({ ...good, fetch }, 30);

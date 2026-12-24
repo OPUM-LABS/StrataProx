@@ -227,22 +227,29 @@ export class Security {
       if (l.vm || (l.id === undefined && !l.app)) set.add('linux');
     }
     const fetched = this.lists.refresh(Object.keys(wanted), [...releases.values()]);
-    const write = async (last: boolean) => {
+    /** false = there was nothing to say yet. */
+    const write = async (last: boolean): Promise<boolean> => {
       // Switched off, or the server removed in the meantime.
-      if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return;
+      if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return true;
       const stamp = last ? this.stampOf(id, readAt) : '';
       const lists = await this.lists.read(wanted, makers);
       const report = this.reportOf(machines, failed, all, lists);
-      if (!this.on || (!last && report.machines.every((m) => m.unknown))) return;
+      if (!this.on) return true;
+      if (!last && report.machines.every((m) => m.unknown)) return false;
       const kept = { stamp, report: this.memory.note(id, report) } satisfies Kept;
       writePrivate(this.path(id), JSON.stringify(kept));
       const holes = report.machines.reduce((n, m) => n + m.findings.length, 0);
       this.log(
         `Known holes: ${report.machines.length} machines compared, ${holes} packages with some`,
       );
+      return true;
     };
-    const timer = new Promise<'late'>((late) => setTimeout(() => late('late'), this.patience).unref()); // prettier-ignore
-    if ((await Promise.race([fetched, timer])) === 'late') await write(false);
+    // As long as not even one list is there, it looks again and again.
+    for (let shown = false; !shown;) {
+      const timer = new Promise<'late'>((late) => setTimeout(() => late('late'), this.patience).unref()); // prettier-ignore
+      if ((await Promise.race([fetched, timer])) !== 'late') break;
+      shown = await write(false);
+    }
     await fetched;
     await write(true);
   }
