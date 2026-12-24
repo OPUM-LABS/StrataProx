@@ -5,10 +5,12 @@ import {
   qdeviceRoom,
   storageRoom,
   switchRoom,
+  switchesActAsOne,
   type Room,
 } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -152,6 +154,14 @@ export const backupSwitch = (config: ProjectConfig): number =>
   switchCount(config) - 1;
 /** The other switch, for a second NIC (with two switches). */
 export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
+
+/** The switch a firewall or router is connected to; a pair has one on each. */
+export const routerSwitch = (config: ProjectConfig): number =>
+  switchIn(config, config.rooms.router ?? 'a') ?? 0;
+export const routerDual = (config: ProjectConfig): boolean => {
+  const r = routerOf(config);
+  return r !== null && isRouterDevice(r) && isRouterPair(r) && switchCount(config) > 1;
+};
 
 /** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
 export const storageSwitch = (config: ProjectConfig): number =>
@@ -308,6 +318,19 @@ export function simulateSwitchFailure(
     add('warning', t.backupHostDown(letter));
   else if (hosts.some((h) => dualHomed(config, h)))
     add('info', t.backupHostOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));
+
+  // What connects the networks: the switch itself, or a device on it.
+  const routing = MESSAGES[locale].engine.router;
+  const router = routerOf(config);
+  if (config.network.router?.kind === 'switch') {
+    if (switchCount(config) < 2) add('critical', routing.switchRoutes);
+    else if (switchesActAsOne(config)) add('info', routing.otherSwitchRoutes);
+    else add('warning', routing.otherSwitchMaybe);
+  } else if (router && isRouterDevice(router)) {
+    const name = routing.the[router.kind];
+    if (routerDual(config)) add('warning', routing.oneOfPair(letter));
+    else if (failed === routerSwitch(config)) add('critical', routing.onSwitch(name, letter));
+  }
 
   for (const l of uplinksOf(plan))
     if (links[l.name] === 'degraded')

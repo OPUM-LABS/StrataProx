@@ -157,6 +157,8 @@ export interface ProjectState extends ProjectData {
   /** Sets the manual port assignment; `undefined` = automatic. */
   /** `node`: where that server has ports of its own, only there. */
   setPortLayout: (layout: PortLink[] | undefined, node?: number) => void;
+  /** What connects the networks; undefined = nobody has said. */
+  setRouter: (router: Config['network']['router']) => void;
   updateSdn: (patch: Partial<Omit<Config['network']['sdn'], 'vnets'>>) => void;
   addVnet: () => void;
   updateVnet: (index: number, patch: Partial<Vnet>) => void;
@@ -549,6 +551,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...c,
               network: { ...c.network, sdn: { ...c.network.sdn, ...patch } },
             })),
+          // It says how the networks are connected and changes nothing on the servers.
+          setRouter: (router) =>
+            setConfig((c) => {
+              const network = { ...c.network, router };
+              if (!router) Reflect.deleteProperty(network, 'router');
+              return { ...c, network };
+            }, true),
           addVnet: () =>
             setConfig((c) => {
               const sdn = c.network.sdn;

@@ -245,6 +245,20 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Hersteller dieser Systeme liefern keine kostenlosen Sicherheitsupdates mehr, neue Lücken bleiben also offen. Bring sie auf eine aktuelle Version, am besten als neuen Gast neben dem alten, und probiere es zuerst an einer Kopie. Akzeptiere das, wenn du für längere Unterstützung bezahlst, etwa mit Ubuntu Pro. Geprüft werden nur Gäste, die beim letzten Einlesen liefen, und VMs nur mit Guest Agent.',
   },
+  'live.firewall-together': {
+    label: 'Die beiden Firewalls laufen auf verschiedenen Servern',
+    title: (host) => `Beide Firewalls laufen auf ${host}`,
+    detail:
+      'Fällt dieser Server aus, sind beide weg, und mit ihnen das Internet und der Weg zwischen den Netzen. Verschiebe eine auf einen anderen Server und lass eine HA-Regel sie getrennt halten (Rechenzentrum → HA → Affinitätsregeln).',
+    detailAlone:
+      'Mit einem Server hilft die zweite Firewall nicht, wenn er ausfällt: Dann sind beide weg. Ein kleines eigenes Gerät neben dem Server hilft.',
+  },
+  'live.firewall-start': {
+    label: 'Die Firewall startet mit ihrem Server',
+    title: 'Die Firewall bleibt nach einem Neustart aus',
+    detail:
+      '„Beim Booten starten“ ist bei ihr aus, und HA überwacht sie nicht. Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis jemand sie von Hand startet. Schalte es ein, mit Startreihenfolge 1, damit sie vor den anderen Gästen kommt.',
+  },
   'live.autostart': {
     label: 'Laufende Gäste starten mit dem Server',
     title: (n) => `Nach einem Neustart aus: ${guests(n)}`,

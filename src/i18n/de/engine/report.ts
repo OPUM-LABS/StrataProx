@@ -182,6 +182,12 @@ export const report: Translation<typeof en> = {
       network: 'Die USV und die Switches einschalten und ein paar Minuten warten.',
       networkStorage:
         'Die USV, die Switches und den zentralen Speicher einschalten und warten, bis der Speicher antwortet.',
+      router: {
+        router: 'Den Internet-Router einschalten.',
+        firewall: 'Die Firewall einschalten und warten, bis sie antwortet.',
+      },
+      firewallVm:
+        'Die VM der Firewall vor allen anderen starten: Bis sie läuft, gibt es kein Internet und keinen Weg zwischen den Netzen. Dafür im Netz der Server sitzen.',
       server: 'Den Server einschalten.',
       servers: 'Alle Server einschalten.',
       serversMonitor: 'Die Server einschalten: zuerst die mit Ceph-Monitor, dann die anderen.',

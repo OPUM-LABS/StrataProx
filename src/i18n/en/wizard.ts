@@ -71,8 +71,10 @@ export const wizard = {
         oob: 'Out-of-band switch',
         backup: 'Backup server',
         qdevice: 'QDevice',
+        router: 'Firewall or router',
         offsite: (room: string) => `Offsite copy (${room})`,
       },
+      routerPair: 'The first one. With servers in both rooms, the second one stands in the other.',
       offsiteBuilding: 'In the building',
       offsiteExternal: 'Outside',
     },
@@ -329,6 +331,7 @@ export const wizard = {
       oob: 'Management switch',
       fc: 'Fibre Channel switches',
       ups: 'UPS',
+      fw: 'Firewalls and routers',
       offsite: 'Offsite copy',
       witness: 'Witness of the mirrored SAN',
     },
@@ -801,6 +804,47 @@ export const wizard = {
     remove: (name: string) => `Remove the bridge ${name}`,
     inUse: (name: string, guests: string) =>
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
+  },
+  router: {
+    title: 'What connects the networks?',
+    text: 'What passes traffic between the networks and to the internet. StrataProx shows what depends on it; its rules stay in the device itself.',
+    kinds: {
+      router: {
+        label: 'The internet router',
+        text: 'The device of the internet line. Often it knows only one network.',
+      },
+      firewall: {
+        label: 'A firewall',
+        text: 'It decides what may pass from one network to another, such as OPNsense, pfSense or a UniFi gateway.',
+      },
+      switch: {
+        label: 'The switch',
+        text: 'A switch that routes (layer 3): fast, but it filters little.',
+      },
+    },
+    unset: 'Nobody has said yet, so nothing is checked.',
+    clear: 'Leave it open',
+    place: 'Where does it run?',
+    device: 'A device of its own',
+    vm: 'As a VM on this cluster',
+    pair: 'There are two, and one takes over when the other fails (HA)',
+    pairText:
+      'Each then needs an address of its own in every network, and both share a third one: the gateway. Both also need a way to the internet line.',
+    which: (n: number): string => (n === 0 ? 'Which VM is it?' : 'Which is the second one?'),
+    whichHint: 'Then its server and its start are checked with every read.',
+    noGuest: 'Not chosen',
+    networks: 'Which way does each network go?',
+    networksNote:
+      'Networks of storage, Ceph and Corosync are not here: they should stay among themselves.',
+    by: {
+      router: 'Internet router',
+      firewall: 'Firewall',
+      switch: 'The switch',
+      none: 'Nowhere: it stays by itself',
+    },
+    bySdn: 'The servers themselves (SDN zone)',
+    wayOf: (network: string) => `Way of ${network}`,
+    vlan: (id: number) => `VLAN ${id}`,
   },
   portLayout: {
     title: 'Which port carries what',

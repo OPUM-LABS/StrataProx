@@ -646,6 +646,12 @@ export const checklist: Translation<typeof en> = {
       recover: (link) =>
         `Wieder einstecken; beide Ports von ${link} müssen wieder \`MII Status: up\` zeigen.`,
     },
+    firewall: {
+      title: 'Failover-Test: Eine Firewall fällt aus',
+      action:
+        'Die aktive Firewall ausschalten, während ein Gast weiter eine Adresse im Internet pingt.',
+      recover: 'Wieder einschalten und warten, bis beide denselben Stand zeigen.',
+    },
     mesh: {
       title: (a, b) => `Failover-Test: Das Mesh-Kabel ${a}–${b} fällt aus`,
       action: (a, b, port) => `Das Mesh-Kabel zwischen ${a} und ${b} ziehen (${port} an ${a}).`,

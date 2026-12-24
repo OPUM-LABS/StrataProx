@@ -266,6 +266,9 @@ export function lostParts(
       }
       break;
     }
+    // Nothing of the cluster goes with it; the diagram marks its box.
+    case 'router':
+      break;
     case 'site': {
       // Everything in the room goes down: its servers, switches, storage and QDevice.
       const room = siteRoom(scenario.site);

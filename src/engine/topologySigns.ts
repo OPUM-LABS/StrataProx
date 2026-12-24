@@ -42,6 +42,8 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
       return to('storage', 'storage.primary');
     case 'san-witness':
       return to('storage', 'storage.sanMirror.witness');
+    case 'router':
+      return to('network', 'network.router');
     case 'qdevice':
       return to('cluster', 'cluster.qdevice');
     case 'pbs':
@@ -138,6 +140,7 @@ function placesOf(f: Finding, config: ProjectConfig, topo: Topology): Place[] {
   const field = f.field ?? '';
   if (field.startsWith('network.switch.')) return box('switch0');
   if (field.startsWith('cluster.qdevice') || field === 'rooms.qdevice') return box('qdevice');
+  if (field === 'network.router') return box('router');
   if (field === 'storage.sanMirror.witness') return box('san-witness');
   if (field === 'storage.extra')
     return topo.boxes

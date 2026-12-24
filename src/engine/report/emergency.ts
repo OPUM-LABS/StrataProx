@@ -1,5 +1,6 @@
 import { MESSAGES } from '../../i18n/messages.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
+import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { planDevices } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
 import { oobPlan } from '../oobPlan.ts';
@@ -233,11 +234,14 @@ export function on(c: Context): Block[] {
   const ceph = hasCeph(c.config);
   const { quorum, expectedVotes } = c.plan.derived;
   const guests = starts(c);
+  const router = routerOf(c.config);
   const items: string[] = [
     central(c) ? t.networkStorage : t.network,
+    ...(router && isRouterDevice(router) ? [t.router[router.kind]] : []),
     cluster ? (ceph && withoutMonitor(c)?.length !== 0 ? t.serversMonitor : t.servers) : t.server,
     ...(cluster ? [t.majority(quorum, expectedVotes)] : []),
     ...(ceph ? [t.ceph, t.cephFlag] : []),
+    ...(router && !isRouterDevice(router) ? [t.firewallVm] : []),
     guests === null
       ? t.guests
       : [

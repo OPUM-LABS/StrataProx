@@ -84,6 +84,22 @@ export const network: Translation<typeof en> = {
     detail: (devices) =>
       `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.`,
   },
+  'network.firewall-vm': {
+    label: 'Der Weg zwischen den Netzen hängt nicht vom Cluster ab',
+    title: 'Die Firewall läuft auf dem Cluster, dem sie dient',
+    detail: (cluster, pair) =>
+      `Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis ${cluster ? 'der Cluster seine Mehrheit hat' : 'der Server läuft'} und ${pair ? 'eine der VMs' : 'die VM der Firewall'} gestartet ist. Lass sie vor allen anderen Gästen starten, und halte einen Computer oder einen Port im Netz der Server bereit, damit du ohne sie zu ihnen kommst.`,
+  },
+  'spof.single-router': {
+    label: 'Den Weg ins Internet gibt es zweimal',
+    title: { router: 'Nur ein Internet-Router', firewall: 'Nur eine Firewall' },
+    detail: {
+      router:
+        'Fällt er aus, haben die Gäste kein Internet und erreichen kein anderes Netz; der Cluster selbst läuft weiter. Sichere seine Einstellungen ausserhalb von ihm, damit schnell ein anderer an seine Stelle tritt.',
+      firewall:
+        'Fällt sie aus, haben die Gäste kein Internet und erreichen kein anderes Netz; der Cluster selbst läuft weiter. Eine zweite, die übernimmt, schliesst die Lücke. Ohne sie: Sichere die Einstellungen ausserhalb von ihr und wisse, welches Gerät an ihre Stelle tritt.',
+    },
+  },
   'spof.single-nic': {
     label: 'Redundante Netzwerkschnittstellen',
     title: 'Nur eine NIC pro Server',

@@ -24,6 +24,8 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
+import { routedNetworks } from './router.ts';
 import {
   planForNode,
   planNetwork,
@@ -45,6 +47,8 @@ import {
   otherSwitch,
   backupSwitch,
   dualHomed,
+  routerDual,
+  routerSwitch,
   storageSwitch,
   qdeviceDualHomed,
   storageDualHomed,
@@ -507,6 +511,29 @@ export function buildTopology(
         steps: ['cluster'],
       }
     : null;
+  // ---- What connects the networks: a box of its own, unless the switch does it
+  const router = routerOf(config);
+  const routed = routedNetworks(config, plan);
+  const x = MESSAGES[locale].engine.router.box;
+  const pair = router !== null && isRouterPair(router);
+  const ownDevice = router !== null && isRouterDevice(router);
+  const passing = routed.filter((n) => n.by === 'router');
+  /** What goes through it has the colours of its networks. */
+  const passes: Traffic[] = [
+    ...(passing.some((n) => n.key === 'vm' || n.vnet) ? (['vm'] as const) : []),
+    ...(passing.some((n) => n.key === 'management' || n.key === 'oob') ? (['management'] as const) : []), // prettier-ignore
+  ];
+  const routerBox: TopoBox | null = router
+    ? {
+        ...{ id: 'router', x: 0, y: 0, w: 0, h: 0 },
+        ...(ownDevice
+          ? pair
+            ? { title: x.pair, sub: x.networks(passing.length) }
+            : named('router', x[router.kind], x.networks(passing.length))
+          : { title: pair ? x.vms : x.vm, sub: x.onCluster }),
+        ...{ tone: 'muted', traffic: passes, dashed: !ownDevice, steps: ['network'] },
+      }
+    : null;
   const backups: TopoBox[] = [];
   const side = (
     id: string,
@@ -572,9 +599,10 @@ export function buildTopology(
           ? null
           : backupHostRoom;
     if (b.id === 'veeam') return backupHostRoom;
+    if (b.id === 'router') return ownDevice ? (config.rooms.router ?? 'a') : null;
     return null;
   };
-  const hosts = [...(witness ? [witness] : []), ...backups];
+  const hosts = [...(routerBox ? [routerBox] : []), ...(witness ? [witness] : []), ...backups];
   // Wide: room C and the offsite places in a band on top; room A's hosts left, room B's
   // right (one room: the witness left, the backups right, as always).
   const inBand = (b: TopoBox) => wide && (placeOf(b) === 'c' || placeOf(b) === 'offsite');
@@ -582,7 +610,8 @@ export function buildTopology(
     ? hosts.filter((b) => {
         if (inBand(b)) return false;
         const room = placeOf(b);
-        return twoRooms ? room === 'a' || (room === null && b === witness) : b === witness;
+        const left = b === witness || b === routerBox;
+        return twoRooms ? room === 'a' || (room === null && left) : left;
       })
     : [];
   const rightHosts = wide ? hosts.filter((b) => !inBand(b) && !leftHosts.includes(b)) : [];
@@ -630,6 +659,13 @@ export function buildTopology(
     steps: WizardStep[];
   }
   const hostLinks: HostLink[] = [];
+  if (routerBox && ownDevice) {
+    const target = routerSwitch(config);
+    const base = { box: routerBox, tone: passes[0] ?? ('muted' as Tone), traffic: passes, steps: ['network'] as WizardStep[] }; // prettier-ignore
+    hostLinks.push({ ...base, id: 'router-link', target, second: false });
+    if (routerDual(config))
+      hostLinks.push({ ...base, id: 'router-link-b', target: otherSwitch(target), second: true });
+  }
   if (witness) {
     const tone: Tone = d.hasQDevice ? 'witness' : 'muted';
     const target = qdeviceSwitch(config);
@@ -724,9 +760,9 @@ export function buildTopology(
   /** Where the frames of rooms A and B begin (wide). */
   const roomTop = top;
   if (wide) top += ROOM_LABEL_H + 4 + (levelled.length ? 6 * levelled.length : 0);
-  const narrowSides = !wide && (witness !== null || backups.length > 0);
+  const narrowSides = !wide && hosts.length > 0;
   if (narrowSides) {
-    const row = [...(witness ? [witness] : []), ...backups, ...(offsite ? [offsite] : [])];
+    const row = [...hosts, ...(offsite ? [offsite] : [])];
     const gap = 12;
     const bw = (W - 2 * PAD - gap * (row.length - 1)) / row.length;
     row.forEach((b, i) => Object.assign(b, { x: PAD + i * (bw + gap), y: top, w: bw, h: SIDE_H }));
@@ -890,6 +926,9 @@ export function buildTopology(
   const caps = [
     network.switch.vlan8021q ? t.switchCaps.vlan : t.switchCaps.noVlan,
     network.switch.lacp8023ad ? t.switchCaps.lacp : t.switchCaps.noLacp,
+    ...(network.router?.kind === 'switch' || routed.some((n) => n.by === 'switch')
+      ? [x.switch]
+      : []),
   ].join(' · ');
   // Two rooms (wide): every switch stands over its own room's servers.
   const swBands: { lo: number; hi: number; list: number[] }[] =
@@ -1790,7 +1829,8 @@ export function buildTopology(
   // A room failure takes the hosts standing in it, and the offsite copy they feed.
   if (failure && failedRoom) {
     for (const b of hosts) {
-      if (placeOf(b) !== failedRoom) continue;
+      // Of two firewalls the other one goes on.
+      if (placeOf(b) !== failedRoom || (b === routerBox && pair)) continue;
       Object.assign(b, { failed: true, sub: t.failure.failedNode });
       for (const e of edges)
         if (e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`)) e.failed = true;
@@ -1800,6 +1840,16 @@ export function buildTopology(
         Object.assign(offsite, { failed: true, sub: t.failure.syncStoppedSub });
     }
     for (const r of rooms) if (r.id === `room-${failedRoom}`) r.failed = true;
+  }
+  if (sc?.kind === 'router' && routerBox) {
+    const [first, ...others] = edges.filter((e) => e.id.startsWith('router-link'));
+    if (pair) {
+      routerBox.sub = x.oneLeft;
+      if (first && others.length > 0) first.failed = true;
+    } else {
+      Object.assign(routerBox, { failed: true, sub: x.failed });
+      if (first) first.failed = true;
+    }
   }
   // Everything else the failure takes down (lostParts): servers, ports, storage, paths.
   if (failure) {

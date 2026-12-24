@@ -10,6 +10,8 @@ const NOTED = new Set([
   'spof.single-switch',
   'spof.single-uplink',
   'spof.nas',
+  'spof.single-router',
+  'network.firewall-vm',
   'spof.boot-disk',
   'corosync.single-link',
   'quorum.qdevice-single-uplink',

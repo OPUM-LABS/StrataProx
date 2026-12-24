@@ -99,6 +99,7 @@ export const DEFAULT_TYPE_NAMES = {
   oob: 'oob',
   fc: 'fc',
   ups: 'ups',
+  fw: 'fw',
   offsite: 'offsite',
   witness: 'witness',
 };
@@ -143,6 +144,7 @@ export const NamingSchema = z.object({
     oob: TypeNameSchema.default(DEFAULT_TYPE_NAMES.oob),
     fc: TypeNameSchema.default(DEFAULT_TYPE_NAMES.fc),
     ups: TypeNameSchema.default(DEFAULT_TYPE_NAMES.ups),
+    fw: TypeNameSchema.default(DEFAULT_TYPE_NAMES.fw),
     offsite: TypeNameSchema.default(DEFAULT_TYPE_NAMES.offsite),
     witness: TypeNameSchema.default(DEFAULT_TYPE_NAMES.witness),
   }),
@@ -327,6 +329,8 @@ export const RoomsSchema = z.object({
   qdevice: QdeviceRoomSchema.default('c'),
   /** The out-of-band switch. */
   oob: ServerRoomSchema.default('a'),
+  /** A firewall or router of its own; missing = A. */
+  router: ServerRoomSchema.optional(),
   /** Room D, the offsite copy's: another room in the same building, or outside it. */
   offsite: z.enum(['building', 'external']).default('external'),
 });
@@ -548,6 +552,23 @@ export const OobSchema = z.object({
 export type OobConfig = z.infer<typeof OobSchema>;
 export const DEFAULT_OOB: OobConfig = { placement: 'separate', subnet: '10.10.99.0/24', vlan: 99 };
 
+/**
+ * What connects the networks with each other and with the internet: the router of the internet
+ * line, a firewall, or the switch. Its rules are not planned here. Missing = nobody has said.
+ */
+export const RouterSchema = z.object({
+  kind: z.enum(['router', 'firewall', 'switch']),
+  /** A firewall is a device of its own, or runs as a VM on this cluster. */
+  place: z.enum(['device', 'vm']).default('device'),
+  /** Two of them: when one fails, the other takes over. */
+  pair: z.boolean().default(false),
+  /** The VMs it is, by their numbers. */
+  guests: z.array(z.int().min(1).max(999_999_999)).max(2).default([]),
+  /** Networks that go another way (engine/router.ts): over the switch, or nowhere. */
+  routes: z.record(z.string().max(64), z.enum(['switch', 'none'])).optional(),
+});
+export type RouterConfig = z.infer<typeof RouterSchema>;
+
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
   switch: z.object({
@@ -616,6 +637,7 @@ export const NetworkSchema = z.object({
   jumboFramesStorage: z.boolean(),
   /** The cable of each port of a server, where it is not the suggested one. */
   cables: z.record(PortRefSchema, CableSchema).optional(),
+  router: RouterSchema.optional(),
   /** Added in v1.23 (defaults on load). */
   naming: NamingSchema.default(() => structuredClone(DEFAULT_NAMING)),
   addressing: z.object({

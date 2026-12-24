@@ -27,6 +27,7 @@ export const summary: Translation<typeof en> = {
     vlans: 'VLANs',
     corosync: 'Corosync',
     stack: 'Netzwerk-Stack',
+    routing: 'Verbindet die Netze',
     sdn: 'SDN',
     primary: 'Primärer Speicher',
     san: 'SAN',

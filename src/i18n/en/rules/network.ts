@@ -107,6 +107,22 @@ export const network = {
     detail: (devices: string) =>
       `${devices}. Its traffic then goes through the gateway instead of directly: slower, and dependent on the router.`,
   },
+  'network.firewall-vm': {
+    label: 'The way between the networks does not depend on the cluster',
+    title: 'The firewall runs on the cluster it serves',
+    detail: (cluster: boolean, pair: boolean) =>
+      `After a power failure there is no internet and no way between the networks until ${cluster ? 'the cluster has its majority' : 'the server runs'} and ${pair ? 'one of the VMs' : 'the VM of the firewall'} has started. Let it start before all other guests, and have a computer or a port in the network of the servers, so that you get to them without it.`,
+  },
+  'spof.single-router': {
+    label: 'The way to the internet is there twice',
+    title: { router: 'Only one internet router', firewall: 'Only one firewall' },
+    detail: {
+      router:
+        'When it fails, the guests have no internet and reach no other network; the cluster itself goes on. Keep its settings saved outside of it, so that another one takes its place quickly.',
+      firewall:
+        'When it fails, the guests have no internet and reach no other network; the cluster itself goes on. A second one that takes over closes the gap. Without it, keep the settings saved outside of it and know which device takes its place.',
+    },
+  },
   'spof.single-nic': {
     label: 'Redundant network interfaces',
     title: 'Single NIC per server',

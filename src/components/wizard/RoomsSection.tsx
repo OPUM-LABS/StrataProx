@@ -12,6 +12,7 @@ import {
   type Room,
 } from '../../model/derive.ts';
 import { SiteNameSchema, type QdeviceRoom, type ServerRoom } from '../../model/schema.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -56,6 +57,7 @@ export function RoomsSection() {
   const swCount = switchCount(config);
   const shared = storage.primary === 'shared-block' || storage.primary === 'shared-file';
   const backupHere = backupRoom(config);
+  const router = routerOf(config);
 
   return (
     <FormSection id="rooms" title={c.title} description={c.description} terms={['room']}>
@@ -155,6 +157,16 @@ export function RoomsSection() {
               value={rooms.oob}
               onChange={(room) => updateRooms({ oob: room })}
               options={serverRooms}
+            />
+          )}
+          {router && isRouterDevice(router) && (
+            <Segmented
+              field="rooms.router"
+              label={c.parts.router}
+              value={rooms.router ?? 'a'}
+              onChange={(room) => updateRooms({ router: room })}
+              options={serverRooms}
+              {...(isRouterPair(router) ? { hint: c.routerPair } : {})}
             />
           )}
           {backupHere !== null && backupHere !== 'offsite' && (

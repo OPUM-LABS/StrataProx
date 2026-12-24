@@ -35,7 +35,8 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['power.short-runtime', 'live.corosync-link', 'live.single-port', 'live.ram'],
     ...['live.killed', 'live.swap', 'live.swap-zfs'],
     ...['live.services', 'live.ups', 'live.ups-others', 'live.old-copy', 'live.snapshots'],
-    ...['live.autostart', 'network.oob-shared'],
+    ...['live.autostart', 'network.oob-shared', 'network.firewall-vm', 'spof.single-router'],
+    ...['live.firewall-together', 'live.firewall-start'],
   ],
   /** Someone can get in, or read what they should not. */
   security: [

@@ -173,6 +173,12 @@ export const report = {
       network: 'Switch on the UPS and the switches, and wait a few minutes.',
       networkStorage:
         'Switch on the UPS, the switches and the central storage, and wait until the storage answers.',
+      router: {
+        router: 'Switch on the internet router.',
+        firewall: 'Switch on the firewall, and wait until it answers.',
+      },
+      firewallVm:
+        'Start the VM of the firewall before all others: until it runs, there is no internet and no way between the networks. Sit in the network of the servers for this.',
       server: 'Switch on the server.',
       servers: 'Switch on all servers.',
       serversMonitor: 'Switch on the servers: first those with a Ceph monitor, then the others.',

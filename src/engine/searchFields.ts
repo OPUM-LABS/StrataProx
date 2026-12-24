@@ -219,6 +219,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'bond lacp bridge vmbr0 corosync traffic aggregate verkehr',
   },
   {
+    field: 'network.router',
+    step: 'network',
+    label: (t) => t.wizard.router.title,
+    words:
+      'firewall opnsense pfsense router gateway internet routing layer 3 vrrp carp ha fortigate sophos unifi',
+  },
+  {
     field: 'network.nicNames',
     step: 'network',
     label: (t) => t.wizard.nicNames.title,
@@ -884,6 +891,7 @@ export const NOT_SEARCHED: Record<string, string> = {
   'windows.basis': 'a follow-up question',
   'rooms.storage': 'in the table of rooms',
   'rooms.oob': 'in the table of rooms',
+  'rooms.router': 'in the table of rooms',
   'rooms.backup': 'in the table of rooms',
   'rooms.qdevice': 'in the table of rooms',
   'rooms.offsite': 'in the table of rooms',

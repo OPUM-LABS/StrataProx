@@ -243,6 +243,20 @@ export const live = {
     detail:
       'The makers of these systems have stopped the free security updates, so new holes stay open. Move each to a current version, best as a new guest beside the old one, and try it on a copy first. Accept this if you pay for longer support, such as Ubuntu Pro. Only guests that ran at the last read are checked, and VMs only with the guest agent.',
   },
+  'live.firewall-together': {
+    label: 'The two firewalls run on different servers',
+    title: (host: string) => `Both firewalls run on ${host}`,
+    detail:
+      'When this server fails, both are gone, and with them the internet and the way between the networks. Move one to another server, and let an HA rule keep them apart (Datacenter → HA → Affinity Rules).',
+    detailAlone:
+      'With one server, the second firewall does not help when it fails: both are gone then. A small device of its own beside the server does.',
+  },
+  'live.firewall-start': {
+    label: 'The firewall starts with its server',
+    title: 'The firewall will stay off after a restart',
+    detail:
+      '“Start at boot” is off for it, and HA does not watch over it. After a power failure there is no internet and no way between the networks until someone starts it by hand. Switch it on, with start order 1, so that it comes before the other guests.',
+  },
   'live.autostart': {
     label: 'Running guests start with the server',
     title: (n: number) => `${guests(n)} will stay off after a restart`,

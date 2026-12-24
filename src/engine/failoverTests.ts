@@ -1,6 +1,7 @@
 import { hasCeph, ZFS_POOL } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { isRouterPair, routerOf } from '../model/router.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ChecklistStep } from './checklistGenerator.ts';
 import { failureOptions, simulateFailure, type FailureScenario } from './failures.ts';
@@ -163,6 +164,21 @@ export function failoverTests(
           t.bond.recover(s.link),
         );
         break;
+      case 'router': {
+        // One alone would simply be off: there is nothing to see but the outage.
+        const router = routerOf(config);
+        if (!router || !isRouterPair(router)) break;
+        const { gateway } = config.network.addressing;
+        add(
+          'validate.fail-firewall',
+          s,
+          t.firewall.title,
+          t.firewall.action,
+          [t.on(host(1)), `ping -c 30 ${gateway}`],
+          t.firewall.recover,
+        );
+        break;
+      }
       case 'mesh-cable': {
         const c = plan.mesh!.cabling[s.cable]!;
         const mode = plan.mesh!.mode;

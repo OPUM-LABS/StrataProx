@@ -646,6 +646,12 @@ export const checklist = {
       recover: (link: string) =>
         `Plug it back in; both ports of ${link} must show \`MII Status: up\` again.`,
     },
+    firewall: {
+      title: 'Failover test: one firewall fails',
+      action:
+        'Switch off the firewall that is active, while a guest keeps pinging an address in the internet.',
+      recover: 'Switch it on again and wait until both show the same state.',
+    },
     mesh: {
       title: (a: string, b: string) => `Failover test: the mesh cable ${a}–${b} fails`,
       action: (a: string, b: string, port: string) =>

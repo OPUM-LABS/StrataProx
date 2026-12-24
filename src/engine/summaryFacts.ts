@@ -16,6 +16,7 @@ import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
 import { describeZfs, storageCapacity, mainStorageLabel } from './storageCapacity.ts';
 import { hasCeph, contentOf, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
+import { routingFact } from './router.ts';
 import { storageNetwork } from './switchFailure.ts';
 
 export interface FactGroup {
@@ -120,6 +121,9 @@ export function summaryFacts(
           }),
         ],
         [L.stack, network.stack === 'sdn' ? v.stackSdn : v.stackLinux],
+        ...(network.router
+          ? [[L.routing, routingFact(config, plan, locale)] as [string, string]]
+          : []),
         ...(network.stack === 'sdn'
           ? ([[L.sdn, describeSdn(config, plan, locale) ?? t.dash]] as [string, string][])
           : []),

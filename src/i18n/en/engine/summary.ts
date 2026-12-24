@@ -27,6 +27,7 @@ export const summary = {
     vlans: 'VLANs',
     corosync: 'Corosync',
     stack: 'Stack',
+    routing: 'Connects the networks',
     sdn: 'SDN',
     primary: 'Primary',
     san: 'SAN',

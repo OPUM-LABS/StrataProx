@@ -12,6 +12,7 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkTable } from './NetworkTable.tsx';
 import { PortPicture } from './PortPicture.tsx';
+import { RouterQuestion } from './RouterQuestion.tsx';
 import { StorageTraffic } from './StorageTraffic.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -75,6 +76,7 @@ export function NetworksSection() {
           </Field>
         </PanelRow>
       </SubPanel>
+      <RouterQuestion />
       <PortPicture />
       <Outcomes items={outcomes.ports} />
       <Fold title={t.storage.step.networkTitle} text={storage}>

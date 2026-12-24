@@ -54,7 +54,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   networks: ({ network: n, storage: s }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
-    [n.oneCorosyncLink, n.portLayout, n.jumboFramesStorage],
+    [n.oneCorosyncLink, n.portLayout, n.jumboFramesStorage, n.router],
     [s.dedicatedStorageNetwork, s.storageTopology, s.meshMode, s.sharedDualUplink],
   ],
   'vm-networks': ({ network: n, backup: b }) => [n.stack, n.sdn, b.features.vlanAwareBridges],

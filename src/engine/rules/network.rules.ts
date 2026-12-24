@@ -1,8 +1,10 @@
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
+import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
 import { singleSwitchLinks, storageNetwork, switchCount } from '../switchFailure.ts';
@@ -619,6 +621,97 @@ export const networkRules: Rule[] = [
           ports.switches.length,
         ),
         inputs: { needed, available: ports.available },
+      };
+    },
+  },
+  {
+    // It serves the network it stands on: a full stop is hard to get out of.
+    id: 'network.firewall-vm',
+    category: 'spof',
+    step: 'network',
+    field: 'network.router',
+    docs: DOCS.guestStartup,
+    evaluate: ({ config, d, t }) => {
+      const router = routerOf(config);
+      // Nothing to say as long as nobody has told what connects the networks.
+      if (!router) return undefined;
+      if (isRouterDevice(router)) return null;
+      const r = t.network['network.firewall-vm'];
+      const pair = isRouterPair(router);
+      return {
+        severity: pair ? 'info' : 'warning',
+        title: r.title,
+        detail: r.detail(d.isCluster, pair),
+        inputs: { place: 'vm', pair },
+      };
+    },
+  },
+  {
+    id: 'spof.single-router',
+    category: 'spof',
+    step: 'network',
+    field: 'network.router',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) => {
+      const router = routerOf(config);
+      if (!router || !isRouterDevice(router)) return undefined;
+      if (isRouterPair(router)) return null;
+      const r = t.network['spof.single-router'];
+      const ha = config.cluster.haRequired;
+      return {
+        // The line to the internet is there once too; a firewall is a choice.
+        severity: ha && router.kind === 'firewall' ? 'warning' : 'info',
+        title: r.title[router.kind],
+        detail: r.detail[router.kind],
+        inputs: { kind: router.kind, ha },
+      };
+    },
+  },
+  {
+    // Two VMs only help when they are not lost together.
+    id: 'live.firewall-together',
+    category: 'spof',
+    step: 'network',
+    field: 'network.router',
+    live: 'guests',
+    docs: DOCS.haRules,
+    evaluate: ({ config, d, live, t }) => {
+      const router = routerOf(config);
+      if (!router || isRouterDevice(router) || !isRouterPair(router)) return undefined;
+      const r = t.live['live.firewall-together'];
+      const hit = (host: string) => ({
+        severity: 'warning' as const,
+        title: r.title(host),
+        detail: d.isCluster ? r.detail : r.detailAlone,
+        inputs: { host },
+      });
+      if (!d.isCluster) return hit(allNodes(config)[0]!.hostname);
+      const on = (live?.guests ?? []).filter((g) => router.guests.includes(g.id));
+      if (on.length < 2) return undefined;
+      return on.every((g) => g.node === on[0]!.node) ? hit(on[0]!.node) : null;
+    },
+  },
+  {
+    id: 'live.firewall-start',
+    category: 'operations',
+    step: 'network',
+    field: 'network.router',
+    live: 'guests',
+    docs: DOCS.guestStartup,
+    evaluate: ({ config, live, t }) => {
+      const router = routerOf(config);
+      if (!router || isRouterDevice(router)) return undefined;
+      const mine = (live?.guests ?? []).filter((g) => router.guests.includes(g.id) && g.check);
+      if (mine.length === 0) return undefined;
+      const off = mine.filter((g) => !g.check!.onboot && !live!.ha.has(g.id));
+      if (off.length === 0) return null;
+      const r = t.live['live.firewall-start'];
+      return {
+        severity: 'warning',
+        title: r.title,
+        detail: r.detail,
+        items: off.map((g) => ({ name: g.name, guest: g.id })),
+        inputs: { guests: off.map((g) => g.id).join(',') },
       };
     },
   },

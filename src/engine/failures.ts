@@ -24,7 +24,9 @@ import {
   switchRoom,
   nodeCompute,
 } from '../model/derive.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { ProjectConfig } from '../model/schema.ts';
+import { routerEffects } from './router.ts';
 import {
   CEPH_FULL,
   CEPH_NEARFULL,
@@ -61,7 +63,9 @@ export type FailureScenario =
   | { kind: 'disk'; node: number; zfs?: true }
   | { kind: 'bond-cable'; node: number; link: string }
   | { kind: 'mesh-cable'; cable: number }
-  | { kind: 'site'; site: 0 | 1 };
+  | { kind: 'site'; site: 0 | 1 }
+  /** What connects the networks: a firewall or the internet router, one of them. */
+  | { kind: 'router' };
 
 export type Verdict = 'ok' | 'degraded' | 'outage';
 
@@ -154,6 +158,8 @@ export function simulateFailure(
       return finish(config, scenario, plan, bondCableEffects(config, plan, scenario, locale));
     case 'mesh-cable':
       return finish(config, scenario, plan, meshCableEffects(config, plan, scenario.cable, locale));
+    case 'router':
+      return finish(config, scenario, plan, routerEffects(config, plan, locale));
     case 'site': {
       // A room with one of two switches: the servers left run on the other one.
       const sim = finish(config, scenario, plan, siteEffects(config, plan, scenario.site, locale));
@@ -243,6 +249,12 @@ function serverEffects(
   const local = localDiskExtras(config, [node]);
   if (local) add('warning', t.server.localExtra(local, host));
 
+  // Which server a firewall runs on is not planned.
+  const router = routerOf(config);
+  if (router && !isRouterDevice(router) && !isRouterPair(router)) {
+    const r = MESSAGES[locale].engine.router;
+    add('warning', config.cluster.haRequired && quorate ? r.vmMoves(host) : r.vmStays(host));
+  }
   if (plan.mesh) add('info', t.server.meshCut(host));
   return effects;
 }
@@ -431,6 +443,16 @@ function siteEffects(
     for (const e of simulateSwitchFailure(config, plan, i, locale).effects)
       if (e.severity !== 'info') effects.push(e);
   }
+  const router = routerOf(config);
+  if (
+    router &&
+    isRouterDevice(router) &&
+    (isRouterPair(router) || (config.rooms.router ?? 'a') === room)
+  ) {
+    const r = m.engine.router;
+    if (isRouterPair(router)) add('warning', r.takesOver);
+    else add('critical', r.inRoom(r.the[router.kind], own));
+  }
   const backupHere = backupRoom(config) === room;
   if (backupHere) add('warning', t.site.backupDown(own));
 
@@ -538,6 +560,8 @@ export function scenarioFits(
       return plan.mesh !== undefined && s.cable >= 0 && s.cable < plan.mesh.cabling.length;
     case 'site':
       return twoRoomsInUse(config) && (s.site === 0 || s.site === 1);
+    case 'router':
+      return routerOf(config) !== null;
   }
 }
 
@@ -568,6 +592,9 @@ export function failureOptions(
         scenario: { kind: 'switch', index: i },
         label: swCount === 1 ? t.failsSingle : t.fails(switchLetter(i)),
       });
+  const router = routerOf(config);
+  if (router)
+    out.push({ scenario: { kind: 'router' }, label: MESSAGES[locale].engine.router.fails[isRouterPair(router) ? 'one' : router.kind] }); // prettier-ignore
   if (twoRoomsInUse(config))
     for (const site of [0, 1] as const)
       out.push({ scenario: { kind: 'site', site }, label: t.site.label(siteName(config, site)) });

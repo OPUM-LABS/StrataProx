@@ -11,6 +11,7 @@ import {
   type Room,
 } from './derive.ts';
 import { onHba, planStorages } from './extraStorage.ts';
+import { isRouterDevice, isRouterPair, routerOf } from './router.ts';
 import type { DeviceType, ProjectConfig } from './schema.ts';
 
 /**
@@ -118,7 +119,7 @@ export const shortName = (name: string, max: number): string =>
 export interface DeviceName {
   /**
    * `switch-0`, `oob`, `fc-<id>-0`, `nas-<id>`, `san-<id>` (+ A or B for a pair), `witness`, `pbs`,
-   * `veeam`, `offsite`, `qdevice`, `ups1` or `ups-a1`; the racks use the same.
+   * `veeam`, `offsite`, `qdevice`, `router` (+ `router-2` for a pair), `ups1` or `ups-a1`; the racks use the same.
    */
   key: string;
   type: DeviceType;
@@ -143,6 +144,13 @@ export function nameableDevices(
   const add = (key: string, type: DeviceType, room: Room) => out.push({ key, type, room });
   for (let i = 0; i < (network.switch.redundantSwitches ? 2 : 1); i++)
     add(`switch-${i}`, 'sw', switchRoom(config, i));
+  const router = routerOf(config);
+  if (router && isRouterDevice(router)) {
+    const room = config.rooms.router ?? 'a';
+    add('router', 'fw', room);
+    // A pair stands apart where there are two rooms.
+    if (isRouterPair(router)) add('router-2', 'fw', isTwoSites(config) ? (room === 'a' ? 'b' : 'a') : room); // prettier-ignore
+  }
   if (network.oob.placement === 'separate') add('oob', 'oob', config.rooms.oob);
   for (const p of planStorages(config)) {
     const room = p.index === undefined ? storageRoom(config) : extraRoom(config, p.index);

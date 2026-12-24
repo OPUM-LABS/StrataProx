@@ -123,6 +123,8 @@ docker compose logs strataprox              # shows the setup code
   `pvesh` commands and checked for tag, subnet and gateway conflicts.
 - **Real interface names:** optionally map nic0 … nicN to the names on the hosts (`eno1`,
   `enp65s0f0np0`), for all servers or per server; they are used in every generated config.
+- **What connects the networks:** the internet router, a firewall (one or a pair, as a device or as a VM on the cluster) or
+  the switch, and which way each network goes. The diagram shows it, and you see what stops when it fails.
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
   pool size, per server if they differ, accounting for the nearfull ratio and for recovery
   after a disk or server failure.

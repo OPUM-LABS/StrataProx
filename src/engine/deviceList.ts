@@ -47,6 +47,13 @@ export function deviceLabel(config: ProjectConfig, key: string, locale: Locale):
     case 'pbs':
     case 'veeam':
       return names.backupHost[key];
+    case 'router':
+    case 'router-2': {
+      const box = M.engine.router.box;
+      const { router } = config.network;
+      if (router?.kind === 'router') return box.router;
+      return router?.pair ? `${box.firewall} ${key === 'router' ? 1 : 2}` : box.firewall;
+    }
     case 'oob':
       return t.oobSwitch;
     case 'qdevice':
