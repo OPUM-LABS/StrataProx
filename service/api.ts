@@ -294,6 +294,8 @@ export async function api(
       if (project) return projectApi(projects, project[1] ?? '', null, build);
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
+      if (path === '/api/security/count' && security)
+        return json(200, security.count(query.getAll('of').slice(0, 100)));
       if (path === '/api/security/attacks' && security)
         return json(200, security.attacks(query.getAll('maker').slice(0, 100)));
       if (path === '/api/mail' && mail) return json(200, mail.state());

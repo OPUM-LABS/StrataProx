@@ -632,6 +632,8 @@ export const projects: Translation<typeof en> = {
     none: '—',
   },
   change: {
+    page: 'Den Cluster ändern',
+    onPage: 'Auf dieser Seite',
     banner: (name) => `Änderung „${name}“ ist offen`,
     bannerText:
       'Die Planung bearbeitet das Ziel: wie der Cluster danach aussehen soll, nicht den Cluster, wie er heute läuft.',

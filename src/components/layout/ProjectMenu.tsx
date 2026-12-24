@@ -1,10 +1,10 @@
 import { Check, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { useMenu } from '../ui/useMenu.ts';
 
 /** Projects in the menu, the open one among them; the others are on the Projects page. */
 const RECENT = 5;
@@ -14,8 +14,7 @@ const ITEM =
 
 /**
  * The project menu in the top bar: the latest projects to switch between, a new one, and the way
- * to the Projects page with everything else. A disclosure: Escape or a click outside closes it
- * and focus goes back to its button.
+ * to the Projects page with everything else.
  */
 export function ProjectMenu({
   onResult,
@@ -31,40 +30,14 @@ export function ProjectMenu({
   /** Shows the open project, from a page that makes a new one. */
   onOpened: (() => void) | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const { open, close, panel, panelId, toggle } = useMenu();
   const index = useLibraryIndex();
   // The open project's name and date are live in the store.
   const liveName = useProject((s) => s.config.meta.name);
   const liveUpdated = useProject((s) => s.config.meta.updatedAt);
   const p = useT().projects;
   const dates = useDateLocale();
-  const panelId = useId();
-  const button = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
-
-  const close = (focus = true) => {
-    setOpen(false);
-    if (focus) button.current?.focus();
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    panel.current?.querySelector<HTMLElement>('button')?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    const onPointer = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (!panel.current?.contains(target) && !button.current?.contains(target)) close(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
 
   const recent = index.projects
     .map((e) => (e.id === index.activeId ? { ...e, name: liveName, updatedAt: liveUpdated } : e))
@@ -78,13 +51,10 @@ export function ProjectMenu({
   return (
     <div className="relative">
       <Button
-        ref={button}
+        {...toggle}
         variant="ghost"
         icon={<FolderOpen className="h-4 w-4" />}
-        onClick={() => (open ? close() : setOpen(true))}
         title={p.menuTitle}
-        aria-expanded={open}
-        aria-controls={panelId}
       >
         <span className="hidden lg:inline">{p.menu}</span>
         <span className="sr-only lg:hidden">{p.menu}</span>

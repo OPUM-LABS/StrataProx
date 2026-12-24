@@ -43,6 +43,12 @@ const LEGACY_TABS: Record<string, OutputTab> = {
 export const START_WITH = ['new', 'sample', 'file'] as const;
 export type StartWith = (typeof START_WITH)[number];
 
+/** Pages whose address is only their name. */
+const PLAIN_VIEWS = [
+  ...(['health', 'projects', 'docs', 'operation', 'tasks', 'status', 'loss', 'check'] as const),
+  ...(['rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'deploy'] as const), // prettier-ignore
+] as const;
+
 export type Route =
   | { view: 'wizard'; step: WizardStep }
   | { view: 'output'; tab: OutputTab }
@@ -64,8 +70,14 @@ export type Route =
   | { view: 'deploy' }
   /** The documents: overview, technical design, complete plan. */
   | { view: 'docs' }
-  /** The cluster in use: its health, what is due, routines. */
+  /** The cluster in use: what is wrong or due today. */
   | { view: 'operation' }
+  /** What comes round again, what is done once, the log and the reminders. */
+  | { view: 'tasks' }
+  /** How the servers are by their last read, and how they changed. */
+  | { view: 'status' }
+  /** Whether everything would come back after a loss. */
+  | { view: 'loss' }
   /** A running cluster beside its design. */
   | { view: 'check' }
   /** Installs updates, one server after the other. */
@@ -82,6 +94,9 @@ export type Route =
   | { view: 'change'; repair?: Repair }
   /** A shared project in the link (see lib/shareLink.ts). */
   | { view: 'open'; payload: string };
+
+type PlainRoute = Extract<Route, { view: (typeof PLAIN_VIEWS)[number] }>;
+const isPlain = (route: Route): route is PlainRoute => isOneOf(PLAIN_VIEWS, route.view);
 
 export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'servers' };
 
@@ -107,22 +122,7 @@ export function parseHash(hash: string): Route {
   if (view === 'guests' && sub === 'table') return { view, table: true };
   if (view === 'guests')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
-  if (
-    view === 'health' ||
-    view === 'projects' ||
-    view === 'docs' ||
-    view === 'operation' ||
-    view === 'check' ||
-    view === 'rebuild' ||
-    view === 'updates' ||
-    view === 'security' ||
-    view === 'restore-test' ||
-    view === 'import' ||
-    view === 'ups' ||
-    view === 'access' ||
-    view === 'deploy'
-  )
-    return { view };
+  if (isOneOf(PLAIN_VIEWS, view)) return { view };
   // Once the last stage of the plan.
   if (view === 'output' && sub === 'operate') return { view: 'operation' };
   if (view === 'output')
@@ -138,22 +138,7 @@ export function parseHash(hash: string): Route {
 }
 
 export function toHash(route: Route): string {
-  if (
-    route.view === 'health' ||
-    route.view === 'projects' ||
-    route.view === 'docs' ||
-    route.view === 'operation' ||
-    route.view === 'check' ||
-    route.view === 'rebuild' ||
-    route.view === 'updates' ||
-    route.view === 'security' ||
-    route.view === 'restore-test' ||
-    route.view === 'import' ||
-    route.view === 'ups' ||
-    route.view === 'access' ||
-    route.view === 'deploy'
-  )
-    return `#/${route.view}`;
+  if (isPlain(route)) return `#/${route.view}`;
   if (route.view === 'guests' && route.guide) return '#/guests/guide';
   if (route.view === 'guests' && route.table) return '#/guests/table';
   if (route.view === 'guests') return route.guest ? `#/guests/${route.guest}` : '#/guests';

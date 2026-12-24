@@ -66,7 +66,7 @@ export function FindingCard({
   const go = runs
     ? {
         text: t.health.card.goToOperation,
-        to: () => open({ view: 'operation' }),
+        to: () => open({ view: 'status' }),
       }
     : f.live === 'guests'
       ? {

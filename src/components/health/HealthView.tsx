@@ -67,7 +67,7 @@ export function HealthView() {
         >
           <CheckLines lines={wrong} />
           <a
-            href={toHash({ view: 'operation' })}
+            href={toHash({ view: 'status' })}
             className="text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
           >
             {p.toOperation}

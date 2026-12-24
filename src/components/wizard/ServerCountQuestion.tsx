@@ -22,6 +22,7 @@ const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
 export function ServerCountQuestion() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);
+  const updateMeta = useProject((s) => s.updateMeta);
   const { cluster } = config;
   const isCluster = cluster.deployment === 'cluster';
   // Offered for every cluster: the tie-breaker for an even count, an extra vote for an odd
@@ -81,6 +82,16 @@ export function ServerCountQuestion() {
             )}
           </Field>
         )}
+        <Segmented
+          field="meta.pveVersion"
+          label={t.app.topBar.pveVersion}
+          value={String(config.meta.pveVersion) as '9' | '8'}
+          options={[
+            { value: '9', label: '9' },
+            { value: '8', label: '8' },
+          ]}
+          onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
+        />
       </div>
       <Outcomes items={outcomes.servers} />
       {followsCount(config) && (

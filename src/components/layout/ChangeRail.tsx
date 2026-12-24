@@ -1,4 +1,6 @@
+import { GitCompareArrows, ListChecks } from 'lucide-react';
 import { useMemo } from 'react';
+import type { OutputTab } from '../../lib/hashNav.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
@@ -6,6 +8,8 @@ import { scrollToElement } from '../../lib/scroll.ts';
 import { goToSection } from '../../lib/sections.ts';
 import type { Change } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { PlanRail } from '../output/PlanRail.tsx';
+import { PageRail } from '../ui/PageRail.tsx';
 import { JumpRail } from '../ui/JumpRail.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 
@@ -13,14 +17,47 @@ import { StepCircle } from '../ui/StepGuide.tsx';
  * The left column of the change page, in the place of the wizard's step rail: the ways to start
  * a change, or the stages of the open one with their progress, each a jump to its section.
  */
-export function ChangeRail() {
+export function ChangeRail({
+  plan,
+  onPlan,
+}: {
+  /** The open stage of the deployment plan, which a running cluster has for another one. */
+  plan: OutputTab | null;
+  onPlan: (tab: OutputTab) => void;
+}) {
+  const running = useProject((s) => s.config.meta.running === true);
+  const t = useT();
+  if (!running) return <Parts />;
+  return (
+    <div className="flex flex-col gap-3 lg:gap-5">
+      <PageRail
+        label={t.app.topBar.change}
+        current={plan ? 'output' : 'change'}
+        sections={false}
+        pages={[
+          { route: { view: 'change' }, title: t.projects.change.page, icon: GitCompareArrows },
+          {
+            ...{ route: { view: 'output', tab: 'overview' }, icon: ListChecks },
+            title: t.app.topBar.deploymentPlan,
+          },
+        ]}
+      />
+      {plan ? <PlanRail current={plan} onSelect={onPlan} /> : <Parts />}
+    </div>
+  );
+}
+
+/** The parts of the change page. */
+function Parts() {
   const change = useProject((s) => s.change);
   const history = useProject((s) => (s.history?.length ?? 0) > 0);
+  const running = useProject((s) => s.config.meta.running === true);
   const c = useT().projects.change;
   if (change) return <Stages change={change} />;
   return (
     <JumpRail
       label={c.startLabel}
+      {...(running ? { heading: c.onPage } : {})}
       items={[
         { id: 'change-failed', title: c.failedTitle },
         { id: 'change-quick', title: c.quickTitle },

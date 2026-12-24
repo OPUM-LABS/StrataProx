@@ -6,7 +6,6 @@ export const ups = {
   intro:
     'For servers that already run. The servers shut down in time when the power fails and the battery runs low. StrataProx only shows the commands; you run them yourself.',
   link: 'Set up and repair the UPS',
-  back: 'Back',
   manual: 'NUT manual',
   byPlan: {
     text: 'This cluster uses HA or Ceph, so it has to be told before the servers stop. These files are made for it and do that.',

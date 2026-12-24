@@ -566,10 +566,35 @@ export const output: Translation<typeof en> = {
         `Den Eintrag „${task}“ vom ${day} löschen? Die Aufgabe zählt dann ab dem Eintrag davor.`,
     },
     title: 'Betrieb',
-    intro: 'Wie es dem Cluster geht, was jetzt zu tun ist und was immer wiederkehrt.',
-    sections: 'Abschnitte des Betriebs',
-    more: 'Mehr zum Cluster',
-    against: 'Mit der Planung vergleichen',
+    sections: 'Seiten des Betriebs',
+    todayText: 'Was nicht stimmt und was fällig ist, und wie es um den Rest steht.',
+    tasksText: 'Was immer wiederkehrt, was einmal zu tun ist und was wann erledigt wurde.',
+    now: 'Jetzt zu tun',
+    loss: 'Backup & Verlust',
+    lossText: 'Ob alles zurückkäme: getestet, vorbereitet, und der Weg zurück.',
+    statusText: 'Wie es den Servern geht, wie sie sich verändert haben und wer dort was darf.',
+    lastRead: 'Was das letzte Lesen zeigt',
+    glance: {
+      read: (at) => `gelesen am ${at}`,
+      neverRead: 'noch nicht gelesen',
+      unknown: 'noch nicht bekannt',
+      updates: (n, all) =>
+        n === 0
+          ? 'alle Server sind aktuell'
+          : `etwas zu installieren auf ${n} von ${all} ${all === 1 ? 'Server' : 'Servern'}`,
+      attacked: (n) =>
+        n === 1 ? '1 Lücke wird für Angriffe benutzt' : `${n} Lücken werden für Angriffe benutzt`,
+      repair: (n) =>
+        n === 0
+          ? 'nichts zu aktualisieren'
+          : n === 1
+            ? '1 Paket zu aktualisieren'
+            : `${n} Pakete zu aktualisieren`,
+      devices: (n) =>
+        n === 1 ? 'bei 1 Gerät wieder nachschauen' : `bei ${n} Geräten wieder nachschauen`,
+      notLooked: 'niemand sucht nach Lücken',
+    },
+    against: 'Server und Planung',
     againstText:
       'Ob die Server so eingerichtet sind, wie es die Planung sagt. Darauf baut alles auf, was StrataProx zeigt und plant.',
     result: 'Ergebnis',
@@ -599,7 +624,7 @@ export const output: Translation<typeof en> = {
       'Die Server wurden vor mehr als zwei Tagen zuletzt gelesen. Inzwischen kann es dem Cluster anders gehen.',
     toRead: 'Die Server lesen',
     wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
-    health: 'Gesundheit des Clusters',
+    health: 'Zustand des Clusters',
     healthText: 'Vom letzten Lesen der Server. Das Lesen ändert nichts.',
     memory: {
       title: 'Swap und RAM im schlimmsten Moment',
@@ -642,6 +667,7 @@ export const output: Translation<typeof en> = {
     },
     sectionsNav: 'Abschnitte dieser Seite',
     chaptersNav: 'Kapitel des Dokuments',
+    onPage: 'Auf dieser Seite',
     inDocument: 'Im Dokument',
     levelNav: 'Ausführlichkeit',
     level: 'Wie ausführlich soll das Dokument sein?',

@@ -10,7 +10,6 @@ export const guided: Translation<typeof en> = {
       'Ein Server nach dem anderen, während die Gäste auf den anderen weiterlaufen. StrataProx zeigt jeden Befehl und prüft das Ergebnis; ausführen tust du die Befehle selbst.',
     introAlone:
       'Mit einem einzigen Server stehen die Gäste, während er neu startet. Wähle also eine Zeit, in der sie niemand braucht. StrataProx zeigt jeden Befehl und prüft das Ergebnis; ausführen tust du die Befehle selbst.',
-    back: 'Zurück zum Betrieb',
     section: 'Updates',
     sectionText: 'Was auf jedem Server wartet, Stand der letzten Auslesung.',
     server: 'Server',
@@ -22,7 +21,7 @@ export const guided: Translation<typeof en> = {
     security: (n) => `${n} für die Sicherheit`,
     restart: 'Ein Neustart steht noch aus',
     oldScript:
-      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Gesundheit des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
+      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Zustand des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
     start: 'Server für Server vorgehen',
     goOn: 'Mit den Updates weitermachen',
     running: (n, of) => `Eine Update-Runde ist offen: ${n} von ${of} Servern sind fertig.`,
@@ -164,7 +163,7 @@ export const guided: Translation<typeof en> = {
       others:
         'Auch der Backup-Server und die dritte Stimme bekommen Updates: Führe apt update und apt full-upgrade auch dort aus.',
       skipped: (hosts) => `Ausgelassen, ihre Updates warten also noch: ${hosts}`,
-      text: 'Die Updates werden im Protokoll der Seite „Betrieb“ festgehalten.',
+      text: 'Die Updates werden im Protokoll unter Betrieb → Aufgaben festgehalten.',
       who: 'Erledigt von',
       done: 'Abschliessen und festhalten',
       note: (done, of) => `${done} von ${of} Servern`,
@@ -276,7 +275,7 @@ export const guided: Translation<typeof en> = {
     title: 'Firewall-Regeln und Rechte',
     text: 'Wer in Proxmox VE was darf und was seine Firewall durchlässt, Stand der letzten Auslesung. StrataProx bewahrt beides auf, damit es nach einem Verlust zurückkommt. Passwörter, zweite Faktoren und die Werte von API-Tokens hat es nie.',
     oldScript:
-      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Gesundheit des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
+      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Zustand des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
     accounts: (n, admins) =>
       `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, davon dürfen ${admins} alles`,
     who: 'Konto',

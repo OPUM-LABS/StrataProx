@@ -149,9 +149,9 @@ export const service = {
     none: 'None (not updated at night)',
     others: 'Connected for other projects',
     followsHint:
-      'Connected under “Health of the cluster”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
+      'Connected under “Operation → Cluster status”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
     noServers:
-      'No server is connected to StrataProx yet. Connect one under “Health of the cluster”.',
+      'No server is connected to StrataProx yet. Connect one under “Operation → Cluster status”.',
     schedule: 'Nightly read',
     at: 'Time',
     atHint: (zone: string) => `In the time zone of StrataProx, ${zone}.`,
@@ -225,7 +225,7 @@ export const service = {
     names: 'A server or cluster name has characters that Proxmox VE does not allow.',
     password: 'The server does not take this password for root.',
     proxmox:
-      'This is a Proxmox server. Connect it on the page “Operation” under “Read over SSH”: there StrataProx reads more than its packages.',
+      'This is a Proxmox server. Connect it under Operation → Cluster status: there StrataProx reads more than its packages.',
     rootLogin:
       'The SSH server there lets nobody sign in as root, not even with a key. Allow it only for keys that can start a single command: write `PermitRootLogin forced-commands-only` into /etc/ssh/sshd_config, reload the SSH server and try again.',
     noIpFire: 'This is no IPFire. Connect another Linux machine as one.',

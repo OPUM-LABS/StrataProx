@@ -15,7 +15,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
 import { TaskList } from './TaskList.tsx';
 
-/** All tasks that are not due, with those switched off and over; new ones and the calendar. */
+/** All tasks, with those switched off and over; new ones and the calendar. */
 export function Tasks({
   routines,
   rest,

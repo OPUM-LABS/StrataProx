@@ -12,7 +12,7 @@ export const security: Translation<typeof en> = {
   notConnected: 'Kein Server dieses Projekts ist verbunden',
   notConnectedText:
     'Verbinde einen Server des Clusters. StrataProx liest dann jede Nacht, welche Pakete installiert sind, und vergleicht sie.',
-  toOperation: 'Zur Seite „Betrieb“',
+  toOperation: 'Zum Zustand des Clusters',
   loading: 'Wird geladen …',
   first: 'Die Listen werden geholt und verglichen. Beim ersten Mal dauert das ein, zwei Minuten.',
   again: 'Wird verglichen …',
@@ -431,9 +431,9 @@ export const security: Translation<typeof en> = {
     back: 'Wieder zählen',
   },
   related: {
-    title: 'Was die Prüfung sonst zur Sicherheit sagt',
+    title: 'Was die Prüfung der Planung sonst zur Sicherheit sagt',
     intro: 'Keine Lücken in Programmen, aber ein ebenso guter Weg hinein.',
-    link: 'Zur Prüfung',
+    link: 'Zur Prüfung der Planung',
   },
   look: 'Sicherheitshinweise zum Selberlesen, weil kein Programm sagen kann, welche Versionen sie betreffen',
   compare: 'Jetzt vergleichen',
@@ -478,7 +478,7 @@ export const security: Translation<typeof en> = {
     byHand: 'Geräte, um die du dich selbst kümmerst, weil StrataProx nicht hineinsieht',
     devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
     devicesText:
-      'Den Backup-Server verbindest du auf der Seite „Betrieb“, Linux-Maschinen und NAS weiter unten. Dort trägst du auch Switches, USVs und Ähnliches ein: StrataProx sieht nicht hinein, aber es erinnert und warnt dich.',
+      'Den Backup-Server verbindest du unter Betrieb → Zustand des Clusters, Linux-Maschinen und NAS weiter unten. Dort trägst du auch Switches, USVs und Ähnliches ein: StrataProx sieht nicht hinein, aber es erinnert und warnt dich.',
     appsOther: (n) =>
       `${n} Container auf den anderen Maschinen, die weder Docker noch Podman von root ${n === 1 ? 'kennt' : 'kennen'}, etwa von Kubernetes oder einem anderen Benutzer`,
     elsewhere: 'Einzelne Pakete von anderswo in diesen',

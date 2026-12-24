@@ -14,6 +14,7 @@ import {
   makerNameOf,
   newAttacks,
 } from '../src/engine/handDevices.ts';
+import { summarizeSecurity } from '../src/engine/securitySummary.ts';
 import { guestMacs, openHoles } from '../src/engine/onceEach.ts';
 import {
   advisoriesToLookAt,
@@ -470,6 +471,18 @@ export class Security {
         ),
       ...this.attackedByHand(byHand, locale),
     ];
+  }
+
+  /** How many wait on the page, for the number beside its name. */
+  count(ids: readonly string[]): { on: boolean; attacked: number; repair: number } {
+    if (!this.on) return { on: false, attacked: 0, repair: 0 };
+    const all = ids.flatMap((id) => {
+      const report = this.known(id)?.report;
+      return report ? [{ report, accepted: this.memory.accepted(id) }] : [];
+    });
+    const { reports } = openHoles(all, new Date(this.now()).toISOString());
+    const sum = summarizeSecurity(reports);
+    return { on: true, attacked: sum.attacked.holes, repair: sum.repair.packages };
   }
 
   /** Nobody knows whether its version is concerned, only that something of its maker is attacked. */

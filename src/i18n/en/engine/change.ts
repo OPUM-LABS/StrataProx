@@ -227,7 +227,7 @@ export const change = {
       'Servers join or leave the cluster. With a QDevice set up that is not supported: remove it first, and set it up again once the membership has changed (a step below).',
     removeTitle: 'Remove the QDevice',
     removeDetail: (odd: boolean): string =>
-      `The target has no QDevice. ${odd ? 'With an odd number of servers the cluster keeps its quorum without it.' : 'With an even number of servers half of them can then fail no more: the health check says what that means.'} Shut down the witness host’s corosync-qnetd afterwards, or keep it for another cluster.`,
+      `The target has no QDevice. ${odd ? 'With an odd number of servers the cluster keeps its quorum without it.' : 'With an even number of servers half of them can then fail no more: the design check says what that means.'} Shut down the witness host’s corosync-qnetd afterwards, or keep it for another cluster.`,
     byHand:
       'pvecm qdevice remove refuses while a server is off, so its entry is taken out of corosync.conf by hand. If the cluster has two servers, the one left has no majority from the moment the file is in place: run the next line at once.',
     byHandEdit: '# in quorum { }: delete the whole device { } block; raise config_version by one',

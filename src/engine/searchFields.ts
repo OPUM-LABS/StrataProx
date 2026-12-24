@@ -67,6 +67,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     ...cluster,
   },
   {
+    field: 'meta.pveVersion',
+    step: 'servers',
+    label: (t) => t.app.topBar.pveVersion,
+    words: 'pve 8 9 release ausgabe trixie bookworm',
+  },
+  {
     field: 'cluster.qdevice',
     step: 'servers',
     label: (t) => t.wizard.cluster.qdeviceAvailable,

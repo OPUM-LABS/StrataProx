@@ -20,7 +20,7 @@ Only one server or disk failed? Then use the page **Change** instead.
 
 ## Steps
 
-1. **Open the lost project** and go to **Operation → After a loss**.
+1. **Open the lost project** and go to **Operation → Backup & loss**.
 2. **Choose the last good night.** StrataProx suggests the one before servers or many guests were gone. After
    an attack, take one from before it began.
 3. **See what comes back,** and what to look at in the new project.
@@ -76,7 +76,7 @@ that, connect the servers again once after this update. The firewall stays off u
 
 ## Be prepared
 
-**Operation → Ready for a loss?** shows what would be missing today, from top to bottom:
+**Operation → Backup & loss** shows under “Ready for a loss?” what would be missing today, from top to bottom:
 
 | What                                    | Who checks it                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------------------- |

@@ -44,7 +44,7 @@ export const app = {
     exportTitle: 'Export project (JSON)',
     lightTheme: 'Switch to light theme',
     darkTheme: 'Switch to dark theme',
-    toggleTheme: 'Toggle theme',
+    menu: 'Language, appearance and settings',
     reset: 'Reset project',
     resetConfirm: 'Reset the project to defaults? Your changes are lost — export first if needed.',
     resetConfirmKept:

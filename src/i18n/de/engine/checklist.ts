@@ -587,7 +587,7 @@ export const checklist: Translation<typeof en> = {
   'features.lldp': {
     title: 'Server und Switches sagen lassen, wer sie sind',
     detail:
-      'lldpd nennt dem Switch an jedem Port den Namen des Servers und erfährt den des Switches. Damit sieht „Mit der Planung vergleichen“, ob die Kabel wie geplant stecken. LLDP muss auch an den Switches an sein. Manche Intel-Karten (X710 und ähnliche) behalten die Antworten für sich: ethtool --set-priv-flags <PORT> disable-fw-lldp on.',
+      'lldpd nennt dem Switch an jedem Port den Namen des Servers und erfährt den des Switches. Damit sieht der Vergleich von Servern und Planung, ob die Kabel wie geplant stecken. LLDP muss auch an den Switches an sein. Manche Intel-Karten (X710 und ähnliche) behalten die Antworten für sich: ethtool --set-priv-flags <PORT> disable-fw-lldp on.',
     checkComment: '# der Switch an jedem Port, nach einer halben Minute',
   },
   'features.sdn': {
@@ -931,7 +931,7 @@ export const checklist: Translation<typeof en> = {
   'operate.firewall-check': {
     title: 'Nachsehen, ob die Firewall an ist',
     detail:
-      '„Gesundheit des Clusters“ auf der Seite Betrieb zeigt aus dem letzten Lesen, ob sie an ist; die Befehle zeigen es auf einem Server. Ist sie an, prüfen, ob die Regeln noch passen, dann diesen Schritt abhaken. Ist sie aus, sie nicht einfach einschalten: Proxmox VE sperrt dann alles, was bei den Servern hereinkommt, ausser ein paar Diensten aus ihrem eigenen lokalen Netz. Zuerst Regeln für jeden Dienst und jedes Admin-Netz schreiben, und sie nur mit offener Konsole auf einem Server (IPMI/iDRAC oder Bildschirm) einschalten.',
+      'Betrieb → Zustand des Clusters zeigt aus dem letzten Lesen, ob sie an ist; die Befehle zeigen es auf einem Server. Ist sie an, prüfen, ob die Regeln noch passen, dann diesen Schritt abhaken. Ist sie aus, sie nicht einfach einschalten: Proxmox VE sperrt dann alles, was bei den Servern hereinkommt, ausser ein paar Diensten aus ihrem eigenen lokalen Netz. Zuerst Regeln für jeden Dienst und jedes Admin-Netz schreiben, und sie nur mit offener Konsole auf einem Server (IPMI/iDRAC oder Bildschirm) einschalten.',
     statusComment: '# „enabled/running“ = sie ist an',
     rulesComment: '# die Regeln des Clusters; keine solche Datei = keine',
     compileComment: '# was sie am Ende sperrt und erlaubt; ändert nichts',

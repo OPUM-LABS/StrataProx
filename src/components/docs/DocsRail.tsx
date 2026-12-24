@@ -1,6 +1,8 @@
+import { FileText, PackageCheck } from 'lucide-react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { askedQuestions } from '../../engine/confirm.ts';
 import { chapterOn } from '../../engine/report/build.ts';
+import { PageRail } from '../ui/PageRail.tsx';
 import { JumpRail } from '../ui/JumpRail.tsx';
 import { useDocumentConfig, useReport } from './useReport.ts';
 
@@ -9,17 +11,36 @@ import { useDocumentConfig, useReport } from './useReport.ts';
  * then the document's chapters. Those keep the document's language, like the headings they
  * lead to; a mark names it when it is not the app's.
  */
-export function DocsRail() {
+export function DocsRail({ current }: { current: 'docs' | 'output' }) {
   const { report } = useReport();
   const config = useDocumentConfig();
   const settings = config.report;
   const running = config.meta.running === true;
   const ui = useLocale();
-  const d = useT().output.docs;
+  const t = useT();
+  const d = t.output.docs;
+  // A cluster that is being built is handed over at the end of its plan.
+  const pages = running && (
+    <PageRail
+      label={t.app.topBar.documentation}
+      current={current}
+      sections={false}
+      pages={[
+        { route: { view: 'docs' }, title: d.title, icon: FileText },
+        {
+          ...{ route: { view: 'output', tab: 'export' }, icon: PackageCheck },
+          title: t.output.operation.export,
+        },
+      ]}
+    />
+  );
+  if (current === 'output') return pages;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
+      {pages}
       <JumpRail
         label={d.sectionsNav}
+        {...(running ? { heading: d.onPage } : {})}
         items={[
           { id: 'docs-level', title: d.levelNav },
           { id: 'docs-set-contents', title: d.contents },

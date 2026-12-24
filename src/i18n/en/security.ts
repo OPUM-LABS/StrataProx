@@ -9,7 +9,7 @@ export const security = {
   notConnected: 'No server of this project is connected',
   notConnectedText:
     'Connect a server of the cluster. StrataProx then reads every night which packages are installed, and compares them.',
-  toOperation: 'To the page “Operation”',
+  toOperation: 'To the cluster status',
   loading: 'Loading …',
   first: 'Fetching the lists and comparing. The first time takes a minute or two.',
   again: 'Comparing …',
@@ -426,9 +426,9 @@ export const security = {
     back: 'Count it again',
   },
   related: {
-    title: 'What else the health check says about security',
+    title: 'What else the design check says about security',
     intro: 'Not vulnerabilities in software, but just as good a way in.',
-    link: 'To the health check',
+    link: 'To the design check',
   },
   look: 'Advisories to read yourself, as no program can tell which versions they are about',
   compare: 'Compare now',
@@ -473,7 +473,7 @@ export const security = {
     byHand: 'Devices you look after yourselves, because StrataProx cannot look into them',
     devices: 'Devices of your design that are not connected here',
     devicesText:
-      'Connect the backup server on the page “Operation”, and Linux machines and NAS below. There you can also enter switches, UPSs and the like: StrataProx cannot look into them, but reminds you and warns you.',
+      'Connect the backup server under Operation → Cluster status, and Linux machines and NAS below. There you can also enter switches, UPSs and the like: StrataProx cannot look into them, but reminds you and warns you.',
     appsOther: (n: number) =>
       `${n} ${n === 1 ? 'container' : 'containers'} on the other machines that neither Docker nor Podman of root knows, such as those of Kubernetes or of another user`,
     elsewhere: 'Some packages from elsewhere in these',

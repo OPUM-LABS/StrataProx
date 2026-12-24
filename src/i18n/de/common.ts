@@ -30,6 +30,7 @@ export const common: Translation<typeof en> = {
     inEnglish: 'Sprache: Englisch',
     results: (n) => `${n} Treffer`,
   },
+  backTo: (page) => `Zurück zu ${page}`,
   steps: {
     servers: { title: 'Server' },
     cluster: { title: 'Cluster & Compute' },

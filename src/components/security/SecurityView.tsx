@@ -41,7 +41,7 @@ const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const link = 'font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400';
 
 /** Known holes in what is installed on the servers and in the guests of the open project. */
-export function SecurityView({ onBack }: { onBack: () => void }) {
+export function SecurityView() {
   const T = useT();
   const t = T.security;
   const security = useSecurity();
@@ -81,7 +81,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
         <Banner tone="info" title={t.notConnected}>
           <p>{t.notConnectedText}</p>
           <p className="mt-2">
-            <a className={link} href={toHash({ view: 'operation' })}>
+            <a className={link} href={toHash({ view: 'status' })}>
               {t.toOperation}
             </a>
           </p>
@@ -115,8 +115,8 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
     );
   };
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-      <GuideHeader title={t.title} intro={t.intro} onBack={onBack} />
+    <div className="flex w-full flex-col gap-5">
+      <GuideHeader title={t.title} intro={t.intro} />
       {error && <Banner tone="error" title={T.service.failures[error]} />}
       {body()}
       {hasService && (

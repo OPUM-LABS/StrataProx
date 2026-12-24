@@ -588,7 +588,7 @@ export const checklist = {
   'features.lldp': {
     title: 'Let the servers and switches say who they are',
     detail:
-      'lldpd tells the switch at each port the name of the server, and learns the name of the switch. With it, “Check against the design” sees whether the cables are plugged as planned. LLDP has to be on at the switches too. Some Intel cards (X710 and the like) keep the answers to themselves: ethtool --set-priv-flags <PORT> disable-fw-lldp on.',
+      'lldpd tells the switch at each port the name of the server, and learns the name of the switch. With it, the comparison of servers and design sees whether the cables are plugged as planned. LLDP has to be on at the switches too. Some Intel cards (X710 and the like) keep the answers to themselves: ethtool --set-priv-flags <PORT> disable-fw-lldp on.',
     checkComment: '# the switch at each port, after half a minute',
   },
   'features.sdn': {
@@ -935,7 +935,7 @@ export const checklist = {
   'operate.firewall-check': {
     title: 'Look whether the firewall is on',
     detail:
-      '“Health of the cluster” on the Operation page shows from the last read whether it is on; the commands show it on a server. If it is on, read whether the rules still fit, then tick this step. If it is off, do not just switch it on: from then on Proxmox VE blocks everything that comes in to the servers, apart from a few services from their own local network. Write rules for every service and every admin network first, and switch it on only with a console on a server open (IPMI/iDRAC or the screen).',
+      'Operation → Cluster status shows from the last read whether it is on; the commands show it on a server. If it is on, read whether the rules still fit, then tick this step. If it is off, do not just switch it on: from then on Proxmox VE blocks everything that comes in to the servers, apart from a few services from their own local network. Write rules for every service and every admin network first, and switch it on only with a console on a server open (IPMI/iDRAC or the screen).',
     statusComment: '# “enabled/running” = it is on',
     rulesComment: '# the rules of the cluster; no such file = none',
     compileComment: '# what it blocks and allows in the end; changes nothing',

@@ -350,7 +350,7 @@ export const output = {
     acceptedRisks: (n: number) => `Accepted risks (${n}) — this design deviates from best practice`,
     acceptedAt: (date: string) => `Accepted ${date}`,
     checksPassed: (passed: number, total: number, info: number) =>
-      `${passed} of ${total} best-practice checks passed · ${info} recommendation${info === 1 ? '' : 's'} in the health check.`,
+      `${passed} of ${total} best-practice checks passed · ${info} recommendation${info === 1 ? '' : 's'} in the design check.`,
   },
   network: {
     trafficTitle: 'Traffic & VLAN allocation',
@@ -555,10 +555,31 @@ export const output = {
         `Delete the entry “${task}” of ${day}? The task then counts from the entry before it.`,
     },
     title: 'Operation',
-    intro: 'How the cluster is, what is to do now, and what comes round again.',
-    sections: 'Sections of the operation',
-    more: 'More about the cluster',
-    against: 'Check against the design',
+    sections: 'Pages of the operation',
+    todayText: 'What is wrong and what is due, and how the rest stands.',
+    tasksText: 'What comes round again, what is done once, and what was done when.',
+    now: 'To do now',
+    loss: 'Backup & loss',
+    lossText: 'Whether everything would come back: tested, prepared, and the way back.',
+    statusText: 'How the servers are, how they changed, and who may do what on them.',
+    lastRead: 'What the last read tells',
+    glance: {
+      read: (at: string) => `read on ${at}`,
+      neverRead: 'not read yet',
+      unknown: 'not known yet',
+      updates: (n: number, all: number) =>
+        n === 0
+          ? 'all servers are up to date'
+          : `something to install on ${n} of ${all} ${all === 1 ? 'server' : 'servers'}`,
+      attacked: (n: number) =>
+        n === 1 ? '1 vulnerability is used in attacks' : `${n} vulnerabilities are used in attacks`,
+      repair: (n: number) =>
+        n === 0 ? 'nothing to update' : n === 1 ? '1 package to update' : `${n} packages to update`,
+      devices: (n: number) =>
+        n === 1 ? '1 device to look after again' : `${n} devices to look after again`,
+      notLooked: 'nobody looks for vulnerabilities',
+    },
+    against: 'Servers vs. design',
     againstText:
       'Whether the servers are set up as the design says. Everything StrataProx shows and plans builds on it.',
     result: 'Result',
@@ -586,7 +607,7 @@ export const output = {
     oldRead: 'The last read is more than two days old. How the cluster is now may differ.',
     toRead: 'Read the servers',
     wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
-    health: 'Health of the cluster',
+    health: 'Cluster status',
     healthText: 'From the last read of the servers. Reading changes nothing.',
     memory: {
       title: 'Swap and RAM at their worst',
@@ -630,6 +651,7 @@ export const output = {
     },
     sectionsNav: 'Sections of this page',
     chaptersNav: 'Chapters of the document',
+    onPage: 'On this page',
     inDocument: 'In the document',
     levelNav: 'Level of detail',
     level: 'How much should the document tell?',

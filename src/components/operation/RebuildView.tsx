@@ -50,7 +50,8 @@ export function RebuildView({
   onCreate: (project: ProjectData) => void;
   onBack: () => void;
 }) {
-  const t = useT().projects.rebuild;
+  const { projects, common, output } = useT();
+  const t = projects.rebuild;
   const locale = useLocale();
   const dates = useDateLocale();
   const lostName = useProject((s) => s.config.meta.name);
@@ -164,7 +165,7 @@ export function RebuildView({
   const shown = all ? choices : choices.slice(0, SHOWN);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-72">
           <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{lostName}</p>
@@ -172,7 +173,7 @@ export function RebuildView({
           <p className={`mt-1 max-w-3xl ${muted}`}>{t.intro}</p>
         </div>
         <Button variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} onClick={onBack}>
-          {t.back}
+          {common.backTo(output.operation.loss)}
         </Button>
       </header>
 

@@ -99,7 +99,7 @@ docker compose logs strataprox              # shows the setup code
 - **Search** (⌘K or Ctrl+K) over every setting, guest, plan step and action, in German and English
 - **Import a running cluster:** a read-only script collects the setup of all servers into one file;
   the app makes a project of it, with networks, storage, backup and guests, and lists what it could
-  not match and what no server can tell. The health check then finds gaps on it, such as guests
+  not match and what no server can tell. The design check then finds gaps on it, such as guests
   without a backup, old snapshots or a single Corosync link.
 - **SDN zone generator:** VLAN, VXLAN, EVPN or simple zones with VNets and subnets, rendered as
   `pvesh` commands and checked for tag, subnet and gateway conflicts.
@@ -152,7 +152,7 @@ docker compose logs strataprox              # shows the setup code
 - **Export:** all files as a ZIP, JSON project files and links.
 - **Several people, self-hosted only:** each with a login of their own, as administrator, editor or viewer
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
-  translated, including health checks, the checklist, the QDevice guide and the comments in
+  translated, including the design checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.
 - **Sample projects:** Ceph on three servers, ZFS replication, a homelab of two servers with QDevice, full mesh, iSCSI SAN,
   NFS NAS, a cluster across two rooms, single host.

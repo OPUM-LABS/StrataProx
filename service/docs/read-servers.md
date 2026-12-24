@@ -14,8 +14,7 @@ Without the tick nothing stays on the servers, and you enter the password again 
 
 ## Connect a server
 
-A project without a connection gets one wherever the servers are read, for example under **Operation → Health of the
-cluster** or in the design under **Read your servers**:
+A project without a connection gets one wherever the servers are read, for example under **Operation → Cluster status** or in the design under **Read your servers**:
 
 1. Choose **“Connect a server”** and enter the address of one server. In a cluster, one is enough.
 2. Compare the fingerprint with the one on the console of the server.

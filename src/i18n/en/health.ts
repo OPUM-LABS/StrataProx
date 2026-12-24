@@ -5,7 +5,7 @@ import type { Severity } from '../../engine/rulesEngine.ts';
 
 /** English texts — namespace "health". Keys are referenced as t.health.<key>. */
 export const health = {
-  title: 'Health check',
+  title: 'Design check',
   all: 'All findings',
   withCount: (title: string, n: number) => `${title} (${n})`,
   counts: {
@@ -127,7 +127,7 @@ export const health = {
     now: 'Broken on the cluster right now',
     nowText: (day: string) =>
       `As read on ${day}. The score below is about the design and does not count these.`,
-    toOperation: 'To the page “Operation”',
+    toOperation: 'To the cluster status',
     first: 'Begin here',
     firstText: 'Of all findings, this one has the worst consequences.',
     allClear: 'No critical findings and no warnings.',
@@ -172,7 +172,7 @@ export const health = {
     portsRow: (host: string, ports: string) => `${host}: ${ports}`,
   },
   card: {
-    goToOperation: 'To the Operation page',
+    goToOperation: 'To the cluster status',
     goToDetails: 'Show the details',
     showAll: (n: number) => `Show all ${n}`,
     showLess: 'Show less',

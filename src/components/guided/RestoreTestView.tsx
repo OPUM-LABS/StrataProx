@@ -42,6 +42,7 @@ const SHOWN = 5;
 /** Restores one guest beside itself and looks at it (engine/restoreTest.ts). */
 export function RestoreTestView({ onBack }: { onBack: () => void }) {
   const t = useT().guided.restore;
+  const { loss } = useT().output.operation;
   const tests = useProject((s) => s.restoreTests);
   const setTests = useProject((s) => s.setRestoreTests);
   const open = tests?.open;
@@ -68,8 +69,8 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
     </GuidePart>
   );
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <GuideHeader title={t.title} intro={t.intro} onBack={onBack} />
+    <div className="flex w-full max-w-5xl flex-col gap-6">
+      <GuideHeader title={t.title} intro={t.intro} back={{ to: loss, go: onBack }} />
       <StepGuide
         title={t.guide}
         steps={STEPS.map((id) => ({ id, label: t.steps[id], state: stateOf(id) }))}

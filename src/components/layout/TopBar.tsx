@@ -7,24 +7,11 @@ import {
   FileText,
   GitCompareArrows,
   ListChecks,
-  Settings,
-  LogOut,
-  Moon,
-  Sun,
   Wand2,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import {
-  LOCALES,
-  LOCALE_LABEL,
-  MESSAGES,
-  setLocale,
-  useLocale,
-  useT,
-  type Locale,
-  type Messages,
-} from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { MESSAGES, setLocale, useLocale, useT, type Messages } from '../../i18n/index.ts';
+import { toHash, type Route } from '../../lib/hashNav.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -35,38 +22,19 @@ import { MetaSchema } from '../../model/schema.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { SearchButton } from '../search/SearchButton.tsx';
 import type { SearchAction } from '../search/SearchDialog.tsx';
 import { useGuestActions } from '../guests/useGuestActions.ts';
 import { resetOpenProject } from '../projects/resetProject.ts';
+import type { TopTab } from '../../lib/places.ts';
+import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
-export type View =
-  | 'health'
-  | 'start'
-  | 'projects'
-  | 'wizard'
-  | 'output'
-  | 'docs'
-  | 'operation'
-  | 'check'
-  | 'rebuild'
-  | 'updates'
-  | 'security'
-  | 'restore-test'
-  | 'guests'
-  | 'compare'
-  | 'import'
-  | 'open'
-  | 'change'
-  | 'ups'
-  | 'access'
-  | 'deploy';
-
 interface TopBarProps {
-  view: View;
+  /** The tab the page is under. */
+  tab: TopTab | null;
+  view: Route['view'];
   /**
    * The page makes a new project, which is not there yet: nothing of the open one is shown, as
    * it would look like the project in the making.
@@ -93,6 +61,7 @@ interface TopBarProps {
 const parseName = zodParser(MetaSchema.shape.name);
 
 export function TopBar({
+  tab: shown,
   view,
   making,
   onOpenProject,
@@ -110,7 +79,6 @@ export function TopBar({
   onAccess,
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
-  const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const changeName = useProject((s) => s.change?.name ?? null);
   const updateMeta = useProject((s) => s.updateMeta);
   const running = useProject((s) => s.config.meta.running === true);
@@ -310,16 +278,6 @@ export function TopBar({
       : []),
   ];
 
-  // Its deployment plan belongs to the Operation page.
-  const shown =
-    view === 'check' ||
-    view === 'rebuild' ||
-    view === 'updates' ||
-    view === 'security' ||
-    view === 'restore-test' ||
-    (running && view === 'output')
-      ? 'operation'
-      : view;
   const tab = (
     v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,
@@ -363,7 +321,7 @@ export function TopBar({
           <span className="text-base font-semibold tracking-tight">{APP_NAME}</span>
         </div>
 
-        <div className="flex min-w-72 flex-1 items-center gap-2">
+        <div className="flex min-w-60 flex-1 items-center gap-2">
           <ProjectMenu
             onResult={onLibraryResult}
             onCreate={onCreate}
@@ -386,18 +344,6 @@ export function TopBar({
                 onCommit={(n) => updateMeta({ name: n })}
                 ariaLabel={t.app.topBar.projectName}
                 className="w-full max-w-xs min-w-0"
-              />
-              <Segmented
-                label={t.app.topBar.pveVersion}
-                hideLabel
-                size="sm"
-                mono
-                value={String(pveVersion) as '9' | '8'}
-                options={[
-                  { value: '9', label: 'PVE 9' },
-                  { value: '8', label: 'PVE 8' },
-                ]}
-                onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
               />
             </>
           )}
@@ -429,49 +375,7 @@ export function TopBar({
             <SearchButton actions={actions} />
           </>
         )}
-        <div className="flex items-center gap-0.5">
-          <div className="mx-1">
-            <Segmented
-              label={t.common.language}
-              hideLabel
-              size="sm"
-              value={locale}
-              options={LOCALES.map((l) => ({
-                value: l,
-                label: l.toUpperCase(),
-                ariaLabel: LOCALE_LABEL[l],
-                lang: l,
-              }))}
-              onChange={(l: Locale) => setLocale(l)}
-            />
-          </div>
-          <Button
-            variant="ghost"
-            icon={theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            onClick={toggleTheme}
-            title={theme === 'dark' ? t.app.topBar.lightTheme : t.app.topBar.darkTheme}
-            aria-label={t.app.topBar.toggleTheme}
-          />
-          {hasService && (
-            <>
-              <Button
-                variant="ghost"
-                icon={<Settings className="h-4 w-4" />}
-                onClick={onAccess}
-                aria-current={view === 'access' ? 'page' : undefined}
-                title={t.service.access.title}
-                aria-label={t.service.access.title}
-              />
-              <Button
-                variant="ghost"
-                icon={<LogOut className="h-4 w-4" />}
-                onClick={() => void signOut()}
-                title={t.service.signOut}
-                aria-label={t.service.signOut}
-              />
-            </>
-          )}
-        </div>
+        <AppMenu onAccess={onAccess} onSettings={view === 'access'} />
       </div>
       {pending && !making && view !== 'change' && (
         // An edit of a running cluster: asked at once, before more edits hide what it was.

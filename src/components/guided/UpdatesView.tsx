@@ -22,6 +22,7 @@ import {
   type ServerUpdates,
 } from '../../engine/updateRound.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
@@ -35,6 +36,7 @@ import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { GuidePart, Track } from '../ui/GuidePart.tsx';
 import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
+import { WaitingUpdates } from '../operation/WaitingUpdates.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
 import { ReadAgain } from './ReadAgain.tsx';
@@ -43,7 +45,7 @@ const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['before', 'servers', 'after'] as const;
 
 /** Updates, one server after the other (engine/updateRound.ts). Its state is in the project. */
-export function UpdatesView({ onBack }: { onBack: () => void }) {
+export function UpdatesView() {
   const t = useT().guided.updates;
   const round = useProject((s) => s.updateRound);
   const setRound = useProject((s) => s.setUpdateRound);
@@ -74,12 +76,12 @@ export function UpdatesView({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       <GuideHeader
         title={t.title}
         intro={partsOf(config).includes('empty') ? t.intro : t.introAlone}
-        onBack={onBack}
       />
+      <WaitingUpdates />
       <StepGuide
         title={t.guide}
         steps={STEPS.map((id) => ({
@@ -147,7 +149,12 @@ export function UpdatesView({ onBack }: { onBack: () => void }) {
         {...(at === 'after' ? {} : { locked: t.locked.after })}
       >
         {round && at === 'after' && (
-          <After round={round} config={config} hostOf={hostOf} onDone={onBack} />
+          <After
+            round={round}
+            config={config}
+            hostOf={hostOf}
+            onDone={() => (window.location.hash = toHash({ view: 'operation' }))}
+          />
         )}
       </GuidePart>
 

@@ -65,6 +65,16 @@ export const addServer = async (
   hostKey: string,
   as: { machine?: true; nas?: true; firewall?: true; ipfire?: true; user?: string } = {},
 ) => ((await (await ask('servers', { address, hostKey, ...as })).json()) as { id: string }).id;
+/** What waits on the page “Security”: holes used in attacks, and packages to update. */
+export interface SecurityCount {
+  on: boolean;
+  attacked: number;
+  repair: number;
+}
+export const securityCount = async (servers: readonly string[]) =>
+  (await (
+    await ask(`security/count?${new URLSearchParams(servers.map((id) => ['of', id]))}`)
+  ).json()) as SecurityCount;
 /** What is attacked of makers of devices; `names`: of makers StrataProx does not know. */
 export const knownAttacks = async (names: readonly string[]) => {
   const query = new URLSearchParams(names.map((n) => ['maker', n]));

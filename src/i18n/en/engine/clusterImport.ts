@@ -242,7 +242,7 @@ export const clusterImport = {
   sshPasswords: 'SSH accepts passwords',
   ups: (names: string) => `All servers shut down with the UPS: ${names}`,
   upsPartly: (names: string) =>
-    `There is a UPS: ${names}. Not every server shuts down with it, so it is not in the plan yet. The health check says what is missing.`,
+    `There is a UPS: ${names}. Not every server shuts down with it, so it is not in the plan yet. The design check says what is missing.`,
   upsServer: (first: string, real: string) =>
     `The UPS is plugged into ${real}. The plan always names the first server (${first}) for it, so read the steps on the UPS with that in mind.`,
   upsRuntime:

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
-import { HealthRail } from './components/health/HealthRail.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { AppFooter } from './components/layout/AppFooter.tsx';
@@ -28,7 +27,11 @@ import { SecurityView } from './components/security/SecurityView.tsx';
 import { UpdatesView } from './components/guided/UpdatesView.tsx';
 import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
+import { LossView } from './components/operation/LossView.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
+import { StatusView } from './components/operation/StatusView.tsx';
+import { TasksView } from './components/operation/TasksView.tsx';
+import { operationPage, topTab } from './lib/places.ts';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
@@ -97,6 +100,7 @@ export default function App() {
     () => localStorage.getItem(DISCLAIMER_KEY) === 'seen',
   );
   const live = useProject((s) => s);
+  const runs = live.config.meta.running === true;
   const empty = useMemo(() => isEmptyProject(pickProjectData(live)), [live]);
   /** Nobody has a project yet: the page starts with what there is, not with a finished design. */
   const first = empty && projects.length === 1;
@@ -190,28 +194,28 @@ export default function App() {
   const goToStep = (step: WizardStep) => navigate({ view: 'wizard', step });
   const step = route.view === 'wizard' ? route.step : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
-  // Pages without the step rail and the health sidebar.
+  /** The page of Operation this one is or belongs to. */
+  const operation = operationPage(route.view);
+  // A running cluster hands over with its documents; its plan is for another cluster like it.
+  const handsOver = runs && route.view === 'output' && route.tab === 'export';
+  // Pages that are not about the open project, or need all the width.
   const fullWidth =
     route.view === 'start' ||
     route.view === 'projects' ||
     route.view === 'compare' ||
     route.view === 'open' ||
     route.view === 'import' ||
-    route.view === 'rebuild' ||
-    route.view === 'updates' ||
-    route.view === 'security' ||
-    route.view === 'restore-test' ||
     route.view === 'deploy' ||
     route.view === 'access' ||
-    route.view === 'ups' ||
     (route.view === 'guests' && route.table === true);
 
-  // The document needs the room, and the Operation page has the health of the cluster itself.
+  // The document needs the room, and Operation has the state of the cluster itself.
   const withHealth =
     !fullWidth &&
+    !operation &&
+    !handsOver &&
     route.view !== 'docs' &&
-    route.view !== 'operation' &&
-    route.view !== 'check' &&
+    route.view !== 'ups' &&
     route.view !== 'health';
 
   const notice = !disclaimerSeen && (
@@ -244,6 +248,7 @@ export default function App() {
           {t.app.skipToContent}
         </a>
         <TopBar
+          tab={topTab(route, runs)}
           view={route.view}
           making={making}
           onOpenProject={first ? null : showOpenProject}
@@ -277,22 +282,28 @@ export default function App() {
         >
           {!fullWidth && (
             <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
-              {route.view === 'wizard' ? (
-                <StepRail current={step} onSelect={goToStep} />
-              ) : route.view === 'change' ? (
-                <ChangeRail />
-              ) : route.view === 'docs' ? (
-                <DocsRail />
-              ) : route.view === 'operation' || route.view === 'check' ? (
-                <OperationRail current={route.view} />
-              ) : route.view === 'health' ? (
-                <HealthRail />
+              {operation ? (
+                <OperationRail current={operation} />
+              ) : route.view === 'wizard' || route.view === 'health' || route.view === 'ups' ? (
+                // Setting up a UPS is a part of the step where it is chosen.
+                <StepRail
+                  current={route.view === 'ups' ? 'rooms' : step}
+                  check={route.view === 'health'}
+                  onSelect={goToStep}
+                />
+              ) : route.view === 'docs' || handsOver ? (
+                <DocsRail current={handsOver ? 'output' : 'docs'} />
               ) : route.view === 'guests' ? (
                 <GuestsRail />
-              ) : (
+              ) : route.view === 'output' && !runs ? (
                 <PlanRail
                   current={route.tab}
                   onSelect={(tab) => navigate({ view: 'output', tab })}
+                />
+              ) : (
+                <ChangeRail
+                  plan={route.view === 'output' ? route.tab : null}
+                  onPlan={(tab) => navigate({ view: 'output', tab })}
                 />
               )}
             </div>
@@ -398,21 +409,27 @@ export default function App() {
               <DocsView />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
+            ) : route.view === 'tasks' ? (
+              <TasksView key={activeId} />
+            ) : route.view === 'status' ? (
+              <StatusView key={activeId} />
+            ) : route.view === 'loss' ? (
+              <LossView key={activeId} />
             ) : route.view === 'check' ? (
               <DesignCheckView key={activeId} />
             ) : route.view === 'restore-test' ? (
-              <RestoreTestView key={activeId} onBack={() => navigate({ view: 'operation' })} />
+              <RestoreTestView key={activeId} onBack={() => navigate({ view: 'loss' })} />
             ) : route.view === 'security' ? (
-              <SecurityView key={activeId} onBack={() => navigate({ view: 'operation' })} />
+              <SecurityView key={activeId} />
             ) : route.view === 'updates' ? (
-              <UpdatesView key={activeId} onBack={() => navigate({ view: 'operation' })} />
+              <UpdatesView key={activeId} />
             ) : route.view === 'rebuild' ? (
               <RebuildView
                 key={activeId}
                 onCreate={(project) => {
                   if (openNew(project).ok) navigate({ view: 'output', tab: 'overview' });
                 }}
-                onBack={() => navigate({ view: 'operation' })}
+                onBack={() => navigate({ view: 'loss' })}
               />
             ) : route.view === 'health' ? (
               <HealthView key={activeId} />

@@ -1,0 +1,80 @@
+import { LogOut, Moon, Settings, Sun } from 'lucide-react';
+import {
+  LOCALE_LABEL,
+  LOCALES,
+  setLocale,
+  useLocale,
+  useT,
+  type Locale,
+} from '../../i18n/index.ts';
+import { hasService, signOut } from '../../lib/service.ts';
+import { useTheme } from '../../lib/theme.ts';
+import { Button } from '../ui/Button.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { useMenu } from '../ui/useMenu.ts';
+
+const ITEM =
+  'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 aria-[current=page]:font-medium dark:hover:bg-slate-800';
+
+/** What is about StrataProx itself and not about the project: language, look, settings. */
+export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSettings: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const [theme, toggleTheme] = useTheme();
+  const { open, close, panel, panelId, toggle } = useMenu();
+  const Look = theme === 'dark' ? Sun : Moon;
+  return (
+    // At the right edge also where the bar wraps, so that the menu has room.
+    <div className="relative ml-auto">
+      <Button
+        {...toggle}
+        variant="ghost"
+        icon={<Settings className="h-4 w-4" />}
+        title={t.app.topBar.menu}
+        aria-label={t.app.topBar.menu}
+        aria-current={onSettings ? 'page' : undefined}
+      />
+      {open && (
+        <div
+          ref={panel}
+          id={panelId}
+          className="absolute right-0 z-30 mt-1 flex w-60 max-w-[90vw] flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
+        >
+          <div className="px-2 pt-1 pb-2">
+            <Segmented
+              label={t.common.language}
+              size="sm"
+              value={locale}
+              options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l], lang: l }))}
+              onChange={(l: Locale) => setLocale(l)}
+            />
+          </div>
+          <button type="button" className={ITEM} onClick={toggleTheme}>
+            <Look className="h-4 w-4" aria-hidden />
+            {theme === 'dark' ? t.app.topBar.lightTheme : t.app.topBar.darkTheme}
+          </button>
+          {hasService && (
+            <>
+              <button
+                type="button"
+                className={ITEM}
+                aria-current={onSettings ? 'page' : undefined}
+                onClick={() => {
+                  close(false);
+                  onAccess();
+                }}
+              >
+                <Settings className="h-4 w-4" aria-hidden />
+                {t.service.access.title}
+              </button>
+              <button type="button" className={ITEM} onClick={() => void signOut()}>
+                <LogOut className="h-4 w-4" aria-hidden />
+                {t.service.signOut}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

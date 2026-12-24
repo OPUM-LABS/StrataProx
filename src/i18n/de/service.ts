@@ -149,9 +149,9 @@ export const service: Translation<typeof en> = {
     none: 'Keine (nachts nicht aktualisiert)',
     others: 'Für andere Projekte verbunden',
     followsHint:
-      'Verbunden unter „Gesundheit des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
+      'Verbunden unter „Betrieb → Zustand des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
     noServers:
-      'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Gesundheit des Clusters“.',
+      'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Betrieb → Zustand des Clusters“.',
     schedule: 'Nächtliches Auslesen',
     at: 'Uhrzeit',
     atHint: (zone) => `In der Zeitzone von StrataProx, ${zone}.`,
@@ -226,7 +226,7 @@ export const service: Translation<typeof en> = {
     addresses: 'Nicht jeder Server hat im Plan eine Management-Adresse.',
     password: 'Der Server nimmt dieses Passwort für root nicht an.',
     proxmox:
-      'Das ist ein Proxmox-Server. Verbinde ihn auf der Seite „Betrieb“ unter „Über SSH auslesen“: Dort liest StrataProx mehr als seine Pakete.',
+      'Das ist ein Proxmox-Server. Verbinde ihn unter Betrieb → Zustand des Clusters: Dort liest StrataProx mehr als seine Pakete.',
     rootLogin:
       'Der SSH-Server dort lässt niemanden als root herein, auch nicht mit einem Schlüssel. Erlaube es nur für Schlüssel, die einen einzigen Befehl starten können: Schreib `PermitRootLogin forced-commands-only` in /etc/ssh/sshd_config, lade den SSH-Server neu und versuch es noch einmal.',
     noIpFire: 'Das ist kein IPFire. Verbinde eine andere Linux-Maschine als solche.',

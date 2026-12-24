@@ -475,6 +475,17 @@ describe('when something goes wrong', () => {
     expect(mayAsk('viewer', true, '/api/security/attacks')).toBe(true);
   });
 
+  it('the number beside the name of the page is that of the page', async () => {
+    const s = await start();
+    const { attacked, repair } = summarizeSecurity([s.state().report!]);
+    expect(s.security.count([ID])).toEqual({ on: true, attacked: attacked.holes, repair: repair.packages }); // prettier-ignore
+    expect(attacked.holes).toBeGreaterThan(0);
+    expect(s.security.count(['fedcba9876543210'])).toEqual({ on: true, attacked: 0, repair: 0 });
+    expect(mayAsk('viewer', true, '/api/security/count')).toBe(true);
+    s.s.security.switch(false);
+    expect(s.security.count([ID])).toEqual({ on: false, attacked: 0, repair: 0 });
+  });
+
   it('a comparison that fails is told, on the page and in the mail', async () => {
     const s = await start();
     s.s.read = undefined as never;

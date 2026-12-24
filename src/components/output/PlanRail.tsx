@@ -28,7 +28,8 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
       <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
-        {OUTPUT_TABS.map((tab, i) => {
+        {/* A running cluster is handed over with its documents. */}
+        {OUTPUT_TABS.filter((x) => !(running && x === 'export')).map((tab, i) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];
           const work = tab !== 'overview' && tab !== 'order' && tab !== 'export';

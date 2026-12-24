@@ -41,6 +41,7 @@ export const common = {
     inEnglish: 'Language: English',
     results: (n: number) => `${n} results`,
   },
+  backTo: (page: string) => `Back to ${page}`,
   steps: {
     servers: { title: 'Servers' },
     cluster: { title: 'Cluster & Compute' },

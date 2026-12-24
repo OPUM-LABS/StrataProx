@@ -4,7 +4,7 @@ import type { Translation } from '../types.ts';
 const WAS = { critical: 'kritisch', warning: 'Warnung', info: 'Empfehlung' } as const;
 
 export const health: Translation<typeof en> = {
-  title: 'Prüfung',
+  title: 'Prüfung der Planung',
   all: 'Alle Befunde',
   withCount: (title, n) => `${title} (${n})`,
   counts: {
@@ -125,7 +125,7 @@ export const health: Translation<typeof en> = {
     now: 'Im Cluster gerade kaputt',
     nowText: (day) =>
       `Ausgelesen am ${day}. Die Zahl unten gilt der Planung und zählt das nicht mit.`,
-    toOperation: 'Zur Seite „Betrieb“',
+    toOperation: 'Zum Zustand des Clusters',
     first: 'Hier beginnen',
     firstText: 'Von allen Befunden hat dieser die schlimmsten Folgen.',
     allClear: 'Nichts Kritisches und keine Warnungen.',
@@ -170,7 +170,7 @@ export const health: Translation<typeof en> = {
     portsRow: (host, ports) => `${host}: ${ports}`,
   },
   card: {
-    goToOperation: 'Zur Seite Betrieb',
+    goToOperation: 'Zum Zustand des Clusters',
     goToDetails: 'Einzelheiten zeigen',
     showAll: (n) => `Alle ${n} anzeigen`,
     showLess: 'Weniger anzeigen',
@@ -217,7 +217,7 @@ export const health: Translation<typeof en> = {
       n === 1 ? '1 akzeptiertes Risiko wieder ansehen' : `${n} akzeptierte Risiken wieder ansehen`,
     dueText: 'Gilt die Begründung noch? Entscheide neu oder widerrufe es.',
     later: 'Akzeptierte Risiken, die du später wieder ansiehst',
-    link: 'Auf der Seite Prüfung zeigen',
+    link: 'Auf der Seite „Prüfung der Planung“ zeigen',
   },
   dialog: {
     again: (finding) => `Neu entscheiden: ${finding}`,

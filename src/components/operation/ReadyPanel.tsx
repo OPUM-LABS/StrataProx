@@ -5,7 +5,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { localDay } from '../../lib/routines.ts';
-import { goToSection } from '../../lib/sections.ts';
+import { goToPart } from '../../lib/places.ts';
 import { hasService } from '../../lib/service.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
@@ -90,10 +90,10 @@ export function ReadyPanel() {
     switch (i.id) {
       case 'reads':
         if (ok) return null;
-        if (!hasService) return go(t.act.read, () => goToSection('op-health'), i.id);
-        return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToSection('history'), i.id);
+        if (!hasService) return go(t.act.read, () => goToPart('op-health'), i.id);
+        return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToPart('history'), i.id);
       case 'guests':
-        return ok ? null : go(t.act.look, () => goToSection('op-health'), i.id);
+        return ok ? null : go(t.act.look, () => goToPart('op-health'), i.id);
       case 'offsite':
         return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
       case 'file':

@@ -25,6 +25,7 @@ import { DeployServers } from './DeployServers.tsx';
 import { useDeployment } from '../service/useDeployment.ts';
 import { useDeployReads } from '../service/useDeployReads.ts';
 import { deployableBackup } from '../../engine/pbsScript.ts';
+import { goToPart } from '../../lib/places.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { PlanGuide, type GoToPlan } from './PlanGuide.tsx';
@@ -177,10 +178,9 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const designFirst = unfinished && !deployment && total.done === 0;
   const go: GoToPlan = (to, section, node) => {
     if (node) setSelected(node);
-    if (to === 'operate') window.location.hash = toHash({ view: 'operation' });
-    else onTabChange(to);
-    // A routine that is due stands under Today.
-    if (section) openSection(to === 'operate' ? [section, 'op-today'] : [section]);
+    if (to === 'operate') return goToPart(section === 'plan-routines' ? section : 'op-today');
+    onTabChange(to);
+    if (section) openSection([section]);
   };
   /** The deployment runs the backup server's script too. */
   const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));

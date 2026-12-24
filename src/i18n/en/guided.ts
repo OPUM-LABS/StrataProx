@@ -9,7 +9,6 @@ export const guided = {
       'One server after the other, while the guests go on running on the others. StrataProx shows every command and checks the result; you run the commands yourself.',
     introAlone:
       'With a single server the guests stop while it restarts, so choose a time when nobody needs them. StrataProx shows every command and checks the result; you run the commands yourself.',
-    back: 'Back to Operation',
     section: 'Updates',
     sectionText: 'What waits on each server, as of the last read.',
     server: 'Server',
@@ -21,7 +20,7 @@ export const guided = {
     security: (n: number) => `${n} for security`,
     restart: 'A restart is still open',
     oldScript:
-      'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Health of the cluster”, or read with the current script.',
+      'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Cluster status”, or read with the current script.',
     start: 'Go server by server',
     goOn: 'Go on with the updates',
     running: (n: number, of: number) =>
@@ -162,7 +161,7 @@ export const guided = {
       others:
         'The backup server and the third vote get updates too: run apt update and apt full-upgrade there as well.',
       skipped: (hosts: string) => `Left out, so their updates still wait: ${hosts}`,
-      text: 'The updates are recorded in the log of the Operation page.',
+      text: 'The updates are recorded in the log under Operation → Tasks.',
       who: 'Done by',
       done: 'Finish and record',
       note: (done: number, of: number) => `${done} of ${of} servers`,
@@ -274,7 +273,7 @@ export const guided = {
     title: 'Firewall rules and permissions',
     text: 'Who may do what in Proxmox VE, and what its firewall lets through, as of the last read. StrataProx keeps both, so they come back after a loss. It never has passwords, second factors or the values of API tokens.',
     oldScript:
-      'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Health of the cluster”, or read with the current script.',
+      'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Cluster status”, or read with the current script.',
     accounts: (n: number, admins: number) =>
       `${n === 1 ? '1 account or token' : `${n} accounts and tokens`}, ${admins} of them may do everything`,
     who: 'Account',

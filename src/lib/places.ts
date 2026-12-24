@@ -1,0 +1,59 @@
+import { goToElement } from './focusField.ts';
+import { toHash, type Route } from './routes.ts';
+import { goToSection } from './sections.ts';
+
+/** The pages under Operation; the left column shows them all, whichever is open. */
+export const OPERATION_VIEWS = [
+  'operation',
+  'tasks',
+  'updates',
+  'security',
+  'loss',
+  'status',
+  'check',
+] as const;
+export type OperationView = (typeof OPERATION_VIEWS)[number];
+
+/** Which of them a page belongs to; null = not to Operation. */
+export const operationPage = (view: Route['view']): OperationView | null =>
+  view === 'restore-test' || view === 'rebuild'
+    ? 'loss'
+    : (OPERATION_VIEWS as readonly string[]).includes(view)
+      ? (view as OperationView)
+      : null;
+
+/** Where the parts of Operation are, so that one can be reached from everywhere. */
+export const PARTS = {
+  'op-today': 'operation',
+  'plan-routines': 'tasks',
+  'op-once': 'tasks',
+  'op-log': 'tasks',
+  'op-mail': 'tasks',
+  'op-updates': 'updates',
+  'op-health': 'status',
+  'op-access': 'status',
+  history: 'status',
+  'op-restore': 'loss',
+  'op-ready': 'loss',
+  'op-loss': 'loss',
+} as const satisfies Record<string, OperationView>;
+export type Part = keyof typeof PARTS;
+
+const selectorOf = (id: string) => `[data-section="${CSS.escape(id)}"], #${CSS.escape(id)}`;
+
+/** Goes to a part of Operation, on this page or on its own. */
+export function goToPart(id: Part): void {
+  if (document.querySelector(`[data-section="${CSS.escape(id)}"]`)) return goToSection(id);
+  goToElement(toHash({ view: PARTS[id] }), [selectorOf(id)]);
+}
+
+export type TopTab = 'wizard' | 'guests' | 'output' | 'operation' | 'change' | 'docs';
+/** The tab of the top bar a page is under; null = under none, as it is not about the project. */
+export function topTab(route: Route, running: boolean): TopTab | null {
+  if (operationPage(route.view)) return 'operation';
+  if (route.view === 'health' || route.view === 'ups') return 'wizard';
+  if (route.view === 'output' && running) return route.tab === 'export' ? 'docs' : 'change';
+  return isTab(route.view) ? route.view : null;
+}
+const isTab = (view: Route['view']): view is TopTab & Route['view'] =>
+  ['wizard', 'guests', 'output', 'operation', 'change', 'docs'].includes(view);

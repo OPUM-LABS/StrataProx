@@ -46,7 +46,7 @@ export const app: Translation<typeof en> = {
     exportTitle: 'Projekt exportieren (JSON)',
     lightTheme: 'Zum hellen Design wechseln',
     darkTheme: 'Zum dunklen Design wechseln',
-    toggleTheme: 'Design umschalten',
+    menu: 'Sprache, Darstellung und Einstellungen',
     reset: 'Projekt zurücksetzen',
     resetConfirm:
       'Projekt auf die Vorgaben zurücksetzen? Alle Änderungen gehen verloren – bei Bedarf vorher exportieren.',

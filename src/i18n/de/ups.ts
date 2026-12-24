@@ -6,7 +6,6 @@ export const ups: Translation<typeof en> = {
   intro:
     'Für Server, die schon laufen. Sie fahren dann bei einem Stromausfall rechtzeitig herunter, wenn die Batterie zur Neige geht. StrataProx zeigt die Befehle nur; ausführen musst du sie selbst.',
   link: 'USV einrichten und reparieren',
-  back: 'Zurück',
   manual: 'NUT-Handbuch',
   byPlan: {
     text: 'Dieser Cluster nutzt HA oder Ceph und muss deshalb vor dem Stoppen der Server Bescheid bekommen. Diese Dateien sind für ihn gemacht und tun das.',

@@ -489,8 +489,8 @@ export const projects = {
       'A yellow triangle: your cluster differs from what the plan can show. A question mark: the servers do not tell.',
     gaps: 'Possible gaps',
     gapsHint: (score: number) =>
-      `What the health check finds on this cluster. Health: ${score} of 100; what is not known does not count.`,
-    gapsCreated: 'The health check in the project shows the same, with links.',
+      `What the design check finds on this cluster. Health: ${score} of 100; what is not known does not count.`,
+    gapsCreated: 'The design check in the project shows the same, with links.',
     noGaps: 'Nothing found.',
     found: 'Recognised',
     foundHint: 'Taken over as it is on the servers.',
@@ -630,6 +630,8 @@ export const projects = {
     none: '—',
   },
   change: {
+    page: 'Change the cluster',
+    onPage: 'On this page',
     banner: (name: string) => `Change “${name}” is open`,
     bannerText:
       'The design edits the target: how the cluster should look afterwards, not the cluster as it runs today.',
@@ -738,11 +740,11 @@ export const projects = {
     unplanned: 'Also changed, but not planned by StrataProx',
     riskier: 'The target is less safe than the cluster today',
     riskierText:
-      'The health check finds these in the target but not in the cluster as it runs. Settle them before you start, or accept them knowingly.',
+      'The design check finds these in the target but not in the cluster as it runs. Settle them before you start, or accept them knowingly.',
     network: 'Network changes',
     storage: 'Storage changes',
     order: 'To order for the target',
-    rules: 'What the health check says about the target',
+    rules: 'What the design check says about the target',
     rulesNew: 'New',
     rulesResolved: 'No longer reported',
     stagesLabel: 'Stages of the change',

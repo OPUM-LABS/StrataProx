@@ -398,31 +398,24 @@ export function searchEntries(
       'step',
       [s.title, s.id.replace(/[.-]/g, ' ')],
       t.output.operation.title,
-      '#/operation',
+      '#/tasks',
       [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
       firstWords(s.commands),
     ),
   );
-  for (const [id, key] of [
-    ['op-today', 'today'],
-    ['op-health', 'health'],
-  ] as const)
-    page(
-      id,
-      'page',
-      [t.output.operation[key], alt.output.operation[key]],
-      t.output.operation.title,
-      '#/operation',
-      [section(id)],
-    );
-  page(
-    'op-ready',
-    'page',
-    [t.projects.ready.title, alt.projects.ready.title],
-    t.output.operation.title,
-    '#/operation',
-    [section('op-ready')],
-  );
+  const operation = (
+    id: string,
+    title: (m: typeof t) => string,
+    view: 'operation' | 'tasks' | 'updates' | 'status' | 'loss' | 'check',
+    words = '',
+  ) =>
+    page(id, 'page', [title(t), title(alt)], t.output.operation.title, toHash({ view }), id.startsWith('op-') || id === 'history' ? [section(id)] : [], words); // prettier-ignore
+  operation('today', (m) => m.output.operation.today, 'operation');
+  operation('tasks', (m) => m.output.view.routines.title, 'tasks', 'routines due calendar fällig kalender aufgaben'); // prettier-ignore
+  operation('status', (m) => m.output.operation.health, 'status', 'health ceph quorum swap ram gesundheit'); // prettier-ignore
+  operation('loss', (m) => m.output.operation.loss, 'loss', 'disaster recovery katastrophe');
+  operation('op-ready', (m) => m.projects.ready.title, 'loss');
+  operation('check', (m) => m.output.operation.against, 'check', 'compare differences check against vergleichen unterschiede'); // prettier-ignore
 
   const guide = guestGuide(config, {}, locale);
   const altGuide = guestGuide(config, {}, other(locale));

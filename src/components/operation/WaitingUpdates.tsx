@@ -1,31 +1,27 @@
-import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { isUpToDate, serverUpdates } from '../../engine/updateRound.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
 const head = 'py-1.5 pr-3 font-medium';
 
-/** What waits on each server, and the way through installing it. */
-export function UpdatesPanel() {
+/** What waits on each server; the guide below installs it. */
+export function WaitingUpdates() {
   const t = useT().guided.updates;
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
-  const round = useProject((s) => s.updateRound);
   const list = useMemo(
     () => serverUpdates(runningState({ config, servers, change, asRuns }).config, servers),
     [config, servers, change, asRuns],
   );
   const told = list.some((s) => s.updates);
   return (
-    <FormSection id="op-updates" title={t.section} description={t.sectionText}>
+    <FormSection id="op-updates" title={t.waiting}>
       {told ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[340px] text-sm">
@@ -73,20 +69,6 @@ export function UpdatesPanel() {
       ) : (
         <p className="text-sm">{t.oldScript}</p>
       )}
-      {round && (
-        <p className="text-sm font-medium">
-          {t.running(Object.keys(round.done).length, round.order.length)}
-        </p>
-      )}
-      <div>
-        <Button
-          variant={round ? 'primary' : 'secondary'}
-          icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-          onClick={() => (window.location.hash = toHash({ view: 'updates' }))}
-        >
-          {round ? t.goOn : t.start}
-        </Button>
-      </div>
     </FormSection>
   );
 }
