@@ -1,14 +1,19 @@
-import { gunzipSync } from 'node:zlib';
+import { Readable } from 'node:stream';
+import { createGunzip, gunzipSync } from 'node:zlib';
 import { KERNEL, type Maker, type MakerFix } from '../src/engine/makers.ts';
 import { unbzip2 } from './bzip2.ts';
+import { unzstd } from './zstd.ts';
 
-/** Fetches the lists of Alpine, Ubuntu, AlmaLinux and Rocky Linux and brings them into one form. */
+/** Fetches the lists of the makers (engine/makers.ts) and brings them into one form. */
 
 export interface KeptMakerList {
   fixes: MakerFix[];
   known?: string[];
   /** When the names were fetched, if that is not each time. */
   knownAt?: number;
+  /** RHEL: up to when the notices are there, and when all of them were fetched. */
+  until?: string;
+  wholeAt?: number;
 }
 /** The whole file, at most this many bytes. */
 export type Get = (url: string, max: number) => Promise<Buffer>;
@@ -21,6 +26,7 @@ function unpack(file: Buffer): string {
   let b = file;
   for (let i = 0; i < 3 && b[0] === 0x1f && b[1] === 0x8b; i++)
     b = gunzipSync(b, { maxOutputLength: 300 * MB });
+  if (b.length > 4 && b.readUInt32LE(0) === 0xfd2fb528) b = unzstd(b, 300 * MB);
   return b.toString('utf8');
 }
 const unexpected = () => new Error('not the list that was expected');
@@ -172,6 +178,9 @@ async function ubuntu(
   return { fixes, ...known };
 }
 
+/** Only for finding mistakes in a program. */
+const DEBUG = /-debug(?:info|source)(?:-common)?$/;
+
 const attribute = (tag: string, name: string) =>
   new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
 
@@ -185,11 +194,17 @@ export function rpmFixes(xml: string): MakerFix[] {
     if (attribute(head!, 'type') !== 'security') continue;
     const text = (tag: string) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(body!)?.[1] ?? '';
     const id = text('id');
-    const title = short(text('title').replaceAll('&amp;', '&'));
+    // Fedora puts only the name of the package into the title.
+    const own = text('title');
+    const title = short((/\.fc\d+/.test(own) ? text('summary') || own : own).replaceAll('&amp;', '&')); // prettier-ignore
     const cves = [
       ...new Set(
         [...body!.matchAll(/<reference\b([^>]*)>/g)]
-          .map((m) => attribute(m[1]!, 'id'))
+          // Fedora names the entry in its tracker, and the hole in the title of it.
+          .flatMap((m) => [
+            attribute(m[1]!, 'id'),
+            ...(attribute(m[1]!, 'title').match(/CVE-\d{4}-\d{4,}/g) ?? []),
+          ])
           .filter((c) => CVE.test(c)),
       ),
     ];
@@ -199,7 +214,7 @@ export function rpmFixes(xml: string): MakerFix[] {
       const by = new Map<string, MakerFix>();
       for (const [, p] of collection!.matchAll(/<package\b([^>]*)>/g)) {
         const [name, arch] = [attribute(p!, 'name'), attribute(p!, 'arch')];
-        if (!name || !/^(?:x86_64|noarch)$/.test(arch)) continue;
+        if (!name || DEBUG.test(name) || !/^(?:x86_64|aarch64|noarch)$/.test(arch)) continue;
         const fixed = `${attribute(p!, 'epoch') || '0'}:${attribute(p!, 'version')}-${attribute(p!, 'release')}`; // prettier-ignore
         const fix = by.get(fixed) ?? {
           ...{ id, title, cves, fixed, names: [] },
@@ -232,35 +247,288 @@ export function rightStreams(fixes: readonly MakerFix[]): MakerFix[] {
   });
 }
 
+/** The same repair from two repositories, with the names of both. */
+function oneOfEach(fixes: readonly MakerFix[]): MakerFix[] {
+  const by = new Map<string, MakerFix>();
+  for (const f of fixes) {
+    const key = [f.id, f.fixed, f.module].join(' ');
+    const known = by.get(key);
+    by.set(key, known ? { ...known, names: [...new Set([...known.names, ...f.names])] } : f);
+  }
+  return [...by.values()];
+}
+
 const REPOSITORY = {
   almalinux: 'https://repo.almalinux.org/almalinux',
   rocky: 'https://dl.rockylinux.org/pub/rocky',
 };
+/** The notices of one repository; which file they are in stands in its index. */
+async function repository(at: string, get: Get): Promise<MakerFix[]> {
+  const index = (await get(`${at}repodata/repomd.xml`, MB)).toString('utf8');
+  const data = /<data type="updateinfo">.*?<\/data>/s.exec(index)?.[0] ?? '';
+  const file = /href="(repodata\/[\w.-]+\.(?:gz|zst))"/.exec(data)?.[1];
+  if (!file) throw unexpected();
+  return rpmFixes(unpack(await get(at + file, 60 * MB)));
+}
+
 async function rpm(maker: 'almalinux' | 'rocky', release: string, get: Get) {
-  const parts = await Promise.all(
-    ['BaseOS', 'AppStream', 'CRB'].map(async (part) => {
-      const at = `${REPOSITORY[maker]}/${release}/${part}/x86_64/os/`;
-      const index = (await get(`${at}repodata/repomd.xml`, MB)).toString('utf8');
-      const data = /<data type="updateinfo">.*?<\/data>/s.exec(index)?.[0] ?? '';
-      const file = /href="(repodata\/[\w.-]+\.gz)"/.exec(data)?.[1];
-      if (!file) throw unexpected();
-      return rpmFixes(unpack(await get(at + file, 60 * MB)));
-    }),
-  );
-  const fixes = rightStreams(parts.flat());
+  const parts = ['BaseOS', 'AppStream', release === '8' ? 'PowerTools' : 'CRB'];
+  const of = (part: string, arch: string) =>
+    repository(`${REPOSITORY[maker]}/${release}/${part}/${arch}/os/`, get);
+  // The versions are the same, but now and then a notice is only in one of the two.
+  const all = await Promise.all([
+    ...parts.map((p) => of(p, 'x86_64')),
+    ...parts.map((p) => of(p, 'aarch64').catch(() => [])),
+  ]);
+  const fixes = rightStreams(oneOfEach(all.flat()));
   if (fixes.length < 100) throw unexpected();
   return { fixes };
 }
 
-export const fetchMakerList = (
+const FEDORA = 'https://dl.fedoraproject.org/pub';
+async function fedora(release: string, get: Get): Promise<KeptMakerList> {
+  const part = `fedora/linux/updates/${release}/Everything/x86_64/`;
+  // Some time after its end a release moves into the archive.
+  const fixes = await repository(`${FEDORA}/${part}`, get).catch(() => repository(`${FEDORA}/archive/${part}`, get)); // prettier-ignore
+  if (fixes.length < 20) throw unexpected();
+  return { fixes };
+}
+
+// ------------------------------------------------------------------ RHEL
+
+const RED_HAT = 'https://access.redhat.com/hydra/rest/securitydata/csaf.json';
+/** When each version came out, so that nothing before it is asked for. */
+const RHEL_SINCE: Record<string, string> = { '8': '2019-05-01', '9': '2022-05-01', '10': '2025-05-01' }; // prettier-ignore
+const PAGE = 5000;
+const DAY = 24 * 3600_000;
+/** Notices can still change some days later; all of them are fetched anew once in a while. */
+const OVERLAP = 14 * DAY;
+const WHOLE_FRESH = 45 * DAY;
+
+interface RedHatNotice {
+  RHSA?: unknown;
+  severity?: unknown;
+  released_on?: unknown;
+  CVEs?: unknown;
+  released_packages?: unknown;
+}
+
+/**
+ * `openssl-libs-1:3.5.10-1.el9_9.x86_64`, and of a stream
+ * `nodejs-1:26.15.1-2.module+el9.9.0+25661+8685f9e9.x86_64::nodejs:26`. Other products of Red Hat have
+ * a mark of their own behind it (`el9ap`), or in front (`rhaos4.16.el9`); one of them is enough, as
+ * the rest of such a notice can have the names of RHEL.
+ */
+const OTHER_PRODUCT = /rhaos|\.assembly\.|\.el\d+[a-z]/;
+const RED_HAT_PACKAGE = /^(.+)-(\d+):([^-\s]+)-([^-\s]+)\.(?:x86_64|aarch64|noarch)(?:::([\w.+-]+:[\w.+-]+))?$/; // prettier-ignore
+/** `el9_9.8` and `module+el9.9.0+…` are of 9.9; the 2 of `el9.2` is only a counter. */
+const DIST = /(?:^|\.)(?:el(\d+)(?:_(\d+))?|module\+el(\d+)\.(\d+))(?:[.+][\w.+]*)?$/;
+
+export function redHatFixes(
+  notices: readonly RedHatNotice[],
+  release: string,
+): (MakerFix & { day: string })[] {
+  // prettier-ignore
+  return notices.flatMap((n) => {
+    const id = /^RH[SBE]A-\d{4}:\d+$/.exec(String(n.RHSA))?.[0];
+    const day = /^\d{4}-\d\d-\d\d/.exec(String(n.released_on))?.[0];
+    if (!id || !day || !Array.isArray(n.released_packages)) return [];
+    if (n.released_packages.some((x) => OTHER_PRODUCT.test(String(x)))) return [];
+    const cves = (Array.isArray(n.CVEs) ? n.CVEs : []).map(String).filter((c) => CVE.test(c));
+    const by = new Map<string, MakerFix & { day: string }>();
+    let first = '';
+    for (const x of n.released_packages) {
+      const [, name = '', epoch = '', version = '', rest = '', module] = RED_HAT_PACKAGE.exec(String(x)) ?? []; // prettier-ignore
+      if (!name || DEBUG.test(name) ) continue;
+      const [, plain, plainMinor, ofModule, moduleMinor] = DIST.exec(rest) ?? [];
+      const [major, minor] = [plain ?? ofModule, plainMinor ?? moduleMinor];
+      if (major !== release) continue;
+      first ||= name;
+      const fixed = `${epoch}:${version}-${rest}`;
+      const key = `${fixed} ${module ?? ''}`;
+      const fix = by.get(key) ?? {
+        ...{ id, title: '', cves, fixed, names: [], day },
+        ...(module ? { module } : {}),
+        ...(minor ? { minor: Number(minor) } : {}),
+      };
+      if (!fix.names.includes(name)) fix.names.push(name);
+      by.set(key, fix);
+    }
+    const severity = String(n.severity ?? '');
+    const title = short(`${severity.charAt(0).toUpperCase()}${severity.slice(1)}: ${first}`);
+    return [...by.values()].map((f) => ({ ...f, title }));
+  });
+}
+
+/**
+ * From when a newer minor version is there, what comes for the older one is only for those who stay
+ * on it. That day follows from the notices for the newer one: a few, as a single one can be early.
+ * Some are built for the older one and meant for all: then the newer one gets none for the same hole.
+ */
+export function markMinors<T extends MakerFix & { day: string }>(fixes: readonly T[]): T[] {
+  const days = new Map<number, Map<string, string>>();
+  for (const { minor, day, id } of fixes)
+    if (minor !== undefined) days.set(minor, (days.get(minor) ?? new Map<string, string>()).set(id, day)); // prettier-ignore
+  const from = [...days].flatMap(([minor, all]) => {
+    const day = [...all.values()].sort()[4];
+    return day ? [[minor, day] as const] : [];
+  });
+  /** `gmp-6.1.2-11.el8` names none: it is of the one that was the newest that day. */
+  const minorOf = (f: T) =>
+    f.minor ?? Math.max(0, ...from.filter(([, day]) => day <= f.day).map(([m]) => m));
+  /** By name and hole: the newest minor version that got a repair. */
+  const newest = new Map<string, number>();
+  for (const f of fixes) {
+    const minor = minorOf(f);
+    for (const n of f.names)
+      for (const c of f.cves) newest.set(`${n} ${c}`, Math.max(newest.get(`${n} ${c}`) ?? 0, minor)); // prettier-ignore
+  }
+  return fixes.map((f) => {
+    const { minor, day, names, cves } = f;
+    const marked = { ...f };
+    delete marked.eus;
+    if (minor === undefined) return marked;
+    const next = from.filter(([m]) => m > minor).map(([, d]) => d).sort()[0]; // prettier-ignore
+    const late = next !== undefined && day > next;
+    const hasNewer = names.some((n) => cves.some((c) => newest.get(`${n} ${c}`)! > minor));
+    return late && hasNewer ? { ...marked, eus: true as const } : marked;
+  });
+}
+
+async function redHat(
+  release: string,
+  get: Get,
+  before: KeptMakerList | null,
+  now: number,
+): Promise<KeptMakerList> {
+  // prettier-ignore
+  const since = RHEL_SINCE[release];
+  if (!since) throw new Error('not known yet');
+  const old = before?.until && now - (before.wholeAt ?? 0) < WHOLE_FRESH ? before : null;
+  const after = old ? new Date(Date.parse(old.until!) - OVERLAP).toISOString().slice(0, 10) : since;
+  const got: (MakerFix & { day: string })[] = [];
+  let until = old?.until ?? since;
+  for (let page = 1; page < 60; page++) {
+    const text = (await get(`${RED_HAT}?after=${after}&per_page=${PAGE}&page=${page}`, 200 * MB)).toString('utf8'); // prettier-ignore
+    const notices = JSON.parse(text) as RedHatNotice[];
+    if (!Array.isArray(notices)) throw unexpected();
+    got.push(...redHatFixes(notices, release));
+    for (const n of notices) {
+      const day = String(n.released_on).slice(0, 10);
+      if (/^\d{4}-\d\d-\d\d$/.test(day) && day > until) until = day;
+    }
+    if (notices.length < PAGE) break;
+  }
+  const ids = new Set(got.map((f) => f.id));
+  const kept = ((old?.fixes ?? []) as typeof got).filter((f) => !ids.has(f.id));
+  const fixes = markMinors([...kept, ...got]);
+  if (fixes.length < 100) throw unexpected();
+  return { fixes, until, wholeAt: old?.wholeAt ?? now };
+}
+
+// ------------------------------------------------------------------ SLES and openSUSE
+
+/**
+ * The OVAL of SUSE, line by line, as it is up to 200 MB. A definition is one notice; its tests lead
+ * to the name of a package and to the version below which it has the holes. Tumbleweed has no
+ * notices, only the holes that a package has no more from a version on (`byHole`); elsewhere such
+ * definitions just say how a package came with the system.
+ */
+export async function suseFixes(
+  blocks: AsyncIterable<Buffer>,
+  byHole = false,
+): Promise<MakerFix[]> {
+  const notices: { id: string; title: string; cves: string[]; tests: string[] }[] = [];
+  const [objectOf, stateOf, nameOf, versionOf] = [new Map(), new Map(), new Map(), new Map()] as Map<string, string>[]; // prettier-ignore
+  let notice: (typeof notices)[number] | null = null;
+  let at = '';
+  let whole = false;
+  const line = (l: string) => {
+    let m: RegExpExecArray | null;
+    if (l.includes('<definition ')) notice = { id: '', title: '', cves: [], tests: [] };
+    else if (l.includes('</definition>')) {
+      if (notice?.id) notices.push(notice);
+      else if (notice && byHole)
+        for (const id of notice.cves) notices.push({ ...notice, id, title: '', cves: [id] });
+      notice = null;
+    } else if (notice) {
+      if ((m = /<title>([^<]*)<\/title>/.exec(l)))
+        notice.title = short(m[1]!.replaceAll('&amp;', '&'));
+      else if ((m = /ref_id="([^"]+)"[^>]*source="([\w-]+)"/.exec(l))) {
+        if (m[2] === 'CVE' && CVE.test(m[1]!)) notice.cves.push(m[1]!);
+        else if (m[2] === 'SUSE-SU' && /^(?:open)?SUSE-[A-Z]+-\d{4}:[\d-]+$/.test(m[1]!)) notice.id = m[1]!; // prettier-ignore
+      } else if ((m = /<criterion test_ref="([^"]+)"/.exec(l))) notice.tests.push(m[1]!);
+    } else if ((m = /<rpminfo_(?:test|object|state) id="([^"]+)"/.exec(l))) at = m[1]!;
+    else if ((m = /object_ref="([^"]+)"/.exec(l))) objectOf!.set(at, m[1]!);
+    else if ((m = /state_ref="([^"]+)"/.exec(l))) stateOf!.set(at, m[1]!);
+    else if ((m = /<name>([^<]+)<\/name>/.exec(l))) nameOf!.set(at, m[1]!);
+    else if ((m = /<evr [^>]*operation="less than"[^>]*>([^<]+)</.exec(l)))
+      versionOf!.set(at, m[1]!);
+    else if (l.includes('</oval_definitions>')) whole = true;
+  };
+  let rest = '';
+  for await (const b of blocks) {
+    const lines = (rest + b.toString('latin1')).split('\n');
+    rest = lines.pop()!;
+    lines.forEach(line);
+  }
+  line(rest);
+  if (!whole) throw unexpected();
+  return notices.flatMap(({ tests, ...about }) => {
+    const by = new Map<string, MakerFix>();
+    for (const t of tests) {
+      const name = nameOf!.get(objectOf!.get(t) ?? '');
+      const fixed = versionOf!.get(stateOf!.get(t) ?? '');
+      // Whether the system is the one it is about has no version.
+      if (!name || !fixed) continue;
+      const fix = by.get(fixed) ?? { ...about, fixed, names: [] };
+      if (!fix.names.includes(name)) fix.names.push(name);
+      by.set(fixed, fix);
+    }
+    return [...by.values()];
+  });
+}
+
+const SUSE = 'https://ftp.suse.com/pub/projects/security/oval';
+async function suse(maker: 'suse' | 'opensuse', release: string, get: Get): Promise<KeptMakerList> {
+  const [major, minor] = release.split('.');
+  const name =
+    release === 'tumbleweed'
+      ? 'opensuse.tumbleweed'
+      : maker === 'opensuse'
+        ? `opensuse.leap.${release}`
+        : `suse.linux.enterprise.${major === '15' ? `15-sp${minor}` : release}`;
+  const file = await get(`${SUSE}/${name}-patch.xml.gz`, 100 * MB);
+  const zip = createGunzip();
+  Readable.from([file])
+    .on('error', (e) => zip.destroy(e))
+    .pipe(zip);
+  const fixes = await suseFixes(zip as AsyncIterable<Buffer>, release === 'tumbleweed');
+  if (fixes.length < 100) throw unexpected();
+  return { fixes };
+}
+
+export function fetchMakerList(
   maker: Maker,
   release: string,
   get: Get,
   before: KeptMakerList | null = null,
   now = Date.now(),
-): Promise<KeptMakerList> =>
-  maker === 'alpine'
-    ? alpine(release, get)
-    : maker === 'ubuntu'
-      ? ubuntu(release, get, before, now)
-      : rpm(maker, release, get);
+): Promise<KeptMakerList> {
+  switch (maker) {
+    case 'alpine':
+      return alpine(release, get);
+    case 'ubuntu':
+      return ubuntu(release, get, before, now);
+    case 'almalinux':
+    case 'rocky':
+      return rpm(maker, release, get);
+    case 'fedora':
+      return fedora(release, get);
+    case 'rhel':
+      return redHat(release, get, before, now);
+    case 'suse':
+    case 'opensuse':
+      return suse(maker, release, get);
+  }
+}

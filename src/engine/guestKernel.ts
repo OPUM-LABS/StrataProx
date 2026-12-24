@@ -54,27 +54,39 @@ export const ubuntuKernels = (list: PackageList): string[] =>
     .flatMap((p) => /^linux-image-(?:unsigned-)?(\d.*)$/.exec(p.name)?.[1] ?? [])
     .sort((a, b) => compareDeb(abiOf(a) ?? '0', abiOf(b) ?? '0'));
 
+/** Name and version of the package of the kernel that runs, from `uname -r`; null = none of theirs. */
+function packageOf(list: PackageList): { name: string; version: string } | null {
+  const uname = list.uname ?? '';
+  // `6.12.43-0-lts` is linux-lts 6.12.43-r0.
+  if (list.os === 'alpine') {
+    const m = /^(\d+(?:\.\d+)+)-(\d+)-([a-z][\w-]*)$/.exec(uname);
+    return m && { name: `linux-${m[3]}`, version: `${m[1]}-r${m[2]}` };
+  }
+  // `6.4.0-150700.53.22-default` is kernel-default 6.4.0-150700.53.22.1: the last number is missing.
+  if (/suse|^sle[sd]/.test(list.os)) {
+    const m = /^(\d[\w.]*-\d[\d.]*)-([a-z]\w*)$/.exec(uname);
+    const name = m && `kernel-${m[2]}`;
+    const mine = list.packages.find((p) => p.name === name && p.version.startsWith(`0:${m![1]}.`));
+    return mine ? { name: mine.name, version: mine.version } : null;
+  }
+  // `5.14.0-570.12.1.el9_6.x86_64`, with `+rt` or `+64k` for the special ones.
+  const m = /^(\d[\w.~-]*\.(?:el|fc)\d+\w*(?:\.[\w.]+)?)\.(?:x86_64|aarch64|s390x|ppc64le)(?:\+([\w-]+))?$/.exec(uname); // prettier-ignore
+  return m && { name: `kernel-${m[2] ? `${m[2]}-` : ''}core`, version: `0:${m[1]}` };
+}
+
 /**
- * Alpine, AlmaLinux and Rocky Linux: the version of the package stands in `uname -r`. null = it is
- * none of theirs, or it was not told.
+ * Alpine and those with rpm: the version of the package stands in `uname -r`. null = it is none of
+ * theirs, or it was not told.
  */
 export function packagedKernel(
   list: PackageList,
 ): { name: string; version: string; ask: (fixed: string) => Answer } | null {
-  const uname = list.uname ?? '';
   const alpine = list.os === 'alpine';
   const compare = alpine ? compareApk : compareRpm;
-  // `6.12.43-0-lts` is linux-lts 6.12.43-r0.
-  const apk = /^(\d+(?:\.\d+)+)-(\d+)-([a-z][\w-]*)$/.exec(uname);
-  // `5.14.0-570.12.1.el9_6.x86_64`, with `+rt` or `+64k` for the special ones.
-  const rpm = /^(\d[\w.~-]*\.el\d+\w*(?:\.[\w.]+)?)\.(?:x86_64|aarch64|s390x|ppc64le)(?:\+(\w+))?$/.exec(uname); // prettier-ignore
-  const name = alpine
-    ? apk && `linux-${apk[3]}`
-    : rpm && `kernel-${rpm[2] ? `${rpm[2]}-` : ''}core`;
-  const version = alpine ? apk && `${apk[1]}-r${apk[2]}` : rpm && `0:${rpm[1]}`;
+  const { name, version } = packageOf(list) ?? {};
   const installed = list.packages.filter((p) => p.name === name);
   if (!name || !version || installed.length === 0) return null;
-  // `dnf` never takes the running one away, so another one is not of the maker.
+  // `dnf` and `zypper` never take the running one away, so another one is not of the maker.
   if (!alpine && !installed.some((p) => compareRpm(p.version, version) === 0)) return null;
   return {
     name,

@@ -57,7 +57,11 @@ done 2> /dev/null | lines
 
 if have rpm && rpm -q --quiet -f /etc/os-release 2> /dev/null; then
   heading rpm
-  rpm -qa --qf '%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\t%{MODULARITYLABEL}\\t%{VENDOR}\\n' 2> /dev/null | lines
+  # An older rpm, as SLES 15 has it, knows nothing of streams, and then prints nothing at all.
+  for stream in '%{MODULARITYLABEL}' '(none)'; do
+    [ -n "$(rpm -q --qf "$stream" -f /etc/os-release 2> /dev/null)" ] || continue
+    rpm -qa --qf "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\t$stream\\t%{VENDOR}\\n" 2> /dev/null; break
+  done | lines
 elif [ -r "$ROOT/var/lib/dpkg/status" ]; then
   heading dpkg; grep -E "$FIELDS" "$ROOT/var/lib/dpkg/status" | lines
 else

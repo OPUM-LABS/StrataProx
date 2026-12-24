@@ -412,6 +412,10 @@ const MAKERS: Record<string, { name: string; url: string }> = {
   ubuntu: { name: 'Ubuntu', url: 'https://ubuntu.com/security/notices' },
   almalinux: { name: 'AlmaLinux', url: 'https://errata.almalinux.org/' },
   rocky: { name: 'Rocky Linux', url: 'https://errata.rockylinux.org/' },
+  rhel: { name: 'RHEL', url: 'https://access.redhat.com/security/data' },
+  fedora: { name: 'Fedora', url: 'https://bodhi.fedoraproject.org/' },
+  suse: { name: 'SLES', url: 'https://www.suse.com/support/security/oval/' },
+  opensuse: { name: 'openSUSE', url: 'https://www.suse.com/support/security/oval/' },
   synology: { name: 'Synology', url: 'https://www.synology.com/en-global/security/advisory' },
   qnap: { name: 'QNAP', url: 'https://www.qnap.com/en/security-advisories' },
   truenas: { name: 'TrueNAS', url: 'https://security.truenas.com/' },
@@ -435,7 +439,8 @@ function Lists({
     ...Object.entries(makers).map(([key, state]) => {
       const [maker = '', release = ''] = key.split('-');
       const { name, url } = MAKERS[maker] ?? { name: maker, url: '' };
-      return { id: key, url, name: t.lists.maker(`${name} ${release}`.trim()), state };
+      const which = maker !== 'opensuse' ? release : release === 'tumbleweed' ? 'Tumbleweed' : `Leap ${release}`; // prettier-ignore
+      return { id: key, url, name: t.lists.maker(`${name} ${which}`.trim()), state };
     }),
   ];
   return (

@@ -25,11 +25,20 @@ def header(tags):
             data += b"\\0" * (-len(data) % 4); index += struct.pack(">IIII", tag, 4, len(data), 1); data += struct.pack(">I", value)
         else: index += struct.pack(">IIII", tag, 6, len(data), 1); data += value.encode() + b"\\0"
     return struct.pack(">II", len(tags), len(data)) + index + data
+PACKAGES = ([(1000, "acl"), (1001, "2.3.1"), (1002, "3.el9"), (1004, "S3cret"), (1011, "AlmaLinux"), (1044, "acl-2.3.1-3.el9.src.rpm")],
+             [(1000, "nodejs"), (1001, "18.1"), (1002, "1"), (1003, 1), (1011, "Some One (x)!"), (1044, "nodejs-18.1-1.src.rpm"), (5096, "nodejs:18:9:c")],
+             [(1000, "gpg-pubkey"), (1001, "S3cret"), (1002, "1")])
+if sys.argv[2:] == ["suse"]:
+    # A page of slots, then the packages in units of 16 bytes.
+    slots, blobs = struct.pack("<4s7I", b"RpmP", 0, 1, 1, 4, 0, 0, 0), b""
+    for n, tags in enumerate(PACKAGES, 1):
+        b = header(tags); b = struct.pack("<4sIII", b"BlbS", n, 1, len(b)) + b; b += b"\\0" * (-len(b) % 16)
+        slots += struct.pack("<4sIII", b"Slot", n, 256 + len(blobs) // 16, len(b) // 16); blobs += b
+    while len(slots) < 4096: slots += struct.pack("<4sIII", b"Slot", 0, 0, 0)
+    open(sys.argv[1], "wb").write(slots + blobs); sys.exit()
 db = sqlite3.connect(sys.argv[1]); db.execute("PRAGMA journal_mode=WAL")
 db.execute("CREATE TABLE Packages (hnum INTEGER PRIMARY KEY AUTOINCREMENT, blob BLOB NOT NULL)")
-for tags in ([(1000, "acl"), (1001, "2.3.1"), (1002, "3.el9"), (1004, "S3cret"), (1011, "AlmaLinux"), (1044, "acl-2.3.1-3.el9.src.rpm")],
-             [(1000, "nodejs"), (1001, "18.1"), (1002, "1"), (1003, 1), (1011, "Some One (x)!"), (1044, "nodejs-18.1-1.src.rpm"), (5096, "nodejs:18:9:c")],
-             [(1000, "gpg-pubkey"), (1001, "S3cret"), (1002, "1")]):
+for tags in PACKAGES:
     db.execute("INSERT INTO Packages (blob) VALUES (?)", (header(tags),))
 db.commit(); db.close()`;
 
@@ -39,7 +48,7 @@ export function runCollectorSandbox(
     cluster = false,
     rpm = false,
     hostile = false,
-  }: { cluster?: boolean; rpm?: boolean; hostile?: boolean } = {},
+  }: { cluster?: boolean; rpm?: boolean | 'suse'; hostile?: boolean } = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'strataprox-collect-'));
   const put = (path: string, content: string, mode?: number) => {
@@ -669,8 +678,9 @@ L`,
     }
     if (rpm) {
       put('proc/4242/root/var/lib/rpm/x', '');
-      const at = join(root, 'proc/4242/root/var/lib/rpm/rpmdb.sqlite');
-      execFileSync('python3', ['-I', '-c', RPM_DATABASE, at]);
+      const suse = rpm === 'suse';
+      const at = join(root, `proc/4242/root/var/lib/rpm/${suse ? 'Packages.db' : 'rpmdb.sqlite'}`);
+      execFileSync('python3', ['-I', '-c', RPM_DATABASE, at, ...(suse ? ['suse'] : [])]);
     }
     // As `qm` prints the answer of the agent.
     stub(

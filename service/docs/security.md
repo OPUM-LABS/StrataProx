@@ -3,7 +3,7 @@
 On **Operation → Security**, StrataProx compares what is installed on your servers and in your containers with public
 lists of known vulnerabilities. It is off until an administrator switches it on.
 
-**You need:** a [connected server](read-servers.md), and internet access for StrataProx (about 25 to 40 MB a day).
+**You need:** a [connected server](read-servers.md), and internet access for StrataProx (about 25 to 60 MB a day, depending on your systems).
 
 ## What you see
 
@@ -22,13 +22,14 @@ StrataProx looks into a VM only if you allow it, by the tag `strataprox-packages
 the command. The guest agent then hands out the name of the system, its kernel and the list of its packages. Nothing is
 run in the VM, and without the tag nothing is read any more.
 
-This works with Debian, Ubuntu and Alpine. AlmaLinux and Rocky Linux do not let their agent hand out files: connect such
-a VM as described below. There is no list for Windows.
+This works with Debian, Ubuntu and Alpine. RHEL, SLES and their relatives do not work that way: connect such a VM as
+described below. There is no list for Windows.
 
 ## Other machines and NAS
 
 What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server of its own. It also works in a VM, and
-then covers what the guest agent cannot: Docker in the VM, AlmaLinux and Rocky Linux. Such a VM counts once.
+then covers what the guest agent cannot: Docker in the VM, and systems such as RHEL, AlmaLinux, Fedora or SLES. Such
+a VM counts once.
 
 1. Under **Other machines and NAS**, choose **“Connect a machine”** and enter its address.
 2. Compare the fingerprint with the one on the console of the machine.
@@ -80,12 +81,12 @@ checked. Docker inside a VM is checked if you connect the VM as another Linux ma
 
 ## What it can and cannot tell
 
-| Checked                                                            | Not checked                                                 |
-| ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Packages of Debian 12, 13 and 14                                   | Programs installed by hand, and packages from other sources |
-| Packages of Alpine, Ubuntu, AlmaLinux and Rocky Linux (from 9 on)  | Other systems, such as Fedora, openSUSE or Arch             |
-| DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP | Unraid, containers on a NAS, apps of other makers           |
-| Packages of Proxmox, by its security advisories                    | Mistakes in the configuration, web applications, firmware   |
+| Checked                                                                                                         | Not checked                                                    |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Packages of Debian 12, 13 and 14                                                                                | Programs installed by hand, and packages from other sources    |
+| Packages of Alpine, Ubuntu, Fedora, openSUSE, SLES from 15 on, and of RHEL, AlmaLinux and Rocky Linux from 8 on | Other systems, such as Arch, CentOS Stream or Debian before 12 |
+| DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP                                              | Unraid, containers on a NAS, apps of other makers              |
+| Packages of Proxmox, by its security advisories                                                                 | Mistakes in the configuration, web applications, firmware      |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -106,8 +107,12 @@ A list can only hold what somebody has reported. No finding does not mean that n
   packages, and the [advisories of Proxmox](https://forum.proxmox.com/forums/security-advisories.26/) for those Proxmox
   builds. Neither is used for the packages of the other: both fix vulnerabilities without raising the version number
   the rest of the world goes by, so a general list would be wrong. The same goes for Alpine (secdb), Ubuntu (its
-  security notices), AlmaLinux and Rocky Linux (the notices in their repositories, which `dnf` uses): each by its own
-  maker. These four name only what has a fix, not what still waits for one.
+  security notices), AlmaLinux, Rocky Linux and Fedora (the notices in their repositories, which `dnf` uses), RHEL
+  ([Red Hat’s interface for its notices](https://docs.redhat.com/en/documentation/red_hat_security_data_api/)), SLES and
+  openSUSE (the [OVAL of SUSE](https://www.suse.com/support/security/oval/)): each by its own maker. These name only what
+  has a fix, not what still waits for one.
+- **RHEL** is looked after in several minor versions side by side. What Red Hat makes only for those who stay on an older
+  one, such as 9.6, raises no alarm on a newer one, and counts as a repair where it is installed.
 - **How urgent it is:** the list of the American agency CISA of what is used in attacks, and
   [EPSS](https://www.first.org/epss/), an estimate of how likely an attack is in the next 30 days.
 - **Minor vulnerabilities,** which Debian fixes with its next bigger update only, are counted but not listed.
@@ -130,7 +135,10 @@ A list can only hold what somebody has reported. No finding does not mean that n
 - **Limits,** so that no container can disturb the read: 20,000 packages for each machine and 300 containers of Docker
   on each server. What goes beyond is named as not checked.
 - **Files:** `security/` in the data folder. Switching it off deletes them.
-- **Compared with** the tools of the makers on ten systems: `debsecan` for Debian, `oscap` for Ubuntu, `dnf` for
-  AlmaLinux and Rocky Linux, and Trivy for Alpine. Nothing was missing.
+- **Compared with** the tools of the makers on about twenty systems: `debsecan` for Debian, `oscap` with the
+  rules of the makers for Ubuntu, RHEL 9, SLES and openSUSE, `dnf` for AlmaLinux, Rocky Linux and Fedora, and Trivy for
+  Alpine. Nothing was missing.
+- **Not readable from outside:** the packages of RHEL 8 and its relatives in containers, and those of all systems with
+  `rpm` in images on a machine beside the cluster. They are named as not checked.
 
 </details>

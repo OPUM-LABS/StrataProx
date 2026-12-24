@@ -219,9 +219,16 @@ describe('machines with these systems', () => {
     expect(key('ubuntu', '24.04', '../../x')).toBeUndefined();
     expect(key('almalinux', '9.3')).toBe('almalinux-9');
     expect(key('rocky', '10')).toBe('rocky-10');
-    // Its packages lie in another kind of database.
-    expect(key('almalinux', '8.10')).toBeUndefined();
-    expect(key('fedora', '43')).toBeUndefined();
+    expect(key('almalinux', '8.10')).toBe('almalinux-8');
+    expect(key('rhel', '9.9')).toBe('rhel-9');
+    expect(key('fedora', '44')).toBe('fedora-44');
+    expect(key('sles_sap', '15.7')).toBe('suse-15.7');
+    expect(key('opensuse-leap', '16.0')).toBe('opensuse-16.0');
+    expect(key('opensuse-tumbleweed', '20261221')).toBe('opensuse-tumbleweed');
+    expect(key('fedora', 'rawhide')).toBeUndefined();
+    expect(key('sles', '15')).toBeUndefined();
+    expect(key('centos', '9')).toBeUndefined();
+    expect(key('constructor', '9')).toBeUndefined();
   });
 
   it('Alpine goes by the source, Ubuntu by what is installed', () => {
@@ -284,7 +291,7 @@ describe('machines with these systems', () => {
 
   it('without its list nothing is said to be well', () => {
     expect(checkMachine(machine, of('alpine', '3.22.0', 'a 1-r0 a 1-r0'), none).unknown).toBe('list'); // prettier-ignore
-    expect(checkMachine(machine, of('almalinux', '9.5', ''), none).unknown).toBe('packages');
+    expect(checkMachine(machine, of('almalinux', '9.5', ''), none).unknown).toBe('database');
   });
 });
 
@@ -297,10 +304,15 @@ const python = (() => {
   }
 })();
 describe('the collector', () => {
-  it.runIf(python)('reads the database of rpm in a container', SCRIPT_TEST, () => {
-    const raw = JSON.parse(runCollectorSandbox(['--stdout'], { cluster: true, rpm: true })) as Record<string, never>; // prettier-ignore
-    expect(raw.rpm).toEqual([
-      { id: 200, list: 'acl 0:2.3.1-3.el9 acl 0:2.3.1-3.el9 - AlmaLinux\nnodejs 1:18.1-1 nodejs 1:18.1-1 nodejs:18 Some_One_(x)' }, // prettier-ignore
-    ]);
-  });
+  it.runIf(python).each([true, 'suse'] as const)(
+    'reads the database of rpm in a container (%s)',
+    SCRIPT_TEST,
+    (rpm) => {
+      // prettier-ignore
+      const raw = JSON.parse(runCollectorSandbox(['--stdout'], { cluster: true, rpm })) as Record<string, never>; // prettier-ignore
+      expect(raw.rpm).toEqual([
+        { id: 200, list: 'acl 0:2.3.1-3.el9 acl 0:2.3.1-3.el9 - AlmaLinux\nnodejs 1:18.1-1 nodejs 1:18.1-1 nodejs:18 Some_One_(x)' }, // prettier-ignore
+      ]);
+    },
+  );
 });

@@ -12,13 +12,16 @@ const chip = 'rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 /** What to run for the updates of a machine; the servers have a guide of their own. */
 function commandOf(m: CheckedMachine): string | null {
   if (m.kind === 'server' || m.kind === 'app' || m.nas) return null;
-  const from = m.findings[0]?.from;
+  const from = m.findings[0]?.from ?? 'debian';
   const update =
     from === 'alpine'
       ? "sh -c 'apk update && apk upgrade'"
-      : from === 'almalinux' || from === 'rocky'
+      : ['almalinux', 'rocky', 'rhel', 'fedora'].includes(from)
         ? 'dnf upgrade --refresh'
-        : "sh -c 'apt-get update && apt-get dist-upgrade'";
+        : from === 'suse' || from === 'opensuse'
+          ? // Tumbleweed has no single updates: it moves on as a whole.
+            `zypper ${/Tumbleweed/.test(m.system) ? 'dup' : 'update'}`
+          : "sh -c 'apt-get update && apt-get dist-upgrade'";
   // Nobody gets into a VM from its server.
   return m.kind === 'vm' || m.kind === 'device'
     ? update.replace(/^sh -c '(.*)'$/, '$1')

@@ -20,7 +20,7 @@ export const security = {
       'StrataProx downloads public lists: those of Debian, Proxmox and the other systems in your containers, and of what is used in attacks.',
       'It compares them with your packages here. Nothing about your network goes out.',
       'It only looks: no update is installed and nothing is tried out against your servers.',
-      'It needs the internet, about 25 to 40 MB a day.',
+      'It needs the internet, about 25 to 60 MB a day, depending on your systems.',
     ],
     on: 'Switch on',
     off: 'Switch off',
@@ -97,12 +97,12 @@ export const security = {
     image: () =>
       'This image holds nothing but its program, so there is no list of packages. Look at the site of its maker.',
     database: () =>
-      'The packages in this image lie in a database StrataProx could not read from outside.',
+      'The packages lie in a database StrataProx could not read from outside. That is so with RHEL 8 and its relatives, and in containers on a machine beside the cluster.',
     release: (system: string) =>
       `TrueNAS has published nothing about exactly this version (${system}). Its list has each version by itself, so nothing can be said here. The newest ones are in it.`,
     agent: () => 'The guest agent of this VM did not answer.',
     refused: () =>
-      'The guest agent of this VM may not hand out files. Some systems, such as AlmaLinux and Rocky Linux, switch that off.',
+      'The guest agent of this VM may not hand out files. Some systems, such as RHEL and its relatives, switch that off.',
     files: () =>
       'This VM did not hand out the list of its packages. That works with Debian, Ubuntu and Alpine.',
   },
@@ -133,7 +133,7 @@ export const security = {
     points: [
       'The guest agent then hands out the name of the system, its kernel and the list of its installed packages. Nothing else is read, and nothing is run in the VM.',
       'Everybody sees the tag in Proxmox VE. Take it away, and StrataProx no longer looks into that VM.',
-      'This works with Debian, Ubuntu and Alpine. For AlmaLinux, Rocky Linux and for Docker in a VM, connect it under “Other machines and NAS” instead.',
+      'This works with Debian, Ubuntu and Alpine. For the others, and for Docker in a VM, connect it under “Other machines and NAS” instead.',
     ],
     which: 'Which VMs?',
     run: (node: string) => `Run this on ${node}. The tags the VMs have are kept:`,
@@ -144,7 +144,7 @@ export const security = {
     intro:
       'What stands beside the cluster counts too: a NAS, the QDevice, a Raspberry Pi, a server of its own. In a VM it works as well, and also checks Docker in there.',
     works:
-      'Works with Debian, Ubuntu, Alpine, and AlmaLinux and Rocky Linux from 9 on. On others StrataProx sees the system, but has no list for it.',
+      'Works with Debian, Ubuntu, Alpine, Fedora, RHEL, AlmaLinux and Rocky Linux from 8 on, SLES from 15 on, and openSUSE. On others StrataProx sees the system, but has no list for it.',
     none: 'None is connected yet.',
     connect: 'Connect a machine',
     cancel: 'Cancel',
@@ -338,7 +338,7 @@ export const security = {
     vm: 'VMs nobody has allowed StrataProx to look into',
     vmSoon: 'VMs that are allowed: the next read will tell',
     vmSystem:
-      'VMs with a system the guest agent does not help with, such as AlmaLinux, Rocky Linux or Windows',
+      'VMs with a system the guest agent does not help with, such as RHEL, AlmaLinux, SLES or Windows',
     vmAgent: 'VMs whose guest agent does not answer',
     vmRefused: 'VMs that did not hand out the list of their packages',
     container: 'Containers whose server was not read',
@@ -347,7 +347,7 @@ export const security = {
     packages: 'Machines whose packages are not known',
     list: 'Machines whose list could not be fetched',
     image: 'Images with nothing but a program in them',
-    database: 'Images whose packages could not be read',
+    database: 'Containers and images whose packages could not be read',
     release: 'NAS with a version its maker says nothing about',
     quiet: 'NAS with a line of versions its maker names no more',
     noApps: 'The apps on these NAS',

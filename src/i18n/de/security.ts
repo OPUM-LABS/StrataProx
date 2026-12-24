@@ -23,7 +23,7 @@ export const security: Translation<typeof en> = {
       'StrataProx lädt öffentliche Listen: die von Debian, Proxmox und den anderen Systemen in deinen Containern, und die Lücken, die für Angriffe benutzt werden.',
       'Es vergleicht sie hier mit deinen Paketen. Nichts über dein Netz geht hinaus.',
       'Es schaut nur: Kein Update wird installiert, und nichts wird an deinen Servern ausprobiert.',
-      'Es braucht das Internet, etwa 25 bis 40 MB am Tag.',
+      'Es braucht das Internet, etwa 25 bis 60 MB am Tag, je nach deinen Systemen.',
     ],
     on: 'Einschalten',
     off: 'Ausschalten',
@@ -100,12 +100,12 @@ export const security: Translation<typeof en> = {
     image: () =>
       'Dieses Image enthält nur sein Programm, also gibt es keine Liste der Pakete. Schau auf der Seite des Herstellers.',
     database: () =>
-      'Die Pakete in diesem Image liegen in einer Datenbank, die StrataProx von aussen nicht lesen konnte.',
+      'Die Pakete liegen in einer Datenbank, die StrataProx von aussen nicht lesen konnte. Das ist so bei RHEL 8 und seinen Verwandten, und in Containern auf einer Maschine neben dem Cluster.',
     release: (system) =>
       `Zu genau dieser Version hat TrueNAS nichts veröffentlicht (${system}). Seine Liste führt jede Version einzeln, deshalb lässt sich hier nichts sagen. Die neuesten stehen darin.`,
     agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
     refused: () =>
-      'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie AlmaLinux und Rocky Linux schalten das aus.',
+      'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie RHEL und seine Verwandten schalten das aus.',
     files: () =>
       'Diese VM hat die Liste ihrer Pakete nicht herausgegeben. Das geht mit Debian, Ubuntu und Alpine.',
   },
@@ -138,7 +138,7 @@ export const security: Translation<typeof en> = {
     points: [
       'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
       'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
-      'Das geht mit Debian, Ubuntu und Alpine. Für AlmaLinux, Rocky Linux und für Docker in einer VM verbinde sie stattdessen unter „Andere Maschinen und NAS“.',
+      'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter „Andere Maschinen und NAS“.',
     ],
     which: 'Welche VMs?',
     run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
@@ -149,7 +149,7 @@ export const security: Translation<typeof en> = {
     intro:
       'Was neben dem Cluster steht, zählt auch: ein NAS, das QDevice, ein Raspberry Pi, ein eigener Server. In einer VM geht es ebenfalls und prüft dort auch Docker.',
     works:
-      'Geht mit Debian, Ubuntu, Alpine sowie AlmaLinux und Rocky Linux ab 9. Bei anderen sieht StrataProx das System, hat aber keine Liste dafür.',
+      'Geht mit Debian, Ubuntu, Alpine, Fedora, mit RHEL, AlmaLinux und Rocky Linux ab 8, mit SLES ab 15 und mit openSUSE. Bei anderen sieht StrataProx das System, hat aber keine Liste dafür.',
     none: 'Noch ist keine verbunden.',
     connect: 'Maschine verbinden',
     cancel: 'Abbrechen',
@@ -343,7 +343,7 @@ export const security: Translation<typeof en> = {
     vm: 'VMs, für die es niemand erlaubt hat',
     vmSoon: 'VMs, für die es erlaubt ist: Das nächste Lesen zeigt es',
     vmSystem:
-      'VMs mit einem System, bei dem der Gast-Agent nicht hilft, wie AlmaLinux, Rocky Linux oder Windows',
+      'VMs mit einem System, bei dem der Gast-Agent nicht hilft, wie RHEL, AlmaLinux, SLES oder Windows',
     vmAgent: 'VMs, deren Gast-Agent nicht antwortet',
     vmRefused: 'VMs, die die Liste ihrer Pakete nicht herausgegeben haben',
     container: 'Container, deren Server nicht eingelesen wurde',
@@ -352,7 +352,7 @@ export const security: Translation<typeof en> = {
     packages: 'Maschinen, deren Pakete nicht bekannt sind',
     list: 'Maschinen, deren Liste nicht geholt werden konnte',
     image: 'Images, in denen nur ein Programm steckt',
-    database: 'Images, deren Pakete nicht gelesen werden konnten',
+    database: 'Container und Images, deren Pakete nicht gelesen werden konnten',
     release: 'NAS mit einer Version, zu der ihr Hersteller nichts sagt',
     quiet: 'NAS mit einer Versionsreihe, die ihr Hersteller nicht mehr nennt',
     noApps: 'Die Apps auf diesen NAS',

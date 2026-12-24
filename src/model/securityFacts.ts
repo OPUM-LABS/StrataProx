@@ -39,6 +39,10 @@ export interface Finding {
     | 'ubuntu'
     | 'almalinux'
     | 'rocky'
+    | 'rhel'
+    | 'fedora'
+    | 'suse'
+    | 'opensuse'
     | 'synology'
     | 'qnap'
     | 'truenas';

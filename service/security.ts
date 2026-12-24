@@ -33,7 +33,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 10;
+const RULES = 11;
 /** So long nobody waits for a slow mirror: then the page shows what there is, and the rest later. */
 const PATIENCE = 20_000;
 /** One comparison must never hold up the reads of the next night. */
@@ -63,6 +63,13 @@ const SYSTEMS = new Map(
     ubuntu: 'Ubuntu',
     almalinux: 'AlmaLinux',
     rocky: 'Rocky Linux',
+    rhel: 'RHEL',
+    fedora: 'Fedora',
+    sles: 'SLES',
+    sles_sap: 'SLES for SAP',
+    sled: 'SLED',
+    'opensuse-leap': 'openSUSE Leap',
+    'opensuse-tumbleweed': 'openSUSE Tumbleweed',
   }),
 );
 const systemOf = (l: PackageList) =>

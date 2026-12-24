@@ -8,7 +8,7 @@ import {
 import type { InstalledPackage, PackageList } from './installedPackages.ts';
 import { Findings, rate } from './findings.ts';
 import { debianKernel, kernelName } from './guestKernel.ts';
-import { checkByMaker, type MakerList, makerOf } from './makers.ts';
+import { checkByMaker, isRpm, type MakerList, makerOf } from './makers.ts';
 import type { NasLists } from './nasCheck.ts';
 import { compareDeb } from './packageVersion.ts';
 import type { Advisory, AdvisoryFix } from './proxmoxAdvisories.ts';
@@ -88,8 +88,6 @@ export const fromProxmox = (p: InstalledPackage): boolean =>
  */
 const OTHER_MAKER =
   /ubuntu|nodesource|docker|sury|pgdg|percona|~bpo|\+bpo|mariadb|dotdeb|\+maria|~(?:bullseye|bookworm|trixie|forky)|[+~]rp[it]\d/i;
-
-const RPM = /^(?:almalinux|rocky)$/;
 
 const majorOf = (version: string) => Number(/^(?:\d+:)?(\d+)/.exec(version)?.[1] ?? 0);
 
@@ -217,12 +215,14 @@ export function checkMachine(
     return {
       ...out,
       unknown: list.app
-        ? maker && RPM.test(maker.maker)
+        ? maker && isRpm(maker.maker)
           ? 'database'
           : 'image'
         : machine.kind === 'vm'
           ? 'files'
-          : 'packages',
+          : machine.kind === 'container' && maker && isRpm(maker.maker)
+            ? 'database'
+            : 'packages',
     };
   if (maker) {
     const theirs = lists.makers[maker.key];

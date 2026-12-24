@@ -757,7 +757,7 @@ packages() {
     print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" $running 2>/dev/null || echo null
 }
 
-# AlmaLinux and Rocky Linux keep their packages in a database. Its bytes are read inside the root
+# Systems with rpm keep their packages in a database. Its bytes are read inside the root
 # of the container; what takes them apart has given up all rights before, as the container made them.
 rpm_packages() {
   local running
@@ -775,10 +775,24 @@ def header(b):
         elif tag in (1000, 1001, 1002, 1011, 1044, 5096) and kind in (6, 9):
             got[tag] = b[data + at:b.index(b"\\0", data + at)].decode("utf-8", "replace")
     return got
+def sqlite(data):
+    if data[:15] != b"SQLite format 3": raise ValueError
+    data[18:20] = b"\\1\\1"
+    db = sqlite3.connect(":memory:"); db.deserialize(bytes(data))
+    for (b,) in db.execute("SELECT blob FROM Packages LIMIT 20000"): yield b
+# That of SUSE: a table of slots, each with the place of a package.
+def suse(data):
+    for at in range(32, min(struct.unpack("<I", data[12:16])[0] * 4096, len(data) - 15), 16):
+        magic, number, place, size = struct.unpack("<4sIII", data[at:at + 16])
+        if magic != b"Slot": raise ValueError
+        if number == 0: continue
+        head, same, _, length = struct.unpack("<4sIII", data[place * 16:place * 16 + 16])
+        if head != b"BlbS" or same != number or length > size * 16: raise ValueError
+        yield data[place * 16 + 16:place * 16 + 16 + length]
 def show(where, chroot):
     os.setgroups([]) if chroot else None
     if chroot: os.chroot(where); os.chdir("/"); where = ""
-    for p in ("/var/lib/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/rpmdb.sqlite"):
+    for p in ("/var/lib/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/Packages.db", "/var/lib/rpm/Packages.db"):
         try: f = os.open(where + p, os.O_RDONLY | os.O_NONBLOCK)
         except OSError: continue
         try:
@@ -790,10 +804,10 @@ def show(where, chroot):
     else: return None
     if chroot: os.setgid(65534); os.setuid(65534)
     resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
-    if len(data) > 300000000 or data[:15] != b"SQLite format 3": return None
-    data[18:20] = b"\\1\\1"
-    db = sqlite3.connect(":memory:"); db.deserialize(bytes(data)); lines = []
-    for (b,) in db.execute("SELECT blob FROM Packages LIMIT 20000"):
+    if len(data) > 300000000: return None
+    lines = []
+    for b in suse(bytes(data)) if data[:4] == b"RpmP" else sqlite(data):
+        if len(lines) >= 20000: break
         h = header(b); src = h.get(1044, "")
         if not src.endswith(".rpm") or 1000 not in h: continue
         v = h.get(1003, "0") + ":" + h.get(1001, "") + "-" + h.get(1002, "")

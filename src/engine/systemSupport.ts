@@ -13,8 +13,23 @@ const DEBIAN = {
   '12': '2028-06-30',
   '13': '2030-06-30',
 };
-/** AlmaLinux and Rocky Linux. */
+/** RHEL, AlmaLinux and Rocky Linux. */
 const ENTERPRISE = { '8': '2029-05-31', '9': '2032-05-31', '10': '2035-05-31' };
+
+/** Each service pack has its own end; with LTSS, which is paid, some years later. */
+const SLES = {
+  '12.5': '2024-10-31',
+  '15': '2019-12-31',
+  '15.1': '2021-01-31',
+  '15.2': '2021-12-31',
+  '15.3': '2022-12-31',
+  '15.4': '2023-12-31',
+  '15.5': '2024-12-31',
+  '15.6': '2025-12-31',
+  '15.7': '2031-07-31',
+  '16.0': '2027-11-30',
+  '16.1': '2028-11-30',
+};
 
 const ENDS: Record<string, Record<string, string>> = {
   debian: DEBIAN,
@@ -63,6 +78,10 @@ const ENDS: Record<string, Record<string, string>> = {
     '3.24': '2028-06-01',
     '3.25': '2028-11-01',
   },
+  rhel: { '7': '2024-06-30', ...ENTERPRISE },
+  sles: SLES,
+  sles_sap: SLES,
+  sled: SLES,
   almalinux: ENTERPRISE,
   rocky: ENTERPRISE,
   // From 8 on CentOS Stream; the old CentOS 8 ended before it.
