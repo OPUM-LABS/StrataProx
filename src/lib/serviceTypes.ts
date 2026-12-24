@@ -1,4 +1,4 @@
-import type { SecurityReport } from '../model/securityFacts.ts';
+import type { AcceptedHole, SecurityReport } from '../model/securityFacts.ts';
 /** What the self-hosted service and the app tell each other (PLAN.md v2.0 item 3). */
 
 export type ReadErrorKind = 'hostKey' | 'denied' | 'unreachable' | 'failed' | 'data';
@@ -697,6 +697,7 @@ export interface SecurityState {
   /** By `alpine-3.22`: the lists of the other systems. */
   makers: Record<string, ListState>;
   report: SecurityReport | null;
+  accepted: AcceptedHole[];
   /** It is about the newest read and the newest lists. */
   fresh: boolean;
 }

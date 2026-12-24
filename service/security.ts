@@ -4,11 +4,16 @@ import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
 import { advisoriesToLookAt, checkMachine } from '../src/engine/securityCheck.ts';
+import { withoutAccepted } from '../src/engine/securityAccept.ts';
+import { urgentLines } from '../src/engine/securityReport.ts';
 import { processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
 import { updatesUntil } from '../src/engine/systemSupport.ts';
+import type { Locale } from '../src/i18n/types.ts';
+import type { NightItem } from '../src/lib/nightly.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
 import type { CheckedMachine, SecurityReport } from '../src/model/securityFacts.ts';
 import { writePrivate } from './privateFile.ts';
+import { SecurityMemory } from './securityMemory.ts';
 import { type Fetch, SecurityListStore } from './securityLists.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
@@ -19,7 +24,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 3;
+const RULES = 4;
 
 interface Kept {
   stamp: string;
@@ -49,6 +54,7 @@ export class Security {
   private readonly servers: Pick<Servers, 'newest' | 'state'>;
   private readonly lists: SecurityListStore;
   private readonly now: () => number;
+  private readonly memory: SecurityMemory;
   private on: boolean;
   /** By server: what is being compared. */
   private readonly working = new Map<string, Promise<void>>();
@@ -65,6 +71,7 @@ export class Security {
     this.servers = servers;
     this.now = now;
     this.lists = new SecurityListStore(dataDir, log, { now, ...(fetch ? { fetch } : {}) });
+    this.memory = new SecurityMemory(dataDir, log, now);
     this.on = existsSync(this.file) && readFileSync(this.file, 'utf8').includes('"on":true');
   }
 
@@ -103,6 +110,7 @@ export class Security {
       lists: this.lists.state(),
       makers: this.lists.makers(),
       report: known?.report ?? null,
+      accepted: this.on ? this.memory.accepted(id) : [],
       fresh: known?.stamp === this.stampOf(id),
     };
   }
@@ -187,7 +195,7 @@ export class Security {
       }
     }
     const seen = new Set(checked.flatMap((m) => m.id ?? []));
-    const report: SecurityReport = {
+    const report = this.memory.note(id, {
       at: new Date(this.now()).toISOString(),
       readAt: str(roots[0]?.collectedAt),
       machines: checked,
@@ -206,10 +214,31 @@ export class Security {
         title,
         url,
       })),
-    };
+    } satisfies SecurityReport);
     writePrivate(this.path(id), JSON.stringify({ stamp, report } satisfies Kept));
     const holes = checked.reduce((n, m) => n + m.findings.length, 0);
     this.log(`Known holes: ${checked.length} machines compared, ${holes} packages with some`);
+  }
+
+  private mustKnow(id: string) {
+    if (!this.on) throw new ServiceError('closed');
+    if (!this.servers.state().servers.some((s) => s.id === id)) throw new ServiceError('notFound');
+  }
+  accept(id: string, given: Record<string, unknown>, by: string) {
+    this.mustKnow(id);
+    this.memory.accept(id, given, by);
+  }
+  takeBack(id: string, key: unknown) {
+    this.mustKnow(id);
+    this.memory.takeBack(id, key);
+  }
+
+  /** What belongs into the mail after the nightly read; the key stays the same for one hole. */
+  urgent(id: string, locale: Locale): NightItem[] {
+    const report = this.on ? this.known(id)?.report : undefined;
+    if (!report) return [];
+    const now = new Date(this.now()).toISOString();
+    return urgentLines(withoutAccepted(report, this.memory.accepted(id), now).report, locale);
   }
 
   /** After the nightly read: all of them, one after the other. */
@@ -221,5 +250,6 @@ export class Security {
   /** A server that was removed leaves nothing behind. */
   forget(id: string) {
     rmSync(this.path(id), { force: true });
+    this.memory.forget(id);
   }
 }

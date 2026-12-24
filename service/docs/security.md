@@ -16,6 +16,15 @@ lists of known vulnerabilities. It is off until an administrator switches it on.
 - **Without a fix:** the maker is still working on it. There is nothing to install yet.
 - **What was not checked:** as important as the rest. Nothing is known about these; that does not make them safe.
 
+## Deciding and following up
+
+- **Accept:** some vulnerabilities do no harm where they are. Write down why, and when StrataProx should ask again.
+  Until then the vulnerability no longer counts. One without a fix comes back as soon as there is a fix.
+- **New:** what was found in the last seven days is marked. The numbers on top also show how it stood a month ago.
+- **The email after the nightly read** names what is used in attacks, what is likely to be, and the advisories of
+  Proxmox. It is sent once for each new one, not every night.
+- **A table to save** has every vulnerability with its machine, for a report or an audit.
+
 ## What it can and cannot tell
 
 | Checked                                                                         | Not checked                                                 |

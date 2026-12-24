@@ -171,7 +171,7 @@ function Findings({ findings }: { findings: Finding[] }) {
                 )}
               </td>
               <td className={`${cell} min-w-64`}>
-                <Holes holes={f.holes} />
+                <Holes holes={f.holes} of={f} />
               </td>
             </tr>
           ))}

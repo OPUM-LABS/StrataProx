@@ -9,7 +9,10 @@ import { api } from '../service/api.ts';
 import { mayAsk } from '../service/roles.ts';
 import { Security } from '../service/security.ts';
 import { eachHole, type Fetch } from '../service/securityLists.ts';
+import { withoutAccepted } from '../src/engine/securityAccept.ts';
+import { securityRows } from '../src/engine/securityReport.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
+import type { SecurityReport } from '../src/model/securityFacts.ts';
 
 const ID = '0123456789abcdef';
 const dirs: string[] = [];
@@ -189,5 +192,113 @@ describe('the search for known holes', () => {
     const look = `/api/security/${ID}`;
     expect([mayAsk('viewer', true, look), mayAsk('viewer', false, `${look}/check`)]).toEqual([true, false]); // prettier-ignore
     expect([mayAsk('editor', false, `${look}/check`), mayAsk('editor', false, '/api/security')]).toEqual([true, false]); // prettier-ignore
+  });
+});
+
+describe('what is decided', () => {
+  const start = async () => {
+    const s = service();
+    s.security.switch(true);
+    await s.security.check(ID);
+    const state = () => s.security.state(ID);
+    const accept = (more: object = {}) =>
+      s.ask(`/api/security/${ID}/accept`, { package: 'openssl', hole: 'CVE-2026-1011', reason: 'only inside', waiting: false, days: 30, ...more }); // prettier-ignore
+    const open = () => {
+      const now = new Date(s.wait(0)).toISOString();
+      const { report, accepted } = state();
+      return withoutAccepted(report!, accepted, now);
+    };
+    return { ...s, state, accept, open };
+  };
+  const holesOf = (r: SecurityReport) => r.machines.flatMap((m) => m.findings.flatMap((f) => f.holes.map((h) => h.id))); // prettier-ignore
+
+  it('counts no more until its day, then again', async () => {
+    const s = await start();
+    expect(holesOf(s.open().report)).toContain('CVE-2026-1011');
+    expect((await s.accept())!.status).toBe(200);
+    expect(holesOf(s.open().report)).not.toContain('CVE-2026-1011');
+    expect(s.open().taken[0]).toMatchObject({ accepted: { reason: 'only inside', by: '' }, machines: [{ id: 200 }] }); // prettier-ignore
+    // The report itself keeps everything.
+    expect(holesOf(s.state().report!)).toContain('CVE-2026-1011');
+    s.wait(31 * 24);
+    expect(holesOf(s.open().report)).toContain('CVE-2026-1011');
+  });
+
+  it('is taken back, and outlasts switching off', async () => {
+    const s = await start();
+    await s.accept();
+    await s.accept({ reason: 'another one' });
+    expect(s.state().accepted.map((a) => a.reason)).toEqual(['another one']);
+    s.security.switch(false);
+    expect(s.state().accepted).toEqual([]);
+    s.security.switch(true);
+    const { key } = s.state().accepted[0]!;
+    expect((await s.ask(`/api/security/${ID}/take-back`, { key: 'x' }))!.status).toBe(404);
+    expect((await s.ask(`/api/security/${ID}/take-back`, { key }))!.status).toBe(200);
+    expect(s.state().accepted).toEqual([]);
+    s.security.forget(ID);
+    expect(readdirSync(s.dir).filter((f) => f.includes(ID))).toEqual([]);
+  });
+
+  it('needs a reason and a day, and somebody who may change something', async () => {
+    const s = await start();
+    for (const bad of [{ reason: ' ' }, { days: 0 }, { days: 9999 }, { hole: '' }, { package: 7 }])
+      expect((await s.accept(bad))!.status, JSON.stringify(bad)).toBe(400);
+    for (const what of ['accept', 'take-back']) {
+      expect(mayAsk('viewer', false, `/api/security/${ID}/${what}`)).toBe(false);
+      expect(mayAsk('editor', false, `/api/security/${ID}/${what}`)).toBe(true);
+    }
+  });
+
+  it('one without a fix comes back as soon as there is one', () => {
+    const hole = { id: 'CVE-1', title: '', url: '' };
+    const report = (state: 'waiting' | 'update') =>
+      ({ machines: [{ name: 'a', findings: [{ package: 'x', installed: '1', state, from: 'debian', holes: [hole] }] }] }) as unknown as SecurityReport; // prettier-ignore
+    const accepted = [{ key: 'k', package: 'x', hole: 'CVE-1', reason: 'r', waiting: true, at: '2026-12-01', until: '2027-12-01', by: '' }]; // prettier-ignore
+    const now = '2026-12-24';
+    expect(withoutAccepted(report('waiting'), accepted, now).taken).toHaveLength(1);
+    expect(withoutAccepted(report('update'), accepted, now).taken).toEqual([]);
+    expect(withoutAccepted(report('update'), [{ ...accepted[0]!, waiting: false }], now).taken).toHaveLength(1); // prettier-ignore
+  });
+
+  it('knows since when a hole is there, and how it stood before', async () => {
+    const s = await start();
+    const first = '2026-12-24T03:00:00.000Z';
+    const since = () => new Set(s.state().report!.machines.flatMap((m) => m.findings.flatMap((f) => f.holes.map((h) => h.since)))); // prettier-ignore
+    expect(since()).toEqual(new Set([first]));
+    expect(s.state().report).toMatchObject({ first });
+    expect(s.state().report!.before).toBeUndefined();
+    s.wait(8 * 24);
+    await s.security.check(ID);
+    expect(since()).toEqual(new Set([first]));
+    expect(s.state().report!.before).toMatchObject({ day: '2026-12-24', attacked: 20 });
+  });
+
+  it('goes into the mail once, the attacked ones first', async () => {
+    const s = await start();
+    const lines = s.security.urgent(ID, 'en');
+    expect(lines[0]!.key).toMatch(/^hole:openssl:CVE-2026-10/);
+    expect(lines[0]!.text).toMatch(
+      /^CVE-2026-10\d\d \(openssl\) · used in attacks · dns \(200\) · Update it$/,
+    );
+    expect(lines.filter((l) => l.text)).toHaveLength(16);
+    expect(lines.find((l) => l.text.startsWith('And '))!.text).toBe(`And ${lines.length - 15} more, on the page “Security”.`); // prettier-ignore
+    const n = lines.length;
+    await s.accept();
+    expect(s.security.urgent(ID, 'de')).toHaveLength(n - 1);
+    s.security.switch(false);
+    expect(s.security.urgent(ID, 'en')).toEqual([]);
+  });
+
+  it('is a table with a row for each', async () => {
+    const s = await start();
+    await s.accept();
+    const { report, accepted } = s.state();
+    const { header, rows } = securityRows([report!], accepted, 'en', '2026-12-25T00:00:00Z');
+    expect(rows.every((r) => r.length === header.length)).toBe(true);
+    expect(rows).toHaveLength(holesOf(report!).length);
+    const row = rows.find((r) => r[8] === 'CVE-2026-1011')!;
+    expect(row.slice(0, 8)).toEqual(['dns', 200, 'pve1', 'Debian 13', 'openssl', '3.5.1-1', 'Update it', '3.5.4-1']); // prettier-ignore
+    expect(row.slice(10, 15)).toEqual(['yes', 50, '2026-12-24', '2027-01-23', 'only inside']);
   });
 });

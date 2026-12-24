@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { checkSecurity, securityState, ServiceFailure } from '../../lib/serviceApi.ts';
+import {
+  acceptHole,
+  checkSecurity,
+  securityState,
+  ServiceFailure,
+  takeBackHole,
+} from '../../lib/serviceApi.ts';
 import { canEdit, hasService } from '../../lib/service.ts';
 import type { SecurityState } from '../../lib/serviceTypes.ts';
 import { useProject } from '../../store/projectStore.ts';
+import type { AcceptGiven } from './acceptContext.ts';
 
 const POLL_MS = 2000;
 
@@ -15,6 +22,8 @@ export interface Security {
   refresh: () => Promise<void>;
   /** Fetches the lists anew if they are old, and compares. */
   check: () => Promise<void>;
+  accept: (given: AcceptGiven) => Promise<void>;
+  takeBack: (key: string) => Promise<void>;
 }
 
 /** Known holes on the servers this project follows; compares by itself what is not yet compared. */
@@ -46,6 +55,42 @@ export function useSecurity(): Security {
     await refresh();
   }, [key, refresh]);
 
+  const change = useCallback(
+    async (work: () => Promise<unknown>) => {
+      try {
+        await work();
+      } catch (e) {
+        setError(e instanceof ServiceFailure ? e.code : 'offline');
+        return;
+      }
+      await refresh();
+    },
+    [refresh],
+  );
+  const accept = useCallback(
+    (given: AcceptGiven) =>
+      change(() => Promise.all(key.split(' ').map((id) => acceptHole(id, given)))),
+    [change, key],
+  );
+  const takeBack = useCallback(
+    (which: string) =>
+      change(() =>
+        Promise.all(
+          key.split(' ').flatMap((id, i) => {
+            const all = found?.states[i]?.accepted ?? [];
+            const one = all.find((a) => a.key === which);
+            // The same decision lies with each server of the project.
+            const other = (found?.states ?? [])
+              .flatMap((s) => s.accepted)
+              .find((a) => a.key === which);
+            const mine = one ?? all.find((a) => a.hole === other?.hole && a.package === other.package); // prettier-ignore
+            return mine ? [takeBackHole(id, mine.key)] : [];
+          }),
+        ),
+      ),
+    [change, key, found],
+  );
+
   useEffect(() => {
     void Promise.resolve().then(refresh);
   }, [refresh]);
@@ -62,5 +107,5 @@ export function useSecurity(): Security {
     const timer = window.setInterval(() => void refresh(), POLL_MS);
     return () => window.clearInterval(timer);
   }, [busy, refresh]);
-  return { ids: key ? key.split(' ') : [], states, error, refresh, check };
+  return { ids: key ? key.split(' ') : [], states, error, refresh, check, accept, takeBack };
 }

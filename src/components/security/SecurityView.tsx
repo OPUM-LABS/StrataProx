@@ -1,4 +1,4 @@
-import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   byPackage,
@@ -6,22 +6,29 @@ import {
   summarizeSecurity,
   type SecuritySummary,
 } from '../../engine/securitySummary.ts';
-import { useDateLocale, useT } from '../../i18n/index.ts';
+import { withoutAccepted } from '../../engine/securityAccept.ts';
+import { securityRows } from '../../engine/securityReport.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { csvFile } from '../../lib/csv.ts';
+import { downloadText } from '../../lib/download.ts';
 import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
 import { ServiceFailure, switchSecurity } from '../../lib/serviceApi.ts';
 import type { ListId, SecurityState } from '../../lib/serviceTypes.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import type { SecurityReport } from '../../model/securityFacts.ts';
+import type { Hole, SecurityReport } from '../../model/securityFacts.ts';
 import { GuideHeader } from '../guided/GuideHeader.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { Accepted } from './Accepted.tsx';
+import { AcceptContext } from './acceptContext.ts';
 import { Holes } from './Holes.tsx';
 import { MachineRow } from './MachineRow.tsx';
 import { NotChecked } from './NotChecked.tsx';
 import { Processors } from './Processors.tsx';
+import { Related } from './Related.tsx';
 import { StillRuns } from './StillRuns.tsx';
 import { useSecurity } from './useSecurity.ts';
 
@@ -64,7 +71,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
             {reports.length > 0 ? t.again : t.first}
           </p>
         )}
-        {reports.length > 0 && <Report reports={reports} />}
+        {reports.length > 0 && <Report states={states} security={security} />}
         {reports.length === 0 && !working && <p className="text-sm">{t.nothingYet}</p>}
         <Lists states={states} working={working} security={security} />
       </>
@@ -128,11 +135,13 @@ function Tile({
   value,
   title,
   text,
+  ago,
 }: {
   tone: string;
   value: number;
   title: string;
   text: string;
+  ago?: string | undefined;
 }) {
   return (
     <div
@@ -141,12 +150,19 @@ function Tile({
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-sm font-medium">{title}</p>
       <p className="text-xs text-slate-600 dark:text-slate-400">{text}</p>
+      {ago && <p className="text-xs text-slate-600 dark:text-slate-400">{ago}</p>}
     </div>
   );
 }
 
-function Tiles({ sum }: { sum: SecuritySummary }) {
-  const t = useT().security.tiles;
+function Tiles({ sum, before }: { sum: SecuritySummary; before: SecurityReport['before'] }) {
+  const T = useT().security;
+  const t = T.tiles;
+  const dates = useDateLocale();
+  const ago = (n: number | undefined) =>
+    before && n !== undefined
+      ? T.ago(new Date(before.day).toLocaleDateString(dates, { timeZone: 'UTC' }), n)
+      : undefined;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Tile
@@ -154,18 +170,21 @@ function Tiles({ sum }: { sum: SecuritySummary }) {
         value={sum.attacked.holes}
         title={t.attacked}
         text={sum.attacked.holes > 0 ? t.on(sum.attacked.machines) : t.attackedNone}
+        ago={ago(before?.attacked)}
       />
       <Tile
         tone="border-amber-500"
         value={sum.repair.packages}
         title={t.repair}
         text={sum.repair.packages > 0 ? t.on(sum.repair.machines) : t.repairNone}
+        ago={ago(before?.repair)}
       />
       <Tile
         tone="border-blue-500"
         value={sum.waiting.packages}
         title={t.waiting}
         text={sum.waiting.packages > 0 ? t.waitingText : t.waitingNone}
+        ago={ago(before?.waiting)}
       />
       <Tile
         tone="border-slate-500"
@@ -177,9 +196,41 @@ function Tiles({ sum }: { sum: SecuritySummary }) {
   );
 }
 
-function Report({ reports }: { reports: SecurityReport[] }) {
+/** A notice is also found by the CVEs it is about. */
+const numbersOf = (h: Hole) => [h.id, ...(h.cves ?? [])];
+
+function Report({
+  states,
+  security,
+}: {
+  states: SecurityState[];
+  security: ReturnType<typeof useSecurity>;
+}) {
   const t = useT().security;
   const dates = useDateLocale();
+  const locale = useLocale();
+  const [now] = useState(() => new Date().toISOString());
+  const split = useMemo(
+    () => states.flatMap((s) => (s.report ? [withoutAccepted(s.report, s.accepted, now)] : [])),
+    [states, now],
+  );
+  const reports = useMemo(() => split.map((s) => s.report), [split]);
+  const actions = useMemo(
+    () => ({
+      ...(canEdit ? { accept: security.accept, takeBack: security.takeBack } : {}),
+      ...(reports[0]?.first ? { first: reports[0].first } : {}),
+    }),
+    [security.accept, security.takeBack, reports],
+  );
+  const save = () => {
+    const { header, rows } = securityRows(
+      states.flatMap((s) => s.report ?? []),
+      states.flatMap((s) => s.accepted),
+      locale,
+      now,
+    );
+    downloadText(`${t.file}.csv`, csvFile(header, rows), 'text/csv');
+  };
   const [by, setBy] = useState<'machine' | 'package'>('machine');
   const [search, setSearch] = useState('');
   const all = useMemo(() => sortMachines(reports.flatMap((r) => r.machines)), [reports]);
@@ -187,17 +238,17 @@ function Report({ reports }: { reports: SecurityReport[] }) {
   const fits = (text: string) => words.every((w) => text.toLowerCase().includes(w));
   const machines = all.filter((m) =>
     fits(
-      [m.name, m.id, m.node, m.system, ...m.findings.flatMap((f) => [f.package, ...f.holes.map((h) => h.id)])].join(' '), // prettier-ignore
+      [m.name, m.id, m.node, m.system, ...m.findings.flatMap((f) => [f.package, ...f.holes.flatMap(numbersOf)])].join(' '), // prettier-ignore
     ),
   );
   const packages = useMemo(() => byPackage(all), [all]).filter((p) =>
-    fits([p.package, ...p.machines.map((m) => m.name), ...p.holes.map((h) => h.id)].join(' ')),
+    fits([p.package, ...p.machines.map((m) => m.name), ...p.holes.flatMap(numbersOf)].join(' ')),
   );
   const look = reports.flatMap((r) => r.look);
   const readAt = reports.map((r) => r.readAt).sort()[0]!;
   return (
-    <>
-      <Tiles sum={summarizeSecurity(reports)} />
+    <AcceptContext value={actions}>
+      <Tiles sum={summarizeSecurity(reports)} before={reports[0]?.before} />
       <FormSection
         id="security-holes"
         title={t.holes}
@@ -223,6 +274,9 @@ function Report({ reports }: { reports: SecurityReport[] }) {
             onChange={(e) => setSearch(e.target.value)}
             className={`${inputClass} min-w-48 flex-1`}
           />
+          <Button icon={<Download className="h-4 w-4" aria-hidden />} onClick={save}>
+            {t.save}
+          </Button>
         </div>
         {by === 'machine' ? (
           <div className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
@@ -253,7 +307,7 @@ function Report({ reports }: { reports: SecurityReport[] }) {
                     .join(', ')}
                   {p.machines.length > 12 && ' …'}
                 </p>
-                <Holes holes={p.holes} />
+                <Holes holes={p.holes} of={p} />
               </li>
             ))}
           </ul>
@@ -283,8 +337,10 @@ function Report({ reports }: { reports: SecurityReport[] }) {
       )}
       <StillRuns reports={reports} />
       <Processors reports={reports} />
+      <Accepted taken={split.flatMap((s) => s.taken)} />
+      <Related />
       <NotChecked reports={reports} />
-    </>
+    </AcceptContext>
   );
 }
 

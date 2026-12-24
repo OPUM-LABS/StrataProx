@@ -216,4 +216,10 @@ export const runOutput = async (n: number, from: number) =>
 export const securityState = async (server: string) =>
   (await (await ask(`security/${server}`)).json()) as SecurityState;
 export const checkSecurity = (server: string) => ask(`security/${server}/check`, {});
+export const acceptHole = (
+  server: string,
+  given: { package: string; hole: string; reason: string; waiting: boolean; days: number },
+) => ask(`security/${server}/accept`, given);
+export const takeBackHole = (server: string, key: string) =>
+  ask(`security/${server}/take-back`, { key });
 export const switchSecurity = (on: boolean) => ask('security', { on });

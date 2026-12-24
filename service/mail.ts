@@ -168,7 +168,14 @@ export class NightMail {
       return;
     }
     const list = (title: string, items: string[]) =>
-      items.length > 0 ? [`${title}\n${items.map((i) => `- ${i}`).join('\n')}`] : [];
+      items.length > 0
+        ? [
+            `${title}\n${items
+              .filter(Boolean)
+              .map((i) => `- ${i}`)
+              .join('\n')}`,
+          ]
+        : [];
     const parts = projects.flatMap((p) => {
       const inside = [
         ...list(

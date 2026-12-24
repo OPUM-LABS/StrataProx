@@ -10,6 +10,8 @@ export interface Hole {
   attacked?: boolean;
   /** How likely an attack in the next 30 days is, 0 to 1 (EPSS); missing = not rated. */
   likely?: number;
+  /** When it was first found here, ISO. */
+  since?: string;
   url: string;
 }
 
@@ -77,11 +79,29 @@ export interface CheckedMachine {
   unknown?: 'system' | 'old' | 'list' | 'packages';
 }
 
+/** A hole somebody decided to live with for a while. */
+export interface AcceptedHole {
+  key: string;
+  package: string;
+  hole: string;
+  reason: string;
+  /** There was no update for it then; as soon as there is one, it counts again. */
+  waiting: boolean;
+  at: string;
+  until: string;
+  /** '' = with a single login. */
+  by: string;
+}
+
 export interface SecurityReport {
   /** When it was compared, and of when the read is. */
   at: string;
   readAt: string;
   machines: CheckedMachine[];
+  /** Of the first comparison ever: what was there then is not new. */
+  first?: string;
+  /** How it stood some weeks ago. */
+  before?: { day: string; attacked: number; repair: number; waiting: number };
   /** Guests that run, but of which nothing was read: VMs, or containers of a server that failed. */
   unread: { id: number; name: string; kind: 'vm' | 'container'; node: string }[];
   /** VMs that run with the QEMU from before an update. */

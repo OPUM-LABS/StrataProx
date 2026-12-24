@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
 import type { Locale } from '../src/i18n/types.ts';
-import { completeTasks, nightReport } from '../src/lib/nightly.ts';
+import { completeTasks, nightReport, type NightItem } from '../src/lib/nightly.ts';
 import { applyRead, same, type DaySummary } from '../src/engine/readHistory.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { setAside, writePrivate } from './privateFile.ts';
@@ -240,7 +240,12 @@ export class Projects {
   }
 
   /** What the projects that follow a server say after the nightly read. */
-  nightReports(locale: Locale, days: (server: string) => DaySummary[] = () => []): Night[] {
+  nightReports(
+    locale: Locale,
+    days: (server: string) => DaySummary[] = () => [],
+    /** Holes in what is installed, when they are looked for. */
+    holes: (server: string) => NightItem[] = () => [],
+  ): Night[] {
     const out: Night[] = [];
     const show = (day: string) =>
       new Date(`${day}T00:00:00Z`).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB', {
@@ -259,7 +264,9 @@ export class Projects {
           return [];
         }
       })();
-      out.push({ id, ...nightReport(parsed.project, new Date(this.now()), locale, show, kept) });
+      const report = nightReport(parsed.project, new Date(this.now()), locale, show, kept);
+      const found = [follows, parsed.project.followsBackup].flatMap((s) => (s ? holes(s) : []));
+      out.push({ id, ...report, problems: [...report.problems, ...found] });
     }
     return out;
   }

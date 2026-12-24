@@ -66,7 +66,11 @@ function serve() {
     onNight: async () => {
       await security.night();
       await mail.night(servers.state().servers, (locale) =>
-        projects.nightReports(locale, (id) => servers.days(id)),
+        projects.nightReports(
+          locale,
+          (id) => servers.days(id),
+          (id) => security.urgent(id, locale),
+        ),
       );
     },
   });

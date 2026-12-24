@@ -274,7 +274,9 @@ export async function api(
       /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
         path,
       ) ?? [];
-    const holes = /^\/api\/security(?:\/([0-9a-f]{16})(?:\/(check))?)?$/.exec(path);
+    const holes = /^\/api\/security(?:\/([0-9a-f]{16})(?:\/(check|accept|take-back))?)?$/.exec(
+      path,
+    );
     if (holes && !security) return null;
     if (body === null) {
       if (holes?.[1] && !holes[2]) return json(200, security!.state(holes[1]));
@@ -302,6 +304,14 @@ export async function api(
     })();
     if (holes && !holes[1]) {
       security!.switch(given.on === true);
+      return json(200, {});
+    }
+    if (holes?.[2] === 'accept') {
+      security!.accept(holes[1]!, given, by);
+      return json(200, {});
+    }
+    if (holes?.[2] === 'take-back') {
+      security!.takeBack(holes[1]!, given.key);
       return json(200, {});
     }
     if (holes?.[2]) {

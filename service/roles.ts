@@ -20,7 +20,7 @@ const EDIT = [
   new RegExp(`^/api/projects/${ID}(/(remove|restore))?$`),
   /^\/api\/projects\/deleted\/[0-9A-Za-z-]{1,80}\/restore$/,
   new RegExp(`^/api/servers/${SERVER}/read$`),
-  new RegExp(`^/api/security/${SERVER}/check$`),
+  new RegExp(`^/api/security/${SERVER}/(check|accept|take-back)$`),
 ];
 
 export function mayAsk(role: UserRole, read: boolean, path: string): boolean {
