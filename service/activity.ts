@@ -71,7 +71,8 @@ export class Activity {
         const item = {
           ...{ ...own, id: `${project}-${s.createdAt}-${r.n}`, kind: 'deploy' as const },
           ...{ name: nameOf(r.server), number: r.server, step: r.step, apply: r.apply === true },
-          since: r.at,
+          // One of an early version can lack it.
+          since: r.at || s.createdAt,
         };
         if (!r.end) {
           // After a restart of StrataProx nobody follows it until the key is unlocked.

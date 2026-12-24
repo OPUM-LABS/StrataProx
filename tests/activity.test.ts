@@ -1,9 +1,14 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough, Readable } from 'node:stream';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Activity } from '../service/activity.ts';
 import { api } from '../service/api.ts';
 import type { Deployments } from '../service/deployments.ts';
+import { IsoStore } from '../service/isoStore.ts';
 import { mayAsk } from '../service/roles.ts';
 import { groupActivity, placeOf } from '../src/lib/activityGroups.ts';
 import { endedReads, nobodyTakes, startedRead, takeRead, takesReads } from '../src/lib/pendingReads.ts'; // prettier-ignore
@@ -45,6 +50,45 @@ describe('what the service says it does', () => {
     for (let i = 0; i < 100; i++) activity.begin({ kind: 'read', name: `${i}` })('done');
     expect(activity.list(true)).toHaveLength(60);
     expect(short(activity.list(true))).toContain('read 99 done');
+  });
+
+  it('a download says how far it is, and how it ended', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'spx-act-'));
+    try {
+      const file = Buffer.alloc(4000, 7);
+      const name = 'proxmox-ve_9.3-1.iso';
+      const from = new PassThrough();
+      let sum = createHash('sha256').update(file).digest('hex');
+      const store = new IsoStore(dir, () => undefined, {
+        fetchText: () => Promise.resolve(`${sum}  ${name}`),
+        fetchFile: () => Promise.resolve({ body: from, size: file.length }),
+      });
+      store.activity = activity;
+      const until = async (state: string) => {
+        for (let i = 0; i < 200 && activity.list(true)[0]?.state !== state; i++) await new Promise((r) => setTimeout(r, 10)); // prettier-ignore
+        return activity.list(true)[0]!;
+      };
+      await store.download(name);
+      from.write(file.subarray(0, 1000));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(await until('running')).toMatchObject({ kind: 'isoDownload', name, progress: 0.25 });
+      from.end(file.subarray(1000));
+      expect(await until('done')).toMatchObject({ name, end: expect.any(String) as string });
+
+      // One that Proxmox does not know by its sum is not taken.
+      store.remove(name);
+      sum = 'a'.repeat(64);
+      const other = new IsoStore(dir, () => undefined, {
+        fetchText: () => Promise.resolve(`${sum}  ${name}`),
+        fetchFile: () => Promise.resolve({ body: Readable.from([file]), size: file.length }),
+      });
+      other.activity = activity;
+      now += 1000;
+      await other.download(name);
+      expect((await until('failed')).detail).toContain('checksum');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   const run = (n: number, more: Partial<DeployRun>): DeployRun => ({
