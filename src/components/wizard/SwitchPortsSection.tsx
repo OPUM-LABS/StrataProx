@@ -5,13 +5,14 @@ import {
   speedsOf,
   cableName,
   portsInUse,
+  rowsOf,
   startedOver,
   suggestedGroups,
   switchFaces,
   withCableAt,
   withGroups,
   withItem,
-  withOneRow,
+  withRows,
   withoutFace,
   withReadPlaces,
   type FacePort,
@@ -332,12 +333,13 @@ function FaceSettings({ face }: { face: SwitchFace }) {
           </p>
           <Segmented
             label={s.rows}
-            value={face.oneRow ? 'one' : 'two'}
+            value={rowsOf(face)}
             options={[
-              { value: 'two', label: s.twoRows },
+              { value: 'fromTop', label: s.fromTop },
+              { value: 'fromBelow', label: s.fromBelow },
               { value: 'one', label: s.oneRow },
             ]}
-            onChange={(v) => set(withOneRow(all(), face.id, v === 'one'))}
+            onChange={(rows) => set(withRows(all(), face.id, rows))}
           />
           <Button
             className="w-fit"

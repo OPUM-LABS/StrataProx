@@ -12,6 +12,7 @@ import {
   frontOf,
   portRows,
   portsInUse,
+  rowsOf,
   speedsOf,
   suggestedGroups,
   switchFaces,
@@ -19,11 +20,11 @@ import {
   withCableAt,
   withGroups,
   withItem,
-  withOneRow,
   withPortSpeed,
   withoutFace,
   withoutItem,
   withReadPlaces,
+  withRows,
   type SwitchFace,
 } from '../src/engine/switchFaces.ts';
 import { SPEED_COLOR } from '../src/engine/speedColors.ts';
@@ -133,18 +134,47 @@ describe('the switches from the front', () => {
     );
   });
 
-  it('stand in one line, every port once, in pairs or in one row', () => {
+  it('stand in one line, every port once: the first one above or below, or in one row', () => {
     const c = drawn(sample());
-    for (const one of [false, true]) {
-      c.switchFaces = withOneRow(c.switchFaces, '0', one);
+    const seven = [{ count: 7, speed: '10G' as const, name: '' }];
+    c.switchFaces = withGroups(c.switchFaces, facesOf(c)[0]!, seven);
+    const columns = {
+      fromTop: [[1, 2], [3, 4], [5, 6], [7]],
+      fromBelow: [[2, 1], [4, 3], [6, 5], [7]],
+      one: [[1], [2], [3], [4], [5], [6], [7]],
+    };
+    /** Row by row, as the picture of the documents has them. */
+    const drawnRows = (f: SwitchFace) => {
+      const at = [...switchSvg(f).matchAll(/<text x="([\d.]+)" y="(\d+)" font-size="8"[^>]*>(\d+)</g)]; // prettier-ignore
+      const rows = new Map<number, number[]>();
+      for (const m of at) rows.set(Number(m[2]), [...(rows.get(Number(m[2])) ?? []), Number(m[3])]);
+      return [...rows].sort(([a], [b]) => a - b).map(([, n]) => n);
+    };
+    const rows = {
+      fromTop: [
+        [1, 3, 5, 7],
+        [2, 4, 6],
+      ],
+      fromBelow: [
+        [2, 4, 6],
+        [1, 3, 5, 7],
+      ],
+      one: [[1, 2, 3, 4, 5, 6, 7]],
+    };
+    const before = where(facesOf(c)[0]!);
+    for (const way of ['fromBelow', 'one', 'fromTop'] as const) {
+      c.switchFaces = withRows(c.switchFaces, '0', way);
       expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
       const f = facesOf(c)[0]!;
-      const columns = frontOf(f).flatMap((b) => b.columns);
-      expect(columns.flat().map((p) => p.number)).toEqual(f.ports.map((p) => p.number));
-      expect(Math.max(...columns.map((x) => x.length))).toBe(one ? 1 : 2);
-      const numbers = [...switchSvg(f).matchAll(/height="46"/g)];
-      expect(numbers).toHaveLength(f.ports.length);
+      expect(rowsOf(f)).toBe(way);
+      expect(frontOf(f).flatMap((b) => b.columns.map((x) => x.map((p) => p.number)))).toEqual(columns[way]); // prettier-ignore
+      expect(drawnRows(f), way).toEqual(rows[way]);
+      // Only the picture is another one: every cable stays in its port.
+      expect(where(f)).toEqual(before);
     }
+    // Each switch by itself.
+    c.switchFaces = withRows(c.switchFaces, '0', 'fromBelow');
+    expect(facesOf(c).map(rowsOf).slice(0, 2)).toEqual(['fromBelow', 'fromTop']);
   });
 
   it('have a speed each: one port changes alone, and keeps it when others are added', () => {

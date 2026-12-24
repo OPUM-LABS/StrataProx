@@ -788,7 +788,8 @@ export const wizard = {
     portSpeed: 'Speed of this port',
     speedHint: 'A click on a port gives this one another speed.',
     rows: 'The ports stand in',
-    twoRows: 'Two rows',
+    fromTop: 'Two rows, 1 at the top',
+    fromBelow: 'Two rows, 1 at the bottom',
     oneRow: 'One row',
     oobShort:
       'For the management controllers (BMC) of the servers, as set under Remote maintenance.',

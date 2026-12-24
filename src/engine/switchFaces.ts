@@ -75,6 +75,8 @@ export interface SwitchFace {
   homeless: Plugged[];
   /** All ports beside each other, not in pairs one above the other. */
   oneRow: boolean;
+  /** Of two rows, the first port is in the lower one. */
+  fromBelow: boolean;
   /** The user has moved something. */
   byUser: boolean;
   /** Cables the switch says are in another port. */
@@ -292,6 +294,7 @@ export function switchFaces(
       ...{ id, title: name ? `${label} · ${name}` : label, cables },
       ...{ groups: set?.groups ?? [], ports, homeless, byUser: set?.place !== undefined, differs },
       oneRow: set?.oneRow === true,
+      fromBelow: set?.fromBelow === true && !set.oneRow,
     };
   });
 }
@@ -401,12 +404,19 @@ export function withPortSpeed(
   });
 }
 
-/** In pairs one above the other, or all beside each other. */
-export const withOneRow = (
+/** How the ports stand: in pairs with the first one above or below, or all beside each other. */
+export type PortRows = 'fromTop' | 'fromBelow' | 'one';
+export const rowsOf = (face: SwitchFace): PortRows =>
+  face.oneRow ? 'one' : face.fromBelow ? 'fromBelow' : 'fromTop';
+export const withRows = (
   all: SwitchFacesConfig | undefined,
   id: SwitchId,
-  oneRow: boolean,
-): SwitchFacesConfig => withFace(all, id, { oneRow: oneRow || undefined });
+  rows: PortRows,
+): SwitchFacesConfig =>
+  withFace(all, id, {
+    oneRow: rows === 'one' || undefined,
+    fromBelow: rows === 'fromBelow' || undefined,
+  });
 
 /** StrataProx arranges this switch again. */
 export function arranged(all: SwitchFacesConfig, id: SwitchId): SwitchFacesConfig {
@@ -420,7 +430,7 @@ export const startedOver = (
 ): SwitchFacesConfig =>
   withFace(all, face.id, {
     ...{ groups: suggestedGroups(face.cables), speeds: undefined, place: undefined },
-    oneRow: undefined,
+    ...{ oneRow: undefined, fromBelow: undefined },
   });
 
 /** Without its picture; the own devices on it go with it. Undefined = nothing is left. */
@@ -459,7 +469,10 @@ export interface FrontBlock {
   columns: FacePort[][];
 }
 
-/** The front from left to right, as on the switch: the odd ports above, the even ones below. */
+/**
+ * The front from left to right, as on the switch, each column from top to bottom: the odd ports
+ * above and the even ones below, or the other way round.
+ */
 export const frontOf = (face: SwitchFace): FrontBlock[] =>
   face.groups.map(({ name }, group) => {
     const ports = face.ports.filter((p) => p.group === group);
@@ -467,7 +480,9 @@ export const frontOf = (face: SwitchFace): FrontBlock[] =>
     return {
       ...{ group, name },
       columns: Array.from({ length: Math.ceil(ports.length / high) }, (_, i) =>
-        ports.slice(i * high, (i + 1) * high),
+        face.fromBelow
+          ? ports.slice(i * high, (i + 1) * high).reverse()
+          : ports.slice(i * high, (i + 1) * high),
       ),
     };
   });
@@ -547,7 +562,9 @@ export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
         column.forEach((p, k) => {
           const c = p.cable;
           const left = x + i * (w + GAP);
-          const top = y + (named ? 16 : 0) + k * (CELL_H + GAP);
+          // One port alone stands where the counting starts.
+          const row = face.fromBelow && column.length === 1 ? 1 : k;
+          const top = y + (named ? 16 : 0) + row * (CELL_H + GAP);
           const look = !c
             ? 'fill="#fafafa" stroke="#d4d4d8"'
             : c.of === 'own'

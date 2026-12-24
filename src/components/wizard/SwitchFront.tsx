@@ -109,7 +109,10 @@ export function SwitchFront({
           )}
           <div className="flex gap-1">
             {columns.map((column) => (
-              <div key={column[0]!.number} className="flex min-w-0 flex-1 basis-0 flex-col gap-1">
+              <div
+                key={column[0]!.number}
+                className={`flex min-w-0 flex-1 basis-0 flex-col gap-1 ${face.fromBelow ? 'justify-end' : ''}`}
+              >
                 {column.map((p) => {
                   const c = p.cable;
                   return (
