@@ -153,12 +153,9 @@ export const health = {
     concerns: {
       step: 'In this step',
       guests: 'About the guests',
-      most: 'Most important',
     },
     clear: {
       step: 'Nothing to fix in this step.',
-      guests: 'Nothing to fix here.',
-      most: 'Nothing to fix.',
     },
     ports: 'Ports per server',
     portsHint:

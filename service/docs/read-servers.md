@@ -14,7 +14,8 @@ Without the tick nothing stays on the servers, and you enter the password again 
 
 ## Connect a server
 
-All connections of a project are on one page: **Operation → Connections**. It also works before the cluster is built. There you connect a server like this:
+All connections of a project are on one page: **Operation → Connections**. Before the cluster is built, you find the
+same page at the bottom of the left column in **Design**. There you connect a server like this:
 
 1. Choose **“Connect a server”** and enter the address of one server. In a cluster, one is enough.
 2. Compare the fingerprint with the one on the console of the server.

@@ -52,7 +52,9 @@ export function goToPart(id: Part): void {
 
 export type TopTab = 'wizard' | 'guests' | 'output' | 'operation' | 'change' | 'docs';
 /** The tab of the top bar a page is under; null = under none, as it is not about the project. */
-export function topTab(route: Route, running: boolean): TopTab | null {
+export function topTab(route: Route, running: boolean, built = true): TopTab | null {
+  // Before there is a cluster the servers are read for the design.
+  if (route.view === 'connections' && !built) return 'wizard';
   if (operationPage(route.view)) return 'operation';
   if (route.view === 'health' || route.view === 'ups') return 'wizard';
   if (route.view === 'output' && running) return route.tab === 'export' ? 'docs' : 'change';

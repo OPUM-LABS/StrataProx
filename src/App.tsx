@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
 import { ActivityPanel } from './components/layout/ActivityPanel.tsx';
+import { PageTitle } from './components/layout/PageTitle.tsx';
+import { WayBack } from './components/layout/WayBack.tsx';
 import { Followers } from './components/layout/Followers.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { AppFooter } from './components/layout/AppFooter.tsx';
@@ -38,6 +40,7 @@ import { operationPage, topTab } from './lib/places.ts';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
+import { isBuilt } from './engine/changePicture.ts';
 import { useDateLocale, useDocumentLang, useT } from './i18n/index.ts';
 import { ProjectSyncBanner } from './components/service/ProjectSyncBanner.tsx';
 import { ReadWindow } from './components/service/ReadWindow.tsx';
@@ -49,7 +52,7 @@ import { ClusterStep } from './components/wizard/ClusterStep.tsx';
 import { NetworkStep } from './components/wizard/NetworkStep.tsx';
 import { ServersStep } from './components/wizard/ServersStep.tsx';
 import { STEP_META } from './components/wizard/steps.ts';
-import { goToField } from './lib/focusField.ts';
+import { showField } from './lib/focusField.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { RoomsStep } from './components/wizard/RoomsStep.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
@@ -105,6 +108,7 @@ export default function App() {
   );
   const live = useProject((s) => s);
   const runs = live.config.meta.running === true;
+  const built = isBuilt(live.config, live.servers, live.checklistState);
   const empty = useMemo(() => isEmptyProject(pickProjectData(live)), [live]);
   /** Nobody has a project yet: the page starts with what there is, not with a finished design. */
   const first = empty && projects.length === 1;
@@ -176,7 +180,7 @@ export default function App() {
   }, [route.view, navigate]);
   const createProject = (answers: FirstAnswers) => {
     // On to the first question that the start page has not asked.
-    if (openNew(namedProject(answers)).ok) goToField('servers', 'cluster.nodeCount');
+    if (openNew(namedProject(answers)).ok) showField('servers', 'cluster.nodeCount');
   };
   const pickSample = (sample: Sample) => {
     const project = sample.build();
@@ -222,6 +226,9 @@ export default function App() {
     route.view !== 'ups' &&
     route.view !== 'health';
 
+  // Beside the design each change shows at once what it means; elsewhere one line is enough.
+  const beside = withHealth && step !== null;
+
   const notice = !disclaimerSeen && (
     <Banner tone="warning" title={t.app.disclaimer.title}>
       <p>{hasService ? t.app.disclaimer.dataService : t.app.disclaimer.data}</p>
@@ -252,7 +259,8 @@ export default function App() {
           {t.app.skipToContent}
         </a>
         <TopBar
-          tab={topTab(route, runs)}
+          tab={topTab(route, runs, built)}
+          built={built}
           view={route.view}
           making={making}
           onOpenProject={first ? null : showOpenProject}
@@ -268,31 +276,27 @@ export default function App() {
           onOpenSamples={() => navigate({ view: 'start', with: 'sample' })}
           onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
           onCreate={() => navigate({ view: 'start' })}
-          onProjects={() => navigate({ view: 'projects' })}
-          onHealth={() => navigate({ view: 'health' })}
-          onCompare={() => navigate({ view: 'compare' })}
           onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
-          onRebuild={() => navigate({ view: 'rebuild' })}
           onAccess={() => navigate({ view: 'access' })}
-          onDeploy={() => {
-            setDeployMode('app');
-            navigate({ view: 'output', tab: 'node' });
-          }}
         />
 
         <div
-          className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : !withHealth ? 'lg:grid-cols-[220px_minmax(0,1fr)]' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
+          className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : !beside ? 'lg:grid-cols-[220px_minmax(0,1fr)]' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
         >
           {!fullWidth && (
             <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
-              {operation ? (
+              {operation && !(operation === 'connections' && !built) ? (
                 <OperationRail current={operation} />
-              ) : route.view === 'wizard' || route.view === 'health' || route.view === 'ups' ? (
+              ) : route.view === 'wizard' ||
+                route.view === 'connections' ||
+                route.view === 'health' ||
+                route.view === 'ups' ? (
                 // Setting up a UPS is a part of the step where it is chosen.
                 <StepRail
                   current={route.view === 'ups' ? 'rooms' : step}
-                  check={route.view === 'health'}
+                  page={route.view}
+                  connections={hasService && !built}
                   onSelect={goToStep}
                 />
               ) : route.view === 'docs' || handsOver ? (
@@ -394,7 +398,7 @@ export default function App() {
               </Banner>
             )}
 
-            {withHealth && <HealthLine />}
+            {withHealth && <HealthLine route={route} />}
             {step && StepComponent ? (
               <StepLayout
                 step={step}
@@ -507,9 +511,9 @@ export default function App() {
             {first && notice && <div className="mx-auto w-full max-w-5xl">{notice}</div>}
           </main>
 
-          {withHealth && (
+          {beside && (
             <div className="hidden lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:block lg:self-start">
-              <HealthSidebar route={step ? { view: 'wizard', step } : route} />
+              <HealthSidebar step={step!} />
             </div>
           )}
         </div>
@@ -519,6 +523,8 @@ export default function App() {
       <ActivityPanel making={making} view={route.view} />
       <ReadWindow key={`window ${activeId}`} />
       <Followers key={activeId} view={route.view} />
+      <WayBack key={`way ${activeId}`} route={route} />
+      <PageTitle route={route} making={making} />
       <PageFileDrop onFiles={dropFiles} />
     </>
   );

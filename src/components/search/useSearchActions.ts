@@ -1,0 +1,122 @@
+import { useLocale, setLocale, useT, MESSAGES, type Messages } from '../../i18n/index.ts';
+import { downloadText } from '../../lib/download.ts';
+import { hasService, signOut } from '../../lib/service.ts';
+import { useTheme } from '../../lib/theme.ts';
+import { projectFileName, serializeProject } from '../../model/projectFile.ts';
+import { showActivity } from '../../store/activity.ts';
+import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { openReadWindow } from '../../store/readWindow.ts';
+import { useGuestActions } from '../guests/useGuestActions.ts';
+import { resetOpenProject } from '../projects/resetProject.ts';
+import { useInto } from '../service/useInto.ts';
+import type { SearchAction } from './SearchDialog.tsx';
+
+const exportProject = () => {
+  const state = projectStore.getState();
+  downloadText(
+    projectFileName(state.config.meta.name),
+    serializeProject(pickProjectData(state)),
+    'application/json',
+  );
+};
+
+/** What the search can do at once; what it can open is in engine/search.ts. */
+export function useSearchActions({
+  onCreate,
+  onLibraryResult,
+  onOpenSamples,
+  onImport,
+}: {
+  onCreate: () => void;
+  onLibraryResult: (result: LibraryResult) => void;
+  onOpenSamples: () => void;
+  onImport: () => void;
+}): SearchAction[] {
+  const t = useT();
+  const locale = useLocale();
+  const [theme, toggleTheme] = useTheme();
+  const { create } = useGuestActions();
+  const into = useInto();
+  const name = useProject((s) => s.config.meta.name);
+  const action = (
+    id: string,
+    title: (m: Messages) => string,
+    words: string,
+    run: () => void,
+  ): SearchAction => ({
+    ...{ id, title: title(t), run },
+    words: `${title(MESSAGES[locale === 'de' ? 'en' : 'de'])} ${words}`,
+  });
+  return [
+    action(
+      'create-vm',
+      (m) => m.guests.list.createVm,
+      'new guest add create neu anlegen erstellen',
+      () => create('linux'),
+    ),
+    action(
+      'create-container',
+      (m) => m.guests.list.createContainer,
+      'new guest lxc add create neu anlegen erstellen',
+      () => create('container'),
+    ),
+    action(
+      'read',
+      (m) => m.service.reads.title,
+      'read again now refresh collect collector scan erneut neu einlesen sammeln aktualisieren',
+      () => (hasService ? showActivity(true) : openReadWindow(into)),
+    ),
+    ...(hasService
+      ? [
+          action(
+            'activity',
+            (m) => m.service.activity.title,
+            'running downloads progress background jobs notifications läuft fortschritt hintergrund benachrichtigungen',
+            () => showActivity(true),
+          ),
+        ]
+      : []),
+    action('new', (m) => m.projects.create, 'project start', onCreate),
+    action(
+      'duplicate',
+      (m) => m.projects.duplicate,
+      'copy variant kopie',
+      () => onLibraryResult(projectLibrary().duplicate(t.projects.duplicateName(name))),
+    ),
+    action('samples', (m) => m.app.topBar.samplesTitle, 'example template vorlage', onOpenSamples),
+    action(
+      'import',
+      (m) => m.app.topBar.importTitle,
+      'open load file öffnen laden project projekt cluster collector read lesen',
+      onImport,
+    ),
+    action(
+      'export',
+      (m) => m.app.topBar.exportTitle,
+      'save download file speichern',
+      exportProject,
+    ),
+    action(
+      'theme',
+      (m) => (theme === 'dark' ? m.app.topBar.lightTheme : m.app.topBar.darkTheme),
+      'dark light mode colour appearance farbe dunkel hell darstellung aussehen',
+      toggleTheme,
+    ),
+    action(
+      'language',
+      (m) => (locale === 'de' ? m.common.search.inEnglish : m.common.search.inGerman),
+      'language sprache english deutsch',
+      () => setLocale(locale === 'de' ? 'en' : 'de'),
+    ),
+    action(
+      'reset',
+      (m) => m.app.topBar.reset,
+      'delete empty leeren',
+      () => void resetOpenProject(),
+    ),
+    ...(hasService
+      ? [action('sign-out', (m) => m.service.signOut, 'log out logout leave abmelden', () => void signOut())] // prettier-ignore
+      : []),
+  ];
+}

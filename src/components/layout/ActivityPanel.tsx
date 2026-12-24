@@ -1,9 +1,8 @@
 import { Bell, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Network, X } from 'lucide-react'; // prettier-ignore
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { groupActivity, placeOf } from '../../lib/activityGroups.ts';
-import { APP_NAME } from '../../lib/appInfo.ts';
+import { placeOf } from '../../lib/activityGroups.ts';
 import { setDeployMode } from '../../lib/deployMode.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
@@ -15,25 +14,13 @@ import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ReadNow } from './ReadNow.tsx';
-
-/** `making`: a new project is being made, so nothing of the open one is shown as its own. */
-function useGroups(making: boolean) {
-  const { items } = useActivity();
-  const { activeId } = useLibraryIndex();
-  const follows = useProject((s) => s.follows);
-  const backup = useProject((s) => s.followsBackup);
-  const devices = useProject((s) => s.devices);
-  return useMemo(() => {
-    const connections = [follows, backup, ...(devices ?? []).map((d) => d.connection)];
-    return groupActivity(items, making ? null : { id: activeId, connections: new Set(connections.filter((c) => c !== undefined && c !== null)) }); // prettier-ignore
-  }, [items, activeId, follows, backup, devices, making]);
-}
+import { useActivityGroups } from './useActivityGroups.ts';
 
 /** In the top bar of every page: whether something runs, waits for an answer or has ended. */
 export function ActivityButton({ making }: { making: boolean }) {
   const t = useT().service.activity;
   const { open, seen } = useActivity();
-  const { waiting, running, finished } = useGroups(making);
+  const { waiting, running, finished } = useActivityGroups(making);
   const news = finished.filter((i) => i.end! > seen);
   const failed = news.filter((i) => i.state === 'failed').length;
   const going = running.filter((i) => i.kind !== 'dhcp').length;
@@ -47,10 +34,6 @@ export function ActivityButton({ making }: { making: boolean }) {
           : news.length > 0
             ? [news.length, t.ended(news.length), 'text-emerald-700 dark:text-emerald-300']
             : [0, '', ''];
-  // In another tab of the browser it is seen as well.
-  useEffect(() => {
-    document.title = waiting.length > 0 ? `(${waiting.length}) ${APP_NAME}` : APP_NAME;
-  }, [waiting.length]);
   if (!hasService) return null;
   return (
     <>
@@ -88,7 +71,7 @@ export function ActivityPanel({ making, view }: { making: boolean; view: Route['
 
 function Panel({ making, view }: { making: boolean; view: Route['view'] }) {
   const t = useT().service.activity;
-  const { waiting, running, finished, others } = useGroups(making);
+  const { waiting, running, finished, others } = useActivityGroups(making);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => head.current?.focus({ preventScroll: true }), []);
   // Whoever goes on with the page is done with it; the button closes it by itself.

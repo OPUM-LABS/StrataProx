@@ -27,6 +27,7 @@ export const common = {
     none: (query: string) => `Nothing found for “${query}”.`,
     noneHint: 'Try another word, or fewer. German and English both work.',
     off: 'Not used in this plan yet. Opens the choice it depends on.',
+    later: 'Shows something once there is a cluster.',
     portUse: 'What each port is used for',
     groups: {
       action: 'Actions',

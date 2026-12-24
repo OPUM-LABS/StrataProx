@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { isBuilt } from '../../engine/changePicture.ts';
 import {
   grouped,
   search,
@@ -18,7 +19,8 @@ import {
 } from '../../engine/search.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { goToElement, goToField } from '../../lib/focusField.ts';
+import { goToElement, showField } from '../../lib/focusField.ts';
+import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 export interface SearchAction {
@@ -52,6 +54,7 @@ export function SearchDialog({
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
+  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
   const plan = useDeploymentPlan();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -74,9 +77,11 @@ export function SearchDialog({
         words: a.words,
         target: { kind: 'run', run: a.run },
       })),
-      ...searchEntries(config, guests, plan, locale),
+      ...searchEntries(config, guests, plan, locale, {
+        ...{ service: hasService, deploy: canDeploy, admin: hasService && isAdmin, built },
+      }),
     ],
-    [actions, config, guests, plan, locale],
+    [actions, config, guests, plan, locale, built],
   );
   const groups = useMemo(() => grouped(search(entries, query)), [entries, query]);
   const shown = groups.flatMap(([, items]) => items);
@@ -91,7 +96,7 @@ export function SearchDialog({
     // Closed first: the browser hands the focus back, then the target takes it.
     dialog.current!.close();
     if (target.kind === 'run') target.run();
-    else if (target.kind === 'field') goToField(target.step, target.field, target.via);
+    else if (target.kind === 'field') showField(target.step, target.field, target.via);
     else goToElement(target.hash, target.selectors);
   };
 
@@ -186,9 +191,9 @@ export function SearchDialog({
                     />
                     <span className="min-w-0 flex-1 text-sm">
                       {e.title}
-                      {e.off && (
+                      {(e.off || e.later) && (
                         <span className="block text-xs text-slate-600 dark:text-slate-400">
-                          {t.off}
+                          {e.off ? t.off : t.later}
                         </span>
                       )}
                     </span>

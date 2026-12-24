@@ -1,0 +1,62 @@
+import type { Messages } from '../i18n/messages.ts';
+import type { Guest } from '../model/guests.ts';
+import type { Route } from './routes.ts';
+
+/** What a page is called: in the title of the browser tab, and where a way leads back to it. Pure. */
+export function pageName(route: Route, t: Messages, guests: readonly Guest[] = []): string {
+  const o = t.output.operation;
+  switch (route.view) {
+    case 'wizard':
+      return t.common.steps[route.step].title;
+    case 'output':
+      return route.tab === 'overview'
+        ? t.app.topBar.deploymentPlan
+        : t.output.view.stages[route.tab].title;
+    case 'guests':
+      if (route.guide) return t.guests.rail.guide;
+      if (route.table) return t.guests.table.title;
+      return guests.find((g) => g.id === route.guest)?.name || t.guests.title;
+    case 'health':
+      return t.health.title;
+    case 'projects':
+      return t.projects.page.title;
+    case 'start':
+      return t.projects.start.title;
+    case 'open':
+      return t.projects.openLink.title;
+    case 'import':
+      return t.projects.importCluster.title;
+    case 'compare':
+      return t.projects.compareView.title;
+    case 'change':
+      return t.app.topBar.change;
+    case 'docs':
+      return t.app.topBar.documentation;
+    case 'ups':
+      return t.ups.title;
+    case 'access':
+      return t.service.access.title;
+    case 'deploy':
+      return t.service.deploy.title;
+    case 'operation':
+      return o.today;
+    case 'tasks':
+      return t.output.view.routines.title;
+    case 'updates':
+      return t.guided.updates.section;
+    case 'security':
+      return t.security.title;
+    case 'loss':
+      return o.loss;
+    case 'status':
+      return o.health;
+    case 'check':
+      return o.against;
+    case 'connections':
+      return t.service.reads.connections;
+    case 'restore-test':
+      return t.guided.restore.title;
+    case 'rebuild':
+      return t.projects.rebuild.title;
+  }
+}

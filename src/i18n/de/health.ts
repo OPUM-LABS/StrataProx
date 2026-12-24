@@ -151,12 +151,9 @@ export const health: Translation<typeof en> = {
     concerns: {
       step: 'In diesem Schritt',
       guests: 'Zu den Gästen',
-      most: 'Das Wichtigste',
     },
     clear: {
       step: 'In diesem Schritt ist nichts zu beheben.',
-      guests: 'Hier ist nichts zu beheben.',
-      most: 'Nichts zu beheben.',
     },
     ports: 'Ports pro Server',
     portsHint:

@@ -130,7 +130,8 @@ export function ReadServers({ into }: { into: Into }) {
         </ul>
       )}
       {state && wantsBackup && !connecting && <p className={muted}>{t.backupHint}</p>}
-      {state && own.length > 0 && (
+      {/* Before there is a cluster, the page it leads to has nothing to show. */}
+      {state && into === 'state' && own.length > 0 && (
         <p className={muted}>
           {w.nightly(state.schedule.at)}{' '}
           <button

@@ -5,6 +5,7 @@ import { newGuest } from '../src/engine/guestList.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { fold, search, searchEntries } from '../src/engine/search.ts';
 import { NOT_SEARCHED, SEARCH_FIELDS } from '../src/engine/searchFields.ts';
+import { SEARCH_PAGES } from '../src/engine/searchPages.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { newProject } from '../src/store/newProject.ts';
@@ -67,6 +68,50 @@ describe('the search', () => {
     expect(ceph.off).toBe(true);
     expect(ceph.target).toMatchObject({ via: ['storage.primary'] });
     expect(list.find((e) => e.id === 'field-storage.local.type')!.off).toBeUndefined();
+  });
+
+  describe('the pages of the app', () => {
+    const all = { service: true, deploy: true, admin: true, built: true };
+    const plan = buildDeploymentPlan(config, planNetwork(config), 'en');
+    const of = (has: Partial<typeof all> = {}, locale: Locale = 'en') =>
+      searchEntries(config, [guest], plan, locale, { ...all, ...has });
+
+    it('are found by what people call them', () => {
+      const words: Record<string, string> = {
+        email: 'op-mail', 'nightly email': 'op-mail', connect: 'connections', dhcp: 'deploy-dhcp',
+        updates: 'updates', cve: 'security', permissions: 'op-access', history: 'history',
+        certificate: 'access-certificate', invite: 'access-users', rebuild: 'rebuild', firewall: 'op-access',
+        nas: 'connected-devices', calendar: 'tasks', versions: 'projects', session: 'access-sessions',
+      }; // prettier-ignore
+      const list = of();
+      for (const [q, id] of Object.entries(words)) expect(first(list, q), q).toBe(id);
+      const german = { berechtigungen: 'op-access', verlauf: 'history', verbinden: 'connections', einladen: 'access-users' }; // prettier-ignore
+      for (const [q, id] of Object.entries(german)) expect(first(of({}, 'de'), q), q).toBe(id);
+      expect(search(list, 'iso').map((e) => e.id)).toContain('deploy-auto');
+    });
+
+    it('are left out where they are not there, and named as later before there is a cluster', () => {
+      const ids = (has: Partial<typeof all>) => of(has).map((e) => e.id);
+      const demo = ids({ service: false, deploy: false, admin: false });
+      for (const id of ['connections', 'op-mail', 'access', 'deploy-dhcp']) expect(demo).not.toContain(id); // prettier-ignore
+      expect(demo).toContain('updates');
+      expect(ids({ admin: false })).not.toContain('access-users');
+      const planned = of({ built: false });
+      expect(planned.find((e) => e.id === 'updates')!.later).toBe(true);
+      expect(planned.find((e) => e.id === 'connections')!.later).toBeUndefined();
+      // What can be set now comes first.
+      expect(first(planned, 'email')).toMatch(/^field-/);
+      expect(new Set(of().map((e) => e.id)).size).toBe(of().length);
+    });
+
+    it('lead to sections that exist', () => {
+      const sources = readdirSync('src/components', { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('.tsx'))
+        .map((f) => readFileSync(`src/components/${f}`, 'utf8'))
+        .join('\n');
+      for (const p of SEARCH_PAGES)
+        for (const id of p.at ?? []) expect(sources, id).toContain(`id="${id}"`);
+    });
   });
 
   it('has one entry per ID, and a title for each', () => {

@@ -33,7 +33,7 @@ export function SearchButton({ actions }: { actions: SearchAction[] }) {
         className="inline-flex h-[34px] items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-600 hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-500"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden />
-        <span>{t.open}</span>
+        <span className="max-sm:sr-only">{t.open}</span>
         <kbd aria-hidden className="ml-2 hidden font-mono text-xs sm:inline">
           {KEYS}
         </kbd>

@@ -1,21 +1,31 @@
 import { scrollBehavior } from './scroll.ts';
+import { rememberWay } from './wayBack.ts';
 import { openSectionOf } from './sections.ts';
 import { stepOfField } from './designSteps.ts';
 import { toHash, type WizardStep } from './hashNav.ts';
+
+/** “Go to setting”: shows it, and keeps the way back to the page that led there. */
+export function goToField(step: WizardStep, field?: string, via: readonly string[] = []): void {
+  rememberWay(hashOf(step, field));
+  showField(step, field, via);
+}
+
+const hashOf = (step: WizardStep, field?: string) =>
+  toHash({ view: 'wizard', step: stepOfField(step, field) });
 
 /**
  * Navigates to a wizard step and highlights the control marked with `data-field`.
  * Polls briefly because the step renders after the hash change (timers, not animation
  * frames, so it also works in background tabs).
  */
-export function goToField(
+export function showField(
   step: WizardStep,
   field?: string,
   /** Shown instead while the field is not there: the choice it depends on. */
   via: readonly string[] = [],
 ): void {
   goToElement(
-    toHash({ view: 'wizard', step: stepOfField(step, field) }),
+    hashOf(step, field),
     field ? [field, ...via].map((f) => `[data-field="${CSS.escape(f)}"]`) : [],
   );
 }

@@ -349,7 +349,7 @@ export const service: Translation<typeof en> = {
     addresses: 'Nicht jeder Server hat im Plan eine Management-Adresse.',
     password: 'Der Server nimmt dieses Passwort für root nicht an.',
     proxmox:
-      'Das ist ein Proxmox-Server. Verbinde ihn unter Betrieb → Verbindungen bei den Servern: Dort liest StrataProx mehr als seine Pakete.',
+      'Das ist ein Proxmox-Server. Verbinde ihn unter „Verbindungen“ bei den Servern: Dort liest StrataProx mehr als seine Pakete.',
     rootLogin:
       'Der SSH-Server dort lässt niemanden als root herein, auch nicht mit einem Schlüssel. Erlaube es nur für Schlüssel, die einen einzigen Befehl starten können: Schreib `PermitRootLogin forced-commands-only` in /etc/ssh/sshd_config, lade den SSH-Server neu und versuch es noch einmal.',
     noIpFire: 'Das ist kein IPFire. Verbinde eine andere Linux-Maschine als solche.',

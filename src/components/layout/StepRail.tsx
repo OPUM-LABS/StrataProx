@@ -1,10 +1,11 @@
-import { Check, ClipboardCheck } from 'lucide-react';
+import { Check, ClipboardCheck, Plug, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { untouched } from '../../lib/untouched.ts';
 import { HealthRail } from '../health/HealthRail.tsx';
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { useT } from '../../i18n/index.ts';
-import { toHash, type WizardStep } from '../../lib/hashNav.ts';
+import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
 import { SectionList } from './SectionList.tsx';
 import { readsServers } from '../../lib/serverState.ts';
 import { STEP_META } from '../wizard/steps.ts';
@@ -14,15 +15,17 @@ import { useOutcomes } from '../wizard/useOutcomes.ts';
 
 interface StepRailProps {
   current: WizardStep | null;
-  /** The design check is open. */
-  check?: boolean;
+  /** The page that is open, of those beside the steps. */
+  page?: Route['view'];
+  /** Shows the connections here, as there is no operation yet. */
+  connections?: boolean;
   onSelect: (step: WizardStep) => void;
 }
 
 /** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
-export function StepRail({ current, check = false, onSelect }: StepRailProps) {
+export function StepRail({ current, page, connections = false, onSelect }: StepRailProps) {
   const open = useOpenItems();
-  const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
+  const listRef = useScrollCurrentIntoView<HTMLOListElement>(current ?? page);
   const t = useT();
   const { rail } = useOutcomes();
   const nodeCount = useProject((s) =>
@@ -102,9 +105,55 @@ export function StepRail({ current, check = false, onSelect }: StepRailProps) {
             </li>
           );
         })}
-        <DesignCheck active={check} />
+        <DesignCheck active={page === 'health'} />
+        {connections && <Connections active={page === 'connections'} />}
       </ol>
     </nav>
+  );
+}
+
+/** Beside the steps: a page that is about all of them, with a line about it. */
+function Beside({
+  route,
+  title,
+  icon: Icon,
+  active,
+  line,
+  children,
+}: {
+  route: Route;
+  title: string;
+  icon: LucideIcon;
+  active: boolean;
+  line?: string;
+  /** Under it while it is open: its parts. */
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <a
+        href={toHash(route)}
+        aria-current={active ? 'page' : undefined}
+        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
+          active
+            ? 'bg-slate-200/70 text-slate-900 dark:bg-slate-800 dark:text-white'
+            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'
+        }`}
+      >
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-300 dark:border-slate-700">
+          <Icon className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-medium whitespace-nowrap">{title}</span>
+          {line && (
+            <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
+              {line}
+            </span>
+          )}
+        </span>
+      </a>
+      {active && children}
+    </>
   );
 }
 
@@ -115,32 +164,25 @@ function DesignCheck({ active }: { active: boolean }) {
   const fresh = useProject((s) => untouched(s.config));
   return (
     <li className="shrink-0 lg:mt-2 lg:border-t lg:border-slate-200 lg:pt-2 lg:dark:border-slate-800">
-      <a
-        href={toHash({ view: 'health' })}
-        aria-current={active ? 'page' : undefined}
-        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
-          active
-            ? 'bg-slate-200/70 text-slate-900 dark:bg-slate-800 dark:text-white'
-            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'
-        }`}
+      <Beside
+        {...{ route: { view: 'health' }, title: t.title, icon: ClipboardCheck, active }}
+        {...(fresh ? {} : { line: `${t.score.caption} ${score}` })}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-300 dark:border-slate-700">
-          <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-medium whitespace-nowrap">{t.title}</span>
-          {!fresh && (
-            <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
-              {t.score.caption} {score}
-            </span>
-          )}
-        </span>
-      </a>
-      {active && (
         <div className="mt-1 hidden lg:ml-6.5 lg:block lg:border-l lg:border-slate-300 lg:dark:border-slate-700">
           <HealthRail />
         </div>
-      )}
+      </Beside>
+    </li>
+  );
+}
+
+function Connections({ active }: { active: boolean }) {
+  const { connections } = useT().service.reads;
+  return (
+    <li className="shrink-0">
+      <Beside {...{ route: { view: 'connections' }, title: connections, icon: Plug, active }}>
+        <SectionList label={connections} />
+      </Beside>
     </li>
   );
 }

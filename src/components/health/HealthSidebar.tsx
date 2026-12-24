@@ -3,7 +3,7 @@ import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
-import { toHash, type Route } from '../../lib/hashNav.ts';
+import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
 import { PortStrip } from '../layout/PortStrip.tsx';
 import { FindingCard } from './FindingCard.tsx';
 import { useProject } from '../../store/projectStore.ts';
@@ -13,30 +13,22 @@ import { ScoreRing } from './ScoreRing.tsx';
 import { scoreVerdict } from './severity.ts';
 import { useRisks } from './useRisks.tsx';
 
-/** On a page that is about no part of the design, so many of the most important. */
-const FEW = 3;
+const open = (findings: readonly Finding[]) =>
+  findings.filter((f) => f.status === 'open' && f.severity !== 'info');
+/** What the VMs and containers can do something about. */
+const ofGuests = (f: Finding) =>
+  f.live === 'guests' || /^(compute|windows)\.|^live\.ram$/.test(f.ruleId);
 
-/** What concerns the page beside it: a step of the design, the guests, else what matters most. */
-function concerning(findings: Finding[], route: Route): Finding[] {
-  const open = findings.filter((f) => f.status === 'open' && f.severity !== 'info');
-  if (route.view === 'wizard') return open.filter((f) => f.step === route.step);
-  if (route.view === 'guests')
-    return open.filter((f) => f.live === 'guests' || /^(compute|windows)\.|^live\.ram$/.test(f.ruleId)); // prettier-ignore
-  return open.slice(0, FEW);
-}
-
-/** The health check in short: the score, what concerns this page, and the way to all of it. */
-export function HealthSidebar({ route }: { route: Route }) {
+/** The health check beside the design: the score, what concerns this step, and the way to all. */
+export function HealthSidebar({ step }: { step: WizardStep }) {
   const t = useT().health;
   const s = t.sidebar;
   const evaluation = useEvaluation();
   const { findings, counts, score } = evaluation;
   const { card, dialog } = useRisks();
-  const here = concerning(findings, route);
+  const here = open(findings).filter((f) => f.step === step);
   const fresh = useProject((s) => untouched(s.config));
   const { notYet } = t.score;
-  const kind =
-    route.view === 'wizard' ? 'step' : route.view === 'guests' ? 'guests' : ('most' as const);
   const problems = counts.critical + counts.warning;
   return (
     <aside
@@ -57,14 +49,14 @@ export function HealthSidebar({ route }: { route: Route }) {
           <AllFindings />
         </div>
         <FixedNote />
-        {route.view === 'wizard' && route.step === 'network' && <PortStrip />}
+        {step === 'network' && <PortStrip />}
         {problems === 0 ? (
           <Fine text={s.allClear} />
         ) : (
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{t.withCount(s.concerns[kind], here.length)}</h3>
+            <h3 className="text-sm font-semibold">{t.withCount(s.concerns.step, here.length)}</h3>
             {here.length === 0 ? (
-              <Fine text={s.clear[kind]} />
+              <Fine text={s.clear.step} />
             ) : (
               <ul className="flex flex-col gap-2">
                 {here.map((f) => (
@@ -99,23 +91,44 @@ function AllFindings() {
   );
 }
 
-/** The same in one line, for narrow screens, where a column has no room. */
-export function HealthLine() {
+/** The same in one line: where a column has no room, and on the pages beside the design. */
+export function HealthLine({ route }: { route: Route }) {
   const t = useT().health;
   const evaluation = useEvaluation();
-  const { counts, score } = evaluation;
+  const { counts, score, findings } = evaluation;
   const { text, verdict } = scoreVerdict(score, counts.critical > 0);
+  const { card, dialog } = useRisks();
   const fresh = useProject((s) => untouched(s.config));
   if (fresh) return null;
   const said = [
     counts.critical > 0 ? t.counts.critical(counts.critical) : '',
     counts.warning > 0 ? t.counts.warning(counts.warning) : '',
   ].filter(Boolean);
+  const here = route.view === 'guests' ? open(findings).filter(ofGuests) : [];
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 px-4 py-2 text-sm lg:hidden dark:border-slate-800 print:hidden">
-      <span className="font-semibold tabular-nums">{t.score.of(score)}</span>
-      <span className={text}>{said.length > 0 ? said.join(', ') : t.score.verdict[verdict]}</span>
-      <AllFindings />
-    </p>
+    <div
+      className={`flex flex-col gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-800 print:hidden ${route.view === 'wizard' ? 'lg:hidden' : ''}`}
+    >
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-semibold">{t.title}</span>
+        <span className="font-semibold tabular-nums">{t.score.of(score)}</span>
+        <span className={text}>{said.length > 0 ? said.join(', ') : t.score.verdict[verdict]}</span>
+        <AllFindings />
+      </p>
+      {here.length > 0 && (
+        <details>
+          <summary className="cursor-pointer font-medium">
+            {t.withCount(t.sidebar.concerns.guests, here.length)}
+          </summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {here.map((f) => (
+              <FindingCard key={f.ruleId} finding={f} {...card} />
+            ))}
+          </ul>
+        </details>
+      )}
+      <FixedNote />
+      {dialog}
+    </div>
   );
 }

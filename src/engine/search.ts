@@ -3,6 +3,7 @@ import { UPS_TROUBLES } from './upsGuide.ts';
 import { guestGuide } from './guestGuide.ts';
 import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
+import { type AppHas, SEARCH_PAGES } from './searchPages.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
@@ -40,6 +41,10 @@ export interface SearchEntry {
   target: SearchTarget;
   /** The plan does not use it now. */
   off?: boolean;
+  /** A page about the cluster that is there. */
+  first?: boolean;
+  /** Has nothing to show before there is a cluster. */
+  later?: boolean;
 }
 
 /** Words that mean the same; a query with one finds entries with another. */
@@ -69,6 +74,8 @@ const SAME: readonly string[][] = [
   ['monitoring', 'uberwachung'],
   ['print', 'pdf', 'word', 'document', 'dokument', 'drucken'],
   ['dark', 'dunkel', 'light', 'hell', 'theme'],
+  ['permission', 'permissions', 'berechtigung', 'berechtigungen', 'rechte'],
+  ['notification', 'notifications', 'benachrichtigung', 'benachrichtigungen', 'alert', 'alarm'],
   ['delete', 'loschen', 'remove', 'entfernen', 'reset', 'zurucksetzen'],
 ];
 
@@ -137,8 +144,10 @@ export function search(entries: readonly SearchEntry[], query: string, limit = 4
         }
         if (title === folded) score += 40;
         else if (title.startsWith(folded)) score += 15;
+        // The page itself before a setting that goes by the same name.
+        if (entry.first && score > 0) score += 5;
         // What the plan uses comes before what it does not.
-        return { entry, i, score: entry.off ? score * 0.25 : score };
+        return { entry, i, score: score * (entry.later ? 0.05 : entry.off ? 0.25 : 1) };
       })
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score || a.i - b.i)
@@ -233,6 +242,7 @@ export function searchEntries(
   guests: readonly Guest[],
   plan: DeploymentPlan,
   locale: Locale,
+  has: AppHas = { service: false, deploy: false, admin: false, built: true },
 ): SearchEntry[] {
   const t = MESSAGES[locale];
   const alt = MESSAGES[other(locale)];
@@ -403,19 +413,18 @@ export function searchEntries(
       firstWords(s.commands),
     ),
   );
-  const operation = (
-    id: string,
-    title: (m: typeof t) => string,
-    view: 'operation' | 'tasks' | 'updates' | 'status' | 'loss' | 'check',
-    words = '',
-  ) =>
-    page(id, 'page', [title(t), title(alt)], t.output.operation.title, toHash({ view }), id.startsWith('op-') || id === 'history' ? [section(id)] : [], words); // prettier-ignore
-  operation('today', (m) => m.output.operation.today, 'operation');
-  operation('tasks', (m) => m.output.view.routines.title, 'tasks', 'routines due calendar fällig kalender aufgaben'); // prettier-ignore
-  operation('status', (m) => m.output.operation.health, 'status', 'health ceph quorum swap ram gesundheit'); // prettier-ignore
-  operation('loss', (m) => m.output.operation.loss, 'loss', 'disaster recovery katastrophe');
-  operation('op-ready', (m) => m.projects.ready.title, 'loss');
-  operation('check', (m) => m.output.operation.against, 'check', 'compare differences check against vergleichen unterschiede'); // prettier-ignore
+  for (const p of SEARCH_PAGES) {
+    if (p.needs && !has[p.needs]) continue;
+    entries.push({
+      id: p.id,
+      group: 'page',
+      title: p.title(t),
+      words: `${p.title(alt)} ${p.words ?? ''}`,
+      place: p.place?.(t) ?? '',
+      target: { kind: 'page', hash: toHash(p.route), selectors: (p.at ?? []).map(section) },
+      ...(p.cluster && (has.built ? { first: true } : { later: true })),
+    });
+  }
 
   const guide = guestGuide(config, {}, locale);
   const altGuide = guestGuide(config, {}, other(locale));

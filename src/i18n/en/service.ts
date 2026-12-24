@@ -350,7 +350,7 @@ export const service = {
     names: 'A server or cluster name has characters that Proxmox VE does not allow.',
     password: 'The server does not take this password for root.',
     proxmox:
-      'This is a Proxmox server. Connect it under Operation → Connections, among the servers: there StrataProx reads more than its packages.',
+      'This is a Proxmox server. Connect it under “Connections” among the servers: there StrataProx reads more than its packages.',
     rootLogin:
       'The SSH server there lets nobody sign in as root, not even with a key. Allow it only for keys that can start a single command: write `PermitRootLogin forced-commands-only` into /etc/ssh/sshd_config, reload the SSH server and try again.',
     noIpFire: 'This is no IPFire. Connect another Linux machine as one.',
