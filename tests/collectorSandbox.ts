@@ -605,6 +605,53 @@ L`,
     put('etc/os-release', 'ID=debian\nVERSION_ID="13"\nVERSION_CODENAME=trixie\n');
     put('proc/4242/root/lib/apk/db/installed', 'P:libcrypto3\nV:3.5.1-r0\no:openssl\nm:S3cret\n\n');
     put('proc/4242/root/var/lib/docker/image/x', '');
+    // Two containers of Docker in container 200: one with a shell, one without; and one of Podman.
+    const app = (pid: number, digit: string, engine: string) => {
+      put(
+        `proc/${pid}/cgroup`,
+        `0::/lxc/200/ns/system.slice/${engine}-${digit.repeat(64)}.scope\n`,
+      );
+      return `proc/${pid}/root`;
+    };
+    const web = app(5001, 'a', 'docker');
+    put(`${web}/etc/os-release`, 'ID=alpine\nVERSION_ID=3.22.1\n');
+    put(`${web}/lib/apk/db/installed`, 'P:musl\nV:1.2.5-r10\no:musl\n\n');
+    app(5002, 'a', 'docker');
+    const bare = app(5003, 'b', 'docker');
+    put(`${bare}/etc/os-release`, 'ID=debian\nVERSION_ID="12"\n');
+    put(
+      `${bare}/var/lib/dpkg/status.d/base`,
+      'Package: tzdata\nVersion: 2026a-0+deb12u1\nMaintainer: S3cret\n',
+    );
+    put(
+      `${bare}/var/lib/dpkg/status.d/ssl`,
+      'Package: libssl3\nSource: openssl\nVersion: 3.0.11-1',
+    );
+    put(`${bare}/var/lib/dpkg/status.d/ssl.md5sums`, 'S3cret');
+    app(5004, 'c', 'libpod');
+    const inside = 'proc/4242/root';
+    put(`${inside}/etc/docker/daemon.json`, '{"data-root":"/srv/docker","S3cret":1}');
+    for (const [digit, name] of [
+      ['a', 'web'],
+      ['b', 'api'],
+    ] as const)
+      put(
+        `${inside}/srv/docker/containers/${digit.repeat(64)}/config.v2.json`,
+        JSON.stringify({
+          Name: `/${name}`,
+          Config: { Image: `ghcr.io/x/${name}:1`, Env: ['PASSWORD=S3cret'] },
+        }),
+      );
+    put(
+      `${inside}/var/lib/containers/storage/overlay-containers/containers.json`,
+      JSON.stringify([
+        {
+          id: 'c'.repeat(64),
+          names: ['db'],
+          metadata: '{"image-name":"docker.io/library/postgres:17","x":"S3cret"}',
+        },
+      ]),
+    );
     if (rpm) {
       put('proc/4242/root/var/lib/rpm/x', '');
       const at = join(root, 'proc/4242/root/var/lib/rpm/rpmdb.sqlite');

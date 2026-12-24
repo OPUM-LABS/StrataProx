@@ -18,6 +18,8 @@ export const attackedHoles = (m: CheckedMachine): Hole[] => [
 const urgency = (m: CheckedMachine) =>
   Math.max(-1, ...m.findings.filter(canBeRepaired).map(urgencyOfFinding));
 
+const ORDER: CheckedMachine['kind'][] = ['server', 'container', 'vm', 'app'];
+
 /** Those with something to do first, the most urgent on top; servers before guests. */
 export function sortMachines(machines: readonly CheckedMachine[]): CheckedMachine[] {
   const rank = (m: CheckedMachine) =>
@@ -33,7 +35,7 @@ export function sortMachines(machines: readonly CheckedMachine[]): CheckedMachin
   return [...machines].sort(
     (a, b) =>
       rank(a) - rank(b) ||
-      Number(a.kind !== 'server') - Number(b.kind !== 'server') ||
+      ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) ||
       urgency(b) - urgency(a) ||
       a.name.localeCompare(b.name, 'en', { numeric: true }),
   );

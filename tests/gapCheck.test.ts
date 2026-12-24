@@ -11,6 +11,7 @@ import { newProject } from '../src/store/newProject.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
 import { named } from './findingItems.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 
 const project = (change?: (s: Raw, i: number) => void) => {
   const r = importCluster(fakeCluster(change), newProject());
@@ -427,7 +428,7 @@ describe('what no server tells', () => {
 });
 
 describe('the script', () => {
-  it('reads snapshot times, old jobs and SSH without anything else', () => {
+  it('reads snapshot times, old jobs and SSH without anything else', SCRIPT_TEST, () => {
     const text = runCollectorSandbox(['--stdout'], { cluster: true });
     expect(text).not.toContain('S3cret');
     const raw = JSON.parse(text) as Raw;
@@ -442,7 +443,7 @@ describe('the script', () => {
     expect(read.ok && read.value.setup?.sshPasswords).toBe(false);
   });
 
-  it('says null where there are no old jobs', () => {
+  it('says null where there are no old jobs', SCRIPT_TEST, () => {
     const raw = JSON.parse(runCollectorSandbox(['--stdout'])) as Raw;
     expect(raw.cluster.oldJobs).toBeNull();
   });

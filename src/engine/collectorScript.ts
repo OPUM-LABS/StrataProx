@@ -29,7 +29,8 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # read-only and prints its JSON back. A server that cannot be read is listed with its error.
 #
 # The file holds serial numbers, MAC and IP addresses, the operating systems and installed packages
-# of the servers and guests, the names of the accounts with their permissions, the firewall rules
+# of the servers and guests, the names and images of the containers of Docker and Podman, the names
+# of the accounts with their permissions, the firewall rules
 # and the mail addresses that get the notifications; no passwords or keys. StrataProx reads it in
 # your browser only; nothing is uploaded.
 set -u
@@ -639,6 +640,17 @@ memory_peaks() {
     print JSON::PP->new->utf8->canonical->encode(\\%out)' "$ROOT" "$HOST" 2>/dev/null || echo null
 }
 
+# Containers of Docker and Podman that run here, in the containers or on the server itself:
+# number of the container of Proxmox VE (or nothing), their own number, and one of their processes.
+app_containers() {
+  perl -e 'my $root = shift; my %c;
+    for my $p (sort { $a <=> $b } map { m{/([0-9]+)$} ? $1 : () } glob "$root/proc/[0-9]*") {
+      open my $h, "<", "$root/proc/$p/cgroup" or next; my $g = join "", <$h>;
+      my ($cid) = $g =~ m{^.*/(?:docker|libpod)[-/]([0-9a-f]{64})(?:[.]scope)?(?:/|$)}m or next;
+      my ($ct) = $g =~ m{/lxc/([0-9]+)/}; $c{$cid} //= ($ct // "") . "/$cid:$p" }
+    print "$_\\n" for (map { $c{$_} } sort keys %c)[0 .. (keys %c > 300 ? 299 : keys(%c) - 1)]' "$ROOT" 2>/dev/null
+}
+
 # VMs that run here and carry the tag strataprox-packages: only into these StrataProx may look.
 allowed_vms() {
   local f id
@@ -669,12 +681,30 @@ running_containers() {
 # its images is in no such list.
 packages() {
   local running
-  running="$(running_containers) $(allowed_vms)"
+  running="$(running_containers) $(allowed_vms) $(app_containers)"
   # shellcheck disable=SC2086
   HOST=$HOST perl -MJSON::PP -MFcntl -e 'my $root = shift; my @out; my $end = time + 300;
     my $json = eval { require JSON::XS; JSON::XS->new } || JSON::PP->new;
+    my %pid = map { m{^([0-9]+):([0-9]+)$} ? ($1 => $2) : () } @ARGV; my (%apps, %about);
+    m{^([0-9]*)/([0-9a-f]{64}):} and push @{ $apps{$1} }, $2 for @ARGV;
+    # Of each only its name and its image: their files also hold passwords.
+    for my $ct (keys %apps) {
+      my $dir = $ct eq "" ? $root : defined $pid{$ct} ? "$root/proc/$pid{$ct}/root" : next;
+      my $child = open(my $in, "-|") // next;
+      if (!$child) {
+        alarm 30; if ($root eq "" && $ct ne "") { chroot $dir and chdir "/" or exit; $dir = "" }
+        my $read = sub { sysopen(my $h, "$dir$_[0]", O_RDONLY | O_NONBLOCK) or return; -f $h or return; local $/; read $h, my $t, 2e7; eval { $json->decode($t) } };
+        my $d = $read->("/etc/docker/daemon.json"); my $at = ref $d eq "HASH" ? $d->{"data-root"} // $d->{graph} : undef;
+        $at = "/var/lib/docker" unless defined $at && !ref $at && $at =~ m{^/[\\w./-]+$}; my %of;
+        my $p = $read->("/var/lib/containers/storage/overlay-containers/containers.json");
+        for (ref $p eq "ARRAY" ? @$p : ()) { my $m = eval { $json->decode($_->{metadata} // "") }; $of{ $_->{id} // "" } = [($_->{names} // [])->[0], ref $m eq "HASH" ? $m->{"image-name"} : undef] }
+        for my $cid (@{ $apps{$ct} }) { my $c = $read->("$at/containers/$cid/config.v2.json");
+          my ($name, $image) = ref $c eq "HASH" ? ($c->{Name}, ref $c->{Config} eq "HASH" ? $c->{Config}{Image} : undef) : @{ $of{$cid} // [] };
+          for ($name, $image) { $_ = "" if !defined $_ || ref $_; s{[^\\w./:@+-]}{}g; $_ = substr $_, 0, 300 } $name =~ s{^/}{}; print "$cid $name\\t$image\\n" }
+        close STDOUT; exit }
+      while (<$in>) { $about{$1} = [$2, $3] if /^(\\w+) (.*)\\t(.*)$/ } close $in }
     for my $who ("", @ARGV) {
-      my ($id, $pid) = split /:/, $who; $id //= ""; my $vm = $id =~ s{^vm/}{}; next if $vm && time > $end; my $dir = $id eq "" ? $root : "$root/proc/$pid/root";
+      my ($id, $pid) = split /:/, $who; $id //= ""; my $vm = $id =~ s{^vm/}{}; next if $vm && time > $end; my $app = $id =~ s{/([0-9a-f]{64})$}{} ? $1 : ""; my $dir = $who eq "" ? $root : "$root/proc/$pid/root";
       my $child = open(my $in, "-|") // next;
       if (!$child && $vm) {
         my $ask = sub { my ($what, $f) = @_;
@@ -688,16 +718,18 @@ packages() {
         print "\\x01failed\\n$no\\n" if $no; close STDOUT; exit }
       if (!$child) {
         alarm 30;
-        if ($root eq "" && $id ne "") { chroot $dir and chdir "/" or exit; $dir = "" }
+        if ($root eq "" && $who ne "") { chroot $dir and chdir "/" or exit; $dir = "" }
         my $show = sub { my ($what, $f) = @_; sysopen(my $h, "$dir$f", O_RDONLY | O_NONBLOCK) or return; -f $h or return;
           print "\\x01$what\\n"; my $n = 0; while (read $h, my $b, 65536) { print $b; last if ($n += 65536) > 64e6 } print "\\n"; 1 };
         $show->("os", "/etc/os-release") or $show->("os", "/usr/lib/os-release");
         print "\\x01docker\\n" if grep { -d "$dir$_" } "/var/lib/docker/image", "/var/lib/docker/containerd", "/var/lib/containers/storage";
+        # Images without a shell have a file for each package.
+        if ($app) { $show->("single", $_) for grep { !/md5sums$/ && s{^\\Q$dir\\E}{} } glob "$dir/var/lib/dpkg/status.d/*" }
         $show->("dpkg", "/var/lib/dpkg/status") or $show->("apk", "/lib/apk/db/installed") or $show->("apk", "/usr/lib/apk/db/installed");
         close STDOUT; exit }
       my (%m, %p, $part, $docker, @list); $part = "";
       my $done = sub {
-        if ($part eq "dpkg" && defined $p{Package} && ($p{Status} // "") =~ / installed$/) {
+        if ($part =~ /^(dpkg|single)$/ && defined $p{Package} && ($part eq "single" || ($p{Status} // "") =~ / installed$/)) {
           my ($src, $sv) = ($p{Source} // "") =~ /^(\\S+)(?: \\((\\S+)\\))?/; $src //= $p{Package};
           if (!defined $sv) { ($sv = $p{Version}) =~ s/\\+b\\d+$// }
           push @list, join " ", $p{Package}, $p{Version}, $src, $sv }
@@ -705,14 +737,14 @@ packages() {
         %p = () };
       while (<$in>) {
         chomp;
-        if (/^\\x01(\\w+)/) { $done->(); $part = $1; $docker = 1 if $part eq "docker"; $m{kind} = $part if $part =~ /^(dpkg|apk)$/; next }
+        if (/^\\x01(\\w+)/) { $done->(); $part = $1; $docker = 1 if $part eq "docker"; $m{kind} = $part eq "single" ? "dpkg" : $part if $part =~ /^(dpkg|apk|single)$/; next }
         if ($part eq "os") { $m{$1} = $2 if /^(ID|VERSION_ID|VERSION_CODENAME)=["\\x27]?(.*?)["\\x27]?\\s*$/ }
         elsif ($part =~ /^(kernel|uname|failed)$/) { $m{$part} //= substr $_, 0, 400 if /\\S/ }
-        elsif ($part eq "dpkg") { if ($_ eq "") { $done->() } elsif (/^(Package|Status|Version|Source): (.*)/) { $p{$1} = $2 } }
+        elsif ($part =~ /^(dpkg|single)$/) { if ($_ eq "") { $done->() } elsif (/^(Package|Status|Version|Source): (.*)/) { $p{$1} = $2 } }
         elsif ($part eq "apk") { if ($_ eq "") { $done->() } elsif (/^([PVo]):(.*)/) { $p{$1} = $2 } }
       }
       $done->(); close $in; utf8::decode($_) for values %m;
-      push @out, { %m, ($docker ? (docker => JSON::PP::true) : ()), ($vm ? (vm => JSON::PP::true) : ()), ($id eq "" ? () : (id => $id + 0)), list => join("\\n", sort @list) };
+      push @out, { %m, ($docker ? (docker => JSON::PP::true) : ()), ($vm ? (vm => JSON::PP::true) : ()), ($app ? (app => substr($app, 0, 12), name => ($about{$app} // [""])->[0], image => ($about{$app} // ["", ""])->[1]) : ()), ($id eq "" ? () : (id => $id + 0)), list => join("\\n", sort @list) };
     }
     print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" $running 2>/dev/null || echo null
 }
@@ -722,7 +754,7 @@ packages() {
 rpm_packages() {
   local running
   have python3 || { echo null; return; }
-  running=$(running_containers)
+  running="$(running_containers) $(app_containers)"
   # shellcheck disable=SC2086
   timeout 120 python3 -I -c '
 import json, os, resource, sqlite3, struct, sys
@@ -762,7 +794,7 @@ def show(where, chroot):
         lines.append(" ".join([h[1000], v, src.rsplit("-", 2)[0], v, module, vendor]))
     return "\\n".join(sorted(lines))
 for who in sys.argv[2:]:
-    vmid, pid = who.split(":"); r, w = os.pipe(); child = os.fork()
+    vmid, pid = who.split(":"); app = vmid.partition("/")[2]; vmid = vmid.partition("/")[0]; r, w = os.pipe(); child = os.fork()
     if child == 0:
         os.close(r)
         try:
@@ -774,7 +806,7 @@ for who in sys.argv[2:]:
     os.close(w)
     with os.fdopen(r, "rb") as f: got = f.read(20000000)
     os.waitpid(child, 0)
-    if got: out.append({"id": int(vmid), "list": got.decode("utf-8", "replace")})
+    if got: out.append({**({"id": int(vmid)} if vmid else {}), **({"app": app[:12]} if app else {}), "list": got.decode("utf-8", "replace")})
 print(json.dumps(out), end="")' "$ROOT" $running 2>/dev/null || echo null
 }
 

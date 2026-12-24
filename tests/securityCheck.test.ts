@@ -391,7 +391,7 @@ describe('the collector', () => {
     const text = runCollectorSandbox(['--stdout'], { cluster: true });
     expect(text).not.toContain('S3cret');
     expect(readCollectorFile(text)[0]!.parse.ok).toBe(true);
-    expect(packageLists(JSON.parse(text) as never)!.filter((l) => !l.vm)).toEqual([
+    expect(packageLists(JSON.parse(text) as never)!.filter((l) => !l.vm && !l.app)).toEqual([
       {
         ...{ os: 'debian', version: '13', codename: 'trixie', kind: 'dpkg', docker: false },
         packages: [
@@ -400,7 +400,7 @@ describe('the collector', () => {
         ],
       },
       {
-        ...{ id: 200, os: 'debian', version: '12', codename: '', kind: 'apk', docker: true },
+        ...{ id: 200, os: 'debian', version: '12', codename: 'bookworm', kind: 'apk', docker: true },
         packages: [{ name: 'libcrypto3', version: '3.5.1-r0', source: 'openssl', sourceVersion: '3.5.1-r0' }], // prettier-ignore
       },
     ]);
@@ -417,6 +417,17 @@ describe('the collector', () => {
       list: { mds: 'Vulnerable: no microcode', meltdown: 'Not affected' },
       mitigations: 'off',
     });
+  });
+
+  it('reads what runs in Docker and Podman, with the name and the image', SCRIPT_TEST, () => {
+    const text = runCollectorSandbox(['--stdout'], { cluster: true });
+    expect(text).not.toContain('S3cret');
+    const apps = packageLists(JSON.parse(text) as never)!.filter((l) => l.app);
+    expect(apps.map((l) => [l.id, l.app!.name, l.app!.image, l.os, l.codename, l.packages.map((p) => `${p.source} ${p.version}`)])).toEqual([ // prettier-ignore
+      [200, 'web', 'ghcr.io/x/web:1', 'alpine', '', ['musl 1.2.5-r10']],
+      [200, 'api', 'ghcr.io/x/api:1', 'debian', 'bookworm', ['openssl 3.0.11-1', 'tzdata 2026a-0+deb12u1']], // prettier-ignore
+      [200, 'db', 'docker.io/library/postgres:17', '', '', []],
+    ]);
   });
 
   it('looks into a VM only when it carries the tag', SCRIPT_TEST, () => {

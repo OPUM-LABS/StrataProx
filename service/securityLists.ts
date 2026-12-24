@@ -265,6 +265,15 @@ export class SecurityListStore {
   private textOf = async (url: string) =>
     (await this.bytesOf(url, 30 * 1024 * 1024)).toString('utf8');
 
+  private keptMaker(key: string): KeptMakerList | null {
+    try {
+      const at = this.path(`maker-${key}.json.gz`);
+      return JSON.parse(gunzipSync(readFileSync(at)).toString('utf8')) as KeptMakerList;
+    } catch {
+      return null;
+    }
+  }
+
   /** Everything that is not fresh, for the releases of Debian and the others the machines have. */
   async refresh(releases: readonly string[], makers: readonly MakerRelease[] = []): Promise<void> {
     const mine = DEBIAN_RELEASES.filter((r) => releases.includes(r));
@@ -294,13 +303,16 @@ export class SecurityListStore {
         if (names.size < 10_000) throw new Error('not the list that was expected');
         writePrivate(this.path(`sources-${release}.txt`), [...names].join('\n'));
       });
-    for (const { maker, release, key } of makers.slice(0, MAX_MAKERS))
-      await this.renew(`maker-${key}.json.gz`, FRESH, async () => {
-        const list = await fetchMakerList(maker, release, (url, max) => this.bytesOf(url, max));
+    // At the same time, so that a slow mirror holds up nobody else.
+    const theirs = makers.slice(0, MAX_MAKERS).map(({ maker, release, key }) =>
+      this.renew(`maker-${key}.json.gz`, FRESH, async () => {
+        const get = (url: string, max: number) => this.bytesOf(url, max);
+        const list = await fetchMakerList(maker, release, get, this.keptMaker(key), this.now());
         writeFileSync(this.path(`maker-${key}.json.gz`), gzipSync(JSON.stringify(list)), {
           mode: 0o600,
         });
-      });
+      }),
+    );
     await this.renew('advisories.json', FRESH, () => this.fetchAdvisories());
     await this.renew('attacked.json', FRESH, async () => {
       const d = JSON.parse(await this.textOf(ATTACKED)) as { vulnerabilities?: unknown[] };
@@ -314,6 +326,7 @@ export class SecurityListStore {
         if (statSync(part).size < 100_000) throw new Error('not the list that was expected');
       }),
     );
+    await Promise.all(theirs);
   }
 
   /** Only pages that are new or old enough to have changed: it is somebody's forum. */
@@ -347,9 +360,8 @@ export class SecurityListStore {
   ): Promise<SecurityLists> {
     const makers: Record<string, MakerList> = {};
     for (const [key, names] of Object.entries(others)) {
-      const at = this.path(`maker-${key}.json.gz`);
-      if (!existsSync(at)) continue;
-      const kept = JSON.parse(gunzipSync(readFileSync(at)).toString('utf8')) as KeptMakerList;
+      const kept = this.keptMaker(key);
+      if (!kept) continue;
       const fixes = new Map<string, MakerFix[]>();
       for (const f of kept.fixes)
         for (const n of f.names) {

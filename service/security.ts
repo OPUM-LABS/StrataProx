@@ -25,7 +25,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 5;
+const RULES = 6;
 
 interface Kept {
   stamp: string;
@@ -47,6 +47,18 @@ const SYSTEMS: Record<string, string> = {
   rocky: 'Rocky Linux',
 };
 const systemOf = (l: PackageList) => (l.os ? `${SYSTEMS[l.os] ?? l.os} ${l.version}`.trim() : '');
+
+/** Containers of Docker with the same image and the same packages in one place count once. */
+function oneOfEach(lists: readonly PackageList[]): { list: PackageList; name: string }[] {
+  const by = new Map<string, { list: PackageList; names: string[] }>();
+  lists.forEach((list, i) => {
+    const key = list.app ? JSON.stringify([list.id, list.app.image, list.packages]) : String(i);
+    const one = by.get(key);
+    if (one) one.names.push(list.app!.name);
+    else by.set(key, { list, names: list.app ? [list.app.name] : [] });
+  });
+  return [...by.values()].map(({ list, names }) => ({ list, name: names.sort().join(', ') }));
+}
 
 /** What keeps StrataProx from looking into a VM. */
 function whyNot(
@@ -160,7 +172,7 @@ export class Security {
       if (l.os !== 'debian' || !l.codename) continue;
       const set = (wanted[l.codename] ??= new Set());
       for (const p of l.packages) set.add(p.source);
-      if (l.vm || l.id === undefined) set.add('linux');
+      if (l.vm || (l.id === undefined && !l.app)) set.add('linux');
     }
     await this.lists.refresh(Object.keys(wanted), [...releases.values()]);
     // Switched off, or the server removed in the meantime.
@@ -173,6 +185,7 @@ export class Security {
         .flatMap((m) => arr(m.root.guests).map(obj))
         .map((g) => [num(g.vmid) ?? 0, g] as const),
     );
+    const guestName = (gid: number) => str(guests.get(gid)?.name) || String(gid);
     const checked: CheckedMachine[] = [];
     const oldVms: SecurityReport['oldVms'] = [];
     for (const { root, lists: mine } of machines) {
@@ -181,7 +194,7 @@ export class Security {
       const still = staleFacts(root);
       const cpu = processorHoles(
         root,
-        mine?.find((l) => l.id === undefined),
+        mine?.find((l) => l.id === undefined && !l.app),
       );
       for (const vm of still?.vms ?? [])
         oldVms.push({ id: vm, name: str(guests.get(vm)?.name) || String(vm), node });
@@ -190,24 +203,28 @@ export class Security {
         checked.push({ kind: 'server', node, name: node, ...nothing, unknown: 'packages' });
         continue;
       }
-      for (const l of mine) {
-        const server = l.id === undefined;
+      const read = new Set(mine.flatMap((l) => (l.app ? [l.id] : [])));
+      for (const { list: l, name: app } of oneOfEach(mine)) {
+        const server = l.id === undefined && !l.app;
         const until = updatesUntil(l.os, l.version);
         const stale =
-          still && !l.vm && (server ? still.server : (still.containers.get(l.id!) ?? []));
+          still && !l.vm && !l.app && (server ? still.server : (still.containers.get(l.id!) ?? []));
         checked.push({
           ...checkMachine(
             server
               ? { kind: 'server', node, name: node, system: systemOf(l), kernel }
               : {
-                  kind: l.vm ? 'vm' : 'container',
-                  id: l.id!,
+                  kind: l.app ? 'app' : l.vm ? 'vm' : 'container',
+                  ...(l.id === undefined ? {} : { id: l.id }),
                   node,
-                  name: str(guests.get(l.id!)?.name) || String(l.id),
+                  name: l.app ? app : guestName(l.id!),
+                  ...(l.app
+                    ? { image: l.app.image, inside: l.id === undefined ? '' : guestName(l.id) }
+                    : {}),
                   system: systemOf(l),
                   ...(l.uname?.endsWith('-pve') ? { kernel: l.uname } : {}),
                 },
-            l,
+            { ...l, docker: l.docker && !l.app && !read.has(l.id) },
             lists,
           ),
           ...(until && until < new Date(this.now()).toISOString().slice(0, 10)

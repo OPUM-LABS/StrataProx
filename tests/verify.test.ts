@@ -263,7 +263,7 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     expect(cmd.endsWith(`,${config.network.addressing.gateway}`)).toBe(true);
   });
 
-  it('reads the checks from the collector in the sandbox', () => {
+  it('reads the checks from the collector in the sandbox', SCRIPT_TEST, () => {
     const [one] = readCollectorFile(
       runCollectorSandbox(['--stdout', '--peers', '10.10.10.11,10.10.20.12:9000,10.10.10.13'], {
         cluster: true,
@@ -290,7 +290,7 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     ).toEqual(['eno1:nic:vmbr0:true', 'eno2:nic::false', 'vmbr0:bridge::true']);
   });
 
-  it('pings from every server of a bundle, each leaving out its own address', () => {
+  it('pings from every server of a bundle, each leaving out its own address', SCRIPT_TEST, () => {
     const items = readCollectorFile(
       runCollectorSandbox(
         ['--stdout', '--cluster', '--peers', '10.10.10.11,10.10.10.12,10.10.20.11:9000'],
@@ -313,7 +313,7 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     ]);
   });
 
-  it('refuses peers that are not IPv4 addresses', () => {
+  it('refuses peers that are not IPv4 addresses', SCRIPT_TEST, () => {
     expect(() => runCollectorSandbox(['--stdout', '--peers', '10.0.0.1;reboot'])).toThrow(
       /--peers takes IPv4/,
     );

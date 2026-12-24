@@ -22,6 +22,8 @@ export interface PackageList {
   codename: string;
   kind: 'dpkg' | 'apk' | 'rpm' | null;
   docker: boolean;
+  /** A container of Docker or Podman; `id` is the guest it runs in. */
+  app?: { name: string; image: string };
   /** A VM; it has a kernel of its own: /proc/version and `uname -r`. */
   vm?: true;
   kernel?: string;
@@ -35,27 +37,39 @@ export interface PackageList {
 const LINE =
   /^([A-Za-z0-9@_][\w.+@-]*) ([\w.+:~^-]+) ([A-Za-z0-9@_][\w.+@-]*) ([\w.+:~^-]+)(?: ([\w.+:~-]+) ([\w.,()+-]{1,64}))?$/;
 
+const nameOf = (x: Json | undefined) =>
+  str(x)
+    .replace(/[^\w./:@+-]/g, '')
+    .slice(0, 300);
+const DEBIAN: Record<string, string> = { '12': 'bookworm', '13': 'trixie', '14': 'forky' };
+
 /** null = the collector was too old for it, or could not read them. */
 export function packageLists(root: Record<string, Json>): PackageList[] | null {
   if (!Array.isArray(root.packages)) return null;
   // A database of rpm needs another program, so it comes apart.
-  const rpm = new Map(
-    arr(root.rpm)
-      .map(obj)
-      .map((m) => [num(m.id), str(m.list)]),
-  );
+  const keyOf = (m: Record<string, Json>) => `${num(m.id) ?? ''}/${str(m.app)}`;
+  const rpm = new Map(arr(root.rpm).map(obj).map((m) => [keyOf(m), str(m.list)] as const)); // prettier-ignore
   return arr(root.packages)
     .map(obj)
     .map((m) => {
-      const other = m.kind ? undefined : rpm.get(num(m.id));
+      const other = m.kind ? undefined : rpm.get(keyOf(m));
       const kind = other === undefined ? str(m.kind) : 'rpm';
       return {
         ...(num(m.id) ? { id: num(m.id)! } : {}),
         os: str(m.ID).toLowerCase().slice(0, 64),
         version: str(m.VERSION_ID).slice(0, 64),
-        codename: str(m.VERSION_CODENAME).toLowerCase().slice(0, 64),
+        // Images without a shell only tell the number.
+        codename: (
+          str(m.VERSION_CODENAME) ||
+          (str(m.ID) === 'debian' ? (DEBIAN[str(m.VERSION_ID)] ?? '') : '')
+        )
+          .toLowerCase()
+          .slice(0, 64),
         kind: kind === 'dpkg' || kind === 'apk' || kind === 'rpm' ? kind : null,
         docker: m.docker === true,
+        ...(m.app
+          ? { app: { name: nameOf(m.name) || str(m.app).slice(0, 12), image: nameOf(m.image) } }
+          : {}),
         ...(m.vm === true
           ? {
               vm: true as const,

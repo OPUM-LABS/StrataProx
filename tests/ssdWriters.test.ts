@@ -16,7 +16,7 @@ const recent = { written: 1000 * GB, hours: 240 };
 const t = MESSAGES.en.storage.step.ssdWear.writers;
 
 describe('what writes to an SSD', SCRIPT_TEST, () => {
-  it('reads services, VMs and containers on a server', () => {
+  it('reads services, VMs and containers on a server', SCRIPT_TEST, () => {
     const r = parseCollected(runCollectorSandbox());
     if (!r.ok) throw new Error(r.error);
     const disk = r.value.disks.find((d) => d.name === 'sda');

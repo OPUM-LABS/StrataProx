@@ -240,7 +240,7 @@ describe('in a project', () => {
 });
 
 describe('the collector', SCRIPT_TEST, () => {
-  it('sums up the backups by guest, without notes', () => {
+  it('sums up the backups by guest, without notes', SCRIPT_TEST, () => {
     const text = runCollectorSandbox();
     expect(text).not.toContain('S3cret');
     const f = factsOf(JSON.parse(text) as never);

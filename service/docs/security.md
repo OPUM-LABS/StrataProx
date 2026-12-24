@@ -25,6 +25,12 @@ run in the VM, and without the tag nothing is read any more.
 This works with Debian, Ubuntu and Alpine. AlmaLinux and Rocky Linux do not let their agent hand out files, and there is
 no list for Windows.
 
+## Docker and Podman
+
+What runs in Docker or Podman, in a container of Proxmox VE or on a server, is listed with its image. StrataProx looks at
+the packages of the system in the image. What the program itself brings along, such as packages of npm, pip or Go, is not
+checked. Neither is Docker inside a VM.
+
 ## Deciding and following up
 
 - **Accept:** some vulnerabilities do no harm where they are. Write down why, and when StrataProx should ask again.

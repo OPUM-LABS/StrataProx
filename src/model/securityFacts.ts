@@ -50,8 +50,9 @@ export interface ProcessorHoles {
 }
 
 export interface CheckedMachine {
-  kind: 'server' | 'container' | 'vm';
-  /** Of a guest. */
+  /** `app`: a container of Docker or Podman, inside of a guest or a server. */
+  kind: 'server' | 'container' | 'vm' | 'app';
+  /** Of a guest, or of the one it runs in. */
   id?: number;
   /** The server it runs on, or its own name. */
   node: string;
@@ -65,7 +66,10 @@ export interface CheckedMachine {
   minor: number;
   /** Packages nobody has a list for: from another source than the system itself. */
   elsewhere: string[];
-  /** Docker or Podman is there; what is in its images was not looked at. */
+  /** Of an `app`: `nginx:1.27`, and the guest it runs in ('' = on the server itself). */
+  image?: string;
+  inside?: string;
+  /** Docker or Podman is there, but none of its containers was read. */
   docker: boolean;
   /** Missing = not read. */
   stale?: Stale[];
@@ -78,8 +82,9 @@ export interface CheckedMachine {
   /**
    * Why nothing could be said at all; missing = it was compared. Of a VM: its `agent` does not
    * answer, it `refused` to hand out files, or the list of its packages was not found (`files`).
+   * An `image` with nothing but a program has no list of packages.
    */
-  unknown?: 'system' | 'old' | 'list' | 'packages' | 'agent' | 'refused' | 'files';
+  unknown?: 'system' | 'old' | 'list' | 'packages' | 'agent' | 'refused' | 'files' | 'image';
 }
 
 /** A hole somebody decided to live with for a while. */

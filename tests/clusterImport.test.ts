@@ -291,7 +291,7 @@ describe('clusters that do not fit the plan', () => {
 });
 
 describe('the collector for the import', SCRIPT_TEST, () => {
-  it('reads the cluster’s setup without its secrets', () => {
+  it('reads the cluster’s setup without its secrets', SCRIPT_TEST, () => {
     const text = runCollectorSandbox(['--cluster', '--stdout'], { cluster: true });
     for (const secret of ['S3cret', 'cipassword', 'sshkeys', 'api-token', 'description'])
       expect(text).not.toContain(secret);

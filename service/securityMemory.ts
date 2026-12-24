@@ -25,7 +25,12 @@ interface Seen {
   days: Day[];
 }
 
-const machineKey = (m: CheckedMachine) => (m.id === undefined ? `server ${m.node}` : String(m.id));
+const machineKey = (m: CheckedMachine) =>
+  m.kind === 'app'
+    ? `app ${m.id ?? m.node} ${m.image || m.name}`
+    : m.id === undefined
+      ? `server ${m.node}`
+      : String(m.id);
 const isObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export class SecurityMemory {

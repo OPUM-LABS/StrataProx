@@ -7,6 +7,8 @@ import { unbzip2 } from './bzip2.ts';
 export interface KeptMakerList {
   fixes: MakerFix[];
   known?: string[];
+  /** When the names were fetched, if that is not each time. */
+  knownAt?: number;
 }
 /** The whole file, at most this many bytes. */
 export type Get = (url: string, max: number) => Promise<Buffer>;
@@ -136,17 +138,38 @@ export async function ubuntuFixes(blocks: AsyncIterable<Buffer>): Promise<MakerF
   );
 }
 
-async function ubuntu(release: string, get: Get): Promise<KeptMakerList> {
-  const [oval, index] = await Promise.all([
-    get(`https://security-metadata.canonical.com/oval/com.ubuntu.${release}.usn.oval.xml.bz2`, 60 * MB), // prettier-ignore
-    get(`https://packages.ubuntu.com/${release}/allpackages?format=txt.gz`, 60 * MB),
+/** The site with the names is often slow, and new names in a release are rare. */
+const NAMES_FRESH = 30 * 24 * 3600_000;
+
+async function ubuntuNames(release: string, get: Get): Promise<string[]> {
+  const index = await get(`https://packages.ubuntu.com/${release}/allpackages?format=txt.gz`, 60 * MB); // prettier-ignore
+  const names = [...unpack(index).matchAll(/^([a-z0-9][\w.+-]+) (?:\(|\[|virtual)/gm)].map((m) => m[1]!); // prettier-ignore
+  if (names.length < 20_000) throw unexpected();
+  return names;
+}
+
+async function ubuntu(
+  release: string,
+  get: Get,
+  before: KeptMakerList | null,
+  now: number,
+): Promise<KeptMakerList> {
+  const old = before?.known ? { known: before.known, knownAt: before.knownAt ?? 0 } : null;
+  const names = async () => {
+    if (old && now - old.knownAt < NAMES_FRESH) return old;
+    try {
+      return { known: await ubuntuNames(release, get), knownAt: now };
+    } catch (e) {
+      if (old) return old;
+      throw e;
+    }
+  };
+  const [fixes, known] = await Promise.all([
+    get(`https://security-metadata.canonical.com/oval/com.ubuntu.${release}.usn.oval.xml.bz2`, 60 * MB).then((oval) => ubuntuFixes(unbzip2(oval))), // prettier-ignore
+    names(),
   ]);
-  const fixes = await ubuntuFixes(unbzip2(oval));
-  const known = [...unpack(index).matchAll(/^([a-z0-9][\w.+-]+) (?:\(|\[|virtual)/gm)].map(
-    (m) => m[1]!,
-  );
-  if (known.length < 20_000 || fixes.length < 20) throw unexpected();
-  return { fixes, known };
+  if (fixes.length < 20) throw unexpected();
+  return { fixes, ...known };
 }
 
 const attribute = (tag: string, name: string) =>
@@ -229,9 +252,15 @@ async function rpm(maker: 'almalinux' | 'rocky', release: string, get: Get) {
   return { fixes };
 }
 
-export const fetchMakerList = (maker: Maker, release: string, get: Get): Promise<KeptMakerList> =>
+export const fetchMakerList = (
+  maker: Maker,
+  release: string,
+  get: Get,
+  before: KeptMakerList | null = null,
+  now = Date.now(),
+): Promise<KeptMakerList> =>
   maker === 'alpine'
     ? alpine(release, get)
     : maker === 'ubuntu'
-      ? ubuntu(release, get)
+      ? ubuntu(release, get, before, now)
       : rpm(maker, release, get);

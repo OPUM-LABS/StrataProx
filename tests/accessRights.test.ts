@@ -41,28 +41,32 @@ const ACCESS: AccessFacts = {
 };
 
 describe('what the collector reads', SCRIPT_TEST, () => {
-  it('is who may do what and the rules, without notes, addresses, factors and keys', () => {
-    const text = runCollectorSandbox(undefined, { cluster: true });
-    const f = factsOf(JSON.parse(text));
-    expect(text).not.toContain('S3cret');
-    if (!f.access) throw new Error('no access read');
-    expect(f.access.users.map((u) => [u.id, u.on])).toContainEqual(['gone@pve', false]);
-    expect(f.access.groups).toContainEqual({ id: 'admins', users: ['alice@pve', 'gone@pve'] });
-    expect(f.access.roles).toEqual([{ id: 'VMstart', privs: ['VM.Audit', 'VM.PowerMgmt'] }]);
-    expect(f.access.pools).toEqual([{ id: 'web', storages: ['ceph'] }]);
-    expect(f.access.tokens).toEqual([{ id: 'alice@pve!mon', privsep: true }]);
-    expect(f.access.acl).toContainEqual({ path: '/pool/web', who: '@readers', role: 'VMstart', down: false }); // prettier-ignore
-    expect(f.access.realms.map((r) => [r.id, r.options.map((o) => o.key)])).toEqual([
-      ['corp', ['server1', 'base_dn', 'bind_dn']],
-      ['sso', ['issuer-url', 'client-id']],
-    ]);
-    expect(f.firewallRules!.host).toBe('[OPTIONS]\nenable: 1\n[RULES]\nIN ACCEPT -source 192.0.2.9'); // prettier-ignore
-    expect(f.firewallRules!.cluster).toContain('[IPSET management]\n10.10.10.0/24\n');
-    expect(f.firewallRules!.guests).toEqual([
-      { id: 100, text: '[OPTIONS]\nenable: 1\n[RULES]\nIN HTTPS(ACCEPT) -log nolog\n|IN SSH(ACCEPT) -source +management' }, // prettier-ignore
-    ]);
-    expect(ruleCount(f.firewallRules!.guests[0]!.text)).toBe(2);
-  });
+  it(
+    'is who may do what and the rules, without notes, addresses, factors and keys',
+    SCRIPT_TEST,
+    () => {
+      const text = runCollectorSandbox(undefined, { cluster: true });
+      const f = factsOf(JSON.parse(text));
+      expect(text).not.toContain('S3cret');
+      if (!f.access) throw new Error('no access read');
+      expect(f.access.users.map((u) => [u.id, u.on])).toContainEqual(['gone@pve', false]);
+      expect(f.access.groups).toContainEqual({ id: 'admins', users: ['alice@pve', 'gone@pve'] });
+      expect(f.access.roles).toEqual([{ id: 'VMstart', privs: ['VM.Audit', 'VM.PowerMgmt'] }]);
+      expect(f.access.pools).toEqual([{ id: 'web', storages: ['ceph'] }]);
+      expect(f.access.tokens).toEqual([{ id: 'alice@pve!mon', privsep: true }]);
+      expect(f.access.acl).toContainEqual({ path: '/pool/web', who: '@readers', role: 'VMstart', down: false }); // prettier-ignore
+      expect(f.access.realms.map((r) => [r.id, r.options.map((o) => o.key)])).toEqual([
+        ['corp', ['server1', 'base_dn', 'bind_dn']],
+        ['sso', ['issuer-url', 'client-id']],
+      ]);
+      expect(f.firewallRules!.host).toBe('[OPTIONS]\nenable: 1\n[RULES]\nIN ACCEPT -source 192.0.2.9'); // prettier-ignore
+      expect(f.firewallRules!.cluster).toContain('[IPSET management]\n10.10.10.0/24\n');
+      expect(f.firewallRules!.guests).toEqual([
+        { id: 100, text: '[OPTIONS]\nenable: 1\n[RULES]\nIN HTTPS(ACCEPT) -log nolog\n|IN SSH(ACCEPT) -source +management' }, // prettier-ignore
+      ]);
+      expect(ruleCount(f.firewallRules!.guests[0]!.text)).toBe(2);
+    },
+  );
 
   it('drops names that are none, and files that are too long', () => {
     const root = fakeCluster()[0]!;

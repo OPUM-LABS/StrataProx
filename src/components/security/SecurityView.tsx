@@ -239,7 +239,7 @@ function Report({
   const fits = (text: string) => words.every((w) => text.toLowerCase().includes(w));
   const machines = all.filter((m) =>
     fits(
-      [m.name, m.id, m.node, m.system, ...m.findings.flatMap((f) => [f.package, ...f.holes.flatMap(numbersOf)])].join(' '), // prettier-ignore
+      [m.name, m.id, m.node, m.image, m.inside, m.system, ...m.findings.flatMap((f) => [f.package, ...f.holes.flatMap(numbersOf)])].join(' '), // prettier-ignore
     ),
   );
   const packages = useMemo(() => byPackage(all), [all]).filter((p) =>
@@ -282,7 +282,7 @@ function Report({
         {by === 'machine' ? (
           <div className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {machines.map((m) => (
-              <MachineRow key={`${m.node} ${m.id ?? ''}`} machine={m} />
+              <MachineRow key={`${m.node} ${m.id ?? ''} ${m.image ?? ''} ${m.name}`} machine={m} />
             ))}
           </div>
         ) : (

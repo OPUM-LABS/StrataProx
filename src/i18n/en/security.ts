@@ -68,7 +68,7 @@ export const security = {
   toGuest: 'To the page of this guest',
   elsewhere: (n: number) =>
     `${n === 1 ? '1 package comes' : `${n} packages come`} from elsewhere, and there is no list for them:`,
-  docker: 'Docker is in there. What is in its images was not checked.',
+  docker: 'Docker is in there, but none of its containers was read.',
   attackedNow: 'used in attacks',
   likely: (percent: number) => `attack likely (${percent} %)`,
   isNew: 'new',
@@ -90,11 +90,19 @@ export const security = {
     list: () => 'The list for this system could not be fetched yet.',
     packages: () =>
       'Which packages are installed is not known. Set the connection up again, so that the current collector is on the server.',
+    image: () =>
+      'This image holds nothing but its program, so there is no list of packages. Look at the site of its maker.',
     agent: () => 'The guest agent of this VM did not answer.',
     refused: () =>
       'The guest agent of this VM may not hand out files. Some systems, such as AlmaLinux and Rocky Linux, switch that off.',
     files: () =>
       'This VM did not hand out the list of its packages. That works with Debian, Ubuntu and Alpine.',
+  },
+  app: {
+    in: (image: string, where: string) => `${image ? `${image}, ` : ''}in ${where}`,
+    only: 'That is the system in the image. What the program itself brings along, such as packages of npm, pip or Go, was not checked.',
+    update:
+      'Pull the image again and start the container anew, for example with `docker compose pull && docker compose up -d`. That only helps once its maker has built it anew: if this stays, look for a newer version of the image.',
   },
   allow: {
     title: (n: number) => (n === 1 ? 'Also check 1 VM' : `Also check ${n} VMs`),
@@ -142,6 +150,7 @@ export const security = {
       'Machine',
       'ID',
       'Server',
+      'Image',
       'System',
       'Package',
       'Installed',
@@ -207,7 +216,8 @@ export const security = {
     old: 'Systems that get no fixes any more',
     packages: 'Machines whose packages are not known',
     list: 'Machines whose list could not be fetched',
-    docker: 'Images of Docker in these guests',
+    image: 'Images with nothing but a program in them',
+    docker: 'Docker in these guests, as none of its containers could be read',
     elsewhere: 'Some packages from elsewhere in these',
     always: 'In general',
     alwaysText:

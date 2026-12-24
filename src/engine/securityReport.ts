@@ -6,7 +6,12 @@ import { acceptanceOf, urgentHoles } from './securityAccept.ts';
 /** The page “Security” as text: lines for the mail at night, rows for a table. Pure. */
 
 const MAX_LINES = 15;
-const whereOf = (m: CheckedMachine) => (m.id === undefined ? m.name : `${m.name} (${m.id})`);
+const whereOf = (m: CheckedMachine) =>
+  m.kind === 'app'
+    ? `${m.name} (${[m.image, m.inside || m.node].filter(Boolean).join(', ')})`
+    : m.id === undefined
+      ? m.name
+      : `${m.name} (${m.id})`;
 
 /** One line for each urgent hole; `key` stays the same, whatever machines come and go. */
 export function urgentLines(
@@ -49,7 +54,7 @@ export function securityRows(
         f.holes.map((h) => {
           const a = acceptanceOf(accepted, f, h, now);
           return [
-            ...[m.name, m.id ?? '', m.node, m.system, f.package, f.installed],
+            ...[m.name, m.id ?? '', m.node, m.image ?? '', m.system, f.package, f.installed],
             ...[t.state[f.state], f.fixed ?? '', h.id, (h.cves ?? []).join(' ')],
             ...[h.attacked ? c.yes : '', h.likely === undefined ? '' : Math.round(h.likely * 1000) / 10], // prettier-ignore
             ...[h.since?.slice(0, 10) ?? '', a?.until.slice(0, 10) ?? '', a?.reason ?? '', h.url],

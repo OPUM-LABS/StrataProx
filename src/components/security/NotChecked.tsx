@@ -7,8 +7,13 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
   const t = useT().security;
   const machines = reports.flatMap((r) => r.machines);
   const unread = reports.flatMap((r) => r.unread);
-  const names = (list: { name: string; id?: number }[]) =>
-    list.map((m) => (m.id === undefined ? m.name : `${m.name} (${m.id})`)).join(', ');
+  const names = (list: { name: string; id?: number; image?: string }[]) =>
+    list
+      .map((m) => {
+        const more = m.image ?? m.id;
+        return more === undefined ? m.name : `${m.name} (${more})`;
+      })
+      .join(', ');
   const groups = [
     { text: t.not.vm, list: unread.filter((g) => g.why === 'allow') },
     { text: t.not.vmSoon, list: unread.filter((g) => g.why === 'soon') },
@@ -29,6 +34,7 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
     { text: t.not.old, list: machines.filter((m) => m.unknown === 'old') },
     { text: t.not.packages, list: machines.filter((m) => m.unknown === 'packages') },
     { text: t.not.list, list: machines.filter((m) => m.unknown === 'list') },
+    { text: t.not.image, list: machines.filter((m) => m.unknown === 'image') },
     { text: t.not.docker, list: machines.filter((m) => m.docker) },
     { text: t.not.elsewhere, list: machines.filter((m) => m.elsewhere.length > 0) },
   ].filter((g) => g.list.length > 0);

@@ -1,16 +1,17 @@
-import { Box, Monitor, Server } from 'lucide-react';
+import { Box, Monitor, Package, Server } from 'lucide-react';
 import { attackedHoles, canBeRepaired } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import type { CheckedMachine, Finding } from '../../model/securityFacts.ts';
 import { Commands } from '../ui/Commands.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
 import { Holes } from './Holes.tsx';
 
 const chip = 'rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** What to run for the updates of a machine; the servers have a guide of their own. */
 function commandOf(m: CheckedMachine): string | null {
-  if (m.kind === 'server') return null;
+  if (m.kind === 'server' || m.kind === 'app') return null;
   const from = m.findings[0]?.from;
   const update =
     from === 'alpine'
@@ -30,7 +31,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const attacked = attackedHoles(m).length;
   const repair = m.findings.filter(canBeRepaired);
   const waiting = m.findings.filter((f) => !canBeRepaired(f));
-  const Icon = m.kind === 'server' ? Server : m.kind === 'vm' ? Monitor : Box;
+  const Icon = { server: Server, container: Box, vm: Monitor, app: Package }[m.kind];
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">
@@ -38,9 +39,9 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         <span className="flex min-w-48 flex-1 items-center gap-2 text-sm font-medium break-all">
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
           {m.name}
-          {m.id !== undefined && (
+          {(m.kind === 'app' || m.id !== undefined) && (
             <span className="font-mono text-xs font-normal text-slate-600 dark:text-slate-400">
-              {m.id}
+              {m.kind === 'app' ? t.app.in(m.image ?? '', m.inside || m.node) : m.id}
             </span>
           )}
         </span>
@@ -86,11 +87,17 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
             {t.checked(m.checked)}
             {m.minor > 0 && ` ${t.minor(m.minor)}`}
             {m.onlyFixed && ` ${t.onlyFixed}`}
+            {m.kind === 'app' && ` ${t.app.only}`}
           </p>
         )}
         {m.ended && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">
             {t.ended(m.system, new Date(m.ended).toLocaleDateString(dates))}
+          </p>
+        )}
+        {m.kind === 'app' && repair.length > 0 && (
+          <p className="text-sm">
+            <InlineCode text={t.app.update} />
           </p>
         )}
         {command && (

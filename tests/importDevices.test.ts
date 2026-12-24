@@ -146,7 +146,7 @@ describe('the battery of the UPS', () => {
 });
 
 describe('the collector', SCRIPT_TEST, () => {
-  it('reads the controller and the battery, and no community string', () => {
+  it('reads the controller and the battery, and no community string', SCRIPT_TEST, () => {
     const text = runCollectorSandbox();
     expect(text).not.toContain('S3cret');
     const [root] = collectorRoots(text) as Raw[];

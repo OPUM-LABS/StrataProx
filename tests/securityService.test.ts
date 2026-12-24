@@ -96,10 +96,11 @@ const read = {
 function service(net = internet()) {
   const dir = mkdtempSync(join(tmpdir(), 'spx-sec-'));
   dirs.push(dir);
+  const given = { read };
   let now = Date.parse('2026-12-24T03:00:00Z');
   const last = { at: '2026-12-24T02:31:00Z', name: 'prod', servers: 2, failed: 0 };
   const servers = {
-    newest: () => Buffer.from(JSON.stringify(read)),
+    newest: () => Buffer.from(JSON.stringify(given.read)),
     state: () => ({ servers: [{ id: ID, last }] }) as never,
   };
   const security = new Security(dir, () => undefined, servers, {
@@ -108,7 +109,14 @@ function service(net = internet()) {
   });
   const ask = async (path: string, body: object | null = null) =>
     api({ servers, deployments: null, projects: null, security } as never, path, new URLSearchParams(), body && JSON.stringify(body)); // prettier-ignore
-  return { dir, security, last, ask, net, wait: (hours: number) => (now += hours * 3600_000) };
+  return Object.assign(given, {
+    dir,
+    security,
+    last,
+    ask,
+    net,
+    wait: (hours: number) => (now += hours * 3600_000),
+  });
 }
 
 describe('the search for known holes', () => {
@@ -192,6 +200,44 @@ describe('the search for known holes', () => {
     const look = `/api/security/${ID}`;
     expect([mayAsk('viewer', true, look), mayAsk('viewer', false, `${look}/check`)]).toEqual([true, false]); // prettier-ignore
     expect([mayAsk('editor', false, `${look}/check`), mayAsk('editor', false, '/api/security')]).toEqual([true, false]); // prettier-ignore
+  });
+});
+
+describe('containers of Docker', () => {
+  const app = (name: string, image: string, list: string, more: object = {}) => ({ id: 200, app: 'abc', name, image, ID: 'debian', VERSION_ID: '13', VERSION_CODENAME: 'trixie', kind: 'dpkg', list, ...more }); // prettier-ignore
+  const old = 'libssl3 3.5.1-1 openssl 3.5.1-1';
+  const machines = async (apps: object[]) => {
+    const s = service();
+    const [first, second] = structuredClone(read).servers;
+    const packages = [first!.packages![0], { ...first!.packages![1], docker: true }, ...apps];
+    s.read = { ...read, servers: [{ ...first!, packages }, second!] } as never;
+    s.security.switch(true);
+    await s.security.check(ID);
+    return s.security.state(ID).report!.machines;
+  };
+
+  it('are machines of their own, the same ones only once', async () => {
+    const all = await machines([app('web-2', 'nginx:1', old), app('web-1', 'nginx:1', old), app('db', 'postgres:17', 'bash 5 bash 5'), { id: 200, app: 'def', name: 'go', image: 'x/go:1' }]); // prettier-ignore
+    const apps = all.filter((m) => m.kind === 'app');
+    expect(
+      apps.map((m) => [m.id, m.inside, m.name, m.image, m.findings.length, m.unknown]),
+    ).toEqual([
+      // prettier-ignore
+      [200, 'dns', 'web-1, web-2', 'nginx:1', 1, undefined],
+      [200, 'dns', 'db', 'postgres:17', 0, undefined],
+      [200, 'dns', 'go', 'x/go:1', 0, 'image'],
+    ]);
+    expect(all.find((m) => m.kind === 'container')!.docker).toBe(false);
+  });
+
+  it('that were not read are said not to be', async () => {
+    expect((await machines([])).find((m) => m.kind === 'container')!.docker).toBe(true);
+  });
+
+  it('on the server itself are not taken for the server', async () => {
+    const all = await machines([app('web', 'nginx:1', old, { id: undefined })]);
+    expect(all.filter((m) => m.kind === 'server').map((m) => m.name)).toEqual(['pve1', 'pve2']);
+    expect(all.find((m) => m.kind === 'app')).toMatchObject({ node: 'pve1', inside: '', name: 'web' }); // prettier-ignore
   });
 });
 
@@ -297,8 +343,8 @@ describe('what is decided', () => {
     const { header, rows } = securityRows([report!], accepted, 'en', '2026-12-25T00:00:00Z');
     expect(rows.every((r) => r.length === header.length)).toBe(true);
     expect(rows).toHaveLength(holesOf(report!).length);
-    const row = rows.find((r) => r[8] === 'CVE-2026-1011')!;
-    expect(row.slice(0, 8)).toEqual(['dns', 200, 'pve1', 'Debian 13', 'openssl', '3.5.1-1', 'Update it', '3.5.4-1']); // prettier-ignore
-    expect(row.slice(10, 15)).toEqual(['yes', 50, '2026-12-24', '2027-01-23', 'only inside']);
+    const row = rows.find((r) => r[9] === 'CVE-2026-1011')!;
+    expect(row.slice(0, 9)).toEqual(['dns', 200, 'pve1', '', 'Debian 13', 'openssl', '3.5.1-1', 'Update it', '3.5.4-1']); // prettier-ignore
+    expect(row.slice(11, 16)).toEqual(['yes', 50, '2026-12-24', '2027-01-23', 'only inside']);
   });
 });

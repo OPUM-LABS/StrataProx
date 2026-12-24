@@ -183,8 +183,10 @@ export function checkMachine(
   };
   if (list.failed === 'agent' || list.failed === 'refused') return { ...out, unknown: list.failed };
   const maker = makerOf(list);
+  if (list.app && !list.os) return { ...out, unknown: 'image' };
   if (list.os !== 'debian' && !maker) return { ...out, unknown: 'system' };
-  if (list.packages.length === 0) return { ...out, unknown: list.vm ? 'files' : 'packages' };
+  if (list.packages.length === 0)
+    return { ...out, unknown: list.app ? 'image' : list.vm ? 'files' : 'packages' };
   if (maker) {
     const theirs = lists.makers[maker.key];
     if (!theirs) return { ...out, unknown: 'list' };

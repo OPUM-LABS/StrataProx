@@ -71,7 +71,7 @@ export const security: Translation<typeof en> = {
   toGuest: 'Zur Seite dieses Gastes',
   elsewhere: (n) =>
     `${n === 1 ? '1 Paket kommt' : `${n} Pakete kommen`} von anderswo, und es gibt keine Liste dafür:`,
-  docker: 'Docker ist darin. Was in seinen Images steckt, wurde nicht geprüft.',
+  docker: 'Docker ist darin, aber keiner seiner Container wurde gelesen.',
   attackedNow: 'für Angriffe benutzt',
   likely: (percent) => `Angriff wahrscheinlich (${percent} %)`,
   isNew: 'neu',
@@ -93,11 +93,19 @@ export const security: Translation<typeof en> = {
     list: () => 'Die Liste für dieses System konnte noch nicht geholt werden.',
     packages: () =>
       'Welche Pakete installiert sind, ist nicht bekannt. Richte die Verbindung neu ein, damit das aktuelle Sammelskript auf dem Server ist.',
+    image: () =>
+      'Dieses Image enthält nur sein Programm, also gibt es keine Liste der Pakete. Schau auf der Seite des Herstellers.',
     agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
     refused: () =>
       'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie AlmaLinux und Rocky Linux schalten das aus.',
     files: () =>
       'Diese VM hat die Liste ihrer Pakete nicht herausgegeben. Das geht mit Debian, Ubuntu und Alpine.',
+  },
+  app: {
+    in: (image, where) => `${image ? `${image}, ` : ''}in ${where}`,
+    only: 'Das ist das System im Image. Was das Programm selbst mitbringt, etwa Pakete von npm, pip oder Go, wurde nicht geprüft.',
+    update:
+      'Hol das Image neu und starte den Container neu, zum Beispiel mit `docker compose pull && docker compose up -d`. Das hilft erst, wenn sein Hersteller es neu gebaut hat: Bleibt das hier stehen, such eine neuere Version des Images.',
   },
   allow: {
     title: (n) => (n === 1 ? 'Auch 1 VM prüfen' : `Auch ${n} VMs prüfen`),
@@ -144,6 +152,7 @@ export const security: Translation<typeof en> = {
       'Maschine',
       'ID',
       'Server',
+      'Image',
       'System',
       'Paket',
       'Installiert',
@@ -209,7 +218,8 @@ export const security: Translation<typeof en> = {
     old: 'Systeme, die keine Reparaturen mehr bekommen',
     packages: 'Maschinen, deren Pakete nicht bekannt sind',
     list: 'Maschinen, deren Liste nicht geholt werden konnte',
-    docker: 'Docker-Images in diesen Gästen',
+    image: 'Images, in denen nur ein Programm steckt',
+    docker: 'Docker in diesen Gästen, weil keiner seiner Container gelesen werden konnte',
     elsewhere: 'Einzelne Pakete von anderswo in diesen',
     always: 'Grundsätzlich',
     alwaysText:

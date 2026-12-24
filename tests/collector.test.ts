@@ -169,7 +169,7 @@ describe('collector script', SCRIPT_TEST, () => {
     execFileSync('bash', ['-n'], { input: COLLECTOR_SCRIPT });
   });
 
-  it('collects a server in the sandbox into JSON the app reads', () => {
+  it('collects a server in the sandbox into JSON the app reads', SCRIPT_TEST, () => {
     const f = facts(runCollectorSandbox());
     expect(f.host).toBe('pve1');
     expect(f.fqdn).toBe('pve1.lab.example.com');
@@ -213,7 +213,7 @@ describe('collector script', SCRIPT_TEST, () => {
     );
   });
 
-  it('reads whether the firewall works', () => {
+  it('reads whether the firewall works', SCRIPT_TEST, () => {
     const text = runCollectorSandbox();
     expect(facts(text).firewall).toEqual({ on: true, running: true });
     const of = (firewall: unknown) => {
@@ -230,7 +230,7 @@ describe('collector script', SCRIPT_TEST, () => {
     expect(of(undefined)).toBeUndefined();
   });
 
-  it('tells a ZFS pool that lost a disk or has errors', () => {
+  it('tells a ZFS pool that lost a disk or has errors', SCRIPT_TEST, () => {
     const text = runCollectorSandbox();
     expect(facts(text).zfs).toEqual([{ name: 'rpool', well: true }]);
     const of = (from: string, to: string) => facts(text.replace(from, to)).zfs;
@@ -238,58 +238,73 @@ describe('collector script', SCRIPT_TEST, () => {
     expect(of('No known data errors', '3 data errors')).toEqual([{ name: 'rpool', well: false }]);
   });
 
-  it('reads the watts the server draws, from its controller or its power meter', () => {
-    const text = runCollectorSandbox();
-    const at = facts(text).collectedAt;
-    expect(facts(text).power).toEqual({ now: 224, high: 412, since: at });
-    const of = (power: unknown) => {
-      const root = JSON.parse(text) as { operations: Record<string, unknown> };
-      root.operations.power = power;
-      return facts(JSON.stringify(root)).power;
-    };
-    const { power } = (JSON.parse(text) as { operations: { power: Record<string, unknown> } })
-      .operations;
-    // The graphics card's 900 W are not the server's.
-    expect(power.microwatts).toBe(231000000);
-    expect(of({ ...power, dcmi: null })).toEqual({ now: 231, high: 231, since: at });
-    const none = { now: null, high: null, since: at };
-    const zero = String(power.dcmi).replace(/\d+ Watts/g, '0 Watts');
-    expect(of({ ...power, dcmi: zero, microwatts: null })).toEqual({ ...none, toolMissing: false });
-    const off = String(power.dcmi).replace(': activated', ': deactivated').replace(/activated$/, 'deactivated'); // prettier-ignore
-    expect(of({ ...power, dcmi: off, microwatts: null })?.now).toBeNull();
-    expect(of({ controller: true, tool: false, dcmi: null, microwatts: null })).toEqual({
-      ...none,
-      toolMissing: true,
-    });
-    expect(of(undefined)).toBeUndefined();
-  });
+  it(
+    'reads the watts the server draws, from its controller or its power meter',
+    SCRIPT_TEST,
+    () => {
+      const text = runCollectorSandbox();
+      const at = facts(text).collectedAt;
+      expect(facts(text).power).toEqual({ now: 224, high: 412, since: at });
+      const of = (power: unknown) => {
+        const root = JSON.parse(text) as { operations: Record<string, unknown> };
+        root.operations.power = power;
+        return facts(JSON.stringify(root)).power;
+      };
+      const { power } = (JSON.parse(text) as { operations: { power: Record<string, unknown> } })
+        .operations;
+      // The graphics card's 900 W are not the server's.
+      expect(power.microwatts).toBe(231000000);
+      expect(of({ ...power, dcmi: null })).toEqual({ now: 231, high: 231, since: at });
+      const none = { now: null, high: null, since: at };
+      const zero = String(power.dcmi).replace(/\d+ Watts/g, '0 Watts');
+      expect(of({ ...power, dcmi: zero, microwatts: null })).toEqual({
+        ...none,
+        toolMissing: false,
+      });
+      const off = String(power.dcmi).replace(': activated', ': deactivated').replace(/activated$/, 'deactivated'); // prettier-ignore
+      expect(of({ ...power, dcmi: off, microwatts: null })?.now).toBeNull();
+      expect(of({ controller: true, tool: false, dcmi: null, microwatts: null })).toEqual({
+        ...none,
+        toolMissing: true,
+      });
+      expect(of(undefined)).toBeUndefined();
+    },
+  );
 
-  it('reads how the last backups ended, without who ran them and why one failed', () => {
-    const text = runCollectorSandbox();
-    expect(facts(text).backups).toEqual([
-      { end: 1766353600, guest: null, result: 'ok' },
-      { end: 1766260100, guest: 100, result: 'failed' },
-    ]);
-    expect(text).not.toMatch(/secret detail|UPID|root@pam/);
-  });
+  it(
+    'reads how the last backups ended, without who ran them and why one failed',
+    SCRIPT_TEST,
+    () => {
+      const text = runCollectorSandbox();
+      expect(facts(text).backups).toEqual([
+        { end: 1766353600, guest: null, result: 'ok' },
+        { end: 1766260100, guest: 100, result: 'failed' },
+      ]);
+      expect(text).not.toMatch(/secret detail|UPID|root@pam/);
+    },
+  );
 
   const summary = (text: string) =>
     readCollectorFile(text).map(({ host, parse }) =>
       parse.ok ? `${host}: ${parse.value.fqdn}` : `${host}: ${parse.error} (${parse.detail})`,
     );
 
-  it('reads named servers over SSH into one bundle, listing those it cannot reach', () => {
-    expect(
-      summary(runCollectorSandbox(['--stdout', '--hosts', 'pve2, root@pve3,bad9,pve1'])),
-    ).toEqual([
-      'pve1: pve1.lab.example.com',
-      'pve2: pve2.lab.example.com',
-      'pve3: pve3.lab.example.com',
-      'bad9: unreachable (ssh: connect to host bad9 port 22: No route to host)',
-    ]);
-  });
+  it(
+    'reads named servers over SSH into one bundle, listing those it cannot reach',
+    SCRIPT_TEST,
+    () => {
+      expect(
+        summary(runCollectorSandbox(['--stdout', '--hosts', 'pve2, root@pve3,bad9,pve1'])),
+      ).toEqual([
+        'pve1: pve1.lab.example.com',
+        'pve2: pve2.lab.example.com',
+        'pve3: pve3.lab.example.com',
+        'bad9: unreachable (ssh: connect to host bad9 port 22: No route to host)',
+      ]);
+    },
+  );
 
-  it('reads the other cluster members by address with --cluster', () => {
+  it('reads the other cluster members by address with --cluster', SCRIPT_TEST, () => {
     const text = runCollectorSandbox(['--cluster', '--stdout'], { cluster: true });
     expect(JSON.parse(text)).toMatchObject({ strataprox: 'collector-bundle', name: 'lab' });
     expect(summary(text)).toEqual([
@@ -299,13 +314,13 @@ describe('collector script', SCRIPT_TEST, () => {
     ]);
   });
 
-  it('writes the bundle to /root, named after the cluster', () => {
+  it('writes the bundle to /root, named after the cluster', SCRIPT_TEST, () => {
     expect(runCollectorSandbox(['--cluster'], { cluster: true })).toMatch(
       /Written: .*\/root\/strataprox-lab-all\.json/,
     );
   });
 
-  it('asks for --hosts when this server is in no cluster', () => {
+  it('asks for --hosts when this server is in no cluster', SCRIPT_TEST, () => {
     expect(() => runCollectorSandbox(['--cluster', '--stdout'])).toThrow(/Name them with --hosts/);
   });
 });
@@ -350,7 +365,7 @@ describe('collector parser', () => {
 });
 
 describe('collected servers against the plan', SCRIPT_TEST, () => {
-  it('lists differences, applies them and then matches', () => {
+  it('lists differences, applies them and then matches', SCRIPT_TEST, () => {
     const config = cleanConfig({ network: { nicGroups: [{ count: 4, speed: '10G' }] } });
     const f = facts(runCollectorSandbox());
     const report = compareServer(config, 1, f);

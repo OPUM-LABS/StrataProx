@@ -137,7 +137,7 @@ describe('wear an SSD reports', () => {
 });
 
 describe('the script', SCRIPT_TEST, () => {
-  it('asks the SSDs only, and keeps going when one does not answer', () => {
+  it('asks the SSDs only, and keeps going when one does not answer', SCRIPT_TEST, () => {
     const text = runCollectorSandbox();
     const raw = JSON.parse(text) as Raw;
     expect(raw.storage.smart.map((d: Raw) => d.name)).toEqual([
