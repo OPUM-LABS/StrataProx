@@ -28,6 +28,8 @@ export const service = {
     since: (time: string) => `since ${time}`,
     answer: 'Answer',
     show: 'Show',
+    clear: 'Clear',
+    hide: (what: string) => `Remove from the list: ${what}`,
     script: (host: string, step: string, real: boolean) =>
       `${host}: ${step}${real ? '' : ' (only looks)'}`,
     steps: {

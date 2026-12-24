@@ -254,7 +254,7 @@ export default function App() {
             e.preventDefault();
             document.getElementById('main')?.focus();
           }}
-          className="sr-only z-50 rounded-md bg-accent-500 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+          className="sr-only z-50 rounded-md bg-accent-500 px-3 py-2 text-sm font-medium text-slate-950 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
           {t.app.skipToContent}
         </a>
@@ -508,7 +508,7 @@ export default function App() {
                 }}
               />
             ) : null}
-            {first && notice && <div className="mx-auto w-full max-w-5xl">{notice}</div>}
+            {first && notice && <div className="mx-auto w-full max-w-6xl">{notice}</div>}
           </main>
 
           {beside && (

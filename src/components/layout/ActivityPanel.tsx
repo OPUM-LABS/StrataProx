@@ -8,7 +8,7 @@ import { goToElement } from '../../lib/focusField.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
 import { canEdit, hasService } from '../../lib/service.ts';
 import type { ActivityItem } from '../../lib/serviceTypes.ts';
-import { showActivity, useActivity } from '../../store/activity.ts';
+import { hideActivity, showActivity, useActivity } from '../../store/activity.ts';
 import { useLoadedReads } from '../../store/loadedReads.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -104,8 +104,6 @@ function Panel({ making, view }: { making: boolean; view: Route['view'] }) {
           tabIndex={-1}
           className="text-base font-semibold outline-none"
         >
-          {' '}
-          {/* prettier-ignore */}
           {t.title}
         </h2>
         <Button
@@ -125,7 +123,15 @@ function Panel({ making, view }: { making: boolean; view: Route['view'] }) {
       )}
       <Group title={t.groups.waiting} items={waiting} />
       <Group title={t.groups.running} items={running} />
-      <Group title={t.groups.finished} items={finished} />
+      <Group
+        title={t.groups.finished}
+        items={finished}
+        onHide={(ids) => {
+          hideActivity(ids);
+          // The button that was pressed is gone.
+          head.current?.focus({ preventScroll: true });
+        }}
+      />
       <Group title={t.groups.others} items={others} foreign />
     </section>
   );
@@ -135,19 +141,34 @@ function Group({
   title,
   items,
   foreign = false,
+  onHide,
 }: {
   title: string;
   items: ActivityItem[];
   /** Of another project: its pages are not those of the open one. */
   foreign?: boolean;
+  /** Puts away what is over. */
+  onHide?: (ids: string[]) => void;
 }) {
+  const t = useT().service.activity;
   if (items.length === 0) return null;
   return (
     <div className="mt-4">
-      <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-400">{title}</h3>
+      <div className="flex min-h-7 items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-400">{title}</h3>
+        {onHide && (
+          <Button
+            variant="ghost"
+            className="px-2! py-1! text-xs"
+            onClick={() => onHide(items.map((i) => i.id))}
+          >
+            {t.clear}
+          </Button>
+        )}
+      </div>
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">
         {items.map((i) => (
-          <Item key={i.id} item={i} foreign={foreign} />
+          <Item key={i.id} item={i} foreign={foreign} onHide={onHide && (() => onHide([i.id]))} />
         ))}
       </ul>
     </div>
@@ -161,7 +182,15 @@ const ICONS: Record<ActivityItem['state'], ReactNode> = {
   failed: <CircleAlert className="h-4 w-4 text-red-600 dark:text-red-400" aria-hidden />,
 };
 
-function Item({ item: i, foreign }: { item: ActivityItem; foreign: boolean }) {
+function Item({
+  item: i,
+  foreign,
+  onHide,
+}: {
+  item: ActivityItem;
+  foreign: boolean;
+  onHide: (() => void) | undefined;
+}) {
   const t = useT().service.activity;
   const dates = useDateLocale();
   const built = useProject((s) => s.config.meta.running === true || isBuilt(s.config, s.servers, s.checklistState)); // prettier-ignore
@@ -221,6 +250,16 @@ function Item({ item: i, foreign }: { item: ActivityItem; foreign: boolean }) {
         >
           {i.state === 'waiting' ? t.answer : t.show}
         </Button>
+      )}
+      {onHide && (
+        <Button
+          variant="ghost"
+          className="shrink-0 px-1.5!"
+          icon={<X className="h-4 w-4" aria-hidden />}
+          aria-label={t.hide(title)}
+          title={t.hide(title)}
+          onClick={onHide}
+        />
       )}
     </li>
   );

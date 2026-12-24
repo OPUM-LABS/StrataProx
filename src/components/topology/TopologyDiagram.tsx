@@ -386,7 +386,7 @@ function Mark({
 }
 
 const ROOM_FILL = {
-  normal: 'fill-slate-50 dark:fill-slate-900',
+  normal: 'fill-white dark:fill-slate-900',
   failed: 'fill-red-50 dark:fill-red-950',
 };
 

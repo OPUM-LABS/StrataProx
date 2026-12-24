@@ -55,8 +55,8 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
               : {
                   n: items.length,
                   cls: items.some((x) => x.kind === 'finding' && x.severity === 'critical')
-                    ? 'bg-red-500'
-                    : 'bg-amber-500',
+                    ? 'bg-red-600 text-white'
+                    : 'bg-amber-500 text-slate-950',
                   label: t.app.openCount(items.length),
                 };
           return (
@@ -83,7 +83,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
                   {badge ? i + 1 : <Check className="h-4 w-4" aria-label={t.app.stepClear} />}
                   {badge && (
                     <span
-                      className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-sm px-1 text-center font-mono text-[10px] leading-4 font-semibold text-white ${badge.cls}`}
+                      className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-sm px-1 text-center font-mono text-[10px] leading-4 font-semibold ${badge.cls}`}
                       aria-label={badge.label}
                     >
                       {badge.n}

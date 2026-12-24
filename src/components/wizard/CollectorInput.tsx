@@ -54,7 +54,7 @@ export function CollectorInput({
             : 'border-slate-300 dark:border-slate-700'
         }`}
       >
-        <FileUp className="h-5 w-5 text-slate-500" aria-hidden />
+        <FileUp className="h-5 w-5 text-slate-500 dark:text-slate-400" aria-hidden />
         <p>{dropText ?? s.drop}</p>
         <label
           htmlFor={fileId}

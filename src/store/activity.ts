@@ -7,6 +7,7 @@ import type { ActivityItem } from '../lib/serviceTypes.ts';
 /** What StrataProx does and has done, asked for on every page; and the panel that shows it. */
 
 const SEEN = `${STORAGE_PREFIX}:activity-seen`;
+const HIDDEN = `${STORAGE_PREFIX}:activity-hidden`;
 const BUSY_MS = 2000;
 const QUIET_MS = 20_000;
 /** In a tab nobody looks at; its title still says when something waits. */
@@ -17,6 +18,8 @@ export interface ActivityView {
   open: boolean;
   /** What ended after it is news. */
   seen: string;
+  /** What has ended and was put away, by ID; only in this browser. */
+  hidden: ReadonlySet<string>;
 }
 
 const readSeen = (): string => {
@@ -29,7 +32,16 @@ const readSeen = (): string => {
   return new Date().toISOString();
 };
 
-let view: ActivityView = { items: [], open: false, seen: readSeen() };
+const readHidden = (): ReadonlySet<string> => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(HIDDEN) ?? '[]');
+    return new Set(Array.isArray(kept) ? kept.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+};
+
+let view: ActivityView = { items: [], open: false, seen: readSeen(), hidden: readHidden() };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<ActivityView>) => {
   view = { ...view, ...patch };
@@ -66,6 +78,10 @@ function start() {
   // Something was just asked for, or has just been answered.
   window.addEventListener(ASKED, soon);
   document.addEventListener('visibilitychange', soon);
+  // Put away in another tab.
+  window.addEventListener('storage', (e) => {
+    if (e.key === HIDDEN) set({ hidden: readHidden() });
+  });
 }
 
 function see() {
@@ -76,6 +92,19 @@ function see() {
     // Only for this page then.
   }
   set({ seen });
+}
+
+/** Puts away what has ended; what runs or waits stays until it is over. */
+export function hideActivity(ids: readonly string[]): void {
+  // Those the service has forgotten need not be remembered here either.
+  const there = new Set(view.items.map((i) => i.id));
+  const hidden = new Set([...readHidden(), ...ids].filter((id) => there.has(id)));
+  try {
+    localStorage.setItem(HIDDEN, JSON.stringify([...hidden]));
+  } catch {
+    // Only for this page then.
+  }
+  set({ hidden });
 }
 
 export function showActivity(open: boolean): void {

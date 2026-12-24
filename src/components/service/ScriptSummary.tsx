@@ -45,7 +45,7 @@ function Line({ line, mono }: { line: OutputLine; mono: boolean }) {
             <summary className="cursor-pointer text-xs text-slate-600 dark:text-slate-400">
               {t.diff}
             </summary>
-            <pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1 font-mono text-[11px] dark:bg-slate-950">
+            <pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1 font-mono text-[11px] dark:bg-slate-800/60">
               {line.diff.join('\n')}
             </pre>
           </details>

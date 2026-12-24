@@ -27,6 +27,8 @@ export const service: Translation<typeof en> = {
     since: (time) => `seit ${time}`,
     answer: 'Antworten',
     show: 'Zeigen',
+    clear: 'Leeren',
+    hide: (what) => `Aus der Liste nehmen: ${what}`,
     script: (host, step, real) => `${host}: ${step}${real ? '' : ' (schaut nur)'}`,
     steps: {
       check: 'Prüfung',

@@ -165,6 +165,10 @@ describe('the panel', () => {
     );
     const ids = Object.fromEntries(Object.entries(got).map(([k, l]) => [k, l.map((i: ActivityItem) => i.id)])); // prettier-ignore
     expect(ids).toEqual({ waiting: ['asks'], running: ['mine'], finished: ['iso'], others: ['other', 'theirs'] }); // prettier-ignore
+    // Only what is over can be put away.
+    const all = [item('runs', {}), item('over', { state: 'done', end: 'x' }), item('gone', { state: 'failed', end: 'x' })]; // prettier-ignore
+    const left = groupActivity(all, null, new Set(['runs', 'gone']));
+    expect([left.running.length, left.finished.map((i) => i.id)]).toEqual([1, ['over']]);
     // While a new project is made, nothing is of it.
     expect(groupActivity([item('a', { server: 'a' })], null).others).toHaveLength(1);
   });

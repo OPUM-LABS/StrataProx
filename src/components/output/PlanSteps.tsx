@@ -266,7 +266,7 @@ function EmbedFold({ embed }: { embed: PlanEmbed }) {
   const t = useT();
   return (
     <details className="group/fold rounded-xl border border-slate-200 dark:border-slate-800 print:hidden">
-      <summary className="flex cursor-pointer list-none items-center gap-2 bg-slate-50 px-4 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent-500 group-open/fold:border-b group-open/fold:border-slate-200 dark:bg-slate-900 dark:group-open/fold:border-slate-800">
+      <summary className="flex cursor-pointer list-none items-center gap-2 bg-white px-4 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent-500 group-open/fold:border-b group-open/fold:border-slate-200 dark:bg-slate-900 dark:group-open/fold:border-slate-800">
         <ChevronRight
           className="h-3.5 w-3.5 transition-transform group-open/fold:rotate-90"
           aria-hidden

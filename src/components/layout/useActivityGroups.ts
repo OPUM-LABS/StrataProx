@@ -6,13 +6,13 @@ import { useProject } from '../../store/projectStore.ts';
 
 /** `making`: a new project is being made, so nothing of the open one is shown as its own. */
 export function useActivityGroups(making: boolean) {
-  const { items } = useActivity();
+  const { items, hidden } = useActivity();
   const { activeId } = useLibraryIndex();
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
   return useMemo(() => {
     const connections = [follows, backup, ...(devices ?? []).map((d) => d.connection)];
-    return groupActivity(items, making ? null : { id: activeId, connections: new Set(connections.filter((c) => c !== undefined && c !== null)) }); // prettier-ignore
-  }, [items, activeId, follows, backup, devices, making]);
+    return groupActivity(items, making ? null : { id: activeId, connections: new Set(connections.filter((c) => c !== undefined && c !== null)) }, hidden); // prettier-ignore
+  }, [items, hidden, activeId, follows, backup, devices, making]);
 }

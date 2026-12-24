@@ -61,7 +61,7 @@ export function BeforeAfter({ picture }: { picture: ChangePicture }) {
         {side(c.before, picture.before)}
         <ArrowRight
           aria-hidden
-          className="mx-auto h-5 w-5 shrink-0 rotate-90 text-slate-500 md:rotate-0"
+          className="mx-auto h-5 w-5 shrink-0 rotate-90 text-slate-500 dark:text-slate-400 md:rotate-0"
         />
         {side(c.after, picture.after)}
       </div>

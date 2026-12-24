@@ -41,7 +41,10 @@ const keep = (project: string, view: View) => {
   kept = { project, view };
 };
 
-const TONE = { warn: 'text-amber-800 dark:text-amber-300', muted: 'text-slate-500' };
+const TONE = {
+  warn: 'text-amber-800 dark:text-amber-300',
+  muted: 'text-slate-500 dark:text-slate-400',
+};
 /** The first two columns stay when the others move, so they need a ground of their own. */
 const ground = 'bg-slate-50 dark:bg-slate-950';
 const cell = 'px-3 py-2 align-top';
@@ -174,7 +177,7 @@ export function GuestTable() {
             />
             <div className="relative min-w-48 flex-1">
               <Search
-                className="pointer-events-none absolute top-2 left-2.5 h-4 w-4 text-slate-500"
+                className="pointer-events-none absolute top-2 left-2.5 h-4 w-4 text-slate-500 dark:text-slate-400"
                 aria-hidden
               />
               <input

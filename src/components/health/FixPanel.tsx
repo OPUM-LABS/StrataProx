@@ -37,7 +37,7 @@ export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
         <div
           key={fix.id}
           data-fix={fix.id}
-          className="flex flex-col gap-2 rounded-md border border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"
+          className="flex flex-col gap-2 rounded-md border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
         >
           <p className="text-sm font-semibold">{titleOf(fix, t)}</p>
           {f.notes[fix.id] && <p className="text-xs">{f.notes[fix.id]}</p>}

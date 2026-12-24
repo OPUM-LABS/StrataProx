@@ -60,7 +60,7 @@ export function PreviewPane({
         tabIndex={0}
         role="region"
         aria-labelledby="docs-preview-title"
-        className="min-h-0 flex-1 bg-slate-100 p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:p-4 xl:overflow-y-auto dark:bg-slate-950"
+        className="min-h-0 flex-1 bg-slate-100 p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:p-4 xl:overflow-y-auto dark:bg-slate-900"
       >
         <ReportDocument report={report} top={2} anchor="docs" />
       </div>

@@ -104,7 +104,7 @@ export function Segmented<T extends string>({
                     checked
                       ? `border-accent-500 ${ACTIVE}`
                       : opt.disabled
-                        ? 'border-dashed border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-500'
+                        ? 'border-dashed border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400'
                         : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600'
                   }`}
                 >

@@ -29,7 +29,7 @@ export function RecoverySection({
       {codes ? (
         <div className="flex flex-col gap-3" role="status">
           <p className="text-sm font-medium">{t.shownOnce}</p>
-          <ul className="grid w-fit gap-x-8 gap-y-1 rounded-md bg-slate-100 px-4 py-3 font-mono text-sm sm:grid-cols-2 dark:bg-slate-950">
+          <ul className="grid w-fit gap-x-8 gap-y-1 rounded-md bg-slate-100 px-4 py-3 font-mono text-sm sm:grid-cols-2 dark:bg-slate-800/60">
             {codes.map((c) => (
               <li key={c}>{c}</li>
             ))}

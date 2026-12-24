@@ -80,7 +80,7 @@ export function FindingCard({
 
   return (
     <li
-      className={`rounded-lg border border-l-4 border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40 ${style.border}`}
+      className={`rounded-lg border border-l-4 border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40 ${style.border}`}
     >
       <div className="flex gap-2">
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.text}`} aria-label={label} />

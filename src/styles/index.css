@@ -112,28 +112,30 @@
 }
 
 /*
- * v1.11 item 4: the light mode is a blueprint, paper and ink. On screen without the dark
- * class, and always in print, the light end of the scales is redefined: cards and notes
- * keep the paper colour and are drawn by their 1px lines, tints become paper too, and
- * warnings speak through their line and ink colour. The dark end (dark mode) is untouched.
+ * The light mode, on screen: the same levels as the dark one, so that both show the same parts.
+ * The page (slate-50) is a warm grey, what lies on it (white) is lighter, as slate-900 is on
+ * slate-950; headers, hovers and code are slate-100, as slate-800 is there. Notes have a tint and
+ * not only a line. The dark end of the scales (dark mode) is untouched. In print everything lies
+ * on white paper and is drawn by its 1px lines.
  */
 @media screen {
   :root:not(.dark) {
-    --color-white: #f8f8f6;
-    --color-slate-50: #f8f8f6;
-    --color-slate-100: #eeeeea;
-    --color-slate-200: #d6d6d0;
-    --color-slate-300: #bdbdb6;
-    --color-slate-500: #66665f;
-    --color-slate-600: #4d4d47;
-    --color-slate-700: #36362f;
+    --color-white: #ffffff;
+    --color-slate-50: #f3f3f0;
+    --color-slate-100: #e8e8e4;
+    --color-slate-200: #d2d2cc;
+    --color-slate-300: #b6b6af;
+    --color-slate-500: #62625b;
+    --color-slate-600: #484842;
+    --color-slate-700: #33332d;
     --color-slate-800: #222220;
     --color-slate-900: #111111;
-    --color-accent-50: #f8f8f6;
-    --color-amber-50: #f8f8f6;
-    --color-red-50: #f8f8f6;
-    --color-emerald-50: #f8f8f6;
-    /* Amber ink one step darker, so warning chips keep 4.5:1 on paper. */
+    --color-accent-50: #fff0e0;
+    --color-amber-50: #fdf1d8;
+    --color-red-50: #fce9e6;
+    --color-emerald-50: #e8f2ec;
+    /* Ink one step darker, so that chips and links keep 4.5:1 on every level. */
+    --color-accent-700: #8a4300;
     --color-amber-700: #92400e;
   }
 }

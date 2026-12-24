@@ -141,7 +141,7 @@ export function BackupPlanSection() {
         </div>
         <div
           role="status"
-          className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900"
+          className="rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900"
         >
           {size ? (
             <>

@@ -16,7 +16,7 @@ const TEXTS: Record<Locale, typeof en> = { en, de: de as typeof en };
 
 const STYLE = `:root{color-scheme:light dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:light-dark(#f8f8f6,#0d0d0f);color:light-dark(#111,#f4f4f5);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:light-dark(#f3f3f0,#0d0d0f);color:light-dark(#111,#f4f4f5);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:100%;max-width:400px;padding:24px;border:1px solid light-dark(#d4d4d8,#26262b);border-radius:4px;background:light-dark(#fff,#141417)}
 h1{margin:0 0 4px;font-size:20px}
 h2{margin:0 0 16px;font-size:15px;font-weight:500}

@@ -122,7 +122,7 @@ export function GuestList() {
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-48 flex-1">
                 <Search
-                  className="pointer-events-none absolute top-2 left-2.5 h-4 w-4 text-slate-500"
+                  className="pointer-events-none absolute top-2 left-2.5 h-4 w-4 text-slate-500 dark:text-slate-400"
                   aria-hidden
                 />
                 <input

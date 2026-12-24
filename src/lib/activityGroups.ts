@@ -11,12 +11,12 @@ export interface ActivityGroups {
   others: ActivityItem[];
 }
 
-const SHOWN = 8;
-
 export function groupActivity(
   items: readonly ActivityItem[],
   /** Its ID, and the connections it uses; null = no project is open. */
   project: { id: string; connections: ReadonlySet<string> } | null,
+  /** What somebody has put away; only what has ended can be. */
+  hidden: ReadonlySet<string> = new Set(),
 ): ActivityGroups {
   // Neither: it is StrataProx's own, such as an ISO, or a server that is only being connected.
   const mine = (i: ActivityItem) =>
@@ -27,7 +27,7 @@ export function groupActivity(
   return {
     waiting: own.filter((i) => i.state === 'waiting'),
     running: own.filter((i) => i.state === 'running'),
-    finished: own.filter((i) => i.end !== undefined).slice(0, SHOWN),
+    finished: own.filter((i) => i.end !== undefined && !hidden.has(i.id)),
     others: items.filter((i) => !mine(i) && i.end === undefined),
   };
 }

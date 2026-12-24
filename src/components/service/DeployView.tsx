@@ -1079,7 +1079,7 @@ function PasswordInstall({
       {failed !== null && (
         <div role="alert" className="flex flex-col gap-1">
           <p className={bad}>{t.failed}</p>
-          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] dark:bg-slate-950">
+          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] dark:bg-slate-800/60">
             {failed}
           </pre>
         </div>
@@ -1251,7 +1251,7 @@ function Run({ run }: { run: DeployRun }) {
               tabIndex={0}
               aria-label={t.output}
               onScroll={follows}
-              className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200"
+              className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
             >
               {text || t.noOutput}
             </pre>

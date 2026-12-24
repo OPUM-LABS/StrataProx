@@ -47,7 +47,7 @@ export function CompareView({
   const dataB = useSide(right);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-72">
           <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
@@ -327,7 +327,7 @@ function Numbers({ groups, all }: { groups: ReturnType<typeof compareProjects>; 
       aria-label={c.numbers}
     >
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
+        <thead className="bg-white text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
           <tr>
             {[c.property, 'A', 'B'].map((h) => (
               <th key={h} scope="col" className="px-4 py-2 font-medium">
@@ -345,7 +345,7 @@ function Numbers({ groups, all }: { groups: ReturnType<typeof compareProjects>; 
                 <th
                   scope="colgroup"
                   colSpan={3}
-                  className="bg-slate-50/60 px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:bg-slate-900/40 dark:text-slate-400"
+                  className="bg-white/60 px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:bg-slate-900/40 dark:text-slate-400"
                 >
                   {g.title}
                 </th>

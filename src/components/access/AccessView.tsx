@@ -61,7 +61,7 @@ export function AccessView() {
   const lost = state !== null && phoneLost(state.records);
   const failed = state ? failedLately(state.records) : 0;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className={`mt-1 ${muted}`}>{hasService ? t.intro : t.onlyService}</p>

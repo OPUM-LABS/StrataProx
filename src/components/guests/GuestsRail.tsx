@@ -159,7 +159,7 @@ export function GuestsRail() {
         {tools && (
           <div className="relative mb-2 ml-3">
             <Search
-              className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-slate-500"
+              className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-slate-500 dark:text-slate-400"
               aria-hidden
             />
             <input

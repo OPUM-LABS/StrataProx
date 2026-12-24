@@ -69,7 +69,7 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
     </GuidePart>
   );
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <GuideHeader title={t.title} intro={t.intro} back={{ to: loss, go: onBack }} />
       <StepGuide
         title={t.guide}
