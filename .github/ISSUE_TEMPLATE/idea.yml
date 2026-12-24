@@ -1,0 +1,29 @@
+name: Something is missing
+description: An idea, a device StrataProx does not know, or a check it should make.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: Tell what you are trying to reach. How to build it can come later.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: By hand, with another tool, or not at all.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you using StrataProx?
+      options:
+        - Homelab
+        - Company
+        - Just looking
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Links to documentation, model names. Please no names, addresses or passwords of your own network.

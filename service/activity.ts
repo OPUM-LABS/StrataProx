@@ -13,7 +13,7 @@ const KEEP = 60;
 const ASKS = 5 * 60_000;
 
 type Begun = Pick<ActivityItem, 'kind' | 'name'> &
-  Partial<Pick<ActivityItem, 'project' | 'server' | 'of' | 'guest' | 'phase'>>;
+  Partial<Pick<ActivityItem, 'project' | 'server' | 'of' | 'guest' | 'phase' | 'round' | 'does'>>;
 /** How it ended; null = stopped by hand, so nobody has to be told. */
 export type Ended = (state: 'done' | 'failed' | null, detail?: string, more?: Partial<Begun>) => void; // prettier-ignore
 /** Of one that runs: how far it is, from 0 to 1. */

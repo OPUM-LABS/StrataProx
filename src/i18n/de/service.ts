@@ -88,6 +88,11 @@ export const service: Translation<typeof en> = {
         done: (name) => `${name} wurde erstellt`,
         failed: (name) => `${name} wurde nicht erstellt`,
       },
+      round: {
+        running: (host) => `Arbeit auf ${host}`,
+        done: (host) => `Schritt auf ${host} erledigt`,
+        failed: (host) => `Schritt auf ${host} nicht erledigt`,
+      },
       preview: {
         running: (name) => `${name} wird vorbereitet`,
         failed: (name) => `${name} liess sich nicht vorbereiten`,

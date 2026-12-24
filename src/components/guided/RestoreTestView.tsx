@@ -16,6 +16,7 @@ import {
   type Candidate,
 } from '../../engine/restoreTest.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
+import { serverUpdates } from '../../engine/updateRound.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
@@ -32,12 +33,23 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
+import { RoundJobContext, useRoundJob, useRunning, wentThrough } from './roundJob.ts';
+import { BackStep } from './RoundParts.tsx';
+import { MayRun, RunStep } from './RunStep.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['choose', 'restore', 'look', 'remove'] as const;
 type Step = (typeof STEPS)[number];
 /** So many guests are shown at first. */
 const SHOWN = 5;
+
+/** The number of a server by its name; the first one when it is not known. */
+function useNodeOf(host: string): number {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const list = useMemo(() => serverUpdates(config, servers), [config, servers]);
+  return (list.find((s) => s.host === host) ?? list[0])?.node ?? 1;
+}
 
 /** Restores one guest beside itself and looks at it (engine/restoreTest.ts). */
 export function RestoreTestView({ onBack }: { onBack: () => void }) {
@@ -47,6 +59,9 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
   const setTests = useProject((s) => s.setRestoreTests);
   const open = tests?.open;
   const at: Step = open?.part ?? 'choose';
+  const jobs = useRoundJob(() => undefined);
+  /** The guest somebody had chosen, for the way back. */
+  const [chosen, setChosen] = useState<number | null>(null);
   const stateOf = (id: Step): StepState => {
     const d = STEPS.indexOf(id) - STEPS.indexOf(at);
     return d < 0 ? 'done' : d === 0 ? 'now' : 'later';
@@ -55,6 +70,16 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
     setTests({ done: tests?.done ?? [], ...(next && { open: next }) });
     goToGuide(`restore-${next?.part ?? 'choose'}`);
   };
+  const back = (to: Step) => (
+    <BackStep
+      to={t.steps[to]}
+      onBack={() => {
+        if (!open) return;
+        setChosen(open.guest);
+        save(to === 'choose' ? undefined : { ...open, part: to });
+      }}
+    />
+  );
   const part = (id: Step, i: number, children: React.ReactNode, note?: string) => (
     <GuidePart
       key={id}
@@ -69,29 +94,52 @@ export function RestoreTestView({ onBack }: { onBack: () => void }) {
     </GuidePart>
   );
   return (
-    <div className="flex w-full flex-col gap-6">
-      <GuideHeader title={t.title} intro={t.intro} back={{ to: loss, go: onBack }} />
-      <StepGuide
-        title={t.guide}
-        steps={STEPS.map((id) => ({ id, label: t.steps[id], state: stateOf(id) }))}
-        now={t.now[at]}
-        go={() => goToGuide(`restore-${at}`)}
-      />
-      {part(
-        'choose',
-        0,
-        open ? null : <Choose onStart={save} />,
-        open && `${open.name} (${open.guest})`,
-      )}
-      {part('restore', 1, open?.part === 'restore' && <Restore test={open} onNext={save} />)}
-      {part('look', 2, open?.part === 'look' && <Look test={open} onNext={save} />)}
-      {part('remove', 3, open?.part === 'remove' && <Remove test={open} onDone={onBack} />)}
-      {open && <GiveUp test={open} onDone={() => save(undefined)} />}
-    </div>
+    <RoundJobContext value={jobs}>
+      <div className="flex w-full flex-col gap-6">
+        <GuideHeader title={t.title} intro={t.intro} back={{ to: loss, go: onBack }} />
+        <MayRun />
+        <StepGuide
+          title={t.guide}
+          steps={STEPS.map((id) => ({ id, label: t.steps[id], state: stateOf(id) }))}
+          now={t.now[at]}
+          go={() => goToGuide(`restore-${at}`)}
+        />
+        {part(
+          'choose',
+          0,
+          open ? null : <Choose chosen={chosen} onChoose={setChosen} onStart={save} />,
+          open && `${open.name} (${open.guest})`,
+        )}
+        {part(
+          'restore',
+          1,
+          open?.part === 'restore' && <Restore test={open} onNext={save} back={back('choose')} />,
+        )}
+        {part(
+          'look',
+          2,
+          open?.part === 'look' && <Look test={open} onNext={save} back={back('restore')} />,
+        )}
+        {part(
+          'remove',
+          3,
+          open?.part === 'remove' && <Remove test={open} onDone={onBack} back={back('look')} />,
+        )}
+        {open && <GiveUp test={open} onDone={() => save(undefined)} />}
+      </div>
+    </RoundJobContext>
   );
 }
 
-function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
+function Choose({
+  chosen,
+  onChoose,
+  onStart,
+}: {
+  chosen: number | null;
+  onChoose: (guest: number) => void;
+  onStart: (test: RestoreTest) => void;
+}) {
   const all = useT().guided;
   const t = all.restore.choose;
   const dates = useDateLocale();
@@ -106,8 +154,9 @@ function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
     [edited, servers, change, asRuns],
   );
   const list = useMemo(() => candidates(config, servers, tests), [config, servers, tests]);
-  const [chosen, setChosen] = useState<number | null>(null);
   const [more, setMore] = useState(false);
+  const jobs = useRunning();
+  const lister = serverUpdates(config, servers)[0];
   /** Typed for this guest only. */
   const [typed, setTyped] = useState<{ guest: number; volume: string } | null>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -141,6 +190,16 @@ function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
     ].join(' · ');
   const shown = more ? list : list.slice(0, SHOWN);
   const ready = isVolume(volume) && storage !== '';
+  /** The backups the server has just told, the newest first. */
+  const listed =
+    wentThrough(jobs, 'list', lister?.node ?? 0) && jobs?.job?.guest === guest.id
+      ? jobs.job.output
+          .split('\n')
+          .map((l) => l.split(/\s+/)[0]!)
+          .filter(isVolume)
+          .sort()
+          .reverse()
+      : [];
   return (
     <>
       <fieldset className="flex flex-col gap-2">
@@ -155,7 +214,7 @@ function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
               name="restore-guest"
               className="mt-1 accent-accent-500"
               checked={x === c}
-              onChange={() => setChosen(x.guest.id)}
+              onChange={() => onChoose(x.guest.id)}
             />
             <span className="min-w-0 flex-1">
               <span className="font-medium">
@@ -180,8 +239,37 @@ function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
       )}
       {!known && (
         <div>
-          <p className="text-sm">{t.volumeHint}</p>
-          <Commands text={listCommand(guest.id, c.storage)} />
+          <p className="mb-2 text-sm">{t.volumeHint}</p>
+          {lister ? (
+            <RunStep
+              kind="restore"
+              step="list"
+              node={lister.node}
+              host={lister.host}
+              guest={guest.id}
+              primary
+            >
+              <Commands text={listCommand(guest.id, c.storage)} />
+            </RunStep>
+          ) : (
+            <Commands text={listCommand(guest.id, c.storage)} />
+          )}
+          {listed.length > 0 && (
+            <ul className="mt-2 flex flex-col items-start gap-1">
+              {listed.map((v) => (
+                <li key={v}>
+                  <button
+                    type="button"
+                    aria-pressed={v === volume}
+                    onClick={() => setTyped({ guest: guest.id, volume: v })}
+                    className="rounded-sm border border-slate-300 px-2 py-1 text-left font-mono text-xs break-all hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 aria-pressed:border-accent-500 aria-pressed:bg-accent-500/10 dark:border-slate-700"
+                  >
+                    {v}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       <Field
@@ -246,23 +334,32 @@ function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
   );
 }
 
-type PartProps = { test: RestoreTest; onNext: (test: RestoreTest) => void };
+type PartProps = { test: RestoreTest; onNext: (test: RestoreTest) => void; back: React.ReactNode };
 
-function Restore({ test, onNext }: PartProps) {
+function Restore({ test, onNext, back }: PartProps) {
   const t = useT().guided.restore.restore;
-  const [minutes, setMinutes] = useState('');
+  const node = useNodeOf(test.on);
+  const jobs = useRunning();
+  const [typed, setMinutes] = useState<string | null>(null);
+  const done = wentThrough(jobs, 'restore', node) ? jobs!.job! : null;
+  // StrataProx has looked at the clock.
+  const measured = done?.endedAt ? String(Math.max(1, Math.round((Date.parse(done.endedAt) - Date.parse(done.startedAt)) / 60_000))) : ''; // prettier-ignore
+  const minutes = typed ?? measured;
   const c = restoreCommands(test);
   const took = /^\d{1,5}$/.test(minutes.trim()) ? Number(minutes) : null;
   return (
     <>
       <p className="text-sm">{t.text(test.id)}</p>
-      <Blocks blocks={[{ on: test.on, commands: c.restore }]} />
-      <div className="flex flex-col gap-1">
-        <h4 className="text-sm font-semibold">{t.isolateTitle}</h4>
-        <p className="text-sm">{t.isolate}</p>
-        <Blocks blocks={[{ on: test.on, commands: c.isolate }]} />
-        <p className="text-sm font-medium">{t.check}</p>
-      </div>
+      {jobs && <p className="text-sm">{t.app}</p>}
+      <RunStep kind="restore" step="restore" node={node} host={test.on} primary>
+        <Blocks blocks={[{ on: test.on, commands: c.restore }]} />
+        <div className="flex flex-col gap-1">
+          <h4 className="text-sm font-semibold">{t.isolateTitle}</h4>
+          <p className="text-sm">{t.isolate}</p>
+          <Blocks blocks={[{ on: test.on, commands: c.isolate }]} />
+          <p className="text-sm font-medium">{t.check}</p>
+        </div>
+      </RunStep>
       <Field label={t.minutes} hint={t.minutesHint}>
         {(id) => (
           <input
@@ -275,35 +372,42 @@ function Restore({ test, onNext }: PartProps) {
           />
         )}
       </Field>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button
-          variant="primary"
+          variant={jobs && !done ? 'secondary' : 'primary'}
           icon={<Check className="h-4 w-4" aria-hidden />}
           onClick={() => onNext({ ...test, part: 'look', minutes: took })}
         >
           {t.done}
         </Button>
+        {back}
       </div>
+      <p className={muted}>{t.backNote}</p>
     </>
   );
 }
 
-function Look({ test, onNext }: PartProps) {
+function Look({ test, onNext, back }: PartProps) {
   const t = useT().guided.restore.look;
+  const node = useNodeOf(test.on);
   const [result, setResult] = useState<RestoreTest['result']>(test.result);
   const [note, setNote] = useState(test.note);
   const possible = result === 'ok' || note.trim() !== '';
   return (
     <>
       <p className="text-sm">{t.text}</p>
-      <Blocks blocks={[{ on: test.on, commands: startCommands(test) }]} />
+      <RunStep kind="restore" step="start" node={node} host={test.on} primary>
+        <Blocks blocks={[{ on: test.on, commands: startCommands(test) }]} />
+      </RunStep>
       <p className="text-sm">{t.points}</p>
       <div>
-        <p className="text-sm">
+        <p className="mb-2 text-sm">
           {t.ask}
           {test.type === 'vm' && ` ${t.agent}`}
         </p>
-        <Commands text={lookCommands(test)} />
+        <RunStep kind="restore" step="ask" node={node} host={test.on}>
+          <Commands text={lookCommands(test)} />
+        </RunStep>
       </div>
       <Segmented
         label={t.result}
@@ -326,7 +430,7 @@ function Look({ test, onNext }: PartProps) {
           />
         )}
       </Field>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
           disabled={!possible}
@@ -335,13 +439,24 @@ function Look({ test, onNext }: PartProps) {
         >
           {t.next}
         </Button>
+        {back}
       </div>
     </>
   );
 }
 
-function Remove({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
+function Remove({
+  test,
+  onDone,
+  back,
+}: {
+  test: RestoreTest;
+  onDone: () => void;
+  back: React.ReactNode;
+}) {
   const { guided, engine } = useT();
+  const node = useNodeOf(test.on);
+  const jobs = useRunning();
   const t = guided.restore.remove;
   const tests = useProject((s) => s.restoreTests);
   const setTests = useProject((s) => s.setRestoreTests);
@@ -366,7 +481,9 @@ function Remove({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
   return (
     <>
       <p className="text-sm">{t.text(test.id)}</p>
-      <Blocks blocks={[{ on: test.on, commands: removeCommands(test) }]} />
+      <RunStep kind="restore" step="remove" node={node} host={test.on} primary>
+        <Blocks blocks={[{ on: test.on, commands: removeCommands(test) }]} />
+      </RunStep>
       <Field label={t.who}>
         {(id) => (
           <input
@@ -378,10 +495,15 @@ function Remove({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
           />
         )}
       </Field>
-      <div>
-        <Button variant="primary" icon={<Check className="h-4 w-4" aria-hidden />} onClick={finish}>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={jobs && !wentThrough(jobs, 'remove', node) ? 'secondary' : 'primary'}
+          icon={<Check className="h-4 w-4" aria-hidden />}
+          onClick={finish}
+        >
           {t.done}
         </Button>
+        {back}
       </div>
     </>
   );
@@ -389,6 +511,7 @@ function Remove({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
 
 function GiveUp({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
   const t = useT().guided.restore;
+  const node = useNodeOf(test.on);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
@@ -402,7 +525,9 @@ function GiveUp({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
     <section className="flex flex-col gap-3 rounded-md border border-slate-300 p-4 dark:border-slate-700">
       <h2 className="text-sm font-semibold">{t.giveUp}</h2>
       <p className="text-sm">{t.giveUpText}</p>
-      <Blocks blocks={[{ on: test.on, commands: removeCommands(test) }]} />
+      <RunStep kind="restore" step="remove" node={node} host={test.on}>
+        <Blocks blocks={[{ on: test.on, commands: removeCommands(test) }]} />
+      </RunStep>
       <div className="flex flex-wrap gap-2">
         <Button onClick={onDone}>{t.giveUpGo}</Button>
         <Button variant="ghost" onClick={() => setOpen(false)}>

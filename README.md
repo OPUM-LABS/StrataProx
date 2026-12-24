@@ -27,15 +27,15 @@ self-hosted edition reads your servers every night and tells you what needs your
 
 There are two editions with the same design tools:
 
-|                                          | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)         |
-| ---------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
-| Made for                                 | trying it, and simple planning                             | real use                                 |
-| Design, check, scripts, order, documents | yes                                                        | yes                                      |
-| Reads your servers                       | with a script you run yourself                             | over SSH, also every night               |
-| Known vulnerabilities, emails, activity  | no                                                         | yes                                      |
-| Sets up new servers, creates VMs         | with scripts and commands you run yourself                 | from the app, if you allow it            |
-| Your projects                            | stay in this browser                                       | in one place, for several people         |
-| You need                                 | nothing                                                    | Docker, or a Debian container on Proxmox |
+|                                                | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)         |
+| ---------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
+| Made for                                       | trying it, and simple planning                             | real use                                 |
+| Design, check, scripts, order, documents       | yes                                                        | yes                                      |
+| Reads your servers                             | with a script you run yourself                             | over SSH, also every night               |
+| Known vulnerabilities, emails, activity        | no                                                         | yes                                      |
+| Sets up servers, creates VMs, installs updates | with scripts and commands you run yourself                 | from the app, if you allow it            |
+| Your projects                                  | stay in this browser                                       | in one place, for several people         |
+| You need                                       | nothing                                                    | Docker, or a Debian container on Proxmox |
 
 ## What it does for you
 
@@ -162,7 +162,9 @@ docker compose logs strataprox              # shows the setup code
   makers of the packages say, and nothing about your network goes out. For switches, firewalls and UPS cards it reminds
   you to look for new firmware, and warns you when something of the maker is used in attacks.
 - **Guided work on the running cluster:** install updates server by server while the guests go on running, give the network
-  cards fixed names that mean the same on every server, and test the restore of one guest after the other. Every command is shown, StrataProx runs none of them.
+  cards fixed names that mean the same on every server, and test the restore of one guest after the other. The self-hosted
+  edition does each step at the press of a button, checks the result, and you can always go a step back; the commands are
+  there too, for whoever wants to run them.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
   All guests are in a list as in Proxmox VE and saved in the project, tagged on the servers, listed in
@@ -181,8 +183,8 @@ docker compose logs strataprox              # shows the setup code
 
 ## Take part
 
-Something is wrong or missing? [Open an issue](https://github.com/OPUM-LABS/StrataProx/issues). Please leave out names, addresses and
-passwords of your own network.
+Something is wrong or missing? [Open an issue](https://github.com/OPUM-LABS/StrataProx/issues/new/choose). Please leave out names, addresses
+and passwords of your own network. A security hole is better [reported privately](SECURITY.md).
 
 StrataProx is made with React, TypeScript, Tailwind CSS, Vite, Zustand and Zod. How to run, test and
 publish it: [DEVELOPMENT.md](DEVELOPMENT.md). Design and roadmap: [PLAN.md](PLAN.md).

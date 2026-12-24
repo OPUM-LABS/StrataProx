@@ -4,12 +4,141 @@ import type { Translation } from '../types.ts';
 export const guided: Translation<typeof en> = {
   on: (host) => `Auf ${host}:`,
   onAny: 'Auf einem beliebigen Server des Clusters:',
+  run: {
+    byHand: 'Oder die Befehle selbst ausführen',
+    allow:
+      'StrataProx kann diese Schritte selbst ausführen, wenn es Server ändern darf; das wird bei seiner Installation gewählt. Wer es verwaltet, hat dann für jeden Schritt einen Knopf.',
+    password: (host) => `Root-Passwort von ${host}`,
+    passwordHint:
+      'Bleibt höchstens 30 Minuten in dieser offenen Seite, damit du es für die nächsten Schritte nur einmal eingibst. Gespeichert wird es nirgends.',
+    all: 'Die anderen Server des Clusters haben dasselbe',
+    address: 'Seine Adresse',
+    signIn: 'Anmelden und beginnen',
+    forget: 'Passwort vergessen',
+    busy: (host) =>
+      `StrataProx arbeitet noch an ${host}. Es geht nur ein Schritt nach dem anderen.`,
+    output: 'Was der Server sagt',
+    goOn: 'Du kannst die Seite verlassen: Es läuft weiter.',
+    again: 'Nochmals versuchen',
+    do: {
+      noout: () => 'Ceph jetzt Bescheid geben',
+      'noout-off': () => 'Jetzt zurücknehmen',
+      empty: (host) => `Gäste jetzt von ${host} wegbringen`,
+      update: (host) => `Updates jetzt auf ${host} einspielen`,
+      prepare: (host) => `Namen jetzt auf ${host} vorbereiten`,
+      restart: (host) => `${host} jetzt neu starten`,
+      undo: (host) => `Namen jetzt auf ${host} zurücknehmen`,
+      back: (host) => `Gäste jetzt auf ${host} zurückholen`,
+      done: (host) => `Jetzt auf ${host} aufräumen`,
+      list: () => 'Jetzt seine Backups suchen',
+      restore: (host) => `Kopie jetzt auf ${host} wiederherstellen`,
+      start: () => 'Kopie jetzt starten',
+      ask: () => 'Kopie jetzt fragen',
+      remove: () => 'Kopie jetzt löschen',
+    },
+    doing: {
+      noout: () => 'Ceph erhält Bescheid …',
+      'noout-off': () => 'Ceph erhält Bescheid …',
+      empty: (host) => `Die Gäste verlassen ${host} …`,
+      update: (host) => `Updates werden auf ${host} eingespielt …`,
+      prepare: (host) => `Die Namen werden auf ${host} vorbereitet …`,
+      restart: (host) => `${host} erhält den Auftrag zum Neustart …`,
+      undo: (host) => `Die Namen werden auf ${host} zurückgenommen …`,
+      back: (host) => `Die Gäste kommen zurück auf ${host} …`,
+      done: (host) => `Auf ${host} wird aufgeräumt …`,
+      list: () => 'Backups werden gesucht …',
+      restore: (host) => `Die Kopie wird auf ${host} wiederhergestellt …`,
+      start: () => 'Die Kopie startet …',
+      ask: () => 'Die Kopie wird gefragt …',
+      remove: () => 'Die Kopie wird gelöscht …',
+    },
+    waits: (host) =>
+      `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
+    reads: 'Er ist wieder da. Jetzt werden die Server eingelesen …',
+    ok: {
+      noout: 'Ceph lässt die Daten, wo sie sind.',
+      'noout-off': 'Ceph darf wieder Daten verschieben.',
+      empty: 'Auf ihm läuft nichts mehr.',
+      update: 'Die Updates sind eingespielt.',
+      prepare: 'Die Namen sind vorbereitet. Sie gelten nach dem Neustart.',
+      restart: 'Er ist wieder da.',
+      undo: 'Die Namen sind zurückgenommen.',
+      back: 'Alle Gäste sind zurück.',
+      done: 'Aufgeräumt.',
+      list: 'Diese Backups sind da:',
+      restore: 'Die Kopie ist da und vom Netz getrennt.',
+      start: 'Die Kopie startet.',
+      ask: 'Sie antwortet.',
+      remove: 'Die Kopie ist weg.',
+    },
+    result: {
+      blocked: 'Es ging nicht durch. Warum, steht in dem, was der Server sagt.',
+      failed: 'Es hat bei einem Fehler angehalten. Wo, steht in dem, was der Server sagt.',
+      lost: 'Die Verbindung ist abgebrochen, aber der Server macht vielleicht selbst weiter. Versuch es gleich nochmals: StrataProx findet den laufenden Schritt dann wieder.',
+      password:
+        'Der Server liess root mit diesem Passwort nicht hinein. Vielleicht ist es falsch, oder er nimmt nur Schlüssel an; dann führe die Befehle selbst aus.',
+      noAnswer: 'Der Server antwortet nicht, oder er zeigt jetzt einen anderen Host-Schlüssel.',
+      notBack:
+        'Er kam innert 20 Minuten nicht zurück. Schau auf seine Konsole. Läuft er wieder, mach weiter und lies ihn im nächsten Schritt ein.',
+    },
+    newKey: 'StrataProx meldet sich zum ersten Mal an diesem Server an.',
+    back: (to) => `Zurück: ${to}`,
+    backNote:
+      'Zurückgehen ändert nichts auf den Servern. Jeder Schritt lässt sich nochmals ausführen.',
+    takeIn: 'Doch noch mitnehmen',
+    script: {
+      otherHost: 'Das ist %s, nicht %s. Es wurde nichts gemacht.',
+      root: 'Dafür braucht es root.',
+      busy: 'Auf diesem Server läuft noch ein anderer Schritt von StrataProx.',
+      stopped: 'Der Schritt endete, ohne zu sagen wie.',
+      noout: 'Ceph lässt die Daten, wo sie sind, während ein Server neu startet.',
+      stopping: '%s wird heruntergefahren',
+      notStopped: '%s liess sich nicht herunterfahren.',
+      moving: '%s zieht um auf %s',
+      notMoved: '%s konnte nicht umziehen.',
+      noMaintenance: 'Der Wartungsmodus von HA liess sich nicht umschalten.',
+      haMoves: 'HA verschiebt noch: %s',
+      empty: 'Auf diesem Server läuft nichts mehr.',
+      stillRuns: 'Hier läuft noch: %s',
+      gone: '%s ist nicht mehr auf diesem Server.',
+      starting: '%s startet',
+      notStarted: '%s startete nicht.',
+      comesBack: '%s kommt zurück von %s',
+      notBack: '%s ist noch auf %s.',
+      allBack: 'Alle Gäste sind zurück.',
+      noLists: 'Die Paketlisten liessen sich nicht laden. Es wurde nichts eingespielt.',
+      broken: 'So kann apt die Updates nicht einspielen. Es wurde nichts eingespielt.',
+      removesPve:
+        'Das Update würde Proxmox VE selbst entfernen: Die Paketquellen stimmen nicht. Es wurde nichts eingespielt.',
+      updateFailed: 'Die Updates gingen nicht vollständig durch.',
+      newKernel: 'Ein neuerer Kernel ist installiert (%s): Starte den Server neu.',
+      sameKernel: 'Kein neuerer Kernel: Ein Neustart ist nicht nötig.',
+      prepared: 'Die neuen Namen sind schon vorbereitet. Sie gelten nach einem Neustart.',
+      renamed: 'Die Karten haben ihre neuen Namen schon.',
+      otherNames:
+        'Dieser Server hat schon andere neue Namen. Nimm zuerst diese zurück, dann bereite ihn nochmals vor.',
+      noNicScript:
+        'Das Skript für die Namen ist nicht auf diesem Server, also gibt es nichts zu tun.',
+      restarts: 'Der Server startet jetzt neu.',
+      restored: 'Die Kopie ist da, und ihr Netz ist aus.',
+      numberTaken:
+        'Ein Gast mit der Nummer %s ist schon da, und er gehört nicht zu diesem Test. Es wurde nichts gemacht.',
+      notRestored: 'Das Backup liess sich nicht wiederherstellen.',
+      notCutOff: 'Die Kopie hat noch ein Netz. Starte sie nicht.',
+      noCopy: 'Die Kopie %s ist nicht da.',
+      started: 'Die Kopie %s läuft. Öffne ihre Konsole in Proxmox VE.',
+      noAgent:
+        'Der QEMU-Gastagent antwortet nicht. Vielleicht startet die Kopie noch, oder sie hat keinen.',
+      notOurs: 'Der Gast %s ist nicht die Kopie dieses Tests. Es wurde nichts gelöscht.',
+      removed: 'Die Kopie ist weg.',
+    },
+  },
   updates: {
     title: 'Updates einspielen',
     intro:
-      'Ein Server nach dem anderen, während die Gäste auf den anderen weiterlaufen. StrataProx zeigt jeden Befehl und prüft das Ergebnis; ausführen tust du die Befehle selbst.',
+      'Ein Server nach dem anderen, während die Gäste auf den anderen weiterlaufen. StrataProx prüft das Ergebnis jedes Schritts, bevor der nächste beginnt.',
     introAlone:
-      'Mit einem einzigen Server stehen die Gäste, während er neu startet. Wähle also eine Zeit, in der sie niemand braucht. StrataProx zeigt jeden Befehl und prüft das Ergebnis; ausführen tust du die Befehle selbst.',
+      'Mit einem einzigen Server stehen die Gäste, während er neu startet. Wähle also eine Zeit, in der sie niemand braucht. StrataProx prüft das Ergebnis.',
     section: 'Updates',
     sectionText: 'Was auf jedem Server wartet, Stand der letzten Auslesung.',
     server: 'Server',
@@ -105,7 +234,7 @@ export const guided: Translation<typeof en> = {
       stop: (names) =>
         `Können nicht umziehen, weil sie Hardware oder einen Ordner dieses Servers nutzen: ${names}. Sie sind aus, bis er zurück ist.`,
       wait: 'Mach weiter, wenn hier nichts mehr läuft. Das zeigt, was noch läuft:',
-      done: 'Der Server ist leer',
+      done: 'Der Server ist leer: weiter',
     },
     update: {
       waits: (n, security) =>
@@ -115,6 +244,7 @@ export const guided: Translation<typeof en> = {
             ? '1 Update wartet.'
             : `${n} Updates warten.`,
       list: 'Die wichtigsten',
+      app: 'StrataProx hört auf, bevor etwas eingespielt wird, wenn das Update Proxmox VE selbst entfernen würde. Einstellungsdateien, die du geändert hast, bleiben, wie sie sind.',
       ask: 'Bevor es losgeht, zeigt apt, was es tun wird. Will es proxmox-ve entfernen, antworte mit Nein und hör auf. Fragt es nach einer Einstellungsdatei, die du geändert hast, behalte deine (N).',
       keep: 'Arbeite über SSH oder in der Konsole des Servers: Die Weboberfläche startet während des Updates neu.',
       restartYes: 'Der Server braucht für seinen neuen Kernel einen Neustart:',
@@ -178,7 +308,7 @@ export const guided: Translation<typeof en> = {
   nics: {
     title: 'Netzwerkkarten umbenennen',
     intro:
-      'Proxmox VE nennt Netzwerkkarten inzwischen nic0, nic1 und so weiter und bindet jeden Namen an seine Karte. So ändert ihn kein Update des Kernels mehr. StrataProx gibt demselben Netz auf jedem Server denselben Namen. Es geht ein Server nach dem anderen, jeder mit einem Neustart; die Befehle führst du selbst aus.',
+      'Proxmox VE nennt Netzwerkkarten inzwischen nic0, nic1 und so weiter und bindet jeden Namen an seine Karte. So ändert ihn kein Update des Kernels mehr. StrataProx gibt demselben Netz auf jedem Server denselben Namen. Es geht ein Server nach dem anderen, jeder mit einem Neustart.',
     short: 'Feste Namen wie nic0, für dasselbe Netz auf jedem Server gleich.',
     open: 'Netzwerkkarten umbenennen',
     goOn: 'Weiter mit den neuen Namen',
@@ -240,6 +370,7 @@ export const guided: Translation<typeof en> = {
     rename: {
       script:
         'Kopier das in eine Root-Shell des Servers. Es legt dort ein Skript ab, das nur schaut: was es tun würde und ob etwas im Weg steht.',
+      app: 'StrataProx legt ein Skript auf den Server, das zuerst nur schaut. Erst wenn nichts im Weg steht, bereitet es die neuen Namen vor. Das Netz bleibt bis zum Neustart, wie es ist.',
       scriptTitle: 'Skript für die neuen Namen',
       look: 'Steht nichts im Weg, lass es die neuen Namen vorbereiten. Noch ändert sich nichts.',
       dont: 'Von jetzt bis zum Neustart: Verwende unter System → Netzwerk weder „Konfiguration anwenden“ noch „Zurücksetzen“, und wende das SDN des Rechenzentrums nicht an. Der Server würde sein Netz verlieren.',
@@ -253,6 +384,8 @@ export const guided: Translation<typeof en> = {
           : `Für diesen Server warten ${n} Updates. Weil er ohnehin neu startet, kannst du sie vorher einspielen:`,
       undo: 'So nimmst du es zurück, vor oder nach dem Neustart. Das geht auch an der Konsole:',
       undoTitle: 'Zurücknehmen',
+      undoRestart:
+        'Wurde er schon mit den neuen Namen neu gestartet, braucht er jetzt nochmals einen Neustart:',
       alone: 'Alle Gäste halten an, während er neu startet.',
       done: 'Umbenannt, und er läuft wieder',
     },
@@ -343,7 +476,7 @@ export const guided: Translation<typeof en> = {
   restore: {
     title: 'Wiederherstellung testen',
     intro:
-      'Ein Backup ist nur etwas wert, wenn es sich wiederherstellen lässt. Hier holst du einen Gast neben sich selbst zurück, ohne Netzwerk, schaust, ob er funktioniert, und löschst die Kopie wieder. Der Gast selbst läuft weiter. Die Befehle führst du selbst aus.',
+      'Ein Backup ist nur etwas wert, wenn es sich wiederherstellen lässt. Hier holst du einen Gast neben sich selbst zurück, ohne Netzwerk, schaust, ob er funktioniert, und löschst die Kopie wieder. Der Gast selbst läuft weiter.',
     section: 'Wiederherstellungstest',
     sectionText: 'Ob sich die Backups wirklich wiederherstellen lassen, ein Gast nach dem anderen.',
     start: 'Nächsten Gast testen',
@@ -392,7 +525,8 @@ export const guided: Translation<typeof en> = {
       storage: 'Wohin die Kopie kommt',
       storageHint: (gb) => `Während des Tests braucht sie Platz für etwa ${gb} GB.`,
       volume: 'Name des Backups',
-      volumeHint: 'Das listet die Backups des Gastes auf; in der ersten Spalte steht der Name:',
+      volumeHint:
+        'Welche Backups es gibt, sagt die letzte Auslesung nicht. Such sie; die erste Spalte ist der Name:',
       volumeKnown: 'Das neuste. Ein anderes geht auch.',
       volumeBad: 'Er sieht so aus: pbs1:backup/vm/100/2026-12-20T01:00:05Z',
       noRoom: (gb, host) =>
@@ -401,6 +535,9 @@ export const guided: Translation<typeof en> = {
     },
     restore: {
       text: (id) => `Die Kopie bekommt die Nummer ${id}, die niemand hat.`,
+      app: 'StrataProx stellt sie wieder her, zieht ihre Netzwerkkabel, nimmt ihr Hardware und Ordner des Servers weg und benennt sie als Test. Es startet sie nicht.',
+      backNote:
+        'Ist die Kopie schon da und du willst einen anderen Gast, lösch zuerst die Kopie: Das macht „Test aufgeben“.',
       isolateTitle: 'Danach, bevor sie startet: abschotten',
       isolate:
         'Das zieht ihre Netzwerkkabel und nimmt ihr die Hardware und die Ordner des Servers weg, damit die Kopie weder den echten Gast noch seine Daten berühren kann. Und es benennt sie als Test.',

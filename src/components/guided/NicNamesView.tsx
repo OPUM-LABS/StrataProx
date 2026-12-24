@@ -1,5 +1,5 @@
 import { ArrowDown, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   afterRename,
   beforeRename,
@@ -17,11 +17,12 @@ import {
   checkCommands,
   currentServer,
   nextPart,
+  partBefore,
   partsOf,
   serverUpdates,
-  setNoout,
   skipServer,
-  unsetNoout,
+  stepBack,
+  takeIn,
   UPDATE_COMMANDS,
   type RoundPart,
 } from '../../engine/updateRound.ts';
@@ -43,7 +44,9 @@ import { GuidePart, Track } from '../ui/GuidePart.tsx';
 import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
-import { Back, Empty, GiveUp, Next, Texts, type PartProps } from './RoundParts.tsx';
+import { RoundJobContext, useRoundJob, useRunning, wentThrough } from './roundJob.ts';
+import { Back, BackStep, Empty, GiveUp, Next, Noout, Texts, type PartProps } from './RoundParts.tsx'; // prettier-ignore
+import { MayRun, RunStep } from './RunStep.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['before', 'servers', 'after'] as const;
@@ -67,6 +70,29 @@ export function NicNamesView({ onBack }: { onBack: () => void }) {
   const rows = useMemo(() => cardRows(config, servers), [config, servers]);
   const hosts = new Map(serverUpdates(config, servers).map((s) => [s.node, s.host]));
   const hostOf = (node: number) => hosts.get(node) ?? String(node);
+  const now = round ? currentServer(round) : null;
+  const next = (since = new Date()) => {
+    if (!round || now === null) return;
+    // From here on the names are those the server has.
+    if (round.part === 'check') {
+      const list = round.names[String(now)] ?? [];
+      const read = servers[String(now)];
+      // It went on although the server has its old names: then the design keeps them too.
+      const old = read && Date.parse(read.collectedAt) > Date.parse(round.since) && read.nics.some((n) => n.name === list[0]?.from); // prettier-ignore
+      // Taken back after somebody was further already: the design goes back too.
+      renamed(now, old ? list.map(({ from, to, mac }) => ({ from: to, to: from, mac })) : list);
+    }
+    const after = nextPart(round, config, since);
+    setRound(after);
+    const node = currentServer(after);
+    goToGuide(node === null ? 'nics-after' : `nics-${node}-${after.part}`);
+  };
+  const jobs = useRoundJob((job) => {
+    // Its restart is part of this one: what is read from here on is about the new names.
+    if (job.kind === 'nics' && round?.part === 'update' && job.server === now) next(new Date(job.startedAt)); // prettier-ignore
+  });
+  /** The names somebody chose, for the way back to them. */
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const header = (
     <GuideHeader title={t.title} intro={t.intro} back={{ to: T.app.topBar.change, go: onBack }} />
   );
@@ -89,115 +115,150 @@ export function NicNamesView({ onBack }: { onBack: () => void }) {
       </div>
     );
 
-  const now = round ? currentServer(round) : null;
   const at = !round ? 'before' : now === null ? 'after' : 'servers';
   const stateOf = (id: (typeof STEPS)[number]): StepState => {
     const d = STEPS.indexOf(id) - STEPS.indexOf(at);
     return d < 0 ? 'done' : d === 0 ? 'now' : 'later';
   };
-  const next = () => {
-    if (!round || now === null) return;
-    // From here on the names are those the server has.
-    if (round.part === 'check') {
-      const list = round.names[String(now)] ?? [];
-      const read = servers[String(now)];
-      // It went on although the server has its old names: then the design keeps them too.
-      const old = read && Date.parse(read.collectedAt) > Date.parse(round.since) && read.nics.some((n) => n.name === list[0]?.from); // prettier-ignore
-      if (!old) renamed(now, list);
+  const before = round && partBefore(round, config);
+  const back = () => {
+    if (!round) return;
+    const to = stepBack(round, config, new Date());
+    if (to) {
+      setRound(to);
+      goToGuide(`nics-${currentServer(to)}-${to.part}`);
+      return;
     }
-    const after = nextPart(round, config, new Date());
-    setRound(after);
-    const node = currentServer(after);
-    goToGuide(node === null ? 'nics-after' : `nics-${node}-${after.part}`);
+    // By the card, as that is what the round knows.
+    const chosen = new Map(
+      Object.values(round.names)
+        .flat()
+        .map((n) => [n.mac, n.to]),
+    );
+    setTyped(Object.fromEntries(rows.flatMap((r) => r.cards.flatMap((c) => (chosen.has(c.mac) ? [[r.key, chosen.get(c.mac)!]] : []))))); // prettier-ignore
+    setRound(undefined);
+    goToGuide('nics-before');
   };
+  const backTo = !before
+    ? t.steps.before
+    : before.node === now
+      ? t.parts[before.part]
+      : u.nowServer(hostOf(before.node), t.parts[before.part]);
   const progress = round && u.progress(Object.keys(round.done).length, round.order.length);
   return (
-    <div className="flex w-full flex-col gap-6">
-      {header}
-      <StepGuide
-        title={t.guide}
-        steps={STEPS.map((id) => ({
-          id,
-          label: t.steps[id],
-          state: stateOf(id),
-          ...(id === 'servers' && progress ? { note: progress } : {}),
-        }))}
-        now={
-          at === 'servers'
-            ? {
-                title: u.nowServer(hostOf(now!), t.parts[round!.part]),
-                text: t.nowText[round!.part],
-              }
-            : t.now[at]
-        }
-        go={() => goToGuide(at === 'servers' ? `nics-${now}-${round!.part}` : `nics-${at}`)}
-      />
+    <RoundJobContext value={jobs}>
+      <div className="flex w-full flex-col gap-6">
+        {header}
+        <MayRun />
+        <StepGuide
+          title={t.guide}
+          steps={STEPS.map((id) => ({
+            id,
+            label: t.steps[id],
+            state: stateOf(id),
+            ...(id === 'servers' && progress ? { note: progress } : {}),
+          }))}
+          now={
+            at === 'servers'
+              ? {
+                  title: u.nowServer(hostOf(now!), t.parts[round!.part]),
+                  text: t.nowText[round!.part],
+                }
+              : t.now[at]
+          }
+          go={() => goToGuide(at === 'servers' ? `nics-${now}-${round!.part}` : `nics-${at}`)}
+        />
 
-      <GuidePart id="nics-before" label="1" title={t.steps.before} state={stateOf('before')}>
-        <Before config={config} rows={rows} round={round} hostOf={hostOf} />
-      </GuidePart>
+        <GuidePart id="nics-before" label="1" title={t.steps.before} state={stateOf('before')}>
+          <Before
+            config={config}
+            rows={rows}
+            round={round}
+            hostOf={hostOf}
+            typed={typed}
+            onTyped={setTyped}
+          />
+        </GuidePart>
 
-      <GuidePart
-        id="nics-servers"
-        label="2"
-        title={t.steps.servers}
-        state={stateOf('servers')}
-        {...(round ? {} : { locked: u.locked.servers })}
-      >
-        {round?.order.map((node, i) => {
-          const skipped = round.skipped.includes(node);
-          const done = round.done[String(node)] !== undefined;
-          const state: StepState = done || skipped ? 'done' : node === now ? 'now' : 'later';
-          return (
-            <GuidePart
-              key={node}
-              id={`nics-${node}`}
-              label={`2.${i + 1}`}
-              title={hostOf(node)}
-              state={skipped ? 'open' : state}
-              startsOpen={state === 'now'}
-              {...(state === 'later' ? { locked: u.locked.server } : {})}
-              {...(skipped ? { note: u.skipped } : {})}
-            >
-              {state === 'now' && (
-                <ServerPart
-                  round={round}
-                  config={config}
-                  node={node}
-                  host={hostOf(node)}
-                  onNext={next}
-                  onSkip={() => setRound(skipServer(round, config, new Date()))}
-                />
-              )}
-            </GuidePart>
-          );
-        })}
-      </GuidePart>
+        <GuidePart
+          id="nics-servers"
+          label="2"
+          title={t.steps.servers}
+          state={stateOf('servers')}
+          {...(round ? {} : { locked: u.locked.servers })}
+        >
+          {round?.order.map((node, i) => {
+            const skipped = round.skipped.includes(node);
+            const done = round.done[String(node)] !== undefined;
+            const state: StepState = done || skipped ? 'done' : node === now ? 'now' : 'later';
+            return (
+              <GuidePart
+                key={node}
+                id={`nics-${node}`}
+                label={`2.${i + 1}`}
+                title={hostOf(node)}
+                state={skipped ? 'open' : state}
+                startsOpen={state === 'now'}
+                {...(state === 'later' ? { locked: u.locked.server } : {})}
+                {...(skipped ? { note: u.skipped } : {})}
+              >
+                {skipped && (
+                  <div>
+                    <Button onClick={() => setRound(takeIn(round, node))}>
+                      {T.guided.run.takeIn}
+                    </Button>
+                  </div>
+                )}
+                {state === 'now' && (
+                  <ServerPart
+                    kind="nics"
+                    round={round}
+                    config={config}
+                    node={node}
+                    host={hostOf(node)}
+                    onNext={() => next()}
+                    back={<BackStep to={backTo} onBack={back} />}
+                    onSkip={() => setRound(skipServer(round, config, new Date()))}
+                  />
+                )}
+              </GuidePart>
+            );
+          })}
+        </GuidePart>
 
-      <GuidePart
-        id="nics-after"
-        label="3"
-        title={t.steps.after}
-        state={stateOf('after')}
-        {...(at === 'after' ? {} : { locked: u.locked.after })}
-      >
-        {round && at === 'after' && (
-          <After
+        <GuidePart
+          id="nics-after"
+          label="3"
+          title={t.steps.after}
+          state={stateOf('after')}
+          {...(at === 'after' ? {} : { locked: u.locked.after })}
+        >
+          {round && at === 'after' && (
+            <After
+              round={round}
+              config={config}
+              hostOf={hostOf}
+              back={<BackStep to={backTo} onBack={back} />}
+              onDone={() => {
+                setRound(undefined);
+                window.location.hash = toHash({ view: 'change' });
+              }}
+            />
+          )}
+        </GuidePart>
+
+        {round && at !== 'after' && (
+          <GiveUp
+            kind="nics"
+            hostOf={hostOf}
             round={round}
             config={config}
-            hostOf={hostOf}
-            onDone={() => {
-              setRound(undefined);
-              window.location.hash = toHash({ view: 'change' });
-            }}
+            text={t.giveUp}
+            onGo={() => setRound(undefined)}
           />
         )}
-      </GuidePart>
-
-      {round && at !== 'after' && (
-        <GiveUp round={round} config={config} text={t.giveUp} onGo={() => setRound(undefined)} />
-      )}
-    </div>
+      </div>
+    </RoundJobContext>
   );
 }
 
@@ -297,11 +358,16 @@ function Before({
   rows: proposed,
   round,
   hostOf,
+  typed,
+  onTyped,
 }: {
   config: ProjectConfig;
   rows: readonly CardRow[];
   round: NicRound | undefined;
   hostOf: (node: number) => string;
+  /** Typed in here, by what the cards are there for. */
+  typed: Record<string, string>;
+  onTyped: (typed: Record<string, string>) => void;
 }) {
   const T = useT();
   const t = T.guided.nics;
@@ -316,8 +382,6 @@ function Before({
   const checklistState = useProject((s) => s.checklistState);
   const backupServer = useProject((s) => s.backupServer);
   const updating = useProject((s) => s.updateRound !== undefined);
-  /** Typed in here, by what the cards are there for. */
-  const [typed, setTyped] = useState<Record<string, string>>({});
   const lines = useMemo(() => {
     const now = Math.max(clock, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
     const project = { config: edited, servers, change, asRuns, checklistState, backupServer };
@@ -335,12 +399,11 @@ function Before({
   const same = all.filter((n) => !names[String(n)]);
   const bad = lines.some((l) => l.state === 'fail');
   const wrong = rows.some((r) => nameProblem(rows, r) !== null);
-  const noout = setNoout(config);
   // Without these the tool cannot work at all.
   const impossible = beforeRename(config, servers, { updates: updating }, locale).some((l) => l.state === 'fail'); // prettier-ignore
   return (
     <>
-      <Names rows={rows} onName={(key, name) => setTyped((was) => ({ ...was, [key]: name }))} />
+      <Names rows={rows} onName={(key, name) => onTyped({ ...typed, [key]: name })} />
       {kept.length > 0 && (
         <p className="text-sm">
           {t.kept(kept.map(({ card }) => `${card.name} (${card.host})`).join(', '))}
@@ -348,11 +411,13 @@ function Before({
       )}
       <CheckLines lines={lines} />
       <ReadLine primary={bad} />
-      {noout && (
-        <div>
-          <p className="text-sm">{u.noout}</p>
-          <Commands text={noout} />
-        </div>
+      {planned.order[0] !== undefined && (
+        <Noout
+          kind="nics"
+          config={config}
+          node={planned.order[0]}
+          host={hostOf(planned.order[0])}
+        />
       )}
       <Texts
         lines={[
@@ -378,9 +443,13 @@ function Before({
   );
 }
 
-type NicPartProps = Omit<PartProps, 'round'> & { round: NicRound; node: number };
+type NicPartProps = Omit<PartProps, 'round'> & { round: NicRound };
 
-function ServerPart({ onSkip, ...props }: NicPartProps & { onSkip: () => void }) {
+function ServerPart({
+  onSkip,
+  back,
+  ...props
+}: NicPartProps & { onSkip: () => void; back: ReactNode }) {
   const T = useT();
   const t = T.guided.nics;
   const { round, config, node } = props;
@@ -398,13 +467,14 @@ function ServerPart({ onSkip, ...props }: NicPartProps & { onSkip: () => void })
       {round.part === 'update' && <Rename {...props} />}
       {round.part === 'check' && <CheckServer {...props} />}
       {round.part === 'back' && <Back {...props} />}
-      {at === 0 && (
-        <div>
+      <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+        {back}
+        {at === 0 && (
           <Button variant="ghost" onClick={onSkip}>
             {T.guided.updates.skip}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -419,6 +489,8 @@ function Rename({ round, config, node, host, onNext }: NicPartProps) {
   const renames = round.names[String(node)] ?? [];
   const peers = peersOf(node, servers);
   const waiting = serverUpdates(config, servers).find((s) => s.node === node)?.updates?.total ?? 0;
+  const jobs = useRunning();
+  const prepared = wentThrough(jobs, 'prepare', node);
   const block = nicScriptBlock(nicRenameScript(host, renames, peers, locale));
   return (
     <>
@@ -434,45 +506,63 @@ function Rename({ round, config, node, host, onNext }: NicPartProps) {
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">{t.updates(waiting)}</summary>
           <div className="mt-2">
-            <Blocks blocks={[{ on: host, commands: UPDATE_COMMANDS }]} />
+            <RunStep kind="nics" step="update" node={node} host={host}>
+              <Blocks blocks={[{ on: host, commands: UPDATE_COMMANDS }]} />
+            </RunStep>
           </div>
         </details>
       )}
-      <CodeBlock
-        title={`${t.scriptTitle}: ${host}`}
-        description={t.script}
-        code={block}
-        filename={`${host}-${NIC_SCRIPT}`}
-        foldable
-      />
-      <div>
-        <p className="text-sm">{t.look}</p>
-        <Blocks blocks={[{ on: host, commands: run('--apply') }]} />
-      </div>
+      {jobs && <p className="text-sm">{t.app}</p>}
+      <RunStep kind="nics" step="prepare" node={node} host={host} primary>
+        <CodeBlock
+          title={`${t.scriptTitle}: ${host}`}
+          description={t.script}
+          code={block}
+          filename={`${host}-${NIC_SCRIPT}`}
+          foldable
+        />
+        <div>
+          <p className="text-sm">{t.look}</p>
+          <Blocks blocks={[{ on: host, commands: run('--apply') }]} />
+        </div>
+      </RunStep>
       <Banner tone="warning" title={t.dont} />
       <div>
-        <p className="text-sm">{t.restart}</p>
-        <Commands text="reboot" />
-        <p className={`mt-1 ${muted}`}>{peers.length > 0 ? t.net : t.noPeers}</p>
+        <p className="mb-2 text-sm">{t.restart}</p>
+        <RunStep kind="nics" step="restart" node={node} host={host} primary={prepared}>
+          <Commands text="reboot" />
+        </RunStep>
+        <p className={`mt-2 ${muted}`}>{peers.length > 0 ? t.net : t.noPeers}</p>
       </div>
-      <Undo />
-      <Next label={t.done} onNext={onNext} />
+      <Undo node={node} host={host} />
+      <Next label={t.done} onNext={onNext} quiet={jobs !== null} />
     </>
   );
 }
 
-function Undo() {
+function Undo({ node, host }: { node: number; host: string }) {
   const t = useT().guided.nics.rename;
+  const jobs = useRunning();
   return (
     <details className="text-sm">
       <summary className="cursor-pointer font-medium">{t.undoTitle}</summary>
-      <p className="mt-2">{t.undo}</p>
-      <Commands text={run('--undo')} />
+      <p className="my-2">{t.undo}</p>
+      <RunStep kind="nics" step="undo" node={node} host={host}>
+        <Commands text={run('--undo')} />
+      </RunStep>
+      {wentThrough(jobs, 'undo', node) && (
+        <div className="mt-3">
+          <p className="mb-2">{t.undoRestart}</p>
+          <RunStep kind="nics" step="restart" node={node} host={host}>
+            <Commands text="reboot" />
+          </RunStep>
+        </div>
+      )}
     </details>
   );
 }
 
-function CheckServer({ round, config, node, onNext }: NicPartProps) {
+function CheckServer({ round, config, node, host, onNext }: NicPartProps) {
   const t = useT().guided.updates;
   const locale = useLocale();
   const servers = useProject((s) => s.servers);
@@ -490,7 +580,7 @@ function CheckServer({ round, config, node, onNext }: NicPartProps) {
         <summary className="cursor-pointer font-medium">{t.check.byHand}</summary>
         <Commands text={`ip -br link\nbridge link\n${checkCommands(config)}`} />
       </details>
-      <Undo />
+      <Undo node={node} host={host} />
       {bad && (
         <p className="flex items-center gap-2 text-sm font-medium text-red-700 dark:text-red-400">
           <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
@@ -510,25 +600,26 @@ function After({
   round,
   config,
   hostOf,
+  back,
   onDone,
 }: {
   round: NicRound;
   config: ProjectConfig;
   hostOf: (node: number) => string;
+  back: ReactNode;
   onDone: () => void;
 }) {
-  const T = useT();
-  const t = T.guided.nics.finish;
-  const noout = unsetNoout(config);
+  const t = useT().guided.nics.finish;
   const done = round.order.filter((n) => round.done[String(n)]);
   return (
     <>
-      {noout && (
-        <div>
-          <p className="text-sm">{T.guided.updates.finish.noout}</p>
-          <Commands text={noout} />
-        </div>
-      )}
+      <Noout
+        kind="nics"
+        config={config}
+        node={round.order[0]!}
+        host={hostOf(round.order[0]!)}
+        off
+      />
       <Texts
         lines={[
           ...(done.length > 0 ? [t.text] : []),
@@ -538,10 +629,15 @@ function After({
       {done.length > 0 && (
         <>
           <p className="text-sm">{t.tidy}</p>
-          <Blocks blocks={done.map((n) => ({ on: hostOf(n), commands: run('--done') }))} />
+          {done.map((n) => (
+            <RunStep key={n} kind="nics" step="done" node={n} host={hostOf(n)}>
+              <Blocks blocks={[{ on: hostOf(n), commands: run('--done') }]} />
+            </RunStep>
+          ))}
         </>
       )}
       <Next label={t.done} onNext={onDone} />
+      <div>{back}</div>
     </>
   );
 }

@@ -16,6 +16,9 @@ import type {
   MailSettings,
   MailState,
   ReadSchedule,
+  RoundJob,
+  RoundKind,
+  RoundStep,
   SecurityState,
   ServiceErrorCode,
   ServiceState,
@@ -161,6 +164,24 @@ export const runGuest = (given: {
   apply: boolean;
 }) => ask(guestPath('/run'), given);
 export const forgetGuestJob = () => ask(guestPath('/forget'), {});
+
+/** The steps of a round through the servers of the open project; the password is kept nowhere. */
+const roundPath = (path = '') => `rounds/${projectLibrary().getIndex().activeId}${path}`;
+export const roundJob = async () =>
+  ((await (await ask(roundPath())).json()) as { job: RoundJob | null }).job;
+export const roundRead = async () => (await ask(roundPath('/read'))).text();
+export const runRoundStep = (given: {
+  project: string;
+  kind: RoundKind;
+  step: RoundStep;
+  server: number;
+  guest?: number;
+  address: string;
+  hostKey: string;
+  password: string;
+  locale: string;
+}) => ask(roundPath('/run'), given);
+export const forgetRoundJob = () => ask(roundPath('/forget'), {});
 
 /** All open deployments, of every project. */
 export const deployments = async () =>

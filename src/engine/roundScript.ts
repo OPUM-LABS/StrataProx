@@ -1,0 +1,410 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { runningState } from '../lib/operation.ts';
+import { ROUND_STEPS, type RoundKind, type RoundStep } from '../lib/serviceTypes.ts';
+import type { ProjectConfig, ProjectData, RestoreTest, UpdateRound } from '../model/schema.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { allNodes, roleIp } from './networkRenderer.ts';
+import { peersOf } from './nicRename.ts';
+import { NIC_SCRIPT, nicRenameScript } from './nicRenameScript.ts';
+import { candidates, listCommand, restoreCommands, startCommands } from './restoreTest.ts';
+import { sq } from './setupScript.ts';
+import { partsOf, serverUpdates, setNoout, sharesDisks, usesHa, type RoundGuest } from './updateRound.ts'; // prettier-ignore
+
+/**
+ * What StrataProx runs itself in the rounds through the servers: the same as the commands these
+ * pages show, but each step looks first, can be run a second time, and says whether it came to
+ * its end. It is made from the project, where a name could be anything, so all are checked. Pure.
+ *
+ * A step runs apart from the connection (`detached`): an update restarts the network, and what
+ * hangs on a connection would stop in the middle.
+ *
+ * For tests, STRATAPROX_ROOT moves every path, and STRATAPROX_WAIT shortens the waits.
+ */
+
+/** The exit code when nothing was done, or something is left that somebody has to look at. */
+export const ROUND_BLOCKED = 3;
+/** No step of ours is there to go on with. */
+export const ROUND_GONE = 5;
+const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})$/;
+
+export interface RoundTask {
+  kind: RoundKind;
+  step: RoundStep;
+  /** The number of the server. */
+  server: number;
+  /** For the list of its backups, before a test has begun. */
+  guest?: number;
+}
+type Project = Pick<
+  ProjectData,
+  'config' | 'servers' | 'change' | 'asRuns' | 'updateRound' | 'nicRound' | 'restoreTests'
+>;
+
+/** Where a server is reached: as it was read, else as it was planned. */
+export function serverAddress(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  node: number,
+): string {
+  const read = currentReads(servers)[String(node)]?.management?.cidr.split('/')[0];
+  const planned = allNodes(config).find((n) => n.index === node);
+  return (
+    read ?? (planned && roleIp(planNetwork(config), 'management', planned)?.split('/')[0]) ?? ''
+  );
+}
+
+/** The script of a step and the server it is for; null when the project does not hold it. */
+export function roundScript(
+  project: Project,
+  task: RoundTask,
+  locale: Locale,
+): { host: string; script: string } | null {
+  const { step, kind } = task;
+  if (!(ROUND_STEPS[kind] as readonly RoundStep[]).includes(step)) return null;
+  const { config } = runningState(project);
+  const host = serverUpdates(config, project.servers).find((s) => s.node === task.server)?.host;
+  if (!host || !HOST.test(host)) return null;
+  const say = messages(locale);
+  if (step === 'restart') return { host, script: restart(host, partsOf(config).length === 2, say) };
+  const body = bodyOf(project, config, task, host, locale, say);
+  return body === null ? null : { host, script: detached(host, body, say) };
+}
+
+type Say = ReturnType<typeof messages>;
+function messages(locale: Locale) {
+  const m = MESSAGES[locale].guided.run.script;
+  const line =
+    (fn: string) =>
+    (text: string, ...args: string[]) =>
+      [fn, sq(text), ...args].join(' ');
+  return { m, say: line('say'), bad: line('bad') };
+}
+
+function bodyOf(
+  project: Project,
+  config: ProjectConfig,
+  { kind, step, server, guest }: RoundTask,
+  host: string,
+  locale: Locale,
+  s: Say,
+): string | null {
+  if (step === 'noout')
+    return setNoout(config) ? `${setNoout(config)} && ${s.say(s.m.noout)}` : null;
+  if (step === 'noout-off') return setNoout(config) ? 'ceph osd unset noout && ceph -s' : null;
+  if (kind === 'restore') return restoreBody(project, config, step, host, guest, s);
+  const round: UpdateRound | undefined = kind === 'nics' ? project.nicRound : project.updateRound;
+  if (!round) return null;
+  const mine = round.guests.filter((g) => g.node === host);
+  if (mine.some((g) => g.to !== '' && !HOST.test(g.to))) return null;
+  switch (step) {
+    case 'empty':
+      return empty(mine, usesHa(round, config), sharesDisks(config), s);
+    case 'back':
+      return back(mine, usesHa(round, config), sharesDisks(config), s);
+    case 'update':
+      return update(s);
+    case 'prepare': {
+      const names = project.nicRound?.names[String(server)];
+      if (!names?.length) return null;
+      const peers = peersOf(server, project.servers);
+      return prepare(nicRenameScript(host, names, peers, locale), s);
+    }
+    case 'undo':
+    case 'done':
+      return `[ -f "$ROOT/root/${NIC_SCRIPT}" ] || { ${s.say(s.m.noNicScript)}; exit ${ROUND_BLOCKED}; }
+bash "$ROOT/root/${NIC_SCRIPT}" --${step}`;
+    default:
+      return null;
+  }
+}
+
+// ------------------------------------------------------------------ around every step
+
+const HEAD = `set -u
+export PATH=\${STRATAPROX_PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin} HOME=/root LC_ALL=C
+ROOT=\${STRATAPROX_ROOT:-}
+BAD=0
+say() { local f=$1; shift; printf "$f\\n" "$@"; }
+bad() { BAD=1; printf '  ! '; say "$@"; }`;
+
+const rightServer = (host: string, { m, say }: Say) => `HOST=${sq(host)}
+echo "== $HOST"
+[ "$(hostname -s)" = "$HOST" ] || { ${say(m.otherHost, '"$(hostname -s)"', '"$HOST"')}; exit ${ROUND_BLOCKED}; }
+[ "$(id -u)" = 0 ] || [ -n "$ROOT" ] || { ${say(m.root)}; exit ${ROUND_BLOCKED}; }`;
+
+/**
+ * Starts the step as a unit of systemd and shows what it prints. With \`--follow\` it starts
+ * nothing: it goes on showing the one that runs, or how it ended.
+ */
+function detached(host: string, body: string, s: Say): string {
+  const { m, say } = s;
+  const step = `#!/bin/bash
+${HEAD}
+HOST=${sq(host)}
+${HELPERS}
+${body}
+`;
+  if (step.includes('STRATAPROX_STEP')) throw new Error('Not a step');
+  return `#!/bin/bash
+${HEAD}
+${rightServer(host, s)}
+DIR=$ROOT/run/strataprox-round
+UNIT=strataprox-round
+runs() { systemctl is-active -q "$UNIT.service"; }
+NEW=$(mktemp) || exit 1
+trap 'rm -f "$NEW"' EXIT
+cat > "$NEW" <<'STRATAPROX_STEP'
+${step}STRATAPROX_STEP
+same() { cmp -s "$NEW" "$DIR/step"; }
+if runs; then
+  same || { ${say(m.busy)}; exit ${ROUND_BLOCKED}; }
+elif [ "\${1:-}" = --follow ]; then
+  { same && [ -f "$DIR/code" ]; } || exit ${ROUND_GONE}
+else
+  rm -rf "$DIR"
+  (umask 077; mkdir -p "$DIR") && cp "$NEW" "$DIR/step" && : > "$DIR/log" || exit 1
+  systemd-run -q --collect --unit="$UNIT" /bin/bash -c 'bash "$1/step" > "$1/log" 2>&1 < /dev/null; echo $? > "$1/new"; mv "$1/new" "$1/code"' strataprox "$DIR" || exit 1
+fi
+n=0
+quiet=0
+while :; do
+  code=
+  [ ! -f "$DIR/code" ] || code=$(cat "$DIR/code")
+  size=$(($(wc -c < "$DIR/log")))
+  if [ "$size" -gt "$n" ]; then tail -c "+$((n + 1))" "$DIR/log" | head -c "$((size - n))"; n=$size; fi
+  [ -z "$code" ] || exit "$code"
+  if runs; then quiet=0; else quiet=$((quiet + 1)); fi
+  [ "$quiet" -lt 5 ] || { ${say(m.stopped)}; exit 1; }
+  sleep 1
+done
+`;
+}
+
+/** What the steps ask about the guests: the files of the cluster know where each one is. */
+const HELPERS = `conf() {
+  local f
+  for f in "$ROOT"/etc/pve/nodes/*/qemu-server/"$1.conf" "$ROOT"/etc/pve/nodes/*/lxc/"$1.conf"; do
+    [ ! -f "$f" ] || { echo "$f"; return 0; }
+  done
+  return 1
+}
+node_of() { local f; f=$(conf "$1") || return 1; f=\${f#"$ROOT"/etc/pve/nodes/}; echo "\${f%%/*}"; }
+is_on() { "$1" status "$2" 2>/dev/null | grep -q 'status: running'; }
+watched() { grep -qE "^(vm|ct): $1[[:space:]]*$" "$ROOT/etc/pve/ha/resources.cfg" 2>/dev/null; }
+# What runs on this server, one per line.
+here() {
+  local f id
+  for f in "$ROOT/etc/pve/nodes/$HOST"/qemu-server/*.conf; do
+    id=$(basename "$f" .conf)
+    [ ! -f "$f" ] || ! is_on qm "$id" || echo "$id"
+  done
+  for f in "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
+    id=$(basename "$f" .conf)
+    [ ! -f "$f" ] || ! is_on pct "$id" || echo "$id"
+  done
+}
+# The same for a reader: with their names.
+named() {
+  local id name out=
+  for id in $1; do
+    name=$(sed -nE '/^\\[/q; s/^(name|hostname): //p' "$(conf "$id")" 2>/dev/null | head -n 1)
+    out="$out\${out:+, }$id\${name:+ ($name)}"
+  done
+  echo "$out"
+}`;
+
+// ------------------------------------------------------------------ the guests
+
+const tool = (g: Pick<RoundGuest, 'type'>) => (g.type === 'vm' ? 'qm' : 'pct');
+
+function empty(mine: RoundGuest[], ha: boolean, shared: boolean, { m, say, bad }: Say): string {
+  const stops = mine.filter((g) => g.how === 'stop').map((g) => `off ${tool(g)} ${g.id}`);
+  const moves = mine.filter((g) => g.how === 'move').map((g) => `move ${tool(g)} ${g.id} ${g.to}`);
+  return `off() {
+  [ "$(node_of "$2")" = "$HOST" ] && is_on "$1" "$2" || return 0
+  ${say(m.stopping, '"$2"')}
+  "$1" shutdown "$2" --timeout 300 || ${bad(m.notStopped, '"$2"')}
+}
+move() {
+  [ "$(node_of "$2")" = "$HOST" ] && is_on "$1" "$2" || return 0
+  ${say(m.moving, '"$2"', '"$3"')}
+  if [ "$1" = qm ]; then qm migrate "$2" "$3" --online${shared ? '' : ' --with-local-disks'}
+  else pct migrate "$2" "$3" --restart; fi || ${bad(m.notMoved, '"$2"')}
+}
+${[...stops, ...(ha ? [`ha-manager crm-command node-maintenance enable "$HOST" || ${bad(m.noMaintenance)}`] : []), ...moves].join('\n')}
+# HA moves its guests by itself, one after the other.
+waits() { local id; for id in $(here); do if watched "$id"; then echo "$id"; fi; done | tr '\\n' ' '; }
+left=\${STRATAPROX_WAIT:-3600}
+last=
+while :; do
+  now=$(waits)
+  [ -n "$now" ] && [ "$left" -gt 0 ] || break
+  if [ "$now" != "$last" ]; then ${say(m.haMoves, '"$(named "$now")"')}; last=$now; fi
+  sleep 5; left=$((left - 5))
+done
+now=$(here | tr '\\n' ' ')
+if [ -z "$now" ]; then ${say(m.empty)}; exit 0; fi
+${say(m.stillRuns, '"$(named "$now")"')}
+exit ${ROUND_BLOCKED}`;
+}
+
+function back(mine: RoundGuest[], ha: boolean, shared: boolean, { m, say, bad }: Say): string {
+  const moves = mine.filter((g) => g.how === 'move').map((g) => `home ${tool(g)} ${g.id}`);
+  const starts = mine.filter((g) => g.how === 'stop').map((g) => `on ${tool(g)} ${g.id}`);
+  return `on() {
+  if [ "$(node_of "$2")" != "$HOST" ]; then ${say(m.gone, '"$2"')}; return 0; fi
+  ! is_on "$1" "$2" || return 0
+  ${say(m.starting, '"$2"')}
+  "$1" start "$2" || ${bad(m.notStarted, '"$2"')}
+}
+# Until it is here; one that is still moving holds a lock.
+arrives() {
+  local quiet=0
+  while [ "$(node_of "$1")" != "$HOST" ]; do
+    if grep -q '^lock: migrate' "$(conf "$1")" 2>/dev/null; then quiet=0; else quiet=$((quiet + 1)); fi
+    [ "$quiet" -lt "\${STRATAPROX_WAIT:-15}" ] || return 1
+    sleep 2
+  done
+}
+home() {
+  local at
+  if ! at=$(node_of "$2"); then ${say(m.gone, '"$2"')}; return 0; fi
+  [ "$at" != "$HOST" ] || return 0
+  ${say(m.comesBack, '"$2"', '"$at"')}
+  if [ "$1" = qm ]; then pvesh create "/nodes/$at/qemu/$2/migrate" --target "$HOST" --online 1${shared ? '' : ' --with-local-disks 1'}
+  else pvesh create "/nodes/$at/lxc/$2/migrate" --target "$HOST" --restart 1; fi
+  arrives "$2" || ${bad(m.notBack, '"$2"', '"$at"')}
+}
+${[...(ha ? [`ha-manager crm-command node-maintenance disable "$HOST" || ${bad(m.noMaintenance)}`] : []), ...starts, ...moves].join('\n')}
+[ "$BAD" -eq 0 ] || exit 1
+${say(m.allBack)}`;
+}
+
+// ------------------------------------------------------------------ the work itself
+
+const update = ({ m, say }: Say) => `export DEBIAN_FRONTEND=noninteractive
+apt-get update || { ${say(m.noLists)}; exit 1; }
+plan=$(apt-get -s full-upgrade) || { ${say(m.broken)}; exit ${ROUND_BLOCKED}; }
+if grep -q '^Remv proxmox-ve ' <<< "$plan"; then ${say(m.removesPve)}; exit ${ROUND_BLOCKED}; fi
+# Settings files somebody changed stay as they are.
+apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade || { ${say(m.updateFailed)}; exit 1; }
+echo
+newest=$(ls "$ROOT"/boot/vmlinuz-* 2>/dev/null | sed 's,.*/vmlinuz-,,' | sort -V | tail -n 1)
+if [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ]; then ${say(m.newKernel, '"$newest"')}
+else ${say(m.sameKernel)}; fi`;
+
+const prepare = (script: string, { m, say }: Say) => `FILE=$ROOT/root/${NIC_SCRIPT}
+KEPT=$ROOT/root/strataprox-nic-names
+NEXT=$(mktemp) || exit 1
+cat > "$NEXT" <<'STRATAPROX_CARDS'
+${script}STRATAPROX_CARDS
+if [ -d "$KEPT" ]; then
+  if cmp -s "$NEXT" "$FILE"; then
+    if [ -e "$ROOT/etc/network/interfaces.new" ]; then ${say(m.prepared)}; else ${say(m.renamed)}; fi
+    exit 0
+  fi
+  # Other names were chosen since: first back to those from before.
+  [ -e "$ROOT/etc/network/interfaces.new" ] || { ${say(m.otherNames)}; exit ${ROUND_BLOCKED}; }
+  bash "$FILE" --undo || exit 1
+fi
+cp "$NEXT" "$FILE" && rm -f "$NEXT" || exit 1
+bash "$FILE" --apply && exit 0
+[ -d "$KEPT" ] || exit ${ROUND_BLOCKED}
+exit 1`;
+
+/** Not detached: it only says that the server shall restart, and which start this one was. */
+function restart(host: string, alone: boolean, s: Say): string {
+  const { m, say } = s;
+  return `#!/bin/bash
+${HEAD}
+${rightServer(host, s)}
+${HELPERS}
+! systemctl is-active -q strataprox-round.service || { ${say(m.busy)}; exit ${ROUND_BLOCKED}; }
+${alone ? '' : `now=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}systemd-run -q --collect --on-active=3 systemctl reboot || exit 1
+${say(m.restarts)}
+echo "strataprox-boot $(cat "$ROOT/proc/sys/kernel/random/boot_id")"
+`;
+}
+
+/** Whether the server has started anew and is well enough to be read; 7 = not yet. */
+export const backAgainScript = (host: string, boot: string, cluster: boolean): string => {
+  if (!HOST.test(host) || !/^[0-9a-f-]{36}$/.test(boot)) throw new Error('Not a start');
+  return `#!/bin/bash
+${HEAD}
+[ "$(hostname -s)" = ${sq(host)} ] || exit 7
+[ "$(cat "$ROOT/proc/sys/kernel/random/boot_id")" != ${boot} ] || exit 7
+case "$(systemctl is-system-running)" in initializing|starting) exit 7 ;; esac
+${cluster ? "pvecm status 2>/dev/null | grep -qE '^Quorate: +Yes' || exit 8\n" : ''}exit 0
+`;
+};
+
+// ------------------------------------------------------------------ the test of a restore
+
+function restoreBody(
+  project: Project,
+  config: ProjectConfig,
+  step: RoundStep,
+  host: string,
+  guest: number | undefined,
+  { m, say }: Say,
+): string | null {
+  if (step === 'list') {
+    const c = candidates(config, project.servers, project.restoreTests).find((x) => x.guest.id === guest); // prettier-ignore
+    if (!c) return null;
+    if (/^[\w.-]+$/.test(c.storage)) return listCommand(c.guest.id, c.storage);
+    // Nobody has told where: on every storage for backups.
+    return `for s in $(pvesm status --content backup | awk 'NR > 1 && $3 == "active" { print $1 }'); do
+  pvesm list "$s" --content backup --vmid ${c.guest.id}
+done`;
+  }
+  const test: RestoreTest | undefined = project.restoreTests?.open;
+  if (!test || test.on !== host) return null;
+  const c = test.type === 'vm' ? 'qm' : 'pct';
+  const name = `restore-test-${test.guest}`;
+  const cut = `cut_off() {
+  local nets open
+  nets=$(${c} config ${test.id} | grep -E '^net[0-9]+:')
+  open=$(grep -v 'link_down=1' <<< "$nets")
+  [ -z "$nets" ] || [ -z "$open" ]
+}`;
+  // Only what this test made is started or deleted.
+  const ours = `${c} config ${test.id} 2>/dev/null | grep -qE '^(name|hostname): ${name}$'`;
+  const { restore, isolate } = restoreCommands(test);
+  switch (step) {
+    case 'restore':
+      return `${cut}
+if conf ${test.id} > /dev/null; then
+  if ${ours} && cut_off; then ${say(m.restored)}; exit 0; fi
+  ${say(m.numberTaken, String(test.id))}; exit ${ROUND_BLOCKED}
+fi
+${restore} || { ${say(m.notRestored)}; exit 1; }
+# Its name first: that tells it apart from every real guest.
+${c} set ${test.id} --onboot 0 --${test.type === 'vm' ? 'name' : 'hostname'} ${name} || exit 1
+${isolate}
+cut_off || { ${say(m.notCutOff)}; exit 1; }
+${say(m.restored)}`;
+    case 'start':
+      return `${cut}
+${ours} || { ${say(m.noCopy, String(test.id))}; exit ${ROUND_BLOCKED}; }
+cut_off || { ${say(m.notCutOff)}; exit ${ROUND_BLOCKED}; }
+is_on ${c} ${test.id} || ${startCommands(test)} || exit 1
+${say(m.started, String(test.id))}`;
+    case 'ask':
+      return `${ours} || { ${say(m.noCopy, String(test.id))}; exit ${ROUND_BLOCKED}; }
+${
+  test.type === 'vm'
+    ? `qm agent ${test.id} ping || { ${say(m.noAgent)}; exit ${ROUND_BLOCKED}; }\nqm guest cmd ${test.id} get-fsinfo`
+    : `pct exec ${test.id} -- df -h || exit 1\npct exec ${test.id} -- systemctl --failed --no-pager`
+}`;
+    case 'remove':
+      return `if ! conf ${test.id} > /dev/null; then ${say(m.removed)}; exit 0; fi
+${ours} || { ${say(m.notOurs, String(test.id))}; exit ${ROUND_BLOCKED}; }
+! is_on ${c} ${test.id} || ${c} stop ${test.id} || exit 1
+${c} destroy ${test.id} --purge 1 || exit 1
+${say(m.removed)}`;
+    default:
+      return null;
+  }
+}

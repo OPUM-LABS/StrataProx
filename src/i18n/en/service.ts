@@ -90,6 +90,11 @@ export const service = {
         done: (name: string) => `${name} was created`,
         failed: (name: string) => `${name} was not created`,
       },
+      round: {
+        running: (host: string) => `Working on ${host}`,
+        done: (host: string) => `Step done on ${host}`,
+        failed: (host: string) => `Step not done on ${host}`,
+      },
       preview: {
         running: (name: string) => `Preparing ${name}`,
         failed: (name: string) => `${name} could not be prepared`,

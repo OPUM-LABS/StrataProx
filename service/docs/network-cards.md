@@ -19,6 +19,21 @@ You find it under **Change → Common changes → Rename the network cards**, or
 - **A way back.** Before and after the restart, one command takes the old names back. When the server reaches neither the
   gateway nor another server within 5 minutes after its restart, it does that by itself and restarts once more.
 
+## StrataProx does it, or you do
+
+When StrataProx [may change servers](new-servers.md), an administrator has a button for every step: move the guests away,
+prepare the names, restart, bring the guests back. After the restart StrataProx waits for the server, reads it and shows the
+check. Under each button are the commands, if you would rather run them yourself. The same goes for **Install updates** and
+**Test a restore**.
+
+- It asks for the root password of the server. The password stays in the open page for 30 minutes at most, so that you enter
+  it once, and is stored nowhere. A server that takes only keys over SSH needs the commands.
+- A step runs on the server by itself. If the connection breaks, or you leave the page, it goes on, and StrataProx finds it
+  again.
+- It does not restart a server as long as a guest runs there.
+- **Back** leads to the step before, also to an earlier server or to the choice of the names. That changes nothing on the
+  servers; every step can be run again. To give a server its old names back, use **Take it back**.
+
 ## What you need
 
 - Proxmox VE 9 on every server that gets new names

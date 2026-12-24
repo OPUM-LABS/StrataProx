@@ -406,6 +406,40 @@ export interface GuestScan {
   changed: boolean;
 }
 
+/**
+ * What StrataProx runs itself in the rounds through the servers of a running cluster. `list`,
+ * `restore`, `start`, `ask` and `remove` belong to the test of a restore.
+ */
+export const ROUND_STEPS = {
+  updates: ['noout', 'empty', 'update', 'restart', 'back', 'noout-off'],
+  nics: ['noout', 'empty', 'update', 'prepare', 'restart', 'undo', 'back', 'done', 'noout-off'],
+  restore: ['list', 'restore', 'start', 'ask', 'remove'],
+} as const;
+export type RoundKind = keyof typeof ROUND_STEPS;
+export type RoundStep = (typeof ROUND_STEPS)[RoundKind][number];
+
+export interface RoundJob {
+  kind: RoundKind;
+  step: RoundStep;
+  /** Number and name of the server. */
+  server: number;
+  host: string;
+  /** Whose backups were looked for. */
+  guest?: number;
+  /** Of a restart: `wait` until it is back, then `read`. */
+  phase: 'run' | 'wait' | 'read';
+  /**
+   * null while it runs. `blocked`: nothing was done, or something is left to look at. `lost`: the
+   * connection broke for good, the server may go on. `notBack`: it did not come back in time.
+   */
+  result: 'ok' | 'blocked' | 'failed' | 'lost' | 'password' | 'noAnswer' | 'notBack' | null;
+  output: string;
+  /** The read after the restart, to be fetched. */
+  read: boolean;
+  startedAt: string;
+  endedAt?: string;
+}
+
 export interface Deployment {
   /** The project's name as it was started. */
   project: string;
@@ -750,6 +784,7 @@ export interface ActivityItem {
     | 'isoUpload'
     | 'isoBuild'
     | 'guest'
+    | 'round'
     | 'deploy'
     | 'machine'
     | 'dhcp';
@@ -766,6 +801,9 @@ export interface ActivityItem {
   /** Of a guest. */
   guest?: number;
   phase?: 'preview' | 'create';
+  /** Of a step in a round through the servers. */
+  round?: RoundKind;
+  does?: RoundStep;
   /** Of a script in a deployment: on which server, and whether it changes something. */
   number?: number;
   step?: DeployStep;

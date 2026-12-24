@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security hole
+    url: https://github.com/OPUM-LABS/StrataProx/security/advisories/new
+    about: Please report it privately, not as an issue.
+  - name: How do I install or update it?
+    url: https://github.com/OPUM-LABS/StrataProx/blob/main/service/README.md
+    about: The guide for the self-hosted edition.

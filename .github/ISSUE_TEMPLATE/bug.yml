@@ -1,0 +1,56 @@
+name: Something is wrong
+description: StrataProx does something wrong, shows something wrong, or a script of it fails.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Leave out names, addresses and passwords of your own network**, also in pictures. Replace them, for example by `pve1` and `192.0.2.10`.
+
+        Is it a security hole? Please [report it privately](https://github.com/OPUM-LABS/StrataProx/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What you did, what you saw, and what you expected instead. A picture often helps.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      description: The page and the part of it.
+      placeholder: 'Design → Networking → Which port carries what'
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which edition?
+      options:
+        - The website (nothing installed)
+        - Self-hosted with Docker
+        - Self-hosted with the Debian package
+        - Built from the source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of StrataProx
+      description: Self-hosted, it is in the first line of the log. For the website, the day is enough.
+  - type: dropdown
+    id: pve
+    attributes:
+      label: Proxmox VE
+      options:
+        - '9'
+        - '8'
+        - Several versions
+        - Not installed yet
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of a script or of the log
+      description: Only if there is one. Look through it for names and addresses first.
+      render: text

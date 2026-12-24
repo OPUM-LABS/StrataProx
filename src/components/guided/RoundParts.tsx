@@ -1,16 +1,22 @@
-import { Check } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
-import { backBlocks, emptyBlocks, giveUpBlocks, usesHa } from '../../engine/updateRound.ts';
+import { backBlocks, currentServer, emptyBlocks, giveUpBlocks, setNoout, unsetNoout, usesHa } from '../../engine/updateRound.ts'; // prettier-ignore
+import type { RoundKind } from '../../lib/serviceTypes.ts';
 import { useT } from '../../i18n/index.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Blocks } from './Blocks.tsx';
+import { useRunning, wentThrough } from './roundJob.ts';
+import { RunStep } from './RunStep.tsx';
 
 /** What every round through the servers has: updates, and new names for the network cards. */
 
 export interface PartProps {
+  kind: Exclude<RoundKind, 'restore'>;
+  /** Its number. */
+  node: number;
   round: UpdateRound;
   config: ProjectConfig;
   /** The server it is the turn of. */
@@ -40,6 +46,42 @@ export function Next({
   );
 }
 
+/** One step back in the round; `to` names where it leads. */
+export function BackStep({ to, onBack }: { to: string; onBack: () => void }) {
+  const t = useT().guided.run;
+  return (
+    <Button
+      variant="ghost"
+      title={t.backNote}
+      icon={<ArrowLeft className="h-4 w-4" aria-hidden />}
+      onClick={onBack}
+    >
+      {t.back(to)}
+    </Button>
+  );
+}
+
+/** Tells Ceph to leave the data alone while servers restart, or takes that back. */
+export function Noout({
+  kind,
+  config,
+  node,
+  host,
+  off = false,
+}: Pick<PartProps, 'kind' | 'config' | 'node' | 'host'> & { off?: boolean }) {
+  const t = useT().guided.updates;
+  const commands = off ? unsetNoout(config) : setNoout(config);
+  if (!commands) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{off ? t.finish.noout : t.noout}</p>
+      <RunStep kind={kind} step={off ? 'noout-off' : 'noout'} node={node} host={host}>
+        <Commands text={commands} />
+      </RunStep>
+    </div>
+  );
+}
+
 export function Texts({ lines }: { lines: string[] }) {
   return (
     <div className="flex flex-col gap-1 text-sm">
@@ -51,8 +93,9 @@ export function Texts({ lines }: { lines: string[] }) {
 }
 
 /** Gets the running guests off the server it is the turn of. */
-export function Empty({ round, config, host, onNext }: PartProps) {
+export function Empty({ kind, node, round, config, host, onNext }: PartProps) {
   const t = useT().guided.updates;
+  const jobs = useRunning();
   const mine = round.guests.filter((g) => g.node === host);
   const by = (how: (typeof mine)[number]['how']) => mine.filter((g) => g.how === how);
   const blocks = emptyBlocks(round, host, config);
@@ -71,21 +114,31 @@ export function Empty({ round, config, host, onNext }: PartProps) {
             : []),
         ]}
       />
-      <Blocks blocks={blocks} />
-      {mine.length > 0 && (
-        <div>
-          <p className="text-sm">{t.empty.wait}</p>
-          <Commands text={'qm list | grep running\npct list | grep running'} />
-        </div>
+      {blocks.length > 0 && (
+        <RunStep kind={kind} step="empty" node={node} host={host} primary>
+          <Blocks blocks={blocks} />
+          {mine.length > 0 && (
+            <div>
+              <p className="text-sm">{t.empty.wait}</p>
+              <Commands text={'qm list | grep running\npct list | grep running'} />
+            </div>
+          )}
+        </RunStep>
       )}
-      <Next label={t.empty.done} onNext={onNext} />
+      <Next
+        label={t.empty.done}
+        onNext={onNext}
+        quiet={jobs !== null && blocks.length > 0 && !wentThrough(jobs, 'empty', node)}
+      />
     </>
   );
 }
 
 /** And back again. */
-export function Back({ round, config, host, onNext }: PartProps) {
+export function Back({ kind, node, round, config, host, onNext }: PartProps) {
   const t = useT().guided.updates;
+  const jobs = useRunning();
+  const blocks = backBlocks(round, host, config);
   const mine = round.guests.filter((g) => g.node === host);
   const has = (how: (typeof mine)[number]['how']) => mine.some((g) => g.how === how);
   const lines = [
@@ -96,19 +149,31 @@ export function Back({ round, config, host, onNext }: PartProps) {
   return (
     <>
       <Texts lines={lines.length > 0 ? lines : [t.backText.none]} />
-      <Blocks blocks={backBlocks(round, host, config)} />
-      <Next label={t.backText.done} onNext={onNext} />
+      {blocks.length > 0 && (
+        <RunStep kind={kind} step="back" node={node} host={host} primary>
+          <Blocks blocks={blocks} />
+        </RunStep>
+      )}
+      <Next
+        label={t.backText.done}
+        onNext={onNext}
+        quiet={jobs !== null && blocks.length > 0 && !wentThrough(jobs, 'back', node)}
+      />
     </>
   );
 }
 
 /** The way out in the middle: what is moved or switched has to go back first. */
 export function GiveUp({
+  kind,
+  hostOf,
   round,
   config,
   text,
   onGo,
 }: {
+  kind: PartProps['kind'];
+  hostOf: (node: number) => string;
   round: UpdateRound;
   config: ProjectConfig;
   /** What stays as it is, and what the commands below do. */
@@ -119,6 +184,8 @@ export function GiveUp({
   const servers = useProject((s) => s.servers);
   const [open, setOpen] = useState(false);
   const blocks = giveUpBlocks(round, config, servers);
+  const node = currentServer(round);
+  const at = { kind, config, node: node ?? round.order[0]!, host: hostOf(node ?? round.order[0]!) };
   if (!open)
     return (
       <div>
@@ -131,7 +198,12 @@ export function GiveUp({
     <section className="flex flex-col gap-3 rounded-md border border-slate-300 p-4 dark:border-slate-700">
       <h2 className="text-sm font-semibold">{t.title}</h2>
       <p className="text-sm">{text ?? (blocks.length > 0 ? t.text : t.nothing)}</p>
-      <Blocks blocks={blocks} />
+      {node !== null && blocks.some((b) => b.on !== '') && (
+        <RunStep kind={kind} step="back" node={node} host={hostOf(node)}>
+          <Blocks blocks={blocks.filter((b) => b.on !== '')} />
+        </RunStep>
+      )}
+      <Noout {...at} off />
       <div className="flex flex-wrap gap-2">
         <Button onClick={onGo}>{t.go}</Button>
         <Button variant="ghost" onClick={() => setOpen(false)}>

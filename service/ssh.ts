@@ -272,6 +272,7 @@ export function runWithPassword(
   onOutput: (chunk: Buffer) => void = () => undefined,
   /** Beside the cluster: the script runs with `sh`, as root or as the account itself. */
   machine: '' | 'root' | 'account' = '',
+  timeout = READ_MS,
 ): Promise<PasswordRun> {
   const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
   writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
@@ -302,7 +303,7 @@ export function runWithPassword(
   return new Promise((resolve) => {
     const ssh = spawn('ssh', args, {
       stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: READ_MS,
+      timeout,
       signal,
       env: {
         PATH: process.env.PATH ?? '/usr/bin:/bin',

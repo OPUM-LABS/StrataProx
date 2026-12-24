@@ -3,6 +3,8 @@ import type { ProjectDeployment } from './deploy.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Projects } from './projects.ts';
+import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
+import type { RoundRunner } from './rounds.ts';
 import type { NightMail } from './mail.ts';
 import type { Security } from './security.ts';
 import { ServiceError, type Servers } from './servers.ts';
@@ -209,6 +211,31 @@ async function guestApi(
   return json(202, {});
 }
 
+/** Requests under `/api/rounds/<project id>`: the steps of a round through its servers. */
+function roundApi(r: RoundRunner, id: string, path: string, given: Given | null): ApiAnswer | null {
+  if (!given) {
+    if (path === '') return json(200, { job: r.state(id) });
+    return path === 'read' ? { status: 200, body: r.read(id) } : null;
+  }
+  if (path === 'forget') {
+    r.forget(id);
+    return json(200, {});
+  }
+  if (path !== 'run') return null;
+  void r.run(id, {
+    project: textIn(given, 'project'),
+    kind: textIn(given, 'kind') as RoundKind,
+    step: textIn(given, 'step') as RoundStep,
+    server: Number(given.server),
+    ...(given.guest === undefined ? {} : { guest: Number(given.guest) }),
+    address: textIn(given, 'address'),
+    hostKey: textIn(given, 'hostKey'),
+    password: textIn(given, 'password'),
+    locale: given.locale === 'de' ? 'de' : 'en',
+  });
+  return json(202, {});
+}
+
 /** Requests under `/api/projects`. */
 function projectApi(
   p: Projects,
@@ -253,6 +280,7 @@ export async function api(
     deployments,
     projects,
     guests = null,
+    rounds = null,
     mail = null,
     security = null,
     activity = null,
@@ -264,6 +292,7 @@ export async function api(
     deployments: Deployments | null;
     projects: Projects;
     guests?: GuestCreator | null;
+    rounds?: RoundRunner | null;
     mail?: NightMail | null;
     security?: Security | null;
     activity?: Activity | null;
@@ -284,6 +313,8 @@ export async function api(
     if (deploy && !deployments) return null;
     const create = /^\/api\/guests\/([0-9a-f-]{36})(?:\/(\w+))?$/.exec(path);
     if (create && !guests) return null;
+    const round = /^\/api\/rounds\/([0-9a-f-]{36})(?:\/(\w+))?$/.exec(path);
+    if (round && !rounds) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
     const [, id, action, day] =
       /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
@@ -299,6 +330,7 @@ export async function api(
       if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
       if (project) return projectApi(projects, project[1] ?? '', null, build);
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
+      if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', null);
       if (path === '/api/activity' && activity)
         return json(200, { items: activity.list(all, all ? deployments : null) });
       if (path === '/api/servers') return json(200, servers.state());
@@ -343,6 +375,7 @@ export async function api(
     if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
     if (project) return projectApi(projects, project[1] ?? '', given, build, by);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
+    if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/mail' && mail) {
       mail.save(given);

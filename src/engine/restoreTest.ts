@@ -13,7 +13,7 @@ import { readGuests } from './guestLoad.ts';
 /**
  * Restores the backup of one guest beside the guest itself, to see that it works: under a
  * number of its own, without network, hardware and folders of the server, so that the copy can
- * touch nothing. Then it is deleted again. StrataProx shows every command and runs none. Pure.
+ * touch nothing. Then it is deleted again. What StrataProx runs itself is in roundScript.ts. Pure.
  */
 
 type Servers = Record<string, ServerFacts>;

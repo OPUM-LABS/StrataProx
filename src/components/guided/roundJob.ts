@@ -1,0 +1,80 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { canDeploy } from '../../lib/service.ts';
+import { forgetRoundJob, roundJob, roundRead } from '../../lib/serviceApi.ts';
+import type { RoundJob } from '../../lib/serviceTypes.ts';
+import { useServerReads } from '../output/useServerReads.ts';
+
+export interface RoundJobs {
+  job: RoundJob | null;
+  /** Asks again right after something was started. */
+  refresh: () => Promise<void>;
+  /** Puts a finished step away. */
+  clear: () => void;
+}
+
+const POLL_MS = 1500;
+
+/**
+ * The step StrataProx runs for this project. After a restart the servers were read: that goes into
+ * the project, and `onBack` is told since when the server is a new one.
+ */
+export function useRoundJob(onBack: (job: RoundJob) => void): RoundJobs {
+  const [job, setJob] = useState<RoundJob | null>(null);
+  const { load } = useServerReads();
+  const taken = useRef('');
+  const told = useRef(onBack);
+  useEffect(() => {
+    told.current = onBack;
+  });
+  const refresh = useCallback(async () => {
+    if (!canDeploy) return;
+    try {
+      setJob(await roundJob());
+    } catch {
+      // Not reachable for a moment: what is known stays.
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- set once the service answers
+    void refresh();
+  }, [refresh]);
+  const running = job !== null && job.result === null;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [running, refresh]);
+  useEffect(() => {
+    if (job?.step !== 'restart' || job.result !== 'ok' || taken.current === job.startedAt) return;
+    taken.current = job.startedAt;
+    void (async () => {
+      try {
+        const text = job.read ? await roundRead() : null;
+        // Taken once: a later visit must not put this read over a newer one.
+        await forgetRoundJob();
+        setJob(null);
+        told.current(job);
+        if (text) load([{ source: job.host, text }]);
+      } catch {
+        // The next visit takes it.
+        taken.current = '';
+      }
+    })();
+  }, [job, load]);
+  const clear = useCallback(() => {
+    setJob(null);
+    void forgetRoundJob().catch(() => undefined);
+  }, []);
+  return { job, refresh, clear };
+}
+
+export const RoundJobContext = createContext<RoundJobs | null>(null);
+/** Null where StrataProx cannot run anything: then there are only the commands. */
+export const useRunning = (): RoundJobs | null => {
+  const jobs = useContext(RoundJobContext);
+  return canDeploy ? jobs : null;
+};
+
+/** Whether this very step went through. */
+export const wentThrough = (jobs: RoundJobs | null, step: RoundJob['step'], server: number) =>
+  jobs?.job?.step === step && jobs.job.server === server && jobs.job.result === 'ok';

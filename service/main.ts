@@ -9,6 +9,7 @@ import { IsoStore } from './isoStore.ts';
 import { Deployments } from './deployments.ts';
 import { InstallDhcp } from './dhcp.ts';
 import { GuestCreator } from './guests.ts';
+import { RoundRunner } from './rounds.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { NightMail } from './mail.ts';
 import { createListener } from './server.ts';
@@ -89,16 +90,18 @@ function serve() {
         })
       : null;
   const guests = mode === 'deploy' ? new GuestCreator(dataDir, log, { servers }) : null;
+  const rounds = guests && new RoundRunner(dataDir, log, guests.hosts);
   const activity = new Activity();
   servers.activity = activity;
   security.activity = activity;
   if (guests) guests.activity = activity;
+  if (rounds) rounds.activity = activity;
   if (deployments) deployments.activity = activity;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
     createListener({
-      ...{ login, app, servers, projects, deployments, guests, mail, security, activity },
+      ...{ login, app, servers, projects, deployments, guests, rounds, mail, security, activity },
       ...{ certificates, settings, log },
     }),
   );
@@ -134,6 +137,7 @@ function serve() {
       servers.stop();
       deployments?.close();
       guests?.close();
+      rounds?.close();
       server.close(() => process.exit(0));
       server.closeAllConnections();
     });

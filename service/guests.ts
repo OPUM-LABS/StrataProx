@@ -1,6 +1,5 @@
 import type { Activity } from './activity.ts';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import { createMissing, createServers, renderCreateScript } from '../src/engine/guestCreate.ts';
@@ -10,9 +9,9 @@ import { checkPeers } from '../src/engine/verifyServers.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { splitAddress, type GuestJob, type GuestScan } from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
-import { writePrivate } from './privateFile.ts';
+import { KnownHosts } from './knownHosts.ts';
 import { ServiceError, type Servers } from './servers.ts';
-import { fingerprintOf, isHostKey, runWithPassword, scanHostKey, type PasswordRun } from './ssh.ts';
+import { isHostKey, runWithPassword, type PasswordRun } from './ssh.ts';
 
 /**
  * Creates the VMs and containers of a project on its servers (PLAN.md, VMs & containers round
@@ -60,25 +59,13 @@ export class GuestCreator {
   /** By project: the last one, until the service restarts. */
   private readonly jobs = new Map<string, Job>();
   private readonly running = new Map<string, AbortController>();
-  /** Confirmed host keys, by address. */
-  private readonly known: Map<string, string>;
+  readonly hosts: KnownHosts;
 
   constructor(dataDir: string, log: (line: string) => void, options: Options = {}) {
     this.dir = join(dataDir, 'guests');
     this.log = log;
     this.options = options;
-    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    let known: Record<string, string> = {};
-    try {
-      known = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, string>;
-    } catch {
-      // None confirmed yet.
-    }
-    this.known = new Map(Object.entries(known));
-  }
-
-  private get file() {
-    return join(this.dir, 'hosts.json');
+    this.hosts = new KnownHosts(this.dir, options.servers);
   }
 
   state(project: string): GuestJob | null {
@@ -100,23 +87,7 @@ export class GuestCreator {
     if (!this.running.has(project)) this.jobs.delete(project);
   }
 
-  async scan(address: string): Promise<GuestScan> {
-    const at = splitAddress(address);
-    if (!at) throw new ServiceError('address');
-    const hostKey = await scanHostKey(at.host, at.port);
-    if (!hostKey) throw new ServiceError('noAnswer');
-    const before = [
-      this.known.get(`${at.host}:${at.port}`),
-      this.options.servers?.hostKeyOf(address),
-    ].filter((k) => k !== undefined);
-    const known = before.includes(hostKey);
-    return {
-      hostKey,
-      fingerprint: fingerprintOf(hostKey),
-      known,
-      changed: !known && before.length > 0,
-    };
-  }
+  scan = (address: string): Promise<GuestScan> => this.hosts.scan(address);
 
   /** Shows what it would run or, with `apply`, runs what was just shown; `state()` follows it. */
   run(id: string, given: GuestRun): Promise<void> {
@@ -191,7 +162,7 @@ export class GuestCreator {
       });
       const result = resultOf(r, given.apply);
       // It let ssh as far as the password, so it is the server with the compared key.
-      if (result !== 'noAnswer') this.confirm(`${at.host}:${at.port}`, given.hostKey);
+      if (result !== 'noAnswer') this.hosts.confirm(`${at.host}:${at.port}`, given.hostKey);
       this.log(
         `Guest ${guest.id} on ${server.hostname}: ${given.apply ? 'create' : 'preview'}: ${result}`,
       );
@@ -221,13 +192,6 @@ export class GuestCreator {
         this.log(`Guest ${guest.id} on ${server.hostname}: ${String(e)}`);
       })
       .finally(() => this.running.delete(id));
-  }
-
-  /** Someone compared this key, or it is known, and the server has it. */
-  private confirm(name: string, hostKey: string) {
-    if (this.known.get(name) === hostKey) return;
-    this.known.set(name, hostKey);
-    writePrivate(this.file, `${JSON.stringify(Object.fromEntries(this.known), null, 1)}\n`);
   }
 
   /** The service ends: what a server is creating goes on there. */

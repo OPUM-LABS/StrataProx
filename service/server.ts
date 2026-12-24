@@ -6,6 +6,7 @@ import { api } from './api.ts';
 import { indexFor, type BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
+import type { RoundRunner } from './rounds.ts';
 import type { Login, LoginError } from './login.ts';
 import {
   joinPage,
@@ -49,6 +50,7 @@ export interface ServiceOptions {
   deployments: Deployments | null;
   /** Creates VMs and containers; missing when the container may only read. */
   guests?: GuestCreator | null;
+  rounds?: RoundRunner | null;
   mail?: NightMail | null;
   security?: Security | null;
   activity?: Activity | null;
@@ -103,6 +105,7 @@ export function createListener({
   projects,
   deployments,
   guests = null,
+  rounds = null,
   mail = null,
   security = null,
   activity = null,
@@ -272,6 +275,7 @@ export function createListener({
               deployments,
               projects,
               guests,
+              rounds,
               mail,
               security,
               activity,

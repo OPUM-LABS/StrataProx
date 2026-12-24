@@ -10,8 +10,8 @@ import type { CheckLine } from './verifyServers.ts';
 
 /**
  * Updates of a running cluster, one server after the other: its guests go to the others, it is
- * updated and restarted, checked, and gets its guests back. StrataProx shows every command and
- * runs none. Pure.
+ * updated and restarted, checked, and gets its guests back. The commands are here; what StrataProx
+ * runs itself is made of the same (engine/roundScript.ts). Pure.
  */
 
 type Servers = Record<string, ServerFacts>;
@@ -202,10 +202,54 @@ export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now
   const parts = partsOf(config);
   const next = parts[parts.indexOf(r.part) + 1];
   const since = now.toISOString();
-  return next
-    ? { ...r, part: next, since }
-    : { ...r, part: parts[0]!, since, done: { ...r.done, [String(node)]: since } };
+  if (next) return { ...r, part: next, since, ...(next === 'check' ? { checkSince: since } : {}) };
+  const after = { ...r, part: parts[0]!, since, done: { ...r.done, [String(node)]: since } };
+  delete after.checkSince;
+  return after;
 }
+
+/** Where one step back leads: to a part of a server, or to before the round (`null`). */
+export function partBefore(
+  r: UpdateRound,
+  config: ProjectConfig,
+): { node: number; part: RoundPart } | null {
+  const parts = partsOf(config);
+  const now = currentServer(r);
+  if (now !== null && parts.indexOf(r.part) > 0)
+    return { node: now, part: parts[parts.indexOf(r.part) - 1]! };
+  // Also after the last one: the server before it is opened again.
+  const before = now === null ? r.order.length : r.order.indexOf(now);
+  const node = r.order[before - 1];
+  if (node === undefined) return null;
+  return { node, part: r.skipped.includes(node) ? parts[0]! : parts.at(-1)! };
+}
+
+/**
+ * The round one step back. Nothing changes on the servers: what was done there stays, and each
+ * part can be done again.
+ */
+export function stepBack<R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R | null {
+  const to = partBefore(r, config);
+  if (!to) return null;
+  const done = { ...r.done };
+  delete done[String(to.node)];
+  const same = to.node === currentServer(r);
+  const back = {
+    ...r,
+    ...{ part: to.part, done, skipped: r.skipped.filter((n) => n !== to.node) },
+    // A read that counted already counts again.
+    since: (same && to.part === 'check' && r.checkSince) || now.toISOString(),
+  };
+  if (!same) delete back.checkSince;
+  return back;
+}
+
+/** One that was left out after all: it comes last. */
+export const takeIn = <R extends UpdateRound>(r: R, node: number): R => ({
+  ...r,
+  order: [...r.order.filter((n) => n !== node), node],
+  skipped: r.skipped.filter((n) => n !== node),
+});
 
 export const skipServer = <R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R => {
   const node = currentServer(r);
@@ -228,9 +272,10 @@ const SHARED = new Set<ProjectConfig['storage']['primary']>([
   'shared-block',
   'shared-file',
 ]);
+export const sharesDisks = (config: ProjectConfig) => SHARED.has(config.storage.primary);
 const migrate = (g: RoundGuest, to: string, config: ProjectConfig) =>
   g.type === 'vm'
-    ? `qm migrate ${g.id} ${to} --online${SHARED.has(config.storage.primary) ? '' : ' --with-local-disks'}`
+    ? `qm migrate ${g.id} ${to} --online${sharesDisks(config) ? '' : ' --with-local-disks'}`
     : `pct migrate ${g.id} ${to} --restart`;
 
 export const usesHa = (r: UpdateRound, config: ProjectConfig) =>
