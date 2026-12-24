@@ -6,6 +6,7 @@ import { addressRange, allNodes } from '../../engine/networkRenderer.ts';
 import { networkRows } from '../../engine/networks.ts';
 import { rackPlan, usedUnits } from '../../engine/rackPlan.ts';
 import { portsInUse, switchFaces } from '../../engine/switchFaces.ts';
+import { ssdClasses } from '../../engine/ssdWear.ts';
 import { mainSpace, mainStorageLabel } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
@@ -67,11 +68,13 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   oob: (c) => c.network.oob,
   storage: ({ storage: s }) => [s.primary, s.sharedBlockProtocol, s.sharedFileProtocol],
-  'ceph-capacity': ({ storage: s }) => [s.ceph, s.plannedDataTb],
-  'storage-capacity': ({ storage: s }) => [s.zfs, s.local, s.sharedCapacityTb, s.plannedDataTb],
+  'ceph-capacity': ({ storage: s }) => [s.ceph, s.plannedDataTb, s.dataSsd],
+  'storage-capacity': ({ storage: s }) => [
+    [s.zfs, s.local, s.dataSsd],
+    [s.sharedCapacityTb, s.plannedDataTb],
+  ],
   'extra-storage': (c) => c.storage.extra,
-  boot: ({ storage: s }) => [s.bootDisk, s.bootDiskGb],
-  ssd: ({ storage: s }) => [s.dataSsd, s.bootSsd],
+  boot: ({ storage: s }) => [s.bootDisk, s.bootDiskGb, s.bootSsd],
   backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.dualUplink],
   retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs, b.encrypt],
   datastore: ({ backup: b }) => [b.dataTb, b.changeRatePct, b.pbsDiskTb],
@@ -114,7 +117,7 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
 const PLACE: [WizardStep, string[]][] = [
   ['servers', ['purpose', 'mode', 'servers']],
   ['cluster', ['compute', 'features', 'ha', 'migration', 'licensing', 'windows']],
-  ['storage', ['boot', 'storage', 'storage-capacity', 'ceph-capacity', 'ssd', 'extra-storage']],
+  ['storage', ['boot', 'storage', 'storage-capacity', 'ceph-capacity', 'extra-storage']],
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
   ['rooms', ['rooms', 'racks', 'power']],
@@ -145,7 +148,6 @@ function sectionTitle(id: string, t: Messages): string {
     'ceph-capacity': t.wizard.guide.overview.capacity,
     'storage-capacity': t.wizard.guide.overview.capacity,
     'extra-storage': t.storage.step.extra.title,
-    ssd: t.storage.step.ssd.title,
     'vm-networks': t.wizard.guide.titles.vmNetworks,
     names: t.wizard.names.title,
     oob: t.wizard.network.oobTitle,
@@ -203,6 +205,8 @@ export function sectionInfos(
   const nodes = allNodes(config);
   const space = mainSpace(config);
   const usable = space ? spaceText(space, t) : s.notGiven;
+  const ssd = ssdClasses(config);
+  const dataDisks = join(usable, ssd.data && t.common.labels.ssdClass[ssd.data]);
   const inB = [
     ...nodes.map((_, i) => config.rooms.servers[i] ?? 'a'),
     ...config.rooms.switches,
@@ -250,8 +254,8 @@ export function sectionInfos(
       addressRange(config, plan, 'management') ?? '',
     ),
     storage: mainStorageLabel(config, t),
-    'ceph-capacity': usable,
-    'storage-capacity': usable,
+    'ceph-capacity': dataDisks,
+    'storage-capacity': dataDisks,
     'extra-storage': storage.extra.length > 0 ? storage.extra.map((x) => x.id).join(', ') : s.none,
     boot: join(
       {
@@ -260,12 +264,8 @@ export function sectionInfos(
         single: w.guide.rail.bootSingle,
       }[storage.bootDisk],
       storage.bootDiskGb > 0 && `${num(String(storage.bootDiskGb))} GB`,
+      ssd.boot && t.common.labels.ssdClass[ssd.boot],
     ),
-    ssd:
-      [storage.dataSsd, storage.bootSsd]
-        .flatMap((x) => (x ? [t.common.labels.ssdClass[x]] : []))
-        .filter((x, i, all) => all.indexOf(x) === i)
-        .join(', ') || s.notGiven,
     backup: join(
       t.common.labels.backupSolution[backup.solution],
       backup.solution !== 'none' && backup.offsiteCopy && w.guide.rail.offsite,

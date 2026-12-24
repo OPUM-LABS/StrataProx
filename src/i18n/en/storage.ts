@@ -201,11 +201,10 @@ export const storage = {
       hint: 'The years left follow from what is written per day since the server last started, if that is at least a week ago; otherwise from the average over the life of the SSD. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. SSDs behind a RAID controller, some behind a USB adapter and virtual disks do not tell.',
     },
     ssd: {
-      title: 'Kind of SSDs',
       description:
-        'Enterprise SSDs have power-loss protection (PLP): capacitors that let them finish writing when the power fails. The data sheet names it. Consumer SSDs lack it, get slow under many small writes and wear out faster with ZFS and Ceph.',
-      data: 'SSDs for the VMs',
-      boot: 'Boot disks',
+        'Enterprise SSDs finish writing when the power fails; the data sheet calls it power-loss protection (PLP). Consumer SSDs get slow under many small writes and wear out faster with ZFS and Ceph.',
+      data: 'Kind of SSDs for the VMs',
+      boot: 'Kind of boot SSDs',
       options: { consumer: 'Consumer', enterprise: 'Enterprise (with PLP)', unknown: 'Not known' },
       consumerHint:
         'The plan then checks the wear every month, and has a step for TRIM with ZFS. A used enterprise SSD often costs no more than a new consumer one; check its wear before you buy.',

@@ -188,7 +188,7 @@ describe('the order of the steps', () => {
       'CephCapacitySection',
       'StorageCapacitySection',
       'ExtraStorageSection',
-      'SsdSection',
+      'SsdQuestion',
     ],
     network: [
       'NetworkStep',
@@ -248,7 +248,7 @@ describe('the order of the steps', () => {
       ClusterStep: ['compute', 'features', 'ha', 'migration', 'licensing', 'windows'],
       StorageStep: [
         ...['boot', 'storage', 'storage-capacity', 'ceph-capacity'],
-        ...['ssd', 'ssd-wear', 'zfs-cache', 'extra-storage'],
+        ...['extra-storage', 'ssd-wear', 'zfs-cache'],
       ],
       NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
     };
@@ -270,7 +270,7 @@ describe('the order of the steps', () => {
       // Neither lists every section, but those it lists are in the order of the page.
       for (const list of [summary, found]) {
         const own = list.filter((id) => order.includes(id));
-        expect(own.length, step).toBeGreaterThan(2);
+        expect(own.length, step).toBeGreaterThan(1);
         expect(own, step).toEqual(order.filter((id) => own.includes(id)));
       }
     }

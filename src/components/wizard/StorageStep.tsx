@@ -46,7 +46,7 @@ import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
 import { StorageCapacitySection } from './StorageCapacitySection.tsx';
 import { ZfsCacheSection } from './ZfsCacheSection.tsx';
-import { SsdSection } from './SsdSection.tsx';
+import { SsdQuestion } from './SsdQuestion.tsx';
 import { SsdWearSection } from './SsdWearSection.tsx';
 import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 import { hasCeph } from '../../model/extraStorage.ts';
@@ -158,6 +158,7 @@ export function StorageStep() {
             )}
           </Field>
         )}
+        <SsdQuestion field="storage.bootSsd" />
         <Outcomes items={outcomes.boot} />
       </FormSection>
 
@@ -338,13 +339,13 @@ export function StorageStep() {
       {storage.primary !== 'ceph' && <StorageCapacitySection />}
       {ceph && <CephCapacitySection />}
 
-      <SsdSection />
-      <SsdWearSection />
-      <ZfsCacheSection />
-
       <ExtraStorageSection>
+        <SsdQuestion field="storage.dataSsd" place="extra" />
         {switched && !switched.includes('main-') && dualUplink}
       </ExtraStorageSection>
+
+      <SsdWearSection />
+      <ZfsCacheSection />
     </>
   );
 }

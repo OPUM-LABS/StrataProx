@@ -90,11 +90,11 @@ const OVERVIEW: ReportChapter[] = [
   'diagram',
   'failures',
   'capacity',
-  'backup',
-  'security',
+  'guests',
   'migration',
   'windows',
-  'guests',
+  'backup',
+  'security',
   'risks',
   'parts',
   'costs',
@@ -1041,26 +1041,11 @@ function costs({ config, locale }: Context): Block[] {
 
 // ------------------------------------------------------------------- technical design
 
+/** The ports first, then what they carry. */
 function network({ config, plan, locale }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   const out: Block[] = [
-    heading(2, t.traffic),
-    table(
-      t.trafficHead,
-      trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
-        roleLabel(a.role, locale),
-        iface,
-        carrier,
-        vlanLabel(a, t.untagged),
-        a.subnet || '—',
-        a.hostAddressed
-          ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
-          : '—',
-        a.mtu,
-      ]),
-      true,
-    ),
     ...portGroups(config, plan).flatMap((g) => [
       heading(2, groupTitle(t.ports, g)),
       table(
@@ -1095,6 +1080,24 @@ function network({ config, plan, locale }: Context): Block[] {
       ),
     );
   }
+  out.push(
+    heading(2, t.traffic),
+    table(
+      t.trafficHead,
+      trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
+        roleLabel(a.role, locale),
+        iface,
+        carrier,
+        vlanLabel(a, t.untagged),
+        a.subnet || '—',
+        a.hostAddressed
+          ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
+          : '—',
+        a.mtu,
+      ]),
+      true,
+    ),
+  );
   const notes = planNotes(config, plan, locale);
   if (notes.length) out.push(heading(2, t.notes), list(notes));
   return out;

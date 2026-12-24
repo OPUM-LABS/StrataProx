@@ -1416,23 +1416,26 @@ export const DEFAULT_MONITORING: MonitoringConfig = { system: 'none', server: ''
 export const REPORT_LEVELS = ['overview', 'design', 'full', 'emergency'] as const;
 export type ReportLevel = (typeof REPORT_LEVELS)[number];
 
-/** Chapters of the documents, in document order; `files` adds file contents to the steps. */
+/**
+ * Chapters of the documents, in document order: from the hardware up, like the design; `files`
+ * adds file contents to the steps.
+ */
 export const REPORT_CHAPTERS = [
   'summary',
   'diagram',
   'failures',
-  'capacity',
-  'backup',
-  'security',
-  'migration',
-  'windows',
-  'guests',
   'facts',
   'inventory',
+  'racks',
+  'capacity',
+  'switchPorts',
   'network',
   'addresses',
-  'switchPorts',
-  'racks',
+  'guests',
+  'migration',
+  'windows',
+  'backup',
+  'security',
   'review',
   'risks',
   'parts',

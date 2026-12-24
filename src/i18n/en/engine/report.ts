@@ -701,7 +701,7 @@ export const report = {
     `List prices without VAT, as of ${date}. Hardware, installation and other software are not included.`,
   perCpu: (cpus: number) => `${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'}`,
   perServer: (servers: number) => n(servers, 'server'),
-  seeNetwork: 'See the chapters Network and Switch ports.',
+  seeNetwork: 'See the chapters Switch ports and Network.',
   seeGuide: 'See the chapter QDevice guide.',
   filesLeftOut: 'The contents of files and scripts are left out of this document.',
 };

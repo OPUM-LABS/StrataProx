@@ -19,12 +19,19 @@ const zfsSsd = ({ storage: s }: ProjectConfig) =>
 const extraZfs = (c: ProjectConfig) =>
   planStorages(c).filter((p) => !p.main && p.kind === 'local-zfs');
 
-/** The plan has SSDs for the guests in the servers, next to the boot disks. */
-export const asksDataSsd = (c: ProjectConfig): boolean =>
-  cephSsd(c) ||
-  zfsSsd(c) ||
-  (c.storage.primary === 'local' && c.storage.local.place === 'own') ||
-  planStorages(c).some((p) => !p.main && (p.kind === 'local-zfs' || p.kind === 'local-lvm'));
+/**
+ * Which disks bring SSDs for the guests into the servers, next to the boot disks: the question
+ * about their kind stands with the first of them, and counts for all.
+ */
+export function dataSsdPlace(c: ProjectConfig): 'main' | 'ceph' | 'extra' | null {
+  const { primary, local } = c.storage;
+  if (zfsSsd(c) || (primary === 'local' && local.place === 'own')) return 'main';
+  if (cephSsd(c)) return 'ceph';
+  return planStorages(c).some((p) => !p.main && (p.kind === 'local-zfs' || p.kind === 'local-lvm'))
+    ? 'extra'
+    : null;
+}
+export const asksDataSsd = (c: ProjectConfig): boolean => dataSsdPlace(c) !== null;
 
 /** A boot kit brings its own disks. */
 export const asksBootSsd = (c: ProjectConfig): boolean => c.storage.bootDisk !== 'hw-raid';

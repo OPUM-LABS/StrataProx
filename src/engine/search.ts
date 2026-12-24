@@ -1,4 +1,3 @@
-import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
 import { UPS_TROUBLES } from './upsGuide.ts';
 import { guestGuide } from './guestGuide.ts';
 import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
@@ -201,13 +200,6 @@ function wizardSections(config: ProjectConfig): Section[] {
     ['cluster', 'windows', g('windows')],
     ['storage', 'boot', g('boot')],
     ['storage', 'storage', g('storage')],
-    ...(asksDataSsd(config) || asksBootSsd(config)
-      ? ([['storage', 'ssd', (l) => MESSAGES[l].storage.step.ssd.title]] as [
-          WizardStep,
-          string,
-          Titles,
-        ][])
-      : []),
     ['network', 'ports', g('ports')],
     [
       'network',

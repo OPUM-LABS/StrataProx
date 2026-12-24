@@ -204,11 +204,10 @@ export const storage: Translation<typeof en> = {
       hint: 'Die verbleibenden Jahre ergeben sich aus der Menge, die seit dem letzten Start des Servers pro Tag geschrieben wird, wenn er mindestens eine Woche her ist; sonst aus dem Schnitt über die Lebenszeit der SSD. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. SSDs hinter einem RAID-Controller, manche an einem USB-Adapter und virtuelle Disks sagen nichts.',
     },
     ssd: {
-      title: 'Art der SSDs',
       description:
-        'Enterprise-SSDs haben Power-Loss-Protection (PLP): Kondensatoren, mit denen sie bei einem Stromausfall fertig schreiben. Sie steht im Datenblatt. Consumer-SSDs fehlt sie, sie werden bei vielen kleinen Schreibvorgängen langsam und nutzen sich mit ZFS und Ceph schneller ab.',
-      data: 'SSDs für die VMs',
-      boot: 'Boot-Disks',
+        'Enterprise-SSDs schreiben bei einem Stromausfall fertig; im Datenblatt heisst das Power-Loss-Protection (PLP). Consumer-SSDs werden bei vielen kleinen Schreibvorgängen langsam und nutzen sich mit ZFS und Ceph schneller ab.',
+      data: 'Art der SSDs für die VMs',
+      boot: 'Art der Boot-SSDs',
       options: {
         consumer: 'Consumer',
         enterprise: 'Enterprise (mit PLP)',

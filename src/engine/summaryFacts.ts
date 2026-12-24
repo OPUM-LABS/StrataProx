@@ -78,6 +78,57 @@ export function summaryFacts(
       ],
     },
     {
+      title: t.groups.storage,
+      facts: [
+        [
+          L.bootDisks,
+          storage.bootDisk === 'zfs-mirror'
+            ? v.bootZfsMirror
+            : storage.bootDisk === 'hw-raid'
+              ? v.bootHwRaid
+              : v.bootSingle,
+        ],
+        ...(ssd.boot ? [[L.bootSsd, labels.ssdClass[ssd.boot]] as [string, string]] : []),
+        [L.primary, mainStorageLabel(config, MESSAGES[locale])],
+        ...(storage.primary === 'shared-block'
+          ? ([
+              [
+                L.san,
+                isMetro(storage)
+                  ? v.sanMetro(
+                      sanLabel(storage),
+                      METRO_NAMES[storage.sanMirror.vendor]?.feature ?? v.metroOther,
+                      storage.multipathPaths,
+                    )
+                  : v.san(sanLabel(storage), storage.multipathPaths),
+              ],
+            ] as [string, string][])
+          : []),
+        ...(storage.primary === 'ceph' ? cephFacts(config, locale) : capacityFacts(config, locale)),
+        ...(ssd.data ? [[L.dataSsd, labels.ssdClass[ssd.data]] as [string, string]] : []),
+        ...(storage.primary === 'shared-file'
+          ? ([[L.protocol, storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
+          : []),
+        ...storage.extra.map((e, i): [string, string] => [
+          L.extra(e.id),
+          describeExtra(e, locale) +
+            onlyOn(
+              config,
+              planStorages(config).find((p) => p.index === i),
+              locale,
+            ),
+        ]),
+        [
+          L.storageNetwork,
+          plan.mesh
+            ? v.fullMesh(labels.meshMode[plan.mesh.mode])
+            : storageNet.links.length > 0 && storageNet.shared === null
+              ? v.dedicated
+              : v.shared,
+        ],
+      ],
+    },
+    {
       title: t.groups.network,
       facts: [
         [L.nicsPerNode, nicsByServer(config, locale)],
@@ -126,68 +177,6 @@ export function summaryFacts(
           : []),
         ...(network.stack === 'sdn'
           ? ([[L.sdn, describeSdn(config, plan, locale) ?? t.dash]] as [string, string][])
-          : []),
-      ],
-    },
-    {
-      title: t.groups.storage,
-      facts: [
-        [L.primary, mainStorageLabel(config, MESSAGES[locale])],
-        ...(storage.primary === 'shared-block'
-          ? ([
-              [
-                L.san,
-                isMetro(storage)
-                  ? v.sanMetro(
-                      sanLabel(storage),
-                      METRO_NAMES[storage.sanMirror.vendor]?.feature ?? v.metroOther,
-                      storage.multipathPaths,
-                    )
-                  : v.san(sanLabel(storage), storage.multipathPaths),
-              ],
-            ] as [string, string][])
-          : []),
-        ...(storage.primary === 'ceph' ? cephFacts(config, locale) : capacityFacts(config, locale)),
-        ...(storage.primary === 'shared-file'
-          ? ([[L.protocol, storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
-          : []),
-        [
-          L.storageNetwork,
-          plan.mesh
-            ? v.fullMesh(labels.meshMode[plan.mesh.mode])
-            : storageNet.links.length > 0 && storageNet.shared === null
-              ? v.dedicated
-              : v.shared,
-        ],
-        ...storage.extra.map((e, i): [string, string] => [
-          L.extra(e.id),
-          describeExtra(e, locale) +
-            onlyOn(
-              config,
-              planStorages(config).find((p) => p.index === i),
-              locale,
-            ),
-        ]),
-        [
-          L.bootDisks,
-          storage.bootDisk === 'zfs-mirror'
-            ? v.bootZfsMirror
-            : storage.bootDisk === 'hw-raid'
-              ? v.bootHwRaid
-              : v.bootSingle,
-        ],
-        ...(ssd.data || ssd.boot
-          ? ([
-              [
-                L.ssdClass,
-                [
-                  ssd.data && v.dataSsd(labels.ssdClass[ssd.data]),
-                  ssd.boot && v.bootSsd(labels.ssdClass[ssd.boot]),
-                ]
-                  .filter(Boolean)
-                  .join(', '),
-              ],
-            ] as [string, string][])
           : []),
       ],
     },

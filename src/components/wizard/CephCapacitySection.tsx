@@ -28,6 +28,7 @@ import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { SsdQuestion } from './SsdQuestion.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 const parseOsdSize = decimalParser(0.1, 100, { unit: 'TB' });
@@ -98,6 +99,8 @@ export function CephCapacitySection() {
           ]}
         />
       </div>
+
+      <SsdQuestion field="storage.dataSsd" place="ceph" />
 
       <Field field="storage.ceph.plannedDataTb" label={c.plannedLabel} hint={c.plannedHint}>
         {(id, hint) => (

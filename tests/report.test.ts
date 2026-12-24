@@ -60,6 +60,26 @@ describe('documents', () => {
       }
   });
 
+  it('goes from the hardware up, like the design', () => {
+    const order = [
+      ...['facts', 'inventory', 'racks', 'capacity', 'switchPorts', 'network', 'addresses'],
+      ...['guests', 'migration', 'windows', 'backup', 'security', 'risks', 'parts'],
+    ];
+    for (const level of DOCUMENTS) {
+      const own = chaptersOf(level).filter((c) => order.includes(c));
+      expect(own, level).toEqual(order.filter((c) => own.some((x) => x === c)));
+    }
+    const { chapters } = build(paid, 'design').report;
+    const heads = (id: string) =>
+      chapters
+        .find((c) => c.id === id)!
+        .blocks.flatMap((b) => (b.kind === 'heading' ? [JSON.stringify(b)] : []));
+    const at = (id: string, word: string) => heads(id).findIndex((h) => h.includes(word));
+    expect(at('facts', 'Storage')).toBeLessThan(at('facts', 'Network'));
+    expect(at('network', 'Traffic')).toBeGreaterThan(at('network', 'Physical ports'));
+    expect(at('network', 'Physical ports')).toBeGreaterThanOrEqual(0);
+  });
+
   it.each(SAMPLE_CONFIGS)('%s: commands only in the complete plan', (_, config) => {
     const has = (level: ReportLevel) =>
       build(config, level).report.chapters.flatMap((c) => kinds(c.blocks));

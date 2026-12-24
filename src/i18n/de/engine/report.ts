@@ -735,7 +735,7 @@ export const report: Translation<typeof en> = {
     `Listenpreise ohne Mehrwertsteuer, Stand ${date}. Hardware, Installation und weitere Software sind nicht enthalten.`,
   perCpu: (cpus) => `${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'}`,
   perServer: (servers) => `${servers} Server`,
-  seeNetwork: 'Siehe die Kapitel Netzwerk und Switch-Ports.',
+  seeNetwork: 'Siehe die Kapitel Switch-Ports und Netzwerk.',
   seeGuide: 'Siehe das Kapitel QDevice-Anleitung.',
   filesLeftOut: 'Der Inhalt von Dateien und Skripten ist in diesem Dokument weggelassen.',
 };
