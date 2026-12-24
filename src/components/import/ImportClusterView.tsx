@@ -29,7 +29,8 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { NameForm } from '../start/StartView.tsx';
 import { useProject } from '../../store/projectStore.ts';
-import { CollectorInput, type CollectorText } from '../wizard/CollectorInput.tsx';
+import type { CollectorText } from '../../store/takeReads.ts';
+import { CollectorInput } from '../wizard/CollectorInput.tsx';
 
 const ICON: Record<ImportLine['state'], { icon: typeof Check; className: string }> = {
   found: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },

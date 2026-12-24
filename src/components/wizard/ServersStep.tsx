@@ -1,5 +1,7 @@
 import { useT } from '../../i18n/index.ts';
 import { readsServers } from '../../lib/serverState.ts';
+import { useLoadedReads } from '../../store/loadedReads.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { CollectorPanel } from './InventoryDialog.tsx';
@@ -11,13 +13,15 @@ import { ServerStateQuestion } from './ServerStateQuestion.tsx';
 export function ServersStep() {
   const t = useT();
   const running = useProject((s) => s.config.meta.running === true);
-  const reads = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
+  const asked = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
+  // Read from the panel, also when nobody said that they are there.
+  const waiting = useLoadedReads(useLibraryIndex().activeId).length > 0;
   return (
     <>
       <PurposeQuestion />
       {!running && <ServerStateQuestion />}
       <ServerCountQuestion />
-      {reads && (
+      {(asked || waiting) && (
         <FormSection
           id="inventory"
           field="inventory"

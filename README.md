@@ -138,7 +138,7 @@ docker compose logs strataprox              # shows the setup code
   it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
   who may do what, and the firewall rules
 - **Activity:** on every page you see what is running, what waits for your answer and what has finished, wherever you
-  started it (self-hosted only)
+  started it, and you can have the servers read again from there (self-hosted only)
 - **Known vulnerabilities:** which ones your servers, containers, Docker images, NAS, OPNsense, pfSense, UniFi, other Linux machines and (if you
   allow it) VMs have, which are used in attacks, what to update, and what could not be checked. Only by what the
   makers of the packages say, and nothing about your network goes out. For switches, firewalls and UPS cards it reminds

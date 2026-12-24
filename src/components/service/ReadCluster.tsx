@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { readConnected } from '../../lib/readConnected.ts';
 import { connectServer, readClusterWithPassword } from '../../lib/serviceApi.ts';
-import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import type { CollectorText } from '../../store/takeReads.ts';
 import { ServerLogin } from './ServerLogin.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';

@@ -11,6 +11,7 @@ export const OPERATION_VIEWS = [
   'loss',
   'status',
   'check',
+  'connections',
 ] as const;
 export type OperationView = (typeof OPERATION_VIEWS)[number];
 
@@ -36,6 +37,8 @@ export const PARTS = {
   'op-restore': 'loss',
   'op-ready': 'loss',
   'op-loss': 'loss',
+  'connected-servers': 'connections',
+  'connected-devices': 'connections',
 } as const satisfies Record<string, OperationView>;
 export type Part = keyof typeof PARTS;
 

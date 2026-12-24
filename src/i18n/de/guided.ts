@@ -21,7 +21,7 @@ export const guided: Translation<typeof en> = {
     security: (n) => `${n} für die Sicherheit`,
     restart: 'Ein Neustart steht noch aus',
     oldScript:
-      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Zustand des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
+      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
     start: 'Server für Server vorgehen',
     goOn: 'Mit den Updates weitermachen',
     running: (n, of) => `Eine Update-Runde ist offen: ${n} von ${of} Servern sind fertig.`,
@@ -78,7 +78,6 @@ export const guided: Translation<typeof en> = {
     },
     beforeText:
       'Aus der letzten Auslesung der Server. Was rot ist, solltest du zuerst in Ordnung bringen.',
-    readAgain: 'Server neu auslesen',
     noout:
       'Ceph soll keine Daten verschieben, nur weil ein Server neu startet. Das sagst du ihm hiermit, und am Schluss nimmst du es zurück:',
     order: (hosts) => `In dieser Reihenfolge, der mit den wenigsten Gästen zuerst: ${hosts}`,
@@ -275,7 +274,7 @@ export const guided: Translation<typeof en> = {
     title: 'Firewall-Regeln und Rechte',
     text: 'Wer in Proxmox VE was darf und was seine Firewall durchlässt, Stand der letzten Auslesung. StrataProx bewahrt beides auf, damit es nach einem Verlust zurückkommt. Passwörter, zweite Faktoren und die Werte von API-Tokens hat es nie.',
     oldScript:
-      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Zustand des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
+      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Verbindungen“ neu ein oder lies mit dem aktuellen Skript aus.',
     accounts: (n, admins) =>
       `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, davon dürfen ${admins} alles`,
     who: 'Konto',

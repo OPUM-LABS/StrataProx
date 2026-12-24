@@ -10,6 +10,7 @@ import { hasService } from '../../lib/service.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
+import { openReadWindow } from '../../store/readWindow.ts';
 import { Button } from '../ui/Button.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { useNow } from './useOperation.ts';
@@ -90,7 +91,7 @@ export function ReadyPanel() {
     switch (i.id) {
       case 'reads':
         if (ok) return null;
-        if (!hasService) return go(t.act.read, () => goToPart('op-health'), i.id);
+        if (!hasService) return go(t.act.read, () => openReadWindow('state'), i.id);
         return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToPart('history'), i.id);
       case 'guests':
         return ok ? null : go(t.act.look, () => goToPart('op-health'), i.id);

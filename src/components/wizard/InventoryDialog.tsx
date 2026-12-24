@@ -7,11 +7,11 @@ import { compareServer, identity, matchNode, serversNamed } from '../../engine/s
 import { MAX_NODES } from '../../model/schema.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
-import { addReads, dropRead, updateRead, useLoadedReads } from '../../store/loadedReads.ts';
+import { dropRead, updateRead, useLoadedReads } from '../../store/loadedReads.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { ReadPanel } from '../service/ReadPanel.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 
 const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: string }> = {
   change: { icon: ArrowRight, className: 'text-accent-600 dark:text-accent-400' },
@@ -98,8 +98,6 @@ export function CollectorPanel() {
   const nodes = useMemo(() => allNodes(config), [config]);
   const { activeId } = useLibraryIndex();
   const loaded = useLoadedReads(activeId);
-  // Also when this page is left meanwhile: they are here when somebody comes back.
-  const add = (items: { source: string; text: string }[]) => addReads(activeId, items, locale);
   const update = (id: number, patch: Partial<LoadedRead>) => updateRead(activeId, id, patch);
 
   /** The planned server a loaded file is: chosen by hand, else matched. */
@@ -170,7 +168,7 @@ export function CollectorPanel() {
         </section>
       )}
 
-      <ReadPanel onLoad={add} />
+      <ReadLine into="design" primary={stored.length === 0 && loaded.length === 0} />
 
       {wanted > nodes.length && (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

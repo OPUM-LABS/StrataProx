@@ -2,7 +2,8 @@ import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScri
 import { useT } from '../../i18n/index.ts';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
-import { CollectorInput, type CollectorText } from './CollectorInput.tsx';
+import type { CollectorText } from '../../store/takeReads.ts';
+import { CollectorInput } from './CollectorInput.tsx';
 
 /**
  * The collector the same way wherever servers are read: the command to run, the script, what

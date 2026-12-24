@@ -14,7 +14,7 @@ Without the tick nothing stays on the servers, and you enter the password again 
 
 ## Connect a server
 
-A project without a connection gets one wherever the servers are read, for example under **Operation → Cluster status** or in the design under **Read your servers**:
+All connections of a project are on one page: **Operation → Connections**. It also works before the cluster is built. There you connect a server like this:
 
 1. Choose **“Connect a server”** and enter the address of one server. In a cluster, one is enough.
 2. Compare the fingerprint with the one on the console of the server.
@@ -22,11 +22,17 @@ A project without a connection gets one wherever the servers are read, for examp
 
 **Root may not sign in with a password there?** Then unfold **“Or run a block on the server yourself”** after step 2.
 
-You can read the same servers as often as you like, with **“Read again”**. A new read replaces the one before.
+## Read again
+
+Open **“Activity”** at the top of any page and choose **“Read again”**. Pages that need a fresh read, such as the
+updates or an open change, have the same button beside the time of the last read. A new read replaces the one before.
+
+**No server connected, or not from here?** Then **“Another way”** in the same panel opens a window: read once with the root
+password, or by hand with the collector script.
 
 ## While it reads
 
-You need not wait on the page. **“Activity”** at the top of every page shows what is running, and what came of it in the
+You need not wait on the page. **“Activity”** shows what is running, and what came of it in the
 last 24 hours. A read started in the design waits under **Read your servers** until you decide what to take over; this
 holds as long as the tab stays open. The same panel shows downloads, new VMs, and the scripts of a deployment. When a script asks
 something, the button turns yellow and the title of the tab has the number of questions.

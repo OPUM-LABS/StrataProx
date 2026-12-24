@@ -18,7 +18,7 @@ export const service = {
     ended: (n: number) => `${n} finished`,
     none: 'Nothing is running.',
     noneText:
-      'What takes a while is shown here, whichever page you start it on. It goes on when you open another page.',
+      'What takes a while is shown here, whichever page you start it on. You can open another page meanwhile.',
     groups: {
       waiting: 'Waits for you',
       running: 'Running',
@@ -104,8 +104,37 @@ export const service = {
       },
     },
   },
+  /** Reading the servers of the open project, from any page. */
+  reads: {
+    title: 'Read the servers',
+    text: 'Reading changes nothing on them.',
+    at: (when: string) => `Read on ${when}`,
+    never: 'Not read yet',
+    servers: 'Servers',
+    devices: (n: number) => (n === 1 ? '1 other machine' : `${n} other machines`),
+    other: 'Another way',
+    connections: 'Connections',
+    connectionsText:
+      'What StrataProx reads or reminds you of: the servers, the backup server, NAS, firewalls and other devices.',
+    serversTitle: 'Servers and backup server',
+    serversText: 'StrataProx reads them over SSH. It changes nothing on them.',
+    nightly: (at: string) => `They are also read every night at ${at}. When, and what has changed:`,
+    onlyHosted: 'Only in the self-hosted StrataProx',
+    onlyHostedText:
+      'This version in the browser has no connection to your servers. Here you read them by hand with the collector script.',
+    connectText:
+      'The best way is to connect one server. StrataProx then reads all of them with one click, and every night by itself.',
+    once: 'Read once with the root password, without staying connected',
+    byHand: 'Read by hand with the script',
+    close: 'Close',
+    outdated:
+      'The collector on the server is too old, so it has to be set up again before the next read.',
+    toConnection: 'To the connection',
+    undecided: (n: number) =>
+      `${n === 1 ? '1 server was' : `${n} servers were`} read for the design. Look at what differs, and decide what to take over.`,
+    decide: 'Show in the design',
+  },
   reading: {
-    title: 'Read over SSH',
     none: 'No server of this project is connected yet. In a cluster one server is enough: it reads the others too.',
     backupHint:
       'The Proxmox Backup Server can be connected in the same way. Then StrataProx also sees whether its datastores have room, whether its jobs run and whether the copy elsewhere is up to date.',
@@ -245,9 +274,9 @@ export const service = {
     none: 'None (not updated at night)',
     others: 'Connected for other projects',
     followsHint:
-      'Connected under “Operation → Cluster status”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
+      'Connected under “Operation → Connections”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
     noServers:
-      'No server is connected to StrataProx yet. Connect one under “Operation → Cluster status”.',
+      'No server is connected to StrataProx yet. Connect one under “Operation → Connections”.',
     schedule: 'Nightly read',
     at: 'Time',
     atHint: (zone: string) => `In the time zone of StrataProx, ${zone}.`,
@@ -321,7 +350,7 @@ export const service = {
     names: 'A server or cluster name has characters that Proxmox VE does not allow.',
     password: 'The server does not take this password for root.',
     proxmox:
-      'This is a Proxmox server. Connect it under Operation → Cluster status: there StrataProx reads more than its packages.',
+      'This is a Proxmox server. Connect it under Operation → Connections, among the servers: there StrataProx reads more than its packages.',
     rootLogin:
       'The SSH server there lets nobody sign in as root, not even with a key. Allow it only for keys that can start a single command: write `PermitRootLogin forced-commands-only` into /etc/ssh/sshd_config, reload the SSH server and try again.',
     noIpFire: 'This is no IPFire. Connect another Linux machine as one.',

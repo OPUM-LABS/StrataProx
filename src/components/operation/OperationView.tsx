@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, RefreshCw } from 'lucide-react';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { candidates, testedCount } from '../../engine/restoreTest.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -12,7 +12,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
-import { Button } from '../ui/Button.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskList } from './TaskList.tsx';
@@ -151,12 +151,7 @@ function Today({
       {(unread || state.stale) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
           <p className="min-w-0 flex-1 basis-64 text-sm">{unread ? o.neverRead : o.oldRead}</p>
-          <Button
-            icon={<RefreshCw className="h-4 w-4" aria-hidden />}
-            onClick={() => goToPart('op-health')}
-          >
-            {o.toRead}
-          </Button>
+          <ReadLine primary />
         </div>
       )}
       {wrong > 0 && (

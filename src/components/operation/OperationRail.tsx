@@ -5,10 +5,12 @@ import {
   HeartPulse,
   LifeBuoy,
   ListTodo,
+  Plug,
   ShieldCheck,
 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import type { OperationView } from '../../lib/places.ts';
+import { hasService } from '../../lib/service.ts';
 import { PageRail } from '../ui/PageRail.tsx';
 import { useOperationCounts } from './useOperationCounts.ts';
 
@@ -39,6 +41,15 @@ export function OperationRail({ current }: { current: OperationView }) {
         { route: { view: 'loss' }, title: o.loss, icon: LifeBuoy },
         { route: { view: 'status' }, title: o.health, icon: HeartPulse },
         { route: { view: 'check' }, title: o.against, icon: GitCompare },
+        ...(hasService
+          ? [
+              {
+                route: { view: 'connections' as const },
+                title: t.service.reads.connections,
+                icon: Plug,
+              },
+            ]
+          : []),
       ]}
     />
   );

@@ -89,6 +89,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
+/** For what is no component. */
+export const watchActivity = subscribe;
 const snapshot = () => view;
 export const knownActivity = (): readonly ActivityItem[] => view.items;
 export const useActivity = (): ActivityView => useSyncExternalStore(subscribe, snapshot, snapshot);

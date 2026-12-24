@@ -1,16 +1,13 @@
 import { useMemo } from 'react';
-import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
-import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServers.ts';
+import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { usePendingEdits } from '../change/usePendingEdits.ts';
-import { CheckLines } from '../output/CheckLines.tsx';
 import { CheckResult } from '../output/CheckResult.tsx';
-import { useServerReads } from '../output/useServerReads.ts';
-import { ReadPanel } from '../service/ReadPanel.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -29,7 +26,6 @@ export function DesignCheckView() {
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   const pending = usePendingEdits();
-  const { messages, load } = useServerReads();
   const state = useMemo(
     () => runningState({ config, servers, change, asRuns }),
     [config, servers, change, asRuns],
@@ -40,7 +36,6 @@ export function DesignCheckView() {
     [state, network, locale],
   );
   const read = report.oldest !== '';
-  const failed = messages.filter((m) => m.state === 'fail');
   return (
     <div className="flex flex-col gap-5">
       <header>
@@ -60,18 +55,9 @@ export function DesignCheckView() {
         </Banner>
       )}
       <FormSection id="check-result" title={o.result} description={read ? undefined : o.neverRead}>
+        <ReadLine primary={!read} />
         <CheckResult report={report} take={!change} />
-      </FormSection>
-      <FormSection id="check-read" title={o.readServers} description={o.readText}>
-        <div aria-live="polite" className="empty:hidden">
-          {failed.length > 0 && <CheckLines lines={failed} />}
-        </div>
-        <ReadPanel
-          onLoad={load}
-          peers={checkPeers(state.config, network)}
-          command={checkCommand(state.config, network, COLLECTOR_FILENAME)}
-          openByHand
-        />
+        <p className="text-xs text-slate-600 dark:text-slate-400">{o.readText}</p>
       </FormSection>
     </div>
   );

@@ -8,7 +8,7 @@ import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
 import { TopBar } from './components/layout/TopBar.tsx';
 import { PageFileDrop } from './components/import/PageFileDrop.tsx';
-import type { CollectorText } from './components/wizard/CollectorInput.tsx';
+import type { CollectorText } from './store/takeReads.ts';
 import { fileKind } from './engine/collector.ts';
 import { openProjectFile, type ImportOutcome } from './store/openProjectFile.ts';
 import { importSession, setImportSession, useImportSession } from './store/importSession.ts';
@@ -23,6 +23,7 @@ import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
+import { ConnectionsView } from './components/operation/ConnectionsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
 import { RestoreTestView } from './components/guided/RestoreTestView.tsx';
 import { SecurityView } from './components/security/SecurityView.tsx';
@@ -39,6 +40,7 @@ import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { useDateLocale, useDocumentLang, useT } from './i18n/index.ts';
 import { ProjectSyncBanner } from './components/service/ProjectSyncBanner.tsx';
+import { ReadWindow } from './components/service/ReadWindow.tsx';
 import { Banner } from './components/ui/Banner.tsx';
 import { Button } from './components/ui/Button.tsx';
 import { BackupStep } from './components/wizard/BackupStep.tsx';
@@ -417,6 +419,8 @@ export default function App() {
               <StatusView key={activeId} />
             ) : route.view === 'loss' ? (
               <LossView key={activeId} />
+            ) : route.view === 'connections' ? (
+              <ConnectionsView key={activeId} />
             ) : route.view === 'check' ? (
               <DesignCheckView key={activeId} />
             ) : route.view === 'restore-test' ? (
@@ -512,7 +516,8 @@ export default function App() {
         <AppFooter className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-6" />
       </div>
       {printing && <PrintDocument />}
-      <ActivityPanel making={making} />
+      <ActivityPanel making={making} view={route.view} />
+      <ReadWindow key={`window ${activeId}`} />
       <Followers key={activeId} view={route.view} />
       <PageFileDrop onFiles={dropFiles} />
     </>

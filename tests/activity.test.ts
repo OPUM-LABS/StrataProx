@@ -11,7 +11,7 @@ import type { Deployments } from '../service/deployments.ts';
 import { IsoStore } from '../service/isoStore.ts';
 import { mayAsk } from '../service/roles.ts';
 import { groupActivity, placeOf } from '../src/lib/activityGroups.ts';
-import { endedReads, nobodyTakes, startedRead, takeRead, takesReads } from '../src/lib/pendingReads.ts'; // prettier-ignore
+import { endedReads, notStarted, startedRead } from '../src/lib/pendingReads.ts';
 import type { ActivityItem, DeployRun } from '../src/lib/serviceTypes.ts';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
@@ -173,7 +173,9 @@ describe('the panel', () => {
     const to = (more: Partial<ActivityItem>, runs = false) => placeOf(item('pve1', more), runs);
     expect(to({ of: 'cluster' })!.route).toEqual({ view: 'wizard', step: 'servers' });
     expect(to({ of: 'cluster' }, true)!.route).toEqual({ view: 'status' });
-    expect(to({ of: 'device' }, true)!.route).toEqual({ view: 'security' });
+    expect(to({ of: 'device' }, true)!.route).toEqual({ view: 'connections' });
+    // Put right where it is connected.
+    expect(to({ of: 'cluster', state: 'failed' }, true)!.route).toEqual({ view: 'connections' });
     expect(to({ kind: 'guest', guest: 200 })!.route).toEqual({ view: 'guests', guest: 200 });
     expect(to({ kind: 'deploy', number: 1 })!.at).toBe('[data-guide="host pve1"]');
     expect(to({ kind: 'deploy', question: { kind: 'unlock', text: '' } })!.at).toContain('locked');
@@ -185,27 +187,21 @@ describe('the panel', () => {
   });
 });
 
-describe('a read whose page was left', () => {
-  it('is taken in once, by the page or for it', () => {
-    startedRead('a', 'p1', [item('old', { server: 'a', state: 'done', end: 'x' })]);
+describe('a read that was started', () => {
+  it('is taken in once, for its project and where it belongs', () => {
+    startedRead('a', 'p1', 'design', [item('old', { server: 'a', state: 'done', end: 'x' })]);
     // The one from before is not it, and the new one still runs.
     expect(endedReads([item('old', { server: 'a', state: 'done', end: 'x' })])).toEqual([]);
     expect(endedReads([item('new', { server: 'a' })])).toEqual([]);
     const ended = [item('new', { server: 'a', state: 'done', end: 'y' })];
-    expect(endedReads(ended)).toEqual([{ server: 'a', project: 'p1', ok: true }]);
+    expect(endedReads(ended)).toEqual([{ server: 'a', project: 'p1', into: 'design', ok: true }]);
     expect(endedReads(ended)).toEqual([]);
 
-    startedRead('a', 'p1');
-    expect(takeRead('a', 'p2')).toBe(false);
-    expect([takeRead('a', 'p1'), takeRead('a', 'p1')]).toEqual([true, false]);
-    startedRead('a', 'p1');
+    startedRead('a', 'p1', 'state');
     expect(endedReads([item('n', { server: 'a', state: 'failed', end: 'y' })])[0]!.ok).toBe(false);
-  });
-
-  it('is left to a page that takes it', () => {
-    const gone = takesReads();
-    expect(nobodyTakes()).toBe(false);
-    gone();
-    expect(nobodyTakes()).toBe(true);
+    // Refused before it began.
+    startedRead('a', 'p1', 'state');
+    notStarted('a');
+    expect(endedReads(ended)).toEqual([]);
   });
 });

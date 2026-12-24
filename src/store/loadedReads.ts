@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { readCollectorFile } from '../engine/collector.ts';
 import { isNewer, type LoadedRead, withRead } from '../engine/loadedReads.ts';
 import { compareServer, matchNode } from '../engine/serverImport.ts';
-import type { Locale } from '../i18n/index.ts';
+import type { CheckLine } from '../engine/verifyServers.ts';
+import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
 
@@ -26,21 +27,35 @@ export function addReads(
   project: string,
   items: readonly { source: string; text: string }[],
   locale: Locale,
-): void {
+): CheckLine[] {
+  const active = projectLibrary().getIndex().activeId === project;
+  const lines: CheckLine[] = [];
   // A bundle (--hosts, --cluster) holds several servers: one card each.
   const reads = items.flatMap(({ source, text }) =>
-    readCollectorFile(text).map(({ host, parse }): LoadedRead => ({
-      id: nextId++,
-      source: host ? `${host} · ${source}` : source,
-      host: parse.ok ? parse.value.host : host,
-      parse,
-      node: null,
-      applied: false,
-    })),
+    readCollectorFile(text).flatMap(({ host, parse, backup }): LoadedRead[] => {
+      // What a backup server says about itself is nothing to decide on.
+      if (backup && !parse.ok && parse.error === 'backupServer') {
+        if (active) {
+          projectStore.getState().storeBackupServer(backup);
+          lines.push({ state: 'pass', text: MESSAGES[locale].output.check.backupServer(backup.host) }); // prettier-ignore
+        }
+        return [];
+      }
+      return [
+        {
+          id: nextId++,
+          source: host ? `${host} · ${source}` : source,
+          host: parse.ok ? parse.value.host : host,
+          parse,
+          node: null,
+          applied: false,
+        },
+      ];
+    }),
   );
   change(project, (list) => reads.reduce<readonly LoadedRead[]>(withRead, list));
   // Another project was opened meanwhile: it waits for this one to come back.
-  if (projectLibrary().getIndex().activeId !== project) return;
+  if (!active) return lines;
   // Where the plan says the same, there is nothing to decide: the project gets the newer read.
   for (const { parse } of reads) {
     if (!parse.ok) continue;
@@ -54,6 +69,7 @@ export function addReads(
     )
       now.storeServer(node, parse.value);
   }
+  return lines;
 }
 
 export const updateRead = (project: string, id: number, patch: Partial<LoadedRead>): void =>
@@ -65,5 +81,6 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
+export const waitingReads = (project: string): readonly LoadedRead[] => kept.get(project) ?? NONE;
 export const useLoadedReads = (project: string): readonly LoadedRead[] =>
-  useSyncExternalStore(subscribe, () => kept.get(project) ?? NONE);
+  useSyncExternalStore(subscribe, () => waitingReads(project));

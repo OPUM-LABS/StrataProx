@@ -11,7 +11,7 @@ export const output = {
   check: {
     title: 'Check against the design',
     intro:
-      'When the setup is done, run this on one server as root. It reads every server again and pings each planned address at its MTU; it changes nothing. Load the file it writes here: you see what matches the plan, and the steps it proves are ticked.',
+      'When the setup is done, read the servers again. They also ping each planned address at its MTU, and nothing is changed. You see what matches the plan, and the steps it proves are ticked.',
     introApp:
       'StrataProx reads every server again, pings each planned address at its MTU and compares it with the plan. It changes nothing, and ticks the steps it proves.',
     fits: 'Everything StrataProx can compare matches the design',
@@ -54,8 +54,6 @@ export const output = {
     unlock: 'Unlock the key',
     notConnected: 'No server is connected yet.',
     unreachable: (hosts: string) => `Could not be read just now: ${hosts}.`,
-    byHand: 'Read by hand instead',
-    how: 'How to read the servers',
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
     backupServer: (host: string) => `${host}: what the backup server says about itself is here now`,
     loaded: (host: string, node: string) =>
@@ -583,7 +581,6 @@ export const output = {
     againstText:
       'Whether the servers are set up as the design says. Everything StrataProx shows and plans builds on it.',
     result: 'Result',
-    readServers: 'Read the servers',
     readText:
       'Reading changes nothing. The servers also ping each other, which shows whether large packets get through.',
     duringChange: (name: string) => `A change is open: ${name}`,

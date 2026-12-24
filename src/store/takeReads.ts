@@ -1,0 +1,136 @@
+import { useSyncExternalStore } from 'react';
+import { provenSteps } from '../engine/changeChecks.ts';
+import { buildChangePlan } from '../engine/changePlan.ts';
+import { readCollectorFile } from '../engine/collector.ts';
+import { isDone } from '../engine/deploymentPlan.ts';
+import { nodeInfo } from '../engine/networkRenderer.ts';
+import { matchNode } from '../engine/serverImport.ts';
+import type { CheckLine } from '../engine/verifyServers.ts';
+import { MESSAGES, type Locale } from '../i18n/index.ts';
+import type { Into } from '../lib/pendingReads.ts';
+import type { Change } from '../model/schema.ts';
+import { addReads } from './loadedReads.ts';
+import { projectLibrary } from './projectLibrary.ts';
+import { projectStore } from './projectStore.ts';
+
+/** Everything the collector wrote goes into a project here, whichever page it was read on. */
+
+export interface CollectorText {
+  source: string;
+  text: string;
+  /** The connected server that read it. */
+  connection?: string;
+}
+
+/** What the last read brought; a page shows what of it did not work. */
+export interface ReadOutcome {
+  project: string;
+  into: Into;
+  at: number;
+  lines: CheckLine[];
+  /** The steps of the open change it showed as done; null = no change was open. */
+  ticked: string[] | null;
+  /** That change. */
+  change?: string;
+}
+
+/** Keeps collector files as the servers' newest read, without changing the plan. */
+export function storeReads(
+  project: string,
+  items: readonly CollectorText[],
+  locale: Locale,
+): CheckLine[] {
+  const out: CheckLine[] = [];
+  // Another project was opened while it ran: it is not about that one.
+  if (projectLibrary().getIndex().activeId !== project) return out;
+  const t = MESSAGES[locale];
+  const c = t.output.check;
+  const { config, change, storeServer, storeBackupServer, completeByRead } =
+    projectStore.getState();
+  for (const { source, text } of items)
+    for (const { host, parse, backup } of readCollectorFile(text)) {
+      if (backup) storeBackupServer(backup);
+      if (!parse.ok && parse.error === 'backupServer') {
+        out.push({ state: 'pass', text: c.backupServer(backup!.host) });
+        continue;
+      }
+      if (!parse.ok) {
+        const e = t.wizard.inventory.errors;
+        const why =
+          parse.error === 'unreachable' ? e.unreachable(parse.detail ?? '') : e[parse.error];
+        out.push({ state: 'fail', text: `${host || source}: ${why}` });
+        continue;
+      }
+      // While a change is open, a server that leaves is only known from the state before.
+      const before = change && matchNode(change.before, parse.value);
+      const node = before ?? matchNode(config, parse.value);
+      if (node === null) {
+        out.push({ state: 'fail', text: c.unmatched(parse.value.host) });
+        continue;
+      }
+      storeServer(node, parse.value);
+      const planned = nodeInfo(before && change ? change.before : config, node).hostname;
+      out.push({ state: 'pass', text: c.loaded(parse.value.host, planned) });
+    }
+  if (out.some((l) => l.state === 'pass')) completeByRead();
+  return out;
+}
+
+/** Ticks the steps of an open change that the servers show as done; their titles. */
+function tickChange(change: Change, at: number, locale: Locale): string[] {
+  const { config, servers, checklistState, tickSteps } = projectStore.getState();
+  const plan = buildChangePlan(config, change, locale);
+  const done = (key: string) => isDone(checklistState, key);
+  const keys = provenSteps(plan, change, config, servers, (s) => done(s.key), at, locale).filter(
+    // One that was unticked by hand stays so.
+    (k) => checklistState[k] === undefined,
+  );
+  tickSteps(keys);
+  return [...plan.before, ...plan.change, ...plan.after]
+    .filter((s) => keys.includes(s.key))
+    .map((s) => s.title);
+}
+
+let last: ReadOutcome | null = null;
+const listeners = new Set<() => void>();
+const set = (next: ReadOutcome | null) => {
+  last = next;
+  for (const l of listeners) l();
+};
+
+/** Takes a read in for the project it was made for, and says what came of it. */
+export function takeIn(
+  project: string,
+  items: readonly CollectorText[],
+  into: Into,
+  locale: Locale,
+): ReadOutcome {
+  const { change } = projectStore.getState();
+  const at = Date.now();
+  // Parts of one read come one after the other: the backup server beside the cluster.
+  const same = last !== null && last.project === project && last.into === into && at - last.at < 5000; // prettier-ignore
+  const before = same ? last! : null;
+  const lines =
+    into === 'design' ? addReads(project, items, locale) : storeReads(project, items, locale);
+  const read = into === 'state' && lines.some((l) => l.state === 'pass');
+  const ticked = read && change ? tickChange(change, at, locale) : null;
+  const outcome: ReadOutcome = {
+    ...{ project, into, at, lines: [...(before?.lines ?? []), ...lines] },
+    ticked: ticked ? [...(before?.ticked ?? []), ...ticked] : (before?.ticked ?? null),
+    ...(change && { change: change.startedAt }),
+  };
+  set(outcome);
+  return outcome;
+}
+
+/** Another read begins: what the one before said is no longer of interest. */
+export const forgetOutcome = (): void => void (last && set(null));
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+export function useReadOutcome(project: string): ReadOutcome | null {
+  const outcome = useSyncExternalStore(subscribe, () => last);
+  return outcome?.project === project ? outcome : null;
+}

@@ -1,7 +1,7 @@
 import { FileUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import type { CollectorText } from '../../store/takeReads.ts';
 
 const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
 

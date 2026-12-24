@@ -31,6 +31,7 @@ import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -39,7 +40,6 @@ import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { WaitingUpdates } from '../operation/WaitingUpdates.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
-import { ReadAgain } from './ReadAgain.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['before', 'servers', 'after'] as const;
@@ -196,12 +196,7 @@ function Before({ config, started }: { config: ProjectConfig; started: boolean }
     <>
       <p className={muted}>{t.beforeText}</p>
       <CheckLines lines={lines} />
-      <details className="text-sm" open={bad && !started ? true : undefined}>
-        <summary className="cursor-pointer font-medium">{t.readAgain}</summary>
-        <div className="mt-3 flex flex-col gap-3">
-          <ReadAgain />
-        </div>
-      </details>
+      <ReadLine primary={bad && !started} />
       {noout && (
         <div>
           <p className="text-sm">{t.noout}</p>
@@ -392,7 +387,7 @@ function CheckServer({ round, config, server, onNext }: PartProps) {
       <div aria-live="polite">
         <CheckLines lines={lines} />
       </div>
-      <ReadAgain />
+      <ReadLine primary={!read} />
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">{t.check.byHand}</summary>
         <Commands text={checkCommands(config)} />

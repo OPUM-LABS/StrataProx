@@ -1,4 +1,4 @@
-import { Activity, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Network, X } from 'lucide-react'; // prettier-ignore
+import { Bell, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Network, X } from 'lucide-react'; // prettier-ignore
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -6,14 +6,15 @@ import { groupActivity, placeOf } from '../../lib/activityGroups.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { setDeployMode } from '../../lib/deployMode.ts';
 import { goToElement } from '../../lib/focusField.ts';
-import { toHash } from '../../lib/hashNav.ts';
-import { hasService } from '../../lib/service.ts';
+import { toHash, type Route } from '../../lib/hashNav.ts';
+import { canEdit, hasService } from '../../lib/service.ts';
 import type { ActivityItem } from '../../lib/serviceTypes.ts';
 import { showActivity, useActivity } from '../../store/activity.ts';
 import { useLoadedReads } from '../../store/loadedReads.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { ReadNow } from './ReadNow.tsx';
 
 /** `making`: a new project is being made, so nothing of the open one is shown as its own. */
 function useGroups(making: boolean) {
@@ -56,7 +57,7 @@ export function ActivityButton({ making }: { making: boolean }) {
       <Button
         id="activity-button"
         variant="ghost"
-        icon={going > 0 && waiting.length === 0 ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Activity className="h-4 w-4" />} // prettier-ignore
+        icon={going > 0 && waiting.length === 0 ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Bell className="h-4 w-4" />} // prettier-ignore
         aria-expanded={open}
         aria-controls="activity"
         title={t.title}
@@ -80,16 +81,25 @@ export function ActivityButton({ making }: { making: boolean }) {
 }
 
 /** Lies over the right side of any page; the page can be used all the same. */
-export function ActivityPanel({ making }: { making: boolean }) {
+export function ActivityPanel({ making, view }: { making: boolean; view: Route['view'] }) {
   const { open } = useActivity();
-  return open && hasService ? <Panel making={making} /> : null;
+  return open && hasService ? <Panel making={making} view={view} /> : null;
 }
 
-function Panel({ making }: { making: boolean }) {
+function Panel({ making, view }: { making: boolean; view: Route['view'] }) {
   const t = useT().service.activity;
   const { waiting, running, finished, others } = useGroups(making);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => head.current?.focus({ preventScroll: true }), []);
+  // Whoever goes on with the page is done with it; the button closes it by itself.
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      const at = e.target as Element | null;
+      if (!at?.closest('#activity, #activity-button')) showActivity(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, []);
   const close = () => {
     showActivity(false);
     document.getElementById('activity-button')?.focus();
@@ -123,8 +133,9 @@ function Panel({ making }: { making: boolean }) {
           onClick={close}
         />
       </div>
+      {!making && canEdit && <ReadNow view={view} />}
       {empty && (
-        <div className="mt-2 text-sm">
+        <div className="mt-4 text-sm">
           <p>{t.none}</p>
           <p className="mt-1 text-slate-600 dark:text-slate-400">{t.noneText}</p>
         </div>
@@ -189,8 +200,8 @@ function Item({ item: i, foreign }: { item: ActivityItem; foreign: boolean }) {
     if (!place) return;
     if (place.route.view === 'output') setDeployMode('app');
     goToElement(toHash(place.route), place.at ? [place.at] : []);
-    // On a phone it covers the page.
-    if (window.matchMedia('(max-width: 640px)').matches) showActivity(false);
+    // It would lie over what it leads to.
+    showActivity(false);
   };
   return (
     <li className="flex items-start gap-2.5 py-2.5">

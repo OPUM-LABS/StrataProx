@@ -1,7 +1,7 @@
 import { Download, Plug, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
-import { useDateLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import {
   addServer,
   connectServer,
@@ -10,61 +10,49 @@ import {
   reconnectServer,
   removeServer,
   ServiceFailure,
-  serviceState,
-  startRead,
 } from '../../lib/serviceApi.ts';
-import { startedRead, takeRead, takesReads } from '../../lib/pendingReads.ts';
+import type { Into } from '../../lib/pendingReads.ts';
+import { goToPart } from '../../lib/places.ts';
 import { followsNone } from '../../lib/connectedServers.ts';
-import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
-import { isAdmin } from '../../lib/service.ts';
-import { knownActivity } from '../../store/activity.ts';
+import type { ServiceServer } from '../../lib/serviceTypes.ts';
+import { canEdit, isAdmin } from '../../lib/service.ts';
+import { refreshConnections, useConnections } from '../../store/connections.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
+import { takeIn } from '../../store/takeReads.ts';
 import { Button } from '../ui/Button.tsx';
-import { SubPanel } from '../ui/SubPanel.tsx';
-import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { ByHand } from './ByHand.tsx';
 import { PasswordForm } from './PasswordForm.tsx';
 import { ServerLogin } from './ServerLogin.tsx';
 import { useConnectedServers } from './useConnectedServers.ts';
+import { startReads } from './useReading.ts';
 
-const POLL_MS = 2000;
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /**
- * Servers the self-hosted service reads over SSH (PLAN.md v2.0 item 3): “Read now” takes the
- * place of running the collector, copying its file and loading it. Shown are those of the open
- * project; the connections of other projects are folded away, to take one over or to remove it.
+ * The servers of the open project StrataProx reads over SSH (PLAN.md v2.0 item 3), and its backup
+ * server: connecting, reading, putting right, removing. The connections of other projects are
+ * folded away, to take one over or to remove it.
  */
-export function ReadServers({
-  onLoad,
-  peers = [],
-}: {
-  onLoad: (items: CollectorText[]) => void;
-  peers?: string[];
-}) {
-  const { reading: t, failures: errors } = useT().service;
-  const [state, setState] = useState<ServiceState | null>(null);
+export function ReadServers({ into }: { into: Into }) {
+  const T = useT();
+  const { reading: t, failures: errors, reads: w, history: h } = T.service;
+  const locale = useLocale();
+  const { state, error: unknown } = useConnections();
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const load = useRef(onLoad);
-  useEffect(() => {
-    load.current = onLoad;
-  });
-
-  const attempt = useCallback(
-    async (run: () => Promise<void>) => {
-      try {
-        await run();
-        setError(null);
-      } catch (e) {
-        setError(errors[e instanceof ServiceFailure ? e.code : 'offline']);
-      }
-    },
-    [errors],
-  );
-  const use = useCallback(async (s: ServiceServer) => {
-    load.current([{ source: s.address, text: await newestRead(s.id) }]);
+  const attempt = async (run: () => Promise<void>) => {
+    try {
+      await run();
+      setError(null);
+    } catch (e) {
+      setError(errors[e instanceof ServiceFailure ? e.code : 'offline']);
+    }
+  };
+  const use = async (s: ServiceServer) => {
+    const text = await newestRead(s.id);
+    takeIn(projectLibrary().getIndex().activeId, [{ source: s.address, text }], into, locale);
     // From now on the service puts its nightly reads into this project.
     const project = projectStore.getState();
     if (s.last?.backup) {
@@ -72,61 +60,35 @@ export function ReadServers({
       if (project.follows === s.id) project.setFollows(null);
       project.setFollowsBackup(s.id);
     } else project.setFollows(s.id);
-  }, []);
-  const refresh = useCallback(
-    () =>
-      attempt(async () => {
-        const next = await serviceState();
-        setState(next);
-        for (const s of next.servers) {
-          if (s.reading || !takeRead(s.id, projectLibrary().getIndex().activeId)) continue;
-          if (!s.error) await use(s);
-        }
-      }),
-    [attempt, use],
-  );
-
-  useEffect(() => {
-    void Promise.resolve().then(refresh);
-  }, [refresh]);
-  // What was started here before the page was left is taken in here again.
-  useEffect(() => takesReads(), []);
+  };
   const { own, others } = useConnectedServers(state?.servers);
+  const follows = useProject((s) => s.follows);
+  const followsBackup = useProject((s) => s.followsBackup);
   // One server of the cluster first; then the backup server, if nothing is read of it yet.
   const wantsBackup =
     useProject((s) => s.config.backup.solution.includes('pbs') && !s.followsBackup) &&
     own.some((s) => s.last && !s.last.backup);
-  const busy = state?.servers.some((s) => s.reading) ?? false;
-  useEffect(() => {
-    if (!busy) return;
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [busy, refresh]);
-
-  const readNow = (id: string) =>
-    attempt(async () => {
-      startedRead(id, projectLibrary().getIndex().activeId, knownActivity());
-      await startRead(id, peers);
-      await refresh();
-    });
-
+  const readNow = (id: string) => attempt(() => startReads([id], into));
   const forget = (s: ServiceServer) =>
     attempt(async () => {
       await removeServer(s.id);
-      await refresh();
+      await refreshConnections();
     });
   const remove = (s: ServiceServer) => {
     if (window.confirm(t.removeConfirm(s.address))) void forget(s);
   };
+  const said = error ?? (unknown && errors[unknown]);
 
   return (
-    <SubPanel
-      title={t.title}
-      meta={
+    <FormSection
+      id="connected-servers"
+      title={w.serversTitle}
+      description={w.serversText}
+      aside={
         isAdmin && (
           <Button
             variant={state && own.length === 0 && !connecting ? 'primary' : 'secondary'}
-            icon={<Plug className="h-4 w-4" />}
+            icon={<Plug className="h-4 w-4" aria-hidden />}
             onClick={() => setConnecting(!connecting)}
           >
             {connecting ? t.cancel : t.connect}
@@ -134,21 +96,6 @@ export function ReadServers({
         )
       }
     >
-      {state && own.length === 0 && !connecting && <p className="px-4 py-3 text-sm">{t.none}</p>}
-      {own.map((s) => (
-        <ServerRow
-          key={s.id}
-          server={s}
-          publicKey={state!.key}
-          onRead={() => void readNow(s.id)}
-          onUse={() => void attempt(() => use(s))}
-          onRemove={() => void forget(s)}
-          onRemoved={() => void refresh()}
-        />
-      ))}
-      {state && wantsBackup && !connecting && (
-        <p className={`px-4 py-3 ${muted}`}>{t.backupHint}</p>
-      )}
       {connecting && state && (
         <Connect
           publicKey={state.key}
@@ -161,12 +108,46 @@ export function ReadServers({
           }}
         />
       )}
-      {error && (
-        <p role="alert" className="px-4 py-3 text-sm text-red-700 dark:text-red-400">
-          {error}
+      {state && own.length === 0 && !connecting && <p className="text-sm">{t.none}</p>}
+      {own.length > 0 && (
+        <ul className="flex flex-col gap-4">
+          {own.map((s) => (
+            <li key={s.id}>
+              <ServerRow
+                server={s}
+                publicKey={state!.key}
+                onRead={() => void readNow(s.id)}
+                onUse={
+                  into === 'state' && [follows, followsBackup].includes(s.id)
+                    ? undefined
+                    : () => void attempt(() => use(s))
+                }
+                onRemove={() => void forget(s)}
+                onRemoved={() => void refreshConnections()}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {state && wantsBackup && !connecting && <p className={muted}>{t.backupHint}</p>}
+      {state && own.length > 0 && (
+        <p className={muted}>
+          {w.nightly(state.schedule.at)}{' '}
+          <button
+            type="button"
+            onClick={() => goToPart('history')}
+            className="cursor-pointer font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
+          >
+            {h.title}
+          </button>
         </p>
       )}
-      {others.length > 0 && (
+      {said && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {said}
+        </p>
+      )}
+      {canEdit && others.length > 0 && (
         <OtherServers
           servers={others}
           onTake={(s) => {
@@ -177,7 +158,7 @@ export function ReadServers({
           onRemove={remove}
         />
       )}
-    </SubPanel>
+    </FormSection>
   );
 }
 
@@ -204,7 +185,7 @@ function OtherServers({
     }));
   }, [open]);
   return (
-    <details className="px-4 py-3 text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">{t.others(servers.length)}</summary>
       <p className="mt-2 text-slate-600 dark:text-slate-400">{t.othersText}</p>
       <ul className="mt-2 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
@@ -249,7 +230,8 @@ function ServerRow({
   server: ServiceServer;
   publicKey: string;
   onRead: () => void;
-  onUse: () => void;
+  /** Undefined: the project has it already. */
+  onUse: (() => void) | undefined;
   /** Only here: the key stays on the server. */
   onRemove: () => void;
   onRemoved: () => void;
@@ -261,7 +243,7 @@ function ServerRow({
   const dates = useDateLocale();
   const time = (at: string) => new Date(at).toLocaleString(dates);
   return (
-    <div className="flex flex-col gap-2 px-4 py-3">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <p className="font-mono text-sm font-medium break-all">{s.address}</p>
@@ -274,17 +256,18 @@ function ServerRow({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            disabled={s.reading || s.outdated}
-            aria-describedby={s.outdated ? `${s.id}-outdated` : undefined}
-            title={s.outdated ? (isAdmin ? t.outdatedNow : t.outdatedAsk) : undefined}
-            icon={<RefreshCw className={`h-4 w-4 ${s.reading ? 'animate-spin' : ''}`} />}
-            onClick={onRead}
-          >
-            <span aria-live="polite">{s.reading ? t.running : s.last ? t.again : t.now}</span>
-          </Button>
-          {s.last && !s.reading && (
+          {canEdit && (
+            <Button
+              disabled={s.reading || s.outdated}
+              aria-describedby={s.outdated ? `${s.id}-outdated` : undefined}
+              title={s.outdated ? (isAdmin ? t.outdatedNow : t.outdatedAsk) : undefined}
+              icon={<RefreshCw className={`h-4 w-4 ${s.reading ? 'animate-spin' : ''}`} />}
+              onClick={onRead}
+            >
+              <span aria-live="polite">{s.reading ? t.running : s.last ? t.again : t.now}</span>
+            </Button>
+          )}
+          {canEdit && onUse && s.last && !s.reading && (
             <Button icon={<Download className="h-4 w-4" />} onClick={onUse}>
               {t.use}
             </Button>
@@ -373,7 +356,7 @@ function Connect({
   const { reading: t, failures: errors } = useT().service;
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-3 px-4 py-3.5">
+    <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-4 dark:border-slate-800">
       <p className="text-sm text-slate-600 dark:text-slate-400">{t.connectText}</p>
       <ServerLogin
         label={t.address}

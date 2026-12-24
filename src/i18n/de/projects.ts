@@ -784,11 +784,8 @@ export const projects: Translation<typeof en> = {
       health: 'Gesundheit',
       target: 'Gegen das Ziel',
       asTarget: 'Alles, was gelesen wurde, ist so, wie das Ziel sagt.',
-      readAt: (at) => `Gelesen am ${at}`,
       ticked: (n) => (n === 1 ? 'Ein Schritt ist abgehakt' : `${n} Schritte sind abgehakt`),
       tickedNone: 'Gelesen, aber kein weiterer Schritt ist nachweislich erledigt',
-      withPassword: 'Oder einmal mit dem root-Passwort lesen, ohne verbunden zu bleiben',
-      byHand: 'Von Hand mit dem Skript lesen',
     },
     history: {
       title: 'Abgeschlossene Änderungen',

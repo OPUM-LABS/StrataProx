@@ -31,7 +31,7 @@ What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server
 then covers what the guest agent cannot: Docker in the VM, and systems such as RHEL, AlmaLinux, Fedora or SLES. Such
 a VM counts once.
 
-1. Under **Other machines, NAS and devices**, choose **“Add”** and enter its address.
+1. Under **Operation → Connections → Other machines, NAS and devices**, choose **“Add”** and enter its address.
 2. Compare the fingerprint with the one on the console of the machine.
 3. Enter an account and its password, then **“Connect and read”**. It has to be root or an account that may use `sudo`.
 

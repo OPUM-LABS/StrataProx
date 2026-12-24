@@ -17,7 +17,7 @@ export const service: Translation<typeof en> = {
     ended: (n) => `${n} fertig`,
     none: 'Nichts läuft.',
     noneText:
-      'Was eine Weile dauert, steht hier, egal auf welcher Seite du es startest. Es läuft weiter, wenn du eine andere Seite öffnest.',
+      'Was eine Weile dauert, steht hier, egal auf welcher Seite du es startest. Du kannst solange eine andere Seite öffnen.',
     groups: {
       waiting: 'Wartet auf dich',
       running: 'Läuft',
@@ -102,8 +102,37 @@ export const service: Translation<typeof en> = {
       },
     },
   },
+  reads: {
+    title: 'Server auslesen',
+    text: 'Das Auslesen ändert nichts an ihnen.',
+    at: (when) => `Ausgelesen am ${when}`,
+    never: 'Noch nicht ausgelesen',
+    servers: 'Server',
+    devices: (n) => (n === 1 ? '1 andere Maschine' : `${n} andere Maschinen`),
+    other: 'Anderer Weg',
+    connections: 'Verbindungen',
+    connectionsText:
+      'Was StrataProx ausliest oder woran es dich erinnert: die Server, der Backup-Server, NAS, Firewalls und andere Geräte.',
+    serversTitle: 'Server und Backup-Server',
+    serversText: 'StrataProx liest sie über SSH aus. Es ändert nichts an ihnen.',
+    nightly: (at) =>
+      `Sie werden auch jede Nacht um ${at} ausgelesen. Wann, und was sich geändert hat:`,
+    onlyHosted: 'Nur im selbst betriebenen StrataProx',
+    onlyHostedText:
+      'Diese Version im Browser hat keine Verbindung zu deinen Servern. Hier liest du sie von Hand mit dem Sammelskript aus.',
+    connectText:
+      'Am besten verbindest du einen Server. StrataProx liest dann alle mit einem Klick aus und jede Nacht von selbst.',
+    once: 'Einmal mit dem root-Passwort auslesen, ohne verbunden zu bleiben',
+    byHand: 'Von Hand mit dem Skript auslesen',
+    close: 'Schliessen',
+    outdated:
+      'Das Sammelskript auf dem Server ist zu alt. Richte es neu ein, bevor du wieder ausliest.',
+    toConnection: 'Zur Verbindung',
+    undecided: (n) =>
+      `${n === 1 ? '1 Server wurde' : `${n} Server wurden`} für die Planung ausgelesen. Sieh dir an, was abweicht, und entscheide, was du übernimmst.`,
+    decide: 'In der Planung zeigen',
+  },
   reading: {
-    title: 'Über SSH auslesen',
     none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',
     backupHint:
       'Der Proxmox Backup Server lässt sich genauso verbinden. Dann sieht StrataProx auch, ob seine Datastores Platz haben, ob seine Jobs laufen und ob die Kopie an einem anderen Ort aktuell ist.',
@@ -243,9 +272,9 @@ export const service: Translation<typeof en> = {
     none: 'Keine (nachts nicht aktualisiert)',
     others: 'Für andere Projekte verbunden',
     followsHint:
-      'Verbunden unter „Betrieb → Zustand des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
+      'Verbunden unter „Betrieb → Verbindungen“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
     noServers:
-      'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Betrieb → Zustand des Clusters“.',
+      'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Betrieb → Verbindungen“.',
     schedule: 'Nächtliches Auslesen',
     at: 'Uhrzeit',
     atHint: (zone) => `In der Zeitzone von StrataProx, ${zone}.`,
@@ -320,7 +349,7 @@ export const service: Translation<typeof en> = {
     addresses: 'Nicht jeder Server hat im Plan eine Management-Adresse.',
     password: 'Der Server nimmt dieses Passwort für root nicht an.',
     proxmox:
-      'Das ist ein Proxmox-Server. Verbinde ihn unter Betrieb → Zustand des Clusters: Dort liest StrataProx mehr als seine Pakete.',
+      'Das ist ein Proxmox-Server. Verbinde ihn unter Betrieb → Verbindungen bei den Servern: Dort liest StrataProx mehr als seine Pakete.',
     rootLogin:
       'Der SSH-Server dort lässt niemanden als root herein, auch nicht mit einem Schlüssel. Erlaube es nur für Schlüssel, die einen einzigen Befehl starten können: Schreib `PermitRootLogin forced-commands-only` in /etc/ssh/sshd_config, lade den SSH-Server neu und versuch es noch einmal.',
     noIpFire: 'Das ist kein IPFire. Verbinde eine andere Linux-Maschine als solche.',

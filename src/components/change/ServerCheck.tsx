@@ -1,17 +1,17 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { backupLines, FRESH_MS, healthLines, readsSince } from '../../engine/changeChecks.ts';
-import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
-import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServers.ts';
-import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { verifyServers } from '../../engine/verifyServers.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeStage } from '../../lib/changeNext.ts';
 import type { Change } from '../../model/schema.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useReadOutcome } from '../../store/takeReads.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
-import { ReadPanel } from '../service/ReadPanel.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { useChangeReads } from './useChangeReads.ts';
 
 /**
  * StrataProx looks for itself: reads the servers, shows whether they are healthy and backed up
@@ -21,14 +21,14 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const locale = useLocale();
-  const dates = useDateLocale();
   const t = useT();
   const c = t.projects.change.check;
-  const { load, problems, ticked, now } = useChangeReads(change);
+  const { activeId } = useLibraryIndex();
+  const outcome = useReadOutcome(activeId);
+  const ticked = outcome?.change === change.startedAt ? outcome.ticked : null;
+  const [opened] = useState(() => Date.now());
+  const now = Math.max(opened, outcome?.at ?? 0);
   const { before, repair } = change;
-  // The addresses to try are those of the cluster as it is at this point.
-  const state = at === 'target' || at === 'before' ? before : config;
-  const network = useMemo(() => planNetwork(state), [state]);
   const fresh = useMemo(() => readsSince(servers, now - FRESH_MS), [servers, now]);
   const newest = Object.values(fresh)
     .map((f) => f.collectedAt)
@@ -61,6 +61,7 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
       title={c.title}
       description={c.text[at === 'target' || at === 'finish' ? 'before' : at]}
     >
+      <ReadLine primary={!newest} />
       <div role="status" className="flex flex-col gap-3 empty:hidden">
         {ticked && (
           <Banner
@@ -70,25 +71,13 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
             {ticked.length > 0 && <p>{ticked.join(' · ')}</p>}
           </Banner>
         )}
-        {problems.length > 0 && <CheckLines lines={problems} />}
       </div>
-      {newest && (
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          {c.readAt(new Date(newest).toLocaleString(dates))}
-        </p>
-      )}
       {groups.map((g) => (
         <div key={g.title} className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{g.title}</h3>
           <CheckLines lines={g.lines} />
         </div>
       ))}
-      <ReadPanel
-        onLoad={load}
-        peers={checkPeers(state, network)}
-        command={checkCommand(state, network, COLLECTOR_FILENAME)}
-        openByHand={!newest}
-      />
     </FormSection>
   );
 }

@@ -1,16 +1,11 @@
-import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { adoptGuest, unknownGuests } from '../../engine/guestCompare.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { checkCommand } from '../../engine/verifyServers.ts';
-import { useDateLocale, useT } from '../../i18n/index.ts';
+import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { CheckLines } from '../output/CheckLines.tsx';
-import { useServerReads } from '../output/useServerReads.ts';
 import { useGuestActions } from './useGuestActions.ts';
 import { useGuestLoad } from './useGuestLoad.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { ReadPanel } from '../service/ReadPanel.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 
 /** Reads the servers again and offers the guests the project does not know (PLAN.md v1.27). */
 export function GuestServerCheck() {
@@ -19,25 +14,18 @@ export function GuestServerCheck() {
   const t = useT();
   const c = t.guests.check;
   const l = t.guests.list;
-  const dates = useDateLocale();
-  const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const saveGuest = useProject((s) => s.saveGuest);
-  const network = useNetworkPlan();
-  const { messages, load } = useServerReads();
   const unknown = live ? unknownGuests(guests, live.guests) : [];
   const num = (x: number) => t.common.num(String(x));
   return (
     <FormSection id="guests-check" title={c.title} description={c.intro} startsFolded={!run}>
-      {/* The full check of the plan: a shorter read would replace what it knows. */}
-      <ReadPanel command={checkCommand(config, network, COLLECTOR_FILENAME)} onLoad={load} />
-      <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
+      <ReadLine />
       {live && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            {c.readAt(new Date(live.readAt).toLocaleString(dates))}
-            {!live.complete && ` · ${c.partial}`}
-          </p>
+          {!live.complete && (
+            <p className="text-xs text-slate-600 dark:text-slate-400">{c.partial}</p>
+          )}
           {unknown.length === 0 ? (
             <p className="text-sm">{c.none}</p>
           ) : (

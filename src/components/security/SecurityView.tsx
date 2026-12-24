@@ -28,7 +28,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { AllowVms } from './AllowVms.tsx';
 import { Accepted } from './Accepted.tsx';
 import { AcceptContext } from './acceptContext.ts';
-import { Devices } from './Devices.tsx';
+import { DevicesDue } from './DevicesDue.tsx';
 import { Holes } from './Holes.tsx';
 import { MachineRow } from './MachineRow.tsx';
 import { NotChecked } from './NotChecked.tsx';
@@ -54,18 +54,6 @@ export function SecurityView() {
     known.again();
     await security.refresh();
   };
-  /** Which VM of the cluster a device is, by its connection. */
-  const guests = useMemo(() => {
-    const all = (states ?? []).map((s, i) => ({ id: security.ids[i]!, report: s.report }));
-    const known = all.filter((x) => x.report !== null);
-    const once = onceEach(known.map((x) => x.report!));
-    return new Map(
-      known.flatMap(({ id }, i) => {
-        const guest = once[i]!.machines.find((m) => m.kind === 'device')?.id;
-        return guest === undefined ? [] : [[id, guest] as const];
-      }),
-    );
-  }, [states, security.ids]);
   const body = (): ReactNode => {
     if (!hasService)
       return (
@@ -81,7 +69,7 @@ export function SecurityView() {
         <Banner tone="info" title={t.notConnected}>
           <p>{t.notConnectedText}</p>
           <p className="mt-2">
-            <a className={link} href={toHash({ view: 'status' })}>
+            <a className={link} href={toHash({ view: 'connections' })}>
               {t.toOperation}
             </a>
           </p>
@@ -119,13 +107,7 @@ export function SecurityView() {
       <GuideHeader title={t.title} intro={t.intro} />
       {error && <Banner tone="error" title={T.service.failures[error]} />}
       {body()}
-      {hasService && (
-        <Devices
-          guests={guests}
-          attacks={known.attacks}
-          onRead={() => void (isOn ? security.check() : security.refresh())}
-        />
-      )}
+      {hasService && <DevicesDue attacks={known.attacks} />}
       {states && isOn && (
         <Lists states={states} working={states.some((s) => s.working)} security={security} />
       )}

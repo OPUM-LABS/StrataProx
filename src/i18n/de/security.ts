@@ -12,7 +12,7 @@ export const security: Translation<typeof en> = {
   notConnected: 'Kein Server dieses Projekts ist verbunden',
   notConnectedText:
     'Verbinde einen Server des Clusters. StrataProx liest dann jede Nacht, welche Pakete installiert sind, und vergleicht sie.',
-  toOperation: 'Zum Zustand des Clusters',
+  toOperation: 'Zu den Verbindungen',
   loading: 'Wird geladen …',
   first: 'Die Listen werden geholt und verglichen. Beim ersten Mal dauert das ein, zwei Minuten.',
   again: 'Wird verglichen …',
@@ -144,7 +144,7 @@ export const security: Translation<typeof en> = {
     points: [
       'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
       'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
-      'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter „Andere Maschinen, NAS und Geräte“.',
+      'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter Betrieb → Verbindungen.',
     ],
     which: 'Welche VMs?',
     run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
@@ -157,6 +157,12 @@ export const security: Translation<typeof en> = {
     works:
       'Geht mit Debian, Ubuntu, Alpine, Fedora, mit RHEL, AlmaLinux und Rocky Linux ab 8, mit SLES ab 15 und mit openSUSE. Bei anderen sieht StrataProx das System, hat aber keine Liste dafür.',
     none: 'Noch ist keine verbunden.',
+    open: 'Zu den Verbindungen',
+    noneYet:
+      'Noch keine. Unter Betrieb → Verbindungen fügst du ein NAS, eine Firewall, eine VM oder einen Switch hinzu, und StrataProx behält sie hier im Auge.',
+    count: (read, byHand) =>
+      `${read === 1 ? '1 wird' : `${read} werden`} von StrataProx ausgelesen, um ${byHand} kümmerst du dich selbst.`,
+    nothingDue: 'Dort ist gerade nichts zu tun.',
     connect: 'Hinzufügen',
     cancel: 'Abbrechen',
     planned: (name) => `${name}: in deinem Entwurf, aber nicht verbunden`,
@@ -478,7 +484,7 @@ export const security: Translation<typeof en> = {
     byHand: 'Geräte, um die du dich selbst kümmerst, weil StrataProx nicht hineinsieht',
     devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
     devicesText:
-      'Den Backup-Server verbindest du unter Betrieb → Zustand des Clusters, Linux-Maschinen und NAS weiter unten. Dort trägst du auch Switches, USVs und Ähnliches ein: StrataProx sieht nicht hinein, aber es erinnert und warnt dich.',
+      'Den Backup-Server, Linux-Maschinen und NAS verbindest du unter Betrieb → Verbindungen. Dort trägst du auch Switches, USVs und Ähnliches ein: StrataProx sieht nicht hinein, aber es erinnert und warnt dich.',
     appsOther: (n) =>
       `${n} Container auf den anderen Maschinen, die weder Docker noch Podman von root ${n === 1 ? 'kennt' : 'kennen'}, etwa von Kubernetes oder einem anderen Benutzer`,
     elsewhere: 'Einzelne Pakete von anderswo in diesen',

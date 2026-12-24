@@ -1,19 +1,13 @@
 import { FileUp } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
+import type { CollectorText } from '../../store/takeReads.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 
-export interface CollectorText {
-  source: string;
-  text: string;
-  /** The connected server that read it. */
-  connection?: string;
-}
-
 /**
  * Collector files by drop, file picker or paste; hands their text on as is. Reading the servers
- * from here is `ReadPanel`.
+ * from here is `ReadLine`.
  */
 export function CollectorInput({
   onLoad,

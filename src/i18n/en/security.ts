@@ -9,7 +9,7 @@ export const security = {
   notConnected: 'No server of this project is connected',
   notConnectedText:
     'Connect a server of the cluster. StrataProx then reads every night which packages are installed, and compares them.',
-  toOperation: 'To the cluster status',
+  toOperation: 'To the connections',
   loading: 'Loading …',
   first: 'Fetching the lists and comparing. The first time takes a minute or two.',
   again: 'Comparing …',
@@ -140,7 +140,7 @@ export const security = {
     points: [
       'The guest agent then hands out the name of the system, its kernel and the list of its installed packages. Nothing else is read, and nothing is run in the VM.',
       'Everybody sees the tag in Proxmox VE. Take it away, and StrataProx no longer looks into that VM.',
-      'This works with Debian, Ubuntu and Alpine. For the others, and for Docker in a VM, connect it under “Other machines, NAS and devices” instead.',
+      'This works with Debian, Ubuntu and Alpine. For the others, and for Docker in a VM, connect it under Operation → Connections instead.',
     ],
     which: 'Which VMs?',
     run: (node: string) => `Run this on ${node}. The tags the VMs have are kept:`,
@@ -153,6 +153,12 @@ export const security = {
     works:
       'Works with Debian, Ubuntu, Alpine, Fedora, RHEL, AlmaLinux and Rocky Linux from 8 on, SLES from 15 on, and openSUSE. On others StrataProx sees the system, but has no list for it.',
     none: 'None is connected yet.',
+    open: 'To the connections',
+    noneYet:
+      'None yet. Under Operation → Connections you add a NAS, a firewall, a VM or a switch, and StrataProx keeps an eye on it here.',
+    count: (read: number, byHand: number) =>
+      `${read === 1 ? '1 is' : `${read} are`} read by StrataProx, and you look after ${byHand}.`,
+    nothingDue: 'There is nothing to do for those now.',
     connect: 'Add',
     cancel: 'Cancel',
     planned: (name: string) => `${name}: in your design, but not connected`,
@@ -473,7 +479,7 @@ export const security = {
     byHand: 'Devices you look after yourselves, because StrataProx cannot look into them',
     devices: 'Devices of your design that are not connected here',
     devicesText:
-      'Connect the backup server under Operation → Cluster status, and Linux machines and NAS below. There you can also enter switches, UPSs and the like: StrataProx cannot look into them, but reminds you and warns you.',
+      'Connect the backup server, Linux machines and NAS under Operation → Connections. There you can also enter switches, UPSs and the like: StrataProx cannot look into them, but reminds you and warns you.',
     appsOther: (n: number) =>
       `${n} ${n === 1 ? 'container' : 'containers'} on the other machines that neither Docker nor Podman of root knows, such as those of Kubernetes or of another user`,
     elsewhere: 'Some packages from elsewhere in these',

@@ -28,6 +28,9 @@ import type { SearchAction } from '../search/SearchDialog.tsx';
 import { useGuestActions } from '../guests/useGuestActions.ts';
 import { resetOpenProject } from '../projects/resetProject.ts';
 import type { TopTab } from '../../lib/places.ts';
+import { showActivity } from '../../store/activity.ts';
+import { openReadWindow } from '../../store/readWindow.ts';
+import { useInto } from '../service/useInto.ts';
 import { ActivityButton } from './ActivityPanel.tsx';
 import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
@@ -118,6 +121,8 @@ export function TopBar({
   };
 
   const { create } = useGuestActions();
+  const into = useInto();
+  const openReading = () => (hasService ? showActivity(true) : openReadWindow(into));
   const projects = useLibraryIndex().projects.length;
   const text = (id: string, title: (m: Messages) => string, words: string) => ({
     id,
@@ -261,8 +266,24 @@ export function TopBar({
           },
         ]
       : []),
+    {
+      ...text(
+        'read',
+        (m) => m.service.reads.title,
+        'read again now refresh collect collector scan erneut neu einlesen sammeln aktualisieren',
+      ),
+      run: () => openReading(),
+    },
     ...(hasService
       ? [
+          {
+            ...text(
+              'connections',
+              (m) => m.service.reads.connections,
+              'connect server ssh nas firewall switch device devices backup pbs verbinden gerät geräte maschine machine',
+            ),
+            run: () => (window.location.hash = toHash({ view: 'connections' })),
+          },
           {
             ...text(
               'access',

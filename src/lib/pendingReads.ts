@@ -1,41 +1,43 @@
 import type { ActivityItem } from './serviceTypes.ts';
 
+/**
+ * Where a read goes: into the design, where somebody decides on each difference, or into the
+ * project as the newest state of its servers.
+ */
+export type Into = 'design' | 'state';
+
 interface Pending {
   project: string;
+  into: Into;
   /** What was known of it then: an earlier read of the same machine is not the one. */
   before: ReadonlySet<string>;
 }
 /** Reads that were started in this tab, by connection, with the project they are for. */
 const pending = new Map<string, Pending>();
-/** Pages that take in the reads they started; as long as one is open, nobody else does. */
-let takers = 0;
 
 export const startedRead = (
   server: string,
   project: string,
+  into: Into,
   known: readonly ActivityItem[] = [],
-): void => void pending.set(server, { project, before: new Set(known.map((i) => i.id)) });
+): void => void pending.set(server, { project, into, before: new Set(known.map((i) => i.id)) });
 
-/** Whether it was started here for this project; true only once. */
-export function takeRead(server: string, project: string): boolean {
-  if (pending.get(server)?.project !== project) return false;
-  return pending.delete(server);
+/** It was not taken by the service: nothing comes of it. */
+export const notStarted = (server: string): void => void pending.delete(server);
+
+export interface EndedRead {
+  server: string;
+  project: string;
+  into: Into;
+  ok: boolean;
 }
 
 /** Reads that have ended and that nobody has taken in, each once. */
-export function endedReads(
-  items: readonly ActivityItem[],
-): { server: string; project: string; ok: boolean }[] {
-  return [...pending].flatMap(([server, { project, before }]) => {
+export function endedReads(items: readonly ActivityItem[]): EndedRead[] {
+  return [...pending].flatMap(([server, { project, into, before }]) => {
     const mine = items.filter((i) => i.kind === 'read' && i.server === server && !before.has(i.id));
     if (mine.length === 0 || mine.some((i) => i.end === undefined)) return [];
     pending.delete(server);
-    return [{ server, project, ok: mine[0]!.state === 'done' }];
+    return [{ server, project, into, ok: mine[0]!.state === 'done' }];
   });
 }
-
-export function takesReads(): () => void {
-  takers++;
-  return () => void takers--;
-}
-export const nobodyTakes = (): boolean => takers === 0;

@@ -1,16 +1,10 @@
 import { Plug, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { deviceList } from '../../engine/deviceList.ts';
-import {
-  handDevices,
-  type KnownAttack,
-  notNoted,
-  type Seen,
-  seenDevices,
-} from '../../engine/handDevices.ts';
+import { handDevices, type KnownAttack, notNoted, type Seen } from '../../engine/handDevices.ts';
 import { firewallKeyLine } from '../../engine/firewallRead.ts';
 import { nasKeyLine } from '../../engine/nasRead.ts';
-import type { Device as Noted, HandDevice } from '../../model/schema.ts';
+import type { Device as Noted } from '../../model/schema.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { canEdit, isAdmin } from '../../lib/service.ts';
 import {
@@ -18,10 +12,10 @@ import {
   reconnectServer,
   removeServer,
   ServiceFailure,
-  serviceState,
   startRead,
 } from '../../lib/serviceApi.ts';
-import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
+import type { ServiceServer } from '../../lib/serviceTypes.ts';
+import { refreshConnections, useConnections } from '../../store/connections.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { PasswordForm } from '../service/PasswordForm.tsx';
@@ -29,10 +23,9 @@ import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Account, ConnectDevice, HAND } from './ConnectDevice.tsx';
-import { HandRow } from './HandRow.tsx';
+import { HandDeviceRow } from './HandDeviceRow.tsx';
 import { EnterNas } from './EnterNas.tsx';
 
-const POLL_MS = 2000;
 const NONE: Noted[] = [];
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const box = 'rounded-md border border-slate-200 p-3 dark:border-slate-800';
@@ -41,11 +34,9 @@ const box = 'rounded-md border border-slate-200 p-3 dark:border-slate-800';
 export function Devices({
   guests,
   attacks,
-  onRead,
 }: {
   guests: ReadonlyMap<string, number>;
   attacks: readonly KnownAttack[];
-  onRead: () => void;
 }) {
   const T = useT();
   const t = T.security.devices;
@@ -54,19 +45,13 @@ export function Devices({
   const devices = useProject((s) => s.devices) ?? NONE;
   const servers = useProject((s) => s.servers);
   const byHand = useMemo(() => handDevices(devices), [devices]);
-  const seen = useMemo(() => seenDevices({ servers }), [servers]);
   const unknown = useMemo(() => notNoted({ servers, devices }), [servers, devices]);
   /** One the servers see, that is being entered. */
   const [taking, setTaking] = useState<Seen | null>(null);
-  const [state, setState] = useState<ServiceState | null>(null);
+  const { state, error: unasked } = useConnections();
   const [error, setError] = useState<string | null>(null);
   /** null = closed; a key of the design, or '' for another machine. */
   const [adding, setAdding] = useState<string | null>(null);
-  const reading = useRef(new Set<string>());
-  const done = useRef(onRead);
-  useEffect(() => {
-    done.current = onRead;
-  });
 
   const attempt = useCallback(
     async (run: () => Promise<void>) => {
@@ -79,46 +64,24 @@ export function Devices({
     },
     [T],
   );
-  const refresh = useCallback(
-    () =>
-      attempt(async () => {
-        const next = await serviceState();
-        setState(next);
-        for (const s of next.servers)
-          if (!s.reading && reading.current.delete(s.id) && !s.error) done.current();
-      }),
-    [attempt],
-  );
-  useEffect(() => {
-    void Promise.resolve().then(refresh);
-  }, [refresh]);
   const machines = state?.servers.filter((s) => s.machine) ?? [];
-  const busy = machines.some((s) => s.reading);
-  useEffect(() => {
-    if (!busy) return;
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [busy, refresh]);
 
   const set = (next: typeof devices) => projectStore.getState().setDevices(next);
   const read = (id: string) =>
     attempt(async () => {
       await startRead(id, []);
-      reading.current.add(id);
-      await refresh();
+      await refreshConnections();
     });
   const add = (id: string, of: string, entered = false) => {
     setAdding(null);
     setTaking(null);
     set([...devices.filter((d) => d.connection !== id), { connection: id, ...(of ? { of } : {}) }]);
     if (!entered) return void read(id);
-    // The project knows of it only after this.
-    void refresh().then(() => done.current());
+    void refreshConnections();
   };
   const forget = (id: string) => {
     set(devices.filter((d) => d.connection !== id));
-    void refresh();
-    done.current();
+    void refreshConnections();
   };
 
   const remove = (s: ServiceServer, then: () => void) => {
@@ -157,15 +120,13 @@ export function Devices({
     setAdding(null);
     setTaking(null);
   };
-  const change = (name: string, next: HandDevice | null) =>
-    set(devices.flatMap((d) => (d.hand?.name !== name ? [d] : next ? [{ ...d, hand: next }] : [])));
   const mine = devices.flatMap(({ connection, of }) =>
     connection ? [{ connection, of, server: machines.find((s) => s.id === connection) }] : [],
   );
   const others = machines.filter((s) => !devices.some((d) => d.connection === s.id));
   return (
     <FormSection
-      id="security-devices"
+      id="connected-devices"
       title={t.title}
       description={t.intro}
       aside={
@@ -194,9 +155,9 @@ export function Devices({
           onDone={add}
         />
       )}
-      {error && (
+      {(error ?? unasked) && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-          {error}
+          {error ?? T.service.failures[unasked!]}
         </p>
       )}
       {state && devices.length + waiting.length === 0 && adding === null && (
@@ -229,17 +190,7 @@ export function Devices({
           ({ hand, of }) =>
             hand && (
               <li key={`hand ${hand.name}`}>
-                <HandRow
-                  device={hand}
-                  label={(of && labels.get(of)) ?? ''}
-                  attacks={attacks}
-                  seen={seen}
-                  taken={byHand.map((d) => d.name).filter((n) => n !== hand.name)}
-                  onChange={(next) => change(hand.name, next)}
-                  onRemove={() => {
-                    if (window.confirm(t.noted.removeConfirm(hand.name))) change(hand.name, null);
-                  }}
-                />
+                <HandDeviceRow device={hand} of={of} attacks={attacks} />
               </li>
             ),
         )}
@@ -292,11 +243,8 @@ export function Devices({
       {isAdmin && others.length > 0 && (
         <Others
           servers={others}
-          onTake={(id) => {
-            set([...devices, { connection: id }]);
-            done.current();
-          }}
-          onRemove={(s) => remove(s, () => void refresh())}
+          onTake={(id) => set([...devices, { connection: id }])}
+          onRemove={(s) => remove(s, () => void refreshConnections())}
         />
       )}
     </FormSection>

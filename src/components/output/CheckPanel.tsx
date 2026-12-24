@@ -1,10 +1,9 @@
 import { RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
-import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServers.ts';
+import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { runStep } from '../../lib/serviceApi.ts';
 import { letsIn } from '../../lib/serviceTypes.ts';
@@ -15,17 +14,15 @@ import type { DeploymentLink } from '../service/useDeployment.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { ReadPanel } from '../service/ReadPanel.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { useNow } from '../operation/useOperation.ts';
-import { CheckLines } from './CheckLines.tsx';
 import { CheckResult } from './CheckResult.tsx';
 import { checkSummary } from './checkSummary.ts';
-import { useServerReads } from './useServerReads.ts';
 
 /**
  * Check the setup by reading the servers again (PLAN.md v1.5 item 3): first whether they match
- * the plan and what does not, then how to read them. With a deployment from the app that is one
- * button; otherwise the collector, with every planned address.
+ * the plan and what does not. With a deployment from the app its key reads them, otherwise the
+ * connected server or the collector.
  */
 export function CheckPanel({
   link,
@@ -45,7 +42,6 @@ export function CheckPanel({
   const setStep = useProject((s) => s.setChecklistStep);
   const network = useNetworkPlan();
   const plan = useDeploymentPlan();
-  const { messages, load } = useServerReads();
   const report = useMemo(
     () => verifyServers(config, network, servers, locale),
     [config, network, servers, locale],
@@ -92,6 +88,8 @@ export function CheckPanel({
       done={fits}
     >
       {link.error && <Banner tone="error" title={link.error} onDismiss={link.dismiss} />}
+      {/* Whether it is needed is known once the deployment is. */}
+      {!deployment && (link.state !== undefined || link.error) && <ReadLine primary={!read} />}
       {deployment && (
         <div className="flex flex-col items-start gap-2">
           {!deployment.open ? (
@@ -132,23 +130,6 @@ export function CheckPanel({
           </Button>
         </div>
       )}
-
-      {/* Whether it is needed is known once the deployment is. */}
-      {(link.state !== undefined || link.error) && (
-        <details open={!deployment && !read}>
-          <summary className="cursor-pointer text-sm font-medium">
-            {deployment ? c.byHand : c.how}
-          </summary>
-          <div className="mt-3">
-            <ReadPanel
-              command={checkCommand(config, network, COLLECTOR_FILENAME)}
-              onLoad={load}
-              peers={checkPeers(config, network)}
-            />
-          </div>
-        </details>
-      )}
-      <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
     </FormSection>
   );
 }

@@ -23,6 +23,7 @@ import { goToGuide } from '../../lib/scroll.ts';
 import type { RestoreTest } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -31,7 +32,6 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
-import { ReadAgain } from './ReadAgain.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['choose', 'restore', 'look', 'remove'] as const;
@@ -116,7 +116,7 @@ function Choose({ onStart }: { onStart: (test: RestoreTest) => void }) {
     return (
       <>
         <p className="text-sm">{all.restore.noGuests}</p>
-        <ReadAgain />
+        <ReadLine />
       </>
     );
   const { guest } = c;

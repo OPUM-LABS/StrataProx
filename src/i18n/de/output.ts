@@ -5,7 +5,7 @@ export const output: Translation<typeof en> = {
   check: {
     title: 'Mit der Planung vergleichen',
     intro:
-      'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
+      'Wenn der Aufbau fertig ist, lies die Server erneut aus. Sie pingen dabei jede geplante Adresse mit ihrer MTU an, und nichts wird geändert. Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
     introApp:
       'StrataProx liest jeden Server erneut, pingt jede geplante Adresse mit ihrer MTU an und vergleicht mit dem Plan. Es ändert nichts und hakt die Schritte ab, die das belegt.',
     fits: 'Alles, was StrataProx vergleichen kann, entspricht der Planung',
@@ -48,8 +48,6 @@ export const output: Translation<typeof en> = {
     unlock: 'Schlüssel entsperren',
     notConnected: 'Noch ist kein Server verbunden.',
     unreachable: (hosts) => `Liess sich gerade nicht lesen: ${hosts}.`,
-    byHand: 'Stattdessen von Hand lesen',
-    how: 'So liest du die Server',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
     backupServer: (host) => `${host}: Was der Backup-Server über sich sagt, ist jetzt hier`,
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
@@ -598,7 +596,6 @@ export const output: Translation<typeof en> = {
     againstText:
       'Ob die Server so eingerichtet sind, wie es die Planung sagt. Darauf baut alles auf, was StrataProx zeigt und plant.',
     result: 'Ergebnis',
-    readServers: 'Die Server lesen',
     readText:
       'Das Lesen ändert nichts. Die Server pingen sich auch gegenseitig an, das zeigt, ob grosse Pakete durchkommen.',
     duringChange: (name) => `Eine Änderung ist offen: ${name}`,

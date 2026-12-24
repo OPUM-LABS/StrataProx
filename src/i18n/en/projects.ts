@@ -779,11 +779,8 @@ export const projects = {
       health: 'Health',
       target: 'Against the target',
       asTarget: 'Everything that was read is as the target says.',
-      readAt: (at: string) => `Read on ${at}`,
       ticked: (n: number) => (n === 1 ? 'One step is ticked' : `${n} steps are ticked`),
       tickedNone: 'Read, but no further step is proven done',
-      withPassword: 'Or read once with the root password, without staying connected',
-      byHand: 'Read by hand with the script',
     },
     history: {
       title: 'Finished changes',
