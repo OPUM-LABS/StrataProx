@@ -159,7 +159,7 @@ function box(b: TopoBox): string {
         'text-anchor': 'middle',
         'font-size': 10,
         'font-weight': 500,
-        fill: COLOR[b.tone],
+        fill: b.tone === 'muted' ? SUBTEXT : COLOR[b.tone],
       },
       b.title,
     );

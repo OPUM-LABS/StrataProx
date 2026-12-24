@@ -562,7 +562,7 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
         x={b.x + b.w / 2}
         y={b.y + 10}
         textAnchor="middle"
-        className={`text-[10px] font-medium ${FILL[b.tone]} transition-opacity duration-300 ${className}`}
+        className={`text-[10px] font-medium ${b.tone === 'muted' ? SUBTEXT : FILL[b.tone]} transition-opacity duration-300 ${className}`}
       >
         {b.title}
       </text>
