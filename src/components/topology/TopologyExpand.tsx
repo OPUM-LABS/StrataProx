@@ -2,6 +2,7 @@ import { Maximize2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { TopologyDiagram } from './TopologyDiagram.tsx';
+import { useDismiss } from '../ui/useDismiss.ts';
 
 /** Layout width of the big view: the drawing is then scaled up to the dialog. */
 const EXPANDED_WIDTH = 900;
@@ -14,6 +15,7 @@ const EXPANDED_WIDTH = 900;
 export function TopologyExpand() {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useDismiss(ref);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -30,6 +32,7 @@ export function TopologyExpand() {
       </button>
       <dialog
         ref={ref}
+        {...dismiss}
         onClose={() => setOpen(false)}
         aria-labelledby="topology-expanded-title"
         className="m-auto h-[calc(100vh-2rem)] max-h-none w-[calc(100vw-2rem)] max-w-none rounded-xl border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"

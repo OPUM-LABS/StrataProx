@@ -1,6 +1,7 @@
 import { Cable, TriangleAlert } from 'lucide-react';
 import { portCable } from '../../engine/cables.ts';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -27,6 +28,7 @@ import { Button } from '../ui/Button.tsx';
 import { MenuButton, type MenuItem } from '../ui/MenuButton.tsx';
 import { ServerPick } from '../ui/ServerPick.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
+import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { CableField } from './CableField.tsx';
 
 /** The colours of the live topology. */
@@ -479,12 +481,14 @@ function CardCable({
   const t = useT();
   const s = t.wizard.cable;
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   const cable = portCable(config, ports[0]!.ref, ports[0]!.speed);
   const text = `${s.short[cable.kind]}, ${cable.lengthM ? `${t.common.num(String(cable.lengthM))} m` : s.open}`;
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="relative flex flex-col items-start">
       <button
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${s.title} ${name}: ${text}`}
         onClick={() => setOpen(!open)}
@@ -494,18 +498,20 @@ function CardCable({
         {text}
       </button>
       {open && (
-        <CableField
-          name={name}
-          cable={cable}
-          speeds={ports.map((p) => p.speed)}
-          onChange={(patch) =>
-            set(
-              ports.map((p) => p.ref),
-              patch,
-              node,
-            )
-          }
-        />
+        <FloatingCard title={`${s.title} ${name}`} anchor="button" width={272} onClose={close}>
+          <CableField
+            name={name}
+            cable={cable}
+            speeds={ports.map((p) => p.speed)}
+            onChange={(patch) =>
+              set(
+                ports.map((p) => p.ref),
+                patch,
+                node,
+              )
+            }
+          />
+        </FloatingCard>
       )}
     </div>
   );

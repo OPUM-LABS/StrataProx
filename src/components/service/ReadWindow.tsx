@@ -18,6 +18,7 @@ import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import { ReadCluster } from './ReadCluster.tsx';
 import { Undecided } from './Undecided.tsx';
 import { useReading } from './useReading.ts';
+import { useDismiss } from '../ui/useDismiss.ts';
 
 /** Every other way to read the servers, over any page: connecting one, once, or by hand. */
 export function ReadWindow() {
@@ -30,6 +31,7 @@ function Window({ into }: { into: Into }) {
   const t = T.service.reads;
   const locale = useLocale();
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useDismiss(ref);
   const { activeId } = useLibraryIndex();
   const { cluster, known } = useReading(into);
   const outcome = useReadOutcome(activeId);
@@ -50,6 +52,7 @@ function Window({ into }: { into: Into }) {
   return (
     <dialog
       ref={ref}
+      {...dismiss}
       onClose={closeReadWindow}
       aria-labelledby="read-window-title"
       className="m-auto w-[min(46rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"

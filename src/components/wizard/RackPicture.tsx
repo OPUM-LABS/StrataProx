@@ -56,6 +56,8 @@ export function RackPicture({
   /** What is dragged, and where it would go. */
   const [held, setHeld] = useState<{ device: PlacedDevice; rack: number; at: number; fits: boolean } | null>(null); // prettier-ignore
   const stopDrag = useRef<(() => void) | null>(null);
+  /** The click at the end of a drag is none. */
+  const dragged = useRef(false);
   useEffect(() => () => stopDrag.current?.(), []);
 
   const grab = (device: PlacedDevice) => (down: Press<HTMLElement>) => {
@@ -65,10 +67,12 @@ export function RackPicture({
     const offset = down.currentTarget.getBoundingClientRect().bottom - down.clientY;
     let to: { rack: number; at: number; fits: boolean } | null = null;
     let dragging = false;
+    dragged.current = false;
     const drag = (e: PointerEvent) => {
       if (!dragging && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < DRAG_FROM)
         return;
       dragging = true;
+      dragged.current = true;
       e.preventDefault();
       const frame = document
         .elementsFromPoint(e.clientX, e.clientY)
@@ -150,7 +154,11 @@ export function RackPicture({
                       aria-pressed={chosen === d.key}
                       aria-label={s.deviceAria(d.name, rack.name, d.at, d.at + d.units - 1)}
                       onPointerDown={grab(d)}
-                      onClick={() => onChoose(d.key)}
+                      aria-haspopup="dialog"
+                      onClick={(e) => {
+                        // By keyboard (no detail) it was not dragged.
+                        if (e.detail === 0 || !dragged.current) onChoose(d.key);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
                         e.preventDefault();

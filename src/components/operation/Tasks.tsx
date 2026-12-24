@@ -53,11 +53,9 @@ export function Tasks({
       description={hasService ? t.view.routines.textService : t.view.routines.text}
     >
       <div className="flex flex-wrap gap-2">
-        {!adding && (
-          <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAdding(true)}>
-            {o.task.add}
-          </Button>
-        )}
+        <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAdding(true)}>
+          {o.task.add}
+        </Button>
         <Button icon={<CalendarPlus className="h-4 w-4" aria-hidden />} onClick={calendar}>
           {o.calendar}
         </Button>

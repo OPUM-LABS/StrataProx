@@ -767,7 +767,6 @@ export const wizard = {
     removeRack: (rack: string) => `Remove ${rack}`,
     deviceAria: (name: string, rack: string, from: number, to: number) =>
       `${name}, ${rack}, ${from === to ? `unit ${from}` : `units ${from} to ${to}`}`,
-    chooseDevice: 'Click a device to change it.',
     units: 'Height (units)',
     allServers: 'Same height for all servers',
     feeds: 'Power supplies',

@@ -140,15 +140,12 @@ function Row({ routine }: { routine: Routine }) {
         <Fold label={o.task.record} title={step.title}>
           <RecordForm routine={routine} />
         </Fold>
-        {editing ? (
-          <TaskEditor step={step} onClose={() => setEditing(false)} />
-        ) : (
-          <button type="button" onClick={() => setEditing(true)} className={`${SUMMARY} w-fit`}>
-            <Pencil aria-hidden className="h-3.5 w-3.5" />
-            {o.task.change}
-            <span className="sr-only">: {step.title}</span>
-          </button>
-        )}
+        <button type="button" onClick={() => setEditing(true)} className={`${SUMMARY} w-fit`}>
+          <Pencil aria-hidden className="h-3.5 w-3.5" />
+          {o.task.change}
+          <span className="sr-only">: {step.title}</span>
+        </button>
+        {editing && <TaskEditor step={step} onClose={() => setEditing(false)} />}
       </div>
     </li>
   );

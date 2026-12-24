@@ -1,22 +1,30 @@
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { isFree, nextFree, type PlacedDevice, type RackPlan } from '../../engine/rackPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { RackItemSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
+import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { DeviceNameInput } from './DeviceNameInput.tsx';
 import { useMoveDevice } from './useMoveDevice.ts';
+
+const parseItem = zodParser(RackItemSchema.shape.name);
 
 /** What can be said about the device that was clicked: height, power supplies and place. */
 export function RackDevicePanel({
   plan,
   chosen,
   onMoved,
+  onClose,
 }: {
   plan: RackPlan;
-  chosen: string | null;
+  chosen: string;
   onMoved: (text: string) => void;
+  onClose: () => void;
 }) {
   const racks = useProject((s) => s.config.racks);
   const update = useProject((s) => s.updateRacks);
@@ -26,7 +34,7 @@ export function RackDevicePanel({
   const rack = plan.racks.find((r) => r.devices.some((d) => d.key === chosen));
   const placed = rack?.devices.find((d) => d.key === chosen);
   const device = placed ?? plan.homeless.find((d) => d.key === chosen);
-  if (!device) return <p className="text-sm">{s.chooseDevice}</p>;
+  if (!device) return null;
 
   const own = racks?.own?.find((o) => o.id === device.key);
   const setUnits = (units: number) =>
@@ -60,10 +68,34 @@ export function RackDevicePanel({
       return [];
     });
   return (
-    <div className="flex flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-      <h4 className="text-sm font-semibold">{device.name}</h4>
+    <FloatingCard
+      title={device.name}
+      anchor={`[data-device="${device.key}"]`}
+      side="beside"
+      spot={rack?.id ?? ''}
+      width={320}
+      onArrow={(up) => {
+        const at = placed ? nextFree(rack!, placed, up) : null;
+        if (at !== null) move(placed!, { rack: rack!.index, at });
+      }}
+      onClose={onClose}
+    >
+      {own && (
+        <Field label={s.ownName}>
+          {(id) => (
+            <ValidatedInput
+              id={id}
+              value={own.name}
+              parse={parseItem}
+              onCommit={(name) =>
+                update({ own: racks!.own!.map((o) => (o === own ? { ...o, name } : o)) })
+              }
+            />
+          )}
+        </Field>
+      )}
       {!own && !(running && device.kind === 'server') && (
-        <Field label={names.name} className="max-w-72">
+        <Field label={names.name}>
           {(id) => (
             <DeviceNameInput key={device.key} id={id} deviceKey={device.key} label={device.name} />
           )}
@@ -137,6 +169,21 @@ export function RackDevicePanel({
           {s.allServers}
         </Button>
       )}
-    </div>
+      {own && (
+        <Button
+          variant="danger"
+          className="w-fit"
+          icon={<Trash2 className="h-4 w-4" aria-hidden />}
+          onClick={() => {
+            const place = { ...racks!.place };
+            delete place[own.id];
+            onClose();
+            update({ own: racks!.own!.filter((o) => o !== own), place });
+          }}
+        >
+          {s.remove(own.name)}
+        </Button>
+      )}
+    </FloatingCard>
   );
 }

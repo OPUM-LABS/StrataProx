@@ -12,6 +12,7 @@ import { InlineCode } from '../ui/InlineCode.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { FindingItems } from './FindingItems.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
+import { useDismiss } from '../ui/useDismiss.ts';
 
 export type Decision = Pick<RiskAcceptance, 'reason' | 'by' | 'review'>;
 
@@ -33,6 +34,7 @@ const MIN_REASON = 3;
 export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useDismiss(ref);
   const [reason, setReason] = useState('');
   const [understood, setUnderstood] = useState(false);
   const [by, setBy] = useState('');
@@ -66,6 +68,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
   return (
     <dialog
       ref={ref}
+      {...dismiss}
       onClose={onClose}
       aria-labelledby="risk-dialog-title"
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"

@@ -764,7 +764,6 @@ export const wizard: Translation<typeof en> = {
     removeRack: (rack) => `${rack} entfernen`,
     deviceAria: (name, rack, from, to) =>
       `${name}, ${rack}, ${from === to ? `Einheit ${from}` : `Einheiten ${from} bis ${to}`}`,
-    chooseDevice: 'Klick ein Gerät an, um es zu ändern.',
     units: 'Höhe (Einheiten)',
     allServers: 'Gleiche Höhe für alle Server',
     feeds: 'Netzteile',

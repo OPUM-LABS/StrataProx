@@ -1,7 +1,6 @@
 import { deviceLabel } from '../../engine/deviceList.ts';
 import { deviceName } from '../../model/naming.ts';
 import { PartCard, type ChosenPart } from './PartCard.tsx';
-import { CARD_WIDTH } from './cardWidth.ts';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, Wrench } from 'lucide-react';
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sameScenario, type FailureSim } from '../../engine/failures.ts';
@@ -222,11 +221,10 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
       setCard(null);
       open(to);
     };
-    const frame = figure.current!.getBoundingClientRect();
-    const at = el.getBoundingClientRect();
+    // Once more on the same part closes it.
+    if (card?.key === key) return setCard(null);
     setCard({
-      ...{ key, label, top: at.bottom - frame.top + 6 },
-      left: Math.max(0, Math.min(at.left - frame.left, frame.width - CARD_WIDTH)),
+      ...{ key, label, el },
       goNames: go(namesTarget(key)),
       ...(target ? { go: go(target) } : {}),
     });

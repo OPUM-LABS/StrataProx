@@ -31,6 +31,8 @@ export const common: Translation<typeof en> = {
     inEnglish: 'Sprache: Englisch',
     results: (n) => `${n} Treffer`,
   },
+  close: 'Schliessen',
+  discardTyped: 'Schliessen und verwerfen, was du eingegeben hast?',
   backTo: (page) => `Zurück zu ${page}`,
   steps: {
     servers: { title: 'Server' },

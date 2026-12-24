@@ -160,6 +160,7 @@ export const security = {
       `${read === 1 ? '1 is' : `${read} are`} read by StrataProx, and you look after ${byHand}.`,
     nothingDue: 'There is nothing to do for those now.',
     connect: 'Add',
+    connectTitle: (name: string) => (name ? `Add ${name}` : 'Add a device'),
     cancel: 'Cancel',
     planned: (name: string) => `${name}: in your design, but not connected`,
     connectIt: 'Connect it',

@@ -6,6 +6,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { canEdit } from '../../lib/service.ts';
 import type { HandDevice } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
+import { FormWindow } from '../ui/FormWindow.tsx';
 import { HandForm } from './HandForm.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
@@ -80,9 +81,7 @@ export function HandRow({
               >
                 {t.done}
               </Button>
-              <Button onClick={() => setEditing(!editing)}>
-                {editing ? T.security.devices.cancel : t.edit}
-              </Button>
+              <Button onClick={() => setEditing(true)}>{t.edit}</Button>
               <Button variant="danger" onClick={onRemove}>
                 {T.service.reading.remove}
               </Button>
@@ -106,7 +105,7 @@ export function HandRow({
         </details>
       )}
       {editing && (
-        <div className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <FormWindow title={d.name} onClose={() => setEditing(false)}>
           <HandForm
             device={d}
             seen={seen.find((s) => s.key === d.seen)}
@@ -116,7 +115,7 @@ export function HandRow({
               onChange(next);
             }}
           />
-        </div>
+        </FormWindow>
       )}
     </div>
   );

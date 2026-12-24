@@ -22,6 +22,7 @@ import { PasswordForm } from '../service/PasswordForm.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { FormWindow } from '../ui/FormWindow.tsx';
 import { Account, ConnectDevice, HAND } from './ConnectDevice.tsx';
 import { HandDeviceRow } from './HandDeviceRow.tsx';
 import { EnterNas } from './EnterNas.tsx';
@@ -132,38 +133,37 @@ export function Devices({
       description={t.intro}
       aside={
         canEdit && (
-          <Button
-            icon={<Plug className="h-4 w-4" aria-hidden />}
-            onClick={() => (adding === null ? setAdding('') : close())}
-          >
-            {adding === null ? t.connect : t.cancel}
+          <Button icon={<Plug className="h-4 w-4" aria-hidden />} onClick={() => setAdding('')}>
+            {t.connect}
           </Button>
         )
       }
     >
       {adding !== null && state && (
-        <ConnectDevice
-          key={`${adding} ${taking?.key ?? ''}`}
-          seen={taking ?? undefined}
-          taken={byHand.map((d) => d.name)}
-          onHand={(hand, of) => {
-            close();
-            set([...devices, { hand, ...(of ? { of } : {}) }]);
-          }}
-          publicKey={state.key}
-          of={adding}
-          address={adding === 'qdevice' ? config.cluster.qdeviceAddress : ''}
-          onDone={add}
-        />
+        <FormWindow
+          title={t.connectTitle(labels.get(adding) ?? taking?.name ?? '')}
+          onClose={close}
+        >
+          <ConnectDevice
+            seen={taking ?? undefined}
+            taken={byHand.map((d) => d.name)}
+            onHand={(hand, of) => {
+              close();
+              set([...devices, { hand, ...(of ? { of } : {}) }]);
+            }}
+            publicKey={state.key}
+            of={adding}
+            address={adding === 'qdevice' ? config.cluster.qdeviceAddress : ''}
+            onDone={add}
+          />
+        </FormWindow>
       )}
       {(error ?? unasked) && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error ?? T.service.failures[unasked!]}
         </p>
       )}
-      {state && devices.length + waiting.length === 0 && adding === null && (
-        <p className="text-sm">{t.none}</p>
-      )}
+      {state && devices.length + waiting.length === 0 && <p className="text-sm">{t.none}</p>}
       <ul className="flex flex-col gap-3">
         {state &&
           mine.map(({ connection, of, server }) => (
@@ -195,22 +195,21 @@ export function Devices({
               </li>
             ),
         )}
-        {adding === null &&
-          waiting.map((key) => (
-            <li
-              key={key}
-              className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-400"
-            >
-              <span>{(HAND.test(key) ? t.noted.planned : t.planned)(labels.get(key)!)}</span>
-              {(isAdmin || HAND.test(key)) && canEdit && (
-                <Button onClick={() => setAdding(key)}>
-                  {HAND.test(key) ? t.noted.take : t.connectIt}
-                </Button>
-              )}
-            </li>
-          ))}
+        {waiting.map((key) => (
+          <li
+            key={key}
+            className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-400"
+          >
+            <span>{(HAND.test(key) ? t.noted.planned : t.planned)(labels.get(key)!)}</span>
+            {(isAdmin || HAND.test(key)) && canEdit && (
+              <Button onClick={() => setAdding(key)}>
+                {HAND.test(key) ? t.noted.take : t.connectIt}
+              </Button>
+            )}
+          </li>
+        ))}
       </ul>
-      {canEdit && adding === null && unknown.length > 0 && (
+      {canEdit && unknown.length > 0 && (
         <div className="flex flex-col gap-2 text-sm">
           <div>
             <h3 className="font-semibold">{t.noted.seen}</h3>
@@ -302,11 +301,7 @@ function Device({
           {guest !== undefined && <p className={muted}>{t.guest(guest)}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {s.manual && isAdmin && (
-            <Button onClick={() => setEntering(!entering)}>
-              {entering ? t.cancel : t.nas.renew}
-            </Button>
-          )}
+          {s.manual && isAdmin && <Button onClick={() => setEntering(true)}>{t.nas.renew}</Button>}
           {canEdit && !s.manual && (
             <Button
               disabled={s.reading}
@@ -329,7 +324,7 @@ function Device({
         </div>
       </div>
       {entering && (
-        <div className={box}>
+        <FormWindow title={name} onClose={() => setEntering(false)}>
           <EnterNas
             id={s.id}
             system={s.system ?? ''}
@@ -338,7 +333,7 @@ function Device({
               onEntered();
             }}
           />
-        </div>
+        </FormWindow>
       )}
       {s.error && !s.reading && (
         <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">

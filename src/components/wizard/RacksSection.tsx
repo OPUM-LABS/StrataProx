@@ -1,5 +1,5 @@
 import { Ban, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   freeUnits,
   powerStrips,
@@ -13,7 +13,6 @@ import {
 } from '../../engine/rackPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { scrollBehavior } from '../../lib/scroll.ts';
 import {
   MAX_RACK_ITEMS,
   MAX_RACKS,
@@ -49,14 +48,9 @@ export function RacksSection() {
   const plan = useMemo(() => rackPlan(config, locale), [config, locale]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [moved, setMoved] = useState('');
-  const panel = useRef<HTMLDivElement>(null);
-  const choose = (key: string) => {
-    setChosen(key);
-    // On a small screen it is far below the racks; where it is in view, nothing moves.
-    requestAnimationFrame(() => {
-      panel.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
-    });
-  };
+  const close = useCallback(() => setChosen(null), []);
+  /** Once more on the same one closes it. */
+  const choose = (key: string) => setChosen((now) => (now === key ? null : key));
   const rooms = [...new Set(plan?.racks.map((r) => r.room))];
   const widest = Math.max(1, ...rooms.map((r) => plan!.racks.filter((x) => x.room === r).length));
   const own = config.racks?.place !== undefined;
@@ -98,7 +92,7 @@ export function RacksSection() {
             </span>
           }
         >
-          <div className="flex flex-col gap-5 px-4 py-3.5">
+          <div className="relative flex flex-col gap-5 px-4 py-3.5">
             <p className={muted}>{s.how}</p>
             {plan.homeless.length > 0 && (
               <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
@@ -110,6 +104,7 @@ export function RacksSection() {
                       <li key={d.key}>
                         <button
                           type="button"
+                          data-device={d.key}
                           className="underline underline-offset-2"
                           onClick={() => choose(d.key)}
                         >
@@ -121,8 +116,8 @@ export function RacksSection() {
                 </div>
               </div>
             )}
-            {/* What was clicked is changed beside the racks, where there is room for it. */}
-            <div className="flex flex-wrap items-start gap-6">
+            {/* What was clicked is changed in a card beside it. */}
+            <div>
               <div
                 className="flex max-w-full min-w-0 flex-col gap-8"
                 // As wide as the racks of a room beside each other, as far as there is room.
@@ -223,12 +218,15 @@ export function RacksSection() {
                   );
                 })}
               </div>
-              <div
-                ref={panel}
-                className={`min-w-0 flex-1 basis-64 ${chosen ? 'lg:sticky lg:bottom-4 lg:z-10 lg:top-[calc(var(--header-h,4rem)+4rem)]' : ''}`}
-              >
-                <RackDevicePanel plan={plan} chosen={chosen} onMoved={setMoved} />
-              </div>
+              {chosen && (
+                <RackDevicePanel
+                  key={chosen}
+                  plan={plan}
+                  chosen={chosen}
+                  onMoved={setMoved}
+                  onClose={close}
+                />
+              )}
             </div>
             <p aria-live="polite" className="sr-only">
               {moved}
@@ -236,7 +234,7 @@ export function RacksSection() {
           </div>
         </SubPanel>
       )}
-      {plan && <OwnItems rooms={rooms} onAdded={choose} />}
+      {plan && <OwnItems rooms={rooms} onAdded={setChosen} />}
     </FormSection>
   );
 }

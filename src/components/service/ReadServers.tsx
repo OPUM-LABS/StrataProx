@@ -22,6 +22,7 @@ import { projectStore, useProject } from '../../store/projectStore.ts';
 import { takeIn } from '../../store/takeReads.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { FormWindow } from '../ui/FormWindow.tsx';
 import { ByHand } from './ByHand.tsx';
 import { PasswordForm } from './PasswordForm.tsx';
 import { ServerLogin } from './ServerLogin.tsx';
@@ -87,28 +88,30 @@ export function ReadServers({ into }: { into: Into }) {
       aside={
         isAdmin && (
           <Button
-            variant={state && own.length === 0 && !connecting ? 'primary' : 'secondary'}
+            variant={state && own.length === 0 ? 'primary' : 'secondary'}
             icon={<Plug className="h-4 w-4" aria-hidden />}
-            onClick={() => setConnecting(!connecting)}
+            onClick={() => setConnecting(true)}
           >
-            {connecting ? t.cancel : t.connect}
+            {t.connect}
           </Button>
         )
       }
     >
       {connecting && state && (
-        <Connect
-          publicKey={state.key}
-          onDone={(id) => {
-            setConnecting(false);
-            // Connected here, so it is one of this project, whatever its address says.
-            const project = projectStore.getState();
-            if (followsNone(project.follows, state.servers)) project.setFollows(id);
-            void readNow(id);
-          }}
-        />
+        <FormWindow title={t.connect} onClose={() => setConnecting(false)}>
+          <Connect
+            publicKey={state.key}
+            onDone={(id) => {
+              setConnecting(false);
+              // Connected here, so it is one of this project, whatever its address says.
+              const project = projectStore.getState();
+              if (followsNone(project.follows, state.servers)) project.setFollows(id);
+              void readNow(id);
+            }}
+          />
+        </FormWindow>
       )}
-      {state && own.length === 0 && !connecting && <p className="text-sm">{t.none}</p>}
+      {state && own.length === 0 && <p className="text-sm">{t.none}</p>}
       {own.length > 0 && (
         <ul className="flex flex-col gap-4">
           {own.map((s) => (
@@ -129,7 +132,7 @@ export function ReadServers({ into }: { into: Into }) {
           ))}
         </ul>
       )}
-      {state && wantsBackup && !connecting && <p className={muted}>{t.backupHint}</p>}
+      {state && wantsBackup && <p className={muted}>{t.backupHint}</p>}
       {/* Before there is a cluster, the page it leads to has nothing to show. */}
       {state && into === 'state' && own.length > 0 && (
         <p className={muted}>

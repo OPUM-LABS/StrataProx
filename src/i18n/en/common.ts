@@ -42,6 +42,8 @@ export const common = {
     inEnglish: 'Language: English',
     results: (n: number) => `${n} results`,
   },
+  close: 'Close',
+  discardTyped: 'Close this and lose what you typed?',
   backTo: (page: string) => `Back to ${page}`,
   steps: {
     servers: { title: 'Servers' },

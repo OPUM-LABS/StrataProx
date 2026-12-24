@@ -12,6 +12,7 @@ import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { useDismiss } from '../ui/useDismiss.ts';
 
 const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: string }> = {
   change: { icon: ArrowRight, className: 'text-accent-600 dark:text-accent-400' },
@@ -23,6 +24,7 @@ const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: 
 export function InventoryButton() {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useDismiss(ref);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -37,6 +39,7 @@ export function InventoryButton() {
       </Button>
       <dialog
         ref={ref}
+        {...dismiss}
         onClose={() => setOpen(false)}
         aria-labelledby="inventory-title"
         className="m-auto w-[min(48rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"

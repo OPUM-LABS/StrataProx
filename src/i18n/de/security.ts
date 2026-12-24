@@ -164,6 +164,7 @@ export const security: Translation<typeof en> = {
       `${read === 1 ? '1 wird' : `${read} werden`} von StrataProx ausgelesen, um ${byHand} kümmerst du dich selbst.`,
     nothingDue: 'Dort ist gerade nichts zu tun.',
     connect: 'Hinzufügen',
+    connectTitle: (name) => (name ? `${name} hinzufügen` : 'Gerät hinzufügen'),
     cancel: 'Abbrechen',
     planned: (name) => `${name}: in deinem Entwurf, aber nicht verbunden`,
     connectIt: 'Verbinden',

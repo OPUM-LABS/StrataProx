@@ -8,17 +8,22 @@ import { INTERVALS, OwnTaskSchema, type Interval } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
+import { FormWindow } from '../ui/FormWindow.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 
-const FRAME =
-  'flex flex-col gap-3 rounded-md border border-accent-500 bg-accent-500/5 p-3 text-slate-900 dark:text-slate-100';
+const FRAME = 'flex flex-col gap-3';
 
 /** Changes a task: a predefined one in part, an own one in everything; without `step` a new one. */
 export function TaskEditor({ step, onClose }: { step?: PlanStep; onClose: () => void }) {
-  return step && !step.own ? (
-    <Predefined step={step} onClose={onClose} />
-  ) : (
-    <Own step={step} onClose={onClose} />
+  const t = useT().output.operation.task;
+  return (
+    <FormWindow title={step?.title ?? t.add} onClose={onClose}>
+      {step && !step.own ? (
+        <Predefined step={step} onClose={onClose} />
+      ) : (
+        <Own step={step} onClose={onClose} />
+      )}
+    </FormWindow>
   );
 }
 
