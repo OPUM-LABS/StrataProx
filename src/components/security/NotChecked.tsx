@@ -59,7 +59,12 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
     { text: t.not.database, list: machines.filter((m) => m.unknown === 'database') },
     { text: t.not.release, list: machines.filter((m) => m.unknown === 'release') },
     { text: t.not.quiet, list: machines.filter((m) => m.quietSince !== undefined && !m.unknown) },
-    { text: t.not.noApps, list: machines.filter((m) => m.noApps && !m.unknown) },
+    { text: t.not.noApps, list: machines.filter((m) => m.noApps && !m.firewall && !m.unknown) },
+    {
+      text: t.not.firewallPackages,
+      list: machines.filter((m) => m.noApps && m.firewall && !m.unknown),
+    },
+    { text: t.not.base, list: machines.filter((m) => m.noBase && !m.noApps && !m.unknown) },
     { text: t.not.docker, list: machines.filter((m) => m.docker) },
     { text: t.not.elsewhere, list: machines.filter((m) => m.elsewhere.length > 0) },
   ].filter((g) => g.list.length > 0);

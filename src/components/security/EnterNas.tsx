@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FIREWALL_SYSTEMS } from '../../engine/firewallRead.ts';
 import { NAS_SYSTEMS } from '../../engine/nasRead.ts';
 import { useT } from '../../i18n/index.ts';
 import { enterNas, ServiceFailure } from '../../lib/serviceApi.ts';
@@ -11,6 +12,8 @@ const EXAMPLES: Record<string, string> = {
   'QuTS hero': 'h5.2.8.3350 build 20251216',
   TrueNAS: '25.10.9',
   'TrueNAS CORE': '13.0-U6.8',
+  OPNsense: '26.7.11',
+  pfSense: '2.8.1',
 };
 
 /** The version of a NAS by hand, where StrataProx has no way in; `id` = a new one for the same NAS. */
@@ -63,7 +66,7 @@ export function EnterNas({ id = '', onDone }: { id?: string; onDone: (id: string
               onChange={(e) => setSystem(e.target.value)}
               className={inputClass}
             >
-              {NAS_SYSTEMS.map((s) => (
+              {[...NAS_SYSTEMS, ...FIREWALL_SYSTEMS].map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </select>

@@ -9,6 +9,7 @@ import type { InstalledPackage, PackageList } from './installedPackages.ts';
 import { Findings, rate } from './findings.ts';
 import { debianKernel, kernelName } from './guestKernel.ts';
 import { checkByMaker, isRpm, type MakerList, makerOf } from './makers.ts';
+import type { FirewallLists } from './firewallCheck.ts';
 import type { NasLists } from './nasCheck.ts';
 import { compareDeb } from './packageVersion.ts';
 import type { Advisory, AdvisoryFix } from './proxmoxAdvisories.ts';
@@ -70,6 +71,8 @@ export interface SecurityLists {
   makers: Readonly<Record<string, MakerList>>;
   /** Of the makers of NAS; missing = none was needed. */
   nas?: NasLists;
+  /** Of firewalls and of the FreeBSD below them. */
+  firewall?: FirewallLists;
   advisories: readonly Advisory[];
   attacked: ReadonlySet<string>;
   likely: ReadonlyMap<string, number>;

@@ -176,7 +176,8 @@ export const security = {
       linux: 'Linux machine',
       nas: 'Synology or QNAP',
       truenas: 'TrueNAS',
-      hand: 'NAS without SSH',
+      firewall: 'OPNsense or pfSense',
+      hand: 'NAS or firewall, no SSH',
       other: 'Another device',
     },
     noted: {
@@ -195,6 +196,7 @@ export const security = {
       each: { 30: 'every month', 90: 'every 3 months', 180: 'every 6 months', 365: 'every year' },
       save: 'Save',
       saved: 'Look now whether there is a newer version, then it counts from today.',
+      better: 'StrataProx can check this firewall itself: choose “OPNsense or pfSense” above.',
       sameName: 'Another device has this name already.',
       page: (maker: string) => `Security page of ${maker}`,
       looked: (day: string, next: string) => `looked at ${day}, again on ${next}`,
@@ -217,6 +219,43 @@ export const security = {
       take: 'Look after it',
       planned: (device: string) => `${device}: in your design, but nobody looks after it here yet`,
     },
+    firewall: {
+      leaves:
+        'A key in an account of the firewall shows StrataProx its version, that of the FreeBSD below, and the list of its packages, and nothing else. No program is installed there, and your rules and passwords stay out of reach.',
+      opnsense: [
+        'Switch on SSH: System → Settings → Administration, under Secure Shell. Leave the login of root and the one with a password off.',
+        'Create an account just for this: System → Access → Users. Tick “Scrambled Password”, so that nobody can sign in with one, choose the group `admins` and a login shell, as OPNsense lets nobody else use SSH.',
+        'Put the line below into its field “Authorized Keys” and save.',
+        'Let only the address of StrataProx reach SSH on the firewall, with a rule, and never from the internet.',
+      ],
+      pfsense: [
+        'Switch on SSH: System → Advanced → Admin Access, under Secure Shell. Choose “Public Key Only”.',
+        'Create an account just for this: System → User Manager. Give it a long random password and no group, put the line below into “Authorized SSH Keys”, and save.',
+        'Open the account again and add the privilege “User - System: Shell account access”. It needs no other.',
+        'Let only the address of StrataProx reach SSH on the firewall, with a rule, and never from the internet.',
+      ],
+      userHint: 'The account on the firewall that has the key.',
+      again:
+        'Put this line into the field for the keys of the account again, on the page of the firewall. Then read again.',
+      removeConfirm: (name: string) =>
+        `Remove ${name} from StrataProx? What was read is deleted. The key stays on the firewall until you delete the account there.`,
+      update: {
+        opnsense:
+          'Install the update on the firewall itself: System → Firmware. The packages and the FreeBSD below are part of it.',
+        pfsense: 'Install the update on the firewall itself: System → Update.',
+      },
+      patches:
+        'Netgate hands out many repairs before the next version: on the firewall, look for recommended ones under System → Patches (package `System_Patches`). StrataProx does not see which of them you have applied.',
+      checked: 'The version was compared with the advisories of its maker.',
+      noPackages:
+        'Only the version is known, so nothing is said about its packages and the FreeBSD below.',
+      noBase:
+        'The FreeBSD below was not checked: Netgate builds it from the development version, and the advisories of FreeBSD name no versions for that.',
+      quiet: (day: string) =>
+        `The FreeBSD below was last named in an advisory of FreeBSD${day ? ` on ${day}` : ' long ago'}. What was found since concerns it all the same: move the firewall to a current version.`,
+      elsewhere: (n: number) =>
+        `${n} ${n === 1 ? 'package is an addition' : 'packages are additions'} for this firewall only, and there is no list for them:`,
+    },
     nas: {
       leaves:
         'StrataProx puts a key into one account of the NAS. All it can do is show the version of the system and those of its apps. No program is installed there, and your data stay out of reach.',
@@ -237,8 +276,8 @@ export const security = {
       userHint: 'The account on the NAS that has the key.',
       byHandText:
         'For a NAS where nobody signs in with a password: run the block there, signed in with this account. It only adds the key.',
-      hand: 'Look up the version on the page of the NAS and enter it. StrataProx compares it with new advisories every night. It cannot notice an update, so enter the new version after each one. Its apps are not checked this way.',
-      name: 'Name of the NAS',
+      hand: 'Look up the version on the page of the device and enter it. StrataProx compares it with new advisories every night. It cannot notice an update, so enter the new version after each one. Its apps or packages are not checked this way.',
+      name: 'Name of the device',
       system: 'System',
       version: 'Version',
       example: (text: string) => `For example ${text}`,
@@ -392,9 +431,12 @@ export const security = {
     image: 'Images with nothing but a program in them',
     database: 'Containers and images whose packages could not be read',
     release: 'NAS with a version its maker says nothing about',
-    quiet: 'NAS with a line of versions its maker names no more',
+    quiet: 'NAS and firewalls with a line of versions its maker names no more',
     noApps: 'The apps on these NAS',
     docker: 'Docker in these, as none of its containers could be read',
+    firewallPackages:
+      'Firewalls of which only the version is known: not their packages, nor the FreeBSD below',
+    base: 'The FreeBSD below pfSense, as there is no list for it',
     byHand: 'Devices you look after yourselves, because StrataProx cannot look into them',
     devices: 'Devices of your design that are not connected here',
     devicesText:

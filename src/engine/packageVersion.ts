@@ -160,3 +160,81 @@ export function compareRpm(a: string, b: string): number {
   const [eb, vb, rb] = split(b);
   return Math.sign(ea - eb || compareRpmParts(va, vb) || compareRpmParts(ra, rb));
 }
+
+/** `pl` comes before all letters; the others count as their first one. */
+const PKG_STAGES: readonly (readonly [string, number])[] = [
+  ['pl', 0],
+  ['snap', 20],
+  ['alpha', 2],
+  ['beta', 3],
+  ['pre', 17],
+  ['rc', 19],
+];
+type PkgPart = readonly [number: number, letter: number, patch: number];
+
+/** One number with a letter and a number behind it, and where the next one begins. */
+function pkgPart(v: string, from: number): [PkgPart, number] {
+  let i = from;
+  const digits = () => {
+    const m = /^\d+/.exec(v.slice(i))?.[0] ?? '';
+    i += m.length;
+    return m ? Number(m) : null;
+  };
+  const isLetter = (c: string | undefined) => c !== undefined && /[a-z]/i.test(c);
+  let n = digits();
+  let staged = false;
+  if (n === null && v[i] === '*') {
+    n = -2;
+    while (i < v.length && v[i] !== '+') i++;
+  } else if (n === null) {
+    n = -1;
+    staged = true;
+  }
+  let letter = 0;
+  let patch = 0;
+  if (isLetter(v[i])) {
+    const stage = isLetter(v[i + 1]) ? PKG_STAGES.find(([s]) => v.slice(i, i + s.length).toLowerCase() === s && !isLetter(v[i + s.length])) : undefined; // prettier-ignore
+    if (!stage || staged) {
+      if (stage) {
+        letter = stage[1];
+        i += stage[0].length;
+      } else {
+        letter = v[i]!.toLowerCase().charCodeAt(0) - 97 + 2;
+        while (isLetter(v[i])) i++;
+      }
+      patch = digits() ?? -1;
+    }
+  }
+  while (i < v.length && !/[\da-z+*]/i.test(v[i]!)) i++;
+  return [[n, letter, patch], i];
+}
+
+/** `version_revision,epoch` of FreeBSD, as `pkg_version_cmp` of pkg has it. */
+export function comparePkg(a: string, b: string): number {
+  const split = (whole: string) => {
+    const v = whole.slice(whole.lastIndexOf('-') + 1);
+    const line = v.lastIndexOf('_');
+    const comma = v.lastIndexOf(',') > line ? v.lastIndexOf(',') : -1;
+    const number = (at: number) => (at < 0 ? 0 : Number(/^\d+/.exec(v.slice(at + 1))?.[0] ?? 0));
+    const end = line >= 0 ? line : comma >= 0 ? comma : v.length;
+    return { version: v.slice(0, end), revision: number(line), epoch: number(comma) };
+  };
+  const [x, y] = [split(a), split(b)];
+  if (x.epoch !== y.epoch) return Math.sign(x.epoch - y.epoch);
+  let [i, j] = [0, 0];
+  const none: PkgPart = [0, 0, 0];
+  while (i < x.version.length || j < y.version.length) {
+    const more = [i < x.version.length && x.version[i] !== '+', j < y.version.length && y.version[j] !== '+']; // prettier-ignore
+    let [p, q] = [none, none];
+    if (more[0]) [p, i] = pkgPart(x.version, i);
+    if (more[1]) [q, j] = pkgPart(y.version, j);
+    if (!more[0] && !more[1]) {
+      if (i < x.version.length) i++;
+      if (j < y.version.length) j++;
+      continue;
+    }
+    const d = p[0] - q[0] || p[1] - q[1] || p[2] - q[2];
+    if (d !== 0) return Math.sign(d);
+  }
+  return Math.sign(x.revision - y.revision);
+}

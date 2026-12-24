@@ -45,7 +45,10 @@ export interface Finding {
     | 'opensuse'
     | 'synology'
     | 'qnap'
-    | 'truenas';
+    | 'truenas'
+    | 'freebsd'
+    | 'opnsense'
+    | 'pfsense';
   holes: Hole[];
 }
 
@@ -93,6 +96,9 @@ export interface CheckedMachine {
   /** A NAS: who made it. `noApps`: which apps it has is not known. */
   nas?: 'truenas' | 'synology' | 'qnap';
   noApps?: true;
+  /** A firewall: which one. `noApps`: its packages are not known; `noBase`: nor the FreeBSD below. */
+  firewall?: 'opnsense' | 'pfsense';
+  noBase?: true;
   /** The day its maker last named this line of versions, long ago; '' = never. */
   quietSince?: string;
   /** Its list of packages is not complete, so there can be more. */

@@ -180,7 +180,8 @@ export const security: Translation<typeof en> = {
       linux: 'Linux-Maschine',
       nas: 'Synology oder QNAP',
       truenas: 'TrueNAS',
-      hand: 'NAS ohne SSH',
+      firewall: 'OPNsense oder pfSense',
+      hand: 'NAS oder Firewall, kein SSH',
       other: 'Anderes Gerät',
     },
     noted: {
@@ -200,6 +201,7 @@ export const security: Translation<typeof en> = {
       each: { 30: 'jeden Monat', 90: 'alle 3 Monate', 180: 'alle 6 Monate', 365: 'jedes Jahr' },
       save: 'Speichern',
       saved: 'Schau jetzt nach, ob es eine neuere Version gibt, dann zählt es ab heute.',
+      better: 'Diese Firewall kann StrataProx selbst prüfen: Wähle oben „OPNsense oder pfSense“.',
       sameName: 'So heisst schon ein anderes Gerät.',
       page: (maker) => `Sicherheitsseite von ${maker}`,
       looked: (day, next) => `nachgeschaut am ${day}, wieder am ${next}`,
@@ -222,6 +224,43 @@ export const security: Translation<typeof en> = {
       planned: (device) =>
         `${device}: in deinem Entwurf, aber hier kümmert sich noch niemand darum`,
     },
+    firewall: {
+      leaves:
+        'Ein Schlüssel in einem Konto der Firewall zeigt StrataProx ihre Version, die des FreeBSD darunter und die Liste ihrer Pakete, sonst nichts. Es wird dort kein Programm installiert, und deine Regeln und Passwörter bleiben unerreichbar.',
+      opnsense: [
+        'Schalte SSH ein: System → Einstellungen → Verwaltung, unter Secure Shell. Lass die Anmeldung von root und die mit Passwort aus.',
+        'Erstelle ein Konto nur dafür: System → Zugang → Benutzer. Wähle ein unbrauchbares Passwort („Scrambled Password“), damit sich niemand damit anmelden kann, dazu die Gruppe `admins` und eine Login-Shell, denn andere lässt OPNsense nicht an SSH.',
+        'Füge die Zeile unten in das Feld für die autorisierten Schlüssel („Authorized Keys“) ein und speichere.',
+        'Lass mit einer Regel nur die Adresse von StrataProx an das SSH der Firewall, und nie aus dem Internet.',
+      ],
+      pfsense: [
+        'Schalte SSH ein: System → Advanced → Admin Access, unter Secure Shell. Wähle „Public Key Only“.',
+        'Erstelle ein Konto nur dafür: System → User Manager. Gib ihm ein langes, zufälliges Passwort und keine Gruppe, füge die Zeile unten bei „Authorized SSH Keys“ ein und speichere.',
+        'Öffne das Konto noch einmal und gib ihm das Recht „User - System: Shell account access“. Mehr braucht es nicht.',
+        'Lass mit einer Regel nur die Adresse von StrataProx an das SSH der Firewall, und nie aus dem Internet.',
+      ],
+      userHint: 'Das Konto auf der Firewall, das den Schlüssel hat.',
+      again:
+        'Füge diese Zeile auf der Seite der Firewall noch einmal in das Feld für die Schlüssel des Kontos ein. Lies danach neu.',
+      removeConfirm: (name) =>
+        `${name} aus StrataProx entfernen? Was gelesen wurde, wird gelöscht. Der Schlüssel bleibt auf der Firewall, bis du dort das Konto löschst.`,
+      update: {
+        opnsense:
+          'Installiere das Update auf der Firewall selbst: System → Firmware. Die Pakete und das FreeBSD darunter gehören dazu.',
+        pfsense: 'Installiere das Update auf der Firewall selbst: System → Update.',
+      },
+      patches:
+        'Viele Korrekturen gibt Netgate schon vor der nächsten Version heraus: Schau auf der Firewall unter System → Patches nach den empfohlenen (Paket `System_Patches`). Welche du davon angewendet hast, sieht StrataProx nicht.',
+      checked: 'Die Version wurde mit den Sicherheitshinweisen des Herstellers verglichen.',
+      noPackages:
+        'Nur die Version ist bekannt. Über ihre Pakete und das FreeBSD darunter ist deshalb nichts gesagt.',
+      noBase:
+        'Das FreeBSD darunter wurde nicht geprüft: Netgate baut es aus der Entwicklungsversion, und für die nennen die Hinweise von FreeBSD keine Versionen.',
+      quiet: (day) =>
+        `Das FreeBSD darunter kam ${day ? `am ${day}` : 'vor langer Zeit'} zuletzt in einem Hinweis von FreeBSD vor. Was seither gefunden wurde, betrifft es trotzdem: Bring die Firewall auf eine aktuelle Version.`,
+      elsewhere: (n) =>
+        `${n} ${n === 1 ? 'Paket ist eine Ergänzung' : 'Pakete sind Ergänzungen'} nur für diese Firewall, und dafür gibt es keine Liste:`,
+    },
     nas: {
       leaves:
         'StrataProx legt einen Schlüssel in ein Konto des NAS. Er kann nur die Version des Systems und die seiner Apps zeigen. Dort wird kein Programm installiert, und an deine Daten kommt er nicht heran.',
@@ -242,8 +281,8 @@ export const security: Translation<typeof en> = {
       userHint: 'Das Konto auf dem NAS, das den Schlüssel hat.',
       byHandText:
         'Für ein NAS, auf dem sich niemand mit einem Passwort anmeldet: Führ den Block dort aus, mit diesem Konto angemeldet. Er fügt nur den Schlüssel hinzu.',
-      hand: 'Schau die Version auf der Seite des NAS nach und trag sie ein. StrataProx vergleicht sie jede Nacht mit neuen Sicherheitshinweisen. Ein Update kann es nicht bemerken: Trag deshalb nach jedem die neue Version ein. Die Apps werden so nicht geprüft.',
-      name: 'Name des NAS',
+      hand: 'Schau die Version auf der Seite des Geräts nach und trag sie ein. StrataProx vergleicht sie jede Nacht mit neuen Sicherheitshinweisen. Ein Update kann es nicht bemerken: Trag deshalb nach jedem die neue Version ein. Apps und Pakete werden so nicht geprüft.',
+      name: 'Name des Geräts',
       system: 'System',
       version: 'Version',
       example: (text) => `Zum Beispiel ${text}`,
@@ -397,9 +436,12 @@ export const security: Translation<typeof en> = {
     image: 'Images, in denen nur ein Programm steckt',
     database: 'Container und Images, deren Pakete nicht gelesen werden konnten',
     release: 'NAS mit einer Version, zu der ihr Hersteller nichts sagt',
-    quiet: 'NAS mit einer Versionsreihe, die ihr Hersteller nicht mehr nennt',
+    quiet: 'NAS und Firewalls mit einer Versionsreihe, die ihr Hersteller nicht mehr nennt',
     noApps: 'Die Apps auf diesen NAS',
     docker: 'Docker in diesen, weil keiner seiner Container gelesen werden konnte',
+    firewallPackages:
+      'Firewalls, von denen nur die Version bekannt ist: nicht ihre Pakete und nicht das FreeBSD darunter',
+    base: 'Das FreeBSD unter pfSense, denn dafür gibt es keine Liste',
     byHand: 'Geräte, um die du dich selbst kümmerst, weil StrataProx nicht hineinsieht',
     devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
     devicesText:

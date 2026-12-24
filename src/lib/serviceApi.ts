@@ -63,7 +63,7 @@ export const scanServer = async (address: string) =>
 export const addServer = async (
   address: string,
   hostKey: string,
-  as: { machine?: true; nas?: true; user?: string } = {},
+  as: { machine?: true; nas?: true; firewall?: true; user?: string } = {},
 ) => ((await (await ask('servers', { address, hostKey, ...as })).json()) as { id: string }).id;
 /** What is attacked of makers of devices; `names`: of makers StrataProx does not know. */
 export const knownAttacks = async (names: readonly string[]) => {
@@ -75,7 +75,7 @@ export const knownAttacks = async (names: readonly string[]) => {
     attacks: KnownAttack[];
   };
 };
-/** A NAS without a way in, or its new version (`id`). */
+/** A NAS or a firewall without a way in, or its new version (`id`). */
 export const enterNas = async (given: {
   id?: string;
   name: string;

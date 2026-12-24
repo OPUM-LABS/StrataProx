@@ -432,6 +432,9 @@ const MAKERS: Record<string, { name: string; url: string }> = {
   opensuse: { name: 'openSUSE', url: 'https://www.suse.com/support/security/oval/' },
   synology: { name: 'Synology', url: 'https://www.synology.com/en-global/security/advisory' },
   qnap: { name: 'QNAP', url: 'https://www.qnap.com/en/security-advisories' },
+  freebsd: { name: 'FreeBSD', url: 'https://vuxml.freebsd.org/freebsd/' },
+  opnsense: { name: 'OPNsense', url: 'https://github.com/opnsense/core/security/advisories' },
+  pfsense: { name: 'pfSense', url: 'https://docs.netgate.com/advisories/index.html' },
   truenas: { name: 'TrueNAS', url: 'https://security.truenas.com/' },
 };
 

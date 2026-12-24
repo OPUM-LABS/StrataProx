@@ -26,6 +26,8 @@ export interface ServiceServer {
   machine?: true;
   /** A NAS: its key shows nothing but versions, and signs in as `signIn`. */
   nas?: true;
+  /** OPNsense or pfSense, in the same way; its key is put in on its own page. */
+  firewall?: true;
   /** Entered by somebody, as there is no way in: nothing is read. */
   manual?: true;
   /** Of a machine: who signed in there when it was set up. */

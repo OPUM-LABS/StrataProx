@@ -35,6 +35,13 @@ import type { ListId, ListState } from '../src/lib/serviceTypes.ts';
 import type { KnownAttack } from '../src/engine/handDevices.ts';
 import { NAS_MAKERS, type NasMaker } from '../src/engine/nasRead.ts';
 import { fetchMakerList, type KeptMakerList } from './makerLists.ts';
+import {
+  fetchFirewallList,
+  firewallCves,
+  type FirewallKey,
+  firewallListsOf,
+  type KeptFirewall,
+} from './firewallLists.ts';
 import { fetchNasList, type KeptNas, nasCves, nasListOf } from './nasLists.ts';
 import { readPrivate, writePrivate } from './privateFile.ts';
 
@@ -331,6 +338,7 @@ export class SecurityListStore {
     releases: readonly string[],
     makers: readonly MakerRelease[] = [],
     nas: readonly NasMaker[] = [],
+    firewalls: readonly FirewallKey[] = [],
   ): Promise<void> {
     const mine = DEBIAN_RELEASES.filter((r) => releases.includes(r));
     if (mine.length > 0)
@@ -372,6 +380,14 @@ export class SecurityListStore {
           const get = (url: string, max: number) => this.bytesOf(url, max);
           const kept = this.packed(maker) as KeptNas | null;
           this.pack(maker, await fetchNasList(maker, get, kept, this.now()));
+        }),
+      );
+    for (const key of firewalls.slice(0, MAX_MAKERS))
+      theirs.push(
+        this.renew(`maker-${key}.json.gz`, FRESH, async () => {
+          const get = (url: string, max: number) => this.bytesOf(url, max);
+          const kept = this.packed(key) as KeptFirewall | null;
+          this.pack(key, await fetchFirewallList(key, get, kept, this.now()));
         }),
       );
     await this.renew('advisories.json', FRESH, () => this.fetchAdvisories());
@@ -433,6 +449,7 @@ export class SecurityListStore {
     /** By key: the names to look for. */
     others: Readonly<Record<string, ReadonlySet<string>>> = {},
     nasMakers: readonly NasMaker[] = [],
+    firewalls: readonly FirewallKey[] = [],
   ): Promise<SecurityLists> {
     const nas = Object.assign(
       {},
@@ -441,6 +458,7 @@ export class SecurityListStore {
         return kept ? nasListOf(kept) : {};
       }),
     ) as NonNullable<SecurityLists['nas']>;
+    const firewall = firewallListsOf(firewalls.map((k) => this.packed(k) as KeptFirewall | null));
     const makers: Record<string, MakerList> = {};
     for (const [key, names] of Object.entries(others)) {
       const kept = this.keptMaker(key);
@@ -495,6 +513,7 @@ export class SecurityListStore {
         [...m.fixes.values()].flatMap((l) => l.flatMap((f) => f.cves)),
       ),
       ...nasCves(nas),
+      ...firewallCves(firewall),
     ]);
     const likely = new Map<string, number>();
     if (existsSync(this.path('likely.csv.gz'))) {
@@ -519,6 +538,7 @@ export class SecurityListStore {
       debianSources,
       makers,
       nas,
+      firewall,
       advisories,
       attacked: new Set(this.attacks().map((a) => a.id)),
       likely,

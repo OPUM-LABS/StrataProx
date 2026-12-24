@@ -1,4 +1,4 @@
-import { Box, Computer, HardDrive, Monitor, Package, Server } from 'lucide-react';
+import { Box, BrickWall, Computer, HardDrive, Monitor, Package, Server } from 'lucide-react';
 import { attackedHoles, canBeRepaired, isWhole } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -11,7 +11,7 @@ const chip = 'rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** What to run for the updates of a machine; the servers have a guide of their own. */
 function commandOf(m: CheckedMachine): string | null {
-  if (m.kind === 'server' || m.kind === 'app' || m.nas) return null;
+  if (m.kind === 'server' || m.kind === 'app' || m.nas || m.firewall) return null;
   const from = m.findings[0]?.from ?? 'debian';
   const update =
     from === 'alpine'
@@ -37,9 +37,12 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const repair = m.findings.filter(canBeRepaired);
   const waiting = m.findings.filter((f) => !canBeRepaired(f));
   const n = T.security.devices.nas;
+  const w = T.security.devices.firewall;
   const Icon = m.nas
     ? HardDrive
-    : { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[m.kind];
+    : m.firewall
+      ? BrickWall
+      : { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[m.kind];
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">
@@ -92,7 +95,11 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
           <p className="text-sm">{t.unknown[m.unknown](m.system || m.name)}</p>
         ) : (
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            {m.nas ? n.checked(m.checked - 1) : t.checked(m.checked)}
+            {m.nas
+              ? n.checked(m.checked - 1)
+              : m.firewall && m.noApps
+                ? w.checked
+                : t.checked(m.checked)}
             {m.minor > 0 && ` ${(m.nas ? n.minor : t.minor)(m.minor)}`}
             {m.onlyFixed && ` ${t.onlyFixed}`}
             {m.kind === 'app' && ` ${t.app.only}`}
@@ -100,13 +107,28 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         )}
         {m.quietSince !== undefined && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">
-            {n.quiet(
+            {(m.firewall ? w : n).quiet(
               m.quietSince && new Date(m.quietSince).toLocaleDateString(dates, { timeZone: 'UTC' }),
             )}
           </p>
         )}
         {m.noApps && !m.unknown && (
-          <p className="text-sm text-amber-800 dark:text-amber-300">{n.noApps}</p>
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            {m.firewall ? w.noPackages : n.noApps}
+          </p>
+        )}
+        {m.noBase && !m.noApps && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">{w.noBase}</p>
+        )}
+        {m.firewall && repair.length > 0 && (
+          <p className="text-sm">
+            <InlineCode text={w.update[m.firewall]} />
+          </p>
+        )}
+        {m.firewall === 'pfsense' && waiting.some((f) => f.from === 'pfsense') && (
+          <p className="text-sm">
+            <InlineCode text={w.patches} />
+          </p>
         )}
         {m.nas && repair.length > 0 && (
           <p className="text-sm">
@@ -148,7 +170,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         {m.findings.length > 0 && <Findings findings={m.findings} />}
         {m.elsewhere.length > 0 && (
           <p className="text-xs break-words text-slate-600 dark:text-slate-400">
-            {(m.nas ? n.elsewhere : t.elsewhere)(m.elsewhere.length)}{' '}
+            {(m.nas ? n : m.firewall ? w : t).elsewhere(m.elsewhere.length)}{' '}
             {m.elsewhere.slice(0, 20).join(', ')}
             {m.elsewhere.length > 20 && ' …'}
           </p>

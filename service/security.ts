@@ -6,6 +6,8 @@ import { ALLOWED_TAG } from '../src/engine/allowVms.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
 import { checkNas } from '../src/engine/nasCheck.ts';
 import type { NasFacts } from '../src/engine/nasRead.ts';
+import { checkFirewall, offerOf } from '../src/engine/firewallCheck.ts';
+import { type FirewallFacts, firewallName } from '../src/engine/firewallRead.ts';
 import {
   isOfDevice,
   type KnownAttack,
@@ -96,6 +98,14 @@ function oneOfEach(lists: readonly PackageList[]): { list: PackageList; name: st
 
 /** A NAS tells its version and those of its apps instead of packages. */
 const nasOf = (root: Root) => (root.strataprox === 'nas' ? (root.nas as NasFacts) : null);
+const firewallOf = (root: Root) =>
+  root.strataprox === 'firewall' ? (root.firewall as unknown as FirewallFacts) : null;
+/** Which lists it needs. */
+const firewallKeys = (f: FirewallFacts | null): string[] => {
+  if (!f) return [];
+  const offer = offerOf(f);
+  return ['freebsd', f.maker, ...(offer ? [`opnsense-${offer.line}-${offer.abi}`] : [])];
+};
 
 /** What keeps StrataProx from looking into a VM. */
 function whyNot(
@@ -199,6 +209,8 @@ export class Security {
   /** Fetches what is not fresh and compares; one at a time for each server. */
   check(id: string): Promise<void> {
     if (!this.on) throw new ServiceError('closed');
+    // Not read yet: there is nothing to compare, which is no failure.
+    if (this.servers.state().servers.some((s) => s.id === id && !s.last)) return Promise.resolve();
     const running = this.working.get(id);
     if (running) return running;
     const job = this.compareNewest(id)
@@ -246,13 +258,14 @@ export class Security {
       if (l.vm || (l.id === undefined && !l.app)) set.add('linux');
     }
     const nas = [...new Set(roots.flatMap((r) => nasOf(r)?.maker ?? []))];
-    const fetched = this.lists.refresh(Object.keys(wanted), [...releases.values()], nas);
+    const firewalls = [...new Set(roots.flatMap((r) => firewallKeys(firewallOf(r))))];
+    const fetched = this.lists.refresh(Object.keys(wanted), [...releases.values()], nas, firewalls); // prettier-ignore
     /** false = there was nothing to say yet. */
     const write = async (last: boolean): Promise<boolean> => {
       // Switched off, or the server removed in the meantime.
       if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return true;
       const stamp = last ? this.stampOf(id, readAt) : '';
-      const lists = await this.lists.read(wanted, makers, nas);
+      const lists = await this.lists.read(wanted, makers, nas, firewalls);
       const report = this.reportOf(machines, failed, all, lists);
       if (!this.on) return true;
       if (!last && report.machines.every((m) => m.unknown)) return false;
@@ -303,6 +316,17 @@ export class Security {
           system: `${nas.system} ${nas.version}`,
           ...got,
           ...(nas.apps === null && nas.maker !== 'truenas' ? { noApps: true } : {}),
+        });
+        continue;
+      }
+      const firewall = firewallOf(root);
+      if (firewall) {
+        const { look: more, ...got } = checkFirewall(firewall, lists.firewall ?? {}, lists, this.now()); // prettier-ignore
+        look.push(...more);
+        checked.push({
+          ...{ kind: 'device', firewall: firewall.maker, node, name: node, docker: false },
+          system: firewallName(firewall),
+          ...got,
         });
         continue;
       }

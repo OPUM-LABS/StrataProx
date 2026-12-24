@@ -358,7 +358,7 @@ export async function api(
         ),
       );
     if (path === '/api/servers') {
-      const kind = given.nas === true ? 'nas' : given.machine === true ? 'machine' : '';
+      const kind = given.firewall === true ? 'firewall' : given.nas === true ? 'nas' : given.machine === true ? 'machine' : ''; // prettier-ignore
       return json(200, { id: servers.add(text('address'), text('hostKey'), kind, text('user')) });
     }
     if (path === '/api/servers/nas')

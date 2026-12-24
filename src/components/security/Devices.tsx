@@ -8,6 +8,7 @@ import {
   type Seen,
   seenDevices,
 } from '../../engine/handDevices.ts';
+import { firewallKeyLine } from '../../engine/firewallRead.ts';
 import { nasKeyLine } from '../../engine/nasRead.ts';
 import type { Device as Noted, HandDevice } from '../../model/schema.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
@@ -122,7 +123,13 @@ export function Devices({
 
   const remove = (s: ServiceServer, then: () => void) => {
     const name = s.last?.name || s.address;
-    const ask = s.manual ? t.nas.removeEntered : s.nas ? t.nas.removeConfirm : t.removeConfirm;
+    const ask = s.manual
+      ? t.nas.removeEntered
+      : s.firewall
+        ? t.firewall.removeConfirm
+        : s.nas
+          ? t.nas.removeConfirm
+          : t.removeConfirm;
     if (!window.confirm(ask(name))) return;
     void attempt(async () => {
       await removeServer(s.id);
@@ -327,7 +334,7 @@ function Device({
   const time = (at: string) => new Date(at).toLocaleString(dates);
   const name = s.last?.name || s.address;
   const why = s.error && { ...r.kinds, failed: t.failed, data: t.data }[s.error.kind];
-  const broken = s.outdated || ['denied', 'failed', ...(s.nas ? ['data'] : [])].includes(s.error?.kind ?? ''); // prettier-ignore
+  const broken = s.outdated || ['denied', 'failed', ...(s.nas || s.firewall ? ['data'] : [])].includes(s.error?.kind ?? ''); // prettier-ignore
   const form = { label: t.password, wrong: t.wrong };
   return (
     <div className="flex flex-col gap-2">
@@ -359,7 +366,10 @@ function Device({
             </Button>
           )}
           {isAdmin && !removing && (
-            <Button variant="danger" onClick={() => (s.manual ? onRemove() : setRemoving(true))}>
+            <Button
+              variant="danger"
+              onClick={() => (s.manual || s.firewall ? onRemove() : setRemoving(true))}
+            >
               {r.remove}
             </Button>
           )}
@@ -382,8 +392,16 @@ function Device({
           {s.error.detail && <span className="block font-mono text-xs">{s.error.detail}</span>}
         </p>
       )}
-      {s.outdated && <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>}
-      {isAdmin && broken && !s.reading && !removing && (
+      {s.outdated && !s.firewall && (
+        <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>
+      )}
+      {isAdmin && broken && !s.reading && s.firewall && (
+        <div className={`${box} flex flex-col gap-2`}>
+          <p className="text-sm">{t.firewall.again}</p>
+          <CodeBlock title={t.nas.line} code={firewallKeyLine(publicKey)} />
+        </div>
+      )}
+      {isAdmin && broken && !s.reading && !removing && !s.firewall && (
         <div className={box}>
           <PasswordForm
             {...form}

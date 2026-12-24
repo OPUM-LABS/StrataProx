@@ -3,6 +3,7 @@ import { deviceList } from '../../engine/deviceList.ts';
 import { MACHINE_FILENAME, machineSetup } from '../../engine/machineScript.ts';
 import type { Seen } from '../../engine/handDevices.ts';
 import type { HandDevice } from '../../model/schema.ts';
+import { FIREWALL_MAKERS, firewallKeyLine } from '../../engine/firewallRead.ts';
 import { NAS_FILENAME, nasKeyLine, nasSetup } from '../../engine/nasRead.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { addServer, connectMachine, ServiceFailure } from '../../lib/serviceApi.ts';
@@ -19,9 +20,9 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { EnterNas } from './EnterNas.tsx';
 import { HandForm } from './HandForm.tsx';
 
-const KINDS = ['linux', 'nas', 'truenas', 'hand', 'other'] as const;
+const KINDS = ['linux', 'nas', 'truenas', 'firewall', 'hand', 'other'] as const;
 type Kind = (typeof KINDS)[number];
-const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', hand: '', other: '' }; // prettier-ignore
+const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', firewall: 'strataprox', hand: '', other: '' }; // prettier-ignore
 
 /** Devices of a design nobody gets into. */
 export const HAND = /^(?:switch-|oob$|ups|fc-|san-)/;
@@ -68,12 +69,15 @@ export function ConnectDevice({
   // The backup server is connected with the servers, and more of it is read there.
   const free = deviceList(config, locale).filter(
     ({ key }) =>
-      key !== 'pbs' && HAND.test(key) === (kind === 'other') && !devices?.some((d) => d.of === key),
+      kind !== 'firewall' &&
+      key !== 'pbs' &&
+      HAND.test(key) === (kind === 'other') &&
+      !devices?.some((d) => d.of === key),
   );
   const ranIt = (server: FoundServer) => {
     setError(null);
     if (nas && !isAccount(user)) return setError(T.service.failures.input);
-    const as = nas ? { nas: true as const, user } : { machine: true as const };
+    const as = kind === 'firewall' ? { firewall: true as const, user } : nas ? { nas: true as const, user } : { machine: true as const }; // prettier-ignore
     addServer(server.address, server.hostKey, as).then(
       (id) => onDone(id, of),
       (e: unknown) =>
@@ -101,7 +105,7 @@ export function ConnectDevice({
         }))}
         onChange={(k) => {
           setKind(k);
-          setOf(HAND.test(of) === (k === 'other') ? of : '');
+          setOf(HAND.test(of) === (k === 'other') && k !== 'firewall' ? of : '');
           setError(null);
           setUser(ACCOUNT[k]);
         }}
@@ -142,17 +146,27 @@ export function ConnectDevice({
       ) : (
         <>
           <p className="text-sm">
-            {kind === 'linux' ? t.leaves : kind === 'nas' ? t.nas.leaves : t.nas.leavesTrueNas}
+            {kind === 'linux'
+              ? t.leaves
+              : kind === 'firewall'
+                ? t.firewall.leaves
+                : kind === 'nas'
+                  ? t.nas.leaves
+                  : t.nas.leavesTrueNas}
           </p>
           {!nas && <p className="text-sm text-slate-600 dark:text-slate-400">{t.works}</p>}
-          {nas && (
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              {t.nas[kind === 'nas' ? 'needs' : 'truenas'].map((step) => (
-                <li key={step}>
-                  <InlineCode text={step} />
-                </li>
-              ))}
-            </ol>
+          {kind === 'firewall' &&
+            FIREWALL_MAKERS.map((m) => (
+              <div key={m} className="text-sm">
+                <h4 className="mb-1 font-medium">{m === 'opnsense' ? 'OPNsense' : 'pfSense'}</h4>
+                <Steps steps={t.firewall[m]} />
+              </div>
+            ))}
+          {kind === 'firewall' && (
+            <CodeBlock title={t.nas.line} code={firewallKeyLine(publicKey)} />
+          )}
+          {(kind === 'nas' || kind === 'truenas') && (
+            <Steps steps={t.nas[kind === 'nas' ? 'needs' : 'truenas']} />
           )}
           {kind === 'truenas' && <CodeBlock title={t.nas.line} code={nasKeyLine(publicKey)} />}
           <ServerLogin
@@ -170,11 +184,15 @@ export function ConnectDevice({
               onDone(made.id, of);
               return null;
             }}
-            {...(kind === 'truenas'
+            {...(kind === 'truenas' || kind === 'firewall'
               ? {
                   instead: (server: FoundServer) => (
                     <>
-                      <Account user={user} hint={t.nas.userHint} onChange={setUser} />
+                      <Account
+                        user={user}
+                        hint={(kind === 'firewall' ? t.firewall : t.nas).userHint}
+                        onChange={setUser}
+                      />
                       {there(server)}
                       {failed}
                     </>
@@ -200,6 +218,18 @@ export function ConnectDevice({
         </>
       )}
     </div>
+  );
+}
+
+function Steps({ steps }: { steps: readonly string[] }) {
+  return (
+    <ol className="list-decimal space-y-1 pl-5 text-sm">
+      {steps.map((step) => (
+        <li key={step}>
+          <InlineCode text={step} />
+        </li>
+      ))}
+    </ol>
   );
 }
 

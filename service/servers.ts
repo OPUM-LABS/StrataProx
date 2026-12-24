@@ -16,6 +16,12 @@ import {
   nasRoot,
   nasSetup,
 } from '../src/engine/nasRead.ts';
+import {
+  FIREWALL_LINE_VERSION,
+  firewallByHand,
+  firewallFactsOf,
+  firewallRoot,
+} from '../src/engine/firewallRead.ts';
 import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import {
   isAccount,
@@ -64,6 +70,12 @@ function nasRead(text: string, address: string, at: string) {
   return got && nasRoot(got.host || address, got.facts, at);
 }
 
+/** The same of a firewall. */
+function firewallRead(text: string, address: string, at: string) {
+  const got = firewallFactsOf(text);
+  return got && firewallRoot(got.host || address, got.facts, at);
+}
+
 const MAX_SERVERS = 100;
 /** What `sudo` says when it gives no root rights, also the one in Rust of a newer Ubuntu. */
 const NO_SUDO =
@@ -71,6 +83,16 @@ const NO_SUDO =
 const hashOf = (script: string) => createHash('sha256').update(script).digest('hex');
 const CURRENT = hashOf(COLLECTOR_SCRIPT);
 const CURRENT_MACHINE = hashOf(MACHINE_SCRIPT);
+
+/** What the key there has to start for the read to be one of today. */
+const lineOf = (s: Pick<Stored, 'nas' | 'machine' | 'firewall'>) =>
+  s.firewall
+    ? FIREWALL_LINE_VERSION
+    : s.nas
+      ? NAS_LINE_VERSION
+      : s.machine
+        ? CURRENT_MACHINE
+        : CURRENT;
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
@@ -84,7 +106,7 @@ export class ServiceError extends Error {
 function describe(text: string): Omit<NonNullable<ServiceServer['last']>, 'at'> | null {
   try {
     const d = JSON.parse(text) as Record<string, unknown>;
-    if (d.strataprox === 'machine' || d.strataprox === 'nas')
+    if (d.strataprox === 'machine' || d.strataprox === 'nas' || d.strataprox === 'firewall')
       return { name: String((d.system as { hostname?: unknown }).hostname), servers: 1, failed: 0 };
     if (d.strataprox === 'collector') {
       const system = d.system as { hostname?: unknown } | undefined;
@@ -291,11 +313,10 @@ export class Servers {
         ...{ id: s.id, address: s.address, last: s.last, error: s.error },
         fingerprint: s.hostKey && fingerprintOf(s.hostKey),
         reading: this.running.has(s.id),
-        outdated:
-          s.collector !== '' &&
-          s.collector !== (s.nas ? NAS_LINE_VERSION : s.machine ? CURRENT_MACHINE : CURRENT),
+        outdated: s.collector !== '' && s.collector !== lineOf(s),
         ...(s.machine ? { machine: s.machine } : {}),
         ...(s.nas ? { nas: s.nas } : {}),
+        ...(s.firewall ? { firewall: s.firewall } : {}),
         ...(s.manual ? { manual: s.manual } : {}),
         ...(s.signIn ? { signIn: s.signIn } : {}),
       })),
@@ -318,7 +339,12 @@ export class Servers {
   }
 
   /** `hostKey` is the one whose fingerprint was compared. */
-  add(address: string, hostKey: string, kind: '' | 'machine' | 'nas' = '', user = ''): string {
+  add(
+    address: string,
+    hostKey: string,
+    kind: '' | 'machine' | 'nas' | 'firewall' = '',
+    user = '',
+  ): string {
     if (user && !isAccount(user)) throw new ServiceError('input');
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
@@ -331,6 +357,7 @@ export class Servers {
       ...{ id, address: name, hostKey, collector: '', last: null, error: null },
       ...(kind ? { machine: true as const } : {}),
       ...(kind === 'nas' ? { nas: true as const, signIn: user || 'admin' } : {}),
+      ...(kind === 'firewall' ? { firewall: true as const, signIn: user || 'strataprox' } : {}),
     });
     this.save();
     this.log(`Server added: ${name}`);
@@ -360,7 +387,10 @@ export class Servers {
     const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
     const before = this.list.find((s) => s.address === name);
     // A server of the cluster does not become a machine beside it, or the other way round.
-    if (before && (!!before.machine !== (user !== undefined) || !!before.nas !== nas))
+    if (
+      before &&
+      (!!before.machine !== (user !== undefined) || !!before.nas !== nas || before.firewall)
+    )
       throw new ServiceError('known');
     const key = readKey(this.dataDir);
     const script = user === undefined ? readerScript(key) : nas ? nasSetup(key) : machineSetup(key);
@@ -381,7 +411,9 @@ export class Servers {
 
   /** The same for a server that is connected, with the host key confirmed before. */
   reconnect(id: string, password: string, user = '') {
-    const { address, hostKey, machine, nas, signIn } = this.get(id);
+    const { address, hostKey, machine, nas, firewall, signIn } = this.get(id);
+    // It writes the keys anew from its own settings, so only its own page can change them.
+    if (firewall) throw new ServiceError('input');
     const as = machine && (user || signIn || 'root');
     return this.connect(address, hostKey, password, as, nas);
   }
@@ -393,7 +425,7 @@ export class Servers {
     user = '',
   ): Promise<{ ok: true } | { output: string }> {
     const server = this.get(id);
-    if (user && !isAccount(user)) throw new ServiceError('input');
+    if (server.firewall || (user && !isAccount(user))) throw new ServiceError('input');
     const r = server.machine
       ? await this.block(
           ...([server, password, server.nas ? nasRemoval() : machineRemoval()] as const),
@@ -448,12 +480,13 @@ export class Servers {
   }
 
   /**
-   * A NAS without a way in: what stands on its own page is typed in, and compared every night like
+   * A NAS or a firewall without a way in: what stands on its own page is typed in, and compared every night like
    * any other. The same for one that is there, after an update.
    */
   enterNas(id: string, name: string, system: string, version: string): string {
-    const facts = nasByHand(system, version);
-    if (!facts) throw new ServiceError('version');
+    const firewall = firewallByHand(system, version);
+    const nas = nasByHand(system, version);
+    if (!firewall && !nas) throw new ServiceError('version');
     const before = id ? this.get(id) : null;
     if (before && !before.manual) throw new ServiceError('input');
     const address = before?.address ?? name.trim();
@@ -464,13 +497,21 @@ export class Servers {
     const at = new Date(this.now()).toISOString();
     const entry: Stored = before ?? {
       ...{ id: randomBytes(8).toString('hex'), address, hostKey: '', collector: '', error: null },
-      ...{ last: null, machine: true, nas: true, manual: true },
+      ...{ last: null, machine: true, manual: true },
     };
-    writePrivate(this.path(entry.id), JSON.stringify(nasRoot(address, facts, at)));
+    // Somebody can have replaced one with the other.
+    delete entry.nas;
+    delete entry.firewall;
+    if (firewall) entry.firewall = true;
+    else entry.nas = true;
+    writePrivate(
+      this.path(entry.id),
+      JSON.stringify(firewall ? firewallRoot(address, firewall, at) : nasRoot(address, nas!, at)),
+    );
     entry.last = { at, name: address, servers: 1, failed: 0 };
     if (!before) this.list.push(entry);
     this.save();
-    this.log(`NAS entered: ${address}`);
+    this.log(`${firewall ? 'Firewall' : 'NAS'} entered: ${address}`);
     this.onRead(entry.id, '');
     return entry.id;
   }
@@ -539,7 +580,13 @@ export class Servers {
     readKey(this.dataDir);
     return readServer(
       this.dataDir,
-      { id, host, port, hostKey: server.hostKey, user: (server.nas && server.signIn) || this.user },
+      {
+        id,
+        host,
+        port,
+        hostKey: server.hostKey,
+        user: ((server.nas || server.firewall) && server.signIn) || this.user,
+      },
       peers,
       stop.signal,
     )
@@ -551,7 +598,9 @@ export class Servers {
           'text' in r
             ? server.machine
               ? JSON.stringify(
-                  server.nas ? nasRead(r.text, server.address, at) : machineRead(r.text, at),
+                  server.nas || server.firewall
+                    ? (server.nas ? nasRead : firewallRead)(r.text, server.address, at)
+                    : machineRead(r.text, at),
                 )
               : r.text
             : '';
@@ -567,7 +616,7 @@ export class Servers {
           }
           server.last = { at, ...found };
           server.error = null;
-          server.collector = server.nas ? NAS_LINE_VERSION : r.collector;
+          server.collector = server.firewall || server.nas ? lineOf(server) : r.collector;
           this.log(`Read ${server.address}: ${found.servers} servers, ${found.failed} failed`);
         } else {
           server.error =

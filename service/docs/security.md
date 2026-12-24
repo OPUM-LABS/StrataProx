@@ -81,6 +81,29 @@ date, because it cannot know.
   vulnerabilities, the warning does not.
 - **A management controller** such as iDRAC, iLO or IPMI has a version of its own beside the BIOS. Look for both.
 
+### OPNsense and pfSense
+
+StrataProx compares the version with the advisories of the maker, and every package with the list of FreeBSD, the same
+one the firewall uses for its own audit. With OPNsense it also checks the FreeBSD below. For that it gets a key that can
+show these versions and nothing else. No program is installed on the firewall.
+
+1. Choose **“Add”**, then **“OPNsense or pfSense”**. The page has the steps for each.
+2. Switch on SSH on the firewall and create an account just for this.
+3. Put the line from StrataProx into the field for the keys of this account. Both firewalls write that file anew from their
+   own settings, so it does not work anywhere else.
+4. Enter the address, compare the fingerprint, and choose **“The key is there, connect”**.
+
+**You don't want SSH there?** Choose **“NAS or firewall, no SSH”** and enter the version, again after each update. The
+advisories of the maker are then compared, but not the packages.
+
+| Checked                                              | Not checked                                           |
+| ---------------------------------------------------- | ----------------------------------------------------- |
+| OPNsense and pfSense themselves, by their advisories | Plugins, which nobody has a list for                  |
+| The packages, such as Unbound, OpenVPN or PHP        | Patches you applied by hand, as with `System_Patches` |
+| The FreeBSD below OPNsense, and whether it restarted | The FreeBSD below pfSense, as no list gives versions  |
+
+For IPFire and UniFi gateways there is no list that is good enough: enter them as **“Another device”**.
+
 ## Docker and Podman
 
 What runs in Docker or Podman, in a container of Proxmox VE, on a server or on another Linux machine, is listed with its
@@ -105,6 +128,7 @@ checked. Docker inside a VM is checked if you connect the VM as another Linux ma
 | Packages of Alpine, Ubuntu, Fedora, openSUSE, SLES from 15 on, and of RHEL, AlmaLinux and Rocky Linux from 8 on | Other systems, such as Arch, CentOS Stream or Debian before 12                     |
 | DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP                                              | Unraid, containers on a NAS, apps of other makers                                  |
 | Packages of Proxmox, by its security advisories                                                                 | Mistakes in the configuration, web applications, firmware (StrataProx reminds you) |
+| OPNsense and pfSense with their packages                                                                        | IPFire, UniFi gateways and other firewalls                                         |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -150,6 +174,13 @@ A list can only hold what somebody has reported. No finding does not mean that n
   table of what is repaired; and the [list of QNAP](https://www.qnap.com/en/security-advisories). The list of a maker
   is fetched once such a NAS is connected, and always as a whole: the maker can tell at most that somebody has one,
   not which version. A line of versions that its maker has not named for a year and a half is shown as such.
+- **OPNsense and pfSense:** the [list of FreeBSD](https://vuxml.freebsd.org/freebsd/) for packages and for FreeBSD itself,
+  the [advisories of OPNsense](https://github.com/opnsense/core/security/advisories), and those of
+  [Netgate](https://docs.netgate.com/advisories/index.html). Whether a repaired package can be had yet is seen from what
+  OPNsense offers for your line of versions; for its business edition and for pfSense it is not known, so there a newer
+  version of the firewall counts. Compared with the rules of `pkg audit` on seven releases of OPNsense: the same result.
+- **On a firewall** the line binds the key to one command that shows the version files and `pkg query`. Delete the account,
+  and the key is gone.
 - **Warnings for devices** go by the maker in the list of CISA, without its products that are no devices. An entry counts
   as new until you choose “I have looked”, also one that reached the list some days late.
 - **Limits,** so that no container can disturb the read: 20,000 packages for each machine and 300 containers of Docker
