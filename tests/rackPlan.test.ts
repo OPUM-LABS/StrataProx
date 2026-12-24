@@ -259,6 +259,34 @@ describe('the racks elsewhere', () => {
   });
 });
 
+describe('a name nobody has given', () => {
+  const own = [
+    { id: 'rack.1', name: '', room: 'a' as const, units: 4, feeds: 0, placeholder: true as const },
+    { id: 'rack.2', name: '', room: 'a' as const, units: 1, feeds: 0 },
+    { id: 'rack.3', name: 'KVM', room: 'a' as const, units: 1, feeds: 1 },
+  ];
+  const names = (c: ProjectConfig, locale: 'en' | 'de') =>
+    rackDevices(c, locale)
+      .filter((d) => d.key.startsWith('rack.'))
+      .map((d) => d.name);
+
+  it('is in the language of now', () => {
+    const c = sample('zfs-3-node', { own });
+    expect(names(c, 'en')).toEqual(['Occupied', 'Patch panel', 'KVM']);
+    expect(names(c, 'de')).toEqual(['Belegt', 'Patchpanel', 'KVM']);
+  });
+
+  it('is so too where it was saved in one language before', () => {
+    const texts = ['Belegt', 'Patch panel', 'Occupied'];
+    const c = sample('zfs-3-node', { own: own.map((o, i) => ({ ...o, name: texts[i]! })) });
+    const file = parseProjectFile(serializeProject({ ...createDefaultProject(), config: c }));
+    if (!file.ok) throw new Error(file.errors.join());
+    // The last one is a device of the user's own with that name: it stays.
+    expect(names(file.project.config, 'en')).toEqual(['Occupied', 'Patch panel', 'Occupied']);
+    expect(names(file.project.config, 'de')).toEqual(['Belegt', 'Patchpanel', 'Occupied']);
+  });
+});
+
 describe('a placeholder', () => {
   const taken = (units: number, more: Partial<RacksConfig> = {}) =>
     sample('zfs-3-node', { own: [{ id: 'rack.1', name: 'Others', room: 'a', units, feeds: 2, placeholder: true }], ...more }); // prettier-ignore

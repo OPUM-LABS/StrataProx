@@ -11,7 +11,13 @@ import {
 } from '../model/derive.ts';
 import { hasCeph, planStorages, storageNodes } from '../model/extraStorage.ts';
 import { nameableDevices, withName } from '../model/naming.ts';
-import type { ProjectConfig, RackPlace, RacksConfig, ServerRoom } from '../model/schema.ts';
+import type {
+  ProjectConfig,
+  RackItem,
+  RackPlace,
+  RacksConfig,
+  ServerRoom,
+} from '../model/schema.ts';
 import { fibreChannel } from './cables.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -173,8 +179,14 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
     );
   });
   for (const o of racks?.own ?? [])
-    out.push({ key: o.id, name: o.name, kind: o.placeholder ? 'taken' : 'other', room: o.room, units: o.units, feeds: o.placeholder ? 0 : o.feeds }); // prettier-ignore
+    out.push({ key: o.id, name: rackItemName(o, locale), kind: o.placeholder ? 'taken' : 'other', room: o.room, units: o.units, feeds: o.placeholder ? 0 : o.feeds }); // prettier-ignore
   return out;
+}
+
+/** What stands there besides the design: its name, or what it is as long as it has none. */
+export function rackItemName({ name, placeholder }: RackItem, locale: Locale): string {
+  const { newTaken, newOwn } = MESSAGES[locale].wizard.racks;
+  return name || (placeholder ? newTaken : newOwn);
 }
 
 const hasQdevice = ({ cluster }: ProjectConfig) =>

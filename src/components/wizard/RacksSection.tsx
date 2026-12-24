@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   freeUnits,
   powerStrips,
+  rackItemName,
   rackPlan,
   rackRoom,
   racksOf,
@@ -276,7 +277,7 @@ function OwnItems({
         ...own,
         {
           id,
-          name: s.newOwn,
+          name: '',
           room: rooms[0] ?? 'a',
           units: 1,
           feeds: 0,
@@ -302,6 +303,7 @@ function OwnItems({
                   <ValidatedInput
                     id={id}
                     value={o.name}
+                    placeholder={rackItemName(o, locale)}
                     parse={parseItem}
                     onCommit={(name) => set(o.id, { name })}
                   />
@@ -344,7 +346,7 @@ function OwnItems({
               )}
               <Button
                 variant="ghost"
-                aria-label={s.remove(o.name)}
+                aria-label={s.remove(rackItemName(o, locale))}
                 icon={<Trash2 className="h-4 w-4" aria-hidden />}
                 onClick={() => remove(o.id)}
               />
@@ -361,7 +363,7 @@ function OwnItems({
             <Button
               icon={<Ban className="h-4 w-4" aria-hidden />}
               disabled={own.length >= MAX_RACK_ITEMS}
-              onClick={() => add({ name: s.newTaken, units: 4, placeholder: true })}
+              onClick={() => add({ units: 4, placeholder: true })}
             >
               {s.addTaken}
             </Button>

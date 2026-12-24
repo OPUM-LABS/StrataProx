@@ -496,10 +496,23 @@ export const MoreBridgeSchema = z.object({
 export type MoreBridge = z.infer<typeof MoreBridgeSchema>;
 export const MAX_MORE_BRIDGES = 16;
 
+/**
+ * Words StrataProx itself once saved as a name, in the language of that day. An empty name is
+ * shown in the language of now.
+ */
+const withoutOwnWord =
+  (...words: string[]) =>
+  (text: string) =>
+    words.includes(text) ? '' : text;
+const noNewLine = withoutOwnWord('New line', 'Neue Zeile');
+const noTaken = withoutOwnWord('Occupied', 'Belegt');
+const noPatchPanel = withoutOwnWord('Patch panel', 'Patchpanel');
+
 /** Text of the order list: a model, an article, a reason. */
 const orderText = (max: number) => z.string().trim().max(max, { error: `At most ${max} characters` }); // prettier-ignore
 export const OrderModelSchema = orderText(160);
-export const OrderItemSchema = orderText(200).pipe(z.string().min(1, { error: 'Enter what to order' })); // prettier-ignore
+/** '' = nobody has said what (engine/billOfMaterials.ts, `ownPartText`). */
+export const OrderItemSchema = orderText(200);
 /** A line of the user's own on the order list, e.g. a warranty. */
 export const OwnPartSchema = z.object({
   id: z.string().regex(/^own\.\d+$/),
@@ -525,7 +538,10 @@ export const OrderSchema = z.object({
   models: z.record(z.string().max(80), OrderModelSchema).optional(),
   /** Already there, or not needed (true); to be ordered after all (false). */
   there: z.record(z.string().max(80), z.boolean()).optional(),
-  own: z.array(OwnPartSchema).max(MAX_OWN_PARTS).optional(),
+  own: z
+    .array(OwnPartSchema.transform((p) => ({ ...p, item: noNewLine(p.item) })))
+    .max(MAX_OWN_PARTS)
+    .optional(),
   /** Lines where no equivalent will do. */
   exact: z.record(z.string().max(80), z.literal(true)).optional(),
   delivery: OrderDeliverySchema.optional(),
@@ -1290,7 +1306,8 @@ const RackListSchema = z
 /** Something in a rack that the design does not know, e.g. a patch panel. */
 export const RackItemSchema = z.object({
   id: z.string().regex(/^rack\.\d+$/),
-  name: RackNameSchema.pipe(z.string().min(1, { error: 'Enter a name' })),
+  /** '' = none was given (engine/rackPlan.ts, `rackItemName`). */
+  name: RackNameSchema,
   room: ServerRoomSchema,
   units: z.int().min(1).max(60),
   feeds: z.int().min(0).max(2),
@@ -1308,7 +1325,15 @@ export const RacksSchema = z.object({
   feeds: z.record(z.string().max(80), z.int().min(0).max(2)).optional(),
   /** Missing = StrataProx arranges the devices. */
   place: z.record(z.string().max(80), RackPlaceSchema).optional(),
-  own: z.array(RackItemSchema).max(MAX_RACK_ITEMS).optional(),
+  own: z
+    .array(
+      RackItemSchema.transform((o) => ({
+        ...o,
+        name: (o.placeholder ? noTaken : noPatchPanel)(o.name),
+      })),
+    )
+    .max(MAX_RACK_ITEMS)
+    .optional(),
 });
 export type RacksConfig = z.infer<typeof RacksSchema>;
 

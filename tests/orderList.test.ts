@@ -9,6 +9,7 @@ import {
 import { cableKinds, cableOf, cableRuns, portCable, reach, suggestedCable, transceiver } from '../src/engine/cables.ts'; // prettier-ignore
 import { buildChangePlan } from '../src/engine/changePlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
 import { withoutOwnPart, withDeviceCable, withModel, withOwnPart, withPortCables, withThere } from '../src/model/order.ts'; // prettier-ignore
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
@@ -200,6 +201,22 @@ describe('what the user says about the list', () => {
     expect(ProjectConfigSchema.safeParse(next).success).toBe(true);
     next = withoutOwnPart(withThere(withModel(next, 'servers', ''), 'switches', false, false), 'own.1'); // prettier-ignore
     expect(next).toEqual(c);
+  });
+
+  it('is in the language of now, unless it is the user’s own text', () => {
+    const { suggestions, newItem } = MESSAGES.de.output.order;
+    let c = withOwnPart(sample(), { count: 1, ...suggestions[0]! });
+    c = withOwnPart(c, { count: 1, ...suggestions[1]!, reason: 'zwei Jahre' });
+    c = withOwnPart(c, { count: 1, item: newItem, reason: '' });
+    const file = parseProjectFile(serializeProject({ ...createDefaultProject(), config: c }));
+    if (!file.ok) throw new Error(file.errors.join());
+    const own = (locale: 'en' | 'de') =>
+      bom(file.project.config, locale)
+        .filter((l) => l.group === 'own')
+        .map((l) => l.item);
+    const en = MESSAGES.en.output.order;
+    expect(own('en')).toEqual([en.suggestions[0]!.item, suggestions[1]!.item, en.newItem]);
+    expect(own('de')).toEqual([suggestions[0]!.item, suggestions[1]!.item, newItem]);
   });
 
   it('is in the CSV: models, own lines, and nothing that is there', () => {

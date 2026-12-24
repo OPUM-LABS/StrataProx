@@ -7,6 +7,7 @@ import {
   toOrder,
   type BomGroup,
   type BomLine,
+  ownPartText,
 } from '../../engine/billOfMaterials.ts';
 import { cableRuns, fibreChannel, type Cable } from '../../engine/cables.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -317,13 +318,15 @@ function OwnParts() {
   const t = useT();
   const b = t.engine.bom;
   const o = t.output.order;
-  const own = useProject((s) => s.config.order?.own) ?? [];
+  const saved = useProject((s) => s.config.order?.own) ?? [];
+  const locale = useLocale();
+  const own = saved.map((p) => ({ ...p, ...ownPartText(p, locale) }));
   const save = useProject((s) => s.saveOwnPart);
   const remove = useProject((s) => s.removeOwnPart);
   const [added, setAdded] = useState<string | null>(null);
   const add = (item: string, reason: string) => {
     save({ count: 1, item, reason });
-    setAdded(item);
+    setAdded(item || o.newItem);
   };
   const missing = o.suggestions.filter((s) => !own.some((p) => p.item === s.item));
   return (
@@ -337,12 +340,13 @@ function OwnParts() {
                   value={p.count}
                   parse={parseCount}
                   onCommit={(count) => save({ ...p, count }, p.id)}
-                  ariaLabel={o.countAria(p.item)}
+                  ariaLabel={o.countAria(p.item || o.newItem)}
                   mono
                 />
                 <ValidatedInput
                   value={p.item}
                   parse={parseItem}
+                  placeholder={o.newItem}
                   onCommit={(item) => save({ ...p, item }, p.id)}
                   ariaLabel={b.colItem}
                 />
@@ -352,13 +356,13 @@ function OwnParts() {
                     parse={parseReason}
                     onCommit={(reason) => save({ ...p, reason }, p.id)}
                     placeholder={o.reason}
-                    ariaLabel={o.reasonAria(p.item)}
+                    ariaLabel={o.reasonAria(p.item || o.newItem)}
                   />
-                  <Exact line={p.id} item={p.item} />
+                  <Exact line={p.id} item={p.item || o.newItem} />
                 </div>
                 <Button
                   variant="ghost"
-                  aria-label={o.removeAria(p.item)}
+                  aria-label={o.removeAria(p.item || o.newItem)}
                   icon={<Trash2 className="h-4 w-4" aria-hidden />}
                   onClick={() => remove(p.id)}
                 />
@@ -371,7 +375,7 @@ function OwnParts() {
         <Button
           icon={<Plus className="h-4 w-4" aria-hidden />}
           disabled={own.length >= MAX_OWN_PARTS}
-          onClick={() => add(o.newItem, '')}
+          onClick={() => add('', '')}
         >
           {o.add}
         </Button>

@@ -27,7 +27,7 @@ import {
   sanPortSpeed,
   switchesActAsOne,
 } from '../model/derive.ts';
-import type { CephMedia, NicSpeed, ProjectConfig } from '../model/schema.ts';
+import type { CephMedia, NicSpeed, OwnPart, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import { routedNetworks, routerSpeed } from './router.ts';
@@ -563,9 +563,24 @@ export function billOfMaterials(
     if (w.rdsCals) add('windows-rds', 'licences', w.rdsCals, t.cal(w.calType, true), t.rdsReason);
   }
 
-  for (const o of config.order?.own ?? []) add(o.id, 'own', o.count, o.item, o.reason);
+  for (const o of config.order?.own ?? []) {
+    const { item, reason } = ownPartText(o, locale);
+    add(o.id, 'own', o.count, item || MESSAGES[locale].output.order.newItem, reason);
+  }
 
   return lines;
+}
+
+/** A line of the user's own; a suggestion nobody has changed is in the language of now. */
+export function ownPartText(
+  { item, reason }: Pick<OwnPart, 'item' | 'reason'>,
+  locale: Locale,
+): { item: string; reason: string } {
+  for (const { output } of Object.values(MESSAGES)) {
+    const at = output.order.suggestions.findIndex((s) => s.item === item && s.reason === reason);
+    if (at >= 0) return MESSAGES[locale].output.order.suggestions[at]!;
+  }
+  return { item, reason };
 }
 
 /** What is to be ordered as CSV: group, count, count per server, item, model, reason. */

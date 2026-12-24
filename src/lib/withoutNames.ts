@@ -80,7 +80,8 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   }
   if (c.racks) {
     for (const list of Object.values(c.racks.rooms ?? {})) for (const r of list ?? []) r.name = '';
-    if (c.racks.own) c.racks.own = c.racks.own.map((x, i) => ({ ...x, name: `Device ${i + 1}` }));
+    if (c.racks.own)
+      c.racks.own = c.racks.own.map((x, i) => (x.name ? { ...x, name: `Device ${i + 1}` } : x));
   }
   return c;
 }

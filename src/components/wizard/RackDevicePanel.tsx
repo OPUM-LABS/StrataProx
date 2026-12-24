@@ -86,6 +86,7 @@ export function RackDevicePanel({
             <ValidatedInput
               id={id}
               value={own.name}
+              placeholder={device.name}
               parse={parseItem}
               onCommit={(name) =>
                 update({ own: racks!.own!.map((o) => (o === own ? { ...o, name } : o)) })
@@ -181,7 +182,7 @@ export function RackDevicePanel({
             update({ own: racks!.own!.filter((o) => o !== own), place });
           }}
         >
-          {s.remove(own.name)}
+          {s.remove(device.name)}
         </Button>
       )}
     </FloatingCard>
