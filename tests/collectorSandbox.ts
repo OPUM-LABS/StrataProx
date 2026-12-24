@@ -15,9 +15,27 @@ import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
  * 10.10.10.1N); hosts named `bad*` and 10.10.10.13 cannot be reached. With `cluster`, pve1 is
  * in cluster "lab" with pve2 (10.10.10.12) and pve3 (10.10.10.13).
  */
+/** Makes a database as rpm has it: each package is a header with an index in front of its texts. */
+const RPM_DATABASE = `
+import sqlite3, struct, sys
+def header(tags):
+    index, data = b"", b""
+    for tag, value in tags:
+        if isinstance(value, int):
+            data += b"\\0" * (-len(data) % 4); index += struct.pack(">IIII", tag, 4, len(data), 1); data += struct.pack(">I", value)
+        else: index += struct.pack(">IIII", tag, 6, len(data), 1); data += value.encode() + b"\\0"
+    return struct.pack(">II", len(tags), len(data)) + index + data
+db = sqlite3.connect(sys.argv[1]); db.execute("PRAGMA journal_mode=WAL")
+db.execute("CREATE TABLE Packages (hnum INTEGER PRIMARY KEY AUTOINCREMENT, blob BLOB NOT NULL)")
+for tags in ([(1000, "acl"), (1001, "2.3.1"), (1002, "3.el9"), (1004, "S3cret"), (1011, "AlmaLinux"), (1044, "acl-2.3.1-3.el9.src.rpm")],
+             [(1000, "nodejs"), (1001, "18.1"), (1002, "1"), (1003, 1), (1011, "Some One (x)!"), (1044, "nodejs-18.1-1.src.rpm"), (5096, "nodejs:18:9:c")],
+             [(1000, "gpg-pubkey"), (1001, "S3cret"), (1002, "1")]):
+    db.execute("INSERT INTO Packages (blob) VALUES (?)", (header(tags),))
+db.commit(); db.close()`;
+
 export function runCollectorSandbox(
   extraArgs: string[] = ['--stdout'],
-  { cluster = false }: { cluster?: boolean } = {},
+  { cluster = false, rpm = false }: { cluster?: boolean; rpm?: boolean } = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'strataprox-collect-'));
   const put = (path: string, content: string, mode?: number) => {
@@ -575,6 +593,11 @@ L`,
     put('etc/os-release', 'ID=debian\nVERSION_ID="13"\nVERSION_CODENAME=trixie\n');
     put('proc/4242/root/lib/apk/db/installed', 'P:libcrypto3\nV:3.5.1-r0\no:openssl\nm:S3cret\n\n');
     put('proc/4242/root/var/lib/docker/image/x', '');
+    if (rpm) {
+      put('proc/4242/root/var/lib/rpm/x', '');
+      const at = join(root, 'proc/4242/root/var/lib/rpm/rpmdb.sqlite');
+      execFileSync('python3', ['-I', '-c', RPM_DATABASE, at]);
+    }
     // As `qm` prints the answer of the agent.
     stub(
       'qm',

@@ -639,18 +639,25 @@ memory_peaks() {
     print JSON::PP->new->utf8->canonical->encode(\\%out)' "$ROOT" "$HOST" 2>/dev/null || echo null
 }
 
+# ID and first process of every container that runs here.
+running_containers() {
+  local f id pid
+  for f in "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
+    [ -r "$f" ] && have lxc-info || continue
+    id=\${f##*/}; id=\${id%.conf}
+    pid=$(run lxc-info -n "$id" -p | sed -n 's/^PID:[[:space:]]*\\([0-9][0-9]*\\)$/\\1/p')
+    [ -z "$pid" ] || echo "$id:$pid"
+  done
+}
+
 # The packages installed on this server and in the containers that run on it, as their package
 # manager lists them: name, version, and the source package with its version. Opened inside the
 # container's own root, as above; nothing is run in it. Also whether Docker is there, as what is in
 # its images is in no such list.
 packages() {
-  local f id pid running=()
-  for f in "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
-    [ -r "$f" ] && have lxc-info || continue
-    id=\${f##*/}; id=\${id%.conf}
-    pid=$(run lxc-info -n "$id" -p | sed -n 's/^PID:[[:space:]]*\\([0-9][0-9]*\\)$/\\1/p')
-    [ -z "$pid" ] || running+=("$id:$pid")
-  done
+  local running
+  running=$(running_containers)
+  # shellcheck disable=SC2086
   perl -MJSON::PP -MFcntl -e 'my $root = shift; my @out;
     for my $who ("", @ARGV) {
       my ($id, $pid) = split /:/, $who; $id //= ""; my $dir = $id eq "" ? $root : "$root/proc/$pid/root";
@@ -682,7 +689,68 @@ packages() {
       $done->(); close $in; utf8::decode($_) for values %m;
       push @out, { %m, ($docker ? (docker => JSON::PP::true) : ()), ($id eq "" ? () : (id => $id + 0)), list => join("\\n", sort @list) };
     }
-    print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" \${running[@]+"\${running[@]}"} 2>/dev/null || echo null
+    print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" $running 2>/dev/null || echo null
+}
+
+# AlmaLinux and Rocky Linux keep their packages in a database. Its bytes are read inside the root
+# of the container; what takes them apart has given up all rights before, as the container made them.
+rpm_packages() {
+  local running
+  have python3 || { echo null; return; }
+  running=$(running_containers)
+  # shellcheck disable=SC2086
+  timeout 120 python3 -I -c '
+import json, os, resource, sqlite3, struct, sys
+root, out = sys.argv[1], []
+def header(b):
+    n, size = struct.unpack(">II", b[:8]); data = 8 + 16 * n; got = {}
+    for i in range(min(n, 5000)):
+        tag, kind, at, count = struct.unpack(">IIII", b[8 + 16 * i:24 + 16 * i])
+        if tag == 1003 and kind == 4: got[tag] = str(struct.unpack(">I", b[data + at:data + at + 4])[0])
+        elif tag in (1000, 1001, 1002, 1011, 1044, 5096) and kind in (6, 9):
+            got[tag] = b[data + at:b.index(b"\\0", data + at)].decode("utf-8", "replace")
+    return got
+def show(where, chroot):
+    os.setgroups([]) if chroot else None
+    if chroot: os.chroot(where); os.chdir("/"); where = ""
+    for p in ("/var/lib/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/rpmdb.sqlite"):
+        try: f = os.open(where + p, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError: continue
+        try:
+            # Not finished writing: what is in the file alone can be wrong.
+            if os.stat(where + p + "-wal").st_size: return None
+        except OSError: pass
+        with os.fdopen(f, "rb") as h: data = bytearray(h.read(300000001))
+        break
+    else: return None
+    if chroot: os.setgid(65534); os.setuid(65534)
+    resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
+    if len(data) > 300000000 or data[:15] != b"SQLite format 3": return None
+    data[18:20] = b"\\1\\1"
+    db = sqlite3.connect(":memory:"); db.deserialize(bytes(data)); lines = []
+    for (b,) in db.execute("SELECT blob FROM Packages LIMIT 20000"):
+        h = header(b); src = h.get(1044, "")
+        if not src.endswith(".rpm") or 1000 not in h: continue
+        v = h.get(1003, "0") + ":" + h.get(1001, "") + "-" + h.get(1002, "")
+        module = ":".join(h.get(5096, "").split(":")[:2]) or "-"
+        vendor = "".join(c for c in h.get(1011, "").replace(" ", "_") if c.isascii() and (c.isalnum() or c in "_.,()+-"))[:64] or "-"
+        lines.append(" ".join([h[1000], v, src.rsplit("-", 2)[0], v, module, vendor]))
+    return "\\n".join(sorted(lines))
+for who in sys.argv[2:]:
+    vmid, pid = who.split(":"); r, w = os.pipe(); child = os.fork()
+    if child == 0:
+        os.close(r)
+        try:
+            got = show(root + "/proc/" + pid + "/root", root == "")
+            if got is not None:
+                with os.fdopen(w, "wb") as f: f.write(got.encode("utf-8", "replace"))
+        except BaseException: pass
+        os._exit(0)
+    os.close(w)
+    with os.fdopen(r, "rb") as f: got = f.read(20000000)
+    os.waitpid(child, 0)
+    if got: out.append({"id": int(vmid), "list": got.decode("utf-8", "replace")})
+print(json.dumps(out), end="")' "$ROOT" $running 2>/dev/null || echo null
 }
 
 # What still runs from files that an update has replaced: services of this server and of its
@@ -922,6 +990,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
   printf '"guestUsage":%s,' "$(guest_usage)"
+  printf '"rpm":%s,' "$(rpm_packages)"
   printf '"packages":%s,"stale":%s,"cpuHoles":%s,' "$(packages)" "$(stale)" "$(cpu_holes)"
   printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
   printf '"guestConfigs":%s,"guestDetails":2,' "$(guest_configs)"

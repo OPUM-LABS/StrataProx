@@ -20,10 +20,10 @@ export const security: Translation<typeof en> = {
   off: {
     title: 'Die Suche nach bekannten Lücken einschalten',
     points: [
-      'StrataProx lädt öffentliche Listen: den Security Tracker von Debian, die Hinweise von Proxmox und die Lücken, die für Angriffe benutzt werden.',
+      'StrataProx lädt öffentliche Listen: die von Debian, Proxmox und den anderen Systemen in deinen Containern, und die Lücken, die für Angriffe benutzt werden.',
       'Es vergleicht sie hier mit deinen Paketen. Nichts über dein Netz geht hinaus.',
       'Es schaut nur: Kein Update wird installiert, und nichts wird an deinen Servern ausprobiert.',
-      'Es braucht das Internet, etwa 25 MB am Tag.',
+      'Es braucht das Internet, etwa 25 bis 40 MB am Tag.',
     ],
     on: 'Einschalten',
     off: 'Ausschalten',
@@ -61,6 +61,10 @@ export const security: Translation<typeof en> = {
   checked: (n) => `${n} Pakete verglichen.`,
   minor: (n) =>
     `${n} kleinere ${n === 1 ? 'Lücke ist' : 'Lücken sind'} weggelassen: Debian repariert sie mit dem nächsten grösseren Update.`,
+  onlyFixed:
+    'Die Liste dieses Systems nennt nur, wofür es ein Update gibt. Was noch darauf wartet, steht nicht darin.',
+  ended: (system, day) =>
+    `${system} bekommt seit dem ${day} keine Updates mehr. Was später gefunden wurde, steht nicht hier: Wechsle auf eine aktuelle Version.`,
   updateIt: (node) => `Die Updates installieren, auf ${node}:`,
   updateServers: 'Die Updates Server für Server installieren, während die Gäste weiterlaufen',
   toGuest: 'Zur Seite dieses Gastes',
@@ -76,6 +80,7 @@ export const security: Translation<typeof en> = {
     update: 'Aktualisieren',
     restart: 'Neu starten: Die reparierte Version ist installiert, aber die alte läuft noch',
     newer: 'Nur eine neuere Versionslinie hat die Reparatur',
+    pro: 'Nur mit Ubuntu Pro, das für einige Maschinen gratis ist',
     waiting: 'Noch keine Reparatur',
   },
   from: (version) => `ab ${version}`,
@@ -119,6 +124,7 @@ export const security: Translation<typeof en> = {
     proxmox: 'Sicherheitshinweise von Proxmox',
     attacked: 'Für Angriffe benutzte Lücken (CISA)',
     likely: 'Wie wahrscheinlich ein Angriff ist (EPSS)',
+    maker: (system) => `Sicherheitsliste von ${system}`,
     from: (time) => `vom ${time}`,
     never: 'noch nicht geholt',
     failed: (why) => `Der letzte Versuch ist fehlgeschlagen: ${why}`,

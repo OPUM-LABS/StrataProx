@@ -17,10 +17,10 @@ export const security = {
   off: {
     title: 'Switch on the search for known vulnerabilities',
     points: [
-      'StrataProx downloads public lists: the security tracker of Debian, the advisories of Proxmox, and those that are used in attacks.',
+      'StrataProx downloads public lists: those of Debian, Proxmox and the other systems in your containers, and of what is used in attacks.',
       'It compares them with your packages here. Nothing about your network goes out.',
       'It only looks: no update is installed and nothing is tried out against your servers.',
-      'It needs the internet, about 25 MB a day.',
+      'It needs the internet, about 25 to 40 MB a day.',
     ],
     on: 'Switch on',
     off: 'Switch off',
@@ -58,6 +58,10 @@ export const security = {
   checked: (n: number) => `${n} packages compared.`,
   minor: (n: number) =>
     `${n} minor ${n === 1 ? 'vulnerability is' : 'vulnerabilities are'} left out: Debian fixes them with the next bigger update.`,
+  onlyFixed:
+    'The list of this system names only what has a fix. What still waits for one is not in it.',
+  ended: (system: string, day: string) =>
+    `${system} has had no more fixes since ${day}. What was found later is not listed here: move it to a current version.`,
   updateIt: (node: string) => `Install the updates, on ${node}:`,
   updateServers: 'Install the updates server by server, while the guests go on running',
   toGuest: 'To the page of this guest',
@@ -73,6 +77,7 @@ export const security = {
     update: 'Update it',
     restart: 'Restart: the fixed version is installed, but the old one still runs',
     newer: 'Only a newer version line has the fix',
+    pro: 'Only with Ubuntu Pro, which is free for a few machines',
     waiting: 'No fix yet',
   },
   from: (version: string) => `from ${version} on`,
@@ -117,6 +122,7 @@ export const security = {
     proxmox: 'Security advisories of Proxmox',
     attacked: 'Vulnerabilities used in attacks (CISA)',
     likely: 'How likely an attack is (EPSS)',
+    maker: (system: string) => `Security list of ${system}`,
     from: (time: string) => `from ${time}`,
     never: 'not fetched yet',
     failed: (why: string) => `The last attempt failed: ${why}`,

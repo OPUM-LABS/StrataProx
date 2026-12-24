@@ -694,6 +694,8 @@ export interface SecurityState {
   on: boolean;
   working: boolean;
   lists: Record<ListId, ListState>;
+  /** By `alpine-3.22`: the lists of the other systems. */
+  makers: Record<string, ListState>;
   report: SecurityReport | null;
   /** It is about the newest read and the newest lists. */
   fresh: boolean;

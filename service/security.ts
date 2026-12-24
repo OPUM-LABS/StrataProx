@@ -2,8 +2,10 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
+import { askedNames, makerOf } from '../src/engine/makers.ts';
 import { advisoriesToLookAt, checkMachine } from '../src/engine/securityCheck.ts';
 import { processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
+import { updatesUntil } from '../src/engine/systemSupport.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
 import type { CheckedMachine, SecurityReport } from '../src/model/securityFacts.ts';
 import { writePrivate } from './privateFile.ts';
@@ -17,7 +19,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 2;
+const RULES = 3;
 
 interface Kept {
   stamp: string;
@@ -31,7 +33,13 @@ function rootsOf(text: string): Root[] {
   return d.strataprox === 'collector-bundle' ? arr(d.servers).map(obj) : [d];
 }
 
-const SYSTEMS: Record<string, string> = { debian: 'Debian', alpine: 'Alpine', ubuntu: 'Ubuntu' };
+const SYSTEMS: Record<string, string> = {
+  debian: 'Debian',
+  alpine: 'Alpine',
+  ubuntu: 'Ubuntu',
+  almalinux: 'AlmaLinux',
+  rocky: 'Rocky Linux',
+};
 const systemOf = (l: PackageList) => (l.os ? `${SYSTEMS[l.os] ?? l.os} ${l.version}`.trim() : '');
 
 export class Security {
@@ -93,6 +101,7 @@ export class Security {
       on: this.on,
       working: this.working.has(id),
       lists: this.lists.state(),
+      makers: this.lists.makers(),
       report: known?.report ?? null,
       fresh: known?.stamp === this.stampOf(id),
     };
@@ -116,16 +125,24 @@ export class Security {
     const machines = roots.map((root) => ({ root, lists: packageLists(root) }));
     const all = machines.flatMap((m) => m.lists ?? []);
     const wanted: Record<string, Set<string>> = {};
+    const makers: Record<string, Set<string>> = {};
+    const releases = new Map<string, NonNullable<ReturnType<typeof makerOf>>>();
     for (const l of all) {
+      const maker = makerOf(l);
+      if (maker && l.packages.length > 0) {
+        releases.set(maker.key, maker);
+        const set = (makers[maker.key] ??= new Set());
+        for (const n of askedNames(l)) set.add(n);
+      }
       if (l.os !== 'debian' || !l.codename) continue;
       const set = (wanted[l.codename] ??= new Set());
       for (const p of l.packages) set.add(p.source);
     }
-    await this.lists.refresh(Object.keys(wanted));
+    await this.lists.refresh(Object.keys(wanted), [...releases.values()]);
     // Switched off, or the server removed in the meantime.
     if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return;
     const stamp = this.stampOf(id);
-    const lists = await this.lists.read(wanted);
+    const lists = await this.lists.read(wanted, makers);
 
     const guests = new Map(
       machines
@@ -151,6 +168,7 @@ export class Security {
       }
       for (const l of mine) {
         const server = l.id === undefined;
+        const until = updatesUntil(l.os, l.version);
         const stale = still && (server ? still.server : (still.containers.get(l.id!) ?? []));
         checked.push({
           ...checkMachine(
@@ -160,6 +178,9 @@ export class Security {
             l,
             lists,
           ),
+          ...(until && until < new Date(this.now()).toISOString().slice(0, 10)
+            ? { ended: until }
+            : {}),
           ...(stale ? { stale } : {}),
           ...(server && cpu ? { cpu } : {}),
         });

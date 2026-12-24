@@ -4,6 +4,8 @@ export interface Hole {
   /** CVE-2026-1234, or the number a maker gave it. */
   id: string;
   title: string;
+  /** What a notice of its maker stands for. */
+  cves?: string[];
   /** Known to be used in attacks (CISA). */
   attacked?: boolean;
   /** How likely an attack in the next 30 days is, 0 to 1 (EPSS); missing = not rated. */
@@ -13,9 +15,10 @@ export interface Hole {
 
 /**
  * `update`: a repaired version is there. `restart`: it is installed, but the old one still runs.
- * `newer`: only a newer series or release has the repair. `waiting`: no repair yet.
+ * `newer`: only a newer series or release has the repair. `pro`: Ubuntu gives it only to those with Ubuntu Pro.
+ * `waiting`: no repair yet.
  */
-export const HOLE_STATES = ['update', 'restart', 'newer', 'waiting'] as const;
+export const HOLE_STATES = ['update', 'restart', 'newer', 'pro', 'waiting'] as const;
 export type HoleState = (typeof HOLE_STATES)[number];
 
 /** The holes of one source package on one machine that have the same answer. */
@@ -26,7 +29,7 @@ export interface Finding {
   /** From here on it is repaired. */
   fixed?: string;
   /** Who says so. */
-  from: 'debian' | 'proxmox';
+  from: 'debian' | 'proxmox' | 'alpine' | 'ubuntu' | 'almalinux' | 'rocky';
   holes: Hole[];
 }
 
@@ -66,6 +69,10 @@ export interface CheckedMachine {
   stale?: Stale[];
   /** Of a server; missing = not read. */
   cpu?: ProcessorHoles;
+  /** The list of its maker names only what is repaired, not what still waits for it. */
+  onlyFixed?: true;
+  /** Since when its system gets no more free security updates. */
+  ended?: string;
   /** Why nothing could be said at all; missing = it was compared. */
   unknown?: 'system' | 'old' | 'list' | 'packages';
 }

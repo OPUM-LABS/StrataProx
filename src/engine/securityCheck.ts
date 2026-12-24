@@ -6,6 +6,8 @@ import {
   type HoleState,
 } from '../model/securityFacts.ts';
 import type { InstalledPackage, PackageList } from './installedPackages.ts';
+import { Findings, rate } from './findings.ts';
+import { checkByMaker, type MakerList, makerOf } from './makers.ts';
 import { compareDeb } from './packageVersion.ts';
 import type { Advisory, AdvisoryFix } from './proxmoxAdvisories.ts';
 
@@ -60,6 +62,8 @@ export interface SecurityLists {
   debian: Readonly<Record<string, ReadonlyMap<string, readonly DebianHole[]>>>;
   /** All source packages of a release, to tell which ones come from elsewhere. */
   debianSources: Readonly<Record<string, ReadonlySet<string>>>;
+  /** `alpine-3.22`, `ubuntu-noble`; one that is missing has no list. */
+  makers: Readonly<Record<string, MakerList>>;
   advisories: readonly Advisory[];
   attacked: ReadonlySet<string>;
   likely: ReadonlyMap<string, number>;
@@ -154,6 +158,18 @@ export const urgencyOf = (h: Hole): number => (h.attacked ? 2 : 0) + (h.likely ?
 export const urgencyOfFinding = (f: Pick<Finding, 'from' | 'holes'>): number =>
   Math.max(f.from === 'proxmox' ? 0.5 : 0, ...f.holes.map(urgencyOf));
 
+/** The most urgent first, also inside of each. */
+function inOrder(findings: Finding[]): Finding[] {
+  for (const f of findings)
+    f.holes.sort((a, b) => urgencyOf(b) - urgencyOf(a) || b.id.localeCompare(a.id));
+  return findings.sort(
+    (a, b) =>
+      HOLE_STATES.indexOf(a.state) - HOLE_STATES.indexOf(b.state) ||
+      urgencyOfFinding(b) - urgencyOfFinding(a) ||
+      a.package.localeCompare(b.package),
+  );
+}
+
 export function checkMachine(
   machine: MachineOf,
   list: PackageList,
@@ -164,8 +180,15 @@ export function checkMachine(
     ...about,
     ...{ checked: 0, findings: [], minor: 0, elsewhere: [], docker: list.docker },
   };
-  if (list.os !== 'debian') return { ...out, unknown: 'system' };
+  const maker = makerOf(list);
+  if (list.os !== 'debian' && !maker) return { ...out, unknown: 'system' };
   if (list.packages.length === 0) return { ...out, unknown: 'packages' };
+  if (maker) {
+    const theirs = lists.makers[maker.key];
+    if (!theirs) return { ...out, unknown: 'list' };
+    const got = checkByMaker(list, theirs, lists);
+    return { ...out, ...got, findings: inOrder(got.findings), onlyFixed: true };
+  }
   const debian = lists.debian[list.codename];
   const known = lists.debianSources[list.codename];
   if (!DEBIAN_RELEASES.includes(list.codename))
@@ -173,26 +196,7 @@ export function checkMachine(
     return { ...out, unknown: Number(list.version) < OLDEST_DEBIAN ? 'old' : 'system' };
   if (!debian || !known) return { ...out, unknown: 'list' };
 
-  const by = new Map<string, Finding>();
-  const add = (
-    name: string,
-    installed: string,
-    from: Finding['from'],
-    answer: { state: HoleState; fixed?: string },
-    hole: Hole,
-  ) => {
-    const key = `${from} ${name} ${installed} ${answer.state}`;
-    const f = by.get(key) ?? { package: name, installed, from, state: answer.state, holes: [] };
-    // One update repairs them all, so the highest version is the one to have.
-    if (answer.fixed && (!f.fixed || compareDeb(answer.fixed, f.fixed) > 0)) f.fixed = answer.fixed;
-    if (!f.holes.some((h) => h.id === hole.id)) f.holes.push(hole);
-    by.set(key, f);
-  };
-  const rated = (id: string) => ({
-    ...(lists.attacked.has(id) ? { attacked: true } : {}),
-    ...(lists.likely.has(id) ? { likely: lists.likely.get(id)! } : {}),
-  });
-
+  const found = new Findings(compareDeb);
   // The kernel of a container is the one of its server; there only its headers can be installed.
   const ownKernel =
     machine.kind === 'server' && list.packages.some((p) => /^linux-image-\d/.test(p.name));
@@ -211,12 +215,12 @@ export function checkMachine(
         out.minor++;
         continue;
       }
-      add(
+      found.add(
         source,
         sourceVersion,
         'debian',
         h.fixed ? { state: 'update', fixed: h.fixed } : { state: 'waiting' },
-        { id: h.id, title: h.title, ...rated(h.id), url: `${TRACKER}/${h.id}` },
+        { id: h.id, title: h.title, ...rate([h.id], lists), url: `${TRACKER}/${h.id}` },
       );
     }
 
@@ -228,15 +232,13 @@ export function checkMachine(
     const hole: Hole = {
       id: a.id.replace(/-\d+$/, ''),
       title: a.title,
-      ...(a.cves.some((c) => lists.attacked.has(c)) ? { attacked: true } : {}),
-      ...(a.cves.some((c) => lists.likely.has(c))
-        ? { likely: Math.max(...a.cves.map((c) => lists.likely.get(c) ?? 0)) }
-        : {}),
+      ...(a.cves.length > 0 ? { cves: [...a.cves] } : {}),
+      ...rate(a.cves, lists),
       url: a.url,
     };
     if (kernel && machine.kind === 'server') {
       const answer = askKernel(kernel, kernels, a.fixes, list.codename);
-      if (answer) add('proxmox-kernel', kernelVersion(kernel), 'proxmox', answer, hole);
+      if (answer) found.add('proxmox-kernel', kernelVersion(kernel), 'proxmox', answer, hole);
     }
     for (const name of new Set(a.fixes.map((f) => f.package))) {
       const version = names.get(name);
@@ -246,22 +248,14 @@ export function checkMachine(
         a.fixes.filter((f) => f.package === name),
         list.codename,
       );
-      if (answer) add(name, version, 'proxmox', answer, hole);
+      if (answer) found.add(name, version, 'proxmox', answer, hole);
     }
   }
 
-  const findings = [...by.values()];
-  for (const f of findings)
-    f.holes.sort((a, b) => urgencyOf(b) - urgencyOf(a) || b.id.localeCompare(a.id));
   return {
     ...out,
     checked: list.packages.length - elsewhere.size,
-    findings: findings.sort(
-      (a, b) =>
-        HOLE_STATES.indexOf(a.state) - HOLE_STATES.indexOf(b.state) ||
-        urgencyOfFinding(b) - urgencyOfFinding(a) ||
-        a.package.localeCompare(b.package),
-    ),
+    findings: inOrder(found.all()),
     elsewhere: [...elsewhere].sort(),
   };
 }

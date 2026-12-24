@@ -3,7 +3,7 @@
 On **Operation → Security**, StrataProx compares what is installed on your servers and in your containers with public
 lists of known vulnerabilities. It is off until an administrator switches it on.
 
-**You need:** a [connected server](read-servers.md), and internet access for StrataProx (about 25 MB a day).
+**You need:** a [connected server](read-servers.md), and internet access for StrataProx (about 25 to 40 MB a day).
 
 ## What you see
 
@@ -18,10 +18,11 @@ lists of known vulnerabilities. It is off until an administrator switches it on.
 
 ## What it can and cannot tell
 
-| Checked                                                       | Not checked                                                 |
-| ------------------------------------------------------------- | ----------------------------------------------------------- |
-| Packages of Debian 12, 13 and 14 on servers and in containers | Programs installed by hand, and packages from other sources |
-| Packages of Proxmox, by its security advisories               | Mistakes in the configuration, web applications, firmware   |
+| Checked                                                                         | Not checked                                                 |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Packages of Debian 12, 13 and 14 on servers and in containers                   | Programs installed by hand, and packages from other sources |
+| Packages of Alpine, Ubuntu, AlmaLinux and Rocky Linux (from 9 on) in containers | Other systems, such as Fedora, openSUSE or Arch             |
+| Packages of Proxmox, by its security advisories                                 | Mistakes in the configuration, web applications, firmware   |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -37,13 +38,16 @@ A list can only hold what somebody has reported. No finding does not mean that n
 - **Where the answers come from:** the [security tracker of Debian](https://security-tracker.debian.org/) for its
   packages, and the [advisories of Proxmox](https://forum.proxmox.com/forums/security-advisories.26/) for those Proxmox
   builds. Neither is used for the packages of the other: both fix vulnerabilities without raising the version number
-  the rest of the world goes by, so a general list would be wrong.
+  the rest of the world goes by, so a general list would be wrong. The same goes for Alpine (secdb), Ubuntu (its
+  security notices), AlmaLinux and Rocky Linux (the notices in their repositories, which `dnf` uses): each by its own
+  maker. These four name only what has a fix, not what still waits for one.
 - **How urgent it is:** the list of the American agency CISA of what is used in attacks, and
   [EPSS](https://www.first.org/epss/), an estimate of how likely an attack is in the next 30 days.
 - **Minor vulnerabilities,** which Debian fixes with its next bigger update only, are counted but not listed.
 - **When:** after every read. The lists are fetched once a day; when one cannot be had, the one before stays, and the
   page says so.
 - **Files:** `security/` in the data folder. Switching it off deletes them.
-- **Compared with** `debsecan`, the tool of Debian, on three systems: nothing was missing.
+- **Compared with** the tools of the makers on ten systems: `debsecan` for Debian, `oscap` for Ubuntu, `dnf` for
+  AlmaLinux and Rocky Linux, and Trivy for Alpine. Nothing was missing.
 
 </details>

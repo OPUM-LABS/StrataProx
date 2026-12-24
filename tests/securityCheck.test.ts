@@ -145,6 +145,7 @@ const lists = (more: Partial<SecurityLists> = {}): SecurityLists => ({
     ]),
   }, // prettier-ignore
   debianSources: { trixie: new Set(['openssl', 'linux', 'corosync', 'bash']) },
+  makers: {},
   advisories: [],
   attacked: new Set(),
   likely: new Map(),

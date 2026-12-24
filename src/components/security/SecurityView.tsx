@@ -295,6 +295,13 @@ const LISTS: { id: ListId; url: string }[] = [
   { id: 'likely', url: 'https://www.first.org/epss/' },
 ];
 
+const MAKERS: Record<string, { name: string; url: string }> = {
+  alpine: { name: 'Alpine', url: 'https://security.alpinelinux.org/' },
+  ubuntu: { name: 'Ubuntu', url: 'https://ubuntu.com/security/notices' },
+  almalinux: { name: 'AlmaLinux', url: 'https://errata.almalinux.org/' },
+  rocky: { name: 'Rocky Linux', url: 'https://errata.rockylinux.org/' },
+};
+
 /** Where the answers come from and how old the lists are. */
 function Lists({
   states,
@@ -307,12 +314,19 @@ function Lists({
 }) {
   const t = useT().security;
   const dates = useDateLocale();
-  const { lists } = states[0]!;
+  const { lists, makers } = states[0]!;
+  const rows = [
+    ...LISTS.map(({ id, url }) => ({ id, url, name: t.lists[id], state: lists[id] })),
+    ...Object.entries(makers).map(([key, state]) => {
+      const [maker = '', release = ''] = key.split('-');
+      const { name, url } = MAKERS[maker] ?? { name: maker, url: '' };
+      return { id: key, url, name: t.lists.maker(`${name} ${release}`), state };
+    }),
+  ];
   return (
     <FormSection id="security-lists" title={t.lists.title} description={t.lists.text}>
       <ul className="flex flex-col gap-1.5 text-sm">
-        {LISTS.map(({ id, url }) => {
-          const { at, error } = lists[id];
+        {rows.map(({ id, url, name, state: { at, error } }) => {
           return (
             <li key={id}>
               <a
@@ -321,7 +335,7 @@ function Lists({
                 target="_blank"
                 rel="noreferrer"
               >
-                {t.lists[id]}
+                {name}
               </a>
               <span className="text-slate-600 dark:text-slate-400">
                 {': '}

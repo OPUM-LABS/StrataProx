@@ -14,7 +14,7 @@ import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { createGunzip, gzipSync } from 'node:zlib';
+import { createGunzip, gunzipSync, gzipSync } from 'node:zlib';
 import {
   ADVISORY_THREADS,
   type Advisory,
@@ -28,7 +28,9 @@ import {
   type DebianHole,
   type SecurityLists,
 } from '../src/engine/securityCheck.ts';
+import type { MakerFix, MakerList, makerOf } from '../src/engine/makers.ts';
 import type { ListId, ListState } from '../src/lib/serviceTypes.ts';
+import { fetchMakerList, type KeptMakerList } from './makerLists.ts';
 import { readPrivate, writePrivate } from './privateFile.ts';
 
 /**
@@ -52,6 +54,9 @@ const FRESH = 20 * HOUR;
 const SOURCES_FRESH = 30 * 24 * HOUR;
 /** Old pages of advisories change when one is corrected. */
 const PAGES_FRESH = 14 * 24 * HOUR;
+type MakerRelease = NonNullable<ReturnType<typeof makerOf>>;
+/** A container says itself what it is; nobody has more than that. */
+const MAX_MAKERS = 20;
 const MAX_BYTES = 300 * 1024 * 1024;
 
 export interface Download {
@@ -243,20 +248,24 @@ export class SecurityListStore {
     return zip as AsyncIterable<Buffer>;
   };
 
-  private async textOf(url: string): Promise<string> {
+  private async bytesOf(url: string, max: number): Promise<Buffer> {
     const { body, gzip } = await this.fetch(url);
     const parts: Buffer[] = [];
     let size = 0;
-    for await (const c of gzip ? body.pipe(createGunzip()) : body) {
+    // A file that is compressed itself stays as it is.
+    const packed = gzip && !new URL(url).href.endsWith('.gz');
+    for await (const c of packed ? body.pipe(createGunzip()) : body) {
       size += (c as Buffer).length;
-      if (size > 30 * 1024 * 1024) throw new Error('too large');
+      if (size > max) throw new Error('too large');
       parts.push(c as Buffer);
     }
-    return Buffer.concat(parts).toString('utf8');
+    return Buffer.concat(parts);
   }
+  private textOf = async (url: string) =>
+    (await this.bytesOf(url, 30 * 1024 * 1024)).toString('utf8');
 
-  /** Everything that is not fresh; `releases` are those of the machines. */
-  async refresh(releases: readonly string[]): Promise<void> {
+  /** Everything that is not fresh, for the releases of Debian and the others the machines have. */
+  async refresh(releases: readonly string[], makers: readonly MakerRelease[] = []): Promise<void> {
     const mine = DEBIAN_RELEASES.filter((r) => releases.includes(r));
     if (mine.length > 0)
       await this.renew('debian.json.gz', FRESH, () =>
@@ -283,6 +292,13 @@ export class SecurityListStore {
         }
         if (names.size < 10_000) throw new Error('not the list that was expected');
         writePrivate(this.path(`sources-${release}.txt`), [...names].join('\n'));
+      });
+    for (const { maker, release, key } of makers.slice(0, MAX_MAKERS))
+      await this.renew(`maker-${key}.json.gz`, FRESH, async () => {
+        const list = await fetchMakerList(maker, release, (url, max) => this.bytesOf(url, max));
+        writeFileSync(this.path(`maker-${key}.json.gz`), gzipSync(JSON.stringify(list)), {
+          mode: 0o600,
+        });
       });
     await this.renew('advisories.json', FRESH, () => this.fetchAdvisories());
     await this.renew('attacked.json', FRESH, async () => {
@@ -323,7 +339,26 @@ export class SecurityListStore {
   }
 
   /** The lists for these packages; what could not be had is missing in them. */
-  async read(wanted: Readonly<Record<string, ReadonlySet<string>>>): Promise<SecurityLists> {
+  async read(
+    wanted: Readonly<Record<string, ReadonlySet<string>>>,
+    /** By key: the names to look for. */
+    others: Readonly<Record<string, ReadonlySet<string>>> = {},
+  ): Promise<SecurityLists> {
+    const makers: Record<string, MakerList> = {};
+    for (const [key, names] of Object.entries(others)) {
+      const at = this.path(`maker-${key}.json.gz`);
+      if (!existsSync(at)) continue;
+      const kept = JSON.parse(gunzipSync(readFileSync(at)).toString('utf8')) as KeptMakerList;
+      const fixes = new Map<string, MakerFix[]>();
+      for (const f of kept.fixes)
+        for (const n of f.names) {
+          if (!names.has(n)) continue;
+          const list = fixes.get(n);
+          if (list) list.push(f);
+          else fixes.set(n, [f]);
+        }
+      makers[key] = { fixes, ...(kept.known ? { known: new Set(kept.known) } : {}) };
+    }
     const releases = DEBIAN_RELEASES.filter((r) => wanted[r]);
     const debian: Record<string, Map<string, DebianHole[]>> = {};
     if (releases.length > 0 && existsSync(this.path('debian.json.gz'))) {
@@ -360,6 +395,9 @@ export class SecurityListStore {
     const asked = new Set([
       ...Object.values(debian).flatMap((m) => [...m.values()].flatMap((l) => l.map((h) => h.id))),
       ...advisories.flatMap((a) => a.cves),
+      ...Object.values(makers).flatMap((m) =>
+        [...m.fixes.values()].flatMap((l) => l.flatMap((f) => f.cves)),
+      ),
     ]);
     const likely = new Map<string, number>();
     if (existsSync(this.path('likely.csv.gz'))) {
@@ -376,6 +414,7 @@ export class SecurityListStore {
     return {
       debian,
       debianSources,
+      makers,
       advisories,
       attacked: new Set(json<string[]>('attacked.json', [])),
       likely,
@@ -383,14 +422,23 @@ export class SecurityListStore {
   }
 
   /** How old each list is, for the page. */
-  state(): Record<ListId, ListState> {
-    const of = (name: string): ListState => {
-      const { at, error } = this.kept[name] ?? {};
-      return {
-        at: at ? new Date(at).toISOString() : null,
-        ...(error ? { error } : {}),
-      };
+  private of = (name: string): ListState => {
+    const { at, error } = this.kept[name] ?? {};
+    return {
+      at: at ? new Date(at).toISOString() : null,
+      ...(error ? { error } : {}),
     };
+  };
+  /** Those of Alpine, Ubuntu, AlmaLinux and Rocky Linux that were needed so far. */
+  makers = (): Record<string, ListState> =>
+    Object.fromEntries(
+      Object.keys(this.kept).flatMap((n) => {
+        const key = /^maker-(.+)\.json\.gz$/.exec(n)?.[1];
+        return key ? [[key, this.of(n)]] : [];
+      }),
+    );
+  state(): Record<ListId, ListState> {
+    const { of } = this;
     return {
       debian: of('debian.json.gz'),
       proxmox: of('advisories.json'),

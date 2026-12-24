@@ -1,6 +1,6 @@
 import { Box, Server } from 'lucide-react';
 import { attackedHoles, canBeRepaired } from '../../engine/securitySummary.ts';
-import { useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import type { CheckedMachine, Finding } from '../../model/securityFacts.ts';
 import { Commands } from '../ui/Commands.tsx';
@@ -9,15 +9,23 @@ import { Holes } from './Holes.tsx';
 const chip = 'rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** What to run for the updates of a machine; the servers have a guide of their own. */
-const commandOf = (m: CheckedMachine) =>
-  m.kind === 'container'
-    ? `pct exec ${m.id} -- sh -c 'apt-get update && apt-get dist-upgrade'`
-    : null;
+function commandOf(m: CheckedMachine): string | null {
+  if (m.kind !== 'container') return null;
+  const from = m.findings[0]?.from;
+  const update =
+    from === 'alpine'
+      ? "sh -c 'apk update && apk upgrade'"
+      : from === 'almalinux' || from === 'rocky'
+        ? 'dnf upgrade --refresh'
+        : "sh -c 'apt-get update && apt-get dist-upgrade'";
+  return `pct exec ${m.id} -- ${update}`;
+}
 
 /** One machine: how it stands, and unfolded every package with its holes. */
 export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open?: boolean }) {
   const T = useT();
   const t = T.security;
+  const dates = useDateLocale();
   const attacked = attackedHoles(m).length;
   const repair = m.findings.filter(canBeRepaired);
   const waiting = m.findings.filter((f) => !canBeRepaired(f));
@@ -76,6 +84,12 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {t.checked(m.checked)}
             {m.minor > 0 && ` ${t.minor(m.minor)}`}
+            {m.onlyFixed && ` ${t.onlyFixed}`}
+          </p>
+        )}
+        {m.ended && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            {t.ended(m.system, new Date(m.ended).toLocaleDateString(dates))}
           </p>
         )}
         {command && (
