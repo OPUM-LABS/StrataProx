@@ -7,6 +7,7 @@ import {
   nicNameConflict,
   namedNics,
   nodesWithOwnNicNames,
+  nodesWithOwnPorts,
   type NamedNic,
 } from '../../model/nicNames.ts';
 import { IfaceNameSchema } from '../../model/schema.ts';
@@ -15,6 +16,7 @@ import { planForNode, type NetworkPlan } from '../../engine/networkGenerator.ts'
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
+import { ServerPick, type ServerChoice } from '../ui/ServerPick.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 /** What a NIC carries in the plan, e.g. “bond1 · Ceph public, Migration”. */
@@ -41,9 +43,13 @@ export function NicNames() {
   const setNodeNicName = useProject((s) => s.setNodeNicName);
   const basePlan = useNetworkPlan();
   const nodes = useMemo(() => allNodes(config), [config]);
-  // 0 = default names for all nodes; otherwise a 1-based node number.
+  // Servers with ports of their own have names of their own; the others share the common ones.
+  const apart = useMemo(() => new Set(nodesWithOwnPorts(config)), [config]);
+  const shared = nodes.filter((n) => !apart.has(n.index));
+  // 0 = the common names; otherwise a 1-based node number.
   const [selected, setSelected] = useState(0);
-  const node = selected > nodes.length ? 0 : selected;
+  const first = shared.length > 0 ? 0 : nodes[0]!.index;
+  const node = selected > nodes.length || selected === 0 ? first : selected;
   const nics = useMemo(() => namedNics(config, node || undefined), [config, node]);
   const plan = useMemo(
     () => (node ? planForNode(config, node, basePlan) : basePlan),
@@ -65,12 +71,29 @@ export function NicNames() {
       return conflict ? { ok: false, error: conflict } : { ok: true, value: name };
     };
 
-  const pill = (active: boolean) =>
-    `rounded-md px-2.5 py-1 font-mono text-xs ${
-      active
-        ? 'bg-white font-semibold dark:bg-slate-800'
-        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-    }`;
+  const mark = (
+    <>
+      <span className="ml-1 text-accent-700 dark:text-accent-400" aria-hidden>
+        •
+      </span>
+      <span className="sr-only">{s.ownNames}</span>
+    </>
+  );
+  // The only one with the common ports: these are simply its names.
+  const alone = shared.length === 1 ? shared[0]!.hostname : null;
+  const choices: ServerChoice[] = [
+    ...(shared.length === 0
+      ? []
+      : apart.size === 0
+        ? [{ key: 0, label: s.allNodes, words: true }]
+        : [{ key: 0, label: shared.map((n) => n.hostname).join(', ') }]),
+    ...nodes
+      .filter((n) => !(alone && n.hostname === alone))
+      .map((n) => ({
+        ...{ key: n.index, label: n.hostname },
+        ...(customised.has(n.index) ? { mark } : {}),
+      })),
+  ];
 
   return (
     <div data-field="network.nicNames" className="flex flex-col gap-4">
@@ -78,42 +101,11 @@ export function NicNames() {
         {pve9 ? s.descriptionPve9 : s.descriptionPve8}
       </p>
       {nodes.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-600 dark:text-slate-400">{s.namesFor}</span>
-          <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
-            <button
-              type="button"
-              aria-pressed={node === 0}
-              onClick={() => setSelected(0)}
-              className={pill(node === 0).replace('font-mono ', '')}
-            >
-              {s.allNodes}
-            </button>
-            {nodes.map((n) => (
-              <button
-                key={n.index}
-                type="button"
-                aria-pressed={node === n.index}
-                onClick={() => setSelected(n.index)}
-                className={pill(node === n.index)}
-              >
-                {n.hostname}
-                {customised.has(n.index) && (
-                  <>
-                    <span className="ml-1 text-accent-700 dark:text-accent-400" aria-hidden>
-                      •
-                    </span>
-                    <span className="sr-only">{s.ownNames}</span>
-                  </>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
+        <ServerPick label={s.namesFor} choices={choices} value={node} onChange={setSelected} />
       )}
       {node > 0 && (
         <p className="text-xs text-slate-600 dark:text-slate-400">
-          {s.nodeNote(nodes[node - 1]!.hostname)}
+          {(apart.has(node) ? s.ownPortsNote : s.nodeNote)(nodes[node - 1]!.hostname)}
         </p>
       )}
 
@@ -131,7 +123,11 @@ export function NicNames() {
                 {s.colUsedFor}
               </th>
               <th scope="col" className="py-1.5 font-medium">
-                {node ? s.colNameOn(nodes[node - 1]!.hostname) : s.colNameOnHost}
+                {node
+                  ? s.colNameOn(nodes[node - 1]!.hostname)
+                  : alone && nodes.length > 1
+                    ? s.colNameOn(alone)
+                    : s.colNameOnHost}
               </th>
             </tr>
           </thead>

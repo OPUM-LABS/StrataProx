@@ -790,13 +790,13 @@ export const wizard: Translation<typeof en> = {
     notePlaceholder: 'z. B. WAN',
     port: 'Port',
     noPort: 'Keiner, nur innerhalb jedes Servers',
+    portOn: (host) => `Port auf ${host}`,
+    noPortHere: 'Keiner, nur im Server drin',
     subnet: 'Subnetz der Server darauf',
     subnetHint: 'Nur, wenn die Server dort eine Adresse haben. Leer = keines.',
     vlans: 'Gibt VLANs weiter',
     remove: (name) => `Bridge ${name} entfernen`,
     inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
-    ownPorts: (hosts) =>
-      `${hosts}: eigene Ports. Ob die Bridge dort an einem ist, sagt nur ein Auslesen der Server.`,
   },
   portLayout: {
     title: 'Welcher Port was trägt',
@@ -804,6 +804,11 @@ export const wizard: Translation<typeof en> = {
     byYou: 'Von Hand verteilt',
     giveBack: 'StrataProx verteilen lassen',
     how: 'Die Ports eines Servers. Zieh ein Netz oder einen Port an einen anderen Platz oder klick darauf.',
+    portsOf: 'Ports von:',
+    onlyHere: (host) => `Was du hier verschiebst, ändert nur ${host}.`,
+    alike: (host, all) =>
+      `Die Namen sind die auf ${host}. ${all} sind gleich verteilt: Was du verschiebst, ändert alle davon.`,
+    move: 'Zieh ein Netz oder einen Port an einen anderen Platz oder klick darauf.',
     onePort:
       'Mit einem einzigen Port laufen alle Netze darüber. Mit mehr Ports kannst du sie verteilen.',
     free: 'Frei: Hier läuft nichts',
@@ -854,6 +859,8 @@ export const wizard: Translation<typeof en> = {
     ownNames: ' (eigene Namen)',
     nodeNote: (host) =>
       `Nur Namen, die auf ${host} abweichen — z. B. nach einem NIC- oder Mainboard-Tausch. Leere Felder verwenden den Namen für alle Server (grau angezeigt).`,
+    ownPortsNote: (host) =>
+      `${host} hat eigene Ports, und diese Namen gelten nur dort. Ein leeres Feld behält nic0, nic1 und so weiter.`,
     colNic: 'NIC',
     colSpeed: 'Geschwindigkeit',
     colUsedFor: 'Verwendet für',

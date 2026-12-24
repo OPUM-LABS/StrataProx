@@ -1,9 +1,8 @@
-import { hostName } from '../model/naming.ts';
 import { DEFAULT_BRIDGE } from '../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { configForNode, namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
+import { configForNode, namedNics, nodeNicNames } from '../model/nicNames.ts';
 import type {
   MeshMode,
   NicSpeed,
@@ -455,10 +454,6 @@ export function planNetwork(
     storages.some((p) => p.kind === 'shared-block' && p.blockProtocol === 'iscsi' && p.paths >= 2)
   ) {
     notes.push(t.iscsiMultipath);
-  }
-  const ownNames = nodesWithOwnNicNames(config);
-  if (ownNames.length) {
-    notes.push(t.ownNicNames(ownNames.map((n) => hostName(config, n))));
   }
   if (network.stack === 'sdn') {
     notes.push(t.sdnPhysicalLayer);

@@ -1,5 +1,5 @@
 import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
-import { storageHosts } from './perServer.ts';
+import { bondNames, storageHosts } from './perServer.ts';
 import { backupJobsOf, jobCommand } from './backupJobs.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
@@ -457,13 +457,12 @@ const STEPS: StepDef[] = [
   {
     id: 'network.bonds',
     phase: 'network',
-    when: (x) => x.plan.links.some((l) => l.kind === 'bond'),
+    when: (x) => bondNames(x.c, x.plan).length > 0,
     build: (x) => ({
       title: x.t['network.bonds'].title,
       detail: x.t['network.bonds'].detail(x.c.network.switch.lacp8023ad),
-      commands: x.plan.links
-        .filter((l) => l.kind === 'bond')
-        .map((l) => `cat /proc/net/bonding/${l.name}`)
+      commands: bondNames(x.c, x.plan)
+        .map((name) => `cat /proc/net/bonding/${name}`)
         .join('\n'),
     }),
   },

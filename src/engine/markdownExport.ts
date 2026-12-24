@@ -9,9 +9,9 @@ import type { ProjectData } from '../model/schema.ts';
 import { COLLECTOR_FILENAME } from './collectorScript.ts';
 import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
-import { describeLink, planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
+import { planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange } from './networkRenderer.ts';
-import { groupTitle, portGroups } from './perServer.ts';
+import { groupTitle, planNotes, portGroups, trafficPorts } from './perServer.ts';
 import { openItemText, openItems } from './openItems.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
@@ -200,20 +200,15 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     );
   }
 
-  const carrier = (name: string) => {
-    if (name === 'mesh') return plan.mesh ? t.meshCarrier(plan.mesh.ports.join(' + ')) : 'mesh';
-    const l = plan.links.find((x) => x.name === name);
-    return l ? describeLink(l, locale) : name;
-  };
   h(3, t.network);
   h(4, t.traffic);
   p(
     table(
       t.trafficHead,
-      plan.assignments.map((a) => [
+      trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
         roleLabel(a.role, locale),
-        `\`${a.iface}\``,
-        carrier(a.link),
+        iface === a.iface ? `\`${iface}\`` : iface,
+        carrier,
         vlanLabel(a, t.untagged),
         a.subnet || '—',
         a.hostAddressed
@@ -258,9 +253,10 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
       ),
     );
   }
-  if (plan.notes.length) {
+  const notes = planNotes(config, plan, locale);
+  if (notes.length) {
     h(4, t.notes);
-    p(...plan.notes.map((n) => `- ${n}`));
+    p(...notes.map((n) => `- ${n}`));
   }
 
   const guide = qdeviceGuide(config, plan, locale);

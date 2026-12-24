@@ -41,7 +41,34 @@ export function configForNode(config: ProjectConfig, node: number): ProjectConfi
   if (!own) return config;
   return {
     ...config,
-    network: { ...config.network, nicGroups: own.nicGroups, portLayout: own.portLayout },
+    network: {
+      ...config.network,
+      ...{ nicGroups: own.nicGroups, portLayout: own.portLayout, cables: own.cables },
+    },
+  };
+}
+
+type PortSettings = Partial<Pick<ProjectConfig['network'], 'portLayout' | 'cables'>>;
+
+/** Changes the ports of one server where it has its own, else those all the others share. */
+export function withPortSettings(
+  config: ProjectConfig,
+  patch: PortSettings,
+  node?: number,
+): ProjectConfig {
+  const key = String(node);
+  const own = node === undefined ? undefined : config.network.nodePorts?.[key];
+  const put = <T extends object>(part: T): T => {
+    const next = { ...part, ...patch };
+    for (const k of Object.keys(patch) as (keyof PortSettings)[])
+      if (patch[k] === undefined) Reflect.deleteProperty(next, k);
+    return next;
+  };
+  return {
+    ...config,
+    network: own
+      ? { ...config.network, nodePorts: { ...config.network.nodePorts, [key]: put(own) } }
+      : put(config.network),
   };
 }
 

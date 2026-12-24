@@ -1,5 +1,10 @@
 import { derive, isHomelab, type Derived } from '../model/derive.ts';
-import { configForNode, nodesWithOwnPorts } from '../model/nicNames.ts';
+import {
+  configForNode,
+  namedNics,
+  nodesWithOwnNicNames,
+  nodesWithOwnPorts,
+} from '../model/nicNames.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { ProjectConfig, RiskAcceptance } from '../model/schema.ts';
 import type { WizardStep } from '../lib/routes.ts';
@@ -121,6 +126,21 @@ function worstOf(rule: Rule, ctx: RuleContext, kinds: PortKind[]): RuleHit | nul
   };
 }
 
+/** A finding that names a port says whose name that is, when the servers have others for it. */
+function withWhose(config: ProjectConfig, hit: RuleHit, on: (host: string) => string): RuleHit {
+  if (nodesWithOwnNicNames(config).length === 0 || 'servers' in hit.inputs) return hit;
+  const words = new Set(`${hit.title} ${hit.detail}`.split(/[^\w.-]+/));
+  const servers = allNodes(config).map((n) => ({
+    host: n.hostname,
+    names: namedNics(config, n.index).map((x) => x.name),
+  }));
+  const said = new Set(servers.flatMap((s) => s.names).filter((name) => words.has(name)));
+  if (said.size === 0) return hit;
+  const theirs = servers.filter((s) => [...said].every((name) => s.names.includes(name)));
+  if (theirs.length === 0 || theirs.length === servers.length) return hit;
+  return { ...hit, detail: `${hit.detail} ${on(theirs.map((s) => s.host).join(', '))}` };
+}
+
 const labelOf = (entry: unknown): string | undefined =>
   entry && typeof entry === 'object' && 'label' in entry && typeof entry.label === 'string'
     ? entry.label
@@ -167,7 +187,8 @@ export function evaluate(
 
   for (const rule of rules) {
     const ctx = { config, d, live, guests, t, locale };
-    const found = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
+    const answer = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
+    const found = answer && rule.ports ? withWhose(config, answer, t.network.portNamesOf) : answer;
     const rated =
       found && isHomelab(config)
         ? { ...found, severity: homelabSeverity(rule.id, found.severity) }

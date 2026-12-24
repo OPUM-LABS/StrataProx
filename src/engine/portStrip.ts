@@ -5,7 +5,7 @@ import type { NicSpeed, ProjectConfig, SanPortSpeed } from '../model/schema.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { portLost, type LostParts } from './lostParts.ts';
 import { allNodes } from './networkRenderer.ts';
-import { linkTraffic, type Traffic } from './topology.ts';
+import { laneKeys, linkTraffic, type Traffic } from './topology.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 
 /**
@@ -27,6 +27,8 @@ export interface StripPort {
   traffic: Traffic[];
   /** Bond or NIC carrying it, or `mesh`; null when unused. */
   link: string | null;
+  /** The line of the live topology it ends on: other servers may call their port differently. */
+  lane?: string;
   /** RDMA-capable (RoCE v2), from its NIC row. */
   rdma: boolean;
   /** Block width in px: grows with the logarithm of the speed (1G 10px … 100G 50px). */
@@ -117,7 +119,14 @@ export function portStrip(
   const mainId = planStorages(config)[0]!.id;
   return allNodes(config).map((n) => {
     const own = planForNode(config, n.index, plan);
-    const ports = [...portsOf(own, cephPublic), ...hbaPorts(config)];
+    const lanes = laneKeys(config, plan, n.index);
+    const ports = [
+      ...portsOf(own, cephPublic).map((p): StripPort => {
+        const lane = p.link === null ? undefined : lanes.get(p.link);
+        return lane === undefined || lane === p.link ? p : { ...p, lane };
+      }),
+      ...hbaPorts(config),
+    ];
     if (!lost) return { node: n.index, hostname: n.hostname, ports };
     const slotOf = (name: string) => own.nics.find((x) => x.name === name)?.slot;
     return {

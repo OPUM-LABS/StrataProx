@@ -1,3 +1,4 @@
+import { withPortSettings } from './nicNames.ts';
 import type { CableChoice, OrderConfig, OrderDelivery, OwnPart, ProjectConfig } from './schema.ts';
 
 /**
@@ -81,10 +82,13 @@ export function withPortCables(
   c: ProjectConfig,
   refs: readonly string[],
   patch: CableChoice,
+  /** A server with ports of its own has their cables too. */
+  node?: number,
 ): ProjectConfig {
-  const cables = { ...c.network.cables };
+  const own = node === undefined ? undefined : c.network.nodePorts?.[String(node)];
+  const cables = { ...(own ?? c.network).cables };
   for (const ref of refs) cables[ref] = { ...cables[ref], ...patch };
-  return { ...c, network: { ...c.network, cables } };
+  return withPortSettings(c, { cables }, node);
 }
 
 /** Ports are named by the row they are in: without row `index`, the later ones move up. */

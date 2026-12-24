@@ -107,7 +107,7 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
           node: node.index,
           host: node.hostname,
           port,
-          link: link.name,
+          link: link.kind === 'bond' ? link.name : port,
           lag,
           speed: m.speed,
           ...vlans,

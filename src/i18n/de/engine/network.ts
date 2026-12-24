@@ -28,8 +28,6 @@ export const network: Translation<typeof en> = {
       'Backup-Verkehr zum Backup-Server läuft über das Management-Netz, sofern er nicht anders geroutet wird.',
     iscsiMultipath:
       'iSCSI-Multipath funktioniert am besten mit zwei Interfaces ohne Bond in getrennten Subnetzen (eines pro SAN-Pfad). Den Speicher-Link entsprechend anpassen, wenn das SAN zwei Fabrics nutzt.',
-    ownNicNames: (nodes) =>
-      `${nodes.join(', ')} ${plural(nodes.length, 'verwendet eigene', 'verwenden eigene')} Interface-Namen; diese Übersicht zeigt die Standardnamen, die Konfigurationen pro Server nutzen die echten.`,
     sdnPhysicalLayer:
       'Mit Proxmox SDN bleibt diese Datei die physische Ebene (Bonds, Bridges, Host-Adressen). Die Gast-VLANs werden nicht hier eingerichtet: Sie sind die VNets der SDN-Zone, einmal für den Cluster festgelegt und beim Anwenden der SDN-Konfiguration auf jeden Server geschrieben.',
     fullMesh: (ports) => `Full Mesh (${ports})`,

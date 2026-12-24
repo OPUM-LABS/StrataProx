@@ -374,6 +374,17 @@ function lanesOf(config: ProjectConfig, plan: NetworkPlan) {
   return { lanes, common, cables, mixed };
 }
 
+/** The line of the diagram that each link of a server ends on, by the link's name there. */
+export function laneKeys(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: number,
+): Map<string, string> {
+  const { lanes, common, cables } = lanesOf(config, plan);
+  const mine = cables.get(node) ?? lanes.slice(0, common).map(({ link }, li) => ({ link, li }));
+  return new Map(mine.map(({ link, li }) => [link.name, lanes[li]!.key]));
+}
+
 /** Roles each link carries, short (for the row detail). */
 function linkDetail(
   l: Link,

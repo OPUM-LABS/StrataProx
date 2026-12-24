@@ -51,7 +51,7 @@ export function cableOf(
   return { kind, lengthM: choice?.lengthM ?? base.lengthM };
 }
 
-/** The cable of a server's port; a server with ports of its own has what is suggested. */
+/** The cable of a server's port; a server with ports of its own has cables of its own. */
 export const portCable = (
   config: ProjectConfig,
   ref: string,
@@ -61,9 +61,7 @@ export const portCable = (
   cableOf(
     config,
     speed,
-    node !== undefined && config.network.nodePorts?.[String(node)]
-      ? undefined
-      : config.network.cables?.[ref],
+    (node === undefined ? config : configForNode(config, node)).network.cables?.[ref],
   );
 
 /** How far a cable usually reaches at this speed, in metres. */

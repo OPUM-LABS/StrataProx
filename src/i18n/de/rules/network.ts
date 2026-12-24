@@ -24,6 +24,7 @@ const subnetProblem: typeof en.subnetProblem = (p, name) => {
 export const network: Translation<typeof en> = {
   /** Ends a finding on ports that only some servers have. */
   onServers: (hosts) => `Das betrifft ${hosts}.`,
+  portNamesOf: (hosts) => `Die Portnamen sind die auf ${hosts}; andere Server nennen ihre anders.`,
   sdnProblem: (p) => {
     switch (p.code) {
       case 'noVnets':

@@ -1,6 +1,6 @@
 import { hostIp, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import type { Guest } from '../model/guests.ts';
-import { configForNode, namedNics } from '../model/nicNames.ts';
+import { configForNode, namedNics, withPortSettings } from '../model/nicNames.ts';
 import {
   BridgeNameSchema,
   MAX_MORE_BRIDGES,
@@ -90,15 +90,21 @@ export const removeBridge = (c: ProjectConfig, name: string): ProjectConfig =>
   );
 
 /** Puts a bridge on the ports with `to` in them; null = on none, so it is only inside the server. */
-export function moveBridge(c: ProjectConfig, name: string, to: string | null): ProjectConfig {
-  const portLayout = explicitLayout(c).map((l) =>
+export function moveBridge(
+  c: ProjectConfig,
+  name: string,
+  to: string | null,
+  /** Where this server has ports of its own, only there. */
+  node?: number,
+): ProjectConfig {
+  const portLayout = explicitLayout(node === undefined ? c : configForNode(c, node)).map((l) =>
     to !== null && l.ports.includes(to)
       ? { ...l, bridge: name }
       : l.bridge === name
         ? without(l)
         : l,
   );
-  return { ...c, network: { ...c.network, portLayout } };
+  return withPortSettings(c, { portLayout }, node);
 }
 
 /** The guests on a bridge once it has another name, also those in a VLAN on it. */

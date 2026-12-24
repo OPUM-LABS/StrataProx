@@ -35,7 +35,7 @@ import {
   pct,
 } from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
-import type { NetworkPlan } from './networkGenerator.ts';
+import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
@@ -326,7 +326,7 @@ function bondCableEffects(
 ): FailureEffect[] {
   const t = MESSAGES[locale].engine.topology.failure;
   const host = allNodes(config)[s.node - 1]?.hostname ?? `#${s.node}`;
-  const link = plan.links.find((l) => l.name === s.link);
+  const link = planForNode(config, s.node, plan).links.find((l) => l.name === s.link);
   if (!link) return [];
   const total = link.members.length;
   return [
@@ -531,7 +531,8 @@ export function scenarioFits(
     case 'bond-cable':
       return (
         node(s.node) &&
-        uplinksOf(plan).some((l) => l.name === s.link && l.kind === 'bond' && l.members.length > 1)
+        uplinksOf(plan).some((l) => l.name === s.link) &&
+        hasBond(config, plan, s.node, s.link)
       );
     case 'mesh-cable':
       return plan.mesh !== undefined && s.cable >= 0 && s.cable < plan.mesh.cabling.length;
@@ -539,6 +540,12 @@ export function scenarioFits(
       return twoRoomsInUse(config) && (s.site === 0 || s.site === 1);
   }
 }
+
+/** Whether a server has this bond, with a cable to spare. */
+const hasBond = (config: ProjectConfig, plan: NetworkPlan, node: number, link: string): boolean =>
+  planForNode(config, node, plan).links.some(
+    (l) => l.name === link && l.kind === 'bond' && l.members.length > 1,
+  );
 
 export interface FailureOption {
   scenario: FailureScenario;
@@ -574,11 +581,15 @@ export function failureOptions(
   if (ownZfsDisks(config))
     out.push({ scenario: { kind: 'disk', node: worst, zfs: true }, label: t.disk.labelZfs(host) });
   for (const l of uplinksOf(plan))
-    if (l.kind === 'bond' && l.members.length > 1)
-      out.push({
-        scenario: { kind: 'bond-cable', node: 1, link: l.name },
-        label: t.cable.labelBond(l.name, nodes[0]!.hostname),
-      });
+    if (l.kind === 'bond' && l.members.length > 1) {
+      // The first server that has it: an imported one can use its ports in another way.
+      const at = nodes.find((n) => hasBond(config, plan, n.index, l.name));
+      if (at)
+        out.push({
+          scenario: { kind: 'bond-cable', node: at.index, link: l.name },
+          label: t.cable.labelBond(l.name, at.hostname),
+        });
+    }
   if (plan.mesh && plan.mesh.cabling.length > 0) {
     const c = plan.mesh.cabling[0]!;
     out.push({

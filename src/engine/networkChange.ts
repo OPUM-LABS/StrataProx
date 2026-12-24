@@ -88,6 +88,11 @@ const layoutChanged = (c: ProjectConfig, layout: PortLink[] | undefined) =>
   !same(c.network.portLayout ?? null, layout ?? null) &&
   !samePorts(c, c.network.portLayout, layout);
 
+/** The ports of single servers; which cable is in them changes nothing on the servers. */
+const portsApart = (c: ProjectConfig) =>
+  Object.entries(c.network.nodePorts ?? {}).map(([node, { nicGroups, portLayout }]) => [
+    ...[node, nicGroups, portLayout ?? null],
+  ]);
 const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges[0]?.vlanAware ?? false;
 /** The bridges beside the main one, without what they are for: that is only a note. */
 const others = (c: ProjectConfig) =>
@@ -159,7 +164,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     !same(b.nicGroups, a.nicGroups) ||
     !same(b.nodeNicNames ?? {}, a.nodeNicNames ?? {}) ||
     layoutChanged(before, a.portLayout) ||
-    !same(b.nodePorts ?? {}, a.nodePorts ?? {}) ||
+    !same(portsApart(before), portsApart(after)) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
     b.switch.redundantSwitches !== a.switch.redundantSwitches
   )

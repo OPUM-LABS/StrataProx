@@ -602,6 +602,8 @@ export const NetworkSchema = z.object({
           .array(PortLinkSchema)
           .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
           .optional(),
+        /** The cables of these ports, as `cables` for the shared ones. */
+        cables: z.record(PortRefSchema, CableSchema).optional(),
       }),
     )
     .optional(),

@@ -8,6 +8,7 @@ import {
   type NetworkRow,
 } from '../../engine/networks.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
+import { portGroups, portsOfNetwork } from '../../engine/perServer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -35,8 +36,20 @@ export function NetworkTable() {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const rows = useMemo(() => networkRows(config, plan), [config, plan]);
-  const unused = plan.links.filter((l) => l.purposes.includes('unused'));
-  const portText = usePortText(plan);
+  // Each server under the names it has; empty when none of them has a port to spare.
+  const unused = useMemo(
+    () =>
+      portGroups(config, plan)
+        .flatMap((g) => {
+          const idle = g.plan.links
+            .filter((l) => l.purposes.includes('unused'))
+            .map((l) => `${l.name} · ${t.common.num(NIC_SPEED_LABEL[l.members[0]!.speed])}`)
+            .join(', ');
+          return idle ? [g.hosts ? `${idle} (${g.hosts})` : idle] : [];
+        })
+        .join('; '),
+    [config, plan, t],
+  );
   return (
     <div className="@container">
       <div
@@ -55,11 +68,7 @@ export function NetworkTable() {
           </li>
         ))}
       </ul>
-      {unused.length > 0 && (
-        <p className={`mt-2 ${muted}`}>
-          {x.unused(unused.map((l) => portText(l.name)).join(', '))}
-        </p>
-      )}
+      {unused && <p className={`mt-2 ${muted}`}>{x.unused(unused)}</p>}
     </div>
   );
 }
@@ -75,6 +84,49 @@ function usePortText(plan: NetworkPlan) {
     const speed = t.common.num(NIC_SPEED_LABEL[l.members[0]!.speed]);
     return `${l.name} · ${l.members.length > 1 ? `${l.members.length} × ` : ''}${speed}`;
   };
+}
+
+/** The port of a network; where the servers call theirs differently, its bridge or each name. */
+function PortNames({
+  role,
+  port,
+  plan,
+}: {
+  role: TrafficRole;
+  port: string | null;
+  plan: NetworkPlan;
+}) {
+  const t = useT();
+  const config = useProject((s) => s.config);
+  const portText = usePortText(plan);
+  const there = useMemo(() => portsOfNetwork(config, plan, role), [config, plan, role]);
+  if (there.length < 2)
+    return (
+      <span translate="no" className="font-mono">
+        {portText(port)}
+      </span>
+    );
+  const name = (x: (typeof there)[number]) =>
+    x.name === null || x.name === 'mesh' ? portText(x.name) : x.name;
+  const bridges = new Set(there.map((x) => x.link?.bridge ?? null));
+  const [bridge] = bridges;
+  if (bridges.size === 1 && bridge) {
+    const speeds = there.map((x) => t.common.num(NIC_SPEED_LABEL[x.link!.members[0]!.speed]));
+    return (
+      <span
+        translate="no"
+        className="font-mono"
+        title={there.map((x) => `${x.hosts}: ${name(x)}`).join('\n')}
+      >
+        {bridge} · {[...new Set(speeds)].join(' / ')}
+      </span>
+    );
+  }
+  return there.map((x) => (
+    <span key={x.hosts} translate="no" className="block font-mono break-words">
+      {x.hosts}: {name(x)}
+    </span>
+  ));
 }
 
 function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
@@ -198,7 +250,6 @@ function OwnRow({
   const update = useProject((s) => s.updateVlan);
   const remove = useProject((s) => s.removeNetwork);
   const separate = useProject((s) => s.separateNetwork);
-  const portText = usePortText(plan);
   const vlan = config.network.addressing.vlans[role];
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
@@ -247,9 +298,7 @@ function OwnRow({
           />
         </div>
         <div className="order-5 col-span-3 self-center text-xs @lg:order-none @lg:col-span-1">
-          <span translate="no" className="font-mono">
-            {portText(port)}
-          </span>
+          <PortNames role={role} port={port} plan={plan} />
           {on && <span className={`block ${muted}`}>{on}</span>}
         </div>
         <div className="order-2 justify-self-end @lg:order-none">

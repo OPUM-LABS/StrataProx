@@ -1,10 +1,11 @@
 import type { Locale } from '../i18n/types.ts';
 import { describeNics } from '../model/derive.ts';
-import { configForNode, nodesWithOwnPorts } from '../model/nicNames.ts';
+import { configForNode, nodesWithOwnNicNames, nodesWithOwnPorts } from '../model/nicNames.ts';
 import type { PlanStorage } from '../model/extraStorage.ts';
-import type { ProjectConfig } from '../model/schema.ts';
-import { planForNode, type NetworkPlan } from './networkGenerator.ts';
+import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import { describeLink, planForNode, planNetwork, type Link, type NetworkPlan, type RoleAssignment } from './networkGenerator.ts'; // prettier-ignore
 import { allNodes } from './networkRenderer.ts';
+import { networkRows } from './networks.ts';
 
 /**
  * Servers that differ (PLAN.md v1.35): an imported cluster keeps the ports and the hardware
@@ -42,22 +43,137 @@ export const storageHosts = (
 export interface PortGroup {
   /** Servers with these ports; '' = all of them. */
   hosts: string;
+  /** The first of them. */
+  node: number;
   plan: NetworkPlan;
 }
 
-/** The network plan of the servers, once for those that share one and once for each other. */
+/** What a port is called and what runs on it: alike on two servers when this is. */
+const portsKey = (p: NetworkPlan): string =>
+  JSON.stringify([
+    p.nics.map((n) => [n.name, n.speed]),
+    p.links.map((l) => [l.name, l.members.map((m) => m.name), l.bridge, l.purposes, l.mtu]),
+    p.mesh?.ports,
+  ]);
+
+/** The network plan of the servers, once for those whose ports are alike, by name too. */
 export function portGroups(config: ProjectConfig, plan: NetworkPlan): PortGroup[] {
+  if (nodesWithOwnNicNames(config).length === 0) return [{ hosts: '', node: 1, plan }];
+  const groups = new Map<string, { hosts: string[]; node: number; plan: NetworkPlan }>();
+  for (const n of allNodes(config)) {
+    const own = planForNode(config, n.index, plan);
+    const key = portsKey(own);
+    const known = groups.get(key);
+    if (known) known.hosts.push(n.hostname);
+    else groups.set(key, { hosts: [n.hostname], node: n.index, plan: own });
+  }
+  const all = [...groups.values()];
+  return all.map((g) => ({ ...g, hosts: all.length > 1 ? g.hosts.join(', ') : '' }));
+}
+
+/** One picture of ports to show and to change. */
+export interface PortView {
+  /** The first server it is about; changes go to its assignment. */
+  node: number;
+  hosts: string;
+  /** The design as it is for these servers. */
+  config: ProjectConfig;
+  plan: NetworkPlan;
+  /** Every server a change counts for, when there are more than the ones shown; else ''. */
+  alike: string;
+}
+
+/**
+ * The ports to arrange: one picture when every server has the same ones under the same names. A
+ * server with ports of its own has its own picture; the others share one assignment, but each
+ * is shown with the names it has.
+ */
+export function portViews(config: ProjectConfig, plan: NetworkPlan): PortView[] {
   const own = new Set(nodesWithOwnPorts(config));
-  if (own.size === 0) return [{ hosts: '', plan }];
   const nodes = allNodes(config);
   const shared = nodes.filter((n) => !own.has(n.index));
-  return [
-    ...(shared.length ? [{ hosts: shared.map((n) => n.hostname).join(', '), plan }] : []),
-    ...nodes
-      .filter((n) => own.has(n.index))
-      .map((n) => ({ hosts: n.hostname, plan: planForNode(config, n.index, plan) })),
-  ];
+  const views = new Map<string, { node: number; hosts: string[]; plan: NetworkPlan }>();
+  for (const n of nodes) {
+    const mine = planForNode(config, n.index, plan);
+    const key = own.has(n.index) ? `own ${n.index}` : portsKey(mine);
+    const known = views.get(key);
+    if (known) known.hosts.push(n.hostname);
+    else views.set(key, { node: n.index, hosts: [n.hostname], plan: mine });
+  }
+  return [...views.values()].map((v) => ({
+    ...{ node: v.node, hosts: v.hosts.join(', '), plan: v.plan },
+    config: configForNode(config, v.node),
+    alike:
+      own.has(v.node) || v.hosts.length === shared.length
+        ? ''
+        : shared.map((n) => n.hostname).join(', '),
+  }));
 }
+
+/** The ports a network runs on, by server where they are called differently. */
+export function portsOfNetwork(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  role: TrafficRole,
+): { hosts: string; name: string | null; link: Link | undefined }[] {
+  return portGroups(config, plan).reduce<ReturnType<typeof portsOfNetwork>>((out, g) => {
+    const row = networkRows(configForNode(config, g.node), g.plan).find((r) => r.role === role);
+    const name = row?.kind === 'own' ? row.link : null;
+    const known = out.find((x) => x.name === name);
+    if (known) known.hosts += `, ${g.hosts}`;
+    else out.push({ hosts: g.hosts, name, link: g.plan.links.find((l) => l.name === name) });
+    return out;
+  }, []);
+}
+
+/** The interface and the ports of every network of the plan, by server where they differ. */
+export function trafficPorts(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+  meshText: (ports: string) => string,
+): { a: RoleAssignment; iface: string; carrier: string }[] {
+  const plans = new Map(allNodes(config).map((n) => [n.index, planForNode(config, n.index, plan)]));
+  return plan.assignments.map((a) => {
+    const by = (text: (p: NetworkPlan, there: RoleAssignment) => string) =>
+      byServer(config, (node) => {
+        const p = plans.get(node)!;
+        const there = p.assignments.find((x) => x.role === a.role && x.vnet === a.vnet);
+        return there ? text(p, there) : '—';
+      });
+    return {
+      a,
+      iface: by((_, there) => there.iface),
+      carrier: by((p, { link }) => {
+        if (link === 'mesh') return p.mesh ? meshText(p.mesh.ports.join(' + ')) : 'mesh';
+        const l = p.links.find((x) => x.name === link);
+        return l ? describeLink(l, locale) : link;
+      }),
+    };
+  });
+}
+
+/** The notes of the plan; one that names a port says on which server it is called that. */
+export function planNotes(config: ProjectConfig, plan: NetworkPlan, locale: Locale): string[] {
+  if (nodesWithOwnNicNames(config).length === 0) return plan.notes;
+  const nodes = allNodes(config);
+  const notes = new Map<string, string[]>();
+  for (const n of nodes)
+    for (const note of new Set(planNetwork(config, n.index, locale).notes))
+      notes.set(note, [...(notes.get(note) ?? []), n.hostname]);
+  return [...notes].map(([note, hosts]) =>
+    hosts.length === nodes.length ? note : `${hosts.join(', ')}: ${note}`,
+  );
+}
+
+/** Every bond there is on any server, by name. */
+export const bondNames = (config: ProjectConfig, plan: NetworkPlan): string[] => [
+  ...new Set(
+    portGroups(config, plan).flatMap((g) =>
+      g.plan.links.flatMap((l) => (l.kind === 'bond' ? [l.name] : [])),
+    ),
+  ),
+];
 
 /** Heading of a group's table: the title, with the servers when they differ. */
 export const groupTitle = (title: string, g: PortGroup): string =>

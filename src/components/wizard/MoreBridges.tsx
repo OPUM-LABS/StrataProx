@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { useMemo } from 'react';
 import { bridgeNameTaken, moreBridges } from '../../engine/moreBridges.ts';
-import { allNodes } from '../../engine/networkRenderer.ts';
+import { portViews, type PortView } from '../../engine/perServer.ts';
 import { portCards } from '../../engine/portPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
@@ -24,7 +25,8 @@ export function MoreBridges() {
   const add = useProject((s) => s.addBridge);
   const t = useT().wizard.bridges;
   const bridges = moreBridges(config);
-  const own = allNodes(config).filter((n) => config.network.nodePorts?.[String(n.index)]);
+  const plan = useNetworkPlan();
+  const views = useMemo(() => portViews(config, plan), [config, plan]);
   return (
     <SubPanel
       title={t.title}
@@ -44,33 +46,60 @@ export function MoreBridges() {
         {bridges.length > 0 && (
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
             {bridges.map((b) => (
-              <Row key={b.name} bridge={b} />
+              <Row key={b.name} bridge={b} views={views} />
             ))}
           </ul>
-        )}
-        {bridges.length > 0 && own.length > 0 && (
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            {t.ownPorts(own.map((n) => n.hostname).join(', '))}
-          </p>
         )}
       </div>
     </SubPanel>
   );
 }
 
-function Row({ bridge: b }: { bridge: MoreBridge }) {
-  const config = useProject((s) => s.config);
-  const guests = useProject((s) => s.guests);
-  const change = useProject((s) => s.changeBridge);
+/** The port the bridge is on, of the servers that call their ports alike. */
+function PortField({
+  bridge: b,
+  view: { config, plan, node, hosts },
+  several,
+}: {
+  bridge: MoreBridge;
+  view: PortView;
+  several: boolean;
+}) {
   const move = useProject((s) => s.moveBridge);
-  const remove = useProject((s) => s.removeBridge);
-  const plan = useNetworkPlan();
   const T = useT();
   const t = T.wizard.bridges;
   const cards = portCards(config, plan).filter((c) => c.link);
   const at = cards.find((c) => c.link!.bridge === b.name);
   // The main bridge has its ports, and a port has one bridge.
   const free = cards.filter((c) => c === at || !c.link!.bridge);
+  return (
+    <Field label={several ? t.portOn(hosts) : t.port}>
+      {(id) => (
+        <select
+          id={id}
+          className={inputClass}
+          value={at?.ref ?? ''}
+          onChange={(e) => move(b.name, e.target.value || null, node)}
+        >
+          <option value="">{several ? t.noPortHere : t.noPort}</option>
+          {free.map((c) => (
+            <option key={c.ref} value={c.ref}>
+              {c.link!.name} · {T.common.num(NIC_SPEED_LABEL[c.ports[0]!.speed])}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+function Row({ bridge: b, views }: { bridge: MoreBridge; views: PortView[] }) {
+  const config = useProject((s) => s.config);
+  const guests = useProject((s) => s.guests);
+  const change = useProject((s) => s.changeBridge);
+  const remove = useProject((s) => s.removeBridge);
+  const t = useT().wizard.bridges;
+  const several = views.length > 1;
   const parse = (text: string): ParseResult<string> => {
     const r = parseName(text);
     return r.ok && bridgeNameTaken(config, r.value, b.name) ? { ok: false, error: t.taken } : r;
@@ -79,7 +108,7 @@ function Row({ bridge: b }: { bridge: MoreBridge }) {
   const on = guests.filter((g) => uses(g.network) || g.nets.some((n) => uses(n.network)));
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${several ? 'xl:grid-cols-3' : 'xl:grid-cols-4'}`}>
         <Field label={t.name}>
           {(id) => (
             <ValidatedInput
@@ -102,23 +131,7 @@ function Row({ bridge: b }: { bridge: MoreBridge }) {
             />
           )}
         </Field>
-        <Field label={t.port}>
-          {(id) => (
-            <select
-              id={id}
-              className={inputClass}
-              value={at?.ref ?? ''}
-              onChange={(e) => move(b.name, e.target.value || null)}
-            >
-              <option value="">{t.noPort}</option>
-              {free.map((c) => (
-                <option key={c.ref} value={c.ref}>
-                  {c.link!.name} · {T.common.num(NIC_SPEED_LABEL[c.ports[0]!.speed])}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {!several && <PortField bridge={b} view={views[0]!} several={false} />}
         <Field label={t.subnet} hint={t.subnetHint}>
           {(id, hint) => (
             <ValidatedInput
@@ -132,6 +145,13 @@ function Row({ bridge: b }: { bridge: MoreBridge }) {
           )}
         </Field>
       </div>
+      {several && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {views.map((v) => (
+            <PortField key={v.node} bridge={b} view={v} several />
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Toggle
           label={t.vlans}

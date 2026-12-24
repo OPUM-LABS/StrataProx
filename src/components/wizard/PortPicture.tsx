@@ -1,6 +1,13 @@
 import { Cable, TriangleAlert } from 'lucide-react';
 import { portCable } from '../../engine/cables.ts';
-import { useEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as Press,
+  type ReactNode,
+} from 'react';
 import type { NetworkPlan, PlanNic } from '../../engine/networkGenerator.ts';
 import { meshHasRoom, moveNetwork, movePort, pairMode, portCards, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
 import {
@@ -9,14 +16,16 @@ import {
   switchesOf,
   switchLetter,
 } from '../../engine/switchFailure.ts';
+import { portViews, type PortView } from '../../engine/perServer.ts';
 import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import type { PortLink, TrafficRole } from '../../model/schema.ts';
+import type { PortLink, ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { MenuButton, type MenuItem } from '../ui/MenuButton.tsx';
+import { ServerPick } from '../ui/ServerPick.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 import { CableField } from './CableField.tsx';
 
@@ -54,14 +63,49 @@ const DRAG_FROM = 6;
 const ALONE = 'alone';
 
 /**
+ * Which port carries what, for the servers that are alike or for each one on its own: another
+ * make has other ports, and calls them otherwise.
+ */
+export function PortPicture() {
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
+  const views = useMemo(() => portViews(config, plan), [config, plan]);
+  const [chosen, setChosen] = useState(0);
+  const view = views.find((v) => v.node === chosen) ?? views[0]!;
+  const t = useT().wizard.portLayout;
+  return (
+    <Ports
+      key={view.node}
+      view={view}
+      pick={
+        views.length > 1 && (
+          <ServerPick
+            label={t.portsOf}
+            choices={views.map((v) => ({ key: v.node, label: v.hosts }))}
+            value={view.node}
+            onChange={setChosen}
+          />
+        )
+      }
+    />
+  );
+}
+
+/**
  * A server's ports with the networks on them. A network or a port goes to another place by
  * dragging it there, or with the menu behind it, which works by keyboard and touch too. The
  * first move makes the assignment the user's own; one button gives it back to StrataProx.
  */
-export function PortPicture() {
-  const config = useProject((s) => s.config);
-  const setLayout = useProject((s) => s.setPortLayout);
-  const plan = useNetworkPlan();
+function Ports({
+  view: { config, plan, node, hosts, alike },
+  pick,
+}: {
+  view: PortView;
+  /** To choose another server, when they differ. */
+  pick: ReactNode;
+}) {
+  const save = useProject((s) => s.setPortLayout);
+  const setLayout = (layout: PortLink[] | undefined) => save(layout, node);
   const t = useT();
   const s = t.wizard.portLayout;
   const label = t.common.labels.trafficRole;
@@ -211,7 +255,13 @@ export function PortPicture() {
         ref={root}
         className={`flex flex-col gap-3 px-4 py-3.5 ${held ? 'cursor-grabbing select-none' : ''}`}
       >
-        <p className={muted}>{plan.nics.length > 1 ? s.how : s.onePort}</p>
+        {pick}
+        <p className={muted}>
+          {[
+            ...(pick ? [alike ? s.alike(hosts, alike) : s.onlyHere(hosts)] : []),
+            plan.nics.length < 2 ? s.onePort : pick ? s.move : s.how,
+          ].join(' ')}
+        </p>
         <ul
           aria-label={s.title}
           className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11.5rem),1fr))] items-start gap-3"
@@ -239,7 +289,14 @@ export function PortPicture() {
                   </span>
                 ))}
               </div>
-              <CardFacts card={c} plan={plan} cabling={cabling} />
+              <CardFacts
+                card={c}
+                config={config}
+                node={node}
+                plan={plan}
+                cabling={cabling}
+                setLayout={setLayout}
+              />
               <ul className="flex flex-col gap-1.5">
                 {c.networks.map(({ role, movable, inside }) => {
                   const text = (
@@ -334,15 +391,19 @@ export function PortPicture() {
 /** How the ports of a card work together, and the switches they go to. */
 function CardFacts({
   card,
+  config,
+  node,
   plan,
   cabling,
+  setLayout,
 }: {
   card: PortCard;
+  config: ProjectConfig;
+  node: number;
   plan: NetworkPlan;
   cabling: Record<string, number[]>;
+  setLayout: (layout: PortLink[] | undefined) => void;
 }) {
-  const config = useProject((s) => s.config);
-  const setLayout = useProject((s) => s.setPortLayout);
   const t = useT();
   const s = t.wizard.portLayout;
   const { link, ports } = card;
@@ -350,7 +411,7 @@ function CardFacts({
     return (
       <div className="flex flex-col items-start gap-1.5">
         <p className={muted}>{s.meshCables(plan.derived.nodeCount - 1)}</p>
-        <CardCable card={card} name={s.meshTitle} />
+        <CardCable card={card} config={config} node={node} name={s.meshTitle} />
       </div>
     );
   const lacp = config.network.switch.lacp8023ad;
@@ -389,7 +450,9 @@ function CardFacts({
           ]}
         />
       )}
-      {!link.purposes.includes('unused') && <CardCable card={card} name={link.name} />}
+      {!link.purposes.includes('unused') && (
+        <CardCable card={card} config={config} node={node} name={link.name} />
+      )}
       {speeds.length > 1 && (
         <p className="flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300">
           <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -401,8 +464,17 @@ function CardFacts({
 }
 
 /** The cable of a card's ports in one line; a click opens kind and length. */
-function CardCable({ card: { ports }, name }: { card: PortCard; name: string }) {
-  const config = useProject((s) => s.config);
+function CardCable({
+  card: { ports },
+  config,
+  node,
+  name,
+}: {
+  card: PortCard;
+  config: ProjectConfig;
+  node: number;
+  name: string;
+}) {
   const set = useProject((s) => s.setPortCables);
   const t = useT();
   const s = t.wizard.cable;
@@ -430,6 +502,7 @@ function CardCable({ card: { ports }, name }: { card: PortCard; name: string }) 
             set(
               ports.map((p) => p.ref),
               patch,
+              node,
             )
           }
         />

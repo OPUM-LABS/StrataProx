@@ -39,6 +39,8 @@ const HBA_GAP = 8;
 /** Height of the hatched band that marks an HBA port, under its number. */
 const HBA_BAND = 5;
 const w = (p: StripPort) => p.width * SCALE;
+/** What is lit together in all rows and in the live topology. */
+const laneOf = (p: StripPort) => p.lane ?? p.link;
 
 /**
  * One row per server, one block per NIC port (PLAN.md v1.11 item 6): width by speed, colour
@@ -87,11 +89,11 @@ export function PortStrip() {
   const { pinned, preview, link, point } = useHighlight();
   const known = (x: Traffic | null) => (x && used.includes(x) ? x : null);
   const traffic = known(preview) ?? known(pinned);
-  const pointed = rows.some((r) => r.ports.some((p) => p.link === link)) ? link : null;
+  const pointed = rows.some((r) => r.ports.some((p) => laneOf(p) === link)) ? link : null;
   const shade = (p: StripPort, carried?: Traffic) =>
     (
       pointed !== null
-        ? p.link === pointed
+        ? laneOf(p) === pointed
         : traffic === null || (carried ? carried === traffic : p.traffic.includes(traffic))
     )
       ? ''
@@ -155,7 +157,7 @@ export function PortStrip() {
                 return (
                   <g
                     key={p.name}
-                    onPointerEnter={() => point(p.link)}
+                    onPointerEnter={() => point(laneOf(p))}
                     onPointerLeave={() => point(null)}
                     className={`transition-opacity duration-300 ${pointed !== null || p.kind === 'hba' ? shade(p) : ''}`}
                   >

@@ -45,15 +45,16 @@ import {
 } from '../deploymentPlan.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
-import {
-  describeLink,
-  planNetwork,
-  roleLabel,
-  vlanLabel,
-  type NetworkPlan,
-} from '../networkGenerator.ts';
+import { planNetwork, roleLabel, vlanLabel, type NetworkPlan } from '../networkGenerator.ts';
 import { addressRange } from '../networkRenderer.ts';
-import { byServer, groupTitle, nicsByServer, portGroups } from '../perServer.ts';
+import {
+  byServer,
+  groupTitle,
+  nicsByServer,
+  planNotes,
+  portGroups,
+  trafficPorts,
+} from '../perServer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
 import { evaluate } from '../rulesEngine.ts';
@@ -1021,19 +1022,14 @@ function costs({ config, locale }: Context): Block[] {
 function network({ config, plan, locale }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
-  const carrier = (name: string) => {
-    if (name === 'mesh') return plan.mesh ? t.meshCarrier(plan.mesh.ports.join(' + ')) : 'mesh';
-    const l = plan.links.find((x) => x.name === name);
-    return l ? describeLink(l, locale) : name;
-  };
   const out: Block[] = [
     heading(2, t.traffic),
     table(
       t.trafficHead,
-      plan.assignments.map((a) => [
+      trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
         roleLabel(a.role, locale),
-        a.iface,
-        carrier(a.link),
+        iface,
+        carrier,
         vlanLabel(a, t.untagged),
         a.subnet || '—',
         a.hostAddressed
@@ -1077,7 +1073,8 @@ function network({ config, plan, locale }: Context): Block[] {
       ),
     );
   }
-  if (plan.notes.length) out.push(heading(2, t.notes), list(plan.notes));
+  const notes = planNotes(config, plan, locale);
+  if (notes.length) out.push(heading(2, t.notes), list(notes));
   return out;
 }
 

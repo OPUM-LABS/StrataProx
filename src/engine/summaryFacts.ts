@@ -15,7 +15,7 @@ import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
 import { describeZfs, storageCapacity, mainStorageLabel } from './storageCapacity.ts';
 import { hasCeph, contentOf, planStorages, type PlanStorage } from '../model/extraStorage.ts';
-import type { NetworkPlan } from './networkGenerator.ts';
+import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { storageNetwork } from './switchFailure.ts';
 
 export interface FactGroup {
@@ -40,11 +40,9 @@ export function summaryFacts(
   const storageNet = storageNetwork(config, plan);
   const { cluster, network, storage, backup } = config;
   const ssd = ssdClasses(config);
-  const bonds = plan.links.filter((l) => l.kind === 'bond');
   const vlanIds = [
     ...new Set(plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null)),
   ].sort((a, b) => a - b);
-  const corosync = plan.assignments.filter((a) => a.role.startsWith('corosync'));
   const features = [
     backup.features.gpuPassthrough && v.gpuPassthrough,
     backup.features.nestedVirt && v.nestedVirt,
@@ -84,18 +82,21 @@ export function summaryFacts(
         [L.nicsPerNode, nicsByServer(config, locale)],
         [
           L.bonds,
-          bonds.length
-            ? bonds
-                .map((b) =>
-                  v.bond(
-                    b.name,
-                    b.members.length,
-                    m.common.num(NIC_SPEED_LABEL[b.members[0]!.speed]),
-                    b.bondMode ?? '',
-                  ),
-                )
-                .join(', ')
-            : v.none,
+          byServer(config, (node) => {
+            const bonds = planForNode(config, node, plan).links.filter((l) => l.kind === 'bond');
+            return bonds.length
+              ? bonds
+                  .map((b) =>
+                    v.bond(
+                      b.name,
+                      b.members.length,
+                      m.common.num(NIC_SPEED_LABEL[b.members[0]!.speed]),
+                      b.bondMode ?? '',
+                    ),
+                  )
+                  .join(', ')
+              : v.none;
+          }),
         ],
         [
           L.vlans,
@@ -107,11 +108,16 @@ export function summaryFacts(
         ],
         [
           L.corosync,
-          corosync.length
-            ? corosync
-                .map((a) => v.corosyncOn(a.role === 'corosync0' ? 'link0' : 'link1', a.iface))
-                .join(', ')
-            : t.dash,
+          byServer(config, (node) => {
+            const corosync = planForNode(config, node, plan).assignments.filter((a) =>
+              a.role.startsWith('corosync'),
+            );
+            return corosync.length
+              ? corosync
+                  .map((a) => v.corosyncOn(a.role === 'corosync0' ? 'link0' : 'link1', a.iface))
+                  .join(', ')
+              : t.dash;
+          }),
         ],
         [L.stack, network.stack === 'sdn' ? v.stackSdn : v.stackLinux],
         ...(network.stack === 'sdn'

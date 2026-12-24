@@ -71,6 +71,8 @@ export interface NicNameIssue {
 export const network = {
   /** Ends a finding on ports that only some servers have. */
   onServers: (hosts: string) => `This is about ${hosts}.`,
+  portNamesOf: (hosts: string) =>
+    `The port names are those on ${hosts}; other servers call theirs differently.`,
   /** Not a rule: the sentence for one SDN problem (also used by the SDN section). */
   sdnProblem,
   subnetProblem,

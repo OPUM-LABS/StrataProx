@@ -76,7 +76,9 @@ describe('switch port plan', () => {
       ),
     };
     const rows = switchPortPlan(c, planNetwork(c)).switches[0]!.rows;
-    expect(rows.find((r) => r.host === 'pve2' && r.link === 'nic0')?.port).toBe('eno1');
+    // Its link too: a single port is called what the port is called there.
+    expect(rows.find((r) => r.host === 'pve2' && r.port === 'eno1')?.link).toBe('eno1');
+    expect(rows.some((r) => r.host === 'pve2' && r.link === 'nic0')).toBe(false);
     expect(rows.find((r) => r.host === 'pve1' && r.link === 'nic0')?.port).toBe('nic0');
   });
 

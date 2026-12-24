@@ -1,3 +1,4 @@
+import { withPortSettings } from '../model/nicNames.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
 import {
@@ -133,7 +134,7 @@ export interface ProjectState extends ProjectData {
   addBridge: () => void;
   changeBridge: (name: string, patch: Partial<MoreBridge>) => void;
   /** On the ports with this one in them; null = on none. */
-  moveBridge: (name: string, port: string | null) => void;
+  moveBridge: (name: string, port: string | null, node?: number) => void;
   removeBridge: (name: string) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
@@ -154,7 +155,8 @@ export interface ProjectState extends ProjectData {
   /** Removes NIC group `index`; port layout and per-node names of later groups move up. */
   removeNicGroup: (index: number) => void;
   /** Sets the manual port assignment; `undefined` = automatic. */
-  setPortLayout: (layout: PortLink[] | undefined) => void;
+  /** `node`: where that server has ports of its own, only there. */
+  setPortLayout: (layout: PortLink[] | undefined, node?: number) => void;
   updateSdn: (patch: Partial<Omit<Config['network']['sdn'], 'vnets'>>) => void;
   addVnet: () => void;
   updateVnet: (index: number, patch: Partial<Vnet>) => void;
@@ -174,8 +176,8 @@ export interface ProjectState extends ProjectData {
   setOrderExact: (line: string, yes: boolean) => void;
   setOrderDelivery: (patch: OrderDelivery) => void;
   setDeviceCable: (key: string, patch: NonNullable<OrderConfig['cables']>[string]) => void;
-  /** The cable of these ports, in every server. */
-  setPortCables: (refs: readonly string[], patch: CableChoice) => void;
+  /** The cable of these ports, in every server that shares them with server `node`. */
+  setPortCables: (refs: readonly string[], patch: CableChoice, node?: number) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
   /** Applies a collected server to the plan and keeps its facts as server `node`. */
@@ -489,7 +491,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             if (to && to !== name && moreBridges(get().config).some((b) => b.name === to))
               set((s) => ({ guests: guestsRenamed(s.guests, name, to) }));
           },
-          moveBridge: (name, port) => setConfig((c) => moveBridge(c, name, port)),
+          moveBridge: (name, port, node) => setConfig((c) => moveBridge(c, name, port, node)),
           removeBridge: (name) => setConfig((c) => removeBridge(c, name)),
           updateSwitch: (patch) =>
             setConfig((c) => ({
@@ -618,12 +620,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               }
               return { ...c, network };
             }),
-          setPortLayout: (layout) =>
-            setConfig((c) => {
-              const network = { ...c.network, portLayout: layout };
-              if (!layout) Reflect.deleteProperty(network, 'portLayout');
-              return { ...c, network };
-            }),
+          setPortLayout: (portLayout, node) =>
+            setConfig((c) => withPortSettings(c, { portLayout }, node)),
           // The order list says nothing about how the cluster runs, so it is no edit of it.
           setOrderModel: (line, model) => setConfig((c) => withModel(c, line, model), true),
           setOrderThere: (line, there, usual) =>
@@ -636,7 +634,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
-          setPortCables: (refs, patch) => setConfig((c) => withPortCables(c, refs, patch), true),
+          setPortCables: (refs, patch, node) =>
+            setConfig((c) => withPortCables(c, refs, patch, node), true),
           updateStorage: (patch) =>
             setConfig((c) => {
               const storage = { ...c.storage, ...patch };

@@ -149,7 +149,6 @@ describe('per-node NIC names', () => {
     expect(JSON.stringify(renderFrr(plan, pve3!, c))).toContain('interface ens1f0np0');
     const cables = plan.mesh!.cabling.map((x) => `${x.a.node}:${x.a.port}-${x.b.node}:${x.b.port}`);
     expect(cables).toEqual(['1:ens1f0-2:ens1f0', '1:ens1f1-3:ens1f0np0', '2:ens1f1-3:ens1f1np1']);
-    expect(plan.notes.some((n) => n.startsWith('pve3 uses its own interface names'))).toBe(true);
   });
 
   it('mentions node names in the checklist', () => {

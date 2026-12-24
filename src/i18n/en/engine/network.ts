@@ -32,8 +32,6 @@ export const network = {
       'Backup traffic to the backup server uses the management network unless you route it elsewhere.',
     iscsiMultipath:
       'iSCSI multipath works best with two unbonded interfaces in separate subnets (one per SAN path). Adjust the storage link accordingly if your SAN uses two fabrics.',
-    ownNicNames: (nodes: string[]) =>
-      `${nodes.join(', ')} ${nodes.length === 1 ? 'uses its' : 'use their'} own interface names; this overview shows the default names, the per-server configs use the real ones.`,
     sdnPhysicalLayer:
       'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses). The guest VLANs are not set up here: they are the VNets of the SDN zone, defined once for the cluster and written to every server when the SDN configuration is applied.',
     /** RoleAssignment.note */

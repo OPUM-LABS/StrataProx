@@ -793,14 +793,14 @@ export const wizard = {
     notePlaceholder: 'e.g. WAN',
     port: 'Port',
     noPort: 'None, only inside each server',
+    portOn: (host: string) => `Port on ${host}`,
+    noPortHere: 'None, only inside the server',
     subnet: 'Subnet of the servers on it',
     subnetHint: 'Only if the servers have an address there. Empty = none.',
     vlans: 'Passes on VLANs',
     remove: (name: string) => `Remove the bridge ${name}`,
     inUse: (name: string, guests: string) =>
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
-    ownPorts: (hosts: string) =>
-      `${hosts}: ports of their own. Whether the bridge is on one there, only a read of the servers tells.`,
   },
   portLayout: {
     title: 'Which port carries what',
@@ -808,6 +808,11 @@ export const wizard = {
     byYou: 'Arranged by hand',
     giveBack: 'Let StrataProx arrange it',
     how: 'The ports of one server. Drag a network or a port to another place, or click it.',
+    portsOf: 'Ports of:',
+    onlyHere: (host: string) => `A move here changes only ${host}.`,
+    alike: (host: string, all: string) =>
+      `The names are those on ${host}. ${all} share one arrangement: a move changes all of them.`,
+    move: 'Drag a network or a port to another place, or click it.',
     onePort: 'With one port, all networks run on it. With more ports you can spread them.',
     free: 'Free: nothing runs here',
     inside: (network: string) => `in the network of ${network}`,
@@ -859,6 +864,8 @@ export const wizard = {
     ownNames: ' (own names)',
     nodeNote: (host: string) =>
       `Only names that differ on ${host} — e.g. after a NIC or mainboard change. Empty fields use the name for all servers (shown greyed out).`,
+    ownPortsNote: (host: string) =>
+      `${host} has ports of its own, and these names count only there. An empty field keeps nic0, nic1 and so on.`,
     colNic: 'NIC',
     colSpeed: 'Speed',
     colUsedFor: 'Used for',
