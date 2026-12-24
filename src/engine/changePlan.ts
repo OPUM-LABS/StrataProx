@@ -55,6 +55,7 @@ import {
   type UnplannedStorage,
 } from './storageChange.ts';
 import {
+  allRows,
   switchPortPlan,
   switchPortTables,
   type SwitchPortPlan,
@@ -575,6 +576,7 @@ function hostPorts(p: SwitchPortPlan, host: string): SwitchPortPlan | null {
       return {
         ...sw,
         rows,
+        others: [],
         total: rows.length,
         bySpeed: sw.bySpeed
           .filter((b) => speeds.includes(b.speed))
@@ -1379,8 +1381,8 @@ export function buildChangePlan(
    */
   function trunkSteps(): { add: PlanStep[]; remove: PlanStep[] } {
     const x = t.vlans;
-    const was = switchPortPlan(before, planNetwork(before));
-    const now = switchPortPlan(target, plan);
+    const was = switchPortPlan(before, planNetwork(before), locale);
+    const now = switchPortPlan(target, plan, locale);
     if (!was || !now) return { add: [], remove: [] };
     const keep = new Set(allNodes(before).map((n) => n.hostname));
     const trunk = (sw: string, r: SwitchPortRow) =>
@@ -1388,8 +1390,9 @@ export function buildChangePlan(
     const tagged = (p: SwitchPortPlan) => {
       const m = new Map<string, Set<number>>();
       for (const sw of p.switches)
-        for (const r of sw.rows) {
-          if (!keep.has(r.host)) continue;
+        // A firewall needs a new network on its port too.
+        for (const r of allRows(sw)) {
+          if (r.node > 0 && !keep.has(r.host)) continue;
           const k = trunk(sw.letter, r);
           m.set(k, new Set([...(m.get(k) ?? []), ...r.tagged]));
         }

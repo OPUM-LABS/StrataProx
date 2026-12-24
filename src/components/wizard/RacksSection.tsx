@@ -1,6 +1,7 @@
-import { Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { Ban, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
+  freeUnits,
   powerStrips,
   rackPlan,
   rackRoom,
@@ -235,7 +236,7 @@ export function RacksSection() {
           </div>
         </SubPanel>
       )}
-      {plan && <OwnItems rooms={rooms} />}
+      {plan && <OwnItems rooms={rooms} onAdded={choose} />}
     </FormSection>
   );
 }
@@ -243,16 +244,25 @@ export function RacksSection() {
 function Caption({ rack }: { rack: Rack }) {
   const s = useT().wizard.racks;
   const { count, outlets } = powerStrips(rack);
+  const free = freeUnits(rack);
   return (
     <p className={muted}>
       {s.usage(usedUnits(rack), rack.units)}
+      <span className="block">{s.freeUnits(free.all, free.largest)}</span>
       {count > 0 && <span className="block">{s.strips(count, outlets)}</span>}
     </p>
   );
 }
 
 /** Patch panels, a router, whatever else takes room. */
-function OwnItems({ rooms }: { rooms: ServerRoom[] }) {
+function OwnItems({
+  rooms,
+  onAdded,
+}: {
+  rooms: ServerRoom[];
+  /** With its key: it is in the picture above now. */
+  onAdded: (key: string) => void;
+}) {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateRacks);
   const locale = useLocale();
@@ -261,14 +271,22 @@ function OwnItems({ rooms }: { rooms: ServerRoom[] }) {
   const own = config.racks?.own ?? [];
   const set = (id: string, patch: Partial<(typeof own)[number]>) =>
     update({ own: own.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
-  const add = () => {
-    const last = Math.max(0, ...own.map((o) => Number(o.id.slice(5))));
+  const add = (more: Partial<(typeof own)[number]> = {}) => {
+    const id = `rack.${Math.max(0, ...own.map((o) => Number(o.id.slice(5)))) + 1}`;
     update({
       own: [
         ...own,
-        { id: `rack.${last + 1}`, name: s.newOwn, room: rooms[0] ?? 'a', units: 1, feeds: 0 },
+        {
+          id,
+          name: s.newOwn,
+          room: rooms[0] ?? 'a',
+          units: 1,
+          feeds: 0,
+          ...more,
+        },
       ],
     });
+    onAdded(id);
   };
   const remove = (id: string) => {
     const place = { ...config.racks?.place };
@@ -297,22 +315,24 @@ function OwnItems({ rooms }: { rooms: ServerRoom[] }) {
                     id={id}
                     value={o.units}
                     min={1}
-                    max={20}
+                    max={o.placeholder ? 60 : 20}
                     onChange={(units) => set(o.id, { units })}
                   />
                 )}
               </Field>
-              <Field label={s.feeds}>
-                {(id) => (
-                  <NumberStepper
-                    id={id}
-                    value={o.feeds}
-                    min={0}
-                    max={2}
-                    onChange={(feeds) => set(o.id, { feeds })}
-                  />
-                )}
-              </Field>
+              {!o.placeholder && (
+                <Field label={s.feeds}>
+                  {(id) => (
+                    <NumberStepper
+                      id={id}
+                      value={o.feeds}
+                      min={0}
+                      max={2}
+                      onChange={(feeds) => set(o.id, { feeds })}
+                    />
+                  )}
+                </Field>
+              )}
               {(rooms.length > 1 || o.room !== rooms[0]) && (
                 <Segmented
                   label={s.room}
@@ -332,14 +352,22 @@ function OwnItems({ rooms }: { rooms: ServerRoom[] }) {
               />
             </div>
           ))}
-          <Button
-            className="w-fit"
-            icon={<Plus className="h-4 w-4" aria-hidden />}
-            disabled={own.length >= MAX_RACK_ITEMS}
-            onClick={add}
-          >
-            {s.addOwn}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+              disabled={own.length >= MAX_RACK_ITEMS}
+              onClick={() => add()}
+            >
+              {s.addOwn}
+            </Button>
+            <Button
+              icon={<Ban className="h-4 w-4" aria-hidden />}
+              disabled={own.length >= MAX_RACK_ITEMS}
+              onClick={() => add({ name: s.newTaken, units: 4, placeholder: true })}
+            >
+              {s.addTaken}
+            </Button>
+          </div>
         </div>
       </PanelRow>
     </SubPanel>

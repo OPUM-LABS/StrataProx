@@ -66,7 +66,7 @@ import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { switchCount } from '../switchFailure.ts';
-import { switchPortPlan, switchTitle } from '../switchPortPlan.ts';
+import { allRows, switchPortPlan, switchTitle } from '../switchPortPlan.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
 import { code, heading, list, note, readOn, someHa, table, text, type Context } from './context.ts';
@@ -1101,10 +1101,10 @@ function addresses({ config, plan, locale }: Context): Block[] {
 function switchPorts({ config, plan, locale, running }: Context): Block[] {
   const t = MESSAGES[locale].engine.checklist['prep.switches'].ports;
   const { num } = MESSAGES[locale].common;
-  const p = switchPortPlan(config, plan);
+  const p = switchPortPlan(config, plan, locale);
   const single = p.switches.length === 1;
   const ports = p.switches
-    .filter((sw) => sw.rows.length)
+    .filter((sw) => allRows(sw).length)
     .flatMap((sw) => [
       heading(
         2,
@@ -1120,7 +1120,7 @@ function switchPorts({ config, plan, locale, running }: Context): Block[] {
       // The port description only repeats the server and its port.
       table(
         t.columns.slice(0, 8),
-        sw.rows.map((r) => [
+        allRows(sw).map((r) => [
           r.host,
           r.port,
           r.link,

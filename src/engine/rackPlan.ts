@@ -10,11 +10,12 @@ import {
   switchRoom,
 } from '../model/derive.ts';
 import { hasCeph, planStorages, storageNodes } from '../model/extraStorage.ts';
-import { withName } from '../model/naming.ts';
+import { nameableDevices, withName } from '../model/naming.ts';
 import type { ProjectConfig, RackPlace, RacksConfig, ServerRoom } from '../model/schema.ts';
 import { fibreChannel } from './cables.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { allNodes } from './networkRenderer.ts';
+import { deviceLabel } from './deviceList.ts';
 import { powerPlan } from './power.ts';
 import { backupHosts, switchCount, switchLetter } from './switchFailure.ts';
 
@@ -27,7 +28,8 @@ import { backupHosts, switchCount, switchLetter } from './switchFailure.ts';
 export const RACK_UNITS = 42;
 export const ROOMS: readonly ServerRoom[] = ['a', 'b'];
 
-export type RackKind = 'server' | 'storage' | 'backup' | 'switch' | 'ups' | 'other';
+/** `taken`: room that belongs to something outside of the project. */
+export type RackKind = 'server' | 'storage' | 'backup' | 'switch' | 'ups' | 'other' | 'taken';
 
 export interface RackDevice {
   /** `server-1`, `switch-0`, `san-<id>`, `ups-a1`, `rack.1` …; key of what the user says about it. */
@@ -127,6 +129,11 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
         two,
       );
 
+  // The router of the internet line hangs where the line comes in.
+  if (config.network.router?.kind === 'firewall')
+    for (const d of nameableDevices(config).filter((x) => x.type === 'fw'))
+      add(d.key, withName(config, deviceLabel(config, d.key, locale), d.key), 'switch', d.room === 'b' ? 'b' : 'a', 1, two); // prettier-ignore
+
   for (const n of allNodes(config))
     add(`server-${n.index}`, n.hostname, 'server', config.rooms.servers[n.index - 1] ?? 'a', suggestedServerUnits(config, n.index), two); // prettier-ignore
 
@@ -166,7 +173,7 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
     );
   });
   for (const o of racks?.own ?? [])
-    out.push({ key: o.id, name: o.name, kind: 'other', room: o.room, units: o.units, feeds: o.feeds }); // prettier-ignore
+    out.push({ key: o.id, name: o.name, kind: o.placeholder ? 'taken' : 'other', room: o.room, units: o.units, feeds: o.placeholder ? 0 : o.feeds }); // prettier-ignore
   return out;
 }
 
@@ -204,7 +211,15 @@ const findFree = (rack: Rack, units: number, fromTop: boolean): number | null =>
 };
 
 /** Heavy things below, switches on top where the cables come together. */
-const ORDER: readonly RackKind[] = ['ups', 'storage', 'server', 'backup', 'switch', 'other'];
+const ORDER: readonly RackKind[] = [
+  'ups',
+  'storage',
+  'server',
+  'backup',
+  'switch',
+  'other',
+  'taken',
+];
 
 /** Null when the racks are not planned. */
 export function rackPlan(config: ProjectConfig, locale: Locale = 'en'): RackPlan | null {
@@ -230,7 +245,7 @@ export function rackPlan(config: ProjectConfig, locale: Locale = 'en'): RackPlan
     });
     for (const kind of ORDER)
       for (const d of rest.filter((x) => x.kind === kind)) {
-        const top = kind === 'switch' || kind === 'other';
+        const top = kind === 'switch' || kind === 'other' || kind === 'taken';
         const spot = here.flatMap((rack) => {
           const at = findFree(rack, d.units, top);
           return at === null ? [] : [{ rack, at }];
@@ -261,6 +276,12 @@ export function movedTo(
 }
 
 export const usedUnits = (rack: Rack): number => rack.devices.reduce((n, d) => n + d.units, 0);
+
+/** What is left in a rack: all of it, and the most in one piece. */
+export function freeUnits(rack: Rack): { all: number; largest: number } {
+  const gaps = rackRows(rack).flatMap((r) => (r.device ? [] : [r.to - r.from + 1]));
+  return { all: gaps.reduce((a, b) => a + b, 0), largest: Math.max(0, ...gaps) };
+}
 
 /** Two strips where devices have two power supplies, one plug on each; `outlets` of the fuller. */
 export function powerStrips(rack: Rack): { count: number; outlets: number } {

@@ -106,7 +106,8 @@ export function Devices({
   // The devices of a design that can be connected here.
   const waiting = [...labels.keys()].filter(
     (k) =>
-      (/^(?:qdevice|witness|nas-.*)$/.test(k) || HAND.test(k)) && !devices.some((d) => d.of === k),
+      (/^(?:qdevice|witness|nas-.*|router(?:-2)?)$/.test(k) || HAND.test(k)) &&
+      !devices.some((d) => d.of === k),
   );
   /** The switch of the design that goes by this name. */
   const sameName = ({ kind, name }: Seen) =>

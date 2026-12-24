@@ -1292,8 +1292,10 @@ export const RackItemSchema = z.object({
   id: z.string().regex(/^rack\.\d+$/),
   name: RackNameSchema.pipe(z.string().min(1, { error: 'Enter a name' })),
   room: ServerRoomSchema,
-  units: z.int().min(1).max(20),
+  units: z.int().min(1).max(60),
   feeds: z.int().min(0).max(2),
+  /** Room that is taken by something of others: nothing but its height counts. */
+  placeholder: z.literal(true).optional(),
 });
 export type RackItem = z.infer<typeof RackItemSchema>;
 /** The racks (engine/rackPlan.ts); a missing `racks` = not asked yet. */

@@ -1,9 +1,13 @@
+import { Check } from 'lucide-react';
 import { useMemo } from 'react';
 import { networkLabel, routedNetworks, type RoutedNetwork } from '../../engine/router.ts';
+import { routerFound, tellsMore } from '../../engine/routerFound.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { RouterConfig } from '../../model/schema.ts';
+import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -32,6 +36,7 @@ export function RouterQuestion() {
         )
       }
     >
+      <Known router={router} />
       <PanelRow cols={1} note={t.text}>
         <Segmented
           label={t.title}
@@ -71,6 +76,40 @@ export function RouterQuestion() {
       )}
       {router && router.kind !== 'switch' && <Ways router={router} onChange={change} />}
     </SubPanel>
+  );
+}
+
+/** A firewall StrataProx has seen already, to be taken over with one click. */
+function Known({ router }: { router: RouterConfig | undefined }) {
+  const t = useT().wizard.router.known;
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const devices = useProject((s) => s.devices);
+  const setRouter = useProject((s) => s.setRouter);
+  const setDevices = useProject((s) => s.setDevices);
+  const { state } = useConnections();
+  const found = useMemo(() => {
+    const connected = new Map((state?.servers ?? []).filter((s) => s.firewall).map((s) => [s.id, s.last?.name || s.address])); // prettier-ignore
+    return routerFound(config, servers, devices, connected);
+  }, [config, servers, devices, state]);
+  if (!found || !tellsMore(router, found)) return null;
+  const take = () => {
+    setRouter({ ...router, ...found.router, ...(router?.routes ? { routes: router.routes } : {}) });
+    // From now on it is the one of the design.
+    if (found.connection && devices)
+      setDevices(devices.map((d) => (d.connection === found.connection && !d.of ? { ...d, of: 'router' } : d))); // prettier-ignore
+  };
+  return (
+    <div className="px-4 py-3.5">
+      <Banner tone="info" title={t.title(found.names.join(', '))}>
+        <p>{t[found.by]}</p>
+        <div className="mt-2">
+          <Button icon={<Check className="h-4 w-4" aria-hidden />} onClick={take}>
+            {t.take}
+          </Button>
+        </div>
+      </Banner>
+    </div>
   );
 }
 

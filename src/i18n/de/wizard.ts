@@ -749,6 +749,10 @@ export const wizard: Translation<typeof en> = {
     byYou: 'Von Hand angeordnet',
     giveBack: 'StrataProx anordnen lassen',
     usage: (used, units) => `${used} von ${units} Einheiten belegt`,
+    freeUnits: (all, largest) =>
+      all === 0
+        ? 'Keine Einheit ist frei'
+        : `${all} ${all === 1 ? 'Einheit ist' : 'Einheiten sind'} frei${largest < all ? `, höchstens ${largest} am Stück` : ''}`,
     strips: (count, outlets) =>
       `${count === 1 ? '1 Steckdosenleiste' : `${count} Steckdosenleisten`}, ${outlets} ${outlets === 1 ? 'Dose' : 'Dosen'} belegt${count === 1 ? '' : ' an jeder'}`,
     watts: (watts) => `etwa ${watts} W in diesem Raum`,
@@ -773,8 +777,10 @@ export const wizard: Translation<typeof en> = {
     noRoom: 'Kein Platz für diese: Füge ein Rack hinzu oder wähle ein höheres.',
     own: 'Weiteres im Rack',
     ownText:
-      'Was die Planung nicht kennt, etwa Patchpanels oder Geräte, die schon da sind. Es wird nicht bestellt.',
+      'Was die Planung nicht kennt, etwa Patchpanels oder Geräte, die schon da sind. Es wird nicht bestellt. Ein Platzhalter steht für etwas, das nicht zu diesem Projekt gehört: Er nimmt nur Platz weg, damit du siehst, wie viel übrig ist.',
     addOwn: 'Gerät hinzufügen',
+    addTaken: 'Platzhalter hinzufügen',
+    newTaken: 'Belegt',
     newOwn: 'Patchpanel',
     ownName: 'Name',
     room: 'Raum',
@@ -817,6 +823,13 @@ export const wizard: Translation<typeof en> = {
         label: 'Der Switch',
         text: 'Ein Switch, der routet (Layer 3): schnell, aber er filtert wenig.',
       },
+    },
+    known: {
+      title: (names) => `Ist es das? ${names}`,
+      address: 'Diese VM hat die Adresse des Standard-Gateways.',
+      name: 'Eine VM auf dem Cluster heisst wie eine Firewall.',
+      device: 'StrataProx kennt diese Firewall von der Seite Sicherheit.',
+      take: 'Ja, übernehmen',
     },
     unset: 'Noch nicht beantwortet, also wird nichts geprüft.',
     clear: 'Offen lassen',
@@ -1165,7 +1178,7 @@ export const wizard: Translation<typeof en> = {
           `Diese Server sagen nicht, was sie verbrauchen: ${hosts}. Ein Messgerät an der Steckdose sagt es.`,
       },
       otherWatts: 'Andere Geräte (W)',
-      otherWattsHint: 'Switches, Speicher, Router; pro Raum.',
+      otherWattsHint: 'Switches, Speicher, Firewall und Router; pro Raum.',
       runtime: 'Minuten auf Batterie',
       runtimeHint: 'Bei voller Last. Die letzten 10 brauchen die Server zum Herunterfahren.',
       size: (count, va) =>

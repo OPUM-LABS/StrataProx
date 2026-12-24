@@ -1,10 +1,12 @@
 import { NIC_SPEED_GBPS, isMetro, isTwoSites, switchesActAsOne } from '../model/derive.ts';
 import { onEthernet, onHba, planStorages } from '../model/extraStorage.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { CableChoice, CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
+import { routerSpeed } from './router.ts';
 import { backupHosts, dualHomed, qdeviceDualHomed, storageDualHomed } from './switchFailure.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 
@@ -113,7 +115,7 @@ export interface CableRun {
   /** Key of the choice in `order.cables`; missing for the ports of the servers. */
   key?: string;
   /** The device beside the servers. */
-  device?: 'pbs' | 'veeam' | 'qdevice' | 'nas' | 'san';
+  device?: 'pbs' | 'veeam' | 'qdevice' | 'nas' | 'san' | 'router';
   /** The storage of a NAS or SAN. */
   storage?: string;
   count: number;
@@ -155,6 +157,9 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
   for (const h of backupHosts(config))
     if (!(h === 'pbs' && config.backup.pbsPlacement !== 'dedicated'))
       add(h, h, dualHomed(config, h) ? 2 : 1, host);
+  const router = routerOf(config);
+  if (router && isRouterDevice(router))
+    add('router', 'router', isRouterPair(router) ? 2 : 1, routerSpeed(config, plan));
   if (plan.derived.hasQDevice) add('qdevice', 'qdevice', qdeviceDualHomed(config) ? 2 : 1, '1G');
   const link = plan.assignments.find((a) => a.role === 'storage')?.link;
   const storageSpeed = plan.links.find((l) => l.name === link)?.members[0]?.speed ?? top;

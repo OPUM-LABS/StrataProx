@@ -72,10 +72,16 @@ export function RackDevicePanel({
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <Field label={s.units}>
           {(id) => (
-            <NumberStepper id={id} value={device.units} min={1} max={20} onChange={setUnits} />
+            <NumberStepper
+              id={id}
+              value={device.units}
+              min={1}
+              max={device.kind === 'taken' ? 60 : 20}
+              onChange={setUnits}
+            />
           )}
         </Field>
-        {device.kind !== 'ups' && (
+        {device.kind !== 'ups' && device.kind !== 'taken' && (
           <Field label={s.feeds}>
             {(id) => (
               <NumberStepper id={id} value={device.feeds} min={0} max={2} onChange={setFeeds} />

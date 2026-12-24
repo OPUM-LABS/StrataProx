@@ -1,7 +1,8 @@
 import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import { NIC_SPEED_GBPS } from '../model/derive.ts';
+import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { outsideDevices } from './addressPlan.ts';
 import type { FailureEffect } from './switchFailure.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -22,6 +23,8 @@ export interface RoutedNetwork {
   vnet: string;
   vlan: number | null;
   subnet: string;
+  /** It is a VLAN or the plain network there; tunnels between the servers are not. */
+  onSwitch: boolean;
   by: Way;
 }
 
@@ -34,12 +37,12 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
   const management = plan.assignments.find((a) => a.role === 'management');
   const vm = plan.assignments.find((a) => a.role === 'vm');
   const own = (key: 'management' | 'vm', n: typeof vm): RoutedNetwork[] =>
-    n ? [{ key, vnet: '', vlan: n.vlan, subnet: n.subnet, by: way(key) }] : [];
+    n ? [{ key, vnet: '', vlan: n.vlan, subnet: n.subnet, onSwitch: true, by: way(key) }] : [];
   const vnets =
     stack === 'sdn'
       ? sdn.vnets.map((v): RoutedNetwork => ({
           ...{ key: `vnet:${v.id}`, vnet: v.id, vlan: sdn.zoneType === 'vlan' ? v.tag : null },
-          subnet: v.subnet,
+          ...{ subnet: v.subnet, onSwitch: sdn.zoneType === 'vlan' },
           by: routesOnNode(sdn.zoneType) ? 'servers' : way(`vnet:${v.id}`),
         }))
       : [];
@@ -51,8 +54,26 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
         vm && vm.subnet !== management?.subnet
         ? own('vm', vm)
         : []),
-    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, by: way('oob') }]), // prettier-ignore
+    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: oob.placement === 'shared', by: way('oob') }]), // prettier-ignore
   ];
+}
+
+/**
+ * The ports of a firewall: what passes from one network to another goes in and out there, so as
+ * fast as the servers have it, up to 10 GbE. The router of an internet line has 1 GbE.
+ */
+export function routerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
+  const chosen = config.order?.cables?.router?.speed;
+  if (chosen) return chosen;
+  if (config.network.router?.kind !== 'firewall') return '1G';
+  const all = plan.links
+    .filter((l) => !l.purposes.includes('unused'))
+    .flatMap((l) => l.members.map((m) => m.speed));
+  const top = all.reduce(
+    (a, b) => (NIC_SPEED_GBPS[b] > NIC_SPEED_GBPS[a] ? b : a),
+    '1G' as NicSpeed,
+  );
+  return NIC_SPEED_GBPS[top] >= 10 ? '10G' : top;
 }
 
 export function networkLabel(n: RoutedNetwork, locale: Locale): string {

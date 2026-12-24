@@ -1,12 +1,16 @@
 import { deviceName } from '../model/naming.ts';
 import { csvFile } from '../lib/csv.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
+import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { guestNetwork, planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
-import { switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts';
+import { deviceLabel } from './deviceList.ts';
+import { routedNetworks, routerSpeed } from './router.ts';
+import { otherSwitch, routerDual, routerSwitch, switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts'; // prettier-ignore
 
 /**
  * The switch side of the plan, vendor-neutral: one row per cable from a server to a switch,
@@ -45,11 +49,13 @@ export interface SwitchPorts {
   /** Its host name; null when the name pattern has no `{type}`. */
   name: string | null;
   rows: SwitchPortRow[];
-  /** Ports used per speed, slowest first (server ports). */
+  /** The ports of a firewall or router (engine/router.ts); its `node` is 0. */
+  others: SwitchPortRow[];
+  /** Ports used per speed, slowest first (without the out-of-band ones). */
   bySpeed: { speed: NicSpeed; count: number }[];
   /** Out-of-band ports on this switch (`network.oob.placement` 'shared'), 1 GbE each. */
   oob: number;
-  /** Ports used in all: the server ports and the out-of-band ones. */
+  /** Ports used in all: of the servers, the firewall and the out-of-band ones. */
   total: number;
 }
 
@@ -76,13 +82,18 @@ function linkVlans(
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
 }
 
-export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): SwitchPortPlan {
+export function switchPortPlan(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): SwitchPortPlan {
   const oob = oobPlan(config);
   const switches: SwitchPorts[] = Array.from({ length: switchCount(config) }, (_, index) => ({
     index,
     letter: switchLetter(index),
     name: deviceName(config, `switch-${index}`),
     rows: [],
+    others: [],
     bySpeed: [],
     oob: 0,
     total: 0,
@@ -118,16 +129,44 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
     }
   }
 
+  for (const r of routerRows(config, plan, locale)) switches[r.switch]!.others.push(r);
+
   for (const sw of switches) {
     const counts = new Map<NicSpeed, number>();
-    for (const r of sw.rows) counts.set(r.speed, (counts.get(r.speed) ?? 0) + 1);
+    for (const r of allRows(sw)) counts.set(r.speed, (counts.get(r.speed) ?? 0) + 1);
     sw.bySpeed = [...counts]
       .map(([speed, count]) => ({ speed, count }))
       .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed]);
     sw.oob = oobOnSwitch(oob, sw.index).length;
-    sw.total = sw.rows.length + sw.oob;
+    sw.total = sw.rows.length + sw.others.length + sw.oob;
   }
   return { switches, available: config.network.switch.portsPerSwitch };
+}
+
+/** Every port with something in it, the servers first. */
+export const allRows = (sw: Pick<SwitchPorts, 'rows' | 'others'>): SwitchPortRow[] => [
+  ...sw.rows,
+  ...sw.others,
+];
+
+/** A firewall or router needs every network it connects on its port. */
+function routerRows(config: ProjectConfig, plan: NetworkPlan, locale: Locale): SwitchPortRow[] {
+  const router = routerOf(config);
+  if (!router || !isRouterDevice(router)) return [];
+  const mine = routedNetworks(config, plan).filter((n) => n.by === 'router' && n.onSwitch);
+  const tagged = [...new Set(mine.flatMap((n) => (n.vlan === null ? [] : [n.vlan])))].sort(
+    (a, b) => a - b,
+  );
+  const first = routerSwitch(config);
+  return (isRouterPair(router) ? ['router', 'router-2'] : ['router']).map((key, i) => {
+    const host = deviceName(config, key) ?? deviceLabel(config, key, locale);
+    return {
+      ...{ switch: i === 1 && routerDual(config) ? otherSwitch(first) : first, node: 0, host },
+      ...{ port: 'LAN', link: 'LAN', lag: null, speed: routerSpeed(config, plan) },
+      ...{ untagged: mine.some((n) => n.vlan === null) ? 'native' : null, tagged, mtu: 1500 },
+      description: `${host} LAN`,
+    };
+  });
 }
 
 /** `Switch A · abc-sw-001`. */
@@ -147,7 +186,7 @@ export function switchPortCsv(
   const single = p.switches.length === 1;
   const rows: (string | number)[][] = [];
   for (const sw of p.switches)
-    for (const r of sw.rows)
+    for (const r of allRows(sw))
       rows.push([
         switchTitle(sw, t.switchName(sw.letter, single)),
         r.host,
@@ -180,7 +219,7 @@ export function switchPortTables(p: SwitchPortPlan, t: SwitchPortTexts): string 
   const single = p.switches.length === 1;
   return p.switches
     .map((sw) => {
-      const rows = sw.rows.map((r) => [
+      const rows = allRows(sw).map((r) => [
         r.host,
         r.port,
         r.link,

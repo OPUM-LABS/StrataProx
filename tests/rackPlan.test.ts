@@ -3,6 +3,7 @@ import { billOfMaterials, toOrder } from '../src/engine/billOfMaterials.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { orderDocument } from '../src/engine/orderDocument.ts';
 import {
+  freeUnits,
   isFree,
   movedTo,
   nextFree,
@@ -255,5 +256,35 @@ describe('the racks elsewhere', () => {
     for (const f of ['racks.use', 'rooms.servers', 'power.ups', 'storage.extra.0.room'])
       expect(stepOfField('operations', f)).toBe('rooms');
     expect(stepOfField('backup', 'security.admins')).toBe('operations');
+  });
+});
+
+describe('a placeholder', () => {
+  const taken = (units: number, more: Partial<RacksConfig> = {}) =>
+    sample('zfs-3-node', { own: [{ id: 'rack.1', name: 'Others', room: 'a', units, feeds: 2, placeholder: true }], ...more }); // prettier-ignore
+
+  it('takes up room and nothing else', () => {
+    const plain = sample();
+    const c = taken(10);
+    const [without, plan] = [rackPlan(plain)!.racks[0]!, sound(c).racks[0]!];
+    expect(usedUnits(plan) - usedUnits(without)).toBe(10);
+    expect(freeUnits(without).all - freeUnits(plan).all).toBe(10);
+    expect(plan.devices.find((d) => d.key === 'rack.1')).toMatchObject({ kind: 'taken', feeds: 0 });
+    expect(powerStrips(plan)).toEqual(powerStrips(without));
+    expect(lines(c)).toEqual(lines(plain));
+  });
+
+  it('shows when the devices of the project no longer fit', () => {
+    const plan = rackPlan(taken(40, { place: { 'rack.1': { rack: 0, at: 1 } } }))!;
+    expect(plan.homeless.length).toBeGreaterThan(0);
+    expect(freeUnits(plan.racks[0]!).all).toBeLessThanOrEqual(2);
+  });
+
+  it('is kept with the project, and tells how much is free in one piece', () => {
+    const c = taken(4, { place: { 'rack.1': { rack: 0, at: 20 } } });
+    const file = parseProjectFile(serializeProject({ ...createDefaultProject(), config: c }));
+    expect(file.ok && file.project.config.racks?.own?.[0]?.placeholder).toBe(true);
+    const free = freeUnits(rackPlan(c)!.racks[0]!);
+    expect(free.largest).toBeLessThan(free.all);
   });
 });

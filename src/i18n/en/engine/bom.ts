@@ -72,6 +72,7 @@ export const bom = {
     qdevice: () => 'QDevice to switch',
     nas: (id: string) => `NAS ${id} to switch`,
     san: (id: string) => `SAN ${id} to switch`,
+    router: () => 'firewall or router to switch',
   },
   transceiver: (name: string) => `Transceiver ${name}`,
   transceiverReason: 'one at each end of a fibre cable; approved for the device it goes into',
@@ -130,6 +131,11 @@ export const bom = {
   rdsReason: 'for remote desktops, in addition to the CAL',
   qdevice: 'QDevice host',
   qdeviceReason: 'tie-break vote; any small Linux machine outside the cluster',
+  firewall: (speed: string) => `Firewall, network ports with ${speed}`,
+  firewallReason: (networks: number) =>
+    `connects ${networks === 1 ? '1 network' : `${networks} networks`} with the internet, so it needs VLANs and enough throughput with its rules switched on`,
+  firewallPair:
+    'two of the same model, as one takes over from the other; both need a port to the internet line, over a small switch or a VLAN',
   pbs: 'Proxmox Backup Server',
   pbsDedicated: 'dedicated host with its own disks',
   pbsRemote: 'at the remote site',
@@ -179,6 +185,7 @@ export const bom = {
       qdevice: () => 'mini PC to switch',
       nas: () => 'NAS to switch',
       san: () => 'SAN to switch',
+      router: () => 'firewall or router to switch',
     },
     qdevice: 'Mini PC or small server',
     qdeviceReason: 'for Linux; has the deciding vote in the cluster',

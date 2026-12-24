@@ -29,6 +29,8 @@ import {
 } from '../model/derive.ts';
 import type { CephMedia, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
+import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
+import { routedNetworks, routerSpeed } from './router.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { powerPlan } from './power.ts';
@@ -437,6 +439,13 @@ export function billOfMaterials(
       t.qdevice,
       qdeviceDualHomed(config) ? `${t.qdeviceReason}; ${t.dualNics}` : t.qdeviceReason,
     );
+  // The router of the internet line comes with the line.
+  const router = routerOf(config);
+  if (router?.kind === 'firewall' && isRouterDevice(router)) {
+    const pair = isRouterPair(router);
+    const passes = routedNetworks(config, plan).filter((x) => x.by === 'router').length;
+    add('firewall', 'other', pair ? 2 : 1, t.firewall(speed(routerSpeed(config, plan))), pair ? `${t.firewallReason(passes)}; ${t.firewallPair}` : t.firewallReason(passes)); // prettier-ignore
+  }
   const { pbsPlacement, offsiteCopy } = config.backup;
   // A host with a second NIC on the other switch says so (backup.dualUplink).
   const nics = (host: 'pbs' | 'veeam', reason: string) =>

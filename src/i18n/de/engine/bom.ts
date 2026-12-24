@@ -77,6 +77,7 @@ export const bom: Translation<typeof en> = {
     qdevice: () => 'QDevice zum Switch',
     nas: (id) => `NAS ${id} zum Switch`,
     san: (id) => `SAN ${id} zum Switch`,
+    router: () => 'Firewall oder Router zum Switch',
   },
   transceiver: (name) => `Transceiver ${name}`,
   transceiverReason:
@@ -133,6 +134,11 @@ export const bom: Translation<typeof en> = {
   rdsReason: 'für Remotedesktops, zusätzlich zur CAL',
   qdevice: 'QDevice-Host',
   qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine ausserhalb des Clusters',
+  firewall: (speed) => `Firewall, Netzwerkports mit ${speed}`,
+  firewallReason: (networks) =>
+    `verbindet ${networks === 1 ? '1 Netz' : `${networks} Netze`} mit dem Internet, braucht also VLANs und genug Durchsatz mit eingeschalteten Regeln`,
+  firewallPair:
+    'zwei vom selben Modell, weil eine die andere ablöst; beide brauchen einen Port zum Internetanschluss, über einen kleinen Switch oder ein VLAN',
   pbs: 'Proxmox Backup Server',
   pbsDedicated: 'eigener Host mit eigenen Disks',
   pbsRemote: 'am entfernten Standort',
@@ -182,6 +188,7 @@ export const bom: Translation<typeof en> = {
       qdevice: () => 'Mini-PC zum Switch',
       nas: () => 'NAS zum Switch',
       san: () => 'SAN zum Switch',
+      router: () => 'Firewall oder Router zum Switch',
     },
     qdevice: 'Mini-PC oder kleiner Server',
     qdeviceReason: 'für Linux; hat die entscheidende Stimme im Cluster',

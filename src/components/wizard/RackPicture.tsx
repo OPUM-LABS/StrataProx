@@ -1,4 +1,5 @@
 import {
+  Ban,
   BatteryCharging,
   Box,
   DatabaseBackup,
@@ -23,9 +24,13 @@ const UNIT = 18;
 /** Pixels before a press becomes a drag. */
 const DRAG_FROM = 5;
 
+/** Room that is taken, by nothing of this project. */
+const HATCHED =
+  'bg-[repeating-linear-gradient(135deg,transparent_0_5px,rgb(128_128_128/0.28)_5px_6px)]';
+
 const ICON: Record<RackKind, LucideIcon> = {
   ...{ server: Server, storage: HardDrive, backup: DatabaseBackup, switch: Network },
-  ...{ ups: BatteryCharging, other: Box },
+  ...{ ups: BatteryCharging, other: Box, taken: Ban },
 };
 
 /**
@@ -156,7 +161,9 @@ export function RackPicture({
                       className={`absolute inset-x-0 flex cursor-grab items-center gap-1.5 overflow-hidden rounded-xs border px-1.5 text-left text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
                         chosen === d.key
                           ? 'border-accent-500 bg-accent-500/20'
-                          : 'border-slate-400 bg-slate-200 hover:border-accent-500 dark:border-slate-600 dark:bg-slate-800'
+                          : d.kind === 'taken'
+                            ? `border-dashed border-slate-400 bg-slate-50 text-slate-600 hover:border-accent-500 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-400 ${HATCHED}`
+                            : 'border-slate-400 bg-slate-200 hover:border-accent-500 dark:border-slate-600 dark:bg-slate-800'
                       } ${held?.device.key === d.key ? 'opacity-40' : ''}`}
                     >
                       <Icon className="h-3 w-3 shrink-0" aria-hidden />

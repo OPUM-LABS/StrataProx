@@ -22,12 +22,18 @@ import { HandForm } from './HandForm.tsx';
 
 const KINDS = ['linux', 'nas', 'truenas', 'firewall', 'ipfire', 'unifi', 'hand', 'other'] as const;
 type Kind = (typeof KINDS)[number];
-/** A design has none of these. */
+/** Only what connects the networks of a design is one of these. */
 const ALONE: readonly Kind[] = ['firewall', 'ipfire', 'unifi'];
+const ROUTER = /^router(?:-2)?$/;
 const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', firewall: 'strataprox', ipfire: 'root', unifi: '', hand: '', other: '' }; // prettier-ignore
 
 /** Devices of a design nobody gets into. */
 export const HAND = /^(?:switch-|oob$|ups|fc-|san-)/;
+/** Whether a device of the design can be connected in this way. */
+const fits = (key: string, kind: Kind) =>
+  ROUTER.test(key)
+    ? kind === 'other' || ALONE.includes(kind)
+    : !ALONE.includes(kind) && HAND.test(key) === (kind === 'other');
 
 /** Connects a Linux machine or a NAS: with the password of an account there, or with its key. */
 export function ConnectDevice({
@@ -56,7 +62,7 @@ export function ConnectDevice({
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const devices = useProject((s) => s.devices);
-  const start: Kind = !isAdmin || seen || HAND.test(given) ? 'other' : given.startsWith('nas-') ? 'nas' : 'linux'; // prettier-ignore
+  const start: Kind = !isAdmin || seen || HAND.test(given) ? 'other' : ROUTER.test(given) ? 'firewall' : given.startsWith('nas-') ? 'nas' : 'linux'; // prettier-ignore
   const [kind, setKind] = useState<Kind>(start);
   const [user, setUser] = useState(ACCOUNT[start]);
   const [of, setOf] = useState(given);
@@ -70,11 +76,7 @@ export function ConnectDevice({
       : (seen?.name.slice(0, 63) ?? '');
   // The backup server is connected with the servers, and more of it is read there.
   const free = deviceList(config, locale).filter(
-    ({ key }) =>
-      !ALONE.includes(kind) &&
-      key !== 'pbs' &&
-      HAND.test(key) === (kind === 'other') &&
-      !devices?.some((d) => d.of === key),
+    ({ key }) => key !== 'pbs' && fits(key, kind) && !devices?.some((d) => d.of === key),
   );
   const ranIt = (server: FoundServer) => {
     setError(null);
@@ -108,7 +110,7 @@ export function ConnectDevice({
         }))}
         onChange={(k) => {
           setKind(k);
-          setOf(HAND.test(of) === (k === 'other') && !ALONE.includes(k) ? of : '');
+          setOf(fits(of, k) ? of : '');
           setError(null);
           setUser(ACCOUNT[k]);
         }}

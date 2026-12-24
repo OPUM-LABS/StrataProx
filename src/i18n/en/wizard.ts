@@ -752,6 +752,10 @@ export const wizard = {
     byYou: 'Arranged by hand',
     giveBack: 'Let StrataProx arrange it',
     usage: (used: number, units: number) => `${used} of ${units} units in use`,
+    freeUnits: (all: number, largest: number) =>
+      all === 0
+        ? 'No unit is free'
+        : `${all} ${all === 1 ? 'unit is' : 'units are'} free${largest < all ? `, at most ${largest} in one piece` : ''}`,
     strips: (count: number, outlets: number) =>
       `${count === 1 ? '1 power strip' : `${count} power strips`}, ${outlets} outlet${outlets === 1 ? '' : 's'} in use${count === 1 ? '' : ' on each'}`,
     watts: (watts: string) => `about ${watts} W in this room`,
@@ -776,8 +780,10 @@ export const wizard = {
     noRoom: 'No room for these: add a rack or choose a higher one.',
     own: 'More in the rack',
     ownText:
-      'What the design does not know, such as patch panels or devices that are there. It is not ordered.',
+      'What the design does not know, such as patch panels or devices that are there. It is not ordered. A placeholder stands for what does not belong to this project: it only takes up room, so that you see how much is left.',
     addOwn: 'Add a device',
+    addTaken: 'Add a placeholder',
+    newTaken: 'Occupied',
     newOwn: 'Patch panel',
     ownName: 'Name',
     room: 'Room',
@@ -821,6 +827,13 @@ export const wizard = {
         label: 'The switch',
         text: 'A switch that routes (layer 3): fast, but it filters little.',
       },
+    },
+    known: {
+      title: (names: string) => `Is this it? ${names}`,
+      address: 'This VM has the address of the default gateway.',
+      name: 'A VM on the cluster has the name of a firewall.',
+      device: 'StrataProx knows this firewall from the page Security.',
+      take: 'Yes, take it over',
     },
     unset: 'Nobody has said yet, so nothing is checked.',
     clear: 'Leave it open',
@@ -1151,7 +1164,7 @@ export const wizard = {
           `These servers do not tell what they draw: ${hosts}. A power meter at the socket does.`,
       },
       otherWatts: 'Other devices (W)',
-      otherWattsHint: 'Switches, storage, router; per room.',
+      otherWattsHint: 'Switches, storage, firewall and router; per room.',
       runtime: 'Minutes on battery',
       runtimeHint: 'At full load. The servers need the last 10 to shut down.',
       size: (count: number, va: string) =>

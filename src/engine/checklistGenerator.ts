@@ -271,7 +271,7 @@ const STEPS: StepDef[] = [
         t.portDescriptions,
       ].filter((i): i is string => typeof i === 'string');
       // The cabling rule the topology diagram's failure simulation relies on.
-      const ports = switchPortPlan(x.c, x.plan);
+      const ports = switchPortPlan(x.c, x.plan, x.locale);
       return {
         title: t.title,
         detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}`,
