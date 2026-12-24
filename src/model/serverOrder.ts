@@ -1,6 +1,6 @@
 import { ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { hostName, numberedName, patternName } from './naming.ts';
-import type { ProjectConfig, RacksConfig, TrafficRole } from './schema.ts';
+import type { ProjectConfig, RacksConfig, SwitchFacesConfig, TrafficRole } from './schema.ts';
 
 /**
  * The order of the servers. A plan counts them from 1, and what belongs to one of them hangs on
@@ -74,6 +74,22 @@ function racksWith(racks: RacksConfig, to: (node: number) => number | null): Rac
   return next;
 }
 
+/** The same for the ports of the switches: `server-<number>/<port>`, `oob/bmc-<number>`. */
+function facesWith(all: SwitchFacesConfig, to: (node: number) => number | null): SwitchFacesConfig {
+  const next = structuredClone(all);
+  for (const face of Object.values(next.faces))
+    if (face?.place)
+      face.place = Object.fromEntries(
+        Object.entries(face.place).flatMap(([key, port]) => {
+          const m = /^(server-|oob\/bmc-)(\d+)(\/.*)?$/.exec(key);
+          if (!m) return [[key, port]];
+          const now = to(Number(m[2]));
+          return now === null ? [] : [[`${m[1]}${now}${m[3] ?? ''}`, port]];
+        }),
+      );
+  return next;
+}
+
 /** The same servers in another order: each keeps its name, addresses and everything else. */
 export function renumberServers(config: ProjectConfig, order: readonly number[]): ProjectConfig {
   if (order.every((n, i) => n === i + 1)) return config;
@@ -101,6 +117,8 @@ export function renumberServers(config: ProjectConfig, order: readonly number[])
       const at = order.indexOf(n);
       return at < 0 ? n : at + 1;
     });
+  if (next.switchFaces)
+    next.switchFaces = facesWith(next.switchFaces, (n) => order.indexOf(n) + 1 || n);
   const { addressing, naming } = network;
   if (addressing.own) addressing.own = turn(addressing.own)!;
 
@@ -145,6 +163,8 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
     if (storage.mainNodes.length === 0) delete storage.mainNodes;
   }
   if (next.racks) next.racks = racksWith(next.racks, (n) => (n <= count ? n : null));
+  if (next.switchFaces)
+    next.switchFaces = facesWith(next.switchFaces, (n) => (n <= count ? n : null));
   const { addressing } = network;
   if (addressing.own) addressing.own = keep(addressing.own);
   if (addressing.hostIds) {

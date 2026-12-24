@@ -68,6 +68,7 @@ import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { switchCount } from '../switchFailure.ts';
+import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
 import { allRows, switchPortPlan, switchTitle } from '../switchPortPlan.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
@@ -1119,13 +1120,62 @@ function addresses({ config, plan, locale }: Context): Block[] {
   ];
 }
 
-function switchPorts({ config, plan, locale, running }: Context): Block[] {
+/** The front of each switch that was drawn, and its ports in their order. */
+function switchFronts({ config, plan, locale, project }: Context): Map<string, Block[]> {
+  const t = MESSAGES[locale].engine.switchFaces;
+  const { native } = MESSAGES[locale].engine.checklist['prep.switches'].ports;
+  const { num } = MESSAGES[locale].common;
+  const none = '–';
+  return new Map(
+    switchFaces(config, plan, project.servers ?? {}, locale)
+      .filter((f) => f.ports.length > 0)
+      .map((f) => [
+        f.id,
+        [
+          heading(2, `${f.title}: ${t.usage(portsInUse(f), f.ports.length)}`),
+          {
+            ...{ kind: 'picture', alt: t.picture(f.title), svg: switchSvg(f, locale) },
+            file: `switch-${f.id === 'oob' ? 'management' : f.id === '0' ? 'a' : 'b'}.svg`,
+          },
+          table(
+            t.columns,
+            portRows(f).map(({ from, to }) => {
+              const c = from.cable;
+              const label = from === to ? from.label : `${from.label} – ${to.short}`;
+              if (!c) return [label, t.free, '', num(NIC_SPEED_LABEL[from.speed]), '', '', '', ''];
+              const r = c.row;
+              return [
+                label,
+                c.device,
+                c.port || none,
+                num(NIC_SPEED_LABEL[c.speed ?? from.speed]),
+                r?.lag ?? none,
+                r ? (r.untagged === null ? none : r.untagged === 'native' ? native : r.untagged) : none, // prettier-ignore
+                r?.tagged.length ? r.tagged.join(', ') : none,
+                [r && r.mtu > 1500 && `MTU ${r.mtu}`, c.note, from.slow && t.slow]
+                  .filter(Boolean)
+                  .join('; '),
+              ];
+            }),
+            true,
+          ),
+          ...(f.homeless.length > 0
+            ? [note(t.homeless(f.homeless.map(cableName).join(', ')))]
+            : []),
+        ] satisfies Block[],
+      ]),
+  );
+}
+
+function switchPorts(context: Context): Block[] {
+  const { config, plan, locale, running } = context;
   const t = MESSAGES[locale].engine.checklist['prep.switches'].ports;
   const { num } = MESSAGES[locale].common;
   const p = switchPortPlan(config, plan, locale);
   const single = p.switches.length === 1;
-  const ports = p.switches
-    .filter((sw) => allRows(sw).length)
+  const fronts = switchFronts(context);
+  const listed = p.switches
+    .filter((sw) => allRows(sw).length && !fronts.has(String(sw.index)))
     .flatMap((sw) => [
       heading(
         2,
@@ -1154,6 +1204,7 @@ function switchPorts({ config, plan, locale, running }: Context): Block[] {
         true,
       ),
     ]);
+  const ports = [...[...fronts.values()].flat(), ...listed];
   return running && ports.length
     ? [note(MESSAGES[locale].engine.report.running.switchPorts), ...ports]
     : ports;

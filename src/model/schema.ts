@@ -1337,6 +1337,43 @@ export const RacksSchema = z.object({
 });
 export type RacksConfig = z.infer<typeof RacksSchema>;
 
+/** The cluster's switches as in `rooms.switches`, and the one for out-of-band management. */
+export const SWITCH_IDS = ['0', '1', 'oob'] as const;
+export const SwitchIdSchema = z.enum(SWITCH_IDS);
+export type SwitchId = z.infer<typeof SwitchIdSchema>;
+/** Ports of one kind beside each other on the front of a switch. */
+export const SwitchPortGroupSchema = z.object({
+  count: z.int().min(1).max(128),
+  speed: NicSpeedSchema,
+  /** What stands before the number, `sfp-sfpplus`; '' = numbered on after the group before. */
+  name: z.string().trim().max(20, { error: 'At most 20 characters' }).default(''),
+});
+export type SwitchPortGroup = z.infer<typeof SwitchPortGroupSchema>;
+export const MAX_SWITCH_GROUPS = 8;
+export const MAX_SWITCH_ITEMS = 200;
+/** Something in a port that the design does not know, e.g. an access point. */
+export const SwitchItemSchema = z.object({
+  id: z.string().regex(/^port\.\d+$/),
+  on: SwitchIdSchema,
+  /** '' = none was given. */
+  name: RackNameSchema,
+  note: z.string().trim().max(120, { error: 'At most 120 characters' }).default(''),
+});
+export type SwitchItem = z.infer<typeof SwitchItemSchema>;
+/** What is plugged in where (engine/switchFaces.ts); missing = no switch is drawn. */
+export const SwitchFacesSchema = z.object({
+  faces: z.partialRecord(
+    SwitchIdSchema,
+    z.object({
+      groups: z.array(SwitchPortGroupSchema).min(1).max(MAX_SWITCH_GROUPS),
+      /** The port of each cable, counted from 1 over all groups; missing = StrataProx arranges them. */
+      place: z.record(z.string().max(100), z.int().min(1).max(1024)).optional(),
+    }),
+  ),
+  own: z.array(SwitchItemSchema).max(MAX_SWITCH_ITEMS).optional(),
+});
+export type SwitchFacesConfig = z.infer<typeof SwitchFacesSchema>;
+
 /** Power supply and UPS (v1.20). */
 export const PowerSchema = z.object({
   /** UPSs per room: one behind one of the two power supplies, or one behind each. */
@@ -1470,6 +1507,7 @@ export const ProjectConfigSchema = z
     /** Models, own lines and what is already there; missing = nothing said. */
     order: OrderSchema.optional(),
     racks: RacksSchema.optional(),
+    switchFaces: SwitchFacesSchema.optional(),
   })
   .superRefine((c, ctx) => {
     // These have an operating system: their name goes into commands.

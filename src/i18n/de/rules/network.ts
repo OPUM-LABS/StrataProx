@@ -275,5 +275,7 @@ export const network: Translation<typeof en> = {
     title: 'Zu wenige Switch-Ports',
     detail: (needed, available, letters, switches) =>
       `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen grösseren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
+    noPort: (what) =>
+      `Kein freier Port am Switch ist schnell genug für: ${what}. Trag unter Switch-Ports mehr oder schnellere Ports ein, oder nimm weniger Kabel.`,
   },
 };

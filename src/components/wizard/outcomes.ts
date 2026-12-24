@@ -107,7 +107,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   const needed = Math.max(0, ...portPlan.switches.map((s) => s.total));
   if (needed > 0)
     switches.push(
-      overfullSwitches(portPlan).length > 0
+      !config.switchFaces && overfullSwitches(portPlan).length > 0
         ? { tone: 'warn', text: o.switchPortsShort(needed, portPlan.available) }
         : { tone: 'neutral', text: o.switchPorts(needed, portPlan.switches.length) },
     );

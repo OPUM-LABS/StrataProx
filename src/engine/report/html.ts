@@ -60,6 +60,7 @@ function block(b: Block): string {
     case 'code':
       return `<pre style="${MONO};background:#f3f3f3;padding:6px">${escape(b.text)}</pre>`;
     case 'diagram':
+    case 'picture':
       return '';
     case 'step':
       return `<p>${b.done ? '☑' : '☐'} <b>${escape(b.title)}</b> ${escape(b.note)}<br>${inline(b.detail)}</p>${b.blocks.map(block).join('')}`;

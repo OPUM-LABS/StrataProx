@@ -14,6 +14,8 @@ import { switchCabling, switchCount } from './switchFailure.ts';
 export interface Neighbour {
   nic: string;
   name: string;
+  /** Its port there, as the switch calls it. */
+  port?: string | undefined;
 }
 export interface Plug extends Neighbour {
   node: number;
@@ -82,12 +84,12 @@ export interface CablingCheck {
 
 const RINGS: readonly TrafficRole[] = ['corosync0', 'corosync1'];
 
-/** The cables of the servers that were read; null when no switch said who it is. */
-export function checkCabling(
+/** What the switches say about the ports of the servers, and the names of switch A and B. */
+export function readPlugs(
   config: ProjectConfig,
   base: NetworkPlan,
   servers: Record<string, ServerFacts>,
-): CablingCheck | null {
+): { plugs: Plug[]; order: string[] } {
   const nodes = allNodes(config);
   const hosts = nodes.map((n) => n.hostname);
   const plugs = nodes.flatMap((n) =>
@@ -99,12 +101,20 @@ export function checkCabling(
       switchesAt(servers[String(n.index)]?.live.neighbours ?? [], hosts),
     ),
   );
-  if (plugs.length === 0) return null;
   const { devices } = config.network.naming;
-  const order = switchOrder(config, plugs, [
-    devices?.['switch-0'] ?? '',
-    devices?.['switch-1'] ?? '',
-  ]);
+  const known = [devices?.['switch-0'] ?? '', devices?.['switch-1'] ?? ''];
+  return { plugs, order: plugs.length > 0 ? switchOrder(config, plugs, known) : [] };
+}
+
+/** The cables of the servers that were read; null when no switch said who it is. */
+export function checkCabling(
+  config: ProjectConfig,
+  base: NetworkPlan,
+  servers: Record<string, ServerFacts>,
+): CablingCheck | null {
+  const nodes = allNodes(config);
+  const { plugs, order } = readPlugs(config, base, servers);
+  if (plugs.length === 0) return null;
   const out: CablingCheck = { wrong: [], oneSwitch: [], corosync: [], right: new Map() };
   const two = switchCount(config) > 1;
   for (const { index } of nodes) {

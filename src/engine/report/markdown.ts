@@ -55,6 +55,8 @@ function block(b: Block, chapterLevel: number, picture: string): string {
     case 'diagram':
       // A Markdown file has no pictures of its own; they are in the ZIP.
       return `![${escape(b.alt)}](${picture})`;
+    case 'picture':
+      return `![${escape(b.alt)}](${b.file})`;
     case 'step':
       return [
         `- [${b.done ? 'x' : ' '}] **${escape(b.title)}**${b.note ? ` _${escape(b.note)}_` : ''} — ${inline(b.detail)}`,

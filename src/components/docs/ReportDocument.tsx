@@ -108,6 +108,10 @@ function renderBlock(b: Block, report: Report, H: Heading): React.ReactNode {
           alt={b.alt}
         />
       );
+    case 'picture':
+      return (
+        <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(b.svg)}`} alt={b.alt} />
+      );
     case 'step':
       return (
         <div className="report-step">

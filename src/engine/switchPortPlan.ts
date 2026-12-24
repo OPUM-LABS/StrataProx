@@ -19,6 +19,8 @@ import { otherSwitch, routerDual, routerSwitch, switchCabling, switchCount, swit
  */
 
 export interface SwitchPortRow {
+  /** Of the cable, `server-1/0.1` or `router`: stays when a name changes. */
+  key: string;
   /** Switch index (0 = A). */
   switch: number;
   /** Server number (1-based) and host name. */
@@ -114,6 +116,7 @@ export function switchPortPlan(
         const sw = switches[cabling[link.name]?.[i] ?? 0]!;
         const lag = lacp ? `${node.hostname}-${link.name}` : null;
         sw.rows.push({
+          key: `server-${node.index}/${m.ref}`,
           switch: sw.index,
           node: node.index,
           host: node.hostname,
@@ -161,6 +164,7 @@ function routerRows(config: ProjectConfig, plan: NetworkPlan, locale: Locale): S
   return (isRouterPair(router) ? ['router', 'router-2'] : ['router']).map((key, i) => {
     const host = deviceName(config, key) ?? deviceLabel(config, key, locale);
     return {
+      key,
       ...{ switch: i === 1 && routerDual(config) ? otherSwitch(first) : first, node: 0, host },
       ...{ port: 'LAN', link: 'LAN', lag: null, speed: routerSpeed(config, plan) },
       ...{ untagged: mine.some((n) => n.vlan === null) ? 'native' : null, tagged, mtu: 1500 },

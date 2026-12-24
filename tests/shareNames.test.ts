@@ -54,7 +54,9 @@ const STAYS = [
   ...['storage.sharedAddresses[]', 'storage.extra[].addresses[]', 'backup.pbsAddress'],
   ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
   ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
-  ...['order.models{}', 'racks.own[].id'],
+  ...['order.models{}', 'racks.own[].id', 'switchFaces.own[].id'],
+  // What the maker calls the ports: sfp-sfpplus.
+  'switchFaces.faces{}.groups[].name',
 ];
 
 /** Names, and texts of the user: gone or replaced. */
@@ -76,6 +78,7 @@ const GOES = [
   ...['order.own[].item', 'order.own[].reason', 'order.delivery.contact'],
   ...['order.delivery.address', 'order.delivery.date', 'order.delivery.note'],
   ...['racks.rooms.a[].name', 'racks.rooms.b[].name', 'racks.own[].name'],
+  ...['switchFaces.own[].name', 'switchFaces.own[].note'],
 ];
 
 const KEY = `ssh-ed25519 AAAA${'zebra'.repeat(12)}`;
@@ -130,6 +133,10 @@ function named(): ProjectConfig {
   c.order = {
     own: [{ id: 'own.1', count: 1, item: 'Zebra sign', reason: 'Zebra' }],
     delivery: { contact: 'Zebra', address: 'Zebra street', note: 'Zebra' },
+  };
+  c.switchFaces = {
+    faces: { '0': { groups: [{ count: 24, speed: '10G', name: '' }] } },
+    own: [{ id: 'port.1', on: '0', name: 'Zebra printer', note: 'Zebra room' }],
   };
   c.racks = {
     use: 'existing',

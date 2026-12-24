@@ -8,6 +8,7 @@ import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
 import { singleSwitchLinks, storageNetwork, switchCount } from '../switchFailure.ts';
+import { cableName, switchFaces } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { TrafficRole } from '../../model/schema.ts';
@@ -606,8 +607,23 @@ export const networkRules: Rule[] = [
     field: 'network.switch.portsPerSwitch',
     docs: DOCS.bond,
     overridable: false,
-    evaluate: ({ config, t }) => {
-      const ports = switchPortPlan(config, planNetwork(config));
+    evaluate: ({ config, t, locale }): RuleHit | null => {
+      const plan = planNetwork(config);
+      // Where the switches are drawn, their own ports count.
+      const drawn = switchFaces(config, plan, {}, locale).filter((f) => f.homeless.length > 0);
+      if (drawn.length > 0) {
+        const what = drawn.map((f) => `${f.title}: ${f.homeless.map(cableName).join(', ')}`);
+        return {
+          severity: 'critical',
+          title: t.network['network.switch-ports'].title,
+          detail: t.network['network.switch-ports'].noPort(what.join('; ')),
+          inputs: {
+            homeless: drawn.flatMap((f) => f.homeless.map((c) => `${f.id}/${c.key}`)).join('|'),
+          },
+        };
+      }
+      if (config.switchFaces) return null;
+      const ports = switchPortPlan(config, plan);
       const over = overfullSwitches(ports);
       if (over.length === 0) return null;
       const needed = Math.max(...over.map((s) => s.total));

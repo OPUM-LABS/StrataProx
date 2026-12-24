@@ -298,5 +298,7 @@ export const network = {
     title: 'Not enough switch ports',
     detail: (needed: number, available: number, letters: string[], switches: number) =>
       `The servers need ${needed} port${needed === 1 ? '' : 's'} on ${switches === 1 ? 'the switch' : `Switch ${letters.join(' and ')}`}, but only ${available} ${available === 1 ? 'is' : 'are'} free. Use a larger switch, fewer cables per server, or more switches; the peer link and uplinks need ports of their own.`,
+    noPort: (what: string) =>
+      `No free port on the switch is fast enough for: ${what}. Enter more or faster ports under Switch ports, or use fewer cables.`,
   },
 };

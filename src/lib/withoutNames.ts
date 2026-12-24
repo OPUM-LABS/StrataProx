@@ -83,6 +83,12 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     if (c.racks.own)
       c.racks.own = c.racks.own.map((x, i) => (x.name ? { ...x, name: `Device ${i + 1}` } : x));
   }
+  if (c.switchFaces?.own)
+    c.switchFaces.own = c.switchFaces.own.map((x, i) => ({
+      ...x,
+      name: x.name && `Device ${i + 1}`,
+      note: '',
+    }));
   return c;
 }
 

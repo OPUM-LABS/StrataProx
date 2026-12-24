@@ -1,6 +1,7 @@
 import { backupJobs } from './backupJobs.ts';
 import { bom } from './bom.ts';
 import { racks } from './racks.ts';
+import { switchFaces } from './switchFaces.ts';
 import { change } from './change.ts';
 import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
@@ -30,6 +31,7 @@ export const engine = {
   backupJobs,
   bom,
   racks,
+  switchFaces,
   change,
   firewall,
   checklist,

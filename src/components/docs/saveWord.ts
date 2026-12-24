@@ -1,6 +1,6 @@
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { reportDocx, type DocxPicture } from '../../engine/report/docx.ts';
-import type { Report } from '../../engine/report/model.ts';
+import { picturesIn, type Report } from '../../engine/report/model.ts';
 import { downloadBytes } from '../../lib/download.ts';
 import { svgToPng } from '../../lib/svgPng.ts';
 
@@ -19,5 +19,7 @@ export async function wordPicture(svg: string): Promise<DocxPicture> {
 /** Downloads the document as Word, with its picture. */
 export async function saveWord(name: string, report: Report): Promise<void> {
   const picture = await wordPicture(report.diagram);
-  downloadBytes(name, reportDocx(report, { picture }), DOCX);
+  const drawn = new Map<string, DocxPicture>();
+  for (const { svg } of picturesIn(report)) drawn.set(svg, await wordPicture(svg));
+  downloadBytes(name, reportDocx(report, { picture, drawn }), DOCX);
 }

@@ -51,11 +51,22 @@ export interface WordDocument extends Omit<
 
 export function reportDocx(
   report: WordDocument,
-  { picture, now = new Date() }: { picture?: DocxPicture; now?: Date } = {},
+  {
+    picture,
+    drawn = new Map(),
+    now = new Date(),
+  }: {
+    picture?: DocxPicture;
+    /** The pictures of the `picture` blocks, by their SVG; without them, they are left out. */
+    drawn?: ReadonlyMap<string, DocxPicture>;
+    now?: Date;
+  } = {},
 ): Uint8Array {
   const links: string[] = [];
   const contents: { text: string; level: 1 | 2; id: number }[] = [];
   let pictures = 0;
+  /** Those in the document, each once. */
+  const media: DocxPicture[] = [];
 
   const inline = (r: Rich): string =>
     r
@@ -119,15 +130,16 @@ export function reportDocx(
     );
   };
 
-  const drawing = (alt: string): string => {
+  const drawing = (alt: string, picture: DocxPicture | undefined): string => {
     if (!picture) return '';
+    if (!media.includes(picture)) media.push(picture);
     const scale = Math.min(MAX_PICTURE.w / picture.width, MAX_PICTURE.h / picture.height);
     const cx = Math.round(picture.width * scale);
     const cy = Math.round(picture.height * scale);
     const id = ++pictures;
     const name = `id="${id}" name="Diagram ${id}" descr="${escape(alt)}"`;
     return para(
-      `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr ${name}/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr ${name}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdDiagram"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
+      `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr ${name}/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr ${name}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdPicture${media.indexOf(picture) + 1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
     );
   };
 
@@ -157,7 +169,9 @@ export function reportDocx(
       case 'code':
         return para(run(b.text), 'Code');
       case 'diagram':
-        return drawing(b.alt);
+        return drawing(b.alt, picture);
+      case 'picture':
+        return drawing(b.alt, drawn.get(b.svg));
       case 'step':
         return (
           para(
@@ -231,14 +245,16 @@ export function reportDocx(
           rel('rIdStyles', `${REL}/styles`, 'styles.xml') +
             rel('rIdNumbering', `${REL}/numbering`, 'numbering.xml') +
             rel('rIdFooter', `${REL}/footer`, 'footer1.xml') +
-            (picture && pictures ? rel('rIdDiagram', `${REL}/image`, 'media/diagram.png') : '') +
+            media
+              .map((_, i) => rel(`rIdPicture${i + 1}`, `${REL}/image`, `media/picture${i + 1}.png`))
+              .join('') +
             links.map((href, i) => rel(`rIdLink${i + 1}`, `${REL}/hyperlink`, href, true)).join(''),
         ),
       },
       { path: 'word/styles.xml', data: styles(report.locale, report.level === 'emergency') },
       { path: 'word/numbering.xml', data: NUMBERING },
       { path: 'word/footer1.xml', data: footer(report.title) },
-      ...(picture && pictures ? [{ path: 'word/media/diagram.png', data: picture.png }] : []),
+      ...media.map((p, i) => ({ path: `word/media/picture${i + 1}.png`, data: p.png })),
     ],
     now,
   );

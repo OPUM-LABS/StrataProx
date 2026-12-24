@@ -11,6 +11,7 @@ import { planNetwork } from './networkGenerator.ts';
 import { buildReport, chaptersOf, chapterTitle } from './report/build.ts';
 import { documentProject } from './report/documentProject.ts';
 import { reportDocx, type DocxPicture } from './report/docx.ts';
+import { picturesIn } from './report/model.ts';
 import type { Report } from './report/model.ts';
 
 type Options = { locale: Locale; now?: Date };
@@ -85,8 +86,10 @@ export async function handoverPackage(
     const shows = report.chapters.some((c) => c.blocks.some((b) => b.kind === 'diagram'));
     if (shows && !pictures.has(report.diagram))
       pictures.set(report.diagram, await picture(report.diagram));
-    const drawn = shows ? { picture: pictures.get(report.diagram)! } : {};
-    words.push([`${t.files[id]}.docx`, reportDocx(report, { ...drawn, now })]);
+    for (const { svg } of picturesIn(report))
+      if (!pictures.has(svg)) pictures.set(svg, await picture(svg));
+    const main = shows ? { picture: pictures.get(report.diagram)! } : {};
+    words.push([`${t.files[id]}.docx`, reportDocx(report, { ...main, drawn: pictures, now })]);
   }
   const configuration = [
     ...dp.nodes.flatMap((n, i) =>

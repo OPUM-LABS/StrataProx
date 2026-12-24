@@ -5,6 +5,7 @@ import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { addressRange, allNodes } from '../../engine/networkRenderer.ts';
 import { networkRows } from '../../engine/networks.ts';
 import { rackPlan, usedUnits } from '../../engine/rackPlan.ts';
+import { portsInUse, switchFaces } from '../../engine/switchFaces.ts';
 import { mainSpace, mainStorageLabel } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
@@ -78,6 +79,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
   racks: (c) => c.racks,
+  'switch-ports': (c) => c.switchFaces,
   power: (c) => c.power,
   admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
   security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
@@ -113,7 +115,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['servers', ['purpose', 'mode', 'servers']],
   ['cluster', ['ha', 'compute', 'features', 'migration', 'licensing', 'windows']],
   ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
-  ['network', [...['ports', 'networks', 'vm-networks', 'names', 'oob']]],
+  ['network', [...['ports', 'networks', 'switch-ports', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
   ['rooms', ['rooms', 'racks', 'power']],
   ['operations', ['alerts', 'admins', 'operate', 'security', 'monitoring']],
@@ -174,6 +176,14 @@ export function racksText(config: ProjectConfig, t: Messages): string {
     sum(plan.racks.map(usedUnits)),
     sum(plan.racks.map((r) => r.units)),
   );
+}
+
+/** How many ports of the drawn switches are in use. */
+function facesText(config: ProjectConfig, plan: NetworkPlan, t: Messages): string {
+  if (!config.switchFaces) return t.wizard.guide.summary.notGiven;
+  const drawn = switchFaces(config, plan).filter((f) => f.ports.length > 0);
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  return t.wizard.faces.summary(sum(drawn.map(portsInUse)), sum(drawn.map((f) => f.ports.length)));
 }
 
 /** Each section of the design in one line (pure; tested). */
@@ -279,6 +289,7 @@ export function sectionInfos(
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
     racks: racksText(config, t),
+    'switch-ports': facesText(config, plan, t),
     power: config.power.ups === 'none' ? b.power.options.none.label : s.ups(config.power.ups === 'two' ? 2 : 1), // prettier-ignore
     admins: security.admins.length > 0 ? security.admins.join(', ') : s.onlyRoot,
     security: join(

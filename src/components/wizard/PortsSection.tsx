@@ -9,6 +9,7 @@ import {
   NIC_SPEEDS,
   type NicSpeed,
 } from '../../model/schema.ts';
+import { goToSection } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
@@ -186,25 +187,40 @@ export function PortsSection() {
           />
         </PanelRow>
       </SubPanel>
-      <Fold title={n.portsPerSwitch} text={free > 0 ? String(free) : g.summary.notGiven}>
-        <Field
-          field="network.switch.portsPerSwitch"
-          label={n.portsPerSwitch}
-          hint={n.portsPerSwitchHint}
-        >
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={free}
-              parse={integerParser(0, 1024, { emptyAs: 0 })}
-              format={(v) => (v === 0 ? '' : String(v))}
-              onCommit={(portsPerSwitch) => updateSwitch({ portsPerSwitch })}
-              className="max-w-32"
-              mono
-            />
-          )}
-        </Field>
+      <Fold
+        title={n.portsPerSwitch}
+        text={
+          config.switchFaces ? g.titles.switchPorts : free > 0 ? String(free) : g.summary.notGiven
+        }
+      >
+        {config.switchFaces ? (
+          <div
+            data-field="network.switch.portsPerSwitch"
+            className="flex flex-col items-start gap-2 text-sm"
+          >
+            <p>{t.wizard.faces.counted}</p>
+            <Button onClick={() => goToSection('switch-ports')}>{t.wizard.faces.goTo}</Button>
+          </div>
+        ) : (
+          <Field
+            field="network.switch.portsPerSwitch"
+            label={n.portsPerSwitch}
+            hint={n.portsPerSwitchHint}
+          >
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={free}
+                parse={integerParser(0, 1024, { emptyAs: 0 })}
+                format={(v) => (v === 0 ? '' : String(v))}
+                onCommit={(portsPerSwitch) => updateSwitch({ portsPerSwitch })}
+                className="max-w-32"
+                mono
+              />
+            )}
+          </Field>
+        )}
       </Fold>
       <Outcomes items={outcomes.switches} />
     </FormSection>

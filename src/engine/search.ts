@@ -200,6 +200,12 @@ function wizardSections(config: ProjectConfig): Section[] {
     ['cluster', 'windows', g('windows')],
     ['network', 'ports', g('ports')],
     ['network', 'networks', g('networks'), 'ip plan ip-plan subnet subnetz layout'],
+    [
+      'network',
+      'switch-ports',
+      g('switchPorts'),
+      'switch port patch cable plugged front kabel stecker belegung patchplan',
+    ],
     ['network', 'vm-networks', g('vmNetworks'), 'network stack netzwerk-stack sdn vnet zone'],
     ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
     ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],

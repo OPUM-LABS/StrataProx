@@ -1,0 +1,271 @@
+import { describe, expect, it } from 'vitest';
+import { readCollectorFile } from '../src/engine/collector.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { buildReport } from '../src/engine/report/build.ts';
+import { reportDocx } from '../src/engine/report/docx.ts';
+import { reportMarkdown } from '../src/engine/report/markdown.ts';
+import { picturesIn } from '../src/engine/report/model.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import {
+  arranged,
+  cableName,
+  portRows,
+  portsInUse,
+  suggestedGroups,
+  switchFaces,
+  switchSvg,
+  withCableAt,
+  withGroups,
+  withItem,
+  withoutFace,
+  withoutItem,
+  withReadPlaces,
+  type SwitchFace,
+} from '../src/engine/switchFaces.ts';
+import { allRows, switchPortPlan } from '../src/engine/switchPortPlan.ts';
+import { NIC_SPEED_GBPS } from '../src/model/derive.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { SAMPLES } from '../src/model/samples.ts';
+import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
+import { renumberServers, withoutGoneServers } from '../src/model/serverOrder.ts';
+import type { ServerFacts } from '../src/model/serverFacts.ts';
+import { createProjectStore } from '../src/store/projectStore.ts';
+import { fakeCluster } from './clusterFixture.ts';
+
+const NOW = new Date('2026-12-24T12:00:00Z');
+const sample = (id = 'ceph-3-node'): ProjectConfig =>
+  structuredClone(SAMPLES.find((s) => s.id === id)!.build(NOW).config);
+const facesOf = (c: ProjectConfig, servers: Record<string, ServerFacts> = {}) =>
+  switchFaces(c, planNetwork(c), servers);
+/** With every switch drawn as suggested. */
+const drawn = (c: ProjectConfig, servers: Record<string, ServerFacts> = {}): ProjectConfig => {
+  let next = c.switchFaces;
+  for (const f of facesOf(c, servers)) next = withGroups(next, f, suggestedGroups(f.cables));
+  return { ...c, switchFaces: next! };
+};
+const where = (f: SwitchFace) =>
+  Object.fromEntries(f.ports.flatMap((p) => (p.cable ? [[p.cable.key, p.number]] : [])));
+
+describe('the switches from the front', () => {
+  it('have every cable of every sample, each once and in a port that is fast enough', () => {
+    for (const { id } of SAMPLES) {
+      const c = drawn(sample(id));
+      expect(ProjectConfigSchema.safeParse(c).success, id).toBe(true);
+      const plan = switchPortPlan(c, planNetwork(c));
+      for (const f of facesOf(c)) {
+        expect(f.homeless, id).toEqual([]);
+        const keys = f.ports.flatMap((p) => (p.cable ? [p.cable.key] : []));
+        expect(keys.sort(), id).toEqual(f.cables.map((x) => x.key).sort());
+        expect(new Set(keys).size, id).toBe(keys.length);
+        for (const p of f.ports)
+          if (p.cable?.speed)
+            expect(NIC_SPEED_GBPS[p.speed]).toBeGreaterThanOrEqual(NIC_SPEED_GBPS[p.cable.speed]);
+        if (f.id === 'oob') continue;
+        // Nothing of the port plan is missing.
+        const rows = allRows(plan.switches[Number(f.id)]!).map((r) => r.key);
+        expect(keys, id).toEqual(expect.arrayContaining(rows));
+      }
+    }
+  });
+
+  it('are not there until somebody says how many ports they have', () => {
+    const [a] = facesOf(sample());
+    expect(a!.ports).toEqual([]);
+    expect(a!.cables.length).toBeGreaterThan(0);
+  });
+
+  it('keep everything else in its place when a cable moves, and swap two', () => {
+    const c = drawn(sample());
+    const [f] = facesOf(c);
+    const [one, two] = f!.ports.filter((p) => p.cable && p.speed === f!.ports[0]!.speed);
+    const before = where(f!);
+    c.switchFaces = withCableAt(c.switchFaces, f!, one!.cable!.key, two!.number);
+    const next = facesOf(c)[0]!;
+    expect(next.byUser).toBe(true);
+    expect(where(next)).toEqual({
+      ...before,
+      [one!.cable!.key]: two!.number,
+      [two!.cable!.key]: one!.number,
+    });
+    c.switchFaces = arranged(c.switchFaces!, '0');
+    expect(where(facesOf(c)[0]!)).toEqual(before);
+  });
+
+  it('take devices of the user, which are part of nothing else', () => {
+    const c = drawn(sample());
+    const before = switchPortPlan(c, planNetwork(c));
+    const [f] = facesOf(c);
+    const free = f!.ports.findLast((p) => !p.cable)!;
+    const { next, id } = withItem(c.switchFaces, f!, free.number);
+    c.switchFaces = next;
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+    const port = facesOf(c)[0]!.ports[free.number - 1]!;
+    expect(port.cable).toMatchObject({ key: id, of: 'own', device: 'Other device' });
+    expect(switchFaces(c, planNetwork(c), {}, 'de')[0]!.ports[free.number - 1]!.cable!.device).toBe('Anderes Gerät'); // prettier-ignore
+    expect(switchPortPlan(c, planNetwork(c))).toEqual(before);
+    c.switchFaces = withoutItem(c.switchFaces, id);
+    expect(facesOf(c)[0]!.ports[free.number - 1]!.cable).toBeNull();
+    let left: ProjectConfig['switchFaces'] = c.switchFaces;
+    for (const x of facesOf(c)) left = withoutFace(left!, x.id);
+    expect(left).toBeUndefined();
+  });
+
+  it('keep the cables in their ports when the number or the name of the ports changes', () => {
+    const c = drawn(sample());
+    let f = facesOf(c)[0]!;
+    c.switchFaces = withCableAt(c.switchFaces, f, f.ports.find((p) => p.cable)!.cable!.key, 2);
+    f = facesOf(c)[0]!;
+    const at = (x: SwitchFace) =>
+      Object.fromEntries(x.ports.flatMap((p) => (p.cable ? [[p.cable.key, `${p.group}.${x.ports.filter((y) => y.group === p.group).indexOf(p)}`]] : []))); // prettier-ignore
+    const before = at(f);
+    c.switchFaces = withGroups(c.switchFaces, f, f.groups.map((g) => ({ ...g, count: g.count + 8, name: 'x' }))); // prettier-ignore
+    expect(at(facesOf(c)[0]!)).toEqual(before);
+    // Another kind in front of them moves nothing either.
+    f = facesOf(c)[0]!;
+    c.switchFaces = withGroups(c.switchFaces, f, [{ count: 4, speed: '100G', name: '' }, ...f.groups], [null, ...f.groups.map((_, i) => i)]); // prettier-ignore
+    expect(at(facesOf(c)[0]!)).toEqual(
+      Object.fromEntries(Object.entries(before).map(([k, v]) => [k, `${Number(v[0]) + 1}${v.slice(1)}`])), // prettier-ignore
+    );
+  });
+
+  it('say when the ports are too few, as a finding', () => {
+    const c = drawn(sample());
+    const hit = (x: ProjectConfig) =>
+      evaluate(x, {}).findings.find((f) => f.ruleId === 'network.switch-ports');
+    expect(hit(c)).toBeUndefined();
+    const [f] = facesOf(c);
+    c.switchFaces = withGroups(c.switchFaces, f!, [{ count: 2, speed: '10G', name: '' }]);
+    const less = facesOf(c)[0]!;
+    expect(less.homeless).toHaveLength(less.cables.length - portsInUse(less));
+    expect(hit(c)!.detail).toContain(cableName(less.homeless[0]!));
+    expect(hit(c)!.severity).toBe('critical');
+  });
+
+  it('follow the servers when they get another number, or leave', () => {
+    const c = drawn(sample());
+    const f = facesOf(c)[0]!;
+    c.switchFaces = withCableAt(c.switchFaces, f, f.ports.find((p) => p.cable)!.cable!.key, 3);
+    const name = (x: ProjectConfig) =>
+      Object.fromEntries(facesOf(x)[0]!.ports.flatMap((p) => (p.cable?.of === 'server' ? [[cableName(p.cable), p.number]] : []))); // prettier-ignore
+    expect(name(renumberServers(c, [3, 1, 2]))).toEqual(name(c));
+    const less = withoutGoneServers({ ...c, cluster: { ...c.cluster, nodeCount: 2 } });
+    expect(Object.keys(less.switchFaces!.faces['0']!.place!).join()).not.toContain('server-3');
+  });
+
+  it('are no change to a running cluster', () => {
+    const store = createProjectStore();
+    store.setState({ config: { ...sample(), meta: { ...sample().meta, running: true } } });
+    const c = store.getState().config;
+    store.getState().setSwitchFaces(drawn(c).switchFaces);
+    expect(store.getState().asRuns).toBeUndefined();
+    expect(store.getState().config.switchFaces).toBeDefined();
+    store.getState().setSwitchFaces(undefined);
+    expect('switchFaces' in store.getState().config).toBe(false);
+  });
+});
+
+describe('the ports the switches tell (LLDP)', () => {
+  const told = (id: object, descr = '') => {
+    const raw = fakeCluster()[0]!;
+    raw.network.lldp = { lldp: { interface: [{ eno1: { chassis: { core: { capability: { type: 'Bridge', enabled: true } } }, port: { id, descr } } }] } }; // prettier-ignore
+    const [f] = readCollectorFile(JSON.stringify(raw));
+    if (!f!.parse.ok) throw new Error(f!.parse.error);
+    return f!.parse.value.live.neighbours![0]!.port;
+  };
+
+  it('are read, by name or by their description', () => {
+    expect(told({ type: 'ifname', value: 'bridge1/sfp-sfpplus7' })).toBe('bridge1/sfp-sfpplus7');
+    expect(told({ type: 'mac', value: '02:00:00:00:00:01' }, 'Port 24')).toBe('Port 24');
+    expect(told({ type: 'mac', value: '02:00:00:00:00:01' })).toBeUndefined();
+  });
+
+  /** The first server says its cables to switch A are in these ports. */
+  const read = (c: ProjectConfig, port: (i: number) => string): Record<string, ServerFacts> => {
+    const [f] = readCollectorFile(JSON.stringify(fakeCluster()[0]!));
+    const facts = structuredClone(f!.parse.ok ? f!.parse.value : (null as never));
+    const mine = facesOf(c)[0]!.cables.filter((x) => x.key.startsWith('server-1/'));
+    facts.live.neighbours = mine.map((x, i) => ({ nic: x.port, name: 'core-1', port: port(i) }));
+    return { '1': facts };
+  };
+
+  it('give the ports their names, their number and the cables their place', () => {
+    const c = sample();
+    const servers = read(c, (i) => `bridge1/sfp-sfpplus${7 + i}`);
+    const next = drawn(c, servers);
+    const [f] = facesOf(next, servers);
+    const at = f!.ports.filter((p) => p.cable?.key.startsWith('server-1/')).map((p) => p.label);
+    expect(at).toEqual(at.map((_, i) => `sfp-sfpplus${7 + i}`));
+    expect(at.length).toBeGreaterThan(0);
+    expect(f!.differs).toEqual([]);
+  });
+
+  it('count as numbers where the name is only a word', () => {
+    const c = sample();
+    const servers = read(c, (i) => `Gi1/0/${5 + i}`);
+    const next = drawn(c, servers);
+    next.switchFaces = withGroups(next.switchFaces, facesOf(next, servers)[0]!, [{ count: 48, speed: '25G', name: '' }]); // prettier-ignore
+    const mine = facesOf(next, servers)[0]!.ports.filter((p) => p.cable?.key.startsWith('server-1/')); // prettier-ignore
+    expect(mine[0]!.label).toBe('5');
+  });
+
+  it('are shown where the user says otherwise, and can be taken over', () => {
+    const c = sample();
+    const servers = read(c, (i) => `sfp-sfpplus${7 + i}`);
+    const next = drawn(c, servers);
+    let f = facesOf(next, servers)[0]!;
+    const port = f.ports.find((p) => p.cable?.key.startsWith('server-1/'))!;
+    const free = f.ports.find((p) => !p.cable && p.group === port.group)!;
+    next.switchFaces = withCableAt(next.switchFaces, f, port.cable!.key, free.number);
+    f = facesOf(next, servers)[0]!;
+    expect(f.differs).toMatchObject([{ here: free.label, there: port.label }]);
+    next.switchFaces = withReadPlaces(next.switchFaces, f);
+    f = facesOf(next, servers)[0]!;
+    expect(f.differs).toEqual([]);
+    expect(where(f)[port.cable!.key]).toBe(port.number);
+  });
+});
+
+describe('in the documents', () => {
+  const c = drawn(sample());
+  c.report = { ...c.report, level: 'full' };
+  const face = facesOf(c)[0]!;
+  const { report } = buildReport({ ...createDefaultProject(), config: c }, { locale: 'en' });
+
+  it('are a picture and a list of the ports, with the free ones together', () => {
+    const pictures = picturesIn(report);
+    expect(pictures.map((p) => p.file)).toEqual(expect.arrayContaining(['switch-a.svg']));
+    expect(new Set(pictures.map((p) => p.file)).size).toBe(pictures.length);
+    const text = reportMarkdown(report);
+    expect(text).toContain('](switch-a.svg)');
+    expect(text).toContain(`${portsInUse(face)} of ${face.ports.length} ports in use`);
+    const rows = portRows(face);
+    expect(rows.at(-1)!.to).toBe(face.ports.at(-1));
+    for (const r of rows) if (r.from !== r.to) expect(r.from.cable).toBeNull();
+    // Without a drawn switch, everything is as before.
+    const plain = { ...c, switchFaces: undefined };
+    delete plain.switchFaces;
+    const before = buildReport({ ...createDefaultProject(), config: plain as ProjectConfig }, { locale: 'en' }); // prettier-ignore
+    expect(picturesIn(before.report)).toEqual([]);
+    expect(reportMarkdown(before.report)).toContain('MTU');
+  });
+
+  it('are in Word when their pictures are given, each file once', () => {
+    const png = new Uint8Array([1, 2, 3]);
+    const names = (drawnPictures: boolean) => {
+      const map = new Map(picturesIn(report).map((p) => [p.svg, { png: new Uint8Array(png), width: 760, height: 200 }])); // prettier-ignore
+      const zip = reportDocx(report, { now: NOW, ...(drawnPictures ? { drawn: map } : {}) });
+      return new TextDecoder('latin1').decode(zip).match(/word\/media\/picture\d+\.png/g) ?? [];
+    };
+    expect(new Set(names(true)).size).toBe(picturesIn(report).length);
+    expect(names(false)).toEqual([]);
+  });
+
+  it('show names as text, whatever is in them', () => {
+    const own = { ...c };
+    const { next, id } = withItem(own.switchFaces, face, face.ports.findLast((p) => !p.cable)!.number); // prettier-ignore
+    own.switchFaces = { ...next, own: next.own!.map((o) => (o.id === id ? { ...o, name: 'A <b> & "c"' } : o)) }; // prettier-ignore
+    const svg = switchSvg(facesOf(own)[0]!);
+    expect(svg).toContain('A &lt;b&gt;');
+    expect(svg).not.toContain('<b>');
+  });
+});

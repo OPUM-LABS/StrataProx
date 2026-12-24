@@ -2,6 +2,7 @@ import type { Locale } from '../i18n/types.ts';
 import { documentProject } from './report/documentProject.ts';
 import { buildReport } from './report/build.ts';
 import { reportMarkdown } from './report/markdown.ts';
+import { picturesIn } from './report/model.ts';
 import { exportTopologySvg } from './topologySvg.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
@@ -78,7 +79,9 @@ export function exportFiles(
   if (inUse) {
     const { chapters } = config.report;
     const full = { ...chapters.full, setup: false, files: false };
-    add('documentation.md', reportMarkdown(documentOf('full', { ...chapters, full })));
+    const document = documentOf('full', { ...chapters, full });
+    add('documentation.md', reportMarkdown(document));
+    for (const p of picturesIn(document)) add(p.file, p.svg);
     // Lists of the network; what the servers are installed with stays out.
     for (const s of dp.prepare)
       for (const x of s.files.filter((y) => y.download.endsWith('.csv')))

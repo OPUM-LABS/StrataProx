@@ -38,6 +38,8 @@ export type Block =
     }
   | { kind: 'code'; text: string; lang: string }
   | { kind: 'diagram'; alt: string }
+  /** A picture of its own, as SVG in light colours, and its name in the ZIP. */
+  | { kind: 'picture'; alt: string; svg: string; file: string }
   /** One step of the plan with its tick; `blocks` are its commands and files. */
   | { kind: 'step'; done: boolean; title: string; note: string; detail: Rich; blocks: Block[] };
 
@@ -83,3 +85,7 @@ export function rich(text: string): Rich {
 }
 
 export const richText = (r: Rich): string => r.map((s) => s.text).join('');
+
+/** The pictures of their own in a document. */
+export const picturesIn = (report: Pick<Report, 'chapters'>) =>
+  report.chapters.flatMap((c) => c.blocks.flatMap((b) => (b.kind === 'picture' ? [b] : [])));

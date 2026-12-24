@@ -33,6 +33,7 @@ import type {
   OrderDelivery,
   OwnPart,
   RacksConfig,
+  SwitchFacesConfig,
 } from '../model/schema.ts';
 import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
@@ -124,6 +125,8 @@ export interface ProjectState extends ProjectData {
   updateWindows: (patch: Partial<Config['windows']>) => void;
   updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
+  /** What is plugged in where; undefined = no switch is drawn. */
+  setSwitchFaces: (faces: SwitchFacesConfig | undefined) => void;
   /** Where things stand in the racks; `undefined` in it = as suggested. */
   updateRacks: (patch: { [K in keyof RacksConfig]?: RacksConfig[K] | undefined }) => void;
   /** What the Documentation page was set to. */
@@ -469,6 +472,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ),
               ) as RacksConfig;
               return { ...c, racks };
+            }, true),
+          setSwitchFaces: (switchFaces) =>
+            setConfig((c) => {
+              const next = { ...c, switchFaces: switchFaces! };
+              if (!switchFaces) delete (next as Partial<Config>).switchFaces;
+              return next;
             }, true),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
