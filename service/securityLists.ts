@@ -212,7 +212,8 @@ export class SecurityListStore {
   private async renew(name: string, time: number, work: () => Promise<void>, file = name) {
     if (this.isFresh(name, time, file)) return;
     try {
-      await work();
+      // One hiccup of a mirror should not cost a day.
+      await work().catch(work);
       this.note(name, { at: this.now() });
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);

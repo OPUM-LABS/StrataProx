@@ -22,6 +22,12 @@ export interface PackageList {
   codename: string;
   kind: 'dpkg' | 'apk' | 'rpm' | null;
   docker: boolean;
+  /** A VM; it has a kernel of its own: /proc/version and `uname -r`. */
+  vm?: true;
+  kernel?: string;
+  uname?: string;
+  /** Why a VM told nothing. */
+  failed?: 'agent' | 'refused' | 'files';
   packages: InstalledPackage[];
 }
 
@@ -50,6 +56,19 @@ export function packageLists(root: Record<string, Json>): PackageList[] | null {
         codename: str(m.VERSION_CODENAME).toLowerCase().slice(0, 64),
         kind: kind === 'dpkg' || kind === 'apk' || kind === 'rpm' ? kind : null,
         docker: m.docker === true,
+        ...(m.vm === true
+          ? {
+              vm: true as const,
+              kernel: str(m.kernel).slice(0, 400),
+              uname: /^[\w.+~-]{1,100}$/.exec(str(m.uname))?.[0] ?? '',
+            }
+          : {}),
+        ...(m.failed
+          ? {
+              failed:
+                m.failed === 'agent' || m.failed === 'refused' ? m.failed : ('files' as const),
+            }
+          : {}),
         packages: (other ?? str(m.list))
           .split('\n')
           .flatMap((l) => {

@@ -22,6 +22,7 @@ import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { AllowVms } from './AllowVms.tsx';
 import { Accepted } from './Accepted.tsx';
 import { AcceptContext } from './acceptContext.ts';
 import { Holes } from './Holes.tsx';
@@ -337,6 +338,7 @@ function Report({
       )}
       <StillRuns reports={reports} />
       <Processors reports={reports} />
+      <AllowVms reports={reports} />
       <Accepted taken={split.flatMap((s) => s.taken)} />
       <Related />
       <NotChecked reports={reports} />

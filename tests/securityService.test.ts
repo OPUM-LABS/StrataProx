@@ -142,7 +142,7 @@ describe('the search for known holes', () => {
       ['pve2', '', 'packages', []],
     ]);
     expect(machines[1]!.findings[0]!.holes[0]).toMatchObject({ id: 'CVE-2026-1011', attacked: true, likely: 0.5 }); // prettier-ignore
-    expect(unread).toEqual([{ id: 100, name: 'erp', kind: 'vm', node: 'pve1' }]);
+    expect(unread).toEqual([{ id: 100, name: 'erp', kind: 'vm', node: 'pve1', why: 'agent' }]);
   });
 
   it('never sends what is installed: only the whole lists are asked for', async () => {

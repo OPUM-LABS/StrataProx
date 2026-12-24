@@ -1,6 +1,7 @@
-import type { CheckedMachine, Finding, Hole } from '../model/securityFacts.ts';
+import type { CheckedMachine, Hole } from '../model/securityFacts.ts';
 import { Findings, rate } from './findings.ts';
 import type { InstalledPackage, PackageList } from './installedPackages.ts';
+import { ubuntuKernel, ubuntuKernels } from './guestKernel.ts';
 import { compareApk, compareDeb, compareRpm } from './packageVersion.ts';
 
 /**
@@ -25,8 +26,8 @@ export interface MakerFix {
   pro?: true;
   /** `nodejs:18`: only for who has this stream. */
   module?: string;
-  /** The version is that of a running kernel, `6.8.0-35`. */
-  kernel?: true;
+  /** The version is that of a running kernel, `0:6.8.0-35`; which ones, as a pattern for its name. */
+  kernel?: string;
 }
 export interface MakerList {
   /** By name of a package. */
@@ -50,9 +51,14 @@ export function makerOf(list: PackageList): { maker: Maker; release: string; key
   return maker && release ? { maker, release, key: `${maker}-${release}` } : null;
 }
 
+/** Under this name lie the fixes of the kernel of Ubuntu. */
+export const KERNEL = 'linux';
+
 /** What to ask the list for. */
-export const askedNames = (list: PackageList): string[] =>
-  list.packages.map((p) => (list.os === 'alpine' ? p.source : p.name));
+export const askedNames = (list: PackageList): string[] => [
+  ...list.packages.map((p) => (list.os === 'alpine' ? p.source : p.name)),
+  ...(list.vm ? [KERNEL] : []),
+];
 
 /** Repositories others add for Ubuntu. */
 const OTHER_MAKER = /~ppa|nodesource|docker|sury|pgdg|percona|\+maria|~jammy|~noble|~focal/i;
@@ -78,6 +84,19 @@ export function checkByMaker(
     VENDOR[maker]
       ? VENDOR[maker].test(p.vendor ?? '')
       : !!makerList.known?.has(p.name) && !(maker === 'ubuntu' && OTHER_MAKER.test(p.version));
+  const holeOf = (f: MakerFix): Hole => ({
+    id: f.id,
+    title: f.title,
+    ...(f.cves.length > 0 && f.cves[0] !== f.id ? { cves: f.cves } : {}),
+    ...rate(f.cves, ratings),
+    url: urlOf[maker](f.id, release),
+  });
+  if (list.vm)
+    for (const f of makerList.fixes.get(KERNEL) ?? []) {
+      const answer = f.kernel ? ubuntuKernel(list, f) : null;
+      if (answer)
+        out.add(KERNEL, list.uname || ubuntuKernels(list).at(-1)!, maker, answer, holeOf(f));
+    }
   for (const p of list.packages) {
     if (!isOurs(p)) {
       elsewhere.add(p.name);
@@ -87,15 +106,8 @@ export function checkByMaker(
     if (/^(?:linux|kernel)(?:-|$)/.test(p.source) && p.source !== 'linux-base') continue;
     for (const f of makerList.fixes.get(maker === 'alpine' ? p.source : p.name) ?? []) {
       if (f.kernel || f.module !== p.module || compare(p.version, f.fixed) >= 0) continue;
-      const hole: Hole = {
-        id: f.id,
-        title: f.title,
-        ...(f.cves.length > 0 && f.cves[0] !== f.id ? { cves: f.cves } : {}),
-        ...rate(f.cves, ratings),
-        url: urlOf[maker](f.id, release),
-      };
-      const from: Finding['from'] = maker;
-      out.add(p.source, p.version, from, { state: f.pro ? 'pro' : 'update', fixed: f.fixed }, hole);
+      const state = f.pro ? 'pro' : 'update';
+      out.add(p.source, p.version, maker, { state, fixed: f.fixed }, holeOf(f));
     }
   }
   return {

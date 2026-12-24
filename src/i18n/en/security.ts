@@ -63,6 +63,7 @@ export const security = {
   ended: (system: string, day: string) =>
     `${system} has had no more fixes since ${day}. What was found later is not listed here: move it to a current version.`,
   updateIt: (node: string) => `Install the updates, on ${node}:`,
+  updateInside: 'Install the updates, in the VM itself:',
   updateServers: 'Install the updates server by server, while the guests go on running',
   toGuest: 'To the page of this guest',
   elsewhere: (n: number) =>
@@ -89,6 +90,24 @@ export const security = {
     list: () => 'The list for this system could not be fetched yet.',
     packages: () =>
       'Which packages are installed is not known. Set the connection up again, so that the current collector is on the server.',
+    agent: () => 'The guest agent of this VM did not answer.',
+    refused: () =>
+      'The guest agent of this VM may not hand out files. Some systems, such as AlmaLinux and Rocky Linux, switch that off.',
+    files: () =>
+      'This VM did not hand out the list of its packages. That works with Debian, Ubuntu and Alpine.',
+  },
+  allow: {
+    title: (n: number) => (n === 1 ? 'Also check 1 VM' : `Also check ${n} VMs`),
+    intro:
+      'StrataProx looks into a VM only if you allow it. For that, the VM gets a tag in Proxmox VE.',
+    points: [
+      'The guest agent then hands out the name of the system, its kernel and the list of its installed packages. Nothing else is read, and nothing is run in the VM.',
+      'Everybody sees the tag in Proxmox VE. Take it away, and StrataProx no longer looks into that VM.',
+      'This works with Debian, Ubuntu and Alpine.',
+    ],
+    which: 'Which VMs?',
+    run: (node: string) => `Run this on ${node}. The tags the VMs have are kept:`,
+    after: 'Then have the servers read again, or wait for the next night.',
   },
   /** What was started before an update replaced its files. */
   stale: {
@@ -178,7 +197,11 @@ export const security = {
   not: {
     title: 'What was not checked',
     intro: 'Nothing is known about these. That does not mean that they are safe.',
-    vm: 'VMs: StrataProx does not look into them',
+    vm: 'VMs nobody has allowed StrataProx to look into',
+    vmSoon: 'VMs that are allowed: the next read will tell',
+    vmSystem: 'VMs with a system there is no list for, such as Windows',
+    vmAgent: 'VMs whose guest agent does not answer',
+    vmRefused: 'VMs that did not hand out the list of their packages',
     container: 'Containers whose server was not read',
     system: 'Systems without a list so far',
     old: 'Systems that get no fixes any more',

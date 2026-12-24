@@ -1,4 +1,4 @@
-import { Box, Server } from 'lucide-react';
+import { Box, Monitor, Server } from 'lucide-react';
 import { attackedHoles, canBeRepaired } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -10,7 +10,7 @@ const chip = 'rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** What to run for the updates of a machine; the servers have a guide of their own. */
 function commandOf(m: CheckedMachine): string | null {
-  if (m.kind !== 'container') return null;
+  if (m.kind === 'server') return null;
   const from = m.findings[0]?.from;
   const update =
     from === 'alpine'
@@ -18,7 +18,8 @@ function commandOf(m: CheckedMachine): string | null {
       : from === 'almalinux' || from === 'rocky'
         ? 'dnf upgrade --refresh'
         : "sh -c 'apt-get update && apt-get dist-upgrade'";
-  return `pct exec ${m.id} -- ${update}`;
+  // Nobody gets into a VM from its server.
+  return m.kind === 'vm' ? update.replace(/^sh -c '(.*)'$/, '$1') : `pct exec ${m.id} -- ${update}`;
 }
 
 /** One machine: how it stands, and unfolded every package with its holes. */
@@ -29,7 +30,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const attacked = attackedHoles(m).length;
   const repair = m.findings.filter(canBeRepaired);
   const waiting = m.findings.filter((f) => !canBeRepaired(f));
-  const Icon = m.kind === 'server' ? Server : Box;
+  const Icon = m.kind === 'server' ? Server : m.kind === 'vm' ? Monitor : Box;
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">
@@ -94,7 +95,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
         )}
         {command && (
           <div>
-            <p className="mb-1 text-sm">{t.updateIt(m.node)}</p>
+            <p className="mb-1 text-sm">{m.kind === 'vm' ? t.updateInside : t.updateIt(m.node)}</p>
             <Commands text={command} />
           </div>
         )}

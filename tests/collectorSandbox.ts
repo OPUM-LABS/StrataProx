@@ -181,12 +181,15 @@ export function runCollectorSandbox(
     if (cluster) {
       put(
         'etc/pve/nodes/pve1/qemu-server/100.conf',
-        'agent: 1\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+        'agent: 1\ntags: prod;strataprox-packages\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
       );
       put('var/run/qemu-server/100.pid', `${process.pid}\n`);
       // 102 has no agent in it, 103 one that cannot answer now, 104 is off.
       for (const id of [102, 103, 104]) {
-        put(`etc/pve/nodes/pve1/qemu-server/${id}.conf`, 'agent: enabled=1\n');
+        put(
+          `etc/pve/nodes/pve1/qemu-server/${id}.conf`,
+          'agent: enabled=1\ntags: no-strataprox-packages;x\n[old]\ntags: strataprox-packages\n',
+        );
         if (id !== 104) put(`var/run/qemu-server/${id}.pid`, `${process.pid}\n`);
       }
       for (const id of [200, 201])
@@ -478,6 +481,15 @@ esac`,
     if [ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ]; then
       echo '[{"vmid":100,"type":"qemu","name":"web","node":"pve1","status":"running","maxcpu":2,"maxmem":4294967296,"maxdisk":34359738368}]'
     else echo '[]'; fi ;;
+  /nodes/*/agent/file-read)
+    [ "$2 $3" = '/nodes/pve1/qemu/100/agent/file-read --file' ] || { echo 'S3cret: asked for another VM'; exit 1; }
+    case "$4" in
+      /etc/os-release) echo '{"bytes-read":9,"content":"ID=debian\\nVERSION_ID=\\"13\\"\\nVERSION_CODENAME=trixie\\n"}' ;;
+      /proc/version) echo '{"content":"Linux version 6.12.43+deb13-amd64 (x) #1 SMP Debian 6.12.43-1 (2025-08-27)\\n"}' ;;
+      /proc/sys/kernel/osrelease) echo '{"content":"6.12.43+deb13-amd64\\n"}' ;;
+      /var/lib/dpkg/status) echo '{"content":"Package: bash\\nStatus: install ok installed\\nMaintainer: M\u00fcller S3cret\\nVersion: 5.2-1\\n\\n"}' ;;
+      *) echo "Agent error: can't open file"; exit 255 ;;
+    esac ;;
   /nodes/*/tasks) echo '[{"type":"vzdump","id":"","user":"root@pam","upid":"UPID:pve1:x","starttime":1766350000,"endtime":1766353600,"status":"OK"},{"type":"vzdump","id":"100","user":"root@pam","starttime":1766260000,"endtime":1766260100,"status":"secret detail"},{"type":"vzdump","id":"","user":"root@pam","starttime":1766360000}]' ;;
   /nodes/*/storage/local/content) [ "$4" = vztmpl ] && { echo '[{"volid":"local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst","size":1},{"volid":"local:vztmpl/bad name.tar.zst","size":1}]'; exit 0; }; echo '[{"volid":"local:iso/debian-13.iso","size":1},{"volid":"local:iso/virtio-win-0.1.285.iso","size":1},{"volid":"local:iso/bad name,x.iso","size":1}]' ;;
   /nodes/*/storage/backup/content) [ "$4" = backup ] || { echo '[]'; exit 0; }; echo '[{"volid":"backup:backup/vm/100/2026-12-21T01:00:00Z","vmid":100,"ctime":1766278800,"size":9,"notes":"S3cret","verification":{"state":"ok","upid":"UPID:S3cret"}},{"volid":"backup:backup/vm/100/2026-12-22T01:00:00Z","vmid":100,"ctime":1766365200,"size":9,"verification":{"state":"failed","upid":"UPID:S3cret"}},{"volid":"backup:backup/ct/200/2026-12-22T01:00:00Z","vmid":200,"ctime":1766365300,"size":9}]' ;;

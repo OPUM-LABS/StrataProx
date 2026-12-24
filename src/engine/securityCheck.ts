@@ -7,6 +7,7 @@ import {
 } from '../model/securityFacts.ts';
 import type { InstalledPackage, PackageList } from './installedPackages.ts';
 import { Findings, rate } from './findings.ts';
+import { debianKernel } from './guestKernel.ts';
 import { checkByMaker, type MakerList, makerOf } from './makers.ts';
 import { compareDeb } from './packageVersion.ts';
 import type { Advisory, AdvisoryFix } from './proxmoxAdvisories.ts';
@@ -145,7 +146,7 @@ export interface MachineOf {
   node: string;
   name: string;
   system: string;
-  /** `uname -r` of a server. */
+  /** `uname -r` of a server, or of a VM with a kernel of Proxmox. */
   kernel?: string;
 }
 
@@ -180,9 +181,10 @@ export function checkMachine(
     ...about,
     ...{ checked: 0, findings: [], minor: 0, elsewhere: [], docker: list.docker },
   };
+  if (list.failed === 'agent' || list.failed === 'refused') return { ...out, unknown: list.failed };
   const maker = makerOf(list);
   if (list.os !== 'debian' && !maker) return { ...out, unknown: 'system' };
-  if (list.packages.length === 0) return { ...out, unknown: 'packages' };
+  if (list.packages.length === 0) return { ...out, unknown: list.vm ? 'files' : 'packages' };
   if (maker) {
     const theirs = lists.makers[maker.key];
     if (!theirs) return { ...out, unknown: 'list' };
@@ -197,15 +199,13 @@ export function checkMachine(
   if (!debian || !known) return { ...out, unknown: 'list' };
 
   const found = new Findings(compareDeb);
-  // The kernel of a container is the one of its server; there only its headers can be installed.
-  const ownKernel =
-    machine.kind === 'server' && list.packages.some((p) => /^linux-image-\d/.test(p.name));
   const elsewhere = new Set<string>();
   const sources = new Map<string, InstalledPackage>();
   for (const p of list.packages) {
     if (fromProxmox(p)) continue;
     if (!known.has(p.source) || OTHER_MAKER.test(p.sourceVersion)) elsewhere.add(p.name);
-    else if (p.source !== 'linux' || (ownKernel && /^linux-image-\d/.test(p.name)))
+    // Its kernel comes below; a container runs the one of its server.
+    else if (!/^linux(?:-signed-\w+)?$/.test(p.source))
       sources.set(`${p.source} ${p.sourceVersion}`, p);
   }
   for (const { source, sourceVersion } of sources.values())
@@ -224,6 +224,15 @@ export function checkMachine(
       );
     }
 
+  const plain = list.vm || (machine.kind === 'server' && !!kernel && !kernel.endsWith('-pve'));
+  const own = plain ? debianKernel(list) : null;
+  for (const h of own ? (debian.get('linux') ?? []) : []) {
+    const answer = own!.ask(h.fixed);
+    if (answer && h.minor) out.minor++;
+    else if (answer)
+      found.add('linux', own!.version, 'debian', answer, { id: h.id, title: h.title, ...rate([h.id], lists), url: `${TRACKER}/${h.id}` }); // prettier-ignore
+  }
+
   const names = new Map(list.packages.map((p) => [p.name, p.version]));
   const kernels = list.packages.flatMap(
     (p) => /^(?:proxmox|pve)-kernel-(\d+\.\d+\.\d+-\d+)/.exec(p.name)?.[1] ?? [],
@@ -236,7 +245,7 @@ export function checkMachine(
       ...rate(a.cves, lists),
       url: a.url,
     };
-    if (kernel && machine.kind === 'server') {
+    if (kernel && machine.kind !== 'container') {
       const answer = askKernel(kernel, kernels, a.fixes, list.codename);
       if (answer) found.add('proxmox-kernel', kernelVersion(kernel), 'proxmox', answer, hole);
     }

@@ -10,7 +10,20 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
   const names = (list: { name: string; id?: number }[]) =>
     list.map((m) => (m.id === undefined ? m.name : `${m.name} (${m.id})`)).join(', ');
   const groups = [
-    { text: t.not.vm, list: unread.filter((g) => g.kind === 'vm') },
+    { text: t.not.vm, list: unread.filter((g) => g.why === 'allow') },
+    { text: t.not.vmSoon, list: unread.filter((g) => g.why === 'soon') },
+    { text: t.not.vmSystem, list: unread.filter((g) => g.why === 'system') },
+    {
+      text: t.not.vmAgent,
+      list: [
+        ...unread.filter((g) => g.why === 'agent'),
+        ...machines.filter((m) => m.unknown === 'agent'),
+      ],
+    },
+    {
+      text: t.not.vmRefused,
+      list: machines.filter((m) => m.unknown === 'refused' || m.unknown === 'files'),
+    },
     { text: t.not.container, list: unread.filter((g) => g.kind === 'container') },
     { text: t.not.system, list: machines.filter((m) => m.unknown === 'system') },
     { text: t.not.old, list: machines.filter((m) => m.unknown === 'old') },

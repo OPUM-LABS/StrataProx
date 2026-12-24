@@ -117,6 +117,10 @@ describe('the lists of the makers', () => {
         <linux-def:object object_ref="o2" />
         <linux-def:state state_ref="s2" />
       </linux-def:dpkginfo_test>
+      <unix-def:uname_test id="t0" version="1">
+        <unix-def:object object_ref="o0" />
+        <unix-def:state state_ref="s0" />
+      </unix-def:uname_test>
       <ind-def:variable_test id="t3" version="1">
         <ind-def:state state_ref="s3" />
       </ind-def:variable_test>
@@ -132,6 +136,9 @@ describe('the lists of the makers', () => {
       <linux-def:dpkginfo_state id="s2" version="1">
         <linux-def:evr datatype="debian_evr_string" operation="less than">3~esm1</linux-def:evr>
       </linux-def:dpkginfo_state>
+      <unix-def:uname_state id="s0" version="1">
+        <unix-def:os_release operation="pattern match">6\\.8\\.0\\-\\d+(\\-generic)</unix-def:os_release>
+      </unix-def:uname_state>
       <ind-def:variable_state id="s3" version="1">
         <ind-def:value datatype="debian_evr_string" operation="less than">0:6.8.0-35</ind-def:value>
       </ind-def:variable_state>
@@ -151,7 +158,7 @@ describe('the lists of the makers', () => {
     expect(await ubuntuFixes(inParts())).toEqual([
       { ...about, fixed: '1:1.2', names: ['liba1', 'a'] },
       { ...about, fixed: '3~esm1', names: ['b'], pro: true },
-      { ...about, fixed: '0:6.8.0-35', names: ['linux'], kernel: true },
+      { ...about, fixed: '0:6.8.0-35', names: ['linux'], kernel: '6\\.8\\.0\\-\\d+(\\-generic)' },
     ]);
   });
 

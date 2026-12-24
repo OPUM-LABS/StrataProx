@@ -639,6 +639,19 @@ memory_peaks() {
     print JSON::PP->new->utf8->canonical->encode(\\%out)' "$ROOT" "$HOST" 2>/dev/null || echo null
 }
 
+# VMs that run here and carry the tag strataprox-packages: only into these StrataProx may look.
+allowed_vms() {
+  local f id
+  have pvesh || return
+  for f in "$ROOT/etc/pve/nodes/$HOST"/qemu-server/*.conf; do
+    [ -r "$f" ] || continue
+    id=\${f##*/}; id=\${id%.conf}
+    sed '/^\\[/,$d' "$f" | grep -Eq '^tags:(.*[ ,;])?strataprox-packages([ ,;]|$)' || continue
+    kill -0 "$(cat "$ROOT/var/run/qemu-server/$id.pid" 2>/dev/null)" 2>/dev/null || continue
+    echo "vm/$id"
+  done | head -n 200
+}
+
 # ID and first process of every container that runs here.
 running_containers() {
   local f id pid
@@ -656,12 +669,23 @@ running_containers() {
 # its images is in no such list.
 packages() {
   local running
-  running=$(running_containers)
+  running="$(running_containers) $(allowed_vms)"
   # shellcheck disable=SC2086
-  perl -MJSON::PP -MFcntl -e 'my $root = shift; my @out;
+  HOST=$HOST perl -MJSON::PP -MFcntl -e 'my $root = shift; my @out; my $end = time + 300;
+    my $json = eval { require JSON::XS; JSON::XS->new } || JSON::PP->new;
     for my $who ("", @ARGV) {
-      my ($id, $pid) = split /:/, $who; $id //= ""; my $dir = $id eq "" ? $root : "$root/proc/$pid/root";
+      my ($id, $pid) = split /:/, $who; $id //= ""; my $vm = $id =~ s{^vm/}{}; next if $vm && time > $end; my $dir = $id eq "" ? $root : "$root/proc/$pid/root";
       my $child = open(my $in, "-|") // next;
+      if (!$child && $vm) {
+        my $ask = sub { my ($what, $f) = @_;
+          open my $p, "-|", "timeout 60 pvesh get /nodes/$ENV{HOST}/qemu/$id/agent/file-read --file $f --output-format json 2>&1" or return;
+          local $/; my $in = <$p> // ""; my ($text) = $in =~ /^(\\{.*\\})\\s*\\z/ms; my $d = eval { $json->decode($text // "") };
+          if (ref $d ne "HASH" || !defined $d->{content}) { return $in =~ /agent is not running|No QEMU guest agent/i ? "agent" : $in =~ /disabled|not allowed|denied/i ? "refused" : "missing" }
+          return "missing" if $d->{truncated}; my $c = $d->{content}; utf8::encode($c) if utf8::is_utf8($c); print "\\x01$what\\n$c\\n"; "" };
+        my $no = $ask->("os", "/etc/os-release");
+        if (!$no) { $ask->("kernel", "/proc/version"); $ask->("uname", "/proc/sys/kernel/osrelease");
+          $no = $ask->("dpkg", "/var/lib/dpkg/status"); $no = $ask->("apk", "/lib/apk/db/installed") if $no eq "missing"; $no = $ask->("apk", "/usr/lib/apk/db/installed") if $no eq "missing" }
+        print "\\x01failed\\n$no\\n" if $no; close STDOUT; exit }
       if (!$child) {
         alarm 30;
         if ($root eq "" && $id ne "") { chroot $dir and chdir "/" or exit; $dir = "" }
@@ -683,11 +707,12 @@ packages() {
         chomp;
         if (/^\\x01(\\w+)/) { $done->(); $part = $1; $docker = 1 if $part eq "docker"; $m{kind} = $part if $part =~ /^(dpkg|apk)$/; next }
         if ($part eq "os") { $m{$1} = $2 if /^(ID|VERSION_ID|VERSION_CODENAME)=["\\x27]?(.*?)["\\x27]?\\s*$/ }
+        elsif ($part =~ /^(kernel|uname|failed)$/) { $m{$part} //= substr $_, 0, 400 if /\\S/ }
         elsif ($part eq "dpkg") { if ($_ eq "") { $done->() } elsif (/^(Package|Status|Version|Source): (.*)/) { $p{$1} = $2 } }
         elsif ($part eq "apk") { if ($_ eq "") { $done->() } elsif (/^([PVo]):(.*)/) { $p{$1} = $2 } }
       }
       $done->(); close $in; utf8::decode($_) for values %m;
-      push @out, { %m, ($docker ? (docker => JSON::PP::true) : ()), ($id eq "" ? () : (id => $id + 0)), list => join("\\n", sort @list) };
+      push @out, { %m, ($docker ? (docker => JSON::PP::true) : ()), ($vm ? (vm => JSON::PP::true) : ()), ($id eq "" ? () : (id => $id + 0)), list => join("\\n", sort @list) };
     }
     print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" $running 2>/dev/null || echo null
 }

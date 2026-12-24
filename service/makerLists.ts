@@ -1,5 +1,5 @@
 import { gunzipSync } from 'node:zlib';
-import type { Maker, MakerFix } from '../src/engine/makers.ts';
+import { KERNEL, type Maker, type MakerFix } from '../src/engine/makers.ts';
 import { unbzip2 } from './bzip2.ts';
 
 /** Fetches the lists of Alpine, Ubuntu, AlmaLinux and Rocky Linux and brings them into one form. */
@@ -73,7 +73,7 @@ export async function ubuntuFixes(blocks: AsyncIterable<Buffer>): Promise<MakerF
     title: string;
     cves: string[];
     /** Its tests, and whether they are about the kernel or only for Ubuntu Pro. */
-    tests: { id: string; pro: boolean; kernel: boolean }[];
+    tests: { id: string; pro: boolean; kernel: string }[];
   }
   const notices: Notice[] = [];
   const versions = new Map<string, string>();
@@ -83,6 +83,8 @@ export async function ubuntuFixes(blocks: AsyncIterable<Buffer>): Promise<MakerF
     string,
     string
   >[];
+  const patterns = new Map<string, string>();
+  let running = '';
   let notice: Notice | null = null;
   let at = '';
   const line = (l: string) => {
@@ -94,15 +96,17 @@ export async function ubuntuFixes(blocks: AsyncIterable<Buffer>): Promise<MakerF
       notice.cves.push(m[1]!);
     else if (notice && (m = /<criterion test_ref="([^"]+)" comment="([^"]*)"/.exec(l))) {
       const text = m[2]!;
-      const kernel = /^'linux(?:-hwe[\w.-]*)?' kernel in /.test(text);
-      if (kernel || / package in /.test(text))
-        notice.tests.push({ id: m[1]!, pro: / in esm-/.test(text), kernel });
+      // Which kernel it is about stands in the line before it.
+      if (/^Is kernel '/.test(text)) running = m[1]!;
+      else if (/^'[^']+' kernel in /.test(text) || / package in /.test(text))
+        notice.tests.push({ id: m[1]!, pro: / in esm-/.test(text), kernel: text.startsWith("'") ? running : '' }); // prettier-ignore
     } else if (l.includes('</definition>')) notice = null;
     else if ((m = /<(?:[\w-]+:)?(?:\w+_(?:test|object|state|variable)) id="([^"]+)"/.exec(l)))
       at = m[1]!;
     else if ((m = /object_ref="([^"]+)"/.exec(l))) objectOf!.set(at, m[1]!);
     else if ((m = /state_ref="([^"]+)"/.exec(l))) stateOf!.set(at, m[1]!);
     else if ((m = /<[\w-]+:name var_ref="([^"]+)"/.exec(l))) variableOf!.set(at, m[1]!);
+    else if ((m = /operation="pattern match">([^<]+)</.exec(l))) patterns.set(at, m[1]!);
     else if ((m = /operation="less than"[^>]*>([^<]+)</.exec(l))) versions.set(at, m[1]!);
     else if ((m = /^\s*<value>([^<]+)<\/value>/.exec(l))) {
       const list = names.get(at);
@@ -122,7 +126,10 @@ export async function ubuntuFixes(blocks: AsyncIterable<Buffer>): Promise<MakerF
       const about = { id, title, cves, ...(t.pro ? { pro: true as const } : {}) };
       const fixed = versions.get(stateOf!.get(t.id) ?? '');
       if (!fixed) return [];
-      if (t.kernel) return [{ ...about, fixed, names: ['linux'], kernel: true }];
+      if (t.kernel) {
+        const kernel = patterns.get(stateOf!.get(t.kernel) ?? '');
+        return kernel ? [{ ...about, fixed, names: [KERNEL], kernel }] : [];
+      }
       const mine = names.get(variableOf!.get(objectOf!.get(t.id) ?? '') ?? '');
       return mine ? [{ ...about, fixed, names: mine }] : [];
     }),

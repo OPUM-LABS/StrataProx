@@ -50,7 +50,7 @@ export interface ProcessorHoles {
 }
 
 export interface CheckedMachine {
-  kind: 'server' | 'container';
+  kind: 'server' | 'container' | 'vm';
   /** Of a guest. */
   id?: number;
   /** The server it runs on, or its own name. */
@@ -75,8 +75,11 @@ export interface CheckedMachine {
   onlyFixed?: true;
   /** Since when its system gets no more free security updates. */
   ended?: string;
-  /** Why nothing could be said at all; missing = it was compared. */
-  unknown?: 'system' | 'old' | 'list' | 'packages';
+  /**
+   * Why nothing could be said at all; missing = it was compared. Of a VM: its `agent` does not
+   * answer, it `refused` to hand out files, or the list of its packages was not found (`files`).
+   */
+  unknown?: 'system' | 'old' | 'list' | 'packages' | 'agent' | 'refused' | 'files';
 }
 
 /** A hole somebody decided to live with for a while. */
@@ -103,7 +106,17 @@ export interface SecurityReport {
   /** How it stood some weeks ago. */
   before?: { day: string; attacked: number; repair: number; waiting: number };
   /** Guests that run, but of which nothing was read: VMs, or containers of a server that failed. */
-  unread: { id: number; name: string; kind: 'vm' | 'container'; node: string }[];
+  unread: {
+    id: number;
+    name: string;
+    kind: 'vm' | 'container';
+    node: string;
+    /**
+     * Of a VM: nobody has allowed it yet (`allow`), there is no list for its `system`, its
+     * `agent` does not answer, or it is allowed and the next read will tell (`soon`).
+     */
+    why?: 'allow' | 'system' | 'agent' | 'soon';
+  }[];
   /** VMs that run with the QEMU from before an update. */
   oldVms: { id: number; name: string; node: string }[];
   /** Advisories about installed packages that no program can read. */

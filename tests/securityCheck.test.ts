@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { readCollectorFile } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
@@ -14,6 +16,8 @@ import {
   type SecurityLists,
 } from '../src/engine/securityCheck.ts';
 import { byPackage, sortMachines, summarizeSecurity } from '../src/engine/securitySummary.ts';
+import { allowCommand } from '../src/engine/allowVms.ts';
+import { ubuntuKernel } from '../src/engine/guestKernel.ts';
 import { canRestart, processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
 import { SCRIPT_TEST } from './helpers.ts';
@@ -187,7 +191,11 @@ describe('a machine', () => {
 
   it('has no holes of a kernel it only has the headers of', () => {
     expect(check(list('linux-libc-dev 6.12 linux')).findings).toEqual([]);
-    expect(short(check(list('linux-image-6.12.1-amd64 6.12 linux')))).toHaveLength(1);
+    // One of Debian that is left over beside the one of Proxmox does not run.
+    const image = list('linux-image-6.12.1-amd64 6.12 linux');
+    const at = (kernel: string) => checkMachine({ kind: 'server', node: 'pve1', name: 'pve1', system: 'x', kernel }, image, lists()); // prettier-ignore
+    expect(short(at('7.0.14-30-pve'))).toEqual([]);
+    expect(short(at('6.12.1-amd64'))).toHaveLength(1);
   });
 
   it('names what nobody has a list for', () => {
@@ -282,6 +290,57 @@ describe('the whole of it', () => {
   });
 });
 
+describe('a VM', () => {
+  const vm = { kind: 'vm' as const, id: 100, node: 'pve1', name: 'erp', system: 'x' };
+  const kernels = (...versions: string[]) =>
+    versions.map((v) => `linux-image-${v}-amd64 ${v} linux-signed-amd64 ${v}`).join('\n');
+  const debian = (running: string, ...installed: string[]): PackageList =>
+    packageLists({ packages: [{ id: 100, vm: true, ID: 'debian', VERSION_ID: '13', VERSION_CODENAME: 'trixie', kind: 'dpkg', kernel: running && `Linux version x #1 SMP Debian ${running} (2025-08-27)`, list: `bash 5.2-1 bash 5.2-1\n${kernels(...installed)}` }] } as never)![0]!; // prettier-ignore
+  const look = (l: PackageList) =>
+    checkMachine(vm, l, {
+      ...{ debianSources: { trixie: new Set(['bash', 'linux', 'linux-signed-amd64']) } },
+      ...{ makers: {}, advisories: [], attacked: new Set(), likely: new Map() },
+      debian: { trixie: new Map([['linux', [{ id: 'CVE-1', title: '', fixed: '6.12.48-1', minor: false }, { id: 'CVE-2', title: '', minor: false }, { id: 'CVE-3', title: '', minor: true }]]]) }, // prettier-ignore
+    }).findings.map((f) => [f.package, f.installed, f.state, f.holes[0]!.id]);
+
+  it('is judged by the kernel that runs', () => {
+    const waiting = (v: string) => ['linux', v, 'waiting', 'CVE-2'];
+    expect(look(debian('6.12.43-1', '6.12.43-1'))).toEqual([['linux', '6.12.43-1', 'update', 'CVE-1'], waiting('6.12.43-1')]); // prettier-ignore
+    expect(look(debian('6.12.43-1', '6.12.43-1', '6.12.48-1'))).toEqual([['linux', '6.12.43-1', 'restart', 'CVE-1'], waiting('6.12.43-1')]); // prettier-ignore
+    expect(look(debian('6.12.48-1', '6.12.43-1', '6.12.48-1'))).toEqual([waiting('6.12.48-1')]);
+    // Not told: the newest that is installed.
+    expect(look(debian('', '6.12.43-1', '6.12.48-1'))).toEqual([waiting('6.12.48-1')]);
+    expect(look(debian('6.16.3-1~bpo13+1', '6.16.3-1~bpo13+1'))).toEqual([]);
+    expect(look(debian(''))).toEqual([]);
+  });
+
+  it('of Ubuntu too, by the pattern in the notice', () => {
+    const fix = { id: 'USN-1', title: '', cves: [], fixed: '0:6.8.0-50', names: ['linux'], kernel: '6\\.8\\.0\\-\\d+(\\-generic|\\-generic\\-64k)' }; // prettier-ignore
+    const ask = (uname: string, ...installed: string[]) =>
+      ubuntuKernel({ uname, packages: installed.map((v) => ({ name: `linux-image-${v}` })) } as never, fix)?.state; // prettier-ignore
+    expect(ask('6.8.0-40-generic', '6.8.0-40-generic')).toBe('update');
+    expect(ask('6.8.0-40-generic', '6.8.0-40-generic', '6.8.0-51-generic')).toBe('restart');
+    expect(ask('6.8.0-50-generic')).toBeUndefined();
+    expect(ask('6.8.0-1015-aws')).toBeUndefined();
+    expect(ask('6.11.0-17-generic')).toBeUndefined();
+    expect(ask('', '6.8.0-40-generic')).toBe('update');
+    expect(ubuntuKernel({ uname: '6.8.0-40-generic', packages: [] } as never, { ...fix, kernel: '(?=a)*' })).toBeNull(); // prettier-ignore
+  });
+
+  it('that tells nothing says why', () => {
+    const of = (failed: string, list = '') => packageLists({ packages: [{ id: 1, vm: true, ID: 'debian', VERSION_ID: '13', VERSION_CODENAME: 'trixie', failed, list }] } as never)![0]!; // prettier-ignore
+    const why = (l: PackageList) => checkMachine(vm, l, { debian: {}, debianSources: {}, makers: {}, advisories: [], attacked: new Set(), likely: new Map() }).unknown; // prettier-ignore
+    expect(['agent', 'refused', 'missing'].map((f) => why(of(f)))).toEqual(['agent', 'refused', 'files']); // prettier-ignore
+  });
+
+  it('gets its tag without losing the others', () => {
+    const run = (tags: string) =>
+      execFileSync('bash', ['-c', `qm() { if [ "$1" = config ]; then printf 'name: x\\n${tags}'; else echo "$@"; fi; }; ${allowCommand([100, 112])}`]).toString(); // prettier-ignore
+    expect(run('tags: a;b\\n')).toBe('set 100 --tags a;b;strataprox-packages\nset 112 --tags a;b;strataprox-packages\n'); // prettier-ignore
+    expect(run('')).toContain('set 100 --tags ;strataprox-packages\n');
+  });
+});
+
 describe('what still runs', () => {
   it('is told by server, container and VM', () => {
     const root = {
@@ -332,7 +391,7 @@ describe('the collector', () => {
     const text = runCollectorSandbox(['--stdout'], { cluster: true });
     expect(text).not.toContain('S3cret');
     expect(readCollectorFile(text)[0]!.parse.ok).toBe(true);
-    expect(packageLists(JSON.parse(text) as never)).toEqual([
+    expect(packageLists(JSON.parse(text) as never)!.filter((l) => !l.vm)).toEqual([
       {
         ...{ os: 'debian', version: '13', codename: 'trixie', kind: 'dpkg', docker: false },
         packages: [
@@ -358,6 +417,20 @@ describe('the collector', () => {
       list: { mds: 'Vulnerable: no microcode', meltdown: 'Not affected' },
       mitigations: 'off',
     });
+  });
+
+  it('looks into a VM only when it carries the tag', SCRIPT_TEST, () => {
+    const text = runCollectorSandbox(['--stdout'], { cluster: true });
+    expect(text).not.toContain('S3cret');
+    const vms = packageLists(JSON.parse(text) as never)!.filter((l) => l.vm);
+    expect(vms).toEqual([
+      {
+        ...{ id: 100, vm: true, os: 'debian', version: '13', codename: 'trixie', kind: 'dpkg' },
+        ...{ docker: false, uname: '6.12.43+deb13-amd64' },
+        kernel: 'Linux version 6.12.43+deb13-amd64 (x) #1 SMP Debian 6.12.43-1 (2025-08-27)',
+        packages: [{ name: 'bash', version: '5.2-1', source: 'bash', sourceVersion: '5.2-1' }],
+      },
+    ]);
   });
 
   it('of an older version tells nothing', () => {

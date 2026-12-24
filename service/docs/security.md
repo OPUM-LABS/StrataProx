@@ -16,6 +16,15 @@ lists of known vulnerabilities. It is off until an administrator switches it on.
 - **Without a fix:** the maker is still working on it. There is nothing to install yet.
 - **What was not checked:** as important as the rest. Nothing is known about these; that does not make them safe.
 
+## VMs
+
+StrataProx looks into a VM only if you allow it, by the tag `strataprox-packages` on the VM in Proxmox VE. The page has
+the command. The guest agent then hands out the name of the system, its kernel and the list of its packages. Nothing is
+run in the VM, and without the tag nothing is read any more.
+
+This works with Debian, Ubuntu and Alpine. AlmaLinux and Rocky Linux do not let their agent hand out files, and there is
+no list for Windows.
+
 ## Deciding and following up
 
 - **Accept:** some vulnerabilities do no harm where they are. Write down why, and when StrataProx should ask again.

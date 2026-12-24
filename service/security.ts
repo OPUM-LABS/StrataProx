@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
+import { ALLOWED_TAG } from '../src/engine/allowVms.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
 import { advisoriesToLookAt, checkMachine } from '../src/engine/securityCheck.ts';
 import { withoutAccepted } from '../src/engine/securityAccept.ts';
@@ -24,7 +25,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 4;
+const RULES = 5;
 
 interface Kept {
   stamp: string;
@@ -46,6 +47,20 @@ const SYSTEMS: Record<string, string> = {
   rocky: 'Rocky Linux',
 };
 const systemOf = (l: PackageList) => (l.os ? `${SYSTEMS[l.os] ?? l.os} ${l.version}`.trim() : '');
+
+/** What keeps StrataProx from looking into a VM. */
+function whyNot(
+  id: number,
+  tags: string,
+  roots: readonly Root[],
+): SecurityReport['unread'][number]['why'] & string {
+  if (tags.split(/[ ,;]+/).includes(ALLOWED_TAG)) return 'soon';
+  const told = roots
+    .flatMap((r) => arr(r.guestSystems).map(obj))
+    .find((s) => num(s.id) === id && !s.silent);
+  if (!told) return 'agent';
+  return ['debian', 'ubuntu', 'alpine'].includes(str(told.os)) ? 'allow' : 'system';
+}
 
 export class Security {
   private readonly file: string;
@@ -145,6 +160,7 @@ export class Security {
       if (l.os !== 'debian' || !l.codename) continue;
       const set = (wanted[l.codename] ??= new Set());
       for (const p of l.packages) set.add(p.source);
+      if (l.vm || l.id === undefined) set.add('linux');
     }
     await this.lists.refresh(Object.keys(wanted), [...releases.values()]);
     // Switched off, or the server removed in the meantime.
@@ -177,12 +193,20 @@ export class Security {
       for (const l of mine) {
         const server = l.id === undefined;
         const until = updatesUntil(l.os, l.version);
-        const stale = still && (server ? still.server : (still.containers.get(l.id!) ?? []));
+        const stale =
+          still && !l.vm && (server ? still.server : (still.containers.get(l.id!) ?? []));
         checked.push({
           ...checkMachine(
             server
               ? { kind: 'server', node, name: node, system: systemOf(l), kernel }
-              : { kind: 'container', id: l.id!, node, name: str(guests.get(l.id!)?.name) || String(l.id), system: systemOf(l) }, // prettier-ignore
+              : {
+                  kind: l.vm ? 'vm' : 'container',
+                  id: l.id!,
+                  node,
+                  name: str(guests.get(l.id!)?.name) || String(l.id),
+                  system: systemOf(l),
+                  ...(l.uname?.endsWith('-pve') ? { kernel: l.uname } : {}),
+                },
             l,
             lists,
           ),
@@ -204,7 +228,9 @@ export class Security {
         .map(([gid, g]) => ({
           id: gid,
           name: str(g.name),
-          kind: str(g.type) === 'lxc' ? ('container' as const) : ('vm' as const),
+          ...(str(g.type) === 'lxc'
+            ? { kind: 'container' as const }
+            : { kind: 'vm' as const, why: whyNot(gid, str(g.tags), roots) }),
           node: str(g.node),
         }))
         .sort((a, b) => a.id - b.id),

@@ -66,6 +66,7 @@ export const security: Translation<typeof en> = {
   ended: (system, day) =>
     `${system} bekommt seit dem ${day} keine Updates mehr. Was später gefunden wurde, steht nicht hier: Wechsle auf eine aktuelle Version.`,
   updateIt: (node) => `Die Updates installieren, auf ${node}:`,
+  updateInside: 'Die Updates installieren, in der VM selbst:',
   updateServers: 'Die Updates Server für Server installieren, während die Gäste weiterlaufen',
   toGuest: 'Zur Seite dieses Gastes',
   elsewhere: (n) =>
@@ -92,6 +93,24 @@ export const security: Translation<typeof en> = {
     list: () => 'Die Liste für dieses System konnte noch nicht geholt werden.',
     packages: () =>
       'Welche Pakete installiert sind, ist nicht bekannt. Richte die Verbindung neu ein, damit das aktuelle Sammelskript auf dem Server ist.',
+    agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
+    refused: () =>
+      'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie AlmaLinux und Rocky Linux schalten das aus.',
+    files: () =>
+      'Diese VM hat die Liste ihrer Pakete nicht herausgegeben. Das geht mit Debian, Ubuntu und Alpine.',
+  },
+  allow: {
+    title: (n) => (n === 1 ? 'Auch 1 VM prüfen' : `Auch ${n} VMs prüfen`),
+    intro:
+      'StrataProx schaut nur in eine VM, wenn du es erlaubst. Dafür bekommt die VM ein Tag in Proxmox VE.',
+    points: [
+      'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
+      'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
+      'Das geht mit Debian, Ubuntu und Alpine.',
+    ],
+    which: 'Welche VMs?',
+    run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
+    after: 'Lass danach die Server neu lesen, oder warte auf die nächste Nacht.',
   },
   stale: {
     title: 'Aktualisiert, aber die alte Version läuft noch',
@@ -180,7 +199,11 @@ export const security: Translation<typeof en> = {
   not: {
     title: 'Was nicht geprüft wurde',
     intro: 'Über diese ist nichts bekannt. Das heisst nicht, dass sie sicher sind.',
-    vm: 'VMs: StrataProx schaut nicht hinein',
+    vm: 'VMs, für die es niemand erlaubt hat',
+    vmSoon: 'VMs, für die es erlaubt ist: Das nächste Lesen zeigt es',
+    vmSystem: 'VMs mit einem System ohne Liste, wie Windows',
+    vmAgent: 'VMs, deren Gast-Agent nicht antwortet',
+    vmRefused: 'VMs, die die Liste ihrer Pakete nicht herausgegeben haben',
     container: 'Container, deren Server nicht eingelesen wurde',
     system: 'Systeme, für die es noch keine Liste gibt',
     old: 'Systeme, die keine Reparaturen mehr bekommen',
