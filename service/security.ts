@@ -31,7 +31,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 7;
+const RULES = 8;
 /** So long nobody waits for a slow mirror: then the page shows what there is, and the rest later. */
 const PATIENCE = 20_000;
 /** One comparison must never hold up the reads of the next night. */

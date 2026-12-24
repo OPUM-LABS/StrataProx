@@ -298,8 +298,11 @@ describe('a VM', () => {
   const vm = { kind: 'vm' as const, id: 100, node: 'pve1', name: 'erp', system: 'x' };
   const kernels = (...versions: string[]) =>
     versions.map((v) => `linux-image-${v}-amd64 ${v} linux-signed-amd64 ${v}`).join('\n');
+  /** As the kernels of Debian 12 and 13 have it: the compiler comes first, with a version too. */
+  const banner = (v: string) =>
+    `Linux version 6.12.43+deb13-amd64 (debian-kernel@lists.debian.org) (x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT_DYNAMIC Debian ${v} (2025-08-27)`;
   const debian = (running: string, ...installed: string[]): PackageList =>
-    packageLists({ packages: [{ id: 100, vm: true, ID: 'debian', VERSION_ID: '13', VERSION_CODENAME: 'trixie', kind: 'dpkg', kernel: running && `Linux version x #1 SMP Debian ${running} (2025-08-27)`, list: `bash 5.2-1 bash 5.2-1\n${kernels(...installed)}` }] } as never)![0]!; // prettier-ignore
+    packageLists({ packages: [{ id: 100, vm: true, ID: 'debian', VERSION_ID: '13', VERSION_CODENAME: 'trixie', kind: 'dpkg', kernel: running && banner(running), list: `bash 5.2-1 bash 5.2-1\n${kernels(...installed)}` }] } as never)![0]!; // prettier-ignore
   const look = (l: PackageList) =>
     checkMachine(vm, l, {
       ...{ debianSources: { trixie: new Set(['bash', 'linux', 'linux-signed-amd64']) } },
@@ -316,6 +319,16 @@ describe('a VM', () => {
     expect(look(debian('', '6.12.43-1', '6.12.48-1'))).toEqual([waiting('6.12.48-1')]);
     expect(look(debian('6.16.3-1~bpo13+1', '6.16.3-1~bpo13+1'))).toEqual([]);
     expect(look(debian(''))).toEqual([]);
+  });
+
+  it('names a kernel nobody has a list for', () => {
+    const others = (l: PackageList) =>
+      checkMachine(vm, l, { ...{ debianSources: { trixie: new Set(['bash', 'linux', 'linux-signed-amd64']) }, makers: {}, advisories: [], attacked: new Set<string>(), likely: new Map<string, number>() }, debian: { trixie: new Map() } }).elsewhere; // prettier-ignore
+    expect(others(debian('6.12.43-1', '6.12.43-1'))).toEqual([]);
+    for (const v of ['6.16.3-1~bpo13+1', '1:6.12.47-1+rpt1'])
+      expect(others(debian(v))).toEqual(['linux 6.12.43+deb13-amd64']);
+    const own = { ...debian('', '6.12.43-1'), kernel: 'Linux version 6.18.1 (me@home) (gcc (Debian 14.2.0-19) 14.2.0) #3 SMP Mon Dec 7 10:00:00 UTC 2026' }; // prettier-ignore
+    expect(others(own)).toEqual(['linux 6.18.1']);
   });
 
   it('of Ubuntu too, by the pattern in the notice', () => {
@@ -470,7 +483,7 @@ describe('the collector', () => {
       {
         ...{ id: 100, vm: true, os: 'debian', version: '13', codename: 'trixie', kind: 'dpkg' },
         ...{ docker: false, uname: '6.12.43+deb13-amd64' },
-        kernel: 'Linux version 6.12.43+deb13-amd64 (x) #1 SMP Debian 6.12.43-1 (2025-08-27)',
+        kernel: 'Linux version 6.12.43+deb13-amd64 (debian-kernel@lists.debian.org) (x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT_DYNAMIC Debian 6.12.43-1 (2025-08-27)', // prettier-ignore
         packages: [{ name: 'bash', version: '5.2-1', source: 'bash', sourceVersion: '5.2-1' }],
       },
     ]);

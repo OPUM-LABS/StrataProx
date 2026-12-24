@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { unbzip2 } from '../service/bzip2.ts';
 import { alpineFixes, rightStreams, rpmFixes, ubuntuFixes } from '../service/makerLists.ts';
-import { packageLists } from '../src/engine/installedPackages.ts';
+import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
 import { type MakerFix, makerOf } from '../src/engine/makers.ts';
 import { compareApk, compareRpm } from '../src/engine/packageVersion.ts';
 import { checkMachine, type SecurityLists } from '../src/engine/securityCheck.ts';
@@ -254,6 +254,32 @@ describe('machines with these systems', () => {
     expect(look(fix(['nodejs'], '1:20.2-1')).findings).toEqual([]);
     expect(look(fix(['acl'], '0:2.4-1')).findings).toHaveLength(1);
     expect(look().elsewhere).toEqual(['htop']);
+  });
+
+  it('a kernel of their own counts as it runs', () => {
+    const vm = (ID: string, VERSION_ID: string, uname: string, list: string) =>
+      packageLists({ packages: [{ id: 200, vm: true, ID, VERSION_ID, uname, ...(ID === 'alpine' ? { kind: 'apk', list } : {}) }], rpm: ID === 'alpine' ? [] : [{ id: 200, list }] } as never)![0]!; // prettier-ignore
+    const look = (l: PackageList, key: string, fixed: string, name: string) => {
+      const m = checkMachine(machine, l, { ...none, makers: { [key]: listOf(ID(l) ? ['linux-virt', 'linux-lts'] : null, fix([name], fixed)) } }); // prettier-ignore
+      return m.elsewhere.length > 0 ? m.elsewhere : m.findings.map((f) => `${f.package} ${f.installed} ${f.state} ${f.fixed}`); // prettier-ignore
+    };
+    const ID = (l: PackageList) => l.os === 'alpine';
+    const apk = (uname: string, v: string) => vm('alpine', '3.22.1', uname, `linux-virt ${v} linux-lts ${v}`); // prettier-ignore
+    const alpine = (l: PackageList) => look(l, 'alpine-3.22', '6.12.50-r0', 'linux-lts');
+    expect(alpine(apk('6.12.43-0-virt', '6.12.43-r0'))).toEqual(['linux 6.12.43-r0 update 6.12.50-r0']); // prettier-ignore
+    expect(alpine(apk('6.12.43-0-virt', '6.12.123-r0'))).toEqual(['linux 6.12.43-r0 restart 6.12.50-r0']); // prettier-ignore
+    expect(alpine(apk('6.12.123-0-virt', '6.12.123-r0'))).toEqual([]);
+    expect(alpine(apk('6.17.4-2-pve', '6.12.43-r0'))).toEqual(['linux 6.17.4-2-pve']);
+
+    const el = (uname: string, ...v: string[]) =>
+      vm('almalinux', '9.6', uname, v.map((x) => `kernel-core 0:${x} kernel 0:${x} - AlmaLinux`).join('\n')); // prettier-ignore
+    const alma = (l: PackageList) => look(l, 'almalinux-9', '0:5.14.0-570.12.1.el9_6', 'kernel-core'); // prettier-ignore
+    const old = '5.14.0-503.11.1.el9_5';
+    const now = '5.14.0-570.12.1.el9_6';
+    expect(alma(el(`${old}.x86_64`, old))).toEqual([`linux 0:${old} update 0:${now}`]);
+    expect(alma(el(`${old}.x86_64`, old, now))).toEqual([`linux 0:${old} restart 0:${now}`]);
+    expect(alma(el(`${now}.aarch64`, old, now))).toEqual([]);
+    expect(alma(el('6.18.1-1.el9.elrepo.x86_64', now))).toEqual(['linux 6.18.1-1.el9.elrepo.x86_64']); // prettier-ignore
   });
 
   it('without its list nothing is said to be well', () => {

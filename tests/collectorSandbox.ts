@@ -489,7 +489,7 @@ esac`,
     [ "$2 $3" = '/nodes/pve1/qemu/100/agent/file-read --file' ] || { echo 'S3cret: asked for another VM'; exit 1; }
     case "$4" in
       /etc/os-release) echo '{"bytes-read":9,"content":"ID=debian\\nVERSION_ID=\\"13\\"\\nVERSION_CODENAME=trixie\\n"}' ;;
-      /proc/version) echo '{"content":"Linux version 6.12.43+deb13-amd64 (x) #1 SMP Debian 6.12.43-1 (2025-08-27)\\n"}' ;;
+      /proc/version) echo '{"content":"Linux version 6.12.43+deb13-amd64 (debian-kernel@lists.debian.org) (x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT_DYNAMIC Debian 6.12.43-1 (2025-08-27)\\n"}' ;;
       /proc/sys/kernel/osrelease) echo '{"content":"6.12.43+deb13-amd64\\n"}' ;;
       /var/lib/dpkg/status) echo '{"content":"Package: bash\\nStatus: install ok installed\\nMaintainer: M\u00fcller S3cret\\nVersion: 5.2-1\\n\\n"}' ;;
       *) echo "Agent error: can't open file"; exit 255 ;;

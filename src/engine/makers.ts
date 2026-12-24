@@ -1,7 +1,7 @@
 import type { CheckedMachine, Hole } from '../model/securityFacts.ts';
 import { Findings, rate } from './findings.ts';
 import type { InstalledPackage, PackageList } from './installedPackages.ts';
-import { ubuntuKernel, ubuntuKernels } from './guestKernel.ts';
+import { kernelName, packagedKernel, ubuntuKernel, ubuntuKernels } from './guestKernel.ts';
 import { compareApk, compareDeb, compareRpm } from './packageVersion.ts';
 
 /**
@@ -91,7 +91,20 @@ export function checkByMaker(
     ...rate(f.cves, ratings),
     url: urlOf[maker](f.id, release),
   });
-  if (list.vm)
+  // Its own kernel: what runs counts. One nobody has a list for is named.
+  if (list.vm && maker !== 'ubuntu') {
+    const own = packagedKernel(list);
+    const theirs = own && list.packages.find((p) => p.name === own.name)!;
+    if (own && theirs && isOurs(theirs)) {
+      for (const f of makerList.fixes.get(maker === 'alpine' ? theirs.source : own.name) ?? []) {
+        const answer = f.module ? null : own.ask(f.fixed);
+        if (answer) out.add(KERNEL, own.version, maker, answer, holeOf(f));
+      }
+    } else elsewhere.add(kernelName(list));
+  }
+  if (list.vm && maker === 'ubuntu' && !list.uname && ubuntuKernels(list).length === 0)
+    elsewhere.add(kernelName(list));
+  if (list.vm && maker === 'ubuntu')
     for (const f of makerList.fixes.get(KERNEL) ?? []) {
       const answer = f.kernel ? ubuntuKernel(list, f) : null;
       if (answer)
@@ -111,7 +124,7 @@ export function checkByMaker(
     }
   }
   return {
-    checked: list.packages.length - elsewhere.size,
+    checked: list.packages.filter((p) => !elsewhere.has(p.name)).length,
     elsewhere: [...elsewhere].sort(),
     findings: out.all(),
   };

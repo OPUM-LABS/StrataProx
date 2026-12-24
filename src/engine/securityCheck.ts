@@ -7,7 +7,7 @@ import {
 } from '../model/securityFacts.ts';
 import type { InstalledPackage, PackageList } from './installedPackages.ts';
 import { Findings, rate } from './findings.ts';
-import { debianKernel } from './guestKernel.ts';
+import { debianKernel, kernelName } from './guestKernel.ts';
 import { checkByMaker, type MakerList, makerOf } from './makers.ts';
 import { compareDeb } from './packageVersion.ts';
 import type { Advisory, AdvisoryFix } from './proxmoxAdvisories.ts';
@@ -247,6 +247,8 @@ export function checkMachine(
 
   const plain = list.vm || (machine.kind === 'server' && !!kernel && !kernel.endsWith('-pve'));
   const own = plain ? debianKernel(list) : null;
+  // One of another maker: nobody here can tell.
+  if (plain && !own && !kernel?.endsWith('-pve')) elsewhere.add(kernelName(list));
   for (const h of own ? (debian.get('linux') ?? []) : []) {
     const answer = own!.ask(h.fixed);
     if (answer && h.minor) out.minor++;
@@ -284,7 +286,7 @@ export function checkMachine(
 
   return {
     ...out,
-    checked: list.packages.length - elsewhere.size,
+    checked: list.packages.filter((p) => !elsewhere.has(p.name)).length,
     findings: inOrder(found.all()),
     elsewhere: [...elsewhere].sort(),
   };
