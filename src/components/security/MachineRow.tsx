@@ -1,4 +1,4 @@
-import { Box, Monitor, Package, Server } from 'lucide-react';
+import { Box, Computer, Monitor, Package, Server } from 'lucide-react';
 import { attackedHoles, canBeRepaired, isWhole } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -20,7 +20,9 @@ function commandOf(m: CheckedMachine): string | null {
         ? 'dnf upgrade --refresh'
         : "sh -c 'apt-get update && apt-get dist-upgrade'";
   // Nobody gets into a VM from its server.
-  return m.kind === 'vm' ? update.replace(/^sh -c '(.*)'$/, '$1') : `pct exec ${m.id} -- ${update}`;
+  return m.kind === 'vm' || m.kind === 'device'
+    ? update.replace(/^sh -c '(.*)'$/, '$1')
+    : `pct exec ${m.id} -- ${update}`;
 }
 
 /** One machine: how it stands, and unfolded every package with its holes. */
@@ -31,7 +33,9 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const attacked = attackedHoles(m).length;
   const repair = m.findings.filter(canBeRepaired);
   const waiting = m.findings.filter((f) => !canBeRepaired(f));
-  const Icon = { server: Server, container: Box, vm: Monitor, app: Package }[m.kind];
+  const Icon = { server: Server, container: Box, vm: Monitor, app: Package, device: Computer }[
+    m.kind
+  ];
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">

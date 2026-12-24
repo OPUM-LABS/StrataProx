@@ -8,7 +8,7 @@ import {
   moveBridge,
   removeBridge,
 } from '../engine/moreBridges.ts';
-import type { MoreBridge, RestoreTests, UpdateRound } from '../model/schema.ts';
+import type { Device, MoreBridge, RestoreTests, UpdateRound } from '../model/schema.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -274,6 +274,7 @@ export interface ProjectState extends ProjectData {
   setFollows: (server: string | null) => void;
   /** The connection of the backup server, and what it last said. */
   setFollowsBackup: (server: string | null) => void;
+  setDevices: (devices: Device[]) => void;
   storeBackupServer: (facts: BackupServerFacts) => void;
   /** The open round of updates; undefined ends it. */
   setUpdateRound: (round: UpdateRound | undefined) => void;
@@ -329,6 +330,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.rebuild ? { rebuild: state.rebuild } : {}),
     ...(state.ready ? { ready: state.ready } : {}),
     ...(state.followsBackup ? { followsBackup: state.followsBackup } : {}),
+    ...(state.devices ? { devices: state.devices } : {}),
     ...(state.backupServer ? { backupServer: state.backupServer } : {}),
     ...(state.updateRound ? { updateRound: state.updateRound } : {}),
     ...(state.restoreTests ? { restoreTests: state.restoreTests } : {}),
@@ -1025,6 +1027,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               rebuild: undefined,
               ready: undefined,
               followsBackup: undefined,
+              devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
               restoreTests: undefined,
@@ -1075,6 +1078,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               rebuild: undefined,
               ready: undefined,
               followsBackup: undefined,
+              devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
               restoreTests: undefined,
@@ -1098,6 +1102,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               rebuild: undefined,
               ready: undefined,
               followsBackup: undefined,
+              devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
               restoreTests: undefined,
@@ -1119,6 +1124,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }),
           setFollows: (server) => set({ follows: server ?? undefined }),
           setFollowsBackup: (server) => set({ followsBackup: server ?? undefined }),
+          setDevices: (devices) => set({ devices: devices.length > 0 ? devices : undefined }),
           setUpdateRound: (updateRound) => set({ updateRound }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           storeBackupServer: (backupServer) => set({ backupServer }),

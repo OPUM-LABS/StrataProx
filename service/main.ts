@@ -69,7 +69,7 @@ function serve() {
         projects.nightReports(
           locale,
           (id) => servers.days(id),
-          (id) => security.urgent(id, locale),
+          (ids) => security.urgent(ids, locale),
         ),
       );
     },

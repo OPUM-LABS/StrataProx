@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   acceptHole,
   checkSecurity,
@@ -14,8 +14,10 @@ import type { AcceptGiven } from './acceptContext.ts';
 const POLL_MS = 2000;
 
 export interface Security {
-  /** The servers the project follows; none = nothing is read by StrataProx itself. */
+  /** Its connections that are there: the servers it follows, and the devices. */
   ids: string[];
+  /** false = nothing is read by StrataProx itself. */
+  any: boolean;
   /** One for each of them; null = not asked yet. */
   states: SecurityState[] | null;
   error: ServiceFailure['code'] | null;
@@ -30,8 +32,16 @@ export interface Security {
 export function useSecurity(): Security {
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
-  const key = [follows, backup].filter(Boolean).join(' ');
-  const [found, setFound] = useState<{ key: string; states: SecurityState[] } | null>(null);
+  const devices = useProject((s) => s.devices);
+  const key = [follows, backup, ...(devices ?? []).map((d) => d.connection)]
+    .filter(Boolean)
+    .join(' ');
+  /** `ids` go with `states`; a machine somebody has removed since has none. */
+  const [found, setFound] = useState<{
+    key: string;
+    ids: string[];
+    states: SecurityState[];
+  } | null>(null);
   const [error, setError] = useState<ServiceFailure['code'] | null>(null);
   /** Asked once for each read, so that a list that cannot be had is no endless loop. */
   const asked = useRef('');
@@ -39,21 +49,35 @@ export function useSecurity(): Security {
   const refresh = useCallback(async () => {
     if (!hasService || !key) return;
     try {
-      const states = await Promise.all(key.split(' ').map((id) => securityState(id)));
-      setFound({ key, states });
+      const all = await Promise.all(
+        key.split(' ').map((id) =>
+          securityState(id).then(
+            (state) => [{ id, state }],
+            (e: unknown) => {
+              if (e instanceof ServiceFailure && e.code === 'notFound') return [];
+              throw e;
+            },
+          ),
+        ),
+      );
+      const known = all.flat();
+      // Only when every one of them is gone there is something to say about it here.
+      if (known.length === 0) throw new ServiceFailure('notFound');
+      setFound({ key, ids: known.map((k) => k.id), states: known.map((k) => k.state) });
       setError(null);
     } catch (e) {
       setError(e instanceof ServiceFailure ? e.code : 'offline');
     }
   }, [key]);
+  const ids = useMemo(() => (found?.key === key ? found.ids : []), [found, key]);
   const check = useCallback(async () => {
     try {
-      for (const id of key.split(' ')) await checkSecurity(id);
+      for (const id of ids) await checkSecurity(id);
     } catch (e) {
       setError(e instanceof ServiceFailure ? e.code : 'offline');
     }
     await refresh();
-  }, [key, refresh]);
+  }, [ids, refresh]);
 
   const change = useCallback(
     async (work: () => Promise<unknown>) => {
@@ -68,15 +92,14 @@ export function useSecurity(): Security {
     [refresh],
   );
   const accept = useCallback(
-    (given: AcceptGiven) =>
-      change(() => Promise.all(key.split(' ').map((id) => acceptHole(id, given)))),
-    [change, key],
+    (given: AcceptGiven) => change(() => Promise.all(ids.map((id) => acceptHole(id, given)))),
+    [change, ids],
   );
   const takeBack = useCallback(
     (which: string) =>
       change(() =>
         Promise.all(
-          key.split(' ').flatMap((id, i) => {
+          ids.flatMap((id, i) => {
             const all = found?.states[i]?.accepted ?? [];
             const one = all.find((a) => a.key === which);
             // The same decision lies with each server of the project.
@@ -88,7 +111,7 @@ export function useSecurity(): Security {
           }),
         ),
       ),
-    [change, key, found],
+    [change, ids, found],
   );
 
   useEffect(() => {
@@ -107,5 +130,5 @@ export function useSecurity(): Security {
     const timer = window.setInterval(() => void refresh(), POLL_MS);
     return () => window.clearInterval(timer);
   }, [busy, refresh]);
-  return { ids: key ? key.split(' ') : [], states, error, refresh, check, accept, takeBack };
+  return { ids, any: key !== '', states, error, refresh, check, accept, takeBack };
 }

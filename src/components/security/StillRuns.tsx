@@ -44,6 +44,13 @@ function Machine({ machine: m }: { machine: CheckedMachine }) {
       </ul>
       {m.kind === 'server' ? (
         <p className="text-slate-600 dark:text-slate-400">{t.server}</p>
+      ) : m.kind === 'device' ? (
+        <>
+          <p className="text-slate-600 dark:text-slate-400">{t.device}</p>
+          {alone.length > 0 && (
+            <Commands className="" text={`systemctl restart ${alone.join(' ')}`} />
+          )}
+        </>
       ) : (
         <>
           <p className="text-slate-600 dark:text-slate-400">

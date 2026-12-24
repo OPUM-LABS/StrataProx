@@ -99,6 +99,8 @@ export const security: Translation<typeof en> = {
     unread: () => 'Dieser Server konnte nicht gelesen werden.',
     image: () =>
       'Dieses Image enthält nur sein Programm, also gibt es keine Liste der Pakete. Schau auf der Seite des Herstellers.',
+    database: () =>
+      'Die Pakete in diesem Image liegen in einer Datenbank, die StrataProx von aussen nicht lesen konnte.',
     agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
     refused: () =>
       'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie AlmaLinux und Rocky Linux schalten das aus.',
@@ -134,11 +136,54 @@ export const security: Translation<typeof en> = {
     points: [
       'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
       'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
-      'Das geht mit Debian, Ubuntu und Alpine.',
+      'Das geht mit Debian, Ubuntu und Alpine. Für AlmaLinux, Rocky Linux und für Docker in einer VM verbinde sie stattdessen unter „Andere Linux-Maschinen“.',
     ],
     which: 'Welche VMs?',
     run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
     after: 'Lass danach die Server neu lesen, oder warte auf die nächste Nacht.',
+  },
+  devices: {
+    title: 'Andere Linux-Maschinen',
+    intro:
+      'Was neben dem Cluster steht, zählt auch: das QDevice, ein Raspberry Pi, ein eigener Server. In einer VM geht es ebenfalls und prüft dort auch Docker.',
+    works:
+      'Geht mit Debian, Ubuntu, Alpine sowie AlmaLinux und Rocky Linux ab 9. Bei anderen sieht StrataProx das System, hat aber keine Liste dafür.',
+    none: 'Noch ist keine verbunden.',
+    connect: 'Maschine verbinden',
+    cancel: 'Abbrechen',
+    planned: (name) => `${name}: in deinem Entwurf, aber nicht verbunden`,
+    connectIt: 'Verbinden',
+    leaves:
+      'StrataProx meldet sich einmal an und hinterlässt dort zwei Dinge: ein kleines Skript und einen Schlüssel, der nur dieses Skript starten kann. Das Skript liest, welche Pakete installiert sind, und ändert nichts. Danach liest StrataProx jede Nacht ohne Passwort.',
+    user: 'Konto',
+    userHint: 'root, oder ein Konto, das sudo verwenden darf.',
+    password: 'Sein Passwort',
+    passwordNote: 'Das Passwort wird für diese eine Verbindung verwendet und nirgends aufbewahrt.',
+    wrong: 'Die Maschine nimmt dieses Passwort für dieses Konto nicht an.',
+    which: 'Ist es ein Gerät aus deinem Entwurf?',
+    another: 'Nein, ein anderes',
+    go: 'Verbinden und auslesen',
+    byHand: 'Oder selbst einen Block auf der Maschine ausführen',
+    byHandText:
+      'Für Maschinen, auf denen sich niemand mit einem Passwort anmeldet. Kopier den Block dort in eine Root-Shell, zum Beispiel nach `sudo -i`. Seine letzte Zeile zeigt den Fingerabdruck.',
+    script: 'Auslesen erlauben',
+    ranIt: 'Der Block lief dort, verbinden',
+    last: (at) => `ausgelesen ${at}`,
+    never: 'noch nicht ausgelesen',
+    guest: (id) => `VM ${id} dieses Clusters, von innen ausgelesen`,
+    outdated:
+      'Das Skript dort ist von einem älteren StrataProx. Richte es neu ein; das nächtliche Auslesen läuft weiter.',
+    failed: 'das Skript lief nicht bis zum Ende.',
+    data: 'die Antwort ist nicht vollständig.',
+    gone: 'Eine Maschine dieses Projekts ist nicht mehr verbunden.',
+    forget: 'Von der Liste nehmen',
+    removeText: (name) =>
+      `Mit dem Passwort nimmt StrataProx auch seinen Schlüssel und das Skript von ${name}. In beiden Fällen wird hier gelöscht, was ausgelesen wurde.`,
+    removeBoth: 'Entfernen, auch dort',
+    removeConfirm: (name) =>
+      `${name} nur aus StrataProx entfernen? Der Schlüssel bleibt dort, bis du auf der Maschine „sh /root/strataprox-machine.sh --remove“ ausführst.`,
+    others: (n) => `Verbunden, aber nicht in diesem Projekt (${n})`,
+    othersText: 'StrataProx liest auch diese Maschinen aus. Übernimm eine, oder entferne sie.',
   },
   stale: {
     title: 'Aktualisiert, aber die alte Version läuft noch',
@@ -148,6 +193,8 @@ export const security: Translation<typeof en> = {
       'Fahre jede herunter und starte sie wieder; ein Neustart von innen genügt nicht. Oder verschiebe sie im laufenden Betrieb auf einen Server, der das Update hat.',
     server:
       'Am einfachsten startest du den Server neu, wie in der Update-Runde. Die Gäste ziehen vorher um.',
+    device:
+      'Starte diese Dienste neu, oder gleich die ganze Maschine. Nach einem Update der Bibliotheken ist das am einfachsten.',
     container: (node) => `Diese Dienste neu starten, auf ${node}:`,
     whole: (node) => `Den ganzen Container neu starten, auf ${node}:`,
   },
@@ -156,7 +203,7 @@ export const security: Translation<typeof en> = {
     intro:
       'Lücken im Prozessor selbst. Ein Angreifer in einem Gast könnte lesen, was einem anderen gehört.',
     good: (n) =>
-      `Der Kernel schützt ${n === 1 ? 'den Server' : `alle ${n} Server`} vor allem, was er kennt.`,
+      `Der Kernel schützt ${n === 1 ? 'die Maschine' : `alle ${n} Maschinen`} vor allem, was er kennt.`,
     off: 'Der Schutz ist ausgeschaltet (mitigations=off). Das ist schneller, aber nur richtig, wo du jedem Gast vertraust.',
     old: 'Die Updates des Prozessors sind zu alt:',
     noMicrocode:
@@ -230,7 +277,8 @@ export const security: Translation<typeof en> = {
     intro: 'Über diese ist nichts bekannt. Das heisst nicht, dass sie sicher sind.',
     vm: 'VMs, für die es niemand erlaubt hat',
     vmSoon: 'VMs, für die es erlaubt ist: Das nächste Lesen zeigt es',
-    vmSystem: 'VMs mit einem System ohne Liste, wie Windows',
+    vmSystem:
+      'VMs mit einem System, bei dem der Gast-Agent nicht hilft, wie AlmaLinux, Rocky Linux oder Windows',
     vmAgent: 'VMs, deren Gast-Agent nicht antwortet',
     vmRefused: 'VMs, die die Liste ihrer Pakete nicht herausgegeben haben',
     container: 'Container, deren Server nicht eingelesen wurde',
@@ -239,7 +287,13 @@ export const security: Translation<typeof en> = {
     packages: 'Maschinen, deren Pakete nicht bekannt sind',
     list: 'Maschinen, deren Liste nicht geholt werden konnte',
     image: 'Images, in denen nur ein Programm steckt',
-    docker: 'Docker in diesen Gästen, weil keiner seiner Container gelesen werden konnte',
+    database: 'Images, deren Pakete nicht gelesen werden konnten',
+    docker: 'Docker in diesen, weil keiner seiner Container gelesen werden konnte',
+    devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
+    devicesText:
+      'Den Backup-Server verbindest du auf der Seite „Betrieb“, Linux-Maschinen weiter unten. Zu Switches, USVs und Ähnlichem hat StrataProx noch keinen Weg: Schau ab und zu auf der Seite des Herstellers nach neuer Firmware.',
+    appsOther: (n) =>
+      `${n} Container auf den anderen Maschinen, die weder Docker noch Podman von root ${n === 1 ? 'kennt' : 'kennen'}, etwa von Kubernetes oder einem anderen Benutzer`,
     elsewhere: 'Einzelne Pakete von anderswo in diesen',
     unread: 'Server, die nicht gelesen werden konnten',
     late: 'Ausgelassen, weil das Lesen zu lange dauerte',

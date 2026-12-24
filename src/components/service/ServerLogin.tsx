@@ -20,6 +20,9 @@ export function ServerLogin({
   onSubmit,
   children,
   otherwise,
+  start = '',
+  password,
+  wrong,
 }: {
   /** Of the address. */
   label: string;
@@ -30,11 +33,16 @@ export function ServerLogin({
   children?: ReactNode;
   /** Another way than the password, once the server answered. */
   otherwise?: (server: FoundServer) => ReactNode;
+  /** The address, when it is known. */
+  start?: string;
+  /** As in the form for the password. */
+  password?: string;
+  wrong?: string;
 }) {
   const t = useT();
   const c = t.projects.importCluster;
   const f = t.service.deploy.servers.fingerprint;
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(start);
   const [found, setFound] = useState<(FoundServer & { fingerprint: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +102,12 @@ export function ServerLogin({
       )}
       {found && (
         <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
-          <PasswordForm action={action} onSubmit={(password) => onSubmit(found, password)}>
+          <PasswordForm
+            action={action}
+            onSubmit={(given) => onSubmit(found, given)}
+            {...(password ? { label: password } : {})}
+            {...(wrong ? { wrong } : {})}
+          >
             <div className="flex flex-col gap-2">
               <p className="text-sm">{f.text}</p>
               <p className="font-mono text-sm break-all">{found.fingerprint}</p>

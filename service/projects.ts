@@ -243,8 +243,8 @@ export class Projects {
   nightReports(
     locale: Locale,
     days: (server: string) => DaySummary[] = () => [],
-    /** Holes in what is installed, when they are looked for. */
-    holes: (server: string) => NightItem[] = () => [],
+    /** Holes in what is installed on all it is connected to, when they are looked for. */
+    holes: (servers: string[]) => NightItem[] = () => [],
   ): Night[] {
     const out: Night[] = [];
     const show = (day: string) =>
@@ -254,8 +254,17 @@ export class Projects {
     for (const { id } of this.list().projects) {
       const now = this.read(id);
       const parsed = now && parseProjectFile(now.text);
-      if (!parsed?.ok || !parsed.project.follows) continue;
-      const { follows } = parsed.project;
+      if (!parsed?.ok) continue;
+      const { follows, followsBackup, devices } = parsed.project;
+      const connected = [follows, followsBackup, ...(devices ?? []).map((d) => d.connection)];
+      const found = holes(connected.filter((s) => s !== undefined));
+      if (!follows) {
+        // Without the servers nothing else is known of it.
+        const project = parsed.project.config.meta.name;
+        if (found.length > 0)
+          out.push({ id, project, problems: found, due: [], ready: [], done: [] });
+        continue;
+      }
       const kept = (() => {
         try {
           return days(follows);
@@ -265,7 +274,6 @@ export class Projects {
         }
       })();
       const report = nightReport(parsed.project, new Date(this.now()), locale, show, kept);
-      const found = [follows, parsed.project.followsBackup].flatMap((s) => (s ? holes(s) : []));
       out.push({ id, ...report, problems: [...report.problems, ...found] });
     }
     return out;

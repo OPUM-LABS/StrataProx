@@ -3,6 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import { ServiceFailure } from '../../lib/serviceApi.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
 
 /**
  * Asks for the root password of a server, for one connection: it is kept nowhere, and not in the
@@ -13,6 +14,8 @@ export function PasswordForm({
   onSubmit,
   children,
   more,
+  label,
+  wrong,
 }: {
   /** Of the button. */
   action: string;
@@ -22,6 +25,10 @@ export function PasswordForm({
   children?: ReactNode;
   /** Other buttons. */
   more?: ReactNode;
+  /** Of the password, when it is not that of root. */
+  label?: string;
+  /** What to say when it is not taken. */
+  wrong?: string;
 }) {
   const t = useT().service;
   const [password, setPassword] = useState('');
@@ -36,7 +43,8 @@ export function PasswordForm({
     try {
       setOutput(await onSubmit(password));
     } catch (e) {
-      setError(t.failures[e instanceof ServiceFailure ? e.code : 'offline']);
+      const code = e instanceof ServiceFailure ? e.code : 'offline';
+      setError(code === 'password' && wrong ? wrong : t.failures[code]);
     } finally {
       setPassword('');
       setBusy(false);
@@ -54,7 +62,7 @@ export function PasswordForm({
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <label htmlFor={id} className="text-sm">
-            {t.deploy.servers.password.label}
+            {label ?? t.deploy.servers.password.label}
           </label>
           <input
             id={id}
@@ -72,7 +80,7 @@ export function PasswordForm({
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-          {error}
+          <InlineCode text={error} />
         </p>
       )}
       {output !== null && (

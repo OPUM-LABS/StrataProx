@@ -83,7 +83,8 @@ export function checkByMaker(
   const isOurs = (p: InstalledPackage) =>
     VENDOR[maker]
       ? VENDOR[maker].test(p.vendor ?? '')
-      : !!makerList.known?.has(p.name) && !(maker === 'ubuntu' && OTHER_MAKER.test(p.version));
+      : !!makerList.known?.has(p.name) &&
+        !(maker === 'ubuntu' && (OTHER_MAKER.test(p.version) || p.version.includes(`~${release}`)));
   const holeOf = (f: MakerFix): Hole => ({
     id: f.id,
     title: f.title,
@@ -102,8 +103,12 @@ export function checkByMaker(
       }
     } else elsewhere.add(kernelName(list));
   }
-  if (list.vm && maker === 'ubuntu' && !list.uname && ubuntuKernels(list).length === 0)
-    elsewhere.add(kernelName(list));
+  if (list.vm && maker === 'ubuntu') {
+    const installed = ubuntuKernels(list);
+    // The one that runs always stays installed.
+    if (list.uname ? !installed.includes(list.uname) : installed.length === 0)
+      elsewhere.add(kernelName(list));
+  }
   if (list.vm && maker === 'ubuntu')
     for (const f of makerList.fixes.get(KERNEL) ?? []) {
       const answer = f.kernel ? ubuntuKernel(list, f) : null;

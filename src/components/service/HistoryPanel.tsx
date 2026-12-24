@@ -73,8 +73,8 @@ export function HistoryPanel() {
 
   return (
     <FormSection id="history" title={t.title} description={t.intro}>
-      {state && state.servers.length === 0 && <p className="text-sm">{t.noServers}</p>}
-      {state && state.servers.length > 0 && (
+      {state?.servers.every((s) => s.machine) && <p className="text-sm">{t.noServers}</p>}
+      {state?.servers.some((s) => !s.machine) && (
         <div className="flex flex-wrap items-end gap-4">
           <Field label={t.follows} hint={t.followsHint} className="min-w-64 flex-1">
             {(id, hint) => (

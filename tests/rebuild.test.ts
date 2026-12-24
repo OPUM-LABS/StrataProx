@@ -187,6 +187,7 @@ describe('a project in the store', () => {
       rebuild: { of: 'prod', at: AT },
       ready: {},
       followsBackup: '0123456789abcdef',
+      devices: [{ connection: '0123456789abcdef', of: 'qdevice' }],
       backupServer: { collectedAt: AT, host: 'pbs', version: '4', datastores: [], jobs: [] },
       updateRound: startRound(lost.config, lost.servers, NOW),
       restoreTests: { done: [] },

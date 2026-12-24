@@ -19,9 +19,9 @@ import { isAdmin } from '../../lib/service.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import { ByHand } from './ByHand.tsx';
 import { PasswordForm } from './PasswordForm.tsx';
 import { ServerLogin } from './ServerLogin.tsx';
 import { useConnectedServers } from './useConnectedServers.ts';
@@ -321,14 +321,14 @@ function ServerRow({
           >
             <p className="text-sm">{t.repairText}</p>
           </PasswordForm>
-          <ByHand publicKey={publicKey}>
+          <ReaderByHand publicKey={publicKey}>
             {/* Only a read tells which collector is there now. */}
             {s.outdated && (
               <div>
                 <Button onClick={onRead}>{t.ranItAgain}</Button>
               </div>
             )}
-          </ByHand>
+          </ReaderByHand>
           {s.error?.kind === 'denied' && <p className={muted}>{t.deniedWhy}</p>}
         </div>
       )}
@@ -384,7 +384,7 @@ function Connect({
           return null;
         }}
         otherwise={({ address, hostKey }) => (
-          <ByHand publicKey={publicKey}>
+          <ReaderByHand publicKey={publicKey}>
             <div>
               <Button
                 onClick={() => {
@@ -402,29 +402,25 @@ function Connect({
                 {error}
               </p>
             )}
-          </ByHand>
+          </ReaderByHand>
         )}
       />
     </div>
   );
 }
 
-/** The block to run on the server, where root may not sign in with a password. */
-function ByHand({ publicKey, children }: { publicKey: string; children?: ReactNode }) {
+/** The block of the collector, where root may not sign in with a password. */
+function ReaderByHand({ publicKey, children }: { publicKey: string; children?: ReactNode }) {
   const t = useT().service.reading;
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer font-medium">{t.byHand}</summary>
-      <div className="mt-2 flex flex-col gap-3">
-        <p className="text-slate-600 dark:text-slate-400">{t.byHandText}</p>
-        <CodeBlock
-          title={t.script}
-          code={readerScript(publicKey)}
-          filename={READER_FILENAME}
-          foldable
-        />
-        {children}
-      </div>
-    </details>
+    <ByHand
+      title={t.byHand}
+      text={t.byHandText}
+      name={t.script}
+      code={readerScript(publicKey)}
+      filename={READER_FILENAME}
+    >
+      {children}
+    </ByHand>
   );
 }

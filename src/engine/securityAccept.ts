@@ -71,9 +71,9 @@ export interface UrgentHole {
  * What is worth a mail: used in attacks, or something can be done about it and an attack is likely
  * or Proxmox wrote an advisory. By hole and package, on however many machines.
  */
-export function urgentHoles(report: SecurityReport): UrgentHole[] {
+export function urgentHoles(machines: readonly CheckedMachine[]): UrgentHole[] {
   const out = new Map<string, UrgentHole>();
-  for (const m of report.machines) {
+  for (const m of machines) {
     if (m.findings.length === 0) continue;
     const attacked = new Set(attackedHoles(m).map((h) => h.id));
     for (const f of m.findings)

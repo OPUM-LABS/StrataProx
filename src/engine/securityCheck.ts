@@ -79,8 +79,14 @@ const PROXMOX_NAME =
 export const fromProxmox = (p: InstalledPackage): boolean =>
   PROXMOX_VERSION.test(p.sourceVersion) || PROXMOX_NAME.test(p.source) || PROXMOX_NAME.test(p.name);
 
-/** Repositories others add for Debian; their versions have nothing to do with the list of Debian. */
-const OTHER_MAKER = /ubuntu|nodesource|docker|sury|pgdg|percona|~bpo|\+bpo|mariadb|dotdeb|\+maria/i;
+/**
+ * Repositories others add for Debian; their versions have nothing to do with the list of Debian.
+ * `1.27.5-1~bookworm` is how nginx and many others name theirs, `+rpt1` is of the Raspberry Pi.
+ */
+const OTHER_MAKER =
+  /ubuntu|nodesource|docker|sury|pgdg|percona|~bpo|\+bpo|mariadb|dotdeb|\+maria|~(?:bullseye|bookworm|trixie|forky)|[+~]rp[it]\d/i;
+
+const RPM = /^(?:almalinux|rocky)$/;
 
 const majorOf = (version: string) => Number(/^(?:\d+:)?(\d+)/.exec(version)?.[1] ?? 0);
 
@@ -205,7 +211,16 @@ export function checkMachine(
   if (list.app && !list.os) return { ...out, unknown: 'image' };
   if (list.os !== 'debian' && !maker) return { ...out, unknown: 'system' };
   if (list.packages.length === 0)
-    return { ...out, unknown: list.app ? 'image' : list.vm ? 'files' : 'packages' };
+    return {
+      ...out,
+      unknown: list.app
+        ? maker && RPM.test(maker.maker)
+          ? 'database'
+          : 'image'
+        : machine.kind === 'vm'
+          ? 'files'
+          : 'packages',
+    };
   if (maker) {
     const theirs = lists.makers[maker.key];
     if (!theirs) return { ...out, unknown: 'list' };

@@ -224,6 +224,12 @@ export const service = {
     addresses: 'Not every server has a management address in the plan.',
     names: 'A server or cluster name has characters that Proxmox VE does not allow.',
     password: 'The server does not take this password for root.',
+    proxmox:
+      'This is a Proxmox server. Connect it on the page “Operation” under “Read over SSH”: there StrataProx reads more than its packages.',
+    rootLogin:
+      'The SSH server there lets nobody sign in as root, not even with a key. Allow it only for keys that can start a single command: write `PermitRootLogin forced-commands-only` into /etc/ssh/sshd_config, reload the SSH server and try again.',
+    noSudo:
+      'This account gets no root rights there with its password. Take one that may use sudo, or root, or run the block yourself.',
     noPassword: 'Set the root password for the installed servers first.',
     taken: 'Another machine is assigned to this server already. Take it back first.',
     noTool:

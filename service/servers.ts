@@ -6,8 +6,11 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { dayOf, summarize, type DaySummary } from '../src/engine/readHistory.ts';
 import { parseCollected } from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
+import { machineRead } from '../src/engine/machineRead.ts';
+import { MACHINE_SCRIPT, machineRemoval, machineSetup } from '../src/engine/machineScript.ts';
 import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import {
+  isAccount,
   splitAddress,
   READ_KEEP_DEFAULT,
   READ_TIME_DEFAULT,
@@ -48,7 +51,12 @@ interface Settings extends ReadSchedule {
 }
 
 const MAX_SERVERS = 100;
-const CURRENT = createHash('sha256').update(COLLECTOR_SCRIPT).digest('hex');
+/** What `sudo` says when it gives no root rights, also the one in Rust of a newer Ubuntu. */
+const NO_SUDO =
+  /^sudo(?:-rs)?: .*(?:password|authentication failed|sorry)|not in the sudoers|not allowed to/im;
+const hashOf = (script: string) => createHash('sha256').update(script).digest('hex');
+const CURRENT = hashOf(COLLECTOR_SCRIPT);
+const CURRENT_MACHINE = hashOf(MACHINE_SCRIPT);
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
@@ -62,6 +70,8 @@ export class ServiceError extends Error {
 function describe(text: string): Omit<NonNullable<ServiceServer['last']>, 'at'> | null {
   try {
     const d = JSON.parse(text) as Record<string, unknown>;
+    if (d.strataprox === 'machine')
+      return { name: String((d.system as { hostname?: unknown }).hostname), servers: 1, failed: 0 };
     if (d.strataprox === 'collector') {
       const system = d.system as { hostname?: unknown } | undefined;
       const name = String(system?.hostname ?? '');
@@ -263,12 +273,16 @@ export class Servers {
       key: readKey(this.dataDir),
       schedule: { at: this.settings.at, keepDays: this.settings.keepDays },
       zone: currentZone(),
-      servers: this.list.map(({ id, address, last, error, hostKey, collector }) => ({
-        ...{ id, address, last, error },
-        fingerprint: fingerprintOf(hostKey),
-        reading: this.running.has(id),
-        outdated: collector !== '' && collector !== CURRENT,
-      })),
+      servers: this.list.map(
+        ({ id, address, last, error, hostKey, collector, machine, signIn }) => ({
+          ...{ id, address, last, error },
+          fingerprint: fingerprintOf(hostKey),
+          reading: this.running.has(id),
+          outdated: collector !== '' && collector !== (machine ? CURRENT_MACHINE : CURRENT),
+          ...(machine ? { machine } : {}),
+          ...(signIn ? { signIn } : {}),
+        }),
+      ),
     };
   }
 
@@ -288,7 +302,7 @@ export class Servers {
   }
 
   /** `hostKey` is the one whose fingerprint was compared. */
-  add(address: string, hostKey: string): string {
+  add(address: string, hostKey: string, machine = false): string {
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
     if (!isHostKey(hostKey)) throw new ServiceError('input');
@@ -296,7 +310,10 @@ export class Servers {
     if (this.list.some((s) => s.address === name)) throw new ServiceError('known');
     if (this.list.length >= MAX_SERVERS) throw new ServiceError('input');
     const id = randomBytes(8).toString('hex');
-    this.list.push({ id, address: name, hostKey, collector: '', last: null, error: null });
+    this.list.push({
+      ...{ id, address: name, hostKey, collector: '', last: null, error: null },
+      ...(machine ? { machine: true as const } : {}),
+    });
     this.save();
     this.log(`Server added: ${name}`);
     return id;
@@ -307,21 +324,32 @@ export class Servers {
    * same block that can be run there by hand. It leaves the collector and a key that starts only
    * that. The password is used for this one connection and kept nowhere. A server that is known
    * keeps its ID and its kept days, also with another host key: `hostKey` is the compared one.
+   *
+   * With `user` it is a Linux machine that is no Proxmox server, and `user` signs in there.
    */
   async connect(
     address: string,
     hostKey: string,
     password: string,
+    user?: string,
   ): Promise<{ id: string } | { output: string }> {
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
-    if (!isHostKey(hostKey)) throw new ServiceError('input');
+    if (!isHostKey(hostKey) || (user !== undefined && !isAccount(user)))
+      throw new ServiceError('input');
     const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
-    const r = await this.block({ address: name, hostKey }, password, readerScript(readKey(this.dataDir))); // prettier-ignore
+    const before = this.list.find((s) => s.address === name);
+    // A server of the cluster does not become a machine beside it, or the other way round.
+    if (before && !!before.machine !== (user !== undefined)) throw new ServiceError('known');
+    const key = readKey(this.dataDir);
+    const script = user === undefined ? readerScript(key) : machineSetup(key);
+    const r = await this.block({ address: name, hostKey }, password, script, user);
     if ('output' in r) return r;
     this.log(`Allowed to read ${name}, with its password`);
-    const known = this.list.find((s) => s.address === name);
-    if (!known) return { id: this.add(name, hostKey) };
+    const known =
+      this.list.find((s) => s.address === name) ??
+      this.get(this.add(name, hostKey, user !== undefined));
+    if (user !== undefined) known.signIn = user;
     known.hostKey = hostKey;
     known.error = null;
     // Unknown until the next read, and no longer the old one.
@@ -331,14 +359,22 @@ export class Servers {
   }
 
   /** The same for a server that is connected, with the host key confirmed before. */
-  reconnect(id: string, password: string) {
-    const { address, hostKey } = this.get(id);
-    return this.connect(address, hostKey, password);
+  reconnect(id: string, password: string, user = '') {
+    const { address, hostKey, machine, signIn } = this.get(id);
+    return this.connect(address, hostKey, password, machine && (user || signIn || 'root'));
   }
 
   /** Takes the key and the collector off the server, then forgets it. */
-  async disconnect(id: string, password: string): Promise<{ ok: true } | { output: string }> {
-    const r = await this.block(this.get(id), password, readerRemoval());
+  async disconnect(
+    id: string,
+    password: string,
+    user = '',
+  ): Promise<{ ok: true } | { output: string }> {
+    const server = this.get(id);
+    if (user && !isAccount(user)) throw new ServiceError('input');
+    const r = server.machine
+      ? await this.block(server, password, machineRemoval(), user || server.signIn || 'root')
+      : await this.block(server, password, readerRemoval());
     if ('output' in r) return r;
     this.remove(id);
     return { ok: true };
@@ -349,20 +385,31 @@ export class Servers {
     { address, hostKey }: Pick<Stored, 'address' | 'hostKey'>,
     password: string,
     script: string,
+    /** Of a Linux machine: who signs in there. */
+    machine?: string,
   ): Promise<{ ok: true } | { output: string }> {
-    if (password === '' || password.length > 1024) throw new ServiceError('input');
+    if (password === '' || password.length > 1024 || /[\0\r\n]/.test(password))
+      throw new ServiceError('input');
     const { host, port } = splitAddress(address)!;
     const key = `block ${address}`;
     if (this.running.has(key)) throw new ServiceError('busy');
     const stop = new AbortController();
     this.running.set(key, stop);
     try {
-      const target = { id: 'connect', host, port, hostKey, user: this.user };
+      const target = { id: 'connect', host, port, hostKey, user: machine ?? this.user };
       const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(120_000)]);
-      const r = await runWithPassword(this.dataDir, target, password, script, signal);
+      const r = await runWithPassword(
+        ...([this.dataDir, target, password, script, signal] as const),
+        ...([undefined, undefined, machine !== undefined] as const),
+      );
       if (r.failure?.kind === 'denied') throw new ServiceError('password');
       if (r.failure?.kind === 'hostKey') throw new ServiceError('otherHostKey');
       if (r.failure?.kind === 'unreachable') throw new ServiceError('noAnswer');
+      const no = machine && /^strataprox-no (\w+)$/m.exec(r.output)?.[1];
+      if (no === 'proxmox') throw new ServiceError('proxmox');
+      if (no === 'login') throw new ServiceError('rootLogin');
+      if (no || (machine && r.code !== 0 && NO_SUDO.test(r.output)))
+        throw new ServiceError('noSudo');
       return r.code === 0 ? { ok: true } : { output: r.output };
     } finally {
       this.running.delete(key);
@@ -439,12 +486,15 @@ export class Servers {
         // Removed in the meantime.
         if (!this.list.includes(server)) return;
         const at = new Date(this.now()).toISOString();
-        const found = 'text' in r ? describe(r.text) : null;
+        const text =
+          'text' in r ? (server.machine ? JSON.stringify(machineRead(r.text, at)) : r.text) : '';
+        const found = 'text' in r ? describe(text) : null;
         if ('text' in r && found) {
-          writePrivate(this.path(id), r.text);
-          this.keepDay(id, r.text, new Date(this.now()));
+          writePrivate(this.path(id), text);
+          // The history is about the servers of the cluster.
+          if (!server.machine) this.keepDay(id, text, new Date(this.now()));
           try {
-            this.onRead(id, r.text);
+            this.onRead(id, text);
           } catch (e) {
             this.log(`Read ${server.address}: not put into its projects: ${String(e)}`);
           }

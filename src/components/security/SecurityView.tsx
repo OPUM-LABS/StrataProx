@@ -6,7 +6,7 @@ import {
   summarizeSecurity,
   type SecuritySummary,
 } from '../../engine/securitySummary.ts';
-import { withoutAccepted } from '../../engine/securityAccept.ts';
+import { decisions, onceEach, openHoles } from '../../engine/onceEach.ts';
 import { securityRows } from '../../engine/securityReport.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { csvFile } from '../../lib/csv.ts';
@@ -25,6 +25,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { AllowVms } from './AllowVms.tsx';
 import { Accepted } from './Accepted.tsx';
 import { AcceptContext } from './acceptContext.ts';
+import { Devices } from './Devices.tsx';
 import { Holes } from './Holes.tsx';
 import { MachineRow } from './MachineRow.tsx';
 import { NotChecked } from './NotChecked.tsx';
@@ -41,7 +42,20 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
   const T = useT();
   const t = T.security;
   const security = useSecurity();
-  const { ids, states, error } = security;
+  const { any, states, error } = security;
+  const isOn = states?.some((s) => s.on) ?? false;
+  /** Which VM of the cluster a device is, by its connection. */
+  const guests = useMemo(() => {
+    const all = (states ?? []).map((s, i) => ({ id: security.ids[i]!, report: s.report }));
+    const known = all.filter((x) => x.report !== null);
+    const once = onceEach(known.map((x) => x.report!));
+    return new Map(
+      known.flatMap(({ id }, i) => {
+        const guest = once[i]!.machines.find((m) => m.kind === 'device')?.id;
+        return guest === undefined ? [] : [[id, guest] as const];
+      }),
+    );
+  }, [states, security.ids]);
   const body = (): ReactNode => {
     if (!hasService)
       return (
@@ -49,7 +63,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
           {t.onlyHostedText}
         </Banner>
       );
-    if (ids.length === 0)
+    if (!any)
       return (
         <Banner tone="info" title={t.notConnected}>
           <p>{t.notConnectedText}</p>
@@ -84,7 +98,6 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
         )}
         {reports.length > 0 && <Report states={states} security={security} />}
         {reports.length === 0 && !working && <p className="text-sm">{t.nothingYet}</p>}
-        <Lists states={states} working={working} security={security} />
       </>
     );
   };
@@ -93,6 +106,15 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
       <GuideHeader title={t.title} intro={t.intro} onBack={onBack} />
       {error && <Banner tone="error" title={T.service.failures[error]} />}
       {body()}
+      {hasService && (
+        <Devices
+          guests={guests}
+          onRead={() => void (isOn ? security.check() : security.refresh())}
+        />
+      )}
+      {states && isOn && (
+        <Lists states={states} working={states.some((s) => s.working)} security={security} />
+      )}
     </div>
   );
 }
@@ -236,19 +258,22 @@ function Report({
   const dates = useDateLocale();
   const locale = useLocale();
   const [now] = useState(() => new Date().toISOString());
-  const split = useMemo(
-    () => states.flatMap((s) => (s.report ? [withoutAccepted(s.report, s.accepted, now)] : [])),
+  const { reports, taken } = useMemo(
+    () =>
+      openHoles(
+        states.flatMap(({ report, accepted }) => (report ? [{ report, accepted }] : [])),
+        now,
+      ),
     [states, now],
   );
-  const reports = useMemo(() => split.map((s) => s.report), [split]);
   const actions = useMemo(
     () => (canEdit ? { accept: security.accept, takeBack: security.takeBack } : {}),
     [security.accept, security.takeBack],
   );
   const save = () => {
     const { header, rows } = securityRows(
-      states.flatMap((s) => s.report ?? []),
-      states.flatMap((s) => s.accepted),
+      onceEach(states.flatMap((s) => s.report ?? [])),
+      decisions(states.map((s) => s.accepted)),
       locale,
       now,
     );
@@ -368,7 +393,7 @@ function Report({
       <StillRuns reports={reports} />
       <Processors reports={reports} />
       <AllowVms reports={reports} />
-      <Accepted taken={split.flatMap((s) => s.taken)} />
+      <Accepted taken={taken} />
       <Related />
       <NotChecked reports={reports} />
     </AcceptContext>

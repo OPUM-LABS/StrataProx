@@ -15,17 +15,17 @@ const whereOf = (m: CheckedMachine) =>
 
 /** One line for each urgent hole; `key` stays the same, whatever machines come and go. */
 export function urgentLines(
-  report: SecurityReport,
+  machines: readonly CheckedMachine[],
   locale: Locale,
 ): { key: string; text: string }[] {
   const t = MESSAGES[locale].security;
-  const all = urgentHoles(report);
-  return all.map(({ package: name, hole, finding, machines }, i) => {
-    const on = machines.slice(0, 5).map(whereOf).join(', ');
+  const all = urgentHoles(machines);
+  return all.map(({ package: name, hole, finding, machines: hit }, i) => {
+    const on = hit.slice(0, 5).map(whereOf).join(', ');
     const text = [
       `${hole.id} (${name})`,
       hole.attacked ? t.attackedNow : '',
-      `${on}${machines.length > 5 ? ' …' : ''}`,
+      `${on}${hit.length > 5 ? ' …' : ''}`,
       t.state[finding.state],
     ]
       .filter(Boolean)

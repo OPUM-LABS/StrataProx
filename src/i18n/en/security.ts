@@ -96,6 +96,8 @@ export const security = {
     unread: () => 'This server could not be read.',
     image: () =>
       'This image holds nothing but its program, so there is no list of packages. Look at the site of its maker.',
+    database: () =>
+      'The packages in this image lie in a database StrataProx could not read from outside.',
     agent: () => 'The guest agent of this VM did not answer.',
     refused: () =>
       'The guest agent of this VM may not hand out files. Some systems, such as AlmaLinux and Rocky Linux, switch that off.',
@@ -129,11 +131,54 @@ export const security = {
     points: [
       'The guest agent then hands out the name of the system, its kernel and the list of its installed packages. Nothing else is read, and nothing is run in the VM.',
       'Everybody sees the tag in Proxmox VE. Take it away, and StrataProx no longer looks into that VM.',
-      'This works with Debian, Ubuntu and Alpine.',
+      'This works with Debian, Ubuntu and Alpine. For AlmaLinux, Rocky Linux and for Docker in a VM, connect it under “Other Linux machines” instead.',
     ],
     which: 'Which VMs?',
     run: (node: string) => `Run this on ${node}. The tags the VMs have are kept:`,
     after: 'Then have the servers read again, or wait for the next night.',
+  },
+  devices: {
+    title: 'Other Linux machines',
+    intro:
+      'What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server of its own. In a VM it works as well, and also checks Docker in there.',
+    works:
+      'Works with Debian, Ubuntu, Alpine, and AlmaLinux and Rocky Linux from 9 on. On others StrataProx sees the system, but has no list for it.',
+    none: 'None is connected yet.',
+    connect: 'Connect a machine',
+    cancel: 'Cancel',
+    planned: (name: string) => `${name}: in your design, but not connected`,
+    connectIt: 'Connect it',
+    leaves:
+      'StrataProx signs in once and leaves two things there: a small script and a key that can start only this script. The script reads which packages are installed and changes nothing. After that StrataProx reads every night without a password.',
+    user: 'Account',
+    userHint: 'root, or an account that may use sudo.',
+    password: 'Its password',
+    passwordNote: 'The password is used for this one connection and kept nowhere.',
+    wrong: 'The machine does not take this password for this account.',
+    which: 'Is it a device of your design?',
+    another: 'No, another one',
+    go: 'Connect and read',
+    byHand: 'Or run a block on the machine yourself',
+    byHandText:
+      'For machines where nobody signs in with a password. Copy the block into a root shell there, for example after `sudo -i`. Its last line shows the fingerprint.',
+    script: 'Allow reading',
+    ranIt: 'The block ran there, connect',
+    last: (at: string) => `read ${at}`,
+    never: 'not read yet',
+    guest: (id: number) => `VM ${id} of this cluster, read from the inside`,
+    outdated:
+      'The script there is from an older StrataProx. Set it up again; the nightly read goes on.',
+    failed: 'the script did not finish.',
+    data: 'the answer is not complete.',
+    gone: 'A machine of this project is no longer connected.',
+    forget: 'Take it off the list',
+    removeText: (name: string) =>
+      `With the password, StrataProx also takes its key and the script off ${name}. In both cases what was read is deleted here.`,
+    removeBoth: 'Remove, also there',
+    removeConfirm: (name: string) =>
+      `Remove ${name} from StrataProx only? The key stays there until you run “sh /root/strataprox-machine.sh --remove” on the machine.`,
+    others: (n: number) => `Connected, but not in this project (${n})`,
+    othersText: 'StrataProx reads these machines too. Take one over, or remove it.',
   },
   /** What was started before an update replaced its files. */
   stale: {
@@ -144,6 +189,8 @@ export const security = {
       'Shut each one down and start it again; a restart from inside is not enough. Or move it while it runs to a server that has the update.',
     server:
       'The simplest way is to restart the server, as the update round does. The guests move away before.',
+    device:
+      'Restart these services, or the whole machine. After an update of the libraries that is the simplest way.',
     container: (node: string) => `Restart these services, on ${node}:`,
     whole: (node: string) => `Restart the whole container, on ${node}:`,
   },
@@ -152,7 +199,7 @@ export const security = {
     intro:
       'Vulnerabilities of the processor itself. An attacker in one guest could read what belongs to another one.',
     good: (n: number) =>
-      `The kernel protects ${n === 1 ? 'the server' : `all ${n} servers`} against all it knows.`,
+      `The kernel protects ${n === 1 ? 'the machine' : `all ${n} machines`} against all it knows.`,
     off: 'The protection is switched off (mitigations=off). That is faster, but only right where you trust every guest.',
     old: 'The updates of the processor are too old:',
     noMicrocode:
@@ -226,7 +273,8 @@ export const security = {
     intro: 'Nothing is known about these. That does not mean that they are safe.',
     vm: 'VMs nobody has allowed StrataProx to look into',
     vmSoon: 'VMs that are allowed: the next read will tell',
-    vmSystem: 'VMs with a system there is no list for, such as Windows',
+    vmSystem:
+      'VMs with a system the guest agent does not help with, such as AlmaLinux, Rocky Linux or Windows',
     vmAgent: 'VMs whose guest agent does not answer',
     vmRefused: 'VMs that did not hand out the list of their packages',
     container: 'Containers whose server was not read',
@@ -235,7 +283,13 @@ export const security = {
     packages: 'Machines whose packages are not known',
     list: 'Machines whose list could not be fetched',
     image: 'Images with nothing but a program in them',
-    docker: 'Docker in these guests, as none of its containers could be read',
+    database: 'Images whose packages could not be read',
+    docker: 'Docker in these, as none of its containers could be read',
+    devices: 'Devices of your design that are not connected here',
+    devicesText:
+      'Connect the backup server on the page “Operation”, and Linux machines below. For switches, UPSs and the like StrataProx has no way in yet: look for new firmware on the site of the maker now and then.',
+    appsOther: (n: number) =>
+      `${n} ${n === 1 ? 'container' : 'containers'} on the other machines that neither Docker nor Podman of root knows, such as those of Kubernetes or of another user`,
     elsewhere: 'Some packages from elsewhere in these',
     unread: 'Servers that could not be read',
     late: 'Left out, because the read took too long',

@@ -22,14 +22,35 @@ StrataProx looks into a VM only if you allow it, by the tag `strataprox-packages
 the command. The guest agent then hands out the name of the system, its kernel and the list of its packages. Nothing is
 run in the VM, and without the tag nothing is read any more.
 
-This works with Debian, Ubuntu and Alpine. AlmaLinux and Rocky Linux do not let their agent hand out files, and there is
-no list for Windows.
+This works with Debian, Ubuntu and Alpine. AlmaLinux and Rocky Linux do not let their agent hand out files: connect such
+a VM as described below. There is no list for Windows.
+
+## Other Linux machines
+
+What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server of its own. It also works in a VM, and
+then covers what the guest agent cannot: Docker in the VM, AlmaLinux and Rocky Linux. Such a VM counts once.
+
+1. Under **Other Linux machines**, choose **“Connect a machine”** and enter its address.
+2. Compare the fingerprint with the one on the console of the machine.
+3. Enter an account and its password, then **“Connect and read”**. It has to be root or an account that may use `sudo`.
+
+**Nobody may sign in with a password there?** Then unfold **“Or run a block on the machine yourself”** after step 2.
+
+**“The SSH server there lets nobody sign in as root”?** StrataProx needs root to see what runs, but its key can start only
+one script. Allow exactly that in `/etc/ssh/sshd_config`, then reload the SSH server:
+
+```text
+PermitRootLogin forced-commands-only
+```
+
+A Proxmox VE server or Proxmox Backup Server does not belong here: [connect it as a server](read-servers.md).
 
 ## Docker and Podman
 
-What runs in Docker or Podman, in a container of Proxmox VE or on a server, is listed with its image. StrataProx looks at
+What runs in Docker or Podman, in a container of Proxmox VE, on a server or on another Linux machine, is listed with its
+image. StrataProx looks at
 the packages of the system in the image. What the program itself brings along, such as packages of npm, pip or Go, is not
-checked. Neither is Docker inside a VM.
+checked. Docker inside a VM is checked if you connect the VM as another Linux machine.
 
 ## Deciding and following up
 
@@ -42,11 +63,11 @@ checked. Neither is Docker inside a VM.
 
 ## What it can and cannot tell
 
-| Checked                                                                         | Not checked                                                 |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Packages of Debian 12, 13 and 14 on servers and in containers                   | Programs installed by hand, and packages from other sources |
-| Packages of Alpine, Ubuntu, AlmaLinux and Rocky Linux (from 9 on) in containers | Other systems, such as Fedora, openSUSE or Arch             |
-| Packages of Proxmox, by its security advisories                                 | Mistakes in the configuration, web applications, firmware   |
+| Checked                                                           | Not checked                                                 |
+| ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| Packages of Debian 12, 13 and 14                                  | Programs installed by hand, and packages from other sources |
+| Packages of Alpine, Ubuntu, AlmaLinux and Rocky Linux (from 9 on) | Other systems, such as Fedora, openSUSE or Arch             |
+| Packages of Proxmox, by its security advisories                   | Mistakes in the configuration, web applications, firmware   |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -55,6 +76,10 @@ A list can only hold what somebody has reported. No finding does not mean that n
 - **Nothing about your network goes out.** StrataProx downloads the lists whole and compares them itself. It never asks
   about a single package.
 - **It only looks.** It installs nothing and tries nothing out against your servers.
+- **On another Linux machine** it leaves a small script and a key that can start only this script. The script hands out
+  the name of the system, the kernel, the list of packages, the hardware addresses of the network cards, which services
+  still run old files, and the name, image and packages of each container. The password is used for one connection and
+  kept nowhere. **Remove** takes both away again.
 
 <details>
 <summary>Technical details</summary>
@@ -72,6 +97,11 @@ A list can only hold what somebody has reported. No finding does not mean that n
   page says so.
 - **A slow or missing list** holds up only the machines that need it. The email says so when one could not be fetched
   for more than three days.
+- **The kernel** counts as it runs, not as it is installed. One that nobody has a list for, such as that of a Raspberry Pi,
+  from backports or built by hand, is named as not checked.
+- **Another Linux machine** gets `/usr/local/lib/strataprox/machine.sh` and a line in root's `authorized_keys`. By hand it
+  goes away with `sh /root/strataprox-machine.sh --remove`. Docker and Podman are asked with `ps`, `inspect` and `cp`;
+  nothing is run in a container. Those of Kubernetes, or of Podman without root, are only counted.
 - **Limits,** so that no container can disturb the read: 20,000 packages for each machine and 300 containers of Docker
   on each server. What goes beyond is named as not checked.
 - **Files:** `security/` in the data folder. Switching it off deletes them.

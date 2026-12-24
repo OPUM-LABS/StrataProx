@@ -22,7 +22,14 @@ export interface ServiceServer {
   error: { at: string; kind: ReadErrorKind; detail: string } | null;
   /** The collector on the server is another one than the app's. */
   outdated: boolean;
+  /** A Linux machine that is no Proxmox server (engine/machineScript.ts). */
+  machine?: true;
+  /** Of a machine: who signed in there when it was set up. */
+  signIn?: string;
 }
+
+/** Names of accounts, as Linux allows them. */
+export const isAccount = (name: string): boolean => /^[a-z_][a-z0-9_.-]{0,31}$/i.test(name);
 
 /** When the service reads every server at night, and how many days it keeps (v2.0 item 4). */
 export interface ReadSchedule {
@@ -63,6 +70,10 @@ export type ServiceErrorCode =
   | 'names'
   /** The server did not take the root password. */
   | 'password'
+  /** A Linux machine: it is a Proxmox server, lets nobody in as root, or gives no root rights. */
+  | 'proxmox'
+  | 'rootLogin'
+  | 'noSudo'
   /** Installing by itself (item 6): no root password set yet. */
   | 'noPassword'
   /** Another machine is assigned to this server already. */

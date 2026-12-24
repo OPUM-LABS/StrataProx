@@ -326,7 +326,7 @@ describe('what is decided', () => {
 
   it('goes into the mail once, the attacked ones first', async () => {
     const s = await start();
-    const lines = s.security.urgent(ID, 'en');
+    const lines = s.security.urgent([ID], 'en');
     expect(lines[0]!.key).toMatch(/^hole:openssl:CVE-2026-10/);
     expect(lines[0]!.text).toMatch(
       /^CVE-2026-10\d\d \(openssl\) · used in attacks · dns \(200\) · Update it$/,
@@ -335,9 +335,9 @@ describe('what is decided', () => {
     expect(lines.find((l) => l.text.startsWith('And '))!.text).toBe(`And ${lines.length - 15} more, on the page “Security”.`); // prettier-ignore
     const n = lines.length;
     await s.accept();
-    expect(s.security.urgent(ID, 'de')).toHaveLength(n - 1);
+    expect(s.security.urgent([ID], 'de')).toHaveLength(n - 1);
     s.security.switch(false);
-    expect(s.security.urgent(ID, 'en')).toEqual([]);
+    expect(s.security.urgent([ID], 'en')).toEqual([]);
   });
 
   it('is a table with a row for each', async () => {
@@ -397,7 +397,7 @@ describe('when something goes wrong', () => {
     // One without packages of Proxmox lacks nothing.
     expect(machines.find((m) => m.id === 201)!.noAdvisories).toBeUndefined();
     expect(summarizeSecurity([s.state().report!]).unknown).toBeGreaterThanOrEqual(2);
-    expect(s.security.urgent(ID, 'en').some((l) => l.key.startsWith('holes-lists'))).toBe(true);
+    expect(s.security.urgent([ID], 'en').some((l) => l.key.startsWith('holes-lists'))).toBe(true);
   });
 
   it('a container with a strange name for its system spoils nothing', async () => {
@@ -420,7 +420,7 @@ describe('when something goes wrong', () => {
     s.last.at = '2026-12-24T05:00:00Z';
     await s.security.check(ID);
     expect(s.state()).toMatchObject({ fresh: false, broken: expect.any(String) as string });
-    expect(s.security.urgent(ID, 'en')[0]!.text).toContain('failed');
+    expect(s.security.urgent([ID], 'en')[0]!.text).toContain('failed');
   });
 
   it('two servers at once share one download', async () => {

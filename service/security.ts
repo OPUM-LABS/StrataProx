@@ -4,13 +4,13 @@ import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
 import { ALLOWED_TAG } from '../src/engine/allowVms.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
+import { guestMacs, openHoles } from '../src/engine/onceEach.ts';
 import {
   advisoriesToLookAt,
   checkMachine,
   DEBIAN_RELEASES,
   type SecurityLists,
 } from '../src/engine/securityCheck.ts';
-import { withoutAccepted } from '../src/engine/securityAccept.ts';
 import { urgentLines } from '../src/engine/securityReport.ts';
 import { processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
 import { updatesUntil } from '../src/engine/systemSupport.ts';
@@ -31,7 +31,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 8;
+const RULES = 9;
 /** So long nobody waits for a slow mirror: then the page shows what there is, and the rest later. */
 const PATIENCE = 20_000;
 /** One comparison must never hold up the reads of the next night. */
@@ -263,18 +263,22 @@ export class Security {
     const guestName = (gid: number) => str(guests.get(gid)?.name) || String(gid);
     const checked: CheckedMachine[] = [];
     const oldVms: SecurityReport['oldVms'] = [];
+    const macs = guestMacs(roots);
     for (const { root, lists: mine } of machines) {
       const node = str(obj(root.system).hostname);
+      const device = root.strataprox === 'machine';
+      const itself = device ? ('device' as const) : ('server' as const);
       const kernel = str(obj(root.system).kernel).trim();
       const still = staleFacts(root);
       const cpu = processorHoles(
         root,
-        mine?.find((l) => l.id === undefined && !l.app),
+        // Another system has another name for the updates of the processor.
+        mine?.find((l) => l.id === undefined && !l.app && (!device || l.kind === 'dpkg')),
       );
       for (const vm of still?.vms ?? [])
         oldVms.push({ id: vm, name: str(guests.get(vm)?.name) || String(vm), node });
       if (!mine) {
-        checked.push({ kind: 'server', node, name: node, ...nothing, unknown: 'packages' });
+        checked.push({ kind: itself, node, name: node, ...nothing, unknown: 'packages' });
         continue;
       }
       const read = new Set(mine.flatMap((l) => (l.app ? [l.id] : [])));
@@ -282,11 +286,14 @@ export class Security {
         const server = l.id === undefined && !l.app;
         const until = updatesUntil(l.os, l.version);
         const stale =
-          still && !l.vm && !l.app && (server ? still.server : (still.containers.get(l.id!) ?? []));
+          still &&
+          (device || !l.vm) &&
+          !l.app &&
+          (server ? still.server : (still.containers.get(l.id!) ?? []));
         checked.push({
           ...checkMachine(
             server
-              ? { kind: 'server', node, name: node, system: systemOf(l), kernel }
+              ? { kind: itself, node, name: node, system: systemOf(l), kernel }
               : {
                   kind: l.app ? 'app' : l.vm ? 'vm' : 'container',
                   ...(l.id === undefined ? {} : { id: l.id }),
@@ -298,7 +305,7 @@ export class Security {
                   system: systemOf(l),
                   ...(l.uname?.endsWith('-pve') ? { kernel: l.uname } : {}),
                 },
-            { ...l, docker: (l.docker || (!!l.vm && l.packages.some((p) => DOCKER.test(p.name)))) && !l.app && !read.has(l.id) }, // prettier-ignore
+            { ...l, docker: (l.docker || (!!l.vm && !device && l.packages.some((p) => DOCKER.test(p.name)))) && !l.app && !read.has(l.id) }, // prettier-ignore
             lists,
           ),
           ...(until && until < new Date(this.now()).toISOString().slice(0, 10)
@@ -306,6 +313,8 @@ export class Security {
             : {}),
           ...(stale ? { stale } : {}),
           ...(server && cpu ? { cpu } : {}),
+          ...(server && device ? { macs: arr(root.macs).map(str) } : {}),
+          ...(l.id && !l.app && macs.has(l.id) ? { macs: macs.get(l.id)! } : {}),
         });
       }
     }
@@ -313,6 +322,7 @@ export class Security {
       checked.push({ kind: 'server', node: host, name: host, ...nothing, unknown: 'unread' });
     const seen = new Set(checked.flatMap((m) => (m.kind === 'app' ? [] : (m.id ?? []))));
     const appsLeft = all.reduce((n, l) => n + (l.appsLeft ?? 0), 0);
+    const appsOther = roots.reduce((n, r) => n + (num(r.appsOther) ?? 0), 0);
     return {
       at: new Date(this.now()).toISOString(),
       readAt: str(roots[0]?.collectedAt),
@@ -332,6 +342,7 @@ export class Security {
                 why: whyNot(gid, str(g.tags), str(g.status) === 'running', roots),
               }),
           node: str(g.node),
+          ...(macs.has(gid) ? { macs: macs.get(gid)! } : {}),
         }))
         .sort((a, b) => a.id - b.id),
       oldVms: oldVms.sort((a, b) => a.id - b.id),
@@ -342,6 +353,7 @@ export class Security {
       })),
       ...(lists.missing?.length ? { missing: [...lists.missing] } : {}),
       ...(appsLeft > 0 ? { appsLeft } : {}),
+      ...(appsOther > 0 ? { appsOther } : {}),
     };
   }
 
@@ -358,22 +370,32 @@ export class Security {
     this.memory.takeBack(id, key);
   }
 
-  /** What belongs into the mail after the nightly read; the key stays the same for one hole. */
-  urgent(id: string, locale: Locale): NightItem[] {
-    if (!this.on) return [];
+  /**
+   * What belongs into the mail after the nightly read, for all connections of a project; the key
+   * stays the same for one hole.
+   */
+  urgent(ids: readonly string[], locale: Locale): NightItem[] {
+    if (!this.on || ids.length === 0) return [];
     const t = MESSAGES[locale].security.mail;
-    const report = this.known(id)?.report;
+    const all = ids.flatMap((id) => {
+      const report = this.known(id)?.report;
+      return report ? [{ report, accepted: this.memory.accepted(id) }] : [];
+    });
     const now = new Date(this.now()).toISOString();
     // Silence would look like safety.
     const old = this.lists.overdue();
     return [
-      ...(this.broken.has(id) ? [{ key: `holes-broken:${id}`, text: t.broken }] : []),
+      ...ids
+        .filter((id) => this.broken.has(id))
+        .slice(0, 1)
+        .map((id) => ({ key: `holes-broken:${id}`, text: t.broken })),
       ...(old.length > 0
         ? [{ key: `holes-lists:${old.join()}`, text: t.lists(old.join(', ')) }]
         : []),
-      ...(report
-        ? urgentLines(withoutAccepted(report, this.memory.accepted(id), now).report, locale)
-        : []),
+      ...urgentLines(
+        openHoles(all, now).reports.flatMap((r) => r.machines),
+        locale,
+      ),
     ];
   }
 

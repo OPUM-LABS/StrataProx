@@ -1,5 +1,7 @@
-import { useT } from '../../i18n/index.ts';
+import { deviceList } from '../../engine/deviceList.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import type { SecurityReport } from '../../model/securityFacts.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 
 /** What nobody looked into, as plainly as what was found: silence would look like safety. */
@@ -7,6 +9,14 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
   const t = useT().security;
   const machines = reports.flatMap((r) => r.machines);
   const left = reports.reduce((n, r) => n + (r.appsLeft ?? 0), 0);
+  const other = reports.reduce((n, r) => n + (r.appsOther ?? 0), 0);
+  const locale = useLocale();
+  const config = useProject((s) => s.config);
+  const devices = useProject((s) => s.devices);
+  const backup = useProject((s) => s.followsBackup);
+  const planned = deviceList(config, locale)
+    .filter((d) => !devices?.some((x) => x.of === d.key) && !(backup && d.key === 'pbs'))
+    .map((d) => (d.name ? `${d.name} (${d.label})` : d.label));
   const unread = reports.flatMap((r) => r.unread);
   const names = (list: { name: string; id?: number; image?: string }[]) =>
     list
@@ -44,6 +54,7 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
     { text: t.not.packages, list: machines.filter((m) => m.unknown === 'packages') },
     { text: t.not.list, list: machines.filter((m) => m.unknown === 'list') },
     { text: t.not.image, list: machines.filter((m) => m.unknown === 'image') },
+    { text: t.not.database, list: machines.filter((m) => m.unknown === 'database') },
     { text: t.not.docker, list: machines.filter((m) => m.docker) },
     { text: t.not.elsewhere, list: machines.filter((m) => m.elsewhere.length > 0) },
   ].filter((g) => g.list.length > 0);
@@ -57,6 +68,14 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
           </li>
         ))}
         {left > 0 && <li className="font-medium">{t.not.appsLeft(left)}</li>}
+        {other > 0 && <li className="font-medium">{t.not.appsOther(other)}</li>}
+        {planned.length > 0 && (
+          <li>
+            <p className="font-medium">{t.not.devices}</p>
+            <p className="break-words text-slate-600 dark:text-slate-400">{planned.join(', ')}</p>
+            <p className="text-slate-600 dark:text-slate-400">{t.not.devicesText}</p>
+          </li>
+        )}
         <li>
           <p className="font-medium">{t.not.always}</p>
           <p className="text-slate-600 dark:text-slate-400">{t.not.alwaysText}</p>

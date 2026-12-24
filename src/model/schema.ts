@@ -1684,6 +1684,16 @@ export const RestoreTestsSchema = z.object({
 });
 export type RestoreTests = z.infer<typeof RestoreTestsSchema>;
 
+export const MAX_DEVICES = 100;
+/** Something beside the servers that StrataProx reads by itself. */
+export const DeviceSchema = z.object({
+  /** Its connection in the self-hosted StrataProx. */
+  connection: z.string().regex(/^[0-9a-f]{16}$/),
+  /** The device of the design it is, by its key (model/naming.ts). */
+  of: z.string().max(80).optional(),
+});
+export type Device = z.infer<typeof DeviceSchema>;
+
 export const ProjectDataSchema = z.preprocess(
   upgradeProject,
   z.object({
@@ -1724,6 +1734,8 @@ export const ProjectDataSchema = z.preprocess(
       .string()
       .regex(/^[0-9a-f]{16}$/)
       .optional(),
+    /** Linux machines beside the cluster, or VMs read from the inside, by their connection there. */
+    devices: z.array(DeviceSchema).max(MAX_DEVICES).optional(),
     /** What the backup server said about itself when it was last read. */
     backupServer: BackupServerFactsSchema.optional(),
     updateRound: UpdateRoundSchema.optional(),

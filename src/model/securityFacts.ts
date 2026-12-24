@@ -51,8 +51,11 @@ export interface ProcessorHoles {
 }
 
 export interface CheckedMachine {
-  /** `app`: a container of Docker or Podman, inside of a guest or a server. */
-  kind: 'server' | 'container' | 'vm' | 'app';
+  /**
+   * `app`: a container of Docker or Podman, inside of a guest or a server. `device`: a Linux
+   * machine StrataProx reads by itself, beside the cluster or a VM from the inside.
+   */
+  kind: 'server' | 'container' | 'vm' | 'app' | 'device';
   /** Of a guest, or of the one it runs in. */
   id?: number;
   /** The server it runs on, or its own name. */
@@ -60,6 +63,8 @@ export interface CheckedMachine {
   name: string;
   /** “Debian 13”; '' = not told. */
   system: string;
+  /** Of a guest or a device: the addresses of its network cards, to tell that they are the same. */
+  macs?: string[];
   /** Packages that were compared. */
   checked: number;
   findings: Finding[];
@@ -87,7 +92,8 @@ export interface CheckedMachine {
   /**
    * Why nothing could be said at all; missing = it was compared. Of a VM: its `agent` does not
    * answer, it `refused` to hand out files, or the list of its packages was not found (`files`).
-   * An `image` with nothing but a program has no list of packages. The read took too long (`late`),
+   * An `image` with nothing but a program has no list of packages; that of others lies in a
+   * `database` that could not be read there. The read took too long (`late`),
    * or the server could not be read (`unread`).
    */
   unknown?:
@@ -99,6 +105,7 @@ export interface CheckedMachine {
     | 'refused'
     | 'files'
     | 'image'
+    | 'database'
     | 'late'
     | 'unread';
 }
@@ -132,6 +139,7 @@ export interface SecurityReport {
     name: string;
     kind: 'vm' | 'container';
     node: string;
+    macs?: string[];
     /**
      * Of a VM: nobody has allowed it yet (`allow`), there is no list for its `system`, its
      * `agent` does not answer, or it is allowed and the next read will tell (`soon`).
@@ -145,6 +153,8 @@ export interface SecurityReport {
   missing?: ('proxmox' | 'attacked')[];
   /** Containers of Docker beyond the number that is read. */
   appsLeft?: number;
+  /** Of devices: containers neither Docker nor Podman told about, such as those of Kubernetes. */
+  appsOther?: number;
   /** Advisories about installed packages that no program can read. */
   look: { id: string; title: string; url: string }[];
 }

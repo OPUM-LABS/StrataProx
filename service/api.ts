@@ -37,6 +37,9 @@ const STATUS: Record<ServiceError['code'], number> = {
   addresses: 400,
   names: 400,
   password: 403,
+  proxmox: 409,
+  rootLogin: 409,
+  noSudo: 403,
   noPassword: 409,
   taken: 409,
   noTool: 409,
@@ -339,9 +342,17 @@ export async function api(
         await servers.readCluster(text('address'), text('hostKey'), text('password')),
       );
     if (path === '/api/servers/connect')
-      return json(200, await servers.connect(text('address'), text('hostKey'), text('password')));
+      return json(
+        200,
+        await servers.connect(
+          ...([text('address'), text('hostKey'), text('password')] as const),
+          given.machine === true ? text('user') || 'root' : undefined,
+        ),
+      );
     if (path === '/api/servers')
-      return json(200, { id: servers.add(text('address'), text('hostKey')) });
+      return json(200, {
+        id: servers.add(text('address'), text('hostKey'), given.machine === true),
+      });
     if (path === '/api/servers/schedule') {
       servers.schedule({ at: text('at'), keepDays: Number(given.keepDays) });
       return json(200, {});
@@ -352,9 +363,13 @@ export async function api(
       void servers.read(id, peers);
       return json(202, {});
     }
-    if (id && action === 'connect') return json(200, await servers.reconnect(id, text('password')));
-    if (id && action === 'disconnect')
-      return json(200, await servers.disconnect(id, text('password')));
+    if (id && action === 'connect')
+      return json(200, await servers.reconnect(id, text('password'), text('user')));
+    if (id && action === 'disconnect') {
+      const gone = await servers.disconnect(id, text('password'), text('user'));
+      if ('ok' in gone) security?.forget(id);
+      return json(200, gone);
+    }
     if (id && action === 'remove') {
       servers.remove(id);
       security?.forget(id);
