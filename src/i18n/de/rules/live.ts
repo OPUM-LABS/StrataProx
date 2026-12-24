@@ -114,6 +114,13 @@ export const live: Translation<typeof en> = {
     eager: (good) =>
       `Diese Server lagern ausserdem früh aus: Linux schafft so Platz für zwischengespeicherte Dateien. Proxmox empfiehlt für Server eine Swappiness von ${good}: \`sysctl -w vm.swappiness=${good}\`; mit der Zeile \`vm.swappiness = ${good}\` in \`/etc/sysctl.d/99-swappiness.conf\` bleibt es nach einem Neustart so.`,
   },
+  'live.nic-names': {
+    label: 'Die Netzwerkkarten haben feste Namen',
+    title: (n) =>
+      `Die Namen der Netzwerkkarten können sich auf ${n === 1 ? '1 Server' : `${n} Servern`} ändern`,
+    detail:
+      'Solche Namen kommen vom Platz der Karte im Server. Nach einem Update des Kernels oder mit einer neuen Karte in einem anderen Slot können sie anders sein, und dann hat der Server kein Netz. Proxmox VE 9 bindet Namen wie nic0 an die Karte selbst.',
+  },
   'live.swap-limits': {
     label: 'Die Container können den Swap nicht füllen',
     title: (n) =>

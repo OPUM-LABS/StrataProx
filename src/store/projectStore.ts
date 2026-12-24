@@ -8,7 +8,8 @@ import {
   moveBridge,
   removeBridge,
 } from '../engine/moreBridges.ts';
-import type { Device, MoreBridge, RestoreTests, UpdateRound } from '../model/schema.ts';
+import type { Device, MoreBridge, NicRound, RestoreTests, UpdateRound } from '../model/schema.ts'; // prettier-ignore
+import { type Rename, withCardNames } from '../engine/nicRename.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -278,6 +279,9 @@ export interface ProjectState extends ProjectData {
   storeBackupServer: (facts: BackupServerFacts) => void;
   /** The open round of updates; undefined ends it. */
   setUpdateRound: (round: UpdateRound | undefined) => void;
+  setNicRound: (round: NicRound | undefined) => void;
+  /** The cards of a server have new names now: the design follows, which is no edit of it. */
+  cardsRenamed: (node: number, renames: readonly Rename[]) => void;
   setRestoreTests: (tests: RestoreTests | undefined) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
@@ -333,6 +337,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.devices ? { devices: state.devices } : {}),
     ...(state.backupServer ? { backupServer: state.backupServer } : {}),
     ...(state.updateRound ? { updateRound: state.updateRound } : {}),
+    ...(state.nicRound ? { nicRound: state.nicRound } : {}),
     ...(state.restoreTests ? { restoreTests: state.restoreTests } : {}),
   };
 }
@@ -1030,6 +1035,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              nicRound: undefined,
               restoreTests: undefined,
             });
             const before: ProjectData = {
@@ -1081,6 +1087,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              nicRound: undefined,
               restoreTests: undefined,
               testResults: undefined,
               routinesDone: undefined,
@@ -1105,6 +1112,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               devices: undefined,
               backupServer: undefined,
               updateRound: undefined,
+              nicRound: undefined,
               restoreTests: undefined,
               testResults: undefined,
               routinesDone: undefined,
@@ -1126,6 +1134,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setFollowsBackup: (server) => set({ followsBackup: server ?? undefined }),
           setDevices: (devices) => set({ devices: devices.length > 0 ? devices : undefined }),
           setUpdateRound: (updateRound) => set({ updateRound }),
+          setNicRound: (nicRound) => set({ nicRound }),
+          cardsRenamed: (node, renames) => {
+            const { config, asRuns } = get();
+            const next = withCardNames(config, node, renames);
+            if (!ProjectConfigSchema.safeParse(next).success) return;
+            next.meta.updatedAt = now().toISOString();
+            set({
+              config: next,
+              ...(asRuns ? { asRuns: withCardNames(asRuns, node, renames) } : {}),
+            });
+          },
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           storeBackupServer: (backupServer) => set({ backupServer }),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),

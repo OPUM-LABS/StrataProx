@@ -5,6 +5,7 @@ import {
   Cpu,
   Database,
   HardDrive,
+  Network,
   Pencil,
   Server,
   ServerCrash,
@@ -13,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { toHash } from '../../lib/hashNav.ts';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { changeNames } from '../../engine/changeNames.ts';
 import { isBuilt } from '../../engine/changePicture.ts';
 import {
@@ -26,6 +27,7 @@ import {
   type ChangeBlocker,
   type QuickChange,
 } from '../../engine/changePlan.ts';
+import { cardRows, renamesOf } from '../../engine/nicRename.ts';
 import { allNodes, nodeInfo } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -285,6 +287,13 @@ function CommonChanges({ locked, folded }: SectionProps) {
   const updateCluster = useProject((s) => s.updateCluster);
   const updateMeta = useProject((s) => s.updateMeta);
   const c = useT().projects.change;
+  const { nics } = useT().guided;
+  const servers = useProject((s) => s.servers);
+  const naming = useProject((s) => s.nicRound !== undefined);
+  const cards = useMemo(
+    () => Object.keys(renamesOf(cardRows(config, servers))).length,
+    [config, servers],
+  );
   const n = config.cluster.nodeCount;
   const can = removable(config);
   const [chosen, setLeaving] = useState<number | null>(null);
@@ -337,6 +346,16 @@ function CommonChanges({ locked, folded }: SectionProps) {
             )}
           </Card>
         ))}
+        {(naming || cards > 0) && (
+          <Card
+            id="nic-names"
+            icon={Network}
+            title={nics.title}
+            text={nics.short}
+            action={naming ? nics.goOn : nics.open}
+            onStart={() => (window.location.hash = toHash({ view: 'nic-names' }))}
+          />
+        )}
       </Cards>
     </FormSection>
   );

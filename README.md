@@ -143,8 +143,8 @@ docker compose logs strataprox              # shows the setup code
   allow it) VMs have, which are used in attacks, what to update, and what could not be checked. Only by what the
   makers of the packages say, and nothing about your network goes out. For switches, firewalls and UPS cards it reminds
   you to look for new firmware, and warns you when something of the maker is used in attacks.
-- **Guided work on the running cluster:** install updates server by server while the guests go on running, and test the
-  restore of one guest after the other. Every command is shown, StrataProx runs none of them.
+- **Guided work on the running cluster:** install updates server by server while the guests go on running, give the network
+  cards fixed names that mean the same on every server, and test the restore of one guest after the other. Every command is shown, StrataProx runs none of them.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
   All guests are in a list as in Proxmox VE and saved in the project, tagged on the servers, listed in

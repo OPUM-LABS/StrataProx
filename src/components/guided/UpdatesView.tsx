@@ -1,13 +1,10 @@
-import { ArrowDown, Check } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   afterUpdate,
-  backBlocks,
   beforeRound,
   checkCommands,
   currentServer,
-  emptyBlocks,
-  giveUpBlocks,
   needsRestart,
   nextPart,
   partsOf,
@@ -17,7 +14,6 @@ import {
   startRound,
   unsetNoout,
   UPDATE_COMMANDS,
-  usesHa,
   type RoundPart,
   type ServerUpdates,
 } from '../../engine/updateRound.ts';
@@ -40,6 +36,7 @@ import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { WaitingUpdates } from '../operation/WaitingUpdates.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
+import { Back, Empty, GiveUp, Next, Texts } from './RoundParts.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['before', 'servers', 'after'] as const;
@@ -158,7 +155,9 @@ export function UpdatesView() {
         )}
       </GuidePart>
 
-      {round && at !== 'after' && <GiveUp round={round} config={config} />}
+      {round && at !== 'after' && (
+        <GiveUp round={round} config={config} onGo={() => setRound(undefined)} />
+      )}
     </div>
   );
 }
@@ -253,10 +252,10 @@ function ServerPart({
     >
       <Track steps={parts.map((p) => ({ label: t.parts[p], state: stateOf(p) }))} />
       <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
-      {round.part === 'empty' && <Empty {...props} />}
+      {round.part === 'empty' && <Empty {...props} host={server.host} />}
       {round.part === 'update' && <Update {...props} />}
       {round.part === 'check' && <CheckServer {...props} />}
-      {round.part === 'back' && <Back {...props} />}
+      {round.part === 'back' && <Back {...props} host={server.host} />}
       {at === 0 && (
         <div>
           <Button variant="ghost" onClick={onSkip}>
@@ -274,62 +273,6 @@ type PartProps = {
   server: ServerUpdates;
   onNext: () => void;
 };
-
-function Next({ label, onNext, quiet }: { label: string; onNext: () => void; quiet?: boolean }) {
-  return (
-    <div>
-      <Button
-        variant={quiet ? 'secondary' : 'primary'}
-        icon={<Check className="h-4 w-4" aria-hidden />}
-        onClick={onNext}
-      >
-        {label}
-      </Button>
-    </div>
-  );
-}
-
-function Texts({ lines }: { lines: string[] }) {
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      {lines.map((l) => (
-        <p key={l}>{l}</p>
-      ))}
-    </div>
-  );
-}
-
-function Empty({ round, config, server, onNext }: PartProps) {
-  const t = useT().guided.updates;
-  const mine = round.guests.filter((g) => g.node === server.host);
-  const by = (how: (typeof mine)[number]['how']) => mine.filter((g) => g.how === how);
-  const blocks = emptyBlocks(round, server.host, config);
-  return (
-    <>
-      <Texts
-        lines={[
-          mine.length === 0 ? t.empty.none : t.empty.text(mine.length),
-          ...(by('ha').length > 0 ? [t.empty.ha(by('ha').length)] : []),
-          ...(by('move').length > 0 ? [t.empty.move(by('move').length)] : []),
-          ...(mine.some((g) => g.how !== 'stop' && g.type === 'container')
-            ? [t.empty.container]
-            : []),
-          ...(by('stop').length > 0
-            ? [t.empty.stop(by('stop').map((g) => `${g.name} (${g.id})`).join(', '))] // prettier-ignore
-            : []),
-        ]}
-      />
-      <Blocks blocks={blocks} />
-      {mine.length > 0 && (
-        <div>
-          <p className="text-sm">{t.empty.wait}</p>
-          <Commands text={'qm list | grep running\npct list | grep running'} />
-        </div>
-      )}
-      <Next label={t.empty.done} onNext={onNext} />
-    </>
-  );
-}
 
 function Update({ config, server, onNext }: PartProps) {
   const t = useT().guided.updates;
@@ -402,24 +345,6 @@ function CheckServer({ round, config, server, onNext }: PartProps) {
   );
 }
 
-function Back({ round, config, server, onNext }: PartProps) {
-  const t = useT().guided.updates;
-  const mine = round.guests.filter((g) => g.node === server.host);
-  const has = (how: (typeof mine)[number]['how']) => mine.some((g) => g.how === how);
-  const lines = [
-    ...(usesHa(round, config) ? [t.backText.ha] : []),
-    ...(has('move') ? [t.backText.move] : []),
-    ...(has('stop') ? [t.backText.stop] : []),
-  ];
-  return (
-    <>
-      <Texts lines={lines.length > 0 ? lines : [t.backText.none]} />
-      <Blocks blocks={backBlocks(round, server.host, config)} />
-      <Next label={t.backText.done} onNext={onNext} />
-    </>
-  );
-}
-
 function After({
   round,
   config,
@@ -480,35 +405,5 @@ function After({
       </Field>
       <Next label={t.finish.done} onNext={finish} />
     </>
-  );
-}
-
-/** The way out in the middle: what is moved or switched has to go back first. */
-function GiveUp({ round, config }: { round: UpdateRound; config: ProjectConfig }) {
-  const t = useT().guided.updates.giveUp;
-  const servers = useProject((s) => s.servers);
-  const setRound = useProject((s) => s.setUpdateRound);
-  const [open, setOpen] = useState(false);
-  const blocks = giveUpBlocks(round, config, servers);
-  if (!open)
-    return (
-      <div>
-        <Button variant="ghost" onClick={() => setOpen(true)}>
-          {t.title}
-        </Button>
-      </div>
-    );
-  return (
-    <section className="flex flex-col gap-3 rounded-md border border-slate-300 p-4 dark:border-slate-700">
-      <h2 className="text-sm font-semibold">{t.title}</h2>
-      <p className="text-sm">{blocks.length > 0 ? t.text : t.nothing}</p>
-      <Blocks blocks={blocks} />
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setRound(undefined)}>{t.go}</Button>
-        <Button variant="ghost" onClick={() => setOpen(false)}>
-          {t.keep}
-        </Button>
-      </div>
-    </section>
   );
 }

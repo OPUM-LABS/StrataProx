@@ -155,7 +155,7 @@ export function FindingCard({
                 onClick={() => window.scrollTo({ top: 0 })}
               >
                 <Wrench className="h-3 w-3" aria-hidden />
-                {t.ups.link}
+                {f.guide === 'ups' ? t.ups.link : t.guided.nics.open}
               </a>
             )}
             {f.docs && (

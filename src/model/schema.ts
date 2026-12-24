@@ -1642,6 +1642,22 @@ export const UpdateRoundSchema = z.object({
 });
 export type UpdateRound = z.infer<typeof UpdateRoundSchema>;
 
+/** An open round that gives the network cards new names (engine/nicRename.ts). */
+export const NicRoundSchema = UpdateRoundSchema.extend({
+  /** What changes on each server, by its number. */
+  names: z.record(
+    NodeKeySchema,
+    z
+      .array(z.object({ from: IfaceNameSchema, to: IfaceNameSchema, mac: z.string().max(64) }))
+      .max(MAX_NICS_PER_GROUP * MAX_NIC_GROUPS),
+  ),
+  /** The bridge or bond each card was in, by server and new name. */
+  uses: z.record(NodeKeySchema, z.record(z.string().max(64), z.string().max(64))).optional(),
+  /** Cards that had a link, by server and with their new names. */
+  linked: z.record(NodeKeySchema, z.array(z.string().max(64)).max(256)).optional(),
+});
+export type NicRound = z.infer<typeof NicRoundSchema>;
+
 /** A restore test at work, and those that are done (engine/restoreTest.ts). */
 export const RestoreTestSchema = z.object({
   guest: z.number().int().min(1),
@@ -1761,6 +1777,7 @@ export const ProjectDataSchema = z.preprocess(
     /** What the backup server said about itself when it was last read. */
     backupServer: BackupServerFactsSchema.optional(),
     updateRound: UpdateRoundSchema.optional(),
+    nicRound: NicRoundSchema.optional(),
     restoreTests: RestoreTestsSchema.optional(),
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z

@@ -54,5 +54,6 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | back up, restore or update StrataProx                            | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
 | let colleagues in, or let them only look                         | [Several people](docs/login.md#several-people)                       |
 | get in again without password or phone                           | [Login](docs/login.md#password-or-phone-lost)                        |
+| give the network cards of my servers fixed names                 | [Rename the network cards](docs/network-cards.md)                    |
 | set the cluster up again after an attack, a fire or another loss | [After a loss](docs/after-a-loss.md)                                 |
 | know how it is protected                                         | [Login and protection](docs/login.md#what-protects-it)               |

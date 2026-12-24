@@ -115,6 +115,8 @@ export function beforeRound(
   >,
   now: number,
   locale: Locale,
+  /** Also what matters only for installing updates. */
+  updates = true,
 ): CheckLine[] {
   const t = MESSAGES[locale].guided.updates.before;
   const { config } = runningState(project);
@@ -146,6 +148,7 @@ export function beforeRound(
   for (const s of short) add('fail', t.short(s.host, s.gb));
   if (list.length > 1 && short.length === 0) add('pass', t.room);
   if (list.length === 2 && !hasThirdVote(config)) add('fail', t.twoServers);
+  if (!updates) return lines;
 
   for (const s of list) {
     const u = s.updates;
@@ -186,14 +189,14 @@ const alone = (config: ProjectConfig) => allNodes(config).length === 1;
 /** A server on its own has nowhere to move its guests. */
 export const partsOf = (config: ProjectConfig): RoundPart[] =>
   alone(config) ? ['update', 'check'] : ['empty', 'update', 'check', 'back'];
-const firstPart = (config: ProjectConfig) => partsOf(config)[0]!;
+export const firstPart = (config: ProjectConfig) => partsOf(config)[0]!;
 
 /** The server it is the turn of; null = all are done or left out. */
 export const currentServer = (r: UpdateRound): number | null =>
   r.order.find((n) => !r.done[String(n)] && !r.skipped.includes(n)) ?? null;
 
 /** The round after the part at hand is done. */
-export function nextPart(r: UpdateRound, config: ProjectConfig, now: Date): UpdateRound {
+export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R {
   const node = currentServer(r);
   if (node === null) return r;
   const parts = partsOf(config);
@@ -204,7 +207,7 @@ export function nextPart(r: UpdateRound, config: ProjectConfig, now: Date): Upda
     : { ...r, part: parts[0]!, since, done: { ...r.done, [String(node)]: since } };
 }
 
-export const skipServer = (r: UpdateRound, config: ProjectConfig, now: Date): UpdateRound => {
+export const skipServer = <R extends UpdateRound>(r: R, config: ProjectConfig, now: Date): R => {
   const node = currentServer(r);
   if (node === null) return r;
   return { ...r, skipped: [...r.skipped, node], part: firstPart(config), since: now.toISOString() };
@@ -279,6 +282,32 @@ export const checkCommands = (config: ProjectConfig): string =>
     ...(hasCeph(config) ? ['ceph -s'] : []),
   ].join('\n');
 
+/** Adds what is known, and says when it is not. */
+function sayTo(lines: CheckLine[]) {
+  return (ok: boolean | null, yes: string, no: string, open: string) =>
+    lines.push(
+      ok === null
+        ? { state: 'unknown', text: open }
+        : { state: ok ? 'pass' : 'fail', text: ok ? yes : no },
+    );
+}
+
+/** Whether a server that was restarted is well: its services, the cluster and Ceph. */
+export function serverWell(f: ServerFacts, config: ProjectConfig, locale: Locale): CheckLine[] {
+  const t = MESSAGES[locale].guided.updates.after;
+  const lines: CheckLine[] = [];
+  const say = sayTo(lines);
+  const failed = f.services?.filter((s) => s.state === 'failed').map((s) => s.name);
+  say(failed ? failed.length === 0 : null, t.services, t.failed((failed ?? []).join(', ')), t.servicesUnknown); // prettier-ignore
+  if (!alone(config)) say(f.live.quorate, t.quorate, t.notQuorate, t.quorumUnknown);
+  if (hasCeph(config)) {
+    const osds = f.cephCluster?.osds;
+    const down = osds?.filter((o) => o.in && !o.up).length;
+    say(down === undefined ? null : down === 0, t.osds, t.osdsDown(down ?? 0), t.cephUnknown);
+  }
+  return lines;
+}
+
 /** How the server is after its update, from a read made since; Ceph's noout is wanted. */
 export function afterUpdate(
   r: UpdateRound,
@@ -292,24 +321,11 @@ export function afterUpdate(
   if (!f || !(Date.parse(f.collectedAt) > Date.parse(r.since)))
     return [{ state: 'unknown', text: t.notRead }];
   const lines: CheckLine[] = [];
-  const say = (ok: boolean | null, yes: string, no: string, open: string) =>
-    lines.push(
-      ok === null
-        ? { state: 'unknown', text: open }
-        : { state: ok ? 'pass' : 'fail', text: ok ? yes : no },
-    );
+  const say = sayTo(lines);
   const u = f.updates;
   say(u ? u.ok && u.total === 0 : null, t.updated, t.left(u?.total ?? 0), t.updatesUnknown);
   if (u) say(u.restart === '', t.restarted, t.restart(u.restart), '');
-  const failed = f.services?.filter((s) => s.state === 'failed').map((s) => s.name);
-  say(failed ? failed.length === 0 : null, t.services, t.failed((failed ?? []).join(', ')), t.servicesUnknown); // prettier-ignore
-  if (!alone(config)) say(f.live.quorate, t.quorate, t.notQuorate, t.quorumUnknown);
-  if (hasCeph(config)) {
-    const osds = f.cephCluster?.osds;
-    const down = osds?.filter((o) => o.in && !o.up).length;
-    say(down === undefined ? null : down === 0, t.osds, t.osdsDown(down ?? 0), t.cephUnknown);
-  }
-  return lines;
+  return [...lines, ...serverWell(f, config, locale)];
 }
 
 export const setNoout = (config: ProjectConfig) =>

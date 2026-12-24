@@ -34,9 +34,20 @@ const READ = Date.parse('2026-12-19T10:00:00Z') / 1000;
 
 describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
-    const { findings, passed } = check();
+    const p = project();
+    for (const s of Object.values(p.servers)) s.nics.forEach((n, i) => (n.name = `nic${i}`));
+    const { findings, passed } = check(p);
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(20);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(21);
+  });
+
+  it('recommends fixed names for the network cards, from Proxmox VE 9 on', () => {
+    const f = hit('live.nic-names');
+    expect([f?.severity, f?.guide]).toEqual(['info', 'nic-names']);
+    expect(named(f)).toContain('eno1, eno2');
+    const old = project();
+    for (const s of Object.values(old.servers)) s.pveVersion = '8.4.14';
+    expect(check(old).findings.some((x) => x.ruleId === 'live.nic-names')).toBe(false);
   });
 
   it('finds servers on Proxmox VE 8, which is out of support', () => {

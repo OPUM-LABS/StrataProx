@@ -46,7 +46,7 @@ export type StartWith = (typeof START_WITH)[number];
 /** Pages whose address is only their name. */
 const PLAIN_VIEWS = [
   ...(['health', 'projects', 'docs', 'operation', 'tasks', 'status', 'loss', 'check'] as const),
-  ...(['connections', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'deploy'] as const), // prettier-ignore
+  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'deploy'] as const), // prettier-ignore
 ] as const;
 
 export type Route =
@@ -82,6 +82,8 @@ export type Route =
   | { view: 'check' }
   /** What StrataProx reads: servers, NAS, firewalls and other devices. */
   | { view: 'connections' }
+  /** Gives the network cards of running servers fixed names. */
+  | { view: 'nic-names' }
   /** Installs updates, one server after the other. */
   | { view: 'updates' }
   /** Known holes in what is installed. */

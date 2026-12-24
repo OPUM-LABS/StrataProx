@@ -114,6 +114,13 @@ export const live = {
     eager: (good: number) =>
       `These servers also swap early: Linux makes room for cached files that way. Proxmox recommends a swappiness of ${good} for servers: \`sysctl -w vm.swappiness=${good}\`; the line \`vm.swappiness = ${good}\` in \`/etc/sysctl.d/99-swappiness.conf\` keeps it after a restart.`,
   },
+  'live.nic-names': {
+    label: 'The network cards have fixed names',
+    title: (n: number) =>
+      `The names of the network cards can change on ${n === 1 ? '1 server' : `${n} servers`}`,
+    detail:
+      'Such names come from the place of the card in the server. After an update of the kernel or a new card in another slot they can be others, and then the server has no network. Proxmox VE 9 pins names like nic0 to the card itself.',
+  },
   'live.swap-limits': {
     label: 'The containers cannot fill the swap',
     title: (n: number) =>

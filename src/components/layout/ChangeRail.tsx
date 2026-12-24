@@ -1,4 +1,4 @@
-import { GitCompareArrows, ListChecks } from 'lucide-react';
+import { GitCompareArrows, ListChecks, Network } from 'lucide-react';
 import { useMemo } from 'react';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
@@ -19,30 +19,41 @@ import { StepCircle } from '../ui/StepGuide.tsx';
  */
 export function ChangeRail({
   plan,
+  nics = false,
   onPlan,
 }: {
   /** The open stage of the deployment plan, which a running cluster has for another one. */
   plan: OutputTab | null;
+  /** New names for the network cards. */
+  nics?: boolean;
   onPlan: (tab: OutputTab) => void;
 }) {
   const running = useProject((s) => s.config.meta.running === true);
   const t = useT();
-  if (!running) return <Parts />;
+  const naming = useProject((s) => s.nicRound !== undefined);
+  if (!running && !nics) return <Parts />;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
       <PageRail
         label={t.app.topBar.change}
-        current={plan ? 'output' : 'change'}
+        current={plan ? 'output' : nics ? 'nic-names' : 'change'}
         sections={false}
         pages={[
           { route: { view: 'change' }, title: t.projects.change.page, icon: GitCompareArrows },
-          {
-            ...{ route: { view: 'output', tab: 'overview' }, icon: ListChecks },
-            title: t.app.topBar.deploymentPlan,
-          },
+          ...(nics || naming
+            ? [{ route: { view: 'nic-names' as const }, title: t.guided.nics.title, icon: Network }]
+            : []),
+          ...(running
+            ? [
+                {
+                  ...{ route: { view: 'output' as const, tab: 'overview' as const } },
+                  ...{ title: t.app.topBar.deploymentPlan, icon: ListChecks },
+                },
+              ]
+            : []),
         ]}
       />
-      {plan ? <PlanRail current={plan} onSelect={onPlan} /> : <Parts />}
+      {plan ? <PlanRail current={plan} onSelect={onPlan} /> : !nics && <Parts />}
     </div>
   );
 }

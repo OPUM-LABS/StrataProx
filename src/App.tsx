@@ -29,6 +29,7 @@ import { ConnectionsView } from './components/operation/ConnectionsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
 import { RestoreTestView } from './components/guided/RestoreTestView.tsx';
 import { SecurityView } from './components/security/SecurityView.tsx';
+import { NicNamesView } from './components/guided/NicNamesView.tsx';
 import { UpdatesView } from './components/guided/UpdatesView.tsx';
 import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
@@ -224,6 +225,7 @@ export default function App() {
     !handsOver &&
     route.view !== 'docs' &&
     route.view !== 'ups' &&
+    route.view !== 'nic-names' &&
     route.view !== 'health';
 
   // Beside the design each change shows at once what it means; elsewhere one line is enough.
@@ -311,6 +313,7 @@ export default function App() {
               ) : (
                 <ChangeRail
                   plan={route.view === 'output' ? route.tab : null}
+                  nics={route.view === 'nic-names'}
                   onPlan={(tab) => navigate({ view: 'output', tab })}
                 />
               )}
@@ -431,6 +434,8 @@ export default function App() {
               <RestoreTestView key={activeId} onBack={() => navigate({ view: 'loss' })} />
             ) : route.view === 'security' ? (
               <SecurityView key={activeId} />
+            ) : route.view === 'nic-names' ? (
+              <NicNamesView key={activeId} onBack={() => navigate({ view: 'change' })} />
             ) : route.view === 'updates' ? (
               <UpdatesView key={activeId} />
             ) : route.view === 'rebuild' ? (

@@ -130,6 +130,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'plan upgrade extend replace umbau ändern erweitern ersetzen osd disk',
   },
   {
+    ...{ id: 'nic-names', title: (t) => t.guided.nics.title, place: (t) => t.app.topBar.change },
+    ...{ route: { view: 'nic-names' }, cluster: true },
+    words: 'nic nic0 names pinning pin pve-network-interface-pinning interface interfaces enp eno rename umbenennen namen netzwerkkarten schnittstellen festlegen', // prettier-ignore
+  },
+  {
     ...{ id: 'projects', title: (t) => t.projects.page.title, route: { view: 'projects' } },
     words: 'all list versions undo older deleted alle liste ältere gelöscht versionen',
   },

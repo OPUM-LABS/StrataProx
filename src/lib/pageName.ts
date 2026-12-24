@@ -56,6 +56,8 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return t.service.reads.connections;
     case 'restore-test':
       return t.guided.restore.title;
+    case 'nic-names':
+      return t.guided.nics.title;
     case 'rebuild':
       return t.projects.rebuild.title;
   }

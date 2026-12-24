@@ -175,6 +175,171 @@ export const guided: Translation<typeof en> = {
       keep: 'Weitermachen',
     },
   },
+  nics: {
+    title: 'Netzwerkkarten umbenennen',
+    intro:
+      'Proxmox VE nennt Netzwerkkarten inzwischen nic0, nic1 und so weiter und bindet jeden Namen an seine Karte. So ändert ihn kein Update des Kernels mehr. StrataProx gibt demselben Netz auf jedem Server denselben Namen. Es geht ein Server nach dem anderen, jeder mit einem Neustart; die Befehle führst du selbst aus.',
+    short: 'Feste Namen wie nic0, für dasselbe Netz auf jedem Server gleich.',
+    open: 'Netzwerkkarten umbenennen',
+    goOn: 'Weiter mit den neuen Namen',
+    nothing: 'Alle Netzwerkkarten haben schon einen Namen wie nic0. Es ist nichts zu tun.',
+    noRead:
+      'StrataProx muss die Server zuerst auslesen. Daraus nimmt es die Karten und ihre Netze.',
+    onlyRunning:
+      'Das ist für Server, die schon laufen. Neue bekommen diese Namen, wenn StrataProx sie einrichtet.',
+    guide: 'Der Weg zu den neuen Namen',
+    steps: { before: 'Namen wählen', servers: 'Server für Server', after: 'Abschliessen' },
+    now: {
+      before: {
+        title: 'Sieh dir die Namen an',
+        text: 'StrataProx schlägt sie nach dem Netz vor, in dem jede Karte ist.',
+      },
+      after: {
+        title: 'Alle Server sind fertig',
+        text: 'Räum auf, was das Skript für den Weg zurück behalten hat.',
+      },
+    },
+    parts: {
+      empty: 'Gäste wegbringen',
+      update: 'Umbenennen und neu starten',
+      check: 'Prüfen',
+      back: 'Gäste zurückholen',
+    },
+    nowText: {
+      empty: 'Dann stört der Neustart niemanden.',
+      update: 'Die neuen Namen gelten erst nach dem Neustart.',
+      check: 'Nur ein gesunder Server macht Platz für den nächsten.',
+      back: 'Danach kommt der nächste Server.',
+    },
+    before: {
+      version: (hosts) =>
+        `Das Werkzeug dafür kommt mit Proxmox VE 9, das hier fehlt: ${hosts}. Mach zuerst das Upgrade.`,
+      noMac: (hosts) =>
+        `Die Adresse einer Netzwerkkarte ist nicht bekannt auf: ${hosts}. Lies die Server neu aus.`,
+      updates: 'Eine Update-Runde ist offen. Schliess sie zuerst ab.',
+      console:
+        'Halte einen Weg zu jedem Server bereit, der sein Netz nicht braucht: die Konsole der Fernwartung, oder Bildschirm und Tastatur.',
+    },
+    table: {
+      network: 'Netz',
+      name: 'Neuer Name',
+      free: 'nicht verwendet',
+      bond: (name) => `${name}, eine Karte des Bonds`,
+      stays: 'bleibt',
+      nameOf: (network) => `Neuer Name für ${network}`,
+    },
+    problems: {
+      form: 'Beginne mit nic, en oder eth, dann Buchstaben und Ziffern, höchstens 15 Zeichen.',
+      twice: 'Ein anderes Netz desselben Servers hat diesen Namen.',
+      taken: 'So heisst jetzt eine andere Karte desselben Servers.',
+    },
+    kept: (list) =>
+      `Diese behalten ihren Namen, weil das Werkzeug von Proxmox jede Karte nur einmal benennt: ${list}`,
+    order: (hosts) => `In dieser Reihenfolge, der mit den wenigsten Gästen zuerst: ${hosts}`,
+    same: (hosts) => `Nichts ändert sich auf: ${hosts}`,
+    rename: {
+      script:
+        'Kopier das in eine Root-Shell des Servers. Es legt dort ein Skript ab, das nur schaut: was es tun würde und ob etwas im Weg steht.',
+      scriptTitle: 'Skript für die neuen Namen',
+      look: 'Steht nichts im Weg, lass es die neuen Namen vorbereiten. Noch ändert sich nichts.',
+      dont: 'Von jetzt bis zum Neustart: Verwende unter System → Netzwerk weder „Konfiguration anwenden“ noch „Zurücksetzen“, und wende das SDN des Rechenzentrums nicht an. Der Server würde sein Netz verlieren.',
+      restart: 'Starte ihn gleich neu:',
+      net: 'Nach dem Neustart sucht der Server das Gateway und die anderen Server. Findet er innert 5 Minuten keinen, nimmt er die alten Namen zurück und startet von selbst noch einmal.',
+      noPeers:
+        'StrataProx kennt keine Adresse, die der Server nach dem Neustart suchen könnte. Es gibt also kein Netz: Bleib an der Konsole.',
+      updates: (n) =>
+        n === 1
+          ? 'Für diesen Server wartet 1 Update. Weil er ohnehin neu startet, kannst du es vorher einspielen:'
+          : `Für diesen Server warten ${n} Updates. Weil er ohnehin neu startet, kannst du sie vorher einspielen:`,
+      undo: 'So nimmst du es zurück, vor oder nach dem Neustart. Das geht auch an der Konsole:',
+      undoTitle: 'Zurücknehmen',
+      alone: 'Alle Gäste halten an, während er neu startet.',
+      done: 'Umbenannt, und er läuft wieder',
+    },
+    after: {
+      named: (n) =>
+        n === 1 ? 'Die Karte hat ihren neuen Namen.' : `Alle ${n} Karten haben ihre neuen Namen.`,
+      oldNames:
+        'Die Karten haben noch ihre alten Namen. Wurde der Server neu gestartet, oder hat er sie von selbst zurückgenommen?',
+      notNamed: (names) => `Nicht da, oder auf einer anderen Karte: ${names}`,
+      inPlace: 'Jede Karte ist in derselben Bridge oder demselben Bond wie vorher.',
+      loose: (list) => `Nicht mehr in ihrer Bridge oder ihrem Bond: ${list}`,
+      dark: (names) => `Hatte vorher eine Verbindung und jetzt keine: ${names}`,
+    },
+    finish: {
+      text: 'Die Planung hat jetzt die neuen Namen. Sieh noch einmal nach, was die alten verwenden kann: Firewall-Regeln des Rechenzentrums, eigene Skripte und die Überwachung.',
+      tidy: 'Wenn alles stimmt, entfernt das die Kopie für den Weg zurück und das Skript. Danach gibt es keinen einfachen Weg zurück mehr:',
+      skipped: (hosts) => `Ausgelassen, ihre Karten behalten also die alten Namen: ${hosts}`,
+      done: 'Abschliessen',
+    },
+    giveUp:
+      'Die fertigen Server behalten ihre neuen Namen. Ist einer vorbereitet, aber nicht neu gestartet, nimm das zuerst mit dem Skript zurück. Das bringt den Cluster wieder in den Stand von vorher:',
+    script: {
+      head: (host) =>
+        `StrataProx: neue Namen für die Netzwerkkarten von ${host}, mit dem Werkzeug von Proxmox.`,
+      usage: {
+        look: 'schaut nur',
+        apply: 'bereitet die neuen Namen vor; sie gelten nach einem Neustart',
+        undo: 'nimmt sie zurück, vor oder nach dem Neustart',
+        done: 'entfernt die Kopie für den Weg zurück und dieses Skript',
+      },
+      cards: 'Alter Name, neuer Name und Adresse jeder Karte.',
+      peers: 'Wen der Server nach dem Neustart sucht.',
+      linkOf:
+        'Dateien, die eine Karte schon benennen, nach ihrer Adresse oder mit dem neuen Namen.',
+      wordComment:
+        'Dateien, die das Werkzeug nicht oder nur halb ändert: Das Netz käme nicht hoch.',
+      mentionsComment:
+        'Wo die alten Namen sonst noch stehen: Nichts geht kaputt, aber niemand ändert es.',
+      pipeComment: 'Ohne Terminal fragt das Werkzeug nicht.',
+      verifyComment:
+        'Nicht glauben, nachsehen: jede Karte benannt, kein alter Name mehr, wo es zählt.',
+      appliedComment:
+        'Vor dem Neustart angewendet: Die alten Namen sind noch da, nur die Datei war voraus.',
+      watchComment: 'Nach dem Neustart: Jemand antwortet, oder die alten Namen kommen zurück.',
+      plan: 'Neue Namen auf %s:',
+      otherHost: 'Das ist %s, und das Skript ist für %s.',
+      root: 'Das braucht root.',
+      noTool: 'pve-network-interface-pinning fehlt. Es kommt mit Proxmox VE 9.',
+      waiting:
+        'Änderungen am Netz warten schon: %s. Wende sie zuerst unter System -> Netzwerk an oder verwirf sie.',
+      noCard: '%s ist nicht da.',
+      otherCard:
+        '%s ist eine andere Karte als die mit der Adresse %s. Lass StrataProx den Server neu auslesen.',
+      virtual:
+        '%s ist eine virtuelle Funktion einer anderen Karte; das Werkzeug kann sie nicht benennen.',
+      taken: 'Eine andere Karte heisst %s.',
+      pinned: '%s oder der neue Name ist schon festgelegt: %s',
+      elsewhere:
+        '%s steht in Dateien, die das Werkzeug nicht vollständig ändert: %s Ändere es dort von Hand, oder lass diesen Server aus.',
+      good: 'Nichts steht im Weg.',
+      net: 'Das Gateway oder ein anderer Server antwortet. Antwortet innert %s Minuten nach dem Neustart keiner, kommen die alten Namen zurück.',
+      noNet:
+        'Weder das Gateway noch ein anderer Server antwortet auf einen Ping. Nichts brächte also die alten Namen zurück. Bleib an der Konsole.',
+      mentions: 'Diese verwenden auch einen alten Namen. Ändere sie nach dem Neustart von Hand:',
+      already:
+        'Die neuen Namen sind schon vorbereitet. Starte neu, oder nimm sie zurück mit: %s  Wenn alles fertig ist: %s',
+      nothingDone: 'Nichts wurde geändert.',
+      toolFailed: 'Das Werkzeug hat %s nicht angenommen. Alles wird zurückgenommen.',
+      noLink: 'Keine Datei legt %s fest.',
+      stillThere: '%s steht noch in %s.',
+      notThere: '%s fehlt in %s.',
+      differences: 'Das ändert sich an den Einstellungen des Netzes:',
+      unit: 'StrataProx: nimmt die alten Namen der Netzwerkkarten zurück, wenn niemand erreichbar ist',
+      prepared: 'Vorbereitet. Die neuen Namen gelten nach einem Neustart: Starte jetzt neu.',
+      dont: 'Wende bis dahin die Einstellungen des Netzes und das SDN nicht an und verwirf sie nicht.',
+      nothingToUndo: 'Es gibt nichts zurückzunehmen.',
+      changedSince:
+        '%s wurde seither geändert, darum wurde nichts zurückgenommen. Die Datei von vorher ist %s',
+      undone: 'Zurückgenommen. Die Namen bleiben, wie sie waren.',
+      undoneRestart: 'Zurückgenommen. Starte neu, dann haben die Karten wieder ihre alten Namen.',
+      reached: 'Das Netz ist da.',
+      notReached: 'Niemand antwortet. Die alten Namen kommen zurück.',
+      notRestarted:
+        'Der Server wurde noch nicht neu gestartet. Starte ihn neu, oder nimm die Namen mit --undo zurück.',
+      finished: 'Aufgeräumt.',
+    },
+  },
   restore: {
     title: 'Wiederherstellung testen',
     intro:

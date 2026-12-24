@@ -42,6 +42,9 @@ export interface FindingItem {
   note?: string;
 }
 
+/** Pages that lead through repairing something. */
+export type Guide = 'ups' | 'nic-names';
+
 /** What a rule reports when it fires. */
 export interface RuleHit {
   severity: Severity;
@@ -58,7 +61,7 @@ export interface RuleHit {
   /** Optional override of the rule's default field to jump to. */
   field?: string;
   /** A page of the app that helps to repair it. */
-  guide?: 'ups';
+  guide?: Guide;
 }
 
 export interface Rule {
@@ -112,7 +115,7 @@ export interface Finding {
   step: WizardStep;
   field?: string;
   docs?: string;
-  guide?: 'ups';
+  guide?: Guide;
   live?: 'guests' | 'servers';
   /** When the servers were read, for `live` findings. */
   readAt?: string;
@@ -152,6 +155,7 @@ export const DOCS = {
   networkConfig: `${PVE}chapter-sysadmin.html#sysadmin_network_configuration`,
   preparingNodes: `${PVE}chapter-pvecm.html#_preparing_nodes`,
   nicNames: `${PVE}chapter-sysadmin.html#_naming_conventions`,
+  nicPinning: `${PVE}chapter-sysadmin.html#_using_the_pve_network_interface_pinning_tool`,
   noSubscription: `${PVE}chapter-sysadmin.html#sysadmin_no_subscription_repo`,
   userManagement: `${PVE}chapter-pveum.html#pveum_users`,
   sshCluster: `${PVE}chapter-pvecm.html#_role_of_ssh_in_proxmox_ve_clusters`,

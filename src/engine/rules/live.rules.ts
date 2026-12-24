@@ -660,6 +660,32 @@ export const liveRules: Rule[] = [
     },
   },
   {
+    // Names the kernel and systemd give; an update of either can change them.
+    id: 'live.nic-names',
+    category: 'network',
+    step: 'network',
+    live: 'servers',
+    docs: DOCS.nicPinning,
+    evaluate: ({ live, t }) => {
+      const read = live?.servers.filter((s) => Number(s.pveVersion.split('.')[0]) >= 9 && s.nics.length > 0) ?? []; // prettier-ignore
+      if (read.length === 0) return undefined;
+      const hit = read.flatMap((s) => {
+        const names = s.nics.map((n) => n.name).filter((n) => /^(en[ospx]|eth)[0-9a-f]/.test(n));
+        return names.length > 0 ? [{ name: s.host, note: names.join(', ') }] : [];
+      });
+      if (hit.length === 0) return null;
+      const x = t.live['live.nic-names'];
+      return {
+        severity: 'info',
+        title: x.title(hit.length),
+        detail: x.detail,
+        items: hit,
+        inputs: { cards: hit.map((h) => `${h.name}:${h.note}`).join(';') },
+        guide: 'nic-names',
+      };
+    },
+  },
+  {
     // Copies of the pools as they are; the plan always means two or three, two of them needed.
     id: 'live.ceph-copies',
     category: 'ceph',

@@ -1,6 +1,7 @@
 import { useT } from '../../i18n/index.ts';
 import { allNodes, ownAddresses, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { without } from '../../lib/records.ts';
 import { derive } from '../../model/derive.ts';
@@ -35,6 +36,7 @@ export function NamesSection() {
   const updateNetwork = useProject((st) => st.updateNetwork);
   const updateAddressing = useProject((st) => st.updateAddressing);
   const plan = useNetworkPlan();
+  const running = useProject((st) => st.config.meta.running === true);
   const { network } = config;
   const { naming, addressing: a } = network;
   const n = t.wizard.network;
@@ -184,6 +186,18 @@ export function NamesSection() {
         text={given > 0 ? summary.namesGiven(given) : summary.namesAuto}
       >
         <NicNames />
+        {/* What stands there is how the servers are; new names need a restart of each. */}
+        {running && (
+          <p className="mt-3 text-sm">
+            {t.guided.nics.short}{' '}
+            <a
+              href={toHash({ view: 'nic-names' })}
+              className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+            >
+              {t.guided.nics.open}
+            </a>
+          </p>
+        )}
       </Fold>
     </FormSection>
   );
