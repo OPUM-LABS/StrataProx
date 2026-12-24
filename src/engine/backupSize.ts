@@ -52,10 +52,15 @@ export interface BackupSize {
   span: RetentionSpan;
 }
 
-/** The data the backups hold: the backup setting, else the planned data of the storage. */
-export function backupDataTb(config: ProjectConfig): number | null {
+/**
+ * The data the backups hold: the backup setting, else what the guests in them have (`guestsTb`,
+ * backupGuests.ts), else the planned data of the storage. The checks go without the guests: what
+ * nobody entered is no reason to call a datastore too small.
+ */
+export function backupDataTb(config: ProjectConfig, guestsTb = 0): number | null {
   const own = config.backup.dataTb;
   if (own > 0) return own;
+  if (guestsTb > 0) return guestsTb;
   const main = plannedDataTb(config);
   if (main !== null) return main;
   const ceph = hasCeph(config) ? config.storage.ceph.plannedDataTb : 0;
@@ -63,8 +68,8 @@ export function backupDataTb(config: ProjectConfig): number | null {
 }
 
 /** Null when the data size is unknown or nothing is ever pruned. */
-export function backupSize(config: ProjectConfig): BackupSize | null {
-  const dataTb = backupDataTb(config);
+export function backupSize(config: ProjectConfig, guestsTb = 0): BackupSize | null {
+  const dataTb = backupDataTb(config, guestsTb);
   const { retention, changeRatePct } = config.backup;
   if (dataTb === null) return null;
   const { span, changed } = walk(retention, changeRatePct / 100);

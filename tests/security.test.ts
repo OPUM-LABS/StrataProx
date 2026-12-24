@@ -219,12 +219,10 @@ describe('hardening', () => {
   it('judges encryption, admin sources, the domain and SSH', () => {
     expect(rules(cleanConfig())).toContain('security.ssh-passwords:info');
     expect(rules(cleanConfig({ security: { sshKeysOnly: true } }))).not.toContain('security.');
-    expect(rules(cleanConfig({ backup: { encrypt: false } }))).toContain(
-      'backup.unencrypted:warning',
-    );
-    expect(rules(cleanConfig({ backup: { encrypt: false, offsiteCopy: false } }))).toContain(
-      'backup.unencrypted:info',
-    );
+    for (const offsiteCopy of [true, false])
+      expect(rules(cleanConfig({ backup: { encrypt: false, offsiteCopy } }))).toContain(
+        'backup.unencrypted:info',
+      );
     const from = (s: string) => rules(cleanConfig({ security: { adminSources: [s] } }));
     expect(from('0.0.0.0/0')).toContain('security.wide-sources:warning');
     expect(from('10.0.0.0/16')).not.toContain('wide-sources');

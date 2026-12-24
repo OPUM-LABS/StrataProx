@@ -121,6 +121,17 @@ export function BackupStep() {
               />
             </PanelRow>
           )}
+          {usesPbs && (
+            <PanelRow cols={1}>
+              <Toggle
+                field="backup.encrypt"
+                label={b.encryptLabel}
+                description={b.encryptDescription}
+                checked={backup.encrypt}
+                onChange={(encrypt) => update({ encrypt })}
+              />
+            </PanelRow>
+          )}
         </SubPanel>
       </FormSection>
 

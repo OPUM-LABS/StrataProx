@@ -156,13 +156,17 @@ describe('security concept', () => {
     const base = cleanConfig();
     const config = {
       ...base,
-      backup: { ...base.backup, encrypt: false, offsiteCopy: true },
+      security: { ...base.security, certificate: 'acme' as const },
+      network: {
+        ...base.network,
+        addressing: { ...base.network.addressing, domain: 'prod.internal' },
+      },
     };
     const { fingerprint } = evaluate(config, {}).findings.find(
-      (f) => f.ruleId === 'backup.unencrypted',
+      (f) => f.ruleId === 'security.acme-domain',
     )!;
     const accepted = {
-      'backup.unencrypted': { reason: 'Own site', acceptedAt: NOW.toISOString(), fingerprint },
+      'security.acme-domain': { reason: 'Own site', acceptedAt: NOW.toISOString(), fingerprint },
     };
     expect(concept(config)('encryption').open).not.toContain('accepted risk');
     expect(concept(config, accepted)('encryption').open).toContain('accepted risk');

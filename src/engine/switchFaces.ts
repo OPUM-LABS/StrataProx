@@ -4,6 +4,7 @@ import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, isMetro } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { deviceName } from '../model/naming.ts';
 import {
+  MAX_ITEM_NAME,
   NIC_SPEEDS,
   type NicSpeed,
   type ProjectConfig,
@@ -501,6 +502,64 @@ export function withoutItems(all: SwitchFacesConfig, ids: readonly string[]): Sw
   return { faces, ...(own.length > 0 ? { own } : {}) };
 }
 
+const numbered = /^(.*\S) (\d+)$/;
+
+/**
+ * One name for several own devices, in this order: `AP` makes them `AP 1`, `AP 2` … and goes on
+ * after those that are called so already. A single one gets no number.
+ */
+export function withItemNames(
+  all: SwitchFacesConfig,
+  ids: readonly string[],
+  name: string,
+): SwitchFacesConfig {
+  const own = all.own ?? [];
+  const taken = own.flatMap((o) => {
+    const m = ids.includes(o.id) ? null : numbered.exec(o.name);
+    return m?.[1] === name ? [Number(m[2])] : [];
+  });
+  const first = Math.max(0, ...taken) + 1;
+  const nameOf = (i: number) => {
+    if (!name || ids.length === 1) return name;
+    const number = ` ${first + i}`;
+    return name.slice(0, MAX_ITEM_NAME - number.length).trimEnd() + number;
+  };
+  return {
+    ...all,
+    own: own.map((o) => {
+      const i = ids.indexOf(o.id);
+      return i < 0 ? o : { ...o, name: nameOf(i) };
+    }),
+  };
+}
+
+/**
+ * The name of a device over the two lines of a port, about `max` letters each: `Access` and
+ * `point 12`. The number stands by itself, so that it stays when the rest is cut off.
+ */
+export function inTwoLines(
+  name: string,
+  max: number,
+): { first: string; rest: string; number: string } {
+  const m = numbered.exec(name);
+  const [head = '', ...words] = (m?.[1] ?? name).split(/\s+/);
+  const number = m?.[2] ?? '';
+  let first = head;
+  while (words.length > 0 && `${first} ${words[0]}`.length <= max) first += ` ${words.shift()}`;
+  return { first, rest: words.join(' '), number };
+}
+
+/** The name these devices share, without their numbers; null = they are called differently. */
+export function sharedItemName(names: readonly string[]): string | null {
+  if (names.every((n) => n === names[0])) return names[0] ?? null;
+  const parts = names.map((n) => numbered.exec(n));
+  const [first] = parts;
+  return first &&
+    parts.every((p, i) => p?.[1] === first[1] && Number(p?.[2]) === Number(first[2]) + i)
+    ? first[1]!
+    : null;
+}
+
 /** Ports under one name beside each other, as columns from the left: one port, or a pair. */
 export interface FrontBlock {
   group: number;
@@ -633,8 +692,17 @@ export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
           text(left + 3, top + 13, 8, p.short, ' fill="#71717a"');
           text(left + w - 3, top + 13, 7.5, p.speed, ` text-anchor="end" fill="${p.slow ? '#b45309' : '#71717a'}"`); // prettier-ignore
           if (!c) return;
-          text(left + 3, top + 26, 9.5, fit(c.device, w - 5, 5.8), ' font-weight="600"');
-          if (c.port) text(left + 3, top + 38, 8.5, fit(c.port, w - 5, 4.7));
+          const bold = ' font-weight="600"';
+          if (c.port) {
+            text(left + 3, top + 26, 9.5, fit(c.device, w - 5, 5.8), bold);
+            text(left + 3, top + 38, 8.5, fit(c.port, w - 5, 4.7));
+            return;
+          }
+          const name = inTwoLines(c.device, Math.floor((w - 5) / 5.8));
+          const number = name.number && ` ${name.number}`;
+          const rest = name.rest && fit(name.rest, w - 5 - number.length * 5.8, 5.8);
+          text(left + 3, top + 26, 9.5, fit(name.first, w - 5, 5.8), bold);
+          if (rest || number) text(left + 3, top + 38, 9.5, (rest + number).trim(), bold);
         }),
       );
       x += wide + GROUP_GAP;

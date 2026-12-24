@@ -1,6 +1,13 @@
 import { TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react';
-import { cableName, frontOf, type FacePort, type SwitchFace } from '../../engine/switchFaces.ts';
+import {
+  cableName,
+  frontOf,
+  inTwoLines,
+  type FacePort,
+  type Plugged,
+  type SwitchFace,
+} from '../../engine/switchFaces.ts';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
@@ -260,11 +267,7 @@ export function SwitchFront({
                           {p.speed}
                         </span>
                       </span>
-                      {c && (
-                        <span className="w-full truncate px-1 text-[11px] font-medium">
-                          {c.device}
-                        </span>
-                      )}
+                      {c && <DeviceName cable={c} />}
                       {c?.port && (
                         <span className="w-full truncate px-1 font-mono text-[10px]">{c.port}</span>
                       )}
@@ -284,5 +287,22 @@ export function SwitchFront({
         />
       )}
     </div>
+  );
+}
+
+/** What is at the other end; without a port there, its name has the second line too. */
+function DeviceName({ cable }: { cable: Plugged }) {
+  const line = 'w-full px-1 text-[11px] font-medium';
+  if (cable.port) return <span className={`truncate ${line}`}>{cable.device}</span>;
+  // As many letters as a narrow port has room for.
+  const { first, rest, number } = inTwoLines(cable.device, 9);
+  return (
+    <>
+      <span className={`truncate ${line}`}>{first}</span>
+      <span className={`flex gap-1 ${line}`}>
+        {rest && <span className="truncate">{rest}</span>}
+        <span className="shrink-0">{number}</span>
+      </span>
+    </>
   );
 }

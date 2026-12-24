@@ -723,7 +723,16 @@ function readLive(root: Record<string, Json>): ServerLive {
     storageStatus: Array.isArray(checks.storageStatus)
       ? arr(checks.storageStatus)
           .map(obj)
-          .map((s) => ({ id: str(s.storage), type: str(s.type), active: flag(s.active) }))
+          .map((s) => {
+            const [used, total] = [num(s.used), num(s.total)];
+            return {
+              ...{ id: str(s.storage), type: str(s.type), active: flag(s.active) },
+              // A storage that does not answer says 0 of 0.
+              ...(used !== null && used >= 0 && total
+                ? { usedBytes: used, totalBytes: total }
+                : {}),
+            };
+          })
           .filter((s) => s.id)
       : null,
     ...(network.lldp === undefined ? {} : { neighbours: readNeighbours(network.lldp) }),

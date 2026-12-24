@@ -10,9 +10,11 @@ import {
   arranged,
   cableName,
   frontOf,
+  inTwoLines,
   portList,
   portRows,
   portsInUse,
+  sharedItemName,
   rowsOf,
   speedsOf,
   suggestedGroups,
@@ -22,6 +24,7 @@ import {
   withCablesMoved,
   withGroups,
   withItem,
+  withItemNames,
   withItems,
   withPortSpeed,
   withoutFace,
@@ -221,6 +224,44 @@ describe('the switches from the front', () => {
     c.switchFaces = withoutItems(c.switchFaces, own.map((p) => p.cable!.key)); // prettier-ignore
     expect(c.switchFaces.own).toBeUndefined();
     expect(where(facesOf(c)[0]!)).toEqual(before);
+  });
+
+  it('number several devices that are named together, and go on after the ones there are', () => {
+    const c = drawn(sample());
+    const f = facesOf(c)[0]!;
+    const free = f.ports.filter((p) => !p.cable).slice(0, 5);
+    const all = withItems(c.switchFaces, f, free);
+    const ids = all.own!.map((o) => o.id);
+    const names = (x: typeof all) => x.own!.map((o) => o.name);
+    const three = withItemNames(all, ids.slice(0, 3), 'Access point');
+    expect(names(three)).toEqual(['Access point 1', 'Access point 2', 'Access point 3', '', '']);
+    expect(sharedItemName(names(three).slice(0, 3))).toBe('Access point');
+    const five = withItemNames(three, ids.slice(3), 'Access point');
+    expect(names(five).slice(3)).toEqual(['Access point 4', 'Access point 5']);
+    // Typing on, letter by letter, starts from the same numbers.
+    expect(names(withItemNames(three, ids.slice(0, 3), 'AP')).slice(0, 3)).toEqual(['AP 1', 'AP 2', 'AP 3']); // prettier-ignore
+    expect(names(withItemNames(three, ids.slice(0, 3), ''))).toEqual(['', '', '', '', '']);
+    // One alone is called as it was typed.
+    expect(names(withItemNames(all, [ids[0]!], 'Printer'))[0]).toBe('Printer');
+    const long = withItemNames(all, ids, 'x'.repeat(40));
+    expect(ProjectConfigSchema.safeParse({ ...c, switchFaces: long }).success).toBe(true);
+    expect(new Set(names(long)).size).toBe(5);
+    expect(sharedItemName(['Printer 1', 'Printer 3'])).toBeNull();
+    expect(sharedItemName(['', ''])).toBe('');
+  });
+
+  it('keep the number of a device in sight, however long its name is', () => {
+    const lines = (name: string) => Object.values(inTwoLines(name, 9)).filter(Boolean);
+    expect(lines('Access point 12')).toEqual(['Access', 'point', '12']);
+    expect(lines('AP 3')).toEqual(['AP', '3']);
+    expect(lines('TV')).toEqual(['TV']);
+    expect(lines('Living room TV')).toEqual(['Living', 'room TV']);
+    const c = drawn(sample());
+    const f = facesOf(c)[0]!;
+    const all = withItems(c.switchFaces, f, f.ports.filter((p) => !p.cable).slice(0, 2)); // prettier-ignore
+    c.switchFaces = withItemNames(all, all.own!.map((o) => o.id), 'Kitchen access point upstairs'); // prettier-ignore
+    const texts = [...switchSvg(facesOf(c)[0]!).matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1]!);
+    expect(texts.filter((x) => /….* [12]$/.test(x))).toHaveLength(2);
   });
 
   it('move several cables together, and what is in their way takes the ports they leave', () => {

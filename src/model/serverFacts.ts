@@ -111,7 +111,14 @@ export const ServerLiveSchema = z.object({
   cephHealth: text(32).nullable(),
   timeSynced: z.boolean().nullable(),
   storageStatus: z
-    .array(z.object({ id: nameText(), type: text(32), active: z.boolean() }))
+    .array(
+      z.object({
+        ...{ id: nameText(), type: text(32), active: z.boolean() },
+        /** Missing = not told. */
+        usedBytes: z.number().min(0).optional(),
+        totalBytes: z.number().min(0).optional(),
+      }),
+    )
     .max(128)
     .nullable(),
   /** The switch at each port, as LLDP names it; null = no lldpd there, missing = not read. */

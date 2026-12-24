@@ -24,7 +24,7 @@ const sum = (list: readonly { cores: number; memoryGb: number }[]) => ({
 });
 
 /** It was on a server that no longer has it: deleted there. */
-const isGone = (g: Guest, live: Pick<LiveGuests, 'complete'> | null, found: boolean) =>
+export const isGone = (g: Guest, live: Pick<LiveGuests, 'complete'> | null, found: boolean) =>
   wasThere(g) && !found && live?.complete === true;
 
 /**

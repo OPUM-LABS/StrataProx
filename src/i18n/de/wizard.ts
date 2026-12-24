@@ -747,6 +747,7 @@ export const wizard: Translation<typeof en> = {
         ? 'Ein Kabel ist schneller als sein Port.'
         : `${n} Kabel sind schneller als ihre Ports.`,
     itemsName: (n) => (n === 1 ? 'Name deines Geräts' : `Name deiner ${n} Geräte`),
+    itemsNumbered: 'Jedes bekommt eine Nummer, in der Reihenfolge der Ports.',
     addItems: (n) =>
       n === 1 ? 'Gerät im freien Port hinzufügen' : `Gerät in ${n} freien Ports hinzufügen`,
     removeItems: (n) => (n === 1 ? 'Dein Gerät entfernen' : `Deine ${n} Geräte entfernen`),
@@ -1111,6 +1112,7 @@ export const wizard: Translation<typeof en> = {
       'Auf den Servern, bevor sie sie verlassen. Weder der PBS noch die Offsite-Kopie kann sie lesen; ohne Schlüssel lässt sich nichts wiederherstellen.',
     dataTb: 'Zu sichernde Daten (TB)',
     dataTbHint: 'Alle Gast-Disks zusammen. Leer: die geplanten Daten des Speichers.',
+    dataTbGuests: 'Leer: aus den Gästen im Backup gezählt.',
     changeRate: 'Änderung pro Tag (%)',
     changeRateHint: 'Üblich: 1–5 %.',
     pbsDiskTb: 'PBS-Datastore (TB)',
@@ -1118,6 +1120,18 @@ export const wizard: Translation<typeof en> = {
     estimate: (disk) => `Etwa ${disk} TB für den Datastore einplanen.`,
     estimateDetail: (stored, data, rate, points) =>
       `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Eine obere Schätzung: ein Backup pro Tag, Änderungen über die Disks verteilt, Kompression nicht gerechnet.`,
+    estimateMost: (disk) => `Rechnerisch brauchen diese Einstellungen höchstens etwa ${disk} TB.`,
+    inUse: (used, all, percent, at) =>
+      `Der Datastore enthält jetzt ${used} von ${all} TB (${percent} %), gelesen am ${at}.`,
+    fromGuests: (n, disks) =>
+      n === 1
+        ? `1 Gast ist im Backup, mit ${disks} TB Disks.`
+        : `${n} Gäste sind im Backup, mit ${disks} TB Disks.`,
+    guestsUsed: (used) =>
+      `Davon sind etwa ${used} TB belegt, gemessen daran, wie voll ihre Speicher sind; leerer Platz braucht im Backup nichts.`,
+    guestsFull:
+      'Wie viel davon belegt ist, ist nicht bekannt, darum zählen die ganzen Disks; leerer Platz braucht im Backup nichts.',
+    guestsLeft: (n) => (n === 1 ? '1 Gast ist in keinem Job.' : `${n} Gäste sind in keinem Job.`),
     estimateNoData: 'Die zu sichernden Daten eintragen, um eine Schätzung zu erhalten.',
     channel: 'Benachrichtigungskanal',
     channelHint: 'Einer oder mehrere, alle bekommen dieselben Meldungen.',

@@ -1,6 +1,8 @@
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import {
   portList,
+  sharedItemName,
+  withItemNames,
   withItems,
   withoutItems,
   type FacePort,
@@ -8,7 +10,7 @@ import {
 } from '../../engine/switchFaces.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { MAX_SWITCH_ITEMS, SwitchItemSchema, type SwitchItem } from '../../model/schema.ts';
+import { MAX_SWITCH_ITEMS, SwitchItemSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
@@ -16,10 +18,8 @@ import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { PortSpeed } from './PortSpeed.tsx';
 
-const parse = {
-  name: zodParser(SwitchItemSchema.shape.name),
-  note: zodParser(SwitchItemSchema.shape.note.unwrap()),
-};
+const parseName = zodParser(SwitchItemSchema.shape.name);
+const parseNote = zodParser(SwitchItemSchema.shape.note.unwrap());
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /** What can be changed for several ports at once. */
@@ -40,24 +40,10 @@ export function SwitchPortsCard({
   const cables = ports.length - free.length;
   const slow = ports.filter((p) => p.slow).length;
   const ids = ports.flatMap((p) => (p.cable?.of === 'own' ? [p.cable.key] : []));
-  const own = (all?.own ?? []).filter((o) => ids.includes(o.id));
-  const same = (key: 'name' | 'note') => own.every((o) => o[key] === own[0]![key]);
-  const change = (patch: Partial<SwitchItem>) =>
-    set({ ...all!, own: all!.own!.map((o) => (ids.includes(o.id) ? { ...o, ...patch } : o)) });
-  const field = (key: 'name' | 'note', label: string, placeholder?: string) => (
-    <Field label={label}>
-      {(id) => (
-        <ValidatedInput
-          key={ids.join()}
-          id={id}
-          value={same(key) ? own[0]![key] : ''}
-          parse={parse[key]}
-          placeholder={same(key) ? placeholder : s.different}
-          onCommit={(value) => change({ [key]: value })}
-        />
-      )}
-    </Field>
-  );
+  // In the order of the ports, so that the numbers of their names go along.
+  const own = ids.flatMap((id) => all?.own?.find((o) => o.id === id) ?? []);
+  const name = sharedItemName(own.map((o) => o.name));
+  const note = own.every((o) => o.note === own[0]!.note) ? (own[0]?.note ?? '') : null;
   return (
     <FloatingCard
       title={s.portsTitle(ports.length)}
@@ -80,8 +66,39 @@ export function SwitchPortsCard({
       <PortSpeed face={face} ports={ports} />
       {own.length > 0 && (
         <>
-          {field('name', s.itemsName(own.length), T.engine.switchFaces.other)}
-          {field('note', s.itemNote)}
+          <Field
+            label={s.itemsName(own.length)}
+            hint={own.length > 1 ? s.itemsNumbered : undefined}
+          >
+            {(id, hint) => (
+              <ValidatedInput
+                key={ids.join()}
+                id={id}
+                describedBy={hint}
+                value={name ?? ''}
+                parse={parseName}
+                placeholder={name === null ? s.different : T.engine.switchFaces.other}
+                onCommit={(next) => set(withItemNames(all!, ids, next))}
+              />
+            )}
+          </Field>
+          <Field label={s.itemNote}>
+            {(id) => (
+              <ValidatedInput
+                key={ids.join()}
+                id={id}
+                value={note ?? ''}
+                parse={parseNote}
+                placeholder={note === null ? s.different : undefined}
+                onCommit={(next) =>
+                  set({
+                    ...all!,
+                    own: all!.own!.map((o) => (ids.includes(o.id) ? { ...o, note: next } : o)),
+                  })
+                }
+              />
+            )}
+          </Field>
         </>
       )}
       <div className="flex flex-wrap gap-2">

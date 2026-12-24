@@ -755,6 +755,7 @@ export const wizard = {
     slowSome: (n: number) =>
       n === 1 ? 'One cable is faster than its port.' : `${n} cables are faster than their ports.`,
     itemsName: (n: number) => (n === 1 ? 'Name of your device' : `Name of your ${n} devices`),
+    itemsNumbered: 'They get a number each, in the order of the ports.',
     addItems: (n: number) =>
       n === 1 ? 'Add a device in the free port' : `Add a device in ${n} free ports`,
     removeItems: (n: number) => (n === 1 ? 'Remove your device' : `Remove your ${n} devices`),
@@ -1105,6 +1106,7 @@ export const wizard = {
       'On the servers, before they leave. Neither the PBS nor the offsite copy can read them; without the key nothing can be restored.',
     dataTb: 'Data to back up (TB)',
     dataTbHint: 'All guest disks together. Empty: the planned data of the storage.',
+    dataTbGuests: 'Empty: counted from the guests in the backup.',
     changeRate: 'Change per day (%)',
     changeRateHint: 'Typical: 1–5 %.',
     pbsDiskTb: 'PBS datastore (TB)',
@@ -1112,6 +1114,18 @@ export const wizard = {
     estimate: (disk: string) => `Plan about ${disk} TB for the datastore.`,
     estimateDetail: (stored: string, data: string, rate: string, points: number) =>
       `${points} backups of ${data} TB at ${rate} % change per day hold up to ${stored} TB; 20 % stay free for garbage collection. An upper estimate: one backup a day, changes spread over the disks, compression not counted.`,
+    estimateMost: (disk: string) => `By calculation, these settings need at most about ${disk} TB.`,
+    inUse: (used: string, all: string, percent: number, at: string) =>
+      `The datastore holds ${used} of ${all} TB now (${percent} %), as read on ${at}.`,
+    fromGuests: (n: number, disks: string) =>
+      n === 1
+        ? `1 guest is in the backup, with ${disks} TB of disks.`
+        : `${n} guests are in the backup, with ${disks} TB of disks.`,
+    guestsUsed: (used: string) =>
+      `About ${used} TB of that are in use, going by how full their storages are; empty space takes no room in a backup.`,
+    guestsFull:
+      'How much of that is in use is not known, so whole disks are counted; empty space takes no room in a backup.',
+    guestsLeft: (n: number) => (n === 1 ? '1 guest is in no job.' : `${n} guests are in no job.`),
     estimateNoData: 'Enter the data to back up to get an estimate.',
     channel: 'Notification channel',
     channelHint: 'One or more, they all get the same messages.',

@@ -75,8 +75,8 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   'extra-storage': (c) => c.storage.extra,
   boot: ({ storage: s }) => [s.bootDisk, s.bootDiskGb, s.bootSsd],
-  backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.dualUplink],
-  retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs, b.encrypt],
+  backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.encrypt, b.dualUplink],
+  retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs],
   datastore: ({ backup: b }) => [b.dataTb, b.changeRatePct, b.pbsDiskTb],
   operate: ({ operations: o }) => [o.updateEvery, o.restoreTestEvery],
   alerts: (c) => c.notifications,
@@ -269,11 +269,11 @@ export function sectionInfos(
     backup: join(
       t.common.labels.backupSolution[backup.solution],
       backup.solution !== 'none' && backup.offsiteCopy && w.guide.rail.offsite,
+      d.usesPbs && backup.encrypt && s.encrypted,
     ),
     retention: join(
       backup.jobs?.length ? s.jobs(backup.jobs.length) : backup.schedule,
       s.keeps(last + daily + weekly + monthly + yearly),
-      backup.encrypt && s.encrypted,
     ),
     datastore: backup.dataTb > 0 ? s.data(num(formatTb(backup.dataTb))) : s.notGiven,
     operate: s.upkeep(

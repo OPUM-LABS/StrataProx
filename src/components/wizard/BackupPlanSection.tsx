@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
+import { backupGuests, datastoreNow } from '../../engine/backupGuests.ts';
 import { backupDataTb, backupSize, retentionSpan } from '../../engine/backupSize.ts';
-import { useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { decimalParser, zodParser } from '../../lib/parsers.ts';
 import { CalendarEventSchema, type Retention } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -7,7 +9,6 @@ import { BackupJobs } from './BackupJobs.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
-import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 const parseSchedule = zodParser(CalendarEventSchema);
@@ -31,10 +32,21 @@ export function BackupPlanSection() {
   const g = t.wizard.guide;
   const { backup } = config;
   const span = retentionSpan(backup.retention);
-  const size = backupSize(config);
-  const storageData = backup.dataTb > 0 ? null : backupDataTb(config);
-  const tb = (n: number) =>
-    t.common.num(n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
+  const guests = useProject((s) => s.guests);
+  const servers = useProject((s) => s.servers);
+  const dates = useDateLocale();
+  const counted = useMemo(
+    () => backupGuests({ config, guests, servers }),
+    [config, guests, servers],
+  );
+  const now = useMemo(() => datastoreNow({ config, servers }), [config, servers]);
+  const byGuests = backup.dataTb === 0 && counted !== null && counted.dataTb > 0;
+  const size = backupSize(config, counted?.dataTb);
+  const data = backupDataTb(config, counted?.dataTb);
+  const tb = (n: number) => {
+    const digits = n < 1 ? 100 : n < 10 ? 10 : 1;
+    return t.common.num(String(Math.round(n * digits) / digits));
+  };
 
   return (
     <>
@@ -78,18 +90,16 @@ export function BackupPlanSection() {
             {span.points === 0 ? b.keepAll : b.span(span.points, span.days, span.most)}
           </p>
         </div>
-        <Toggle
-          field="backup.encrypt"
-          label={b.encryptLabel}
-          description={b.encryptDescription}
-          checked={backup.encrypt}
-          onChange={(encrypt) => update({ encrypt })}
-        />
       </FormSection>
 
       <FormSection id="datastore" title={g.titles.datastore} question={g.questions.datastore}>
         <div className="flex flex-wrap gap-4">
-          <Field label={b.dataTb} hint={b.dataTbHint} field="backup.dataTb" className="w-48">
+          <Field
+            label={b.dataTb}
+            hint={counted?.dataTb ? b.dataTbGuests : b.dataTbHint}
+            field="backup.dataTb"
+            className="w-48"
+          >
             {(id, hint) => (
               <ValidatedInput
                 id={id}
@@ -98,7 +108,7 @@ export function BackupPlanSection() {
                 parse={parseTb}
                 format={formatTb}
                 onCommit={(dataTb) => update({ dataTb })}
-                placeholder={storageData === null ? '' : String(storageData)}
+                placeholder={backup.dataTb > 0 || data === null ? '' : t.common.num(String(data))}
                 mono
               />
             )}
@@ -143,9 +153,28 @@ export function BackupPlanSection() {
           role="status"
           className="rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900"
         >
+          {now && (
+            <p className="mb-2 font-medium">
+              {b.inUse(
+                tb(now.usedTb),
+                tb(now.totalTb),
+                Math.round((now.usedTb / now.totalTb) * 100),
+                new Date(now.at).toLocaleDateString(dates),
+              )}
+            </p>
+          )}
+          {byGuests && (
+            <p className="mb-2 text-slate-600 dark:text-slate-400">
+              {b.fromGuests(counted.count, tb(counted.diskTb))}{' '}
+              {counted.measured ? b.guestsUsed(tb(counted.dataTb)) : b.guestsFull}{' '}
+              {counted.left > 0 && b.guestsLeft(counted.left)}
+            </p>
+          )}
           {size ? (
             <>
-              <p className="font-medium">{b.estimate(tb(size.diskTb))}</p>
+              <p className="font-medium">
+                {now ? b.estimateMost(tb(size.diskTb)) : b.estimate(tb(size.diskTb))}
+              </p>
               <p className="mt-1 text-slate-600 dark:text-slate-400">
                 {b.estimateDetail(
                   tb(size.storedTb),
@@ -157,7 +186,7 @@ export function BackupPlanSection() {
             </>
           ) : (
             <p className="text-slate-600 dark:text-slate-400">
-              {backupDataTb(config) === null ? b.estimateNoData : b.keepAll}
+              {data === null ? b.estimateNoData : b.keepAll}
             </p>
           )}
         </div>

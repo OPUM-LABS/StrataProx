@@ -1296,7 +1296,11 @@ export const RackPlaceSchema = z.object({
   at: z.int().min(1).max(60),
 });
 export type RackPlace = z.infer<typeof RackPlaceSchema>;
-export const RackNameSchema = z.string().trim().max(40, { error: 'At most 40 characters' });
+export const MAX_ITEM_NAME = 40;
+export const RackNameSchema = z
+  .string()
+  .trim()
+  .max(MAX_ITEM_NAME, { error: 'At most 40 characters' });
 export const MAX_RACKS = 8;
 export const MAX_RACK_ITEMS = 60;
 const RackListSchema = z

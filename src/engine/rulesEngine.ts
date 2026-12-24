@@ -248,8 +248,13 @@ export function evaluate(
             ...(acc.review ? { review: acc.review } : {}),
           }
         : undefined,
-      // Milder in a homelab, it needs no acceptance; back in production the old one counts again.
-      acceptanceVoided: acc !== undefined && !accepted && hit.severity === found?.severity,
+      // A recommendation needs none. Milder in a homelab, it needs no acceptance either; back in
+      // production the old one counts again.
+      acceptanceVoided:
+        hit.severity !== 'info' &&
+        acc !== undefined &&
+        !accepted &&
+        hit.severity === found?.severity,
     });
   }
 

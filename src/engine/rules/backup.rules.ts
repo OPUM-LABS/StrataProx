@@ -313,7 +313,7 @@ export const backupRules: Rule[] = [
     },
   },
   {
-    // Worse when the copy leaves the building or the network.
+    // A recommendation wherever they are: another copy must never make a design look worse.
     id: 'backup.unencrypted',
     category: 'backup',
     step: 'backup',
@@ -324,7 +324,7 @@ export const backupRules: Rule[] = [
       const leaves = config.backup.offsiteCopy || config.backup.pbsPlacement === 'remote';
       const r = t.backup['backup.unencrypted'];
       return {
-        severity: leaves ? 'warning' : 'info',
+        severity: 'info',
         title: r.title,
         detail: leaves ? r.detailOffsite : r.detail,
         inputs: { encrypt: false, leaves },
