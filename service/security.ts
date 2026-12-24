@@ -6,6 +6,12 @@ import { ALLOWED_TAG } from '../src/engine/allowVms.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
 import { checkNas } from '../src/engine/nasCheck.ts';
 import type { NasFacts } from '../src/engine/nasRead.ts';
+import {
+  isOfDevice,
+  type KnownAttack,
+  makerNameOf,
+  newAttacks,
+} from '../src/engine/handDevices.ts';
 import { guestMacs, openHoles } from '../src/engine/onceEach.ts';
 import {
   advisoriesToLookAt,
@@ -20,6 +26,7 @@ import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import type { NightItem } from '../src/lib/nightly.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
+import type { HandDevice } from '../src/model/schema.ts';
 import type { CheckedMachine, SecurityReport } from '../src/model/securityFacts.ts';
 import { writePrivate } from './privateFile.ts';
 import { SecurityMemory } from './securityMemory.ts';
@@ -406,8 +413,8 @@ export class Security {
    * What belongs into the mail after the nightly read, for all connections of a project; the key
    * stays the same for one hole.
    */
-  urgent(ids: readonly string[], locale: Locale): NightItem[] {
-    if (!this.on || ids.length === 0) return [];
+  urgent(ids: readonly string[], locale: Locale, byHand: readonly HandDevice[] = []): NightItem[] {
+    if (!this.on || ids.length + byHand.length === 0) return [];
     const t = MESSAGES[locale].security.mail;
     const all = ids.flatMap((id) => {
       const report = this.known(id)?.report;
@@ -428,12 +435,41 @@ export class Security {
         openHoles(all, now).reports.flatMap((r) => r.machines),
         locale,
       ),
+      ...this.attackedByHand(byHand, locale),
     ];
+  }
+
+  /** Nobody knows whether its version is concerned, only that something of its maker is attacked. */
+  private attackedByHand(devices: readonly HandDevice[], locale: Locale): NightItem[] {
+    const t = MESSAGES[locale].security.mail;
+    const known = devices.length > 0 ? this.lists.attacks() : [];
+    return devices.flatMap((d) =>
+      newAttacks(d, known).map((a) => ({
+        key: `attack:${d.name}:${a.id}`,
+        text: t.attack(a.id, `${a.maker} ${a.product}`, `${d.name} (${[makerNameOf(d), d.model].filter(Boolean).join(' ')})`), // prettier-ignore
+      })),
+    );
+  }
+
+  /**
+   * What is attacked of makers of devices, for the page. `names`: of makers StrataProx does not know.
+   * Fetched by itself, as a project can have nothing but such devices.
+   */
+  attacks(names: readonly string[] = []): {
+    on: boolean;
+    at: string | null;
+    attacks: KnownAttack[];
+  } {
+    if (!this.on) return { on: false, at: null, attacks: [] };
+    void this.lists.refreshAttacks();
+    const attacks = this.lists.attacks().filter((a) => isOfDevice(a.maker, names));
+    return { on: true, at: this.lists.state().attacked.at, attacks };
   }
 
   /** After the nightly read: all of them, one after the other. */
   async night(): Promise<void> {
     if (!this.on) return;
+    await this.lists.refreshAttacks();
     for (const s of this.servers.state().servers) {
       if (!s.last) continue;
       const late = new Promise<void>((done) => setTimeout(done, LONGEST).unref());

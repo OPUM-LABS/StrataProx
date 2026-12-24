@@ -124,6 +124,9 @@ export const security: Translation<typeof en> = {
       'Die Suche nach bekannten Lücken ist fehlgeschlagen. Was sie sagt, ist ein älteres Ergebnis.',
     lists: (names) =>
       `Listen bekannter Lücken, die seit mehr als drei Tagen nicht geholt werden konnten: ${names}`,
+    attack: (id, what, device) =>
+      `${id} · für Angriffe benutzt · ${what} · schau, ob es ${device} betrifft`,
+    lookAgain: (name, about) => `Nach neuer Firmware schauen: ${name}${about ? ` (${about})` : ''}`,
   },
   app: {
     in: (image, where) => `${image ? `${image}, ` : ''}in ${where}`,
@@ -138,20 +141,20 @@ export const security: Translation<typeof en> = {
     points: [
       'Der Gast-Agent gibt dann den Namen des Systems, seinen Kernel und die Liste der installierten Pakete heraus. Sonst wird nichts gelesen, und in der VM wird nichts ausgeführt.',
       'Alle sehen das Tag in Proxmox VE. Nimm es weg, und StrataProx schaut nicht mehr in diese VM.',
-      'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter „Andere Maschinen und NAS“.',
+      'Das geht mit Debian, Ubuntu und Alpine. Für die anderen und für Docker in einer VM verbinde sie stattdessen unter „Andere Maschinen, NAS und Geräte“.',
     ],
     which: 'Welche VMs?',
     run: (node) => `Führe das auf ${node} aus. Die Tags, die die VMs haben, bleiben:`,
     after: 'Lass danach die Server neu lesen, oder warte auf die nächste Nacht.',
   },
   devices: {
-    title: 'Andere Maschinen und NAS',
+    title: 'Andere Maschinen, NAS und Geräte',
     intro:
-      'Was neben dem Cluster steht, zählt auch: ein NAS, das QDevice, ein Raspberry Pi, ein eigener Server. In einer VM geht es ebenfalls und prüft dort auch Docker.',
+      'Was neben dem Cluster steht, zählt auch: ein NAS, das QDevice, ein eigener Server, Switches und Firewalls. Auch eine VM lässt sich verbinden, dann wird dort auch Docker geprüft.',
     works:
       'Geht mit Debian, Ubuntu, Alpine, Fedora, mit RHEL, AlmaLinux und Rocky Linux ab 8, mit SLES ab 15 und mit openSUSE. Bei anderen sieht StrataProx das System, hat aber keine Liste dafür.',
     none: 'Noch ist keine verbunden.',
-    connect: 'Maschine verbinden',
+    connect: 'Hinzufügen',
     cancel: 'Abbrechen',
     planned: (name) => `${name}: in deinem Entwurf, aber nicht verbunden`,
     connectIt: 'Verbinden',
@@ -178,6 +181,46 @@ export const security: Translation<typeof en> = {
       nas: 'Synology oder QNAP',
       truenas: 'TrueNAS',
       hand: 'NAS ohne SSH',
+      other: 'Anderes Gerät',
+    },
+    noted: {
+      intro:
+        'Für einen Switch, eine Firewall, eine USV-Karte oder anderes, in das StrataProx nicht hineinsieht. Du kümmerst dich darum, und StrataProx hilft: Es führt dich zur Seite des Herstellers, erinnert dich ans nächste Nachschauen und warnt dich, wenn etwas von diesem Hersteller für Angriffe benutzt wird.',
+      never:
+        'Ob ein solches Gerät aktuell ist, kann StrataProx nicht wissen. Es behauptet das auch nie.',
+      name: 'Name',
+      maker: 'Hersteller',
+      choose: 'Auswählen …',
+      otherMaker: 'Anderer Hersteller',
+      makerName: 'Name des Herstellers',
+      model: 'Modell',
+      version: 'Version der Firmware',
+      versionRead: 'Diese Version sagen deine Server, und StrataProx hält sie aktuell.',
+      every: 'Erinnere mich',
+      each: { 30: 'jeden Monat', 90: 'alle 3 Monate', 180: 'alle 6 Monate', 365: 'jedes Jahr' },
+      save: 'Speichern',
+      saved: 'Schau jetzt nach, ob es eine neuere Version gibt, dann zählt es ab heute.',
+      sameName: 'So heisst schon ein anderes Gerät.',
+      page: (maker) => `Sicherheitsseite von ${maker}`,
+      looked: (day, next) => `nachgeschaut am ${day}, wieder am ${next}`,
+      due: (day) => `Schau nach neuer Firmware: zuletzt nachgeschaut am ${day}.`,
+      done: 'Ich habe nachgeschaut',
+      edit: 'Ändern',
+      fromServers: 'wie deine Server sagen',
+      removeConfirm: (name) => `${name} von der Liste nehmen?`,
+      attacks: (n) =>
+        `${n === 1 ? '1 Lücke' : `${n} Lücken`} dieses Herstellers neu für Angriffe benutzt. Schau, ob es deines betrifft:`,
+      before: (n) => `Früher für Angriffe benutzt (${n})`,
+      seen: 'Diese kennen deine Server schon',
+      seenText: 'Was sie sagen, ist ausgefüllt, und die Version bleibt von selbst aktuell.',
+      seenSwitch: (hosts) => `Switch, gesehen von ${hosts}`,
+      seenBios: (n, hosts) => `BIOS von ${n} ${n === 1 ? 'Server' : 'Servern'}: ${hosts}`,
+      biosName: (model) => `Firmware ${model}`,
+      biosHint:
+        'Der Management-Controller, etwa iDRAC, iLO oder IPMI, hat eine eigene Version. Schau nach beiden.',
+      take: 'Darum kümmern',
+      planned: (device) =>
+        `${device}: in deinem Entwurf, aber hier kümmert sich noch niemand darum`,
     },
     nas: {
       leaves:
@@ -357,9 +400,10 @@ export const security: Translation<typeof en> = {
     quiet: 'NAS mit einer Versionsreihe, die ihr Hersteller nicht mehr nennt',
     noApps: 'Die Apps auf diesen NAS',
     docker: 'Docker in diesen, weil keiner seiner Container gelesen werden konnte',
+    byHand: 'Geräte, um die du dich selbst kümmerst, weil StrataProx nicht hineinsieht',
     devices: 'Geräte aus deinem Entwurf, die hier nicht verbunden sind',
     devicesText:
-      'Den Backup-Server verbindest du auf der Seite „Betrieb“, Linux-Maschinen und NAS weiter unten. Zu Switches, USVs und Ähnlichem hat StrataProx noch keinen Weg: Schau ab und zu auf der Seite des Herstellers nach neuer Firmware.',
+      'Den Backup-Server verbindest du auf der Seite „Betrieb“, Linux-Maschinen und NAS weiter unten. Dort trägst du auch Switches, USVs und Ähnliches ein: StrataProx sieht nicht hinein, aber es erinnert und warnt dich.',
     appsOther: (n) =>
       `${n} Container auf den anderen Maschinen, die weder Docker noch Podman von root ${n === 1 ? 'kennt' : 'kennen'}, etwa von Kubernetes oder einem anderen Benutzer`,
     elsewhere: 'Einzelne Pakete von anderswo in diesen',

@@ -413,6 +413,40 @@ describe('when something goes wrong', () => {
     expect(s.state().report!.machines.find((m) => m.id === 200)!.findings).toHaveLength(1);
   });
 
+  it('attacks on makers of devices reach the page and the mail, without a server', async () => {
+    const entry = (n: number, vendorProject: string, product: string) =>
+      ({ cveID: `CVE-2026-${n}`, vendorProject, product, vulnerabilityName: 'x', dateAdded: '2026-12-20' }); // prettier-ignore
+    const list = [
+      ...Array.from({ length: 600 }, (_, i) => entry(1010 + i, 'Microsoft', 'Windows')),
+      entry(9001, 'Fortinet', 'FortiOS'),
+      entry(9002, 'Acme', 'Box'),
+      { cveID: 'no number', vendorProject: 'Fortinet' },
+    ];
+    const net = internet();
+    const s = service({
+      ...net,
+      fetch: (url) => url.includes('cisa.gov') ? Promise.resolve({ body: Readable.from([Buffer.from(JSON.stringify({ vulnerabilities: list }))]), gzip: false }) : net.fetch(url), // prettier-ignore
+    });
+    const device = { name: 'edge', maker: 'fortinet', makerName: '', model: 'FortiGate 60F', version: '7.4.2', every: 90 as const, looked: '2026-12-01' }; // prettier-ignore
+    expect(s.security.attacks()).toEqual({ on: false, at: null, attacks: [] });
+    expect(net.asked).toEqual([]);
+    expect(s.security.urgent([], 'en', [device])).toEqual([]);
+    s.security.switch(true);
+    await s.security.night();
+    const page = (names: string[] = []) => s.security.attacks(names).attacks.map((a) => a.id);
+    expect(page()).toEqual(['CVE-2026-9001']);
+    expect(page(['acme'])).toEqual(['CVE-2026-9001', 'CVE-2026-9002']);
+    expect(s.security.attacks().at).not.toBeNull();
+    const [line, ...more] = s.security.urgent([], 'en', [device]);
+    expect(more).toEqual([]);
+    expect(line).toEqual({
+      key: 'attack:edge:CVE-2026-9001',
+      text: 'CVE-2026-9001 · used in attacks · Fortinet FortiOS · see whether edge (Fortinet FortiGate 60F) is affected',
+    });
+    expect(s.security.urgent([], 'en', [{ ...device, known: ['CVE-2026-9001'] }])).toEqual([]);
+    expect(mayAsk('viewer', true, '/api/security/attacks')).toBe(true);
+  });
+
   it('a comparison that fails is told, on the page and in the mail', async () => {
     const s = await start();
     s.s.read = undefined as never;

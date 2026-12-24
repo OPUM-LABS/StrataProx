@@ -187,7 +187,10 @@ describe('a project in the store', () => {
       rebuild: { of: 'prod', at: AT },
       ready: {},
       followsBackup: '0123456789abcdef',
-      devices: [{ connection: '0123456789abcdef', of: 'qdevice' }],
+      devices: [
+        { connection: '0123456789abcdef', of: 'qdevice' },
+        { hand: { name: 'core', maker: 'cisco', makerName: '', model: '', version: '1', every: 90, looked: '2026-12-01', known: [] }, of: 'switch-0' }, // prettier-ignore
+      ],
       backupServer: { collectedAt: AT, host: 'pbs', version: '4', datastores: [], jobs: [] },
       updateRound: startRound(lost.config, lost.servers, NOW),
       restoreTests: { done: [] },

@@ -1685,13 +1685,35 @@ export const RestoreTestsSchema = z.object({
 export type RestoreTests = z.infer<typeof RestoreTestsSchema>;
 
 export const MAX_DEVICES = 100;
-/** Something beside the servers that StrataProx reads by itself. */
-export const DeviceSchema = z.object({
-  /** Its connection in the self-hosted StrataProx. */
-  connection: z.string().regex(/^[0-9a-f]{16}$/),
-  /** The device of the design it is, by its key (model/naming.ts). */
-  of: z.string().max(80).optional(),
+/** Something beside the servers: read by StrataProx itself, or looked after by somebody. */
+export const HandDeviceSchema = z.object({
+  name: z.string().trim().min(1).max(63),
+  /** As in engine/deviceMakers.ts; '' = another one, which `makerName` tells. */
+  maker: z.string().max(40),
+  makerName: z.string().max(60),
+  model: z.string().max(80),
+  version: z.string().max(120),
+  /** Days until somebody should look again. */
+  every: z.union([z.literal(30), z.literal(90), z.literal(180), z.literal(365)]),
+  looked: z.iso.date(),
+  /** Attacks of the days before that somebody saw then (engine/handDevices.ts). */
+  known: z.array(z.string().max(30)).max(100).optional(),
+  /** Its key in what the servers tell (engine/handDevices.ts): then the version comes from there. */
+  seen: z.string().max(300).optional(),
 });
+export type HandDevice = z.infer<typeof HandDeviceSchema>;
+export const DeviceSchema = z
+  .object({
+    /** Its connection in the self-hosted StrataProx; missing = somebody looks after it (`hand`). */
+    connection: z
+      .string()
+      .regex(/^[0-9a-f]{16}$/)
+      .optional(),
+    hand: HandDeviceSchema.optional(),
+    /** The device of the design it is, by its key (model/naming.ts). */
+    of: z.string().max(80).optional(),
+  })
+  .refine((d) => (d.connection === undefined) !== (d.hand === undefined));
 export type Device = z.infer<typeof DeviceSchema>;
 
 export const ProjectDataSchema = z.preprocess(

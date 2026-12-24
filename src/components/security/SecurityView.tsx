@@ -11,7 +11,10 @@ import { securityRows } from '../../engine/securityReport.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { csvFile } from '../../lib/csv.ts';
 import { downloadText } from '../../lib/download.ts';
+import { handDevices } from '../../engine/handDevices.ts';
 import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { useAttacks } from './useAttacks.ts';
 import { ServiceFailure, switchSecurity } from '../../lib/serviceApi.ts';
 import type { ListId, SecurityState } from '../../lib/serviceTypes.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -44,6 +47,13 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
   const security = useSecurity();
   const { any, states, error } = security;
   const isOn = states?.some((s) => s.on) ?? false;
+  const devices = useProject((s) => s.devices);
+  const byHand = useMemo(() => handDevices(devices), [devices]);
+  const known = useAttacks(byHand);
+  const switched = async () => {
+    known.again();
+    await security.refresh();
+  };
   /** Which VM of the cluster a device is, by its connection. */
   const guests = useMemo(() => {
     const all = (states ?? []).map((s, i) => ({ id: security.ids[i]!, report: s.report }));
@@ -63,6 +73,9 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
           {t.onlyHostedText}
         </Banner>
       );
+    // Nothing to compare, but something to be warned of.
+    if (!any && byHand.length > 0)
+      return known.on === false ? <SwitchOn onDone={switched} /> : null;
     if (!any)
       return (
         <Banner tone="info" title={t.notConnected}>
@@ -75,7 +88,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
         </Banner>
       );
     if (!states) return error ? null : <p className={muted}>{t.loading}</p>;
-    if (!states.some((s) => s.on)) return <SwitchOn onDone={security.refresh} />;
+    if (!states.some((s) => s.on)) return <SwitchOn onDone={switched} />;
     const reports = states.flatMap((s) => s.report ?? []);
     const working = states.some((s) => s.working);
     return (
@@ -109,6 +122,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
       {hasService && (
         <Devices
           guests={guests}
+          attacks={known.attacks}
           onRead={() => void (isOn ? security.check() : security.refresh())}
         />
       )}

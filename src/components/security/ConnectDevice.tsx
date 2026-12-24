@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { deviceList } from '../../engine/deviceList.ts';
 import { MACHINE_FILENAME, machineSetup } from '../../engine/machineScript.ts';
+import type { Seen } from '../../engine/handDevices.ts';
+import type { HandDevice } from '../../model/schema.ts';
 import { NAS_FILENAME, nasKeyLine, nasSetup } from '../../engine/nasRead.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { addServer, connectMachine, ServiceFailure } from '../../lib/serviceApi.ts';
 import { isAccount } from '../../lib/serviceTypes.ts';
+import { isAdmin } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ByHand } from '../service/ByHand.tsx';
 import { type FoundServer, ServerLogin } from '../service/ServerLogin.tsx';
@@ -14,22 +17,34 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { EnterNas } from './EnterNas.tsx';
+import { HandForm } from './HandForm.tsx';
 
-const KINDS = ['linux', 'nas', 'truenas', 'hand'] as const;
+const KINDS = ['linux', 'nas', 'truenas', 'hand', 'other'] as const;
 type Kind = (typeof KINDS)[number];
-const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', hand: '' }; // prettier-ignore
+const ACCOUNT: Record<Kind, string> = { linux: 'root', nas: 'admin', truenas: 'strataprox', hand: '', other: '' }; // prettier-ignore
+
+/** Devices of a design nobody gets into. */
+export const HAND = /^(?:switch-|oob$|ups|fc-|san-)/;
 
 /** Connects a Linux machine or a NAS: with the password of an account there, or with its key. */
 export function ConnectDevice({
   publicKey,
   of: given = '',
   address = '',
+  seen,
+  taken,
   onDone,
+  onHand,
 }: {
   publicKey: string;
   /** The device of the design it is, by its key; '' = not one of them. */
   of?: string;
   address?: string;
+  /** What the servers know of it already. */
+  seen?: Seen | undefined;
+  /** Names of the devices somebody looks after. */
+  taken: readonly string[];
+  onHand: (device: HandDevice, of: string) => void;
   /** With the ID of the connection; `entered`: there is nothing to read. */
   onDone: (id: string, of: string, entered?: boolean) => void;
 }) {
@@ -38,16 +53,22 @@ export function ConnectDevice({
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const devices = useProject((s) => s.devices);
-  const start: Kind = given.startsWith('nas-') ? 'nas' : 'linux';
+  const start: Kind = !isAdmin || seen || HAND.test(given) ? 'other' : given.startsWith('nas-') ? 'nas' : 'linux'; // prettier-ignore
   const [kind, setKind] = useState<Kind>(start);
   const [user, setUser] = useState(ACCOUNT[start]);
   const [of, setOf] = useState(given);
   const [error, setError] = useState<string | null>(null);
   const nas = kind !== 'linux';
+  const planned = deviceList(config, locale).find((d) => d.key === of);
+  const nameFor = planned
+    ? (planned.name ?? planned.label)
+    : seen?.kind === 'bios'
+      ? t.noted.biosName(seen.name).slice(0, 63)
+      : (seen?.name.slice(0, 63) ?? '');
   // The backup server is connected with the servers, and more of it is read there.
   const free = deviceList(config, locale).filter(
     ({ key }) =>
-      !/^(?:pbs|switch-|oob|ups|fc-|san-)/.test(key) && !devices?.some((d) => d.of === key),
+      key !== 'pbs' && HAND.test(key) === (kind === 'other') && !devices?.some((d) => d.of === key),
   );
   const ranIt = (server: FoundServer) => {
     setError(null);
@@ -74,9 +95,13 @@ export function ConnectDevice({
       <Segmented
         label={t.kind.label}
         value={kind}
-        options={KINDS.map((k) => ({ value: k, label: t.kind[k] }))}
+        options={KINDS.filter((k) => isAdmin || k === 'other').map((k) => ({
+          value: k,
+          label: t.kind[k],
+        }))}
         onChange={(k) => {
           setKind(k);
+          setOf(HAND.test(of) === (k === 'other') ? of : '');
           setError(null);
           setUser(ACCOUNT[k]);
         }}
@@ -100,7 +125,19 @@ export function ConnectDevice({
           )}
         </Field>
       )}
-      {kind === 'hand' ? (
+      {kind === 'other' ? (
+        <>
+          <p className="text-sm">{t.noted.intro}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t.noted.never}</p>
+          <HandForm
+            key={of}
+            seen={seen}
+            name={nameFor}
+            taken={taken}
+            onSave={(device) => onHand(device, of)}
+          />
+        </>
+      ) : kind === 'hand' ? (
         <EnterNas onDone={(id) => onDone(id, of, true)} />
       ) : (
         <>

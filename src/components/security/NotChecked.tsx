@@ -1,4 +1,5 @@
 import { deviceList } from '../../engine/deviceList.ts';
+import { handDevices } from '../../engine/handDevices.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { SecurityReport } from '../../model/securityFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -17,6 +18,7 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
   const planned = deviceList(config, locale)
     .filter((d) => !devices?.some((x) => x.of === d.key) && !(backup && d.key === 'pbs'))
     .map((d) => (d.name ? `${d.name} (${d.label})` : d.label));
+  const byHand = handDevices(devices).map((d) => d.name);
   const unread = reports.flatMap((r) => r.unread);
   const names = (list: { name: string; id?: number; image?: string }[]) =>
     list
@@ -72,6 +74,12 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
         ))}
         {left > 0 && <li className="font-medium">{t.not.appsLeft(left)}</li>}
         {other > 0 && <li className="font-medium">{t.not.appsOther(other)}</li>}
+        {byHand.length > 0 && (
+          <li>
+            <p className="font-medium">{t.not.byHand}</p>
+            <p className="break-words text-slate-600 dark:text-slate-400">{byHand.join(', ')}</p>
+          </li>
+        )}
         {planned.length > 0 && (
           <li>
             <p className="font-medium">{t.not.devices}</p>

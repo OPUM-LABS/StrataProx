@@ -116,7 +116,8 @@ export const ServerLiveSchema = z.object({
     .nullable(),
   /** The switch at each port, as LLDP names it; null = no lldpd there, missing = not read. */
   neighbours: z
-    .array(z.object({ nic: text(64), name: text(255) }))
+    // `about`: how the switch describes itself, with maker, model and version.
+    .array(z.object({ nic: text(64), name: text(255), about: text(255).optional() }))
     .max(256)
     .nullable()
     .optional(),

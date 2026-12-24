@@ -32,6 +32,7 @@ import {
 } from '../src/engine/securityCheck.ts';
 import type { MakerFix, MakerList, makerOf } from '../src/engine/makers.ts';
 import type { ListId, ListState } from '../src/lib/serviceTypes.ts';
+import type { KnownAttack } from '../src/engine/handDevices.ts';
 import { NAS_MAKERS, type NasMaker } from '../src/engine/nasRead.ts';
 import { fetchMakerList, type KeptMakerList } from './makerLists.ts';
 import { fetchNasList, type KeptNas, nasCves, nasListOf } from './nasLists.ts';
@@ -45,6 +46,8 @@ import { readPrivate, writePrivate } from './privateFile.ts';
 const TRACKER = 'https://security-tracker.debian.org/tracker/data/json';
 const ATTACKED =
   'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
+/** Before December 2026 there were only the numbers, in `attacked.json`. */
+const ATTACKS = 'attacks.json';
 const LIKELY = 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz';
 const sourcesUrl = (release: string, part: string) =>
   `https://deb.debian.org/debian/dists/${release}/${part}/source/Sources.gz`;
@@ -372,13 +375,7 @@ export class SecurityListStore {
         }),
       );
     await this.renew('advisories.json', FRESH, () => this.fetchAdvisories());
-    await this.renew('attacked.json', FRESH, async () => {
-      const d = JSON.parse(await this.textOf(ATTACKED)) as { vulnerabilities?: unknown[] };
-      const ids = (d.vulnerabilities ?? []).map((v) => String((v as { cveID?: unknown }).cveID));
-      if (ids.filter((id) => /^CVE-\d{4}-\d+$/.test(id)).length < 500)
-        throw new Error('not the list that was expected');
-      writePrivate(this.path('attacked.json'), JSON.stringify(ids));
-    });
+    await this.refreshAttacks();
     await this.renew('likely.csv.gz', FRESH, () =>
       this.store(LIKELY, 'likely.csv.gz', async (part) => {
         if (statSync(part).size < 100_000) throw new Error('not the list that was expected');
@@ -386,6 +383,25 @@ export class SecurityListStore {
     );
     await Promise.all(theirs);
   }
+
+  /** What is used in attacks; also by itself, for devices nobody can read. */
+  refreshAttacks = (): Promise<void> =>
+    this.renew(ATTACKS, FRESH, async () => {
+      const d = JSON.parse(await this.textOf(ATTACKED)) as { vulnerabilities?: unknown[] };
+      const all = (d.vulnerabilities ?? []).flatMap((v): KnownAttack[] => {
+        const s = (k: string) => String((v as Record<string, unknown>)[k] ?? '').slice(0, 200);
+        const id = s('cveID');
+        if (!/^CVE-\d{4}-\d+$/.test(id)) return [];
+        return [{ id, maker: s('vendorProject'), product: s('product'), title: s('vulnerabilityName'), day: s('dateAdded').slice(0, 10) }]; // prettier-ignore
+      });
+      if (all.length < 500) throw new Error('not the list that was expected');
+      writePrivate(this.path(ATTACKS), JSON.stringify(all));
+      rmSync(this.path('attacked.json'), { force: true });
+    });
+  attacks = (): KnownAttack[] =>
+    existsSync(this.path(ATTACKS))
+      ? (JSON.parse(readFileSync(this.path(ATTACKS), 'utf8')) as KnownAttack[])
+      : [];
 
   /** Only pages that are new or old enough to have changed: it is somebody's forum. */
   private async fetchAdvisories() {
@@ -496,7 +512,7 @@ export class SecurityListStore {
       missing: (
         [
           ['proxmox', 'advisories.json'],
-          ['attacked', 'attacked.json'],
+          ['attacked', ATTACKS],
         ] as const
       ).flatMap(([id, file]) => (existsSync(this.path(file)) ? [] : [id])),
       debian,
@@ -504,7 +520,7 @@ export class SecurityListStore {
       makers,
       nas,
       advisories,
-      attacked: new Set(json<string[]>('attacked.json', [])),
+      attacked: new Set(this.attacks().map((a) => a.id)),
       likely,
     };
   }
@@ -530,7 +546,7 @@ export class SecurityListStore {
     return {
       debian: of('debian.json.gz'),
       proxmox: of('advisories.json'),
-      attacked: of('attacked.json'),
+      attacked: of(ATTACKS),
       likely: of('likely.csv.gz'),
     };
   }

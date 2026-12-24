@@ -15,6 +15,7 @@ const LOOK = [
   /^\/api\/servers$/,
   new RegExp(`^/api/servers/${SERVER}/(read|history(/\\d{4}-\\d{2}-\\d{2})?)$`),
   new RegExp(`^/api/security/${SERVER}$`),
+  /^\/api\/security\/attacks$/,
 ];
 const EDIT = [
   new RegExp(`^/api/projects/${ID}(/(remove|restore))?$`),

@@ -25,13 +25,13 @@ run in the VM, and without the tag nothing is read any more.
 This works with Debian, Ubuntu and Alpine. RHEL, SLES and their relatives do not work that way: connect such a VM as
 described below. There is no list for Windows.
 
-## Other machines and NAS
+## Other machines, NAS and devices
 
 What stands beside the cluster counts too: the QDevice, a Raspberry Pi, a server of its own. It also works in a VM, and
 then covers what the guest agent cannot: Docker in the VM, and systems such as RHEL, AlmaLinux, Fedora or SLES. Such
 a VM counts once.
 
-1. Under **Other machines and NAS**, choose **“Connect a machine”** and enter its address.
+1. Under **Other machines, NAS and devices**, choose **“Add”** and enter its address.
 2. Compare the fingerprint with the one on the console of the machine.
 3. Enter an account and its password, then **“Connect and read”**. It has to be root or an account that may use `sudo`.
 
@@ -63,6 +63,24 @@ so connect it as a Linux machine. For Unraid there is no list.
 
 Some advisories do not say which versions they are about. These are listed under **Advisories to read yourself**.
 
+### Switches, firewalls, UPS cards and management controllers
+
+StrataProx cannot look into these. You look after them, and StrataProx helps. It never says that such a device is up to
+date, because it cannot know.
+
+1. Choose **“Add”**, then **“Another device”**. The devices of your design are there already: choose **“Look after it”**.
+2. Enter the maker, the model and the version, and how often you want to be reminded.
+3. Follow the link to the security page of the maker, and compare your version.
+4. Done? Choose **“I have looked”**. From that day on StrataProx counts anew.
+
+- **What your servers know is filled in:** the BIOS of each server model, and with LLDP (`lldpd` on the servers) each
+  switch at their ports. If the switch tells its version, StrataProx keeps it current.
+- **When something of the maker is used in attacks,** it says so on the page and in the nightly email. That is about the
+  maker and not about your version, so see for yourself whether yours is affected.
+- **When the day has come,** the page says so, and the nightly email too. The reminder also works without the search for
+  vulnerabilities, the warning does not.
+- **A management controller** such as iDRAC, iLO or IPMI has a version of its own beside the BIOS. Look for both.
+
 ## Docker and Podman
 
 What runs in Docker or Podman, in a container of Proxmox VE, on a server or on another Linux machine, is listed with its
@@ -81,12 +99,12 @@ checked. Docker inside a VM is checked if you connect the VM as another Linux ma
 
 ## What it can and cannot tell
 
-| Checked                                                                                                         | Not checked                                                    |
-| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Packages of Debian 12, 13 and 14                                                                                | Programs installed by hand, and packages from other sources    |
-| Packages of Alpine, Ubuntu, Fedora, openSUSE, SLES from 15 on, and of RHEL, AlmaLinux and Rocky Linux from 8 on | Other systems, such as Arch, CentOS Stream or Debian before 12 |
-| DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP                                              | Unraid, containers on a NAS, apps of other makers              |
-| Packages of Proxmox, by its security advisories                                                                 | Mistakes in the configuration, web applications, firmware      |
+| Checked                                                                                                         | Not checked                                                                        |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Packages of Debian 12, 13 and 14                                                                                | Programs installed by hand, and packages from other sources                        |
+| Packages of Alpine, Ubuntu, Fedora, openSUSE, SLES from 15 on, and of RHEL, AlmaLinux and Rocky Linux from 8 on | Other systems, such as Arch, CentOS Stream or Debian before 12                     |
+| DSM, QTS, QuTS hero and TrueNAS, and the apps of Synology and QNAP                                              | Unraid, containers on a NAS, apps of other makers                                  |
+| Packages of Proxmox, by its security advisories                                                                 | Mistakes in the configuration, web applications, firmware (StrataProx reminds you) |
 
 A list can only hold what somebody has reported. No finding does not mean that nothing is wrong.
 
@@ -132,6 +150,8 @@ A list can only hold what somebody has reported. No finding does not mean that n
   table of what is repaired; and the [list of QNAP](https://www.qnap.com/en/security-advisories). The list of a maker
   is fetched once such a NAS is connected, and always as a whole: the maker can tell at most that somebody has one,
   not which version. A line of versions that its maker has not named for a year and a half is shown as such.
+- **Warnings for devices** go by the maker in the list of CISA, without its products that are no devices. An entry counts
+  as new until you choose “I have looked”, also one that reached the list some days late.
 - **Limits,** so that no container can disturb the read: 20,000 packages for each machine and 300 containers of Docker
   on each server. What goes beyond is named as not checked.
 - **Files:** `security/` in the data folder. Switching it off deletes them.

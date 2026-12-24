@@ -1,3 +1,4 @@
+import type { KnownAttack } from '../engine/handDevices.ts';
 import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import type {
@@ -64,6 +65,16 @@ export const addServer = async (
   hostKey: string,
   as: { machine?: true; nas?: true; user?: string } = {},
 ) => ((await (await ask('servers', { address, hostKey, ...as })).json()) as { id: string }).id;
+/** What is attacked of makers of devices; `names`: of makers StrataProx does not know. */
+export const knownAttacks = async (names: readonly string[]) => {
+  const query = new URLSearchParams(names.map((n) => ['maker', n]));
+  return (await (await ask(`security/attacks${names.length > 0 ? `?${query}` : ''}`)).json()) as {
+    on: boolean;
+    /** When the list was fetched; null = not yet. */
+    at: string | null;
+    attacks: KnownAttack[];
+  };
+};
 /** A NAS without a way in, or its new version (`id`). */
 export const enterNas = async (given: {
   id?: string;

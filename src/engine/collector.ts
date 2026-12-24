@@ -739,7 +739,7 @@ function readLive(root: Record<string, Json>): ServerLive {
 /** The switch at each port of this server, as LLDP names it; '' = one that has no name. */
 function readNeighbours(lldp: Json): ServerLive['neighbours'] {
   if (lldp === null || lldp === undefined) return lldp;
-  const out = new Map<string, string>();
+  const out = new Map<string, { name: string; about: string }>();
   const list = obj(obj(lldp).lldp).interface;
   for (const entry of Array.isArray(list) ? list : [list])
     for (const [nic, port] of Object.entries(obj(entry)))
@@ -747,15 +747,21 @@ function readNeighbours(lldp: Json): ServerLive['neighbours'] {
         // Without a name there is the chassis itself: `{ id: { type, value }, … }`.
         const unnamed = name === 'id' && obj(chassis).value !== undefined;
         // One capability is an object, several are a list.
-        const can = [obj(unnamed ? obj(port).chassis : chassis).capability].flat().filter(Boolean).map(obj); // prettier-ignore
+        const about = obj(unnamed ? obj(port).chassis : chassis);
+        const can = [about.capability].flat().filter(Boolean).map(obj); // prettier-ignore
         // A phone or another server is no switch.
         if (can.length > 0 && !can.some((c) => str(c.type) === 'Bridge' && c.enabled === true))
           continue;
-        if (!out.has(nic)) out.set(nic, unnamed ? '' : name);
+        // Maker, model and version, as the switch itself puts it.
+        if (!out.has(nic)) out.set(nic, { name: unnamed ? '' : name, about: str(about.descr) });
         if (unnamed) break;
       }
   return [...out]
-    .map(([nic, name]) => ({ nic: nic.slice(0, 64), name: name.slice(0, 255) }))
+    .map(([nic, { name, about }]) => ({
+      nic: nic.slice(0, 64),
+      name: name.slice(0, 255),
+      ...(about ? { about: about.replace(/\s+/g, ' ').trim().slice(0, 255) } : {}),
+    }))
     .slice(0, 256);
 }
 

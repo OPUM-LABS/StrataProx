@@ -12,7 +12,9 @@ import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport, type NightItem } from '../src/lib/nightly.ts';
-import { applyRead, same, type DaySummary } from '../src/engine/readHistory.ts';
+import { handDevices, lookAgain } from '../src/engine/handDevices.ts';
+import { applyRead, dayOf, same, type DaySummary } from '../src/engine/readHistory.ts';
+import type { HandDevice } from '../src/model/schema.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { setAside, writePrivate } from './privateFile.ts';
 import type { Night } from './mail.ts';
@@ -244,7 +246,7 @@ export class Projects {
     locale: Locale,
     days: (server: string) => DaySummary[] = () => [],
     /** Holes in what is installed on all it is connected to, when they are looked for. */
-    holes: (servers: string[]) => NightItem[] = () => [],
+    holes: (servers: string[], byHand: HandDevice[]) => NightItem[] = () => [],
   ): Night[] {
     const out: Night[] = [];
     const show = (day: string) =>
@@ -257,12 +259,17 @@ export class Projects {
       if (!parsed?.ok) continue;
       const { follows, followsBackup, devices } = parsed.project;
       const connected = [follows, followsBackup, ...(devices ?? []).map((d) => d.connection)];
-      const found = holes(connected.filter((s) => s !== undefined));
+      const byHand = handDevices(devices);
+      const found = holes(
+        connected.filter((s) => s !== undefined),
+        byHand,
+      );
+      const look = lookAgain(byHand, dayOf(new Date(this.now())), locale);
       if (!follows) {
         // Without the servers nothing else is known of it.
         const project = parsed.project.config.meta.name;
-        if (found.length > 0)
-          out.push({ id, project, problems: found, due: [], ready: [], done: [] });
+        if (found.length + look.length > 0)
+          out.push({ id, project, problems: found, due: look, ready: [], done: [] });
         continue;
       }
       const kept = (() => {
@@ -274,7 +281,11 @@ export class Projects {
         }
       })();
       const report = nightReport(parsed.project, new Date(this.now()), locale, show, kept);
-      out.push({ id, ...report, problems: [...report.problems, ...found] });
+      out.push({
+        ...{ id, ...report },
+        problems: [...report.problems, ...found],
+        due: [...report.due, ...look],
+      });
     }
     return out;
   }

@@ -1,7 +1,15 @@
 import { Plug, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deviceList } from '../../engine/deviceList.ts';
+import {
+  handDevices,
+  type KnownAttack,
+  notNoted,
+  type Seen,
+  seenDevices,
+} from '../../engine/handDevices.ts';
 import { nasKeyLine } from '../../engine/nasRead.ts';
+import type { Device as Noted, HandDevice } from '../../model/schema.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { canEdit, isAdmin } from '../../lib/service.ts';
 import {
@@ -19,27 +27,36 @@ import { PasswordForm } from '../service/PasswordForm.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { Account, ConnectDevice } from './ConnectDevice.tsx';
+import { Account, ConnectDevice, HAND } from './ConnectDevice.tsx';
+import { HandRow } from './HandRow.tsx';
 import { EnterNas } from './EnterNas.tsx';
 
 const POLL_MS = 2000;
+const NONE: Noted[] = [];
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const box = 'rounded-md border border-slate-200 p-3 dark:border-slate-800';
 
 /** Linux machines beside the cluster, or VMs from the inside: connecting, reading, removing. */
 export function Devices({
   guests,
+  attacks,
   onRead,
 }: {
   guests: ReadonlyMap<string, number>;
+  attacks: readonly KnownAttack[];
   onRead: () => void;
 }) {
-  // prettier-ignore
   const T = useT();
   const t = T.security.devices;
   const locale = useLocale();
   const config = useProject((s) => s.config);
-  const devices = useProject((s) => s.devices) ?? [];
+  const devices = useProject((s) => s.devices) ?? NONE;
+  const servers = useProject((s) => s.servers);
+  const byHand = useMemo(() => handDevices(devices), [devices]);
+  const seen = useMemo(() => seenDevices({ servers }), [servers]);
+  const unknown = useMemo(() => notNoted({ servers, devices }), [servers, devices]);
+  /** One the servers see, that is being entered. */
+  const [taking, setTaking] = useState<Seen | null>(null);
   const [state, setState] = useState<ServiceState | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** null = closed; a key of the design, or '' for another machine. */
@@ -91,6 +108,7 @@ export function Devices({
     });
   const add = (id: string, of: string, entered = false) => {
     setAdding(null);
+    setTaking(null);
     set([...devices.filter((d) => d.connection !== id), { connection: id, ...(of ? { of } : {}) }]);
     if (!entered) return void read(id);
     // The project knows of it only after this.
@@ -115,9 +133,26 @@ export function Devices({
   const labels = new Map(deviceList(config, locale).map((d) => [d.key, d.label]));
   // The devices of a design that can be connected here.
   const waiting = [...labels.keys()].filter(
-    (k) => /^(?:qdevice|witness|nas-.*)$/.test(k) && !devices.some((d) => d.of === k),
+    (k) =>
+      (/^(?:qdevice|witness|nas-.*)$/.test(k) || HAND.test(k)) && !devices.some((d) => d.of === k),
   );
-  const mine = devices.map((d) => ({ ...d, server: machines.find((s) => s.id === d.connection) }));
+  /** The switch of the design that goes by this name. */
+  const sameName = ({ kind, name }: Seen) =>
+    (kind === 'switch' &&
+      deviceList(config, locale).find(
+        (d) =>
+          waiting.includes(d.key) && d.name?.toLowerCase() === name.toLowerCase().split('.')[0],
+      )?.key) ||
+    '';
+  const close = () => {
+    setAdding(null);
+    setTaking(null);
+  };
+  const change = (name: string, next: HandDevice | null) =>
+    set(devices.flatMap((d) => (d.hand?.name !== name ? [d] : next ? [{ ...d, hand: next }] : [])));
+  const mine = devices.flatMap(({ connection, of }) =>
+    connection ? [{ connection, of, server: machines.find((s) => s.id === connection) }] : [],
+  );
   const others = machines.filter((s) => !devices.some((d) => d.connection === s.id));
   return (
     <FormSection
@@ -125,10 +160,10 @@ export function Devices({
       title={t.title}
       description={t.intro}
       aside={
-        isAdmin && (
+        canEdit && (
           <Button
             icon={<Plug className="h-4 w-4" aria-hidden />}
-            onClick={() => setAdding(adding === null ? '' : null)}
+            onClick={() => (adding === null ? setAdding('') : close())}
           >
             {adding === null ? t.connect : t.cancel}
           </Button>
@@ -137,7 +172,13 @@ export function Devices({
     >
       {adding !== null && state && (
         <ConnectDevice
-          key={adding}
+          key={`${adding} ${taking?.key ?? ''}`}
+          seen={taking ?? undefined}
+          taken={byHand.map((d) => d.name)}
+          onHand={(hand, of) => {
+            close();
+            set([...devices, { hand, ...(of ? { of } : {}) }]);
+          }}
           publicKey={state.key}
           of={adding}
           address={adding === 'qdevice' ? config.cluster.qdeviceAddress : ''}
@@ -149,7 +190,7 @@ export function Devices({
           {error}
         </p>
       )}
-      {state && mine.length + waiting.length === 0 && adding === null && (
+      {state && devices.length + waiting.length === 0 && adding === null && (
         <p className="text-sm">{t.none}</p>
       )}
       <ul className="flex flex-col gap-3">
@@ -175,17 +216,70 @@ export function Devices({
               )}
             </li>
           ))}
+        {devices.map(
+          ({ hand, of }) =>
+            hand && (
+              <li key={`hand ${hand.name}`}>
+                <HandRow
+                  device={hand}
+                  label={(of && labels.get(of)) ?? ''}
+                  attacks={attacks}
+                  seen={seen}
+                  taken={byHand.map((d) => d.name).filter((n) => n !== hand.name)}
+                  onChange={(next) => change(hand.name, next)}
+                  onRemove={() => {
+                    if (window.confirm(t.noted.removeConfirm(hand.name))) change(hand.name, null);
+                  }}
+                />
+              </li>
+            ),
+        )}
         {adding === null &&
           waiting.map((key) => (
             <li
               key={key}
               className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-400"
             >
-              <span>{t.planned(labels.get(key)!)}</span>
-              {isAdmin && <Button onClick={() => setAdding(key)}>{t.connectIt}</Button>}
+              <span>{(HAND.test(key) ? t.noted.planned : t.planned)(labels.get(key)!)}</span>
+              {(isAdmin || HAND.test(key)) && canEdit && (
+                <Button onClick={() => setAdding(key)}>
+                  {HAND.test(key) ? t.noted.take : t.connectIt}
+                </Button>
+              )}
             </li>
           ))}
       </ul>
+      {canEdit && adding === null && unknown.length > 0 && (
+        <div className="flex flex-col gap-2 text-sm">
+          <div>
+            <h3 className="font-semibold">{t.noted.seen}</h3>
+            <p className="text-slate-600 dark:text-slate-400">{t.noted.seenText}</p>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {unknown.map((s) => (
+              <li key={s.key} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words">
+                  {[s.maker?.name, s.name || s.about].filter(Boolean).join(' ')}
+                  {s.version && <span className="font-mono text-xs"> {s.version}</span>}
+                  <span className={`block ${muted}`}>
+                    {s.kind === 'switch'
+                      ? t.noted.seenSwitch(s.hosts.join(', '))
+                      : t.noted.seenBios(s.hosts.length, s.hosts.join(', '))}
+                  </span>
+                </span>
+                <Button
+                  onClick={() => {
+                    setTaking(s);
+                    setAdding(sameName(s));
+                  }}
+                >
+                  {t.noted.take}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {isAdmin && others.length > 0 && (
         <Others
           servers={others}
