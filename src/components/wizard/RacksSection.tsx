@@ -1,4 +1,4 @@
-import { Ban, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { Ban, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import {
   freeUnits,
@@ -25,7 +25,7 @@ import {
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
-import { Fold } from '../ui/Fold.tsx';
+import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -57,6 +57,21 @@ export function RacksSection() {
   const own = config.racks?.place !== undefined;
   const setRooms = (room: ServerRoom, list: { units: number; name: string }[]) =>
     update({ rooms: { ...config.racks?.rooms, [room]: list } });
+
+  const removeRack = (room: ServerRoom, { index }: Rack) => {
+    // Places are by rack number, which changes: those of the room start afresh.
+    const here = new Set(plan!.racks.filter((r) => r.room === room).flatMap((r) => r.devices.map((d) => d.key))); // prettier-ignore
+    const place = config.racks?.place;
+    update({
+      rooms: {
+        ...config.racks?.rooms,
+        [room]: racksOf(config, room)
+          .map(({ units, name }) => ({ units, name }))
+          .filter((_, k) => k !== index),
+      },
+      place: place && Object.fromEntries(Object.entries(place).filter(([k]) => !here.has(k))),
+    });
+  };
 
   return (
     <FormSection id="racks" title={g.titles.racks} question={g.questions.racks}>
@@ -147,61 +162,23 @@ export function RacksSection() {
                         chosen={chosen}
                         onChoose={choose}
                         onMoved={setMoved}
-                        caption={(r) => <Caption rack={r} />}
+                        caption={(r) => (
+                          <div className="flex flex-col items-start gap-2">
+                            <Caption rack={r} />
+                            <RackSettings
+                              rack={r}
+                              entry={list[r.index]!}
+                              onChange={(patch) =>
+                                setRooms(
+                                  room,
+                                  list.map((x, k) => (k === r.index ? { ...x, ...patch } : x)),
+                                )
+                              }
+                              {...(list.length > 1 ? { onRemove: () => removeRack(room, r) } : {})}
+                            />
+                          </div>
+                        )}
                       />
-                      {list.map((entry, i) => {
-                        const name = racks[i]!.name;
-                        const change = (patch: Partial<typeof entry>) =>
-                      setRooms(room, list.map((x, k) => (k === i ? { ...x, ...patch } : x))); // prettier-ignore
-                        return (
-                          <Fold
-                            key={i}
-                            title={s.settings(name)}
-                            text={`${entry.units} ${s.unitShort}`}
-                          >
-                            <div className="grid gap-4 sm:grid-cols-2">
-                              <Field label={s.name}>
-                                {(id) => (
-                                  <ValidatedInput
-                                    id={id}
-                                    value={entry.name}
-                                    parse={parseName}
-                                    placeholder={name}
-                                    onCommit={(v) => change({ name: v })}
-                                  />
-                                )}
-                              </Field>
-                              <Field label={s.height}>
-                                {(id) => (
-                                  <NumberStepper
-                                    id={id}
-                                    value={entry.units}
-                                    min={4}
-                                    max={60}
-                                    onChange={(units) => change({ units })}
-                                  />
-                                )}
-                              </Field>
-                            </div>
-                            {list.length > 1 && (
-                              <Button
-                                className="w-fit"
-                                icon={<Trash2 className="h-4 w-4" aria-hidden />}
-                                onClick={() => {
-                                  // Places are by rack number, which changes: those here start afresh.
-                                  const here = new Set(racks.flatMap((r) => r.devices.map((d) => d.key))); // prettier-ignore
-                                  update({
-                                    rooms: { ...config.racks?.rooms, [room]: list.filter((_, k) => k !== i) }, // prettier-ignore
-                                    place: config.racks?.place && Object.fromEntries(Object.entries(config.racks.place).filter(([k]) => !here.has(k))), // prettier-ignore
-                                  });
-                                }}
-                              >
-                                {s.removeRack(name)}
-                              </Button>
-                            )}
-                          </Fold>
-                        );
-                      })}
                       <Button
                         className="w-fit"
                         icon={<Plus className="h-4 w-4" aria-hidden />}
@@ -237,6 +214,78 @@ export function RacksSection() {
       )}
       {plan && <OwnItems rooms={rooms} onAdded={setChosen} />}
     </FormSection>
+  );
+}
+
+/** Name and height of one rack, in a card under it. */
+function RackSettings({
+  rack,
+  entry,
+  onChange,
+  onRemove,
+}: {
+  rack: Rack;
+  /** As entered. */
+  entry: { units: number; name: string };
+  onChange: (patch: Partial<{ units: number; name: string }>) => void;
+  /** Missing = it is the only one of its room. */
+  onRemove?: () => void;
+}) {
+  const s = useT().wizard.racks;
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <div className="relative">
+      <Button
+        className="px-2! py-1! text-xs!"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={s.settings(rack.name)}
+        icon={<Settings2 className="h-3.5 w-3.5" aria-hidden />}
+        onClick={() => setOpen(!open)}
+      >
+        {s.settingsShort}
+      </Button>
+      {open && (
+        <FloatingCard title={rack.name} anchor="button" width={256} onClose={close}>
+          <Field label={s.name}>
+            {(id) => (
+              <ValidatedInput
+                id={id}
+                value={entry.name}
+                parse={parseName}
+                placeholder={rack.name}
+                onCommit={(name) => onChange({ name })}
+              />
+            )}
+          </Field>
+          <Field label={s.height}>
+            {(id) => (
+              <NumberStepper
+                id={id}
+                value={entry.units}
+                min={4}
+                max={60}
+                onChange={(units) => onChange({ units })}
+              />
+            )}
+          </Field>
+          {onRemove && (
+            <Button
+              variant="danger"
+              className="w-fit"
+              icon={<Trash2 className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                close();
+                onRemove();
+              }}
+            >
+              {s.removeRack(rack.name)}
+            </Button>
+          )}
+        </FloatingCard>
+      )}
+    </div>
   );
 }
 

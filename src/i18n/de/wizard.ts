@@ -758,6 +758,7 @@ export const wizard: Translation<typeof en> = {
     watts: (watts) => `etwa ${watts} W in diesem Raum`,
     name: 'Name des Racks',
     height: 'Höhe des Racks (Einheiten)',
+    settingsShort: 'Einstellungen',
     settings: (rack) => `Einstellungen von ${rack}`,
     addRack: 'Rack hinzufügen',
     addRackIn: (room) => `Rack hinzufügen: ${room}`,

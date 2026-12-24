@@ -761,6 +761,7 @@ export const wizard = {
     watts: (watts: string) => `about ${watts} W in this room`,
     name: 'Name of the rack',
     height: 'Height of the rack (units)',
+    settingsShort: 'Settings',
     settings: (rack: string) => `Settings of ${rack}`,
     addRack: 'Add a rack',
     addRackIn: (room: string) => `Add a rack: ${room}`,
