@@ -212,6 +212,16 @@ function wizardSections(config: ProjectConfig): Section[] {
     ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
     ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     ['backup', 'backup', g('backup')],
+    ...(config.backup.solution.includes('pbs') && config.meta.running
+      ? ([
+          [
+            'backup',
+            'backup-server',
+            (l) => MESSAGES[l].wizard.backup.server.title,
+            'pbs dedup deduplication deduplizierung prune verify sync gc garbage collection namespace',
+          ],
+        ] as Section[])
+      : []),
     ...(config.backup.solution.includes('pbs')
       ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
       : []),

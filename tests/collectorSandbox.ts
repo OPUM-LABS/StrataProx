@@ -48,7 +48,14 @@ export function runCollectorSandbox(
     cluster = false,
     rpm = false,
     hostile = false,
-  }: { cluster?: boolean; rpm?: boolean | 'suse'; hostile?: boolean } = {},
+    pbs,
+  }: {
+    cluster?: boolean;
+    rpm?: boolean | 'suse';
+    hostile?: boolean;
+    /** It is a backup server too; an `old` one lists only the jobs that fetch. */
+    pbs?: 'new' | 'old';
+  } = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'strataprox-collect-'));
   const put = (path: string, content: string, mode?: number) => {
@@ -372,6 +379,26 @@ export function runCollectorSandbox(
       'hostname',
       'h=${STRATAPROX_FAKE_HOST:-pve1}; [ "${1:-}" = -f ] && echo "$h.lab.example.com" || echo "$h"',
     );
+    if (pbs) {
+      stub('proxmox-backup-manager', 'echo "proxmox-backup-server 4.1.2-1 running version: 4.1.2"');
+      const last =
+        '"last-run-state":"OK","last-run-endtime":1766365200,"last-run-upid":"UPID:S3cret"';
+      const push = `{"id":"away","store":"store1","remote":"S3cret-host","remote-store":"S3cret","owner":"S3cret@pbs","comment":"S3cret","schedule":"05:00","sync-direction":"push",${last}}`; // prettier-ignore
+      const pull = `{"id":"in","store":"other","remote":"S3cret-host","remote-store":"S3cret","schedule":"06:00","last-run-state":"no route to S3cret-host","last-run-endtime":1766365200}`; // prettier-ignore
+      stub(
+        'proxmox-backup-debug',
+        `[ "$1 $2" = "api get" ] || { echo "S3cret: $*"; exit 1; }
+case "$3 $4 $5" in
+  "/status/datastore-usage --output-format json") echo '[{"store":"store1","total":5000000000000,"used":2000000000000,"avail":3000000000000,"estimated-full-date":1782000000,"history":[0.1,0.2],"backend-type":"filesystem"}]' ;;
+  "/admin/sync --sync-direction all") ${pbs === 'old' ? 'echo "Error: S3cret unknown parameter" >&2; exit 255' : `echo '[${push},${pull}]'`} ;;
+  "/admin/sync --output-format json") echo '[${pull}]' ;;
+  "/admin/verify --output-format json") echo '[]' ;;
+  "/admin/prune --output-format json") echo '[{"id":"keep","store":"store1","schedule":"02:00","keep-daily":14,"keep-weekly":4,"comment":"S3cret",${last}},{"id":"part","store":"store1","ns":"S3cret/x","schedule":"03:00","keep-last":3}]' ;;
+  "/admin/gc --output-format json") echo '[{"store":"store1","disk-bytes":2000000000000,"index-data-bytes":47000000000000,"upid":"UPID:S3cret"}]' ;;
+  *) echo "S3cret: $*"; exit 1 ;;
+esac`,
+      );
+    }
     stub(
       'ssh',
       `for a in "$@"; do case "$a" in *@*) target=\${a#*@} ;; esac; done

@@ -26,6 +26,7 @@ import {
 } from '../../model/schema.ts';
 import { addressList, networkName } from '../addressPlan.ts';
 import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
+import { dedupOf, ownDatastore } from '../backupServerView.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials, lineText } from '../billOfMaterials.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
@@ -566,7 +567,7 @@ const reachOf = ({ config, plan, locale }: Context): string =>
     ? reach(config, locale)
     : '';
 
-function backup({ project, config, plan, locale, running, open }: Context): Block[] {
+function backup({ project, config, plan, locale, running, open, level }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.report.backup;
   const { hasBackup, usesPbs } = plan.derived;
@@ -601,6 +602,23 @@ function backup({ project, config, plan, locale, running, open }: Context): Bloc
     known('offsite', yes(b.offsiteCopy || (usesPbs && b.pbsPlacement === 'remote'))),
   ]);
   if (usesPbs) rows.push([t.encrypted, yes(b.encrypt)]);
+  // As it is now, not as planned; an overview for a customer does without.
+  const now = usesPbs && level !== 'overview' && project.backupServer;
+  const store = now && ownDatastore(config, now);
+  if (store && !store.failed && store.totalBytes > 0) {
+    const tb = (bytes: number) => M.common.num(formatTb(bytes / 1e12));
+    const dedup = dedupOf(store);
+    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    rows.push([
+      t.space,
+      [
+        t.inUse(tb(store.usedBytes), tb(store.totalBytes), day.format(new Date(now.collectedAt))),
+        dedup && t.dedup(M.common.num(dedup.toFixed(1))),
+      ]
+        .filter(Boolean)
+        .join('; '),
+    ]);
+  }
   rows.push([
     t.test,
     running && answerOf(config, 'restoreTest') === 'no'

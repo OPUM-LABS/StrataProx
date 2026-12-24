@@ -7,6 +7,8 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { BackupPlanSection } from './BackupPlanSection.tsx';
+import { BackupServerSection } from './BackupServerSection.tsx';
+import { GuestBackupsSection } from './GuestBackupsSection.tsx';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -135,7 +137,9 @@ export function BackupStep() {
         </SubPanel>
       </FormSection>
 
+      {usesPbs && <BackupServerSection />}
       {usesPbs && <BackupPlanSection />}
+      {backup.solution !== 'none' && <GuestBackupsSection />}
     </>
   );
 }

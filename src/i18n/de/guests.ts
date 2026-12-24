@@ -794,6 +794,8 @@ export const guests: Translation<typeof en> = {
       gateway: 'Gateway',
       backup: 'Backup-Job',
       lastBackup: 'Neustes Backup',
+      backups: 'Backups',
+      backupSize: 'Backup-Grösse (GB)',
       snapshots: 'Snapshots',
       onboot: 'Startet beim Booten',
       ha: 'HA',
@@ -807,6 +809,7 @@ export const guests: Translation<typeof en> = {
       notes: 'Warnungen',
     },
     cell: {
+      beforeDedup: 'Grösse des neusten Backups, vor der Deduplizierung',
       yes: 'ja',
       no: 'nein',
       none: 'keines',

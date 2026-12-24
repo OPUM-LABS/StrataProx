@@ -646,6 +646,7 @@ function readStored(v: Json): ServerFacts['stored'] {
             lastGood: num(g.lastGood),
             damaged: num(g.damaged) ?? 0,
           },
+          ...((num(g.bytes) ?? 0) > 0 ? { bytes: num(g.bytes)! } : {}),
         }))
         .filter((g) => g.id > 0 && g.newest > 0)
         .slice(0, 10_000),
@@ -659,6 +660,8 @@ export function readBackupServer(root: Record<string, Json>): BackupServerFacts 
   const b = obj(obj(root.operations).backupServer);
   if (!Array.isArray(b.usage)) return undefined;
   const jobs = obj(b.jobs);
+  const cleaning = new Map(arr(jobs.gc).map((j) => [str(obj(j).store), obj(j)] as const));
+  const positive = (v: Json) => Math.max(0, num(v) ?? 0);
   return {
     collectedAt: str(root.collectedAt),
     host: str(obj(root.system).hostname).slice(0, 253),
@@ -667,9 +670,17 @@ export function readBackupServer(root: Record<string, Json>): BackupServerFacts 
       .map(obj)
       .map((d) => ({
         name: str(d.store).slice(0, 64),
-        totalBytes: Math.max(0, num(d.total) ?? 0),
-        usedBytes: Math.max(0, num(d.used) ?? 0),
+        totalBytes: positive(d.total),
+        usedBytes: positive(d.used),
         failed: str(d.error) !== '',
+        ...(num(d['estimated-full-date']) === null
+          ? {}
+          : { fullAt: num(d['estimated-full-date'])! }),
+        // Known after the first garbage collection.
+        ...(positive(cleaning.get(str(d.store))?.['disk-bytes']) > 0 && {
+          indexBytes: positive(cleaning.get(str(d.store))!['index-data-bytes']),
+          diskBytes: positive(cleaning.get(str(d.store))!['disk-bytes']),
+        }),
       }))
       .filter((d) => d.name)
       .slice(0, 64),
@@ -687,6 +698,18 @@ export function readBackupServer(root: Record<string, Json>): BackupServerFacts 
               store: str(j.store).slice(0, 64),
             },
             ...{ remote: j.remote === true, schedule: str(j.schedule).slice(0, 128) },
+            // Without a direction it fetches: older versions know nothing else.
+            ...(kind === 'sync' ? { push: j['sync-direction'] === 'push' } : {}),
+            ...(j.part === true ? { part: true as const } : {}),
+            ...(kind === 'prune'
+              ? {
+                  keep: {
+                    ...{ last: positive(j['keep-last']), hourly: positive(j['keep-hourly']) },
+                    ...{ daily: positive(j['keep-daily']), weekly: positive(j['keep-weekly']) },
+                    ...{ monthly: positive(j['keep-monthly']), yearly: positive(j['keep-yearly']) },
+                  },
+                }
+              : {}),
             end,
             ok: end === null || state === '' ? null : /^(OK|WARNINGS)/i.test(state),
           };

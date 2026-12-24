@@ -782,6 +782,8 @@ export const guests = {
       gateway: 'Gateway',
       backup: 'Backup job',
       lastBackup: 'Newest backup',
+      backups: 'Backups',
+      backupSize: 'Backup size (GB)',
       snapshots: 'Snapshots',
       onboot: 'Starts at boot',
       ha: 'HA',
@@ -795,6 +797,7 @@ export const guests = {
       notes: 'Warnings',
     },
     cell: {
+      beforeDedup: 'Size of the newest backup, before deduplication',
       yes: 'yes',
       no: 'no',
       none: 'none',

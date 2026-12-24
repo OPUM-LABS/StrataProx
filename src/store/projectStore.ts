@@ -42,6 +42,7 @@ import { nextTaskId, withAdjustment, withoutOwnTask, withOwnTask } from '../engi
 import { completeTasks } from '../lib/nightly.ts';
 import { newestEntries } from '../lib/routines.ts';
 import { without, withLog } from '../lib/taskLog.ts';
+import { withServerSettings, type ServerSettings } from '../engine/backupServerView.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
@@ -284,6 +285,8 @@ export interface ProjectState extends ProjectData {
   setFollowsBackup: (server: string | null) => void;
   setDevices: (devices: Device[]) => void;
   storeBackupServer: (facts: BackupServerFacts) => void;
+  /** The design gets what the backup server has set: it runs like that, so it is no change. */
+  takeServerSettings: (settings: ServerSettings) => void;
   /** The open round of updates; undefined ends it. */
   setUpdateRound: (round: UpdateRound | undefined) => void;
   setNicRound: (round: NicRound | undefined) => void;
@@ -1164,6 +1167,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           },
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           storeBackupServer: (backupServer) => set({ backupServer }),
+          takeServerSettings: (settings) => setConfig((c) => withServerSettings(c, settings), true),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),
         };
       },

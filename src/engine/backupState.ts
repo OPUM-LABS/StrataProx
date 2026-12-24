@@ -2,6 +2,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { BackupServerFacts, StoredBackups } from '../model/backupFacts.ts';
 import type { LiveGuest, ServerFacts } from '../model/serverFacts.ts';
+import { inDays, WARN_DAYS } from './forecast.ts';
 import type { CheckLine } from './verifyServers.ts';
 
 /**
@@ -42,6 +43,9 @@ export function storedBackups(reads: readonly ServerFacts[]): StoredBackups[] | 
 export interface GuestBackup {
   storage: string;
   type: string;
+  count: number;
+  /** Missing = not told. */
+  bytes?: number | undefined;
   newest: number;
   verified: boolean | null;
   lastGood: number | null;
@@ -130,6 +134,13 @@ export function backupServerLines(
           ? { state: 'fail', key: `full:${d.name}`, text: t.storeFull(b.host, d.name, num(String(percent))) } // prettier-ignore
           : { state: 'pass', text: t.storeRoom(b.host, d.name, num(String(percent))) },
       );
+    // The date is the server's own, from the last month; one in the past means that it stays.
+    const left = d.fullAt === undefined ? null : Math.floor((d.fullAt - seconds) / DAY);
+    if (!d.failed && used < FULL && left !== null && left > 0 && left <= WARN_DAYS)
+      lines.push({ state: 'fail', key: `filling:${d.name}`, text: t.storeSoonFull(b.host, d.name, inDays(left, locale)) }); // prettier-ignore
+    // Without it, deleted backups go on taking space.
+    if (!d.failed && b.jobs.some((j) => j.kind === 'gc' && j.store === d.name && j.schedule === ''))
+      lines.push({ state: 'fail', key: `nogc:${d.name}`, text: t.noGc(b.host, d.name) });
   }
   const jobs = b.jobs.filter((j) => j.schedule !== '' || j.end !== null);
   for (const j of jobs) {
@@ -154,7 +165,8 @@ export function offsiteCopy(
   b: BackupServerFacts | undefined,
   seconds: number,
 ): 'ok' | 'failed' | 'old' | 'none' {
-  const jobs = (b?.jobs ?? []).filter((j) => j.kind === 'sync' && j.remote);
+  // One that fetches brings the backups of another server here.
+  const jobs = (b?.jobs ?? []).filter((j) => j.kind === 'sync' && j.remote && j.push !== false);
   if (jobs.length === 0) return 'none';
   if (jobs.some((j) => j.ok && j.end !== null && seconds - j.end <= OLD_DAYS * DAY)) return 'ok';
   return jobs.some((j) => j.ok === false) ? 'failed' : 'old';

@@ -78,16 +78,20 @@ export function jobGuests(
   return job.node ? t.onNode(what, job.node) : what;
 }
 
-export function jobKeep(job: BackupJob, locale: Locale = 'en'): string {
+/** `14 daily, 4 weekly`, or that nothing is deleted. */
+export function keepText(r: Retention, locale: Locale = 'en'): string {
   const t = MESSAGES[locale].engine.backupJobs;
-  const r = job.retention;
-  if (!r) return t.keepElsewhere;
   return (
     LEVELS.filter((l) => r[l] > 0)
       .map((l) => t.keep[l](r[l]))
       .join(', ') || t.keepAll
   );
 }
+
+export const jobKeep = (job: BackupJob, locale: Locale = 'en'): string =>
+  job.retention
+    ? keepText(job.retention, locale)
+    : MESSAGES[locale].engine.backupJobs.keepElsewhere;
 
 /** The command that creates the job. */
 export function jobCommand(job: BackupJob): string {

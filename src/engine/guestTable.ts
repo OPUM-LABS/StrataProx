@@ -45,6 +45,8 @@ export const TABLE_COLUMNS = [
   'gateway',
   'backup',
   'lastBackup',
+  'backups',
+  'backupSize',
   'snapshots',
   'onboot',
   'ha',
@@ -65,7 +67,7 @@ export const TABLE_VIEWS = {
   overview: ['status', 'system', 'node', 'power', 'cores', 'memory', 'disk', 'address', 'purpose', 'notes'], // prettier-ignore
   resources: ['node', 'power', 'cores', 'cpuPeak', 'memory', 'ramPeak', 'swap', 'swapUsed', 'killed', 'disk', 'storage', 'device'], // prettier-ignore
   network: ['node', 'power', 'network', 'address', 'gateway', 'folders'],
-  protection: ['node', 'power', 'system', 'updates', 'backup', 'lastBackup', 'snapshots', 'onboot', 'ha', 'agent', 'cpuType'], // prettier-ignore
+  protection: ['node', 'power', 'system', 'updates', 'backup', 'lastBackup', 'backups', 'backupSize', 'snapshots', 'onboot', 'ha', 'agent', 'cpuType'], // prettier-ignore
   all: TABLE_COLUMNS,
 } as const satisfies Record<string, readonly TableColumn[]>;
 export type TableView = keyof typeof TABLE_VIEWS;
@@ -73,7 +75,7 @@ export type TableView = keyof typeof TABLE_VIEWS;
 /** Set to the right, as numbers are compared by their ends. */
 export const NUMBERS: ReadonlySet<TableSort> = new Set<TableSort>([
   ...(['cores', 'cpuPeak', 'memory', 'ramPeak', 'swap', 'swapUsed', 'killed', 'disk'] as const),
-  ...(['snapshots', 'folders', 'notes'] as const),
+  ...(['backups', 'backupSize', 'snapshots', 'folders', 'notes'] as const),
 ]);
 
 export interface TableCell {
@@ -231,6 +233,14 @@ export function guestTable(
         : backup === null && !veeam
           ? { text: t.none, sort: 0, tone: live?.running ? 'warn' : 'muted' }
           : NOTHING,
+      backups: backup ? count(backup.count, t.inStorage(backup.storage)) : NOTHING,
+      backupSize: backup?.bytes
+        ? {
+            text: num(backup.bytes / 1e9),
+            sort: backup.bytes,
+            ...(backup.type === 'pbs' ? { title: t.beforeDedup } : {}),
+          }
+        : NOTHING,
       snapshots: check?.snapshots
         ? count(
             check.snapshots.count,

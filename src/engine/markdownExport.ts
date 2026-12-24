@@ -38,7 +38,7 @@ export type ExportProject = Pick<
   ProjectData,
   'config' | 'riskAcceptances' | 'checklistState' | 'servers'
 > &
-  Partial<Pick<ProjectData, 'guests' | 'testResults' | 'history' | 'taskLog'>>;
+  Partial<Pick<ProjectData, 'guests' | 'testResults' | 'history' | 'taskLog' | 'backupServer'>>;
 
 export interface MarkdownOptions {
   now?: Date;

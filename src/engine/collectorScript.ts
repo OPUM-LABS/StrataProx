@@ -423,7 +423,7 @@ backups() {
 }
 
 # The backups each storage holds, by guest: when the newest one was made and whether the backup
-# server has checked it. Without notes and sizes.
+# server has checked it, and how big it is. Without notes.
 stored() {
   local ids id type first=1 one
   have pvesh || { echo null; return; }
@@ -441,7 +441,7 @@ stored() {
           next unless ($b->{vmid} // "") =~ /^\\d+$/;
           my $at = ($b->{ctime} // 0) + 0;
           my $state = ref $b->{verification} eq "HASH" ? $b->{verification}{state} // "" : "";
-          my $g = $g{$b->{vmid}} //= { id => $b->{vmid} + 0, count => 0, newest => $at, damaged => 0, lastGood => undef,
+          my $g = $g{$b->{vmid}} //= { id => $b->{vmid} + 0, count => 0, newest => $at, damaged => 0, lastGood => undef, bytes => ($b->{size} // 0) + 0,
             verified => $state eq "ok" ? JSON::PP::true : $state eq "failed" ? JSON::PP::false : undef };
           $g->{count}++; $g->{damaged}++ if $state eq "failed";
           $g->{lastGood} //= $at if $state eq "ok";
@@ -874,21 +874,32 @@ cpu_holes() {
   printf '},"mitigations":%s}' "$(s "$(grep -oE '(^| )mitigations=[^ ]+' "$ROOT/proc/cmdline" 2>/dev/null | sed 's/.*=//')")"
 }
 
-# A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
-# Without notes, names of users and addresses of other servers.
+# A Proxmox Backup Server about itself: room in its datastores and when they will be full, how often
+# the same data is stored only once, and its jobs: what they keep and how they ended. Without
+# notes, names of users and namespaces, and addresses of other servers.
 backup_server() {
   have proxmox-backup-manager && have proxmox-backup-debug || { echo null; return; }
-  local kind first=1
-  api() {
-    run proxmox-backup-debug api get "$1" --output-format json | perl -MJSON::PP -0777 -e 'my @keys = @ARGV; @ARGV = ();
+  local kind raw first=1
+  ask() { run proxmox-backup-debug api get "$@" --output-format json; }
+  pick() {
+    perl -MJSON::PP -0777 -e 'my @keys = @ARGV; @ARGV = ();
       my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") }; if (ref $d ne "ARRAY") { print "null"; exit }
+      # What went wrong can name other servers: only that it did.
+      for (@$d) { $_->{"last-run-state"} = "failed" if ($_->{"last-run-state"} // "OK") !~ /^(?:OK|WARNINGS)/i; $_->{error} = "failed" if defined $_->{error} }
       print JSON::PP->new->utf8->canonical->encode([map { my $x = $_; +{ (map { $_ => $x->{$_} } grep { defined $x->{$_} } @keys),
-        remote => $x->{remote} ? JSON::PP::true : JSON::PP::false } } @$d])' "\${@:2}"
+        remote => $x->{remote} ? JSON::PP::true : JSON::PP::false,
+        length($x->{ns} // "") ? (part => JSON::PP::true) : () } } @$d])' "$@"
   }
-  printf '{"version":%s,"usage":%s,"jobs":{' "$(text proxmox-backup-manager versions)" "$(api /status/datastore-usage store total used error)"
+  printf '{"version":%s,"usage":%s,"jobs":{' "$(text proxmox-backup-manager versions)" \\
+    "$(ask /status/datastore-usage | pick store total used error estimated-full-date)"
   for kind in sync verify prune gc; do
     [ $first = 1 ] || printf ','; first=0
-    printf '"%s":%s' "$kind" "$(api "/admin/$kind" id store schedule disable last-run-state last-run-endtime)"
+    raw=""
+    # Alone it lists only the jobs that fetch; older versions know no others.
+    [ $kind = sync ] && raw=$(ask /admin/sync --sync-direction all)
+    [ -n "$raw" ] || raw=$(ask "/admin/$kind")
+    printf '"%s":%s' "$kind" "$(printf '%s' "$raw" | pick id store schedule disable last-run-state last-run-endtime \\
+      sync-direction keep-last keep-hourly keep-daily keep-weekly keep-monthly keep-yearly index-data-bytes disk-bytes)"
   done
   printf '}}'
 }

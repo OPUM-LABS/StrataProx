@@ -39,7 +39,11 @@ export function BackupPlanSection() {
     () => backupGuests({ config, guests, servers }),
     [config, guests, servers],
   );
-  const now = useMemo(() => datastoreNow({ config, servers }), [config, servers]);
+  const backupServer = useProject((s) => s.backupServer);
+  const now = useMemo(
+    () => datastoreNow({ config, servers }, backupServer),
+    [config, servers, backupServer],
+  );
   const byGuests = backup.dataTb === 0 && counted !== null && counted.dataTb > 0;
   const size = backupSize(config, counted?.dataTb);
   const data = backupDataTb(config, counted?.dataTb);

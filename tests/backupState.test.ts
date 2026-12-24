@@ -86,7 +86,7 @@ const pbs = (change: (b: Raw) => void = () => {}): Raw => {
     version: 'proxmox-backup-server 4.2.16-1 running version: 4.2.16',
     usage: [{ store: 'store1', total: 8e12, used: 3e12 }],
     jobs: {
-      sync: [ok({ id: 's1', remote: true })],
+      sync: [ok({ id: 's1', remote: true, 'sync-direction': 'push' })],
       verify: [ok({ id: 'v1' })],
       prune: [ok({ id: 'p1' })],
       gc: [ok()],
@@ -240,20 +240,24 @@ describe('in a project', () => {
 });
 
 describe('the collector', SCRIPT_TEST, () => {
-  it('sums up the backups by guest, without notes', SCRIPT_TEST, () => {
-    const text = runCollectorSandbox();
-    expect(text).not.toContain('S3cret');
-    const f = factsOf(JSON.parse(text) as never);
-    expect(f.stored).toEqual([
-      {
-        storage: 'backup',
-        type: 'pbs',
-        guests: [
-          { id: 100, count: 2, newest: 1766365200, verified: false, lastGood: 1766278800, damaged: 1 }, // prettier-ignore
-          { id: 200, count: 1, newest: 1766365300, verified: null, lastGood: null, damaged: 0 },
-        ],
-      },
-    ]);
-    expect(readBackupServer(JSON.parse(text) as never)).toBeUndefined();
-  });
+  it(
+    'sums up the backups by guest, with the size of the newest and without notes',
+    SCRIPT_TEST,
+    () => {
+      const text = runCollectorSandbox();
+      expect(text).not.toContain('S3cret');
+      const f = factsOf(JSON.parse(text) as never);
+      expect(f.stored).toEqual([
+        {
+          storage: 'backup',
+          type: 'pbs',
+          guests: [
+            { id: 100, count: 2, newest: 1766365200, verified: false, lastGood: 1766278800, damaged: 1, bytes: 9 }, // prettier-ignore
+            { id: 200, count: 1, newest: 1766365300, verified: null, lastGood: null, damaged: 0, bytes: 9 }, // prettier-ignore
+          ],
+        },
+      ]);
+      expect(readBackupServer(JSON.parse(text) as never)).toBeUndefined();
+    },
+  );
 });

@@ -50,8 +50,15 @@ read again”**.
 ## The backup server
 
 Connect the Proxmox Backup Server in the same way. StrataProx then reads every night
-whether its datastores have room, how its jobs ended and whether the copy to another server is up to date. How old
-the newest backup of each guest is, and whether it was checked, it already sees through the cluster.
+how full its datastores are and when they will be full, how much deduplication saves, what its jobs keep and how they
+ended, and whether the copy to another server is up to date. How old and how big the newest backup of each guest is,
+and whether it was checked, it already sees through the cluster.
+
+You find all of it under **Design → Backup**, as **Backup server now** and **Backups of the guests**. If the server has
+something set otherwise than the design, such as how many backups it keeps, **Take over into the design** puts it right
+there. Nothing changes on the backup server.
+
+StrataProx reads no notes, no names of users and namespaces, and no addresses of other backup servers.
 
 ## Several clusters
 

@@ -1,7 +1,9 @@
+import type { BackupServerFacts } from '../model/backupFacts.ts';
 import type { Guest } from '../model/guests.ts';
 import type { BackupJob, ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { backupJobsOf } from './backupJobs.ts';
+import { ownDatastore } from './backupServerView.ts';
 import { guestStorages } from './guestGuide.ts';
 import { isGone, readGuests } from './guestLoad.ts';
 
@@ -105,7 +107,10 @@ export interface DatastoreNow {
 }
 
 /** How full the datastore is, as the servers see their storage of the backup server. */
-export function datastoreNow({ config, servers }: Omit<Project, 'guests'>): DatastoreNow | null {
+export function datastoreNow(
+  { config, servers }: Omit<Project, 'guests'>,
+  backupServer?: BackupServerFacts,
+): DatastoreNow | null {
   const targets = new Set(backupJobsOf(config).map((j) => j.storage));
   const found = newestFirst(servers).flatMap((f) =>
     (f.live.storageStatus ?? []).flatMap((s) =>
@@ -122,5 +127,8 @@ export function datastoreNow({ config, servers }: Omit<Project, 'guests'>): Data
     ),
   );
   const best = found.find((s) => targets.has(s.id)) ?? found[0];
+  const own = backupServer && ownDatastore(config, backupServer);
+  if (own?.totalBytes && !own.failed && !(best && best.at > backupServer!.collectedAt))
+    return { usedTb: own.usedBytes / 1e12, totalTb: own.totalBytes / 1e12, at: backupServer!.collectedAt }; // prettier-ignore
   return best ? { usedTb: best.usedTb, totalTb: best.totalTb, at: best.at } : null;
 }

@@ -17,6 +17,10 @@ export const backupState: Translation<typeof en> = {
   storeFull: (host, store, percent) => `${host}: Der Datastore ${store} ist zu ${percent} % voll.`,
   storeRoom: (host, store, percent) =>
     `${host}: Der Datastore ${store} hat Platz (${percent} % belegt).`,
+  storeSoonFull: (host, store, when) =>
+    `${host}: Der Datastore ${store} ist ${when} voll, wenn es so weitergeht.`,
+  noGc: (host, store) =>
+    `${host}: Für ${store} ist keine Garbage Collection eingeplant, gelöschte Backups brauchen also weiter Platz.`,
   jobs: {
     sync: (store) => `die Kopie von ${store}`,
     verify: (store) => `die Prüfung der Backups in ${store}`,

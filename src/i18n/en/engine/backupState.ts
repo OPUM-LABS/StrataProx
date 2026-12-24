@@ -16,6 +16,10 @@ export const backupState = {
     `${host}: the datastore ${store} is ${percent} % full.`,
   storeRoom: (host: string, store: string, percent: string) =>
     `${host}: the datastore ${store} has room (${percent} % used).`,
+  storeSoonFull: (host: string, store: string, when: string) =>
+    `${host}: the datastore ${store} will be full ${when} if it goes on like this.`,
+  noGc: (host: string, store: string) =>
+    `${host}: no garbage collection is scheduled for ${store}, so deleted backups go on taking space.`,
   jobs: {
     sync: (store: string) => `the copy of ${store}`,
     verify: (store: string) => `the check of the backups in ${store}`,
