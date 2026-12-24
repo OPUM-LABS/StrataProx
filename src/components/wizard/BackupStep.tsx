@@ -15,6 +15,7 @@ import { useOutcomes } from './useOutcomes.ts';
 export function BackupStep() {
   const backup = useProject((s) => s.config.backup);
   const update = useProject((s) => s.updateBackup);
+  const updateRooms = useProject((s) => s.updateRooms);
   const config = useProject((s) => s.config);
   // A second NIC on the other switch: needs two switches and a backup host on site.
   const canDualUplink =
@@ -121,6 +122,18 @@ export function BackupStep() {
                 checked={backup.offsiteCopy}
                 onChange={(offsiteCopy) => update({ offsiteCopy })}
               />
+              {backup.offsiteCopy && (
+                <Segmented
+                  label={b.offsiteWhere}
+                  hint={b.offsiteWhereHint}
+                  value={config.rooms.offsite}
+                  onChange={(offsite) => updateRooms({ offsite })}
+                  options={[
+                    { value: 'external', label: b.offsiteExternal },
+                    { value: 'building', label: b.offsiteBuilding },
+                  ]}
+                />
+              )}
             </PanelRow>
           )}
           {usesPbs && (

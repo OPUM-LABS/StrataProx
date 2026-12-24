@@ -33,6 +33,8 @@ export interface Candidate {
   tested: string;
   /** Its last test did not work out. */
   failed: boolean;
+  /** The backup server found damage in its newest backup. */
+  damaged: boolean;
 }
 
 /** The last test of each guest. */
@@ -66,11 +68,14 @@ export function candidates(
           type: b?.type ?? '',
           tested: before?.day ?? '',
           failed: before?.result === 'problem',
+          damaged: b?.verified === false,
         },
       ];
     })
     .sort(
       (a, b) =>
+        // One that is known to be damaged needs a new backup, not a test.
+        Number(a.damaged) - Number(b.damaged) ||
         Number(b.failed) - Number(a.failed) ||
         a.tested.localeCompare(b.tested) ||
         weight(a.guest) - weight(b.guest) ||

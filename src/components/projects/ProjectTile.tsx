@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   CircleCheck,
+  Construction,
   Copy,
   Download,
   History,
@@ -244,7 +245,8 @@ function Facts({ card }: { card: ProjectCard }) {
     card.problems > 0 ? c.problems(card.problems) : '',
     card.due > 0 ? c.due(card.due) : '',
   ].filter(Boolean);
-  const known = card.readAt !== '' && !card.stale;
+  const read = card.readAt !== '' && !card.stale;
+  const known = read && card.unknown === 0 && card.rounds.length === 0;
   return (
     <>
       <p className="wrap-anywhere">
@@ -254,6 +256,18 @@ function Facts({ card }: { card: ProjectCard }) {
         <br />
         {rail.storage}
       </p>
+      {card.rounds.map((r) => (
+        <p
+          key={r.kind}
+          className="flex items-start gap-1.5 font-medium text-amber-800 dark:text-amber-300"
+        >
+          <Construction className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            {t.output.operation.rounds.titles[r.kind]}
+            {r.name && `: ${r.name}`}
+          </span>
+        </p>
+      ))}
       {card.inUse ? (
         <p
           className={`flex items-start gap-1.5 ${waiting.length > 0 ? 'font-medium text-amber-800 dark:text-amber-300' : ''}`}
@@ -266,7 +280,13 @@ function Facts({ card }: { card: ProjectCard }) {
               aria-hidden
             />
           ) : null}
-          {waiting.length > 0 ? waiting.join(' · ') : known ? c.well : c.notDue}
+          {waiting.length > 0
+            ? waiting.join(' · ')
+            : known
+              ? c.well
+              : read && card.unknown > 0
+                ? c.mostWell
+                : c.notDue}
         </p>
       ) : (
         <p>

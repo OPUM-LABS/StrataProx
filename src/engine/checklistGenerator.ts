@@ -107,6 +107,8 @@ export interface ChecklistStep {
   title: string;
   detail: string;
   commands?: string;
+  /** Erases a disk: shown apart from the others and in red, never in one copy with them. */
+  erase?: string;
   /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */
   listing?: { title: string; download: string };
   /** A routine of the Operation page: how often it comes round. */
@@ -647,7 +649,8 @@ const STEPS: StepDef[] = [
       return {
         title: t.title,
         detail: x.c.security.osdEncryption ? `${detail} ${t.encrypted}` : detail,
-        commands: `ceph-volume lvm zap /dev/<disk> --destroy   ${t.zapComment}\npveceph osd create /dev/<disk>${osdFlags(x.c)}\n${perNode}\npveceph pool create ${pool.id} --size ${ceph.replicas} --min_size 2 --add_storages${poolContent}\nceph -s   ${t.healthComment}\nceph df   ${t.dfComment}`,
+        erase: 'ceph-volume lvm zap /dev/<disk> --destroy',
+        commands: `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   ${t.whichComment}\npveceph osd create /dev/<disk>${osdFlags(x.c)}\n${perNode}\npveceph pool create ${pool.id} --size ${ceph.replicas} --min_size 2 --add_storages${poolContent}\nceph -s   ${t.healthComment}\nceph df   ${t.dfComment}`,
       };
     },
   },
@@ -735,13 +738,37 @@ const STEPS: StepDef[] = [
     id: 'storage.zfs-replication',
     phase: 'storage',
     when: (x) => x.c.storage.primary === 'zfs-replication' && x.d.isCluster,
-    build: (x) => ({
-      title: x.t['storage.zfs-replication'].title,
-      detail: consumerZfsPools(x.c)?.length
-        ? `${x.t['storage.zfs-replication'].detail} ${x.t['storage.zfs-replication'].wear}`
-        : x.t['storage.zfs-replication'].detail,
-      commands: `pvesr create-local-job 100-0 ${x.nodes[1]?.hostname ?? 'pve2'} --schedule "*/15"\npvesr status`,
-    }),
+    build: (x) => {
+      const t = x.t['storage.zfs-replication'];
+      const rooms = isTwoSites(x.c)
+        ? ([0, 1] as const).map((site) => ({
+            name: siteName(x.c, site),
+            hosts: serversAt(x.c, site).map((n) => x.nodes[n - 1]?.hostname ?? `pve${n}`),
+          }))
+        : [];
+      const [a, b] = rooms;
+      const job = (guest: number, to: string, note = '') =>
+        `pvesr create-local-job ${guest}-0 ${to} --schedule "*/15"${note && `   ${note}`}`;
+      return {
+        title: t.title,
+        detail: [
+          a && b ? t.rooms(a.name, a.hosts.join(', '), b.name, b.hosts.join(', ')) : '',
+          t.detail,
+          consumerZfsPools(x.c)?.length ? t.wear : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        commands: [
+          ...(a && b
+            ? [
+                job(100, b.hosts[0]!, t.onRoom(a.hosts.join(', '))),
+                job(101, a.hosts[0]!, t.onRoom(b.hosts.join(', '))),
+              ]
+            : [job(100, x.nodes[1]?.hostname ?? 'pve2')]),
+          'pvesr status',
+        ].join('\n'),
+      };
+    },
   },
   {
     id: 'storage.metro-arrays',

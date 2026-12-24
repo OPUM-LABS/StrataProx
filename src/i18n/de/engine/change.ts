@@ -428,15 +428,20 @@ export const change: Translation<typeof en> = {
     osdDetail: (host) =>
       `Ceph setzt ein ausgefallenes OSD nach zehn Minuten von selbst auf „out“ und erstellt seine Kopien auf den anderen Disks neu. Es erst löschen, wenn Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht; dann die Disk in ${host} tauschen und das neue OSD anlegen. Ceph füllt es im Hintergrund.`,
     osdFind: '# das ausgefallene OSD und seine ID',
+    osdSerial:
+      '# Modell und Seriennummer seiner Disk, wie auf dem Etikett: diese ziehen und keine andere',
+    disksRead: (host) =>
+      `# die Disks von ${host} beim letzten Lesen (Name, Grösse, Modell, Seriennummer):`,
     osdOut: '# Ceph macht es nach zehn Minuten von selbst',
     osdRecovered: '# auf HEALTH_OK warten: die Kopien anderswo neu erstellt',
     osdDestroy: '# wenn --cleanup auf der toten Disk scheitert: ohne',
-    newDisk: '# die neue Disk',
+    newDisk: '# die neue Disk: Sie hat keinen FSTYPE, und ihre Seriennummer steht auf dem Etikett',
     osdCreate: '# das neue OSD',
     bootTitle: (host) => `Die ausgefallene Boot-Disk von ${host} ersetzen`,
     bootDetail: (host) =>
       `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter. Die ausgefallene Disk tauschen, die Partitionstabelle von der gesunden kopieren, ZFS die Daten auf die neue Disk kopieren lassen (Resilver) und ihre Boot-Partition bootfähig machen, damit ${host} auch startet, wenn als Nächstes die andere Disk ausfällt. Disks über /dev/disk/by-id benennen. Wie in der Proxmox-VE-Anleitung „Changing a failed bootable device“.`,
     bootFind: '# die ausgefallene Disk: FAULTED, UNAVAIL oder REMOVED; ihr Partitionsname',
+    bootSerial: '# ihre Seriennummer, wie auf dem Etikett: diese ziehen und keine andere',
     bootCopy: '# die Partitionstabelle, von der gesunden Disk auf die neue',
     bootGuids: '# neue GUIDs für die neue Disk',
     bootReplace: '# ZFS kopiert die Daten auf die neue Disk',
@@ -450,6 +455,12 @@ export const change: Translation<typeof en> = {
     aloneInstall: '# Proxmox VE installieren, sein Setup-Skript ausführen',
     aloneStorage: '# der Backup-Speicher ist da und aktiv',
     aloneRestore: '# jeden Gast wiederherstellen: Backup-Speicher → Backups → Wiederherstellen',
+    deadTitle: (host) => `Prüfen, ob ${host} wirklich tot ist`,
+    deadDetail: (host) =>
+      `Die nächsten Schritte nehmen ${host} endgültig aus dem Cluster. Schau zuerst nach: 1. sein Bildschirm oder seine Fernwartung, 2. Netzteile und Stromkabel, 3. Netzwerkkabel und Switch, 4. falls er hängt, einmal aus- und wieder einschalten und zehn Minuten warten. Er ist wieder da: Hör hier auf und brich diese Änderung ab; seine Gäste starten von selbst oder lassen sich wie gewohnt starten.`,
+    deadPing: (host) => `# antwortet ${host}?`,
+    deadNodes: (host) =>
+      `# auf einem anderen Server: Solange ${host} aus ist, fehlt er in der Liste`,
     offTitle: (host) => `Sicherstellen, dass ${host} aus bleibt`,
     offDetail: (host, ha) =>
       `Ein Server, der mit seiner alten Konfiguration zurückkommt, kann dem Cluster schaden. ${host} endgültig ausschalten und seine Stromkabel ziehen. ${ha ? 'HA startet seine HA-Gäste von selbst auf den anderen Servern, sobald es ihn abgegrenzt (Fencing) hat.' : 'Seine Gäste bleiben bis zum nächsten Schritt aus.'}`,
@@ -661,6 +672,22 @@ export const change: Translation<typeof en> = {
     detail: (detail) =>
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
+  },
+  prune: {
+    list: '# die Regeln des Backup-Servers heute, und wie sie heissen',
+    onlyMore: '# nur, wenn die Regel dort nicht mehr behält als das: Eine kürzere löscht Backups',
+    onPurpose: '# nur, wenn du ältere Backups endgültig löschen willst:',
+    unknown:
+      'Wie lange der Backup-Server heute Backups behält, wurde nicht gelesen. Schau zuerst seine Regel an: Eine, die weniger behält, löscht noch in derselben Nacht Backups.',
+    keepsAll: (host, wanted) =>
+      `${host} löscht heute kein Backup. Die Planung behält ${wanted}: Mit dieser Regel wird alles Ältere gelöscht. Der Befehl steht darum als Kommentar da; führ ihn nur aus, wenn du das willst.`,
+    several: (host, n) =>
+      `${host} hat ${n} Regeln für diesen Datastore, oder eine für einen Teil davon. Ändere die richtige, und keine ungewollt auf weniger, als sie jetzt behält: Das löscht Backups.`,
+    today: (host, now, then) => `Heute behält ${host} ${now}. Danach ${then}.`,
+    less: (wanted) =>
+      `Die Planung behält stellenweise weniger (${wanted}). Damit kein Backup ungefragt gelöscht wird, bleibt die grössere Zahl; die kürzere Regel steht als Kommentar da.`,
+    jobsToo: (keep) =>
+      `Auch Proxmox VE löscht: Seine Backup-Jobs behalten ${keep}, und was sie löschen, ist weg, egal was der Backup-Server behalten würde. Um weiter zurückzukommen, ändere auch die Aufbewahrung dieser Jobs (Datacenter → Backup → Edit → Retention).`,
   },
   storage: {
     cls: {

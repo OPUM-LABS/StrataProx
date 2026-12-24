@@ -51,6 +51,7 @@ export const topology = {
     noLacp: 'no LACP',
   },
   switchTitle: 'Switch',
+  assumed: 'assumed',
   switchTitleRedundant: (letter: string) => `Switch ${letter}`,
   switchSubRedundant: (caps: string) => `${caps} · MLAG/stack`,
   serverGroup: (n: number) => `${n} servers`,
@@ -236,6 +237,10 @@ export const topology = {
         `Guests with disks on ${ids} at ${site} stay down until the room is back: local storage, HA cannot start them elsewhere.`,
       cephRebuilds: (site: string) =>
         `Ceph re-creates ${site}'s copies in the other room: a long recovery across the rooms, and Ceph across two rooms needs a stretch setup StrataProx does not plan.`,
+      zfsNoRoom: (planned: string, left: string, other: string) =>
+        `The copies of all guests do not fit in room ${other}: ${planned} of data, ${left} of disks there. Some guests have no copy and stay down until the room is back.`,
+      zfsOtherRoom: (other: string) =>
+        `The guests can only start from copies in room ${other}: each one has to be replicated to a server there. A copy on another server in the same room is lost with it.`,
       monsLost: (left: number, total: number) =>
         `Only ${left} of ${total} Ceph monitors remain: Ceph loses its own quorum and all I/O stops.`,
     },

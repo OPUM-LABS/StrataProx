@@ -9,6 +9,7 @@ import {
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   arranged,
+  asDrawn,
   speedsOf,
   cableName,
   portList,
@@ -207,7 +208,18 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
           <p className={muted}>{s.usage(used, face.ports.length, face.ports.length - used)}</p>
         </div>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className={muted}>{face.byUser ? s.byYou : s.byApp}</span>
+          {face.byUser ? (
+            <span className={muted}>{s.byYou}</span>
+          ) : (
+            <>
+              <span className="rounded-sm border border-dashed border-slate-400 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-500 dark:text-slate-300">
+                {s.byApp}
+              </span>
+              <Button variant="ghost" className="text-xs!" onClick={() => set(asDrawn(all, face))}>
+                {s.isSo}
+              </Button>
+            </>
+          )}
           {face.byUser && (
             <Button
               variant="ghost"

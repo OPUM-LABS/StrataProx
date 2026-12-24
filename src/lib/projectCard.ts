@@ -4,7 +4,8 @@ import { planNetwork } from '../engine/networkGenerator.ts';
 import { evaluate } from '../engine/rulesEngine.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
-import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
+import { openRounds, type OpenRound } from './openRounds.ts';
+import { liveWarnings, operationOf, problemsOf, runningState, unknownOf } from './operation.ts';
 import type { Route } from './routes.ts';
 import { riskRoutines } from './risks.ts';
 import { dueNow, localDay, routinesOf } from './routines.ts';
@@ -32,6 +33,10 @@ export interface ProjectCard {
   /** When the servers were last read, '' = never; an old read tells no problems. */
   readAt: string;
   stale: boolean;
+  /** Things the last read could not tell. */
+  unknown: number;
+  /** Rounds that somebody began on the servers and did not finish. */
+  rounds: OpenRound[];
 }
 
 /** `deploying`: StrataProx is setting its servers up. */
@@ -78,6 +83,8 @@ export function projectCard(
       : 0,
     readAt: health.readAt,
     stale: health.stale,
+    unknown: unknownOf(health).length,
+    rounds: openRounds(project).filter((r) => r.kind !== 'change'),
   };
 }
 

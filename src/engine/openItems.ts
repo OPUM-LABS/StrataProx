@@ -12,7 +12,7 @@ export type OpenItem =
   | { kind: 'finding'; step: WizardStep; severity: 'critical' | 'warning'; finding: Finding }
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
-  | { kind: 'confirm'; step: WizardStep; id: 'addresses'; field: string };
+  | { kind: 'confirm'; step: WizardStep; id: 'addresses' | 'dns'; field: string };
 export type MissingId = 'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription';
 
 const EXAMPLE = createDefaultConfig(new Date(0)).network.addressing;
@@ -62,7 +62,7 @@ export function openItems(
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
   if (channels.includes('gotify') && !notifications.gotifyUrl && !meta.running)
     out.push({ kind: 'missing', step: 'operations', id: 'gotify', field: 'notifications.gotifyUrl' }); // prettier-ignore
-  const { gateway, vlans } = network.addressing;
+  const { gateway, dnsServer, vlans } = network.addressing;
   if (
     !meta.running &&
     !meta.confirmed?.includes('addresses') &&
@@ -72,6 +72,17 @@ export function openItems(
     out.push({
       ...{ kind: 'confirm', step: 'network', id: 'addresses' },
       field: 'network.addressing.networks',
+    });
+  // The addresses were changed, and this one was left behind.
+  else if (
+    !meta.running &&
+    !meta.confirmed?.includes('dns') &&
+    dnsServer === EXAMPLE.dnsServer &&
+    vlans.management.subnet !== EXAMPLE.vlans.management.subnet
+  )
+    out.push({
+      ...{ kind: 'confirm', step: 'network', id: 'dns' },
+      field: 'network.addressing.dnsServer',
     });
   return out.sort((a, b) => rank(a) - rank(b));
 }

@@ -1584,6 +1584,8 @@ export const ChangeSchema = z.object({
   name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
   startedAt: isoDate,
   before: ProjectConfigSchema,
+  /** The guests as they were then; missing in changes begun before v2.1. */
+  guests: GuestsSchema.optional(),
   repair: RepairSchema.optional(),
   /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the

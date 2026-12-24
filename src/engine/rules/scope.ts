@@ -1,0 +1,186 @@
+import { hasCeph, planStorages } from '../../model/extraStorage.ts';
+import { isMetro, isNvme, isTwoSites, qdeviceRoom, type Derived } from '../../model/derive.ts';
+import { dedicatedStorageInEffect } from '../../model/inactive.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
+import { backupDataTb } from '../backupSize.ts';
+import { channelsOf } from '../notifications.ts';
+import { storageCapacity } from '../storageCapacity.ts';
+import { switchCount } from '../switchFailure.ts';
+
+/**
+ * What a check that found nothing is worth: it only counts as passed where it applies and had
+ * what it needs. A plan without a SAN has no well-connected SAN, and guests nobody gave any RAM
+ * do not fit anywhere yet. Pure.
+ */
+
+type Applies = (c: ProjectConfig, d: Derived) => boolean;
+
+const cluster: Applies = (_, d) => d.isCluster;
+const ha: Applies = (c, d) => d.isCluster && c.cluster.haRequired;
+const qdevice: Applies = (_, d) => d.hasQDevice;
+const ceph: Applies = (c) => hasCeph(c);
+const mesh: Applies = (_, d) => d.isFullMesh;
+const pbs: Applies = (_, d) => d.usesPbs;
+const sdn: Applies = (c) => c.network.stack === 'sdn';
+const twoRooms: Applies = (c) => isTwoSites(c);
+const san: Applies = (c) => planStorages(c).some((p) => p.kind === 'shared-block');
+const shared: Applies = (c) =>
+  planStorages(c).some((p) => p.kind === 'shared-block' || p.kind === 'shared-file');
+const zfs: Applies = (c) => planStorages(c).some((p) => p.kind === 'local-zfs');
+const replicated: Applies = (c, d) => d.isCluster && c.storage.primary === 'zfs-replication';
+const metro: Applies = (c) => isMetro(c.storage);
+const nvme: Applies = (c) =>
+  c.storage.primary === 'shared-block' && isNvme(c.storage.sharedBlockProtocol);
+const extras: Applies = (c) => c.storage.extra.length > 0;
+const twoSwitches: Applies = (c) => switchCount(c) > 1;
+const windows: Applies = (c) => c.windows.vms > 0;
+const both =
+  (...all: Applies[]): Applies =>
+  (c, d) =>
+    all.every((f) => f(c, d));
+
+/** By rule; one that is not named always applies. */
+const APPLIES: Record<string, Applies> = {
+  'quorum.site-loss': twoRooms,
+  'quorum.ha-single-node': (c) => c.cluster.haRequired,
+  'quorum.two-node-no-qdevice': (_, d) => d.isCluster && d.nodeCount === 2,
+  'quorum.even-no-qdevice': (_, d) => d.isCluster && d.nodeCount > 2 && d.nodeCount % 2 === 0,
+  'quorum.qdevice-odd': qdevice,
+  'quorum.qdevice-room': (c, d) => d.hasQDevice && isTwoSites(c) && Boolean(qdeviceRoom(c)),
+  'quorum.qdevice-placement': qdevice,
+  'quorum.qdevice-single-uplink': both(qdevice, twoSwitches),
+  'quorum.large-cluster': cluster,
+  'compute.ha-headroom': ha,
+  'compute.room-headroom': both(ha, twoRooms),
+  'windows.kms-count': windows,
+  'windows.after-failure': both(windows, cluster),
+  'corosync.no-dedicated-link': cluster,
+  'corosync.single-link': cluster,
+  'spof.single-uplink': twoSwitches,
+  'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),
+  'network.lacp-unsupported': twoSwitches,
+  'network.mlag-without-lacp': twoSwitches,
+  'network.sdn': sdn,
+  'network.sdn-for-cluster': cluster,
+  'sdn.config': sdn,
+  'sdn.overlap': sdn,
+  'sdn.vlan-switch': sdn,
+  'sdn.slow-tunnels': sdn,
+  'network.nic-names': (c) => c.network.nicGroups.some((g) => (g.names ?? []).some(Boolean)),
+  'ceph.min-nodes': ceph,
+  'ceph.network-speed': ceph,
+  'ceph.dedicated-network': ceph,
+  'ceph.replicas': ceph,
+  'ceph.capacity': ceph,
+  'ceph.osd-count': ceph,
+  'ceph.uneven': ceph,
+  'ceph.media': ceph,
+  'ceph.hardware': ceph,
+  'ceph.consumer-ssd': ceph,
+  'storage.zfs-hdd': zfs,
+  'storage.consumer-zfs': zfs,
+  'storage.zfs-replication-standalone': (c) => c.storage.primary === 'zfs-replication',
+  'storage.zfs-replication-rpo': replicated,
+  'storage.zfs-replication-scale': replicated,
+  'storage.zfs-hw-raid': zfs,
+  'storage.local-ha': ha,
+  'storage.local-single': cluster,
+  'storage.local-zfs-boot': zfs,
+  'storage.capacity': (c) => c.storage.primary !== 'ceph',
+  'storage.multipath': san,
+  'storage.shared-lvm': san,
+  'spof.nas': (c) => c.storage.primary === 'shared-file',
+  'mesh.port-count': mesh,
+  'mesh.node-count': mesh,
+  'mesh.routing-mode': mesh,
+  'mesh.corosync': mesh,
+  'storage.roce-rdma': nvme,
+  'storage.sites-single-array': both(twoRooms, (c) => c.storage.primary.startsWith('shared-')),
+  'storage.sites-sas': both(twoRooms, san),
+  'storage.sites-ceph': both(twoRooms, ceph),
+  'storage.extra-id': extras,
+  'storage.extra-ceph': extras,
+  'storage.extra-local-ha': both(ha, extras),
+  'storage.shared-storage-link': shared,
+  'storage.shared-single-uplink': both(shared, twoSwitches),
+  'storage.metro-witness': metro,
+  'storage.metro-paths': metro,
+  'storage.nvme-speed': nvme,
+  'storage.roce-shared-link': nvme,
+  'backup.same-storage': (_, d) => d.hasBackup,
+  'backup.pbs-in-cluster': pbs,
+  'backup.no-offsite': (_, d) => d.hasBackup,
+  'backup.offsite-building': (c, d) => d.hasBackup && c.backup.offsiteCopy,
+  'backup.single-uplink': (c, d) => d.hasBackup && switchCount(c) > 1,
+  'backup.veeam': (_, d) => d.usesVeeam,
+  'backup.short-retention': pbs,
+  'backup.datastore-size': pbs,
+  'backup.unencrypted': pbs,
+  'operations.gpu-ha': (c) => c.backup.features.gpuPassthrough,
+  'operations.gpu-iommu': (c) => c.backup.features.gpuPassthrough,
+  'operations.nested-virt': (c) => c.backup.features.nestedVirt,
+  'operations.ceph-alerts': (c) => hasCeph(c) && channelsOf(c).length > 0,
+  'security.wide-sources': (c) => c.security.adminSources.length > 0,
+  'security.acme-domain': (c) => c.security.certificate === 'acme',
+  'migration.vsan': (c) => c.migration.source === 'vmware',
+  'rooms.rack-full': (c) => c.racks !== undefined && c.racks.use !== 'none',
+  'power.short-runtime': (c) => c.power.ups !== 'none',
+};
+
+type Missing = (c: ProjectConfig) => string | null;
+const ram: Missing = ({ cluster: { compute: c } }) =>
+  c.ramPerNodeGb === 0
+    ? 'cluster.compute.ramPerNodeGb'
+    : c.plannedRamGb === 0
+      ? 'cluster.compute.plannedRamGb'
+      : null;
+
+/** The field a check would need and nobody has filled in; null = it had all it needs. */
+const NEEDS: Record<string, Missing> = {
+  'compute.ram-fit': ram,
+  'compute.ha-headroom': ram,
+  'compute.room-headroom': ram,
+  'compute.vcpu-ratio': ({ cluster: { compute: c } }) =>
+    c.coresPerSocket === 0
+      ? 'cluster.compute.coresPerSocket'
+      : c.plannedVcpu === 0
+        ? 'cluster.compute.plannedVcpu'
+        : null,
+  'ceph.capacity': (c) =>
+    c.storage.ceph.plannedDataTb === 0 ? 'storage.ceph.plannedDataTb' : null,
+  'storage.capacity': (c) =>
+    c.storage.plannedDataTb === 0
+      ? 'storage.plannedDataTb'
+      : storageCapacity(c) === null
+        ? c.storage.primary === 'local'
+          ? 'storage.local.sizeTb'
+          : c.storage.primary === 'zfs-replication'
+            ? 'storage.zfs.systemDiskTb'
+            : 'storage.sharedCapacityTb'
+        : null,
+  'backup.datastore-size': (c) =>
+    c.backup.pbsDiskTb === 0
+      ? 'backup.pbsDiskTb'
+      : backupDataTb(c) === null
+        ? 'backup.dataTb'
+        : null,
+  'power.short-runtime': (c) => (c.power.serverWatts === 0 ? 'power.serverWatts' : null),
+  'network.switch-ports': (c) =>
+    !c.switchFaces && c.network.switch.portsPerSwitch === 0
+      ? 'network.switch.portsPerSwitch'
+      : null,
+};
+
+/** What a check that found nothing means: `fine`, `off` = not for this plan, else what it lacks. */
+export function worthOf(
+  id: string,
+  config: ProjectConfig,
+  d: Derived,
+): 'fine' | 'off' | { field: string } {
+  if (APPLIES[id]?.(config, d) === false) return 'off';
+  const field = NEEDS[id]?.(config);
+  return field ? { field } : 'fine';
+}
+
+/** For the tests: each has to be a rule. */
+export const SCOPED_RULES = [...new Set([...Object.keys(APPLIES), ...Object.keys(NEEDS)])];

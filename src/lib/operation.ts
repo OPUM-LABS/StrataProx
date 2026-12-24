@@ -98,6 +98,10 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
   };
 }
 
+/** What a read could not tell. */
+export const unknownOf = ({ backups, health }: Operation): CheckLine[] =>
+  [...backups, ...health].filter((l) => l.state === 'unknown');
+
 /** What a read finds wrong, and nothing is proven by an old one. */
 export const problemsOf = ({ backups, health }: Operation): CheckLine[] =>
   [...backups, ...health].filter((l) => l.state === 'fail');

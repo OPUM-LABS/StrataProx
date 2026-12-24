@@ -313,7 +313,10 @@ export function overviewSvg(
     // Another site is that second place already.
     if (place !== 'remote' && (open.has('offsite') || backup.offsiteCopy)) {
       const unknown = open.has('offsite');
-      const text = wrap(unknown ? t.offsiteUnknown : t.offsiteText, sideChars).slice(0, 2);
+      const text = wrap(
+        unknown ? t.offsiteUnknown : t.offsiteText[config.rooms.offsite],
+        sideChars,
+      ).slice(0, 2);
       const oy = top + h + 26;
       const oh = 30 + text.length * 15;
       parts.push(

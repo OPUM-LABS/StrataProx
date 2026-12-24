@@ -104,7 +104,12 @@ export function projectWithoutNames(project: ProjectData): ProjectData {
       Object.entries(project.checklistState).filter(([key]) => !key.startsWith('change.')),
     ),
     ...(change
-      ? { change: { ...change, name: NAMELESS_CHANGE, before: configWithoutNames(change.before) } }
+      ? {
+          change: {
+            ...{ ...change, name: NAMELESS_CHANGE, guests: undefined },
+            before: configWithoutNames(change.before),
+          },
+        }
       : {}),
     ...(asRuns ? { asRuns: configWithoutNames(asRuns) } : {}),
   };

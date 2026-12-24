@@ -49,6 +49,7 @@ export const output: Translation<typeof en> = {
     notConnected: 'Noch ist kein Server verbunden.',
     unreachable: (hosts) => `Liess sich gerade nicht lesen: ${hosts}.`,
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
+    stateWas: 'beim letzten Lesen bestanden',
     backupServer: (host) => `${host}: Was der Backup-Server über sich sagt, ist jetzt hier`,
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
@@ -58,6 +59,10 @@ export const output: Translation<typeof en> = {
     tick: (n) => (n === 1 ? '1 bestandenen Schritt abhaken' : `${n} bestandene Schritte abhaken`),
   },
   view: {
+    erase: {
+      title: 'Nur, falls eine Disk schon benutzt wurde: Das löscht sie.',
+      text: 'Vergleiche zuerst Grösse, Modell und Seriennummer. Was auf der Disk ist, ist endgültig weg.',
+    },
     mode: {
       label: 'Wie die Server eingerichtet werden',
       hand: 'Von Hand',
@@ -611,6 +616,45 @@ export const output: Translation<typeof en> = {
     today: 'Heute',
     allWell: 'Nichts ist fällig, und beim letzten Lesen war alles in Ordnung.',
     nothingDue: 'Keine Aufgabe ist fällig.',
+    nothingWrong: 'Keine Aufgabe ist fällig, und beim letzten Lesen war nichts falsch.',
+    nothingUrgent: 'Keine Aufgabe ist fällig, und was gelesen werden konnte, ist in Ordnung.',
+    open: {
+      title: 'Noch offen',
+      unknown: (n) =>
+        n === 1 ? '1 Sache konnte nicht gelesen werden' : `${n} Dinge konnten nicht gelesen werden`,
+      design: (critical, warnings) =>
+        `Die Prüfung der Planung meldet ${[
+          critical > 0
+            ? `${critical} ${critical === 1 ? 'kritischen Befund' : 'kritische Befunde'}`
+            : '',
+          warnings > 0 ? `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '',
+        ]
+          .filter(Boolean)
+          .join(' und ')}`,
+      loss: (n, of) => `Bereit für einen Verlust: ${n} von ${of} Punkten sind offen`,
+    },
+    doubt: {
+      title: (at) => `So war es am ${at}`,
+      text: (at) =>
+        `Der Versuch vom ${at}, die Server zu lesen, ist gescheitert. Wie es dem Cluster jetzt geht, ist nicht bekannt.`,
+    },
+    rounds: {
+      titles: {
+        updates: 'Updates werden gerade installiert',
+        nicNames: 'Netzwerkkarten werden gerade umbenannt',
+        restore: 'Eine Wiederherstellung wird gerade getestet',
+        change: 'Eine Änderung ist offen',
+      },
+      since: (at) => `seit ${at}`,
+      at: {
+        updates: (host) =>
+          `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo, und Ceph repariert vielleicht nicht.`,
+        nicNames: (host) => `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo.`,
+        restore: (guest) => `Die Kopie von ${guest} ist noch da.`,
+        change: (name) => name,
+      },
+      go: 'Weitermachen',
+    },
     undated: (n) =>
       n === 1
         ? '1 Aufgabe hat noch kein Datum, also weiss niemand, ob sie fällig ist. Halte fest, wann sie zuletzt erledigt wurde.'

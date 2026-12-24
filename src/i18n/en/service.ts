@@ -523,6 +523,10 @@ export const service = {
           title: (host: string) => `wait, a script runs on ${host}`,
           text: 'If it has a question, it asks in the box of that server.',
         },
+        left: {
+          title: (host: string) => `solve what is left on ${host}`,
+          text: 'Its last script ran to its end, but reported problems: something of the plan is missing. They are in red at that server. Solve them, then run the script again.',
+        },
         finish: {
           title: () => 'compare the result with the plan',
           text: 'Every server is done. After comparing, end the deployment: that removes its key from the servers.',
@@ -758,6 +762,8 @@ export const service = {
       backupStep:
         'The backup server, at any time before the storage: its script. The storage step then connects it to the cluster with the token the script made; you do not see or copy its secret.',
       hint: 'Each server shows what comes next. Servers whose turn it is not are dimmed.',
+      allRan:
+        'Every script has run, but not everything of the plan is there: the servers with a warning say what is missing.',
       allDone: 'Every server is done. Compare the result with the plan.',
       next: {
         connect: 'Next: connect it',
@@ -770,6 +776,10 @@ export const service = {
         restore: 'Next: bring the guests back',
         done: 'Done',
       },
+      left: (n: number) =>
+        n === 1
+          ? 'Something is missing: the script reported 1 problem'
+          : `Something is missing: the script reported ${n} problems`,
       waits: {
         setup: 'Waits until every server is set up',
         create: (host: string) => `Waits until ${host} has created the cluster`,
@@ -907,7 +917,7 @@ export const service = {
       changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
       allRight: 'all right',
       diff: 'Show the change',
-      marks: { ok: 'Right', change: 'Change', command: 'Runs', problem: 'Problem' },
+      marks: { ok: 'Right', change: 'Change', command: 'Runs', problem: 'Problem', note: 'Note' },
     },
     noOutput: 'No output yet',
     results: {

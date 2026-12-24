@@ -1,9 +1,11 @@
+import { Redo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import type { Repair } from '../../model/schema.ts';
+import type { ProjectData, Repair } from '../../model/schema.ts';
 import type { LibraryResult } from '../../store/projectLibrary.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
 import { OpenChange } from './OpenChange.tsx';
 import { StartChange } from './StartChange.tsx';
 
@@ -23,6 +25,10 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
   const t = useT();
   const c = t.projects.change;
   const [finished, setFinished] = useState<string | null>(null);
+  /** The project as it was with the change that was just cancelled. */
+  const [cancelled, setCancelled] = useState<{ project: ProjectData; at: string } | null>(null);
+  const at = useProject((s) => s.config.meta.updatedAt);
+  const load = useProject((s) => s.loadProject);
 
   return (
     <div className="flex w-full flex-col gap-5">
@@ -38,9 +44,31 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
       {finished && (
         <Banner tone="success" title={c.finished(finished)} onDismiss={() => setFinished(null)} />
       )}
+      {/* Only while nothing else was changed: it would be lost. */}
+      {cancelled && !change && cancelled.at === at && (
+        <Banner
+          tone="info"
+          title={c.cancelled(cancelled.project.change!.name)}
+          onDismiss={() => setCancelled(null)}
+        >
+          <Button
+            className="mt-1"
+            icon={<Redo2 className="h-4 w-4" aria-hidden />}
+            onClick={() => {
+              load(cancelled.project);
+              setCancelled(null);
+            }}
+          >
+            {c.bringBack}
+          </Button>
+        </Banner>
+      )}
       {change ? (
         <OpenChange
           change={change}
+          onCancelled={(project) =>
+            setCancelled({ project, at: projectStore.getState().config.meta.updatedAt })
+          }
           onEditTarget={onEditTarget}
           onFinished={(name, r) => {
             onDone(r);

@@ -6,7 +6,8 @@ export const common: Translation<typeof en> = {
   none: 'keine',
   yes: 'Ja',
   no: 'Nein',
-  num: (formatted) => formatted.replace(/(\d)\.(\d)/g, '$1,$2'),
+  // Not the points of a price, which is formatted already: `1.110 €`.
+  num: (formatted) => formatted.replace(/(\d)\.(\d)(?![\d.]*\s?(?:€|EUR|CHF|USD|\$))/g, '$1,$2'),
   validationError: (message: string) => translateValidation(message),
   /** The search over everything (components/search). */
   search: {

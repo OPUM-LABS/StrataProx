@@ -509,6 +509,7 @@ export const guided = {
       backup: (when: string, storage: string) => `Backup of ${when} on ${storage}`,
       unknown: 'In a backup job',
       never: 'never tested',
+      damaged: 'The backup server found damage in it. Make a new backup before you test.',
       tested: (day: string) => `last tested on ${day}`,
       failed: (day: string) => `did not work on ${day}`,
       suggested: 'Suggested',

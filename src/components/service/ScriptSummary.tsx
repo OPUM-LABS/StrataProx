@@ -1,4 +1,4 @@
-import { Check, Plus, Terminal, TriangleAlert } from 'lucide-react';
+import { Check, Info, Plus, Terminal, TriangleAlert } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { summarizeOutput, type OutputLine, type OutputMark } from '../../lib/scriptOutput.ts';
 
@@ -7,6 +7,7 @@ const ICONS: Record<Exclude<OutputMark, 'text'>, { icon: typeof Check; className
   change: { icon: Plus, className: 'text-accent-600 dark:text-accent-400' },
   command: { icon: Terminal, className: 'text-slate-500 dark:text-slate-400' },
   problem: { icon: TriangleAlert, className: 'text-red-600 dark:text-red-400' },
+  note: { icon: Info, className: 'text-slate-500 dark:text-slate-400' },
 };
 
 function Line({ line, mono }: { line: OutputLine; mono: boolean }) {

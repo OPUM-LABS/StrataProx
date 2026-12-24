@@ -90,7 +90,9 @@ export function sharedProject(
     ...project,
     config: forOthers(project.config),
     // They hold a design each, with the same in it.
-    ...(change ? { change: { ...change, before: forOthers(change.before) } } : {}),
+    ...(change
+      ? { change: { ...change, before: forOthers(change.before), guests: undefined } }
+      : {}),
     ...(asRuns ? { asRuns: forOthers(asRuns) } : {}),
     servers:
       !servers || !names

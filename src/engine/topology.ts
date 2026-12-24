@@ -1,3 +1,4 @@
+import { openQuestions, type QuestionId } from './confirm.ts';
 import { deviceName, shortName } from '../model/naming.ts';
 import {
   extraRoom,
@@ -456,6 +457,8 @@ export function buildTopology(
   const wide = W >= WIDE;
   const t = MESSAGES[locale].engine.topology;
   const num = MESSAGES[locale].common.num;
+  /** What no server told and nobody confirmed. */
+  const assumed = new Set<QuestionId>(openQuestions(config));
   const d = plan.derived;
   const allHosts = allNodes(config);
   const { storage, backup, network, cluster } = config;
@@ -967,8 +970,14 @@ export function buildTopology(
     ...named(
       `switch-${i}`,
       swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
-      switchesActAsOne(config) ? t.switchSubRedundant(caps) : caps,
+      [
+        switchesActAsOne(config) ? t.switchSubRedundant(caps) : caps,
+        assumed.has('switches') && t.assumed,
+      ]
+        .filter(Boolean)
+        .join(' · '),
     ),
+    dashed: assumed.has('switches'),
     tone: 'muted',
     steps: ['network'],
   }));

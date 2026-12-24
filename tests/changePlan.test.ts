@@ -407,6 +407,9 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
   it('replaces a dead server: off, guests elsewhere, Ceph cleaned, out, then back in', () => {
     const p = repair(sample('ceph-3-node'), { kind: 'server', node: 2 });
     expect(p.blockers).toEqual([]);
+    // First whether it is dead at all: what follows takes it out for good.
+    expect(p.change[0]!.detail).toContain('It is back: stop here');
+    expect(p.change.shift()!.id).toBe('change.repair.pve2.dead');
     expect(p.change.map((s) => s.id)).toEqual([
       'change.repair.pve2.off',
       'change.repair.pve2.guests',
@@ -439,6 +442,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
 
   it('joins a replaced server through one that stays, with the QDevice off meanwhile', () => {
     const p = repair(sample('homelab-2-node'), { kind: 'server', node: 1 });
+    expect(p.change.shift()!.id).toBe('change.repair.pve1.dead');
     const ids = p.change.map((s) => s.id);
     // Its vote is the majority until the guests run elsewhere.
     expect(ids.slice(0, 5)).toEqual([

@@ -226,6 +226,11 @@ function Choose({
                 </span>
               )}
               <span className={`block ${muted}`}>{about(x)}</span>
+              {x.damaged && (
+                <span className="block text-xs font-medium text-red-700 dark:text-red-400">
+                  {t.damaged}
+                </span>
+              )}
             </span>
           </label>
         ))}

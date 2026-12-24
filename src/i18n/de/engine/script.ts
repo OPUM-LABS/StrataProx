@@ -86,7 +86,7 @@ export const script: Translation<typeof en> = {
       'Noch kein Subscription-Key: Ohne ihn gibt das Enterprise-Repository keine Updates. Später: dieses Skript erneut ausführen oder pvesubscription set <KEY>.',
     hostDiffers: '! %s steht mit einer anderen Adresse in /etc/hosts. Bitte von Hand prüfen.',
     sshWarning:
-      '! Du bist per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
+      'i Du bist per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
     askReload: 'Neue Netzwerkkonfiguration jetzt anwenden (ifreload -a)?',
     reloadLater: 'Nicht angewendet. Später über die Konsole: ifreload -a',
     upgradeHint: 'Updates nicht installiert. Später: dieses Skript erneut ausführen.',

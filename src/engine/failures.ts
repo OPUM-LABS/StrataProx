@@ -33,9 +33,11 @@ import {
   cephCapacity,
   cephLoss,
   cephMonitors,
+  formatTb,
   maxData,
   pct,
 } from './cephCapacity.ts';
+import { storageCapacity } from './storageCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
@@ -524,6 +526,14 @@ function siteEffects(
       'warning',
       zfsReplication(config) === 'unknown' ? t.server.zfsUnknown(name) : t.server.zfsReplica(name),
     );
+  // The guests come back only from copies in the other room, and all of them have to fit there.
+  const space = storageCapacity(config);
+  if (space?.twoRooms && space.poolTb !== null && lost.length) {
+    const left = space.poolTb * storageNodes(config).filter((n) => !lost.includes(n)).length;
+    if (space.plannedTb !== null && space.plannedTb > left)
+      add('critical', t.site.zfsNoRoom(formatTb(space.plannedTb), formatTb(left), other));
+    else add('info', t.site.zfsOtherRoom(other));
+  }
   return effects;
 }
 

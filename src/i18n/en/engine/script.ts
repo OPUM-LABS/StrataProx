@@ -84,7 +84,7 @@ export const script = {
       'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.',
     hostDiffers: '! %s is in /etc/hosts with another address. Check it by hand.',
     sshWarning:
-      '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.',
+      'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.',
     askReload: 'Apply the new network configuration now (ifreload -a)?',
     reloadLater: 'Not applied. Later, from the console: ifreload -a',
     upgradeHint: 'Updates not installed. Later: run this script again.',

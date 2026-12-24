@@ -31,10 +31,12 @@ interface Edit {
   at: number;
   /** What exactly was changed, to take typing or counting up for one edit. */
   what: string;
+  /** Everything before it was discarded with it: undoing brings all of it back. */
+  all?: true;
 }
 
 export interface HistoryView {
-  /** Edits that can be undone. */
+  /** Edits since the start, or since everything was discarded. */
   count: number;
   /** The page the next one to undo, or to do again, was made on. */
   undo: WizardStep | null;
@@ -101,9 +103,10 @@ export function createDesignHistory(
   /** It is this history that changes the project. */
   let busy = false;
   const listeners = new Set<() => void>();
+  const since = () => done.slice(done.findLastIndex((e) => e.all) + 1);
   const tell = () => {
     const next = {
-      count: done.length,
+      count: since().length,
       undo: done.at(-1)?.step ?? null,
       redo: undone.at(-1)?.step ?? null,
     };
@@ -196,17 +199,19 @@ export function createDesignHistory(
     /** Both give the page the edit was made on; null = there was none. */
     undo: () => move(done, undone, 'before'),
     redo: () => move(undone, done, 'after'),
-    /** Everything at once, as one edit that can be done again. */
+    /** Everything at once, as one more edit: undoing it brings all of it back. */
     discard: () => {
-      if (done.length === 0) return;
-      const all = done.reduce<ReadonlyMap<string, Part>>(
+      const edits = since();
+      if (edits.length === 0) return;
+      const all = edits.reduce<ReadonlyMap<string, Part>>(
         (sum, e) => joined(sum, e.parts),
         new Map(),
       );
-      const edit = { ...done.at(-1)!, parts: new Map(all) };
+      const edit = { ...edits.at(-1)!, parts: new Map(all) };
       if (!put(edit, 'before')) return clear();
-      done = [];
-      undone = [{ ...edit, at: 0 }];
+      const back = [...all].map(([k, p]) => [k, { before: p.after, after: p.before }] as const);
+      done.push({ ...edit, parts: new Map(back), what: '', at: 0, all: true });
+      undone = [];
       tell();
     },
     view: () => view,

@@ -38,7 +38,12 @@ export type ExportProject = Pick<
   ProjectData,
   'config' | 'riskAcceptances' | 'checklistState' | 'servers'
 > &
-  Partial<Pick<ProjectData, 'guests' | 'testResults' | 'history' | 'taskLog' | 'backupServer'>>;
+  Partial<
+    Pick<
+      ProjectData,
+      'guests' | 'testResults' | 'history' | 'taskLog' | 'backupServer' | 'restoreTests'
+    >
+  >;
 
 export interface MarkdownOptions {
   now?: Date;
@@ -84,6 +89,7 @@ export function stepLines(
     const extra: string[] = [];
     if (s.note) extra.push(s.note);
     if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
+    if (s.erase) extra.push(`**${v.erase.title}** ${v.erase.text}`, code(s.erase, 'sh'));
     if (files)
       for (const f of s.files) extra.push(`\`${f.name}\``, code(f.code, langOf(f.download)));
     else if (s.files.length) extra.push(t.files(s.files.map((f) => `\`${f.name}\``).join(', ')));

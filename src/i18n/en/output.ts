@@ -55,6 +55,7 @@ export const output = {
     notConnected: 'No server is connected yet.',
     unreachable: (hosts: string) => `Could not be read just now: ${hosts}.`,
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
+    stateWas: 'passed at the last read',
     backupServer: (host: string) => `${host}: what the backup server says about itself is here now`,
     loaded: (host: string, node: string) =>
       host === node ? `${host} read` : `${host} read as ${node}`,
@@ -66,6 +67,10 @@ export const output = {
     tick: (n: number) => (n === 1 ? 'Tick 1 step that passes' : `Tick ${n} steps that pass`),
   },
   view: {
+    erase: {
+      title: 'Only if a disk was used before: this erases it.',
+      text: 'Compare size, model and serial number first. What is on the disk is gone for good.',
+    },
     mode: {
       label: 'How the servers are set up',
       hand: 'By hand',
@@ -596,6 +601,45 @@ export const output = {
     today: 'Today',
     allWell: 'Nothing is due, and the last read found nothing wrong.',
     nothingDue: 'No task is due.',
+    nothingWrong: 'No task is due, and the last read found nothing wrong.',
+    nothingUrgent: 'No task is due, and what could be read is fine.',
+    open: {
+      title: 'Still open',
+      unknown: (n: number) =>
+        n === 1 ? '1 thing could not be read' : `${n} things could not be read`,
+      design: (critical: number, warnings: number) =>
+        `The design check has ${[
+          critical > 0 ? `${critical} critical ${critical === 1 ? 'finding' : 'findings'}` : '',
+          warnings > 0 ? `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}` : '',
+        ]
+          .filter(Boolean)
+          .join(' and ')}`,
+      loss: (n: number, of: number) => `Ready for a loss: ${n} of ${of} points are open`,
+    },
+    /** After a read that failed. */
+    doubt: {
+      title: (at: string) => `This was so on ${at}`,
+      text: (at: string) =>
+        `The attempt to read on ${at} failed. How the cluster is now is not known.`,
+    },
+    /** Begun and not finished. */
+    rounds: {
+      titles: {
+        updates: 'Updates are being installed',
+        nicNames: 'Network cards are being renamed',
+        restore: 'A restore is being tested',
+        change: 'A change is open',
+      },
+      since: (at: string) => `since ${at}`,
+      at: {
+        updates: (host: string) =>
+          `It is the turn of ${host}. Its guests may be elsewhere, and Ceph may be told not to repair.`,
+        nicNames: (host: string) => `It is the turn of ${host}. Its guests may be elsewhere.`,
+        restore: (guest: string) => `The copy of ${guest} is still there.`,
+        change: (name: string) => name,
+      },
+      go: 'Go on',
+    },
     undated: (n: number) =>
       n === 1
         ? '1 task has no date yet, so nobody knows whether it is due. Record when it was last done.'

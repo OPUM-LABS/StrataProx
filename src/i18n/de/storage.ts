@@ -307,9 +307,12 @@ export const storage: Translation<typeof en> = {
     rawSub: (servers, pool) =>
       servers === 1 ? `${pool} im Pool` : `${servers} Server, je Pool ${pool}`,
     usableReplicated: 'mit einem Replikat pro VM',
+    usableTwoRooms: 'jeder Raum fasst alle VMs',
     usableAlone: 'für VMs',
     planAtMostSub: (percent) => `${percent} der nutzbaren Kapazität`,
     barScale: (safe) => `bis ${safe} einplanen · Rest ist Reserve`,
+    noteTwoRooms:
+      'Die Server stehen in zwei Räumen. Damit alles weiterläuft, wenn einer ausfällt, braucht jeder Raum Platz für alle VMs: Der kleinere bestimmt die Grenze.',
     noteReplica:
       'Die Replikation speichert jede VM ein zweites Mal auf einem anderen Server: Das braucht die Hälfte des Platzes. Jedes weitere Replikat braucht noch einmal gleich viel.',
     noteRaidz:

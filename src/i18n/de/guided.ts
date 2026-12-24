@@ -518,6 +518,8 @@ export const guided: Translation<typeof en> = {
       backup: (when, storage) => `Backup vom ${when} auf ${storage}`,
       unknown: 'In einem Backup-Job',
       never: 'nie getestet',
+      damaged:
+        'Der Backupserver hat darin einen Schaden gefunden. Mach vor dem Test ein neues Backup.',
       tested: (day) => `zuletzt getestet am ${day}`,
       failed: (day) => `klappte am ${day} nicht`,
       suggested: 'Vorgeschlagen',

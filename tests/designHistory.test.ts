@@ -72,11 +72,22 @@ describe('the way back in the design', () => {
     const end = design();
     history.discard();
     expect(design()).toEqual(start);
-    expect(history.view()).toEqual({ count: 0, undo: null, redo: 'network' });
-    history.redo();
-    expect(design()).toEqual(end);
+    expect(history.view()).toEqual({ count: 0, undo: 'network', redo: null });
+    // The button for the way back is where people look for it first.
     history.undo();
+    expect(design()).toEqual(end);
+    history.redo();
     expect(design()).toEqual(start);
+    // Nothing is left to discard; what comes next can be discarded on its own.
+    wait();
+    s().updateCluster({ nodeCount: 4 });
+    expect(history.view().count).toBe(1);
+    history.discard();
+    expect(design()).toEqual(start);
+    history.undo();
+    history.undo();
+    history.undo();
+    expect(design()).toEqual(end);
   });
 
   it('takes typing and counting up for one edit, but not a pause', () => {

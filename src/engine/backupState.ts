@@ -71,7 +71,7 @@ const list = (names: string[]) =>
     ? `${names.slice(0, NAMED).join(', ')} … (${names.length})`
     : names.join(', ');
 
-/** The backups of the guests a job covers; nothing when no read tells. */
+/** The backups of the guests a job covers, and damaged ones of any guest; nothing when no read tells. */
 export function storedLines(
   guests: readonly LiveGuest[],
   reads: readonly ServerFacts[],
@@ -81,22 +81,23 @@ export function storedLines(
   const t = MESSAGES[locale].engine.backupState;
   const stored = storedBackups(reads);
   if (!stored || stored.length === 0) return [];
+  const lines: CheckLine[] = [];
+  // Also of a guest in no job: it may be the only copy there is.
+  const damaged = guests.filter((g) => newestBackup(stored, g.id)?.verified === false).map(nameOf);
+  if (damaged.length > 0)
+    lines.push({ state: 'fail', key: 'stored:damaged', text: t.damaged(list(damaged)) });
   const covered = guests.filter((g) => g.check?.backup);
-  if (covered.length === 0) return [];
+  if (covered.length === 0) return lines;
   const seconds = now / 1000;
   const of = covered.map((g) => ({ g, b: newestBackup(stored, g.id) }));
   const none = of.filter((x) => !x.b).map((x) => nameOf(x.g));
   const old = of
     .filter((x) => x.b && seconds - x.b.newest > OLD_DAYS * DAY)
     .map((x) => t.withDays(nameOf(x.g), Math.floor((seconds - x.b!.newest) / DAY)));
-  const damaged = of.filter((x) => x.b?.verified === false).map((x) => nameOf(x.g));
-  const lines: CheckLine[] = [];
   if (none.length > 0) lines.push({ state: 'fail', key: 'stored:none', text: t.none(list(none)) });
   if (old.length > 0) lines.push({ state: 'fail', key: 'stored:old', text: t.old(list(old)) });
   if (none.length + old.length === 0)
     lines.push({ state: 'pass', text: t.fresh(covered.length, OLD_DAYS) });
-  if (damaged.length > 0)
-    lines.push({ state: 'fail', key: 'stored:damaged', text: t.damaged(list(damaged)) });
   // Only a Proxmox Backup Server checks what it holds.
   const checkable = of.filter((x) => x.b?.type === 'pbs');
   if (checkable.length > 0 && damaged.length === 0) {

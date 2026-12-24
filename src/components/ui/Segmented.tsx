@@ -1,3 +1,4 @@
+import { AssumedMark } from './AssumedMark.tsx';
 import { useId, type ReactNode } from 'react';
 import { InactiveNote } from './InactiveNote.tsx';
 
@@ -74,6 +75,7 @@ export function Segmented<T extends string>({
       >
         {label}
       </legend>
+      {field && !hideLabel && <AssumedMark field={field} />}
       <div
         className={`${inactive ? 'pointer-events-none opacity-50' : ''} ${
           isCards

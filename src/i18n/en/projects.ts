@@ -73,6 +73,7 @@ export const projects = {
     due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
     well: 'All is well',
     notDue: 'No task is due',
+    mostWell: 'Nothing wrong found, but not everything could be read',
     readAt: (at: string, old: boolean) =>
       old ? `Last read ${at}: too old to say how it is` : `Last read ${at}`,
     neverRead: 'The servers were not read yet',
@@ -352,6 +353,8 @@ export const projects = {
       guests: {
         title: 'A backup of every guest',
         ok: 'Every guest is in a backup job, and the last ones ended well.',
+        notTold:
+          'Every guest is in a backup job. Whether the last backups ended well is not known: the last read does not say.',
         missing: 'No read tells whether every guest is backed up.',
         unusable: (names: string) =>
           `No backup you could restore from, because it is missing, too old or damaged: ${names}`,
@@ -698,6 +701,17 @@ export const projects = {
       server: 'A whole server',
     },
     serverLabel: 'Which server?',
+    noServer: 'not chosen yet',
+    chooseServer: 'Choose the server first',
+    dead: {
+      title: 'First: is it really dead?',
+      steps: [
+        'Look at its screen or its remote maintenance.',
+        'Check its power supplies and cables, then the network cables and the switch.',
+        'If it hangs, switch it off and on again once and wait ten minutes.',
+      ],
+      back: 'It is back? Then there is nothing to do here.',
+    },
     serverWithGuests: (host: string, guests: number) =>
       `${host} (${guests === 1 ? '1 guest' : `${guests} guests`})`,
     repairText: {
@@ -730,6 +744,10 @@ export const projects = {
     cancel: 'Cancel the change',
     cancelConfirm:
       'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
+    cancelDropped: (guests: string) => `Planned since then, and dropped: ${guests}`,
+    cancelRestored: (guests: string) => `Changed since then, and put back: ${guests}`,
+    cancelled: (name: string) => `The change “${name}” is cancelled`,
+    bringBack: 'Bring it back',
     beforeName: (project: string, change: string) => `${project} (before ${change})`,
     finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
     finishEarly: 'Finish without the open steps',

@@ -11,6 +11,7 @@ import type { OsdLayout } from '../model/schema.ts';
 
 /** More than this are not listed one by one. */
 const MAX_GUESTS = 40;
+const MAX_DISKS = 32;
 
 export interface ChangeNames {
   /** When it was read; '' = no server was. */
@@ -21,6 +22,8 @@ export interface ChangeNames {
   /** IDs of the Ceph disks; null = not read. */
   osdsOf: (host: string) => { id: number; up: boolean }[] | null;
   mons: string[] | null;
+  /** The disks of a server as last read, for a comment: `sdb, 3.84 TB, model, serial`. */
+  disksOf: (host: string) => string[];
   /** The free disks that fit the planned Ceph disks, when there are exactly as many. */
   freeDisks: (node: number, count: number, layout: OsdLayout) => { path: string; what: string }[];
 }
@@ -38,6 +41,21 @@ export function changeNames(reads: Record<string, ServerFacts>): ChangeNames {
       (newest.find((f) => f.templates)?.templates ?? []).filter((x) => x.node === host),
     osdsOf: (host) => ceph && ceph.osds.filter((o) => o.host === host),
     mons: ceph?.mons ?? null,
+    disksOf: (host) =>
+      (newest.find((f) => f.host === host)?.disks ?? [])
+        .slice(0, MAX_DISKS)
+        .map((d) =>
+          [
+            d.name,
+            d.sizeBytes >= 1e12
+              ? `${Math.round(d.sizeBytes / 1e10) / 100} TB`
+              : `${Math.round(d.sizeBytes / 1e9)} GB`,
+            d.model,
+            d.serial,
+          ]
+            .filter(Boolean)
+            .join(', '),
+        ),
     freeDisks: (node, count, layout) => {
       const disks = (current[String(node)]?.disks ?? []).filter(
         (d) =>

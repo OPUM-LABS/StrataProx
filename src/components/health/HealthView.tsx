@@ -1,10 +1,11 @@
 import { untouched } from '../../lib/untouched.ts';
-import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronRight, CircleHelp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PENALTY, type Evaluation, type Finding } from '../../engine/rulesEngine.ts';
 import { stepOfRule } from '../../engine/rules/stepOfRule.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { problemsOf } from '../../lib/operation.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -149,6 +150,15 @@ export function HealthView() {
           </ul>
         </Fold>
       )}
+      {evaluation.unchecked.length > 0 && (
+        <Fold
+          id="health-unchecked"
+          title={h.withCount(p.unchecked, evaluation.unchecked.length)}
+          text={p.uncheckedText}
+        >
+          <Unchecked list={evaluation.unchecked} />
+        </Fold>
+      )}
       <Fold
         id="health-passed"
         title={h.withCount(p.passed, evaluation.passed.length)}
@@ -257,6 +267,34 @@ function Fold({
       </summary>
       <div className="px-4 pb-4">{children}</div>
     </details>
+  );
+}
+
+/** Checks that lack a value, each with the way to its field. */
+function Unchecked({ list }: { list: Evaluation['unchecked'] }) {
+  const { card } = useT().health;
+  return (
+    <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+      {list.map((c) => (
+        <li key={c.ruleId} className="flex items-start gap-2">
+          <CircleHelp
+            className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
+            aria-hidden
+          />
+          <span className="min-w-0">
+            {c.title}{' '}
+            <button
+              type="button"
+              onClick={() => goToField(c.step, c.field ?? '')}
+              className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+            >
+              {card.goToSetting}
+              <span className="sr-only">: {c.title}</span>
+            </button>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

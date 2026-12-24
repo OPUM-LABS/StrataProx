@@ -1,5 +1,6 @@
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { siteOf } from '../model/derive.ts';
 import type { ProjectConfig, ZfsConfig } from '../model/schema.ts';
 import { storageNodes } from '../model/extraStorage.ts';
 import { cephCapacity, formatTb } from './cephCapacity.ts';
@@ -39,6 +40,8 @@ export interface StorageCapacity {
   poolTb: number | null;
   /** ZFS on a cluster: every VM is stored a second time, on another server. */
   replicated: boolean;
+  /** The copy of each VM stands in the other room, so each room holds all of them. */
+  twoRooms?: true;
   /** Space for the VMs' data. */
   usableTb: number;
   recommendedTb: number;
@@ -60,7 +63,7 @@ export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
   const { primary, zfs, local, sharedCapacityTb, bootDisk } = config.storage;
   if (primary === 'ceph') return null;
   const of = (
-    part: Pick<StorageCapacity, 'kind' | 'rawTb' | 'poolTb' | 'replicated'>,
+    part: Pick<StorageCapacity, 'kind' | 'rawTb' | 'poolTb' | 'replicated' | 'twoRooms'>,
     usableTb: number,
   ): StorageCapacity | null => {
     if (usableTb <= 0) return null;
@@ -94,9 +97,17 @@ export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
   const poolTb = own
     ? rawPerServer * zfsEfficiency(zfs.layout, zfs.disksPerNode)
     : zfs.systemDiskTb;
+  const inRoom = ([0, 1] as const).map(
+    (site) => storageNodes(config).filter((node) => siteOf(config, node) === site).length,
+  );
+  // Over two rooms the copy of every VM stands in the other one, so each room holds all of them.
+  const twoRooms = replicated && inRoom.every((count) => count > 0);
   return of(
-    { kind: 'zfs', rawTb: round(rawPerServer * n), poolTb: round(poolTb), replicated },
-    (poolTb * n) / (replicated ? 2 : 1),
+    {
+      ...{ kind: 'zfs', rawTb: round(rawPerServer * n), poolTb: round(poolTb), replicated },
+      ...(twoRooms ? { twoRooms: true as const } : {}),
+    },
+    twoRooms ? poolTb * Math.min(...inRoom) : (poolTb * n) / (replicated ? 2 : 1),
   );
 }
 

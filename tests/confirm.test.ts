@@ -132,7 +132,7 @@ describe('documents of a running cluster', () => {
     ])
       expect(md, claim).not.toContain(claim);
     expect(row(md, 'Stored on')).toContain('Not confirmed');
-    expect(row(md, 'Second copy in another place')).toContain('Not confirmed');
+    expect(row(md, 'Second copy')).toContain('Not confirmed');
     expect(row(md, 'Restore is tested')).toContain('Not confirmed');
     expect(row(md, '**One network switch**')).toContain('Not confirmed');
     expect(row(md, '**A longer power failure**')).toContain('Not confirmed');
@@ -156,7 +156,7 @@ describe('documents of a running cluster', () => {
     expect(good).toContain('Administrators sign in with a second factor.');
     expect(good).toContain('A firewall limits who reaches the administration.');
     expect(good).toContain('The second switch takes over.');
-    expect(row(good, 'Second copy in another place')).toContain('Yes');
+    expect(row(good, 'Second copy')).toContain('In another building');
     const bad = text(answered(false), 'design');
     expect(bad).toContain('Not every administrator signs in with a second factor.');
     expect(bad).toContain('There is no UPS: a power failure stops all servers hard.');

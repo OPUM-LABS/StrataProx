@@ -264,7 +264,7 @@ export const report: Translation<typeof en> = {
     placeUnknown: 'Ort nicht bestätigt',
     reach: (span) => `Reichen ${span} zurück`,
     offsite: 'Zweite Kopie',
-    offsiteText: 'An einem anderen Ort',
+    offsiteText: { external: 'In einem anderen Gebäude', building: 'Im selben Gebäude' },
     offsiteUnknown: 'Nicht bestätigt, ob es eine gibt',
     noBackup: 'Keine Backups',
     noBackupText: 'Verlorene Daten sind nicht wiederherstellbar',
@@ -338,8 +338,18 @@ export const report: Translation<typeof en> = {
       metro:
         'Die Daten liegen auf zwei zentralen Speichersystemen, die sich ständig gegenseitig spiegeln.',
     },
-    backup:
-      'Es werden regelmässig Backups erstellt, aus denen sich verlorene Daten wiederherstellen lassen.',
+    backup: 'Es werden regelmässig Backups erstellt.',
+    restore: {
+      tested: (day) =>
+        `Zuletzt wurde am ${day} zum Test ein Backup wiederhergestellt, und es funktionierte.`,
+      untested:
+        'Ob sich Daten daraus wiederherstellen lassen: Dazu ist noch kein Test festgehalten.',
+      planned: {
+        month: 'Jeden Monat zeigt ein Test, dass sich Daten daraus wiederherstellen lassen.',
+        quarter: 'Jedes Quartal zeigt ein Test, dass sich Daten daraus wiederherstellen lassen.',
+        year: 'Einmal im Jahr zeigt ein Test, dass sich Daten daraus wiederherstellen lassen.',
+      },
+    },
     noBackup: 'Backups sind nicht Teil dieses Plans.',
   },
 
@@ -456,7 +466,8 @@ export const report: Translation<typeof en> = {
       vm: 'Einer virtuellen Maschine auf denselben Servern',
       remote: 'Einem Backup-Server an einem anderen Standort',
     },
-    offsite: 'Zweite Kopie an einem anderen Ort',
+    offsite: 'Zweite Kopie',
+    offsitePlace: { external: 'In einem anderen Gebäude', building: 'Im selben Gebäude' },
     encrypted: 'Verschlüsselt',
     space: 'Platz auf dem Backup-Server',
     inUse: (used, all, at) => `${used} von ${all} belegt am ${at}`,
@@ -507,7 +518,7 @@ export const report: Translation<typeof en> = {
       dataDisksEncrypted: 'Die Datendisks in den Servern sind verschlüsselt.',
       certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
       backup: 'Backups werden regelmässig erstellt.',
-      offsite: 'Eine zweite Kopie liegt an einem anderen Ort.',
+      offsite: 'Eine zweite Kopie liegt in einem anderen Gebäude.',
       remote: 'Die Backups liegen an einem anderen Ort.',
       backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
       backupVerified: 'Gespeicherte Backups werden auf Schäden geprüft.',

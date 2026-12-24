@@ -146,7 +146,9 @@ export const health = {
     hiddenText:
       'They do not matter to you, so they are not in the documents either. They come back when what is behind them changes.',
     passed: 'In order',
-    passedText: 'Checks that found nothing.',
+    passedText: 'Checks that found nothing. What does not apply to this design is not listed.',
+    unchecked: 'Not checked yet',
+    uncheckedText: 'A value is missing for these. Nobody knows yet whether they are fine.',
   },
   sidebar: {
     allClear: 'No critical findings and no warnings.',

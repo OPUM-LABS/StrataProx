@@ -284,7 +284,11 @@ function Space({ cap }: { cap: StorageCapacity }) {
         {
           label: ceph.usable,
           value: tb(cap.usableTb),
-          sub: cap.replicated ? c.usableReplicated : c.usableAlone,
+          sub: cap.twoRooms
+            ? c.usableTwoRooms
+            : cap.replicated
+              ? c.usableReplicated
+              : c.usableAlone,
         },
         {
           label: ceph.planAtMost,
@@ -312,6 +316,7 @@ function Space({ cap }: { cap: StorageCapacity }) {
       usable={tb(cap.usableTb)}
     >
       {[
+        cap.twoRooms && c.noteTwoRooms,
         cap.replicated && c.noteReplica,
         own && zfs.layout !== 'mirror' && c.noteRaidz,
         cap.kind === 'zfs' && !own && c.noteSystem,

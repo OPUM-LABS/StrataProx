@@ -58,7 +58,13 @@ export function NetworksSection() {
                 id={id}
                 value={a.gateway}
                 parse={parseIp}
-                onCommit={(gateway) => updateAddressing({ gateway })}
+                onCommit={(gateway) =>
+                  // The DNS server was the same machine: it goes along.
+                  updateAddressing({
+                    gateway,
+                    ...(a.dnsServer === a.gateway ? { dnsServer: gateway } : {}),
+                  })
+                }
                 mono
               />
             )}

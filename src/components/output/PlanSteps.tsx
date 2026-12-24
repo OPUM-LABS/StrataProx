@@ -2,6 +2,7 @@ import { CalendarClock, ChevronRight, ListChecks, TerminalSquare } from 'lucide-
 import type { ReactNode } from 'react';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
+import { EraseCommands } from './EraseCommands.tsx';
 import { useT } from '../../i18n/index.ts';
 import { keepInView, setFolded } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -142,6 +143,7 @@ export function StepBody({ step }: { step: PlanStep }) {
         ) : (
           <StepCommands text={step.commands} />
         ))}
+      {step.erase && <EraseCommands text={step.erase} />}
       {step.files.map((f) => (
         <CodeBlock key={f.name} foldable title={f.name} code={f.code} filename={f.download} />
       ))}

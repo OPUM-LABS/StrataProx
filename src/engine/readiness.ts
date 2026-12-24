@@ -37,9 +37,10 @@ export interface ReadyItem {
   at?: string;
   /**
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
-   * the last backup, `veeam` its jobs are not read, `none` no backup at all.
+   * the last backup, `notTold` how it ended, `veeam` its jobs are not read, `none` no backup at all.
    */
-  why?: 'changed' | 'inCluster' | 'failed' | 'veeam' | 'none' | 'unusable' | 'copyFailed';
+  why?:
+    'changed' | 'inCluster' | 'failed' | 'veeam' | 'none' | 'unusable' | 'copyFailed' | 'notTold';
   /** Guests without a backup, or servers whose last backup failed. */
   names?: string[];
 }
@@ -94,8 +95,11 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
     if (useless.length > 0)
       return { id, state: 'missing', why: 'unusable', names: useless.map(nameOf) };
   }
-  const told = list.every((g) => typeof g.check?.backup === 'boolean');
-  return { id, state: told ? 'ok' : 'unknown' };
+  if (!list.every((g) => typeof g.check?.backup === 'boolean')) return { id, state: 'unknown' };
+  // Nothing says how the backups are: neither their storages nor the last runs were read.
+  const ran = (host: string) => (reads.find((f) => f.host === host)?.backups?.length ?? 0) > 0;
+  const proven = Boolean(stored?.length) || list.every((g) => ran(g.node));
+  return proven ? { id, state: 'ok' } : { id, state: 'unknown', why: 'notTold' };
 }
 
 function offsiteItem(project: ProjectData, now: number): ReadyItem {

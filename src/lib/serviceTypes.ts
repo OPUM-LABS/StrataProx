@@ -224,6 +224,8 @@ export interface DeployRun {
   reboot?: boolean;
   /** A dry run that found nothing left to change. */
   nothing?: boolean;
+  /** How many problems its output names, though it ran to its end. */
+  problems?: number;
   /** SHA-256 of the setup script it ran, to tell whether the design has changed since. */
   scriptHash?: string;
   at: string;
@@ -530,6 +532,8 @@ export interface ServerProgress {
   stage: DeployStage;
   /** Its turn now. */
   next: boolean;
+  /** Problems the last run of a finished stage reported: something of the plan is missing. */
+  left?: Partial<Record<DeployStage, number>>;
   /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
   waits: null | {
     for: 'setup' | 'create' | 'join' | 'members' | 'backup' | 'qdevice';
@@ -549,13 +553,28 @@ function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after =
  * first server creates the cluster, the others join one after the other, and the first one sets
  * up storage and services. A single server goes from its setup straight to its storage.
  */
-export function deployProgress({
-  runs,
-  servers,
-  cluster,
-  backup,
-  witness,
-}: Deployment): ServerProgress[] {
+export const deployProgress = (d: Deployment): ServerProgress[] =>
+  stagesOf(d).map((p, i) => withLeft(p, d.runs, d.servers[i]!.index));
+
+const SCRIPT_OF: Partial<Record<DeployStage, DeployStep>> = {
+  setup: 'setup',
+  services: 'cluster',
+  backup: 'backup',
+};
+
+/** Adds what the last run of each finished script could not do. */
+function withLeft(p: ServerProgress, runs: DeployRun[], server: number): ServerProgress {
+  const left: ServerProgress['left'] = {};
+  for (const [stage, step] of Object.entries(SCRIPT_OF) as [DeployStage, DeployStep][]) {
+    if (p.stage === stage || p.stage === 'connect' || (stage !== 'setup' && p.stage !== 'done'))
+      continue;
+    const n = runs.find((r) => r.server === server && r.step === step && r.result === 'ok')?.problems; // prettier-ignore
+    if (n) left[stage] = n;
+  }
+  return Object.keys(left).length > 0 ? { ...p, left } : p;
+}
+
+function stagesOf({ runs, servers, cluster, backup, witness }: Deployment): ServerProgress[] {
   // The storage step connects the backup server, with the token its script made.
   const backupLeft = backup && !scriptDone(runs, BACKUP_SERVER, 'backup') ? backup.hostname : '';
   const first = servers[0]!;
@@ -610,7 +629,7 @@ export function backupProgress(server: DeployServer, runs: DeployRun[]): ServerP
   if (!letsIn(server, runs)) return { stage: 'connect', next: true, waits: null };
   if (!scriptDone(runs, server.index, 'backup'))
     return { stage: 'backup', next: true, waits: null };
-  return { stage: 'done', next: false, waits: null };
+  return withLeft({ stage: 'done', next: false, waits: null }, runs, server.index);
 }
 
 /** May the step change the server now? Only right after a dry run of it that worked. */

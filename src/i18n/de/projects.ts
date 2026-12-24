@@ -74,6 +74,7 @@ export const projects: Translation<typeof en> = {
     due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
     well: 'Alles in Ordnung',
     notDue: 'Keine Aufgabe ist fällig',
+    mostWell: 'Nichts Falsches gefunden, aber nicht alles konnte gelesen werden',
     readAt: (at, old) =>
       old ? `Zuletzt gelesen ${at}: zu alt, um zu sagen, wie es steht` : `Zuletzt gelesen ${at}`,
     neverRead: 'Die Server wurden noch nicht gelesen',
@@ -349,6 +350,8 @@ export const projects: Translation<typeof en> = {
       guests: {
         title: 'Ein Backup von jedem Gast',
         ok: 'Jeder Gast ist in einem Backup-Job, und die letzten endeten gut.',
+        notTold:
+          'Jeder Gast ist in einem Backup-Job. Ob die letzten Backups gut endeten, ist nicht bekannt: Beim letzten Auslesen war es nicht zu sehen.',
         missing: 'Kein Auslesen sagt, ob jeder Gast gesichert wird.',
         unusable: (names) =>
           `Kein Backup, das sich wiederherstellen liesse, weil es fehlt, zu alt oder beschädigt ist: ${names}`,
@@ -702,6 +705,17 @@ export const projects: Translation<typeof en> = {
       server: 'Ein ganzer Server',
     },
     serverLabel: 'Welcher Server?',
+    noServer: 'noch nicht gewählt',
+    chooseServer: 'Zuerst den Server wählen',
+    dead: {
+      title: 'Zuerst: Ist er wirklich tot?',
+      steps: [
+        'Schau auf seinen Bildschirm oder in seine Fernwartung.',
+        'Prüf Netzteile und Stromkabel, dann Netzwerkkabel und Switch.',
+        'Falls er hängt, schalte ihn einmal aus und wieder ein und warte zehn Minuten.',
+      ],
+      back: 'Er ist wieder da? Dann gibt es hier nichts zu tun.',
+    },
     serverWithGuests: (host, guests) => `${host} (${guests === 1 ? '1 Gast' : `${guests} Gäste`})`,
     repairText: {
       osd: 'Die ausgefallene Disk verlässt Ceph, sobald das sicher ist, dann kommt die neue hinein.',
@@ -733,6 +747,10 @@ export const projects: Translation<typeof en> = {
     cancel: 'Änderung abbrechen',
     cancelConfirm:
       'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
+    cancelDropped: (guests) => `Seither geplant, das entfällt: ${guests}`,
+    cancelRestored: (guests) => `Seither geändert, das geht zurück: ${guests}`,
+    cancelled: (name) => `Die Änderung „${name}“ ist abgebrochen`,
+    bringBack: 'Zurückholen',
     beforeName: (project, change) => `${project} (vor ${change})`,
     finished: (name) =>
       `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,

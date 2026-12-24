@@ -1,5 +1,5 @@
 import { Check, ClipboardCheck, Plug, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { untouched } from '../../lib/untouched.ts';
 import { HealthRail } from '../health/HealthRail.tsx';
@@ -11,6 +11,8 @@ import { SectionList } from './SectionList.tsx';
 import { readsServers } from '../../lib/serverState.ts';
 import { STEP_META } from '../wizard/steps.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { openQuestions, questionSetting } from '../../engine/confirm.ts';
+import { stepOfField } from '../../lib/designSteps.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { useOutcomes } from '../wizard/useOutcomes.ts';
 
@@ -29,6 +31,18 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current ?? page);
   const t = useT();
   const { rail } = useOutcomes();
+  const config = useProject((s) => s.config);
+  /** Steps with something nobody confirmed: no tick for what is only assumed. */
+  const assumed = useMemo(
+    () =>
+      new Set(
+        openQuestions(config).flatMap((id) => {
+          const at = questionSetting(id);
+          return at ? [stepOfField(at.step, at.field)] : [];
+        }),
+      ),
+    [config],
+  );
   const nodeCount = useProject((s) =>
     s.config.cluster.deployment === 'cluster' ? s.config.cluster.nodeCount : 1,
   );
@@ -51,6 +65,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
           const active = step.id === current;
           const Icon = step.icon;
           const items = open.filter((x) => x.step === step.id);
+          const unsure = items.length === 0 && assumed.has(step.id);
           const badge =
             items.length === 0
               ? null
@@ -75,14 +90,22 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
               >
                 <span
                   className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs ${
-                    !badge
+                    !badge && !unsure
                       ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950'
                       : active
                         ? 'border-accent-500 text-accent-700 dark:text-accent-400'
                         : 'border-slate-300 dark:border-slate-700'
                   }`}
                 >
-                  {badge ? i + 1 : <Check className="h-4 w-4" aria-label={t.app.stepClear} />}
+                  {badge ? (
+                    i + 1
+                  ) : unsure ? (
+                    <span role="img" title={t.app.stepAssumed} aria-label={t.app.stepAssumed}>
+                      ?
+                    </span>
+                  ) : (
+                    <Check className="h-4 w-4" aria-label={t.app.stepClear} />
+                  )}
                   {badge && (
                     <span
                       className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-sm px-1 text-center font-mono text-[10px] leading-4 font-semibold ${badge.cls}`}

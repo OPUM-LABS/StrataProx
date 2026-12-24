@@ -15,6 +15,7 @@ import { homelabSeverity } from './rules/homelab.ts';
 import { ONLY_WHEN_BUILDING } from './rules/running.ts';
 import { liveRules } from './rules/live.rules.ts';
 import { unreadChecks } from './confirm.ts';
+import { worthOf } from './rules/scope.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads } from '../model/serverFacts.ts';
@@ -65,6 +66,8 @@ export interface Evaluation {
   findings: Finding[];
   /** Rules that ran and reported nothing. */
   passed: PassedCheck[];
+  /** Checks that lack a value nobody has filled in; `field` is the one. */
+  unchecked: UnknownCheck[];
   /** What no server told after an import; neither a finding nor passed (v1.30). */
   unknown: UnknownCheck[];
   /** Recommendations that do not matter in this project; they count nowhere. */
@@ -176,6 +179,7 @@ export function evaluate(
   const findings: Finding[] = [];
   const passed: PassedCheck[] = [];
   const unknown: UnknownCheck[] = [];
+  const unchecked: UnknownCheck[] = [];
   const hidden: Finding[] = [];
   const untold = unreadChecks(config);
 
@@ -212,11 +216,14 @@ export function evaluate(
       continue;
     }
     if (!hit) {
-      passed.push({
-        id: rule.id,
-        category: rule.category,
-        label: labelOf(texts[rule.id]) ?? rule.id,
-      });
+      const label = labelOf(texts[rule.id]) ?? rule.id;
+      const worth = worthOf(rule.id, config, d);
+      if (worth === 'fine') passed.push({ id: rule.id, category: rule.category, label });
+      else if (worth !== 'off')
+        unchecked.push({
+          ...{ ruleId: rule.id, title: label, field: worth.field },
+          step: stepOfField(rule.step, worth.field),
+        });
       continue;
     }
     const fp = fingerprint(hit.severity, hit.inputs);
@@ -287,6 +294,7 @@ export function evaluate(
   return {
     findings,
     passed,
+    unchecked,
     unknown,
     hidden,
     score: Math.max(0, Math.round(100 - penalty)),

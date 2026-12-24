@@ -1,0 +1,46 @@
+import { allNodes } from '../engine/networkRenderer.ts';
+import { currentServer } from '../engine/updateRound.ts';
+import type { ProjectData, UpdateRound } from '../model/schema.ts';
+import type { Route } from './routes.ts';
+
+export interface OpenRound {
+  kind: 'updates' | 'nicNames' | 'restore' | 'change';
+  since?: string;
+  /** Whose turn it is, or what it is called. */
+  name: string;
+  route: Route;
+}
+
+type Rounds = Pick<ProjectData, 'config' | 'updateRound' | 'nicRound' | 'restoreTests' | 'change'>;
+
+/**
+ * What somebody has begun on the running cluster and not finished. A server may be empty
+ * meanwhile, and Ceph told not to repair: whoever looks at the cluster has to know. Pure.
+ */
+export function openRounds(p: Rounds): OpenRound[] {
+  const host = (round: UpdateRound) => {
+    const n = currentServer(round);
+    return n === null ? '' : (allNodes(p.change?.before ?? p.config)[n - 1]?.hostname ?? '');
+  };
+  const { updateRound, nicRound, change } = p;
+  const test = p.restoreTests?.open;
+  const out: OpenRound[] = [];
+  if (updateRound)
+    out.push({
+      ...{ kind: 'updates', since: updateRound.startedAt, name: host(updateRound) },
+      route: { view: 'updates' },
+    });
+  if (nicRound)
+    out.push({
+      ...{ kind: 'nicNames', since: nicRound.startedAt, name: host(nicRound) },
+      route: { view: 'nic-names' },
+    });
+  if (test)
+    out.push({ kind: 'restore', name: `${test.name} (${test.guest})`, route: { view: 'restore-test' } }); // prettier-ignore
+  if (change)
+    out.push({
+      ...{ kind: 'change', since: change.startedAt, name: change.name },
+      route: { view: 'change' },
+    });
+  return out;
+}

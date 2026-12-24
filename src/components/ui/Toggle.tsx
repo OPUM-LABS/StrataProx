@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { AssumedMark } from './AssumedMark.tsx';
 import { InactiveNote } from './InactiveNote.tsx';
 
 interface ToggleProps {
@@ -25,7 +26,8 @@ export function Toggle({ label, description, checked, onChange, field, inactive 
             className={`text-sm font-medium ${inactive ? 'text-slate-600 dark:text-slate-400' : 'cursor-pointer text-slate-700 dark:text-slate-200'}`}
           >
             {label}
-          </label>
+          </label>{' '}
+          {field && <AssumedMark field={field} />}
           {description && (
             <p id={`${id}-desc`} className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
               {description}

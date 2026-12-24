@@ -300,9 +300,12 @@ export const storage = {
     rawSub: (servers: number, pool: string) =>
       servers === 1 ? `${pool} in the pool` : `${servers} servers, each pool ${pool}`,
     usableReplicated: 'with one replica per VM',
+    usableTwoRooms: 'each room holds every VM',
     usableAlone: 'for VMs',
     planAtMostSub: (percent: string) => `${percent} of usable`,
     barScale: (safe: string) => `plan up to ${safe} · rest is reserve`,
+    noteTwoRooms:
+      'The servers stand in two rooms. So that everything goes on when one is lost, each room must have space for all VMs: the smaller one sets the limit.',
     noteReplica:
       'Replication stores every VM a second time, on another server: that takes half of the space. Each further replica needs the same space again.',
     noteRaidz:

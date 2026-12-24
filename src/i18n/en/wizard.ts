@@ -80,6 +80,10 @@ export const wizard = {
     },
   },
   serverMark: {
+    assumed: 'assumed',
+    assumedTitle:
+      'No server tells this. It is what StrataProx assumes until you confirm or change it.',
+    right: 'It is right',
     from: 'from server',
     fromTitle: (hosts: string) => `Read from ${hosts}`,
     differs: (hosts: string, count: number, value: string) =>
@@ -532,6 +536,7 @@ export const wizard = {
       switchPortsShort: (needed: number, free: number) =>
         `Needs ${needed} ports, only ${free} free`,
       switchSingle: 'One switch: all servers depend on it',
+      assumed: (text: string) => `${text} (assumed)`,
       noLacp: 'Bonds in active-backup (no LACP)',
       space: (plan: string, all: string) => `${plan} to use (of ${all})`,
       cephCopies: (n: number) => `${n} copies of every block`,
@@ -581,6 +586,11 @@ export const wizard = {
           title: 'Check the addresses',
           text: 'They are still the examples. They must fit your network before anything is installed.',
           right: 'They are right',
+        },
+        dns: {
+          title: 'Check the DNS server',
+          text: 'It is still the example 10.10.10.1, though your networks have other addresses. Without a DNS server that answers, the servers get no updates.',
+          right: 'It is right',
         },
       },
     },
@@ -762,7 +772,8 @@ export const wizard = {
     movedMany: (n: number, ports: string) => `${n} cables are now in ports ${ports}`,
     howRead: 'Where a switch says who it is, its real ports are taken over.',
     byYou: 'Arranged by you',
-    byApp: 'Arranged by StrataProx',
+    byApp: 'Proposal of StrataProx, not read from the switch',
+    isSo: 'It is plugged in like this',
     giveBack: 'Let StrataProx arrange it',
     usage: (used: number, all: number, free: number) =>
       `${used} of ${all} ports in use, ${free === 1 ? '1 is' : `${free} are`} free`,
@@ -1081,6 +1092,10 @@ export const wizard = {
     dualUplinkDescription:
       'Both picked: a second NIC on the other switch, so a switch failure does not cut off the backup server.',
     offsiteLabel: 'Offsite copy (3-2-1 rule)',
+    offsiteWhere: 'Where does the copy stand?',
+    offsiteWhereHint: 'The documents say it as it is chosen here.',
+    offsiteExternal: 'In another building',
+    offsiteBuilding: 'In the same building',
     offsitePbs: 'A second PBS (or tape/S3 target) at another location, fed by PBS sync jobs.',
     offsiteOther: 'Backup copy job to a second location or cloud repository.',
     schedule: 'Backup time',

@@ -1,5 +1,6 @@
 import { CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS } from '../../engine/changeChecks.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { buildChangePlan } from '../../engine/changePlan.ts';
@@ -7,9 +8,9 @@ import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
 import { goToSection } from '../../lib/sections.ts';
-import type { Change } from '../../model/schema.ts';
+import type { Change, ProjectData } from '../../model/schema.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -20,14 +21,22 @@ import { Blocker } from './Blocker.tsx';
 import { ChangeDetails } from './ChangeDetails.tsx';
 import { ServerCheck } from './ServerCheck.tsx';
 
+/** So many guests are named before a change is cancelled. */
+const NAMED = 8;
+const short = (names: string[]) =>
+  `${names.slice(0, NAMED).join(', ')}${names.length > NAMED ? ` … (${names.length})` : ''}`;
+
 /** The open change: where it stands, what it changes, and its steps in their order. */
 export function OpenChange({
   change,
   onEditTarget,
   onFinished,
+  onCancelled,
 }: {
   change: Change;
   onEditTarget: () => void;
+  /** With the project as it was, to bring the change back. */
+  onCancelled: (project: ProjectData) => void;
   onFinished: (beforeName: string, result: LibraryResult) => void;
 }) {
   const config = useProject((s) => s.config);
@@ -38,9 +47,10 @@ export function OpenChange({
   const t = useT();
   const c = t.projects.change;
   const servers = useProject((s) => s.servers);
+  const backupServer = useProject((s) => s.backupServer);
   const plan = useMemo(
-    () => buildChangePlan(config, change, locale, servers),
-    [config, change, locale, servers],
+    () => buildChangePlan(config, change, locale, servers, backupServer),
+    [config, change, locale, servers, backupServer],
   );
   // A step of these two stages is what StrataProx can look at itself.
   const [opened] = useState(() => Date.now());
@@ -114,9 +124,19 @@ export function OpenChange({
         <Button
           variant="ghost"
           icon={<Undo2 className="h-4 w-4" aria-hidden />}
-          onClick={() =>
-            window.confirm(begun > 0 ? c.cancelStarted(begun) : c.cancelConfirm) && cancel()
-          }
+          onClick={() => {
+            const { guests } = projectStore.getState();
+            const { dropped, restored } = guestsBack(guests, change.guests);
+            const ask = [
+              begun > 0 ? c.cancelStarted(begun) : c.cancelConfirm,
+              dropped.length > 0 && c.cancelDropped(short(dropped)),
+              restored.length > 0 && c.cancelRestored(short(restored)),
+            ];
+            if (!window.confirm(ask.filter(Boolean).join('\n\n'))) return;
+            const project = structuredClone(pickProjectData(projectStore.getState()));
+            cancel();
+            onCancelled(project);
+          }}
         >
           {c.cancel}
         </Button>

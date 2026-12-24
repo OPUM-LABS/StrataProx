@@ -10,6 +10,7 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { EraseCommands } from './EraseCommands.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
@@ -127,6 +128,7 @@ function StepItem({
           <InlineCode text={step.detail} />
         </p>
         {step.commands && <Commands text={step.commands} />}
+        {step.erase && <EraseCommands text={step.erase} />}
       </div>
     </li>
   );

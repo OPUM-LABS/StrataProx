@@ -362,6 +362,17 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
 
 // ------------------------------------------------------------------- overview
 
+/** Backups are worth what a restore has shown; without one the document does not promise it. */
+function restoreText({ config, project, locale, running }: Context): string {
+  const t = MESSAGES[locale].engine.report.summary.restore;
+  const last = project.restoreTests?.done.findLast((x) => x.result === 'ok');
+  if (last) {
+    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    return t.tested(date.format(new Date(`${last.day}T00:00:00Z`)));
+  }
+  return running ? t.untested : t.planned[config.operations.restoreTestEvery];
+}
+
 function summary(c: Context): Block[] {
   const { config, plan, locale, running } = c;
   const t = MESSAGES[locale].engine.report.summary;
@@ -392,7 +403,7 @@ function summary(c: Context): Block[] {
             : storage.primary === 'shared-block'
               ? t.storage.san
               : t.storage.nas,
-    d.hasBackup ? t.backup : running ? r.noBackup : t.noBackup,
+    ...(d.hasBackup ? [t.backup, restoreText(c)] : [running ? r.noBackup : t.noBackup]),
   );
   return [list(lines)];
 }
@@ -599,7 +610,12 @@ function backup({ project, config, plan, locale, running, open, level }: Context
   }
   rows.push([
     t.offsite,
-    known('offsite', yes(b.offsiteCopy || (usesPbs && b.pbsPlacement === 'remote'))),
+    known(
+      'offsite',
+      b.offsiteCopy || (usesPbs && b.pbsPlacement === 'remote')
+        ? t.offsitePlace[config.rooms.offsite]
+        : yes(false),
+    ),
   ]);
   if (usesPbs) rows.push([t.encrypted, yes(b.encrypt)]);
   // As it is now, not as planned; an overview for a customer does without.
@@ -1281,6 +1297,10 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
     const blocks: Block[] = [];
     if (s.note) blocks.push(text(s.note));
     if (s.commands) blocks.push(code(s.commands, s.listing ? 'text' : 'sh'));
+    if (s.erase) {
+      const { erase } = M.output.view;
+      blocks.push(text(`${erase.title} ${erase.text}`), code(s.erase, 'sh'));
+    }
     if (on('files'))
       for (const f of s.files)
         blocks.push(text(`\`${f.name}\``), code(f.code, langOf(f.download) || 'text'));

@@ -43,8 +43,10 @@ import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { generateChecklist } from './checklistGenerator.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
+import type { BackupServerFacts } from '../model/backupFacts.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { changeNames, guestMoves, guestNames, usesHardware } from './changeNames.ts';
+import { pruneChange } from './pruneChange.ts';
 import { changedCommands } from './changeUpdate.ts';
 import { firewallChanges } from './firewallChange.ts';
 import { networkStages, type NetworkStages } from './networkStages.ts';
@@ -602,6 +604,8 @@ export function buildChangePlan(
   locale: Locale = 'en',
   /** The servers as read, in the change's order: the steps then name what is there. */
   reads: Record<string, ServerFacts> = {},
+  /** The backup server as read: its rule may keep more than the design says. */
+  backupServer?: BackupServerFacts,
 ): ChangePlan {
   const real = changeNames(reads);
   const t = MESSAGES[locale].engine.change;
@@ -802,14 +806,21 @@ export function buildChangePlan(
           break;
         }
         const old = oldSteps.get(item.stepId)?.commands ?? '';
-        const lines = changedCommands(old, s.commands ?? '', t.update);
+        const prune =
+          item.stepId === 'backup.pbs-maintenance'
+            ? pruneChange(target, backupServer, locale)
+            : null;
+        const lines = changedCommands(old, s.commands ?? '', t.update).flatMap((l) =>
+          prune && l.startsWith('proxmox-backup-manager prune-job update') ? prune.commands : [l],
+        );
+        const told = prune && lines.includes(prune.commands[0]!) ? `${prune.detail} ` : '';
         updates.push({
           ...s,
           commands: lines.length ? lines.join('\n') : undefined,
           id: `change.update.${s.id}`,
           key: `change.update.${s.id}`,
           title: t.update.title(s.title),
-          detail: t.update.detail(s.detail),
+          detail: `${told}${t.update.detail(s.detail)}`,
           kind: 'hand',
           script: undefined,
         });
@@ -1803,12 +1814,15 @@ export function buildChangePlan(
     const h = n.hostname;
     const copies = before.storage.ceph.replicas;
     const cephHosts = cephNodes(before);
+    const disks = real.disksOf(h);
+    const known = disks.length > 0 ? [x.disksRead(h), ...disks.map((d) => `#   ${d}`)] : [];
     if (r.kind === 'osd') {
       // The only disk of its server, and no other server without a copy: nowhere to go.
       const heals = cephHosts.length > copies || osdLayout(before, n.index).osdsPerNode > 1;
       // Only when it is certain which one.
       const down = real.osdsOf(h)?.filter((o) => !o.up) ?? [];
       const id = down.length === 1 ? String(down[0]!.id) : '<ID>';
+      // `<ID>` stands for one that has to be looked up: the read does not say which failed.
       return [
         step(
           `change.repair.${h}.osd`,
@@ -1817,6 +1831,8 @@ export function buildChangePlan(
           heals ? x.osdDetail(h) : x.osdDetailStuck(h),
           [
             `ceph osd tree down   ${x.osdFind}`,
+            `ceph device ls-by-daemon osd.${id}   ${x.osdSerial}`,
+            ...known,
             `ceph osd out ${id}   ${x.osdOut}`,
             ...(heals
               ? [
@@ -1827,7 +1843,7 @@ export function buildChangePlan(
             x.onHost(h),
             `pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
             x.swap,
-            `ls -l /dev/disk/by-id/   ${x.newDisk}`,
+            `lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   ${x.newDisk}`,
             ...createOsds(n.index, 1, x.osdCreate),
             `ceph -s   ${t.cephAdd.watch}`,
           ],
@@ -1839,6 +1855,8 @@ export function buildChangePlan(
         step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
           x.onHost(h),
           `zpool status rpool   ${x.bootFind}`,
+          `lsblk -o NAME,SIZE,MODEL,SERIAL   ${x.bootSerial}`,
+          ...known,
           x.swap,
           `sgdisk <HEALTHY-DISK> -R <NEW-DISK>   ${x.bootCopy}`,
           `sgdisk -G <NEW-DISK>   ${x.bootGuids}`,
@@ -1866,22 +1884,26 @@ export function buildChangePlan(
     /** One of two: without the other, the one left has no majority. */
     const two = allNodes(before).length === 2;
     const alone = two && !hadQdevice;
-    const disks =
+    const where =
       before.storage.primary === 'local'
         ? 'local'
         : before.storage.primary === 'zfs-replication'
           ? 'replica'
           : 'shared';
     const out: PlanStep[] = [
+      step(`change.repair.${h}.dead`, 'cluster', x.deadTitle(h), x.deadDetail(h), [
+        `ping -c 3 ${roleIp(planNetwork(before), 'management', n) ?? h}   ${x.deadPing(h)}`,
+        `pvecm nodes   ${x.deadNodes(h)}`,
+      ]),
       step(`change.repair.${h}.off`, 'cluster', x.offTitle(h), x.offDetail(h, ha), [
         x.offPower(h),
         ...(alone ? [`pvecm expected 1   ${x.expected(h)}`] : []),
         `pvecm status   ${x.quorum}`,
         ...(ha ? [`ha-manager status   ${x.haRecovered}`] : []),
       ]),
-      step(`change.repair.${h}.guests`, 'cluster', x.guestsTitle(h), x.guestsDetail(h, disks, ha), [
+      step(`change.repair.${h}.guests`, 'cluster', x.guestsTitle(h), x.guestsDetail(h, where, ha), [
         `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
-        ...takeOver(h, stays.hostname, disks !== 'local', ha),
+        ...takeOver(h, stays.hostname, where !== 'local', ha),
       ]),
     ];
     // The copies are made again only where another server has none of them yet.

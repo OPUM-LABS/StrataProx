@@ -7,7 +7,8 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { AccessPanel } from './AccessPanel.tsx';
 import { MemoryTable } from './MemoryTable.tsx';
 import { OperationPage } from './OperationPage.tsx';
-import { useClusterState } from './useOperation.ts';
+import { DoubtNote } from './DoubtNote.tsx';
+import { useClusterState, useFailedRead } from './useOperation.ts';
 
 /** How the servers are by their last read, how they changed, and who may do what on them. */
 export function StatusView() {
@@ -26,8 +27,10 @@ function Health() {
   const c = useT().projects.change.check;
   const o = useT().output.operation;
   const state = useClusterState();
+  const failedAt = useFailedRead(state.readAt);
   return (
     <FormSection id="op-health" title={o.lastRead} description={o.healthText}>
+      <DoubtNote readAt={state.readAt} failedAt={failedAt} />
       <ReadLine primary={!state.readAt} stale={state.stale} />
       {[
         { title: c.health, lines: state.health },
@@ -37,7 +40,7 @@ function Health() {
         .map((g) => (
           <div key={g.title} className="flex flex-col gap-1">
             <h3 className="text-sm font-semibold">{g.title}</h3>
-            <CheckLines lines={g.lines} />
+            <CheckLines lines={g.lines} past={state.stale || failedAt !== undefined} />
           </div>
         ))}
       <MemoryTable />

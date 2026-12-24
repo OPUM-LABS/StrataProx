@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { AssumedMark } from './AssumedMark.tsx';
 import { ServerMark } from './ServerMark.tsx';
 
 interface FieldProps {
@@ -21,6 +22,7 @@ export function Field({ label, hint, children, className = '', field }: FieldPro
           {label}
         </label>
         {field && <ServerMark field={field} />}
+        {field && <AssumedMark field={field} />}
       </div>
       {children(id, hintId)}
       {hint && (

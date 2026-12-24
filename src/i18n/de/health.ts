@@ -144,7 +144,10 @@ export const health: Translation<typeof en> = {
     hiddenText:
       'Sie sind für dich nicht wichtig, darum stehen sie auch nicht in den Dokumenten. Sie kommen zurück, wenn sich ändert, was dahintersteht.',
     passed: 'In Ordnung',
-    passedText: 'Prüfungen, die nichts gefunden haben.',
+    passedText:
+      'Prüfungen, die nichts gefunden haben. Was auf diese Planung nicht zutrifft, steht nicht hier.',
+    unchecked: 'Noch nicht geprüft',
+    uncheckedText: 'Dafür fehlt ein Wert. Ob hier alles stimmt, weiss noch niemand.',
   },
   sidebar: {
     allClear: 'Nichts Kritisches und keine Warnungen.',

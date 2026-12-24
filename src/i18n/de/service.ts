@@ -524,6 +524,10 @@ export const service: Translation<typeof en> = {
           title: (host) => `warten, auf ${host} läuft ein Skript`,
           text: 'Hat es eine Frage, stellt es sie im Kasten dieses Servers.',
         },
+        left: {
+          title: (host) => `lösen, was auf ${host} noch offen ist`,
+          text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Sie stehen rot bei diesem Server. Löse sie und führe das Skript noch einmal aus.',
+        },
         finish: {
           title: () => 'das Ergebnis mit dem Plan vergleichen',
           text: 'Jeder Server ist fertig. Beende nach dem Vergleich die Bereitstellung: Das entfernt ihren Schlüssel von den Servern.',
@@ -763,6 +767,8 @@ export const service: Translation<typeof en> = {
       backupStep:
         'Der Backup-Server, jederzeit vor dem Speicher: sein Skript. Der Speicher-Schritt verbindet ihn dann mit dem Cluster, mit dem Token, den das Skript erstellt hat; sein Secret siehst und kopierst du nicht.',
       hint: 'Bei jedem Server steht, was als Nächstes kommt. Server, die nicht an der Reihe sind, sind abgeblendet.',
+      allRan:
+        'Jedes Skript ist gelaufen, aber es ist nicht alles da, was im Plan steht: Bei den Servern mit einer Warnung steht, was fehlt.',
       allDone: 'Jeder Server ist fertig. Vergleiche das Ergebnis mit dem Plan.',
       next: {
         connect: 'Als Nächstes: verbinden',
@@ -775,6 +781,10 @@ export const service: Translation<typeof en> = {
         restore: 'Als Nächstes: die Gäste zurückholen',
         done: 'Fertig',
       },
+      left: (n) =>
+        n === 1
+          ? 'Etwas fehlt: Das Skript meldete 1 Problem'
+          : `Etwas fehlt: Das Skript meldete ${n} Probleme`,
       waits: {
         setup: 'Wartet, bis jeder Server eingerichtet ist',
         create: (host) => `Wartet, bis ${host} den Cluster erstellt hat`,
@@ -916,7 +926,13 @@ export const service: Translation<typeof en> = {
       changes: (n) => (n === 1 ? '1 Änderung' : `${n} Änderungen`),
       allRight: 'alles richtig',
       diff: 'Änderung zeigen',
-      marks: { ok: 'Richtig', change: 'Änderung', command: 'Führt aus', problem: 'Problem' },
+      marks: {
+        ok: 'Richtig',
+        change: 'Änderung',
+        command: 'Führt aus',
+        problem: 'Problem',
+        note: 'Hinweis',
+      },
     },
     noOutput: 'Noch keine Ausgabe',
     results: {

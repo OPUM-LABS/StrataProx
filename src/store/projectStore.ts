@@ -48,6 +48,7 @@ import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks
 import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
 import type { Taken } from '../engine/verifyServers.ts';
+import { guestsBack } from '../engine/changeGuests.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { markSeen, planAgain } from '../engine/guestStatus.ts';
@@ -267,7 +268,7 @@ export interface ProjectState extends ProjectData {
   undoEdits: () => void;
   /** Minutes until the network safety net puts the old file back (1–60). */
   setSafetyMinutes: (minutes: number) => void;
-  /** Drops the change and puts the project back as it was before it. */
+  /** Drops the change and puts the project back as it was before it, with its guests. */
   cancelChange: () => void;
   /**
    * Ends the change: the target stays the project. Returns the project as it was before
@@ -974,6 +975,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                       name: name.trim(),
                       startedAt: now().toISOString(),
                       before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
+                      guests: structuredClone(s.guests),
                       ...(repair ? { repair } : {}),
                     },
                     config: sameCeph(s.config, cephStays((fromEdits && s.asRuns) || s.config)),
@@ -992,6 +994,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   name: name.trim(),
                   startedAt: now().toISOString(),
                   before: structuredClone(turned.config),
+                  guests: structuredClone(s.guests),
                   ...(node < nodeCount ? { moved: node } : {}),
                 },
                 asRuns: undefined,
@@ -1025,6 +1028,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const config = { ...s.change.before, report: s.config.report };
               return {
                 ...asBefore({ ...pickProjectData(s), config }, s.change),
+                guests: guestsBack(s.guests, s.change.guests).guests,
                 change: undefined,
               };
             });

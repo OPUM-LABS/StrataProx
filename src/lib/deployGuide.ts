@@ -32,7 +32,8 @@ export const GUIDE_STEPS = [
   'finish',
 ] as const;
 export type GuideStepId = (typeof GUIDE_STEPS)[number];
-export type GuideState = 'done' | 'now' | 'later';
+/** `open`: done, but something of it is missing. */
+export type GuideState = 'done' | 'now' | 'later' | 'open';
 
 /** The parts of installing from the ISO, one after the other. */
 export const INSTALL_PARTS = ['password', 'network', 'iso', 'machines'] as const;
@@ -63,6 +64,7 @@ export type GuideAction =
   | 'services'
   | 'guests'
   | 'running'
+  | 'left'
   | 'finish';
 
 export interface GuideInput {
@@ -171,7 +173,7 @@ export function serverWay(
     { id: 'installed', state: installed ? 'done' : 'now' },
     ...order.map((id, i) => ({
       id,
-      state: (i < at ? 'done' : i === at ? 'now' : 'later') as GuideState,
+      state: (i < at ? (p.left?.[id] ? 'open' : 'done') : i === at ? 'now' : 'later') as GuideState,
     })),
   ];
 }
@@ -246,8 +248,15 @@ export function deployGuide(i: GuideInput): Guide {
   const ids = GUIDE_STEPS.filter((id) =>
     id === 'cluster' ? cluster !== '' : id !== 'guests' || i.restore === true,
   );
+  const missing = (stage: DeployStage) => progress.some((p) => p.left?.[stage]);
+  const backupLeft = backup ? backupProgress(backup, runs).left?.backup : undefined;
+  const open: Partial<Record<GuideStepId, boolean>> = {
+    setup: missing('setup'),
+    storage: missing('services') || Boolean(backupLeft),
+  };
   const steps = inOrder(ids, (id) => done[id]).map((s) => ({
     ...s,
+    ...(s.state === 'done' && open[s.id] ? { state: 'open' as const } : {}),
     ...(count[s.id] ? { count: count[s.id] } : {}),
   }));
 
@@ -288,7 +297,11 @@ export function deployGuide(i: GuideInput): Guide {
       if (boots) return ['firstBoot', of(boots)];
       return ['machines', ''];
     }
-    if (step === 'finish') return ['finish', ''];
+    if (step === 'finish') {
+      const at = progress.findIndex((p) => p.left);
+      if (running || (at < 0 && !backupLeft)) return ['finish', ''];
+      return ['left', at < 0 ? backup!.hostname || backup!.address : servers[at]!.hostname];
+    }
     if (running)
       return ['running', name(running.server) || (running.server === 0 ? backup!.hostname : '')];
     if (step === 'guests') return ['guests', servers[0]!.hostname];

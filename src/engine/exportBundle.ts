@@ -133,7 +133,7 @@ function readme({ config, change }: ProjectData, locale: Locale, now: Date): str
 
 /** The open change: its plan with the ticks, and the files its steps need. */
 function changeFiles(
-  { config, checklistState, servers }: ProjectData,
+  { config, checklistState, servers, backupServer }: ProjectData,
   change: Change,
   locale: Locale,
   add: (path: string, data: string, executable?: boolean) => void,
@@ -141,7 +141,7 @@ function changeFiles(
   const M = MESSAGES[locale];
   const c = M.projects.change;
   const t = M.engine.markdown.inUse;
-  const plan = buildChangePlan(config, change, locale, servers);
+  const plan = buildChangePlan(config, change, locale, servers, backupServer);
   const out = [`# ${config.meta.name}: ${change.name}`, '', `> ${t.changePlan}`, ''];
   for (const b of plan.blockers) {
     const { text, ways } = blockerText(b, locale);

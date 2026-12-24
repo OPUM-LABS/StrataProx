@@ -321,7 +321,7 @@ export const checklist = {
       `${osds} OSD${osds === 1 ? '' : 's'} per server, one per data disk, same layout on every server. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
     detailMixed: (hosts: string, replicas: number) =>
       `One OSD per data disk: ${hosts}. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
-    zapComment: '# only if the disk was used before',
+    whichComment: '# which disks: by size, model and serial number; a free one has no FSTYPE',
     repeatComment: (osds: number) => `#   repeat for each of the ${disks(osds)} on every server`,
     hostComment: (host: string, osds: number, layout: string) =>
       `#   ${host}: ${disks(osds)} (${layout})`,
@@ -379,6 +379,9 @@ export const checklist = {
     title: 'Create replication jobs',
     detail:
       'For each guest, replicate to every server HA may move it to. Choose the schedule from your acceptable data-loss window (minimum every minute).',
+    rooms: (a: string, hostsA: string, b: string, hostsB: string) =>
+      `The copy has to be in the other room: guests on ${hostsA} (room ${a}) go to a server in room ${b}, guests on ${hostsB} to one in room ${a}. A copy next door is lost together with the room.`,
+    onRoom: (hosts: string) => `# guest 100 or 101 stands for a guest on ${hosts}`,
     wear: 'Each run also writes on the target: on consumer SSDs, replicate no more often than needed.',
   },
   'storage.iscsi': {

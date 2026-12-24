@@ -120,6 +120,7 @@ function Card({
   text,
   action,
   onStart,
+  ready = true,
   blocker = null,
   children,
 }: {
@@ -129,6 +130,8 @@ function Card({
   text: string;
   action: string;
   onStart: () => void;
+  /** Everything it needs is chosen. */
+  ready?: boolean;
   blocker?: ChangeBlocker | null;
   /** What to choose before it starts. */
   children?: ReactNode;
@@ -161,7 +164,7 @@ function Card({
         </details>
       ) : (
         <div className="mt-auto pt-1">
-          <Button aria-describedby={heading} onClick={onStart}>
+          <Button aria-describedby={heading} disabled={!ready} onClick={onStart}>
             {action}
           </Button>
         </div>
@@ -179,7 +182,8 @@ function ServerSelect({
   onChange,
   only,
 }: {
-  value: number;
+  /** null = none is chosen yet. */
+  value: number | null;
   onChange: (node: number) => void;
   /** The servers to choose from; missing = all. */
   only?: number[];
@@ -193,10 +197,15 @@ function ServerSelect({
     <label className="flex flex-col gap-1 text-sm font-medium">
       {c.serverLabel}
       <select
-        value={value}
+        value={value ?? ''}
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-fit max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
       >
+        {value === null && (
+          <option value="" disabled>
+            {c.noServer}
+          </option>
+        )}
         {nodes.map((n) => {
           // Every server tells of the guests of the whole cluster.
           const guests = real.guestsOf(n.hostname);
@@ -255,20 +264,34 @@ function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number 
   const start = useProject((s) => s.startChange);
   const c = useT().projects.change;
   const nodes = allNodes(config);
-  const [chosen, setNode] = useState(initial ?? 1);
-  const node = Math.min(chosen, nodes.length);
-  const host = nodes[node - 1]!.hostname;
-  const repair: Repair = { kind, node };
+  // Never a server by itself: the plan begins with taking it out for good.
+  const [chosen, setNode] = useState<number | null>(initial ?? (nodes.length > 1 ? null : 1));
+  const node = chosen === null ? null : Math.min(chosen, nodes.length);
+  const host = node === null ? '' : nodes[node - 1]!.hostname;
   return (
     <Card
       id={kind}
       icon={REPAIR_ICON[kind]}
       title={c.kinds[kind]}
       text={c.repairText[kind]}
-      action={c.repairName(kind, host)}
-      blocker={changeBlockers(config, config, repair)[0] ?? null}
-      onStart={() => begin(() => start(c.repairName(kind, host), { repair }))}
+      action={node === null ? c.chooseServer : c.repairName(kind, host)}
+      ready={node !== null}
+      blocker={changeBlockers(config, config, { kind, node: node ?? 1 })[0] ?? null}
+      onStart={() =>
+        node !== null && begin(() => start(c.repairName(kind, host), { repair: { kind, node } }))
+      }
     >
+      {kind === 'server' && (
+        <div className="rounded-md bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800/60">
+          <p className="font-medium">{c.dead.title}</p>
+          <ol className="mt-1 list-decimal pl-5">
+            {c.dead.steps.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+          <p className="mt-1">{c.dead.back}</p>
+        </div>
+      )}
       {nodes.length > 1 && <ServerSelect value={node} onChange={setNode} />}
     </Card>
   );

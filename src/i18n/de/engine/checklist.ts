@@ -316,7 +316,8 @@ export const checklist: Translation<typeof en> = {
       `${osds} ${osds === 1 ? 'OSD' : 'OSDs'} pro Server, eines pro Daten-Disk, auf jedem Server dasselbe Layout. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
     detailMixed: (hosts: string, replicas: number) =>
       `Ein OSD pro Daten-Disk: ${hosts}. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
-    zapComment: '# nur, falls die Disk bereits benutzt wurde',
+    whichComment:
+      '# welche Disks: nach Grösse, Modell und Seriennummer; eine freie hat keinen FSTYPE',
     repeatComment: (osds: number) => `#   für jede der ${disks(osds)} auf jedem Server wiederholen`,
     hostComment: (host: string, osds: number, layout: string) =>
       `#   ${host}: ${disks(osds)} (${layout})`,
@@ -374,6 +375,9 @@ export const checklist: Translation<typeof en> = {
     title: 'Replikationsjobs anlegen',
     detail:
       'Jeden Gast auf jeden Server replizieren, auf den HA ihn verschieben kann. Den Zeitplan nach dem akzeptablen Datenverlust-Fenster wählen (minimal jede Minute).',
+    rooms: (a, hostsA, b, hostsB) =>
+      `Die Kopie muss im anderen Raum liegen: Gäste auf ${hostsA} (Raum ${a}) gehen auf einen Server in Raum ${b}, Gäste auf ${hostsB} auf einen in Raum ${a}. Eine Kopie nebenan geht mit dem Raum verloren.`,
+    onRoom: (hosts) => `# Gast 100 oder 101 steht für einen Gast auf ${hosts}`,
     wear: 'Jeder Lauf schreibt auch auf dem Ziel: Auf Consumer-SSDs nicht öfter als nötig replizieren.',
   },
   'storage.iscsi': {

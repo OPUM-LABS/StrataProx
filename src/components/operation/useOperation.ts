@@ -10,6 +10,7 @@ import { useLocale } from '../../i18n/index.ts';
 import { liveWarnings, operationOf, problemsOf, type Operation } from '../../lib/operation.ts';
 import { riskRoutines } from '../../lib/risks.ts';
 import { dueNow, localDay, routinesOf, type Routine } from '../../lib/routines.ts';
+import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 const MINUTE = 60_000;
@@ -43,6 +44,14 @@ export function useClusterState(): Operation {
       locale,
     );
   }, [config, servers, change, asRuns, checklistState, backupServer, now, locale]);
+}
+
+/** When a later attempt to read the cluster failed: what the last read said may not hold any more. */
+export function useFailedRead(readAt: string): string | undefined {
+  const { state } = useConnections();
+  const follows = useProject((s) => s.follows ?? null);
+  const at = state?.servers.find((s) => s.id === follows)?.error?.at;
+  return at && Date.parse(at) > (Date.parse(readAt) || 0) ? at : undefined;
 }
 
 /** Storages that will be full soon, from the nights the service keeps; nothing without it. */

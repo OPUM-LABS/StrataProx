@@ -88,7 +88,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-103 of 110 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
+50 of 57 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
@@ -735,7 +735,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -1279,7 +1279,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -2963,7 +2963,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-103 of 108 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
+53 of 58 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -3524,7 +3524,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -4113,7 +4113,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -4702,7 +4702,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -5983,12 +5983,18 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 - [ ] **7. Create OSDs and the VM pool** (script) — 4 OSDs per server, one per data disk, same layout on every server. Pool size=3/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.
 
   \`\`\`sh
-  ceph-volume lvm zap /dev/<disk> --destroy   # only if the disk was used before
+  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   # which disks: by size, model and serial number; a free one has no FSTYPE
   pveceph osd create /dev/<disk>
   #   repeat for each of the 4 disks on every server
   pveceph pool create vm-pool --size 3 --min_size 2 --add_storages
   ceph -s   # expect HEALTH_OK
   ceph df   # check raw and usable capacity
+  \`\`\`
+
+  **Only if a disk was used before: this erases it.** Compare size, model and serial number first. What is on the disk is gone for good.
+
+  \`\`\`sh
+  ceph-volume lvm zap /dev/<disk> --destroy
   \`\`\`
 
 - [ ] **8. Set the HA shutdown policy** (script) — With "migrate", HA guests are live-migrated away when a server is shut down or rebooted for maintenance.
@@ -6470,7 +6476,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-101 of 108 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+50 of 57 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -7035,7 +7041,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -7639,7 +7645,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -8243,7 +8249,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -9612,12 +9618,18 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 - [ ] **8. Create OSDs and the VM pool** (script) — 4 OSDs per server, one per data disk, same layout on every server. Pool size=3/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.
 
   \`\`\`sh
-  ceph-volume lvm zap /dev/<disk> --destroy   # only if the disk was used before
+  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS   # which disks: by size, model and serial number; a free one has no FSTYPE
   pveceph osd create /dev/<disk>
   #   repeat for each of the 4 disks on every server
   pveceph pool create vm-pool --size 3 --min_size 2 --add_storages
   ceph -s   # expect HEALTH_OK
   ceph df   # check raw and usable capacity
+  \`\`\`
+
+  **Only if a disk was used before: this erases it.** Compare size, model and serial number first. What is on the disk is gone for good.
+
+  \`\`\`sh
+  ceph-volume lvm zap /dev/<disk> --destroy
   \`\`\`
 
 - [ ] **9. Set the HA shutdown policy** (script) — With "migrate", HA guests are live-migrated away when a server is shut down or rebooted for maintenance.
@@ -10114,7 +10126,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-105 of 109 checks passed · 0 critical · 0 warnings · 3 recommendations · 1 accepted risk
+48 of 52 checks passed · 0 critical · 0 warnings · 3 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -10683,7 +10695,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -11272,7 +11284,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -11861,7 +11873,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -13478,7 +13490,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-104 of 108 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+48 of 52 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -14022,7 +14034,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -14589,7 +14601,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -15156,7 +15168,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -16822,7 +16834,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-104 of 109 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
+59 of 64 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -17556,7 +17568,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -18147,7 +18159,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -18738,7 +18750,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -19329,7 +19341,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -21051,7 +21063,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-102 of 109 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
+49 of 56 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -21791,7 +21803,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -22382,7 +22394,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -22973,7 +22985,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -23564,7 +23576,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a
@@ -25213,7 +25225,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-106 of 108 checks passed · 0 critical · 0 warnings · 2 recommendations · 0 accepted risks
+30 of 32 checks passed · 0 critical · 0 warnings · 2 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -25658,7 +25670,7 @@ if pending /etc/network/interfaces; then
     msg '> would run: %s' 'ifreload -a'
   else
     if [ -n "\${SSH_CONNECTION:-}" ]; then
-      msg '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
+      msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       run ifreload -a

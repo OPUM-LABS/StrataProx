@@ -4,19 +4,30 @@ import { candidates, testedCount } from '../../engine/restoreTest.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
-import { liveWarnings, problemsOf } from '../../lib/operation.ts';
+import { readiness } from '../../engine/readiness.ts';
+import { openRounds } from '../../lib/openRounds.ts';
+import { liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
+import { hasService } from '../../lib/service.ts';
 import { goToPart } from '../../lib/places.ts';
 import { reviewDue } from '../../lib/risks.ts';
 import { dueNow, localDay } from '../../lib/routines.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { DoubtNote } from './DoubtNote.tsx';
+import { OpenRounds } from './OpenRounds.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskList } from './TaskList.tsx';
-import { useClusterState, useForecast, useRoutines } from './useOperation.ts';
+import {
+  useClusterState,
+  useFailedRead,
+  useForecast,
+  useNow,
+  useRoutines,
+} from './useOperation.ts';
 import { useOperationCounts } from './useOperationCounts.ts';
 
 /** What the day begins with: what is wrong and due, and how the other pages stand. */
@@ -136,24 +147,54 @@ function Today({
   const warnings = useMemo(() => liveWarnings(evaluation.findings), [evaluation.findings]);
   const wrong = problems.length + warnings.length;
   const unread = state.readAt === '';
+  const failedAt = useFailedRead(state.readAt);
+  const project = useProject((s) => s);
+  const rounds = useMemo(() => openRounds(project), [project]);
+  const now = useNow();
+  const ready = useMemo(
+    () => readiness(pickProjectData(project), { now, service: hasService }),
+    [project, now],
+  );
+  const notReady = ready.filter((i) => i.state !== 'ok').length;
+  const unknown = unknownOf(state).length;
+  const { counts } = evaluation;
+  const doubt = unread || state.stale || failedAt !== undefined;
+  /** Nothing of it is urgent, but it is not finished either. */
+  const open = [
+    ...(!doubt && unknown > 0
+      ? [{ text: o.open.unknown(unknown), route: { view: 'status' } as Route }]
+      : []),
+    ...(counts.critical + counts.warning > 0
+      ? [{ text: o.open.design(counts.critical, counts.warning), route: { view: 'health' } as Route }] // prettier-ignore
+      : []),
+    ...(notReady > 0
+      ? [{ text: o.open.loss(notReady, ready.length), route: { view: 'loss' } as Route }]
+      : []),
+  ];
   const quiet = wrong === 0 && due.length === 0 && risks.length === 0;
+  const well = quiet && !doubt && open.length === 0 && rounds.length === 0;
   return (
     <FormSection id="op-today" title={o.now}>
+      <OpenRounds rounds={rounds} />
+      <DoubtNote readAt={state.readAt} failedAt={failedAt} />
       {quiet && (
         <p className="flex items-start gap-2 text-sm">
-          <CircleCheck
-            aria-hidden
-            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-          />
-          {state.readAt && !state.stale ? o.allWell : o.nothingDue}
+          {well && (
+            <CircleCheck
+              aria-hidden
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            />
+          )}
+          {well ? o.allWell : doubt ? o.nothingDue : unknown > 0 ? o.nothingUrgent : o.nothingWrong}
         </p>
       )}
-      {(unread || state.stale) && (
+      {(unread || (state.stale && !failedAt)) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
           <p className="min-w-0 flex-1 basis-64 text-sm">{unread ? o.neverRead : o.oldRead}</p>
           <ReadLine primary />
         </div>
       )}
+      {failedAt && !unread && <ReadLine primary />}
       {wrong > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{o.wrong(wrong)}</h3>
@@ -182,6 +223,23 @@ function Today({
           <ul className="flex flex-col gap-2">
             {risks.map((f) => (
               <FindingCard key={f.ruleId} finding={f} {...card} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {open.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{o.open.title}</h3>
+          <ul className="flex flex-col gap-1 text-sm">
+            {open.map((x) => (
+              <li key={x.text}>
+                <a
+                  href={toHash(x.route)}
+                  className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+                >
+                  {x.text}
+                </a>
+              </li>
             ))}
           </ul>
         </div>

@@ -320,6 +320,10 @@ const withFace = (
   return { ...all, faces: { ...all?.faces, [id]: face } };
 };
 
+/** The cables are plugged in as they are drawn: the proposal stays as it is. */
+export const asDrawn = (all: SwitchFacesConfig, face: SwitchFace): SwitchFacesConfig =>
+  withFace(all, face.id, { place: placesOf(face) });
+
 /** The cable goes into port `to`; what was there takes its old place. */
 export function withCableAt(
   all: SwitchFacesConfig | undefined,

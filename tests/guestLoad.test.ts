@@ -160,8 +160,9 @@ describe('the design follows the guests', () => {
     s.saveGuest(guest(100));
     s.startChange('more');
     s.saveGuest(guest(101));
-    s.cancelChange();
     expect(store.getState().config.cluster.compute.plannedRamGb).toBe(16);
+    s.cancelChange();
+    expect(store.getState().config.cluster.compute.plannedRamGb).toBe(8);
   });
 
   it('returns the same config when nothing changes', () => {

@@ -430,15 +430,19 @@ export const change = {
     osdDetail: (host: string) =>
       `Ceph marks a failed OSD out after ten minutes by itself and makes its copies again on the other disks. Destroy it only once Ceph is back to HEALTH_OK and confirms it is safe, then swap the disk in ${host} and create the new OSD; Ceph fills it in the background.`,
     osdFind: '# the failed OSD and its ID',
+    osdSerial: '# model and serial number of its disk, as on the label: pull this one and no other',
+    disksRead: (host: string) =>
+      `# the disks of ${host} at the last read (name, size, model, serial number):`,
     osdOut: '# Ceph does it after ten minutes by itself',
     osdRecovered: '# wait for HEALTH_OK: the copies made again elsewhere',
     osdDestroy: '# if --cleanup fails on the dead disk: without it',
-    newDisk: '# the new disk',
+    newDisk: '# the new disk: it has no FSTYPE, and its serial number is on the label',
     osdCreate: '# the new OSD',
     bootTitle: (host: string) => `Replace the failed boot disk of ${host}`,
     bootDetail: (host: string) =>
       `${host} keeps running on the other disk of its ZFS mirror. Swap the failed disk, copy the partition table from the healthy one, let ZFS copy the data to the new disk (resilver), and make its boot partition bootable, so ${host} still starts if the other disk fails next. Name disks by /dev/disk/by-id. As in the Proxmox VE guide, “Changing a failed bootable device”.`,
     bootFind: '# the failed disk: FAULTED, UNAVAIL or REMOVED; its partition name',
+    bootSerial: '# its serial number, as on the label: pull this one and no other',
     bootCopy: '# the partition table, from the healthy disk to the new one',
     bootGuids: '# new GUIDs for the new disk',
     bootReplace: '# ZFS copies the data to the new disk',
@@ -452,6 +456,12 @@ export const change = {
     aloneInstall: '# install Proxmox VE, run its setup script',
     aloneStorage: '# the backup storage is there and active',
     aloneRestore: '# restore every guest: the backup storage → Backups → Restore',
+    deadTitle: (host: string) => `See whether ${host} is really dead`,
+    deadDetail: (host: string) =>
+      `The next steps take ${host} out of the cluster for good. Look first: 1. its screen or its remote maintenance, 2. power supplies and cables, 3. the network cables and the switch, 4. if it hangs, switch it off and on again once and wait ten minutes. It is back: stop here and cancel this change; its guests start by themselves or can be started as usual.`,
+    deadPing: (host: string) => `# does ${host} answer?`,
+    deadNodes: (host: string) =>
+      `# on another server: ${host} is missing from the list while it is down`,
     offTitle: (host: string) => `Make sure ${host} stays off`,
     offDetail: (host: string, ha: boolean) =>
       `A server that comes back with its old configuration can damage the cluster. Switch ${host} off for good and take its power cables out. ${ha ? 'HA starts its HA guests on the other servers by itself, once it has fenced it.' : 'Its guests are down until the next step.'}`,
@@ -659,6 +669,23 @@ export const change = {
     detail: (detail: string) =>
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
+  },
+  prune: {
+    list: '# the rules of the backup server today, and what they are called',
+    onlyMore: '# only if the rule there keeps no more than this: a shorter one deletes backups',
+    onPurpose: '# only if you want to delete older backups for good:',
+    unknown:
+      'How long the backup server keeps backups today was not read. Look at its rule first: one that keeps less deletes backups the same night.',
+    keepsAll: (host: string, wanted: string) =>
+      `${host} deletes no backup today. The design keeps ${wanted}: with that rule, everything older is deleted. So the command is a comment; run it only if you want that.`,
+    several: (host: string, n: number) =>
+      `${host} has ${n} rules for this datastore, or one for a part of it. Change the right one, and none to less than it keeps now without meaning to: that deletes backups.`,
+    today: (host: string, now: string, then: string) =>
+      `Today ${host} keeps ${now}. Afterwards ${then}.`,
+    less: (wanted: string) =>
+      `The design keeps less in places (${wanted}). So that no backup is deleted unasked, the larger number stays; the shorter rule is there as a comment.`,
+    jobsToo: (keep: string) =>
+      `Proxmox VE deletes too: its backup jobs keep ${keep}, and what they delete is gone, whatever the backup server would keep. To go back further, change the retention of those jobs as well (Datacenter → Backup → Edit → Retention).`,
   },
   storage: {
     cls: {

@@ -323,6 +323,20 @@ export function openQuestions(config: ProjectConfig): QuestionId[] {
   );
 }
 
+/** By setting: what nobody confirmed there yet, and the answer its present value stands for. */
+export function assumedAt(
+  config: ProjectConfig,
+): Map<string, { id: QuestionId; answer: Answer | null }> {
+  return new Map(
+    openQuestions(config).flatMap((id) => {
+      const q = QUESTIONS[id];
+      if (!q.setting) return [];
+      const answer = q.get?.(config) ?? (q.options.includes('asSet') ? 'asSet' : 'unknown');
+      return [[q.setting.field, { id, answer: answer === 'unknown' ? null : answer }] as const];
+    }),
+  );
+}
+
 /**
  * The questions to show for the chosen chapters: open ones, and those answered here, so an answer
  * can be changed. What the import read is no question.

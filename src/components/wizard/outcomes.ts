@@ -1,3 +1,4 @@
+import { openQuestions, type QuestionId } from '../../engine/confirm.ts';
 import { channelsOf } from '../../engine/notifications.ts';
 import { rackPlan } from '../../engine/rackPlan.ts';
 import { simulateFailure } from '../../engine/failures.ts';
@@ -163,17 +164,26 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
               : { tone: 'warn' as const, text: o.noOffsite },
         ];
 
+  /** What stands on something nobody confirmed is no good news yet. */
+  const open = new Set<QuestionId>(openQuestions(config));
+  const known = (list: Outcome[], ...ids: QuestionId[]): Outcome[] =>
+    ids.some((id) => open.has(id))
+      ? list.map((x) =>
+          x.tone === 'good' ? { tone: 'neutral' as const, text: o.assumed(x.text) } : x,
+        )
+      : list;
+
   return {
     servers,
     ha,
     guestRoom: guestRoomOutcomes(config, t),
     load: loadOutcomes(config, t),
     ports,
-    switches,
-    oob,
+    switches: known(switches, 'switches'),
+    oob: known(oob, 'oob'),
     primary,
-    boot,
-    backup: backupOut,
+    boot: known(boot, 'bootDisk'),
+    backup: known(backupOut, 'backupPlace', 'offsite'),
   };
 }
 

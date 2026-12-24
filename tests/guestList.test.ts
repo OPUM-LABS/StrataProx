@@ -95,15 +95,17 @@ describe('guests of the project', () => {
     expect(problems(guest({ storage: 'gone', network: 'gone' }))).toHaveLength(2);
   });
 
-  it('saves, replaces and removes by ID, and keeps guests when a change is cancelled', () => {
+  it('saves, replaces and removes by ID, and puts the guests back when a change is cancelled', () => {
     const store = createProjectStore(memory());
     const s = () => store.getState();
     s().saveGuest(guest({ id: 105 }));
     s().startChange('More RAM');
     s().saveGuest(guest({ id: 101, name: 'db' }));
     expect(s().guests.map((g) => g.id)).toEqual([101, 105]);
+    s().removeGuest(105);
     s().cancelChange();
-    expect(s().guests).toHaveLength(2);
+    expect(s().guests.map((g) => g.id)).toEqual([105]);
+    s().saveGuest(guest({ id: 101, name: 'db' }));
     s().saveGuest(guest({ id: 300 }), 105);
     expect(s().guests.map((g) => g.id)).toEqual([101, 300]);
     s().removeGuest(101);

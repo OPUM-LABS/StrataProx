@@ -1,11 +1,11 @@
 /**
  * Reads the output of a StrataProx script by the marks its lines start with: `== X ==` opens a
  * section, `=` is already right, `+` a change (`~` one a dry run would make), `>` a command it
- * runs, `!` a problem. Two spaces add a detail to the line before, and a diff (`--- …`) the
+ * runs, `!` a problem, `i` something to know. Two spaces add a detail to the line before, and a diff (`--- …`) the
  * change it shows. Whatever a command prints is left out; the full output keeps it.
  */
 
-export type OutputMark = 'ok' | 'change' | 'command' | 'problem' | 'text';
+export type OutputMark = 'ok' | 'change' | 'command' | 'problem' | 'note' | 'text';
 
 export interface OutputLine {
   mark: OutputMark;
@@ -29,7 +29,11 @@ const MARKS: Record<string, OutputMark> = {
   '~': 'change',
   '>': 'command',
   '!': 'problem',
+  i: 'note',
 };
+
+/** Problems a script reports; it may have gone on without what they are about. */
+export const problemsIn = (output: string): number => (output.match(/^! /gm) ?? []).length;
 
 export function summarizeOutput(text: string): OutputSection[] {
   const sections: OutputSection[] = [];

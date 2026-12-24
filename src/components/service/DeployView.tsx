@@ -1,5 +1,5 @@
 import { canRestore } from '../../engine/restoreScript.ts';
-import { Play, Plug, Square } from 'lucide-react';
+import { Play, Plug, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
 import { DEPLOY_FILENAME, deployableWitness, deployScript } from '../../engine/deployScript.ts';
@@ -526,7 +526,9 @@ function Started({
         title={`${last}. ${t.guide.steps.finish}`}
         locked={allDone ? undefined : t.guide.locked.finish}
       >
-        <p className="text-sm">{t.order.allDone}</p>
+        <p className="text-sm">
+          {guide.steps.some((x) => x.state === 'open') ? t.order.allRan : t.order.allDone}
+        </p>
         <div>
           <Button variant="primary" onClick={onCheck}>
             {t.order.check}
@@ -637,6 +639,7 @@ function ServerCard({
             : bringBack
               ? 'restore'
               : null;
+  const left = Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0);
   const status = !installed
     ? t.guide.notInstalled
     : bringBack
@@ -717,7 +720,9 @@ function ServerCard({
         state: (p.stage === id
           ? 'now'
           : id === 'connect' || p.stage === 'done'
-            ? 'done'
+            ? p.left && id === 'backup'
+              ? 'open'
+              : 'done'
             : 'later') as GuideState,
       }))
     : serverWay(p, first, cluster !== '', installed);
@@ -748,6 +753,12 @@ function ServerCard({
           >
             {status}
           </p>
+          {left > 0 && !running && (
+            <p className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {order.left(left)}
+            </p>
+          )}
         </div>
         {installed && !connected && (
           <Button
@@ -807,6 +818,13 @@ function ServerCard({
           {connected &&
             nextStep === 'restore' &&
             script('restore', t.servers.restore, names.restore)}
+          {/* It has to run again once its problems are solved. */}
+          {connected &&
+            !nextStep &&
+            backup &&
+            p.left &&
+            script('backup', t.servers.backup, names.backup)}
+          {connected && !nextStep && first && p.left?.services && clusterScript()}
           {connected && nextStep === 'setup' && script('setup', t.servers.setup, names.setup)}
           {connected && first && nextStep === 'cluster' && (p.next || active) && clusterScript()}
           {connected && nextStep === 'join' && (p.next || spins('join', true)) && (
@@ -844,9 +862,12 @@ function ServerCard({
           <div className="mt-2 flex flex-wrap gap-2">
             {step('check', t.servers.check)}
             {!backup && step('read', t.servers.read)}
-            {backup && p.stage === 'done' && script('backup', t.servers.backup, names.backup)}
+            {backup &&
+              p.stage === 'done' &&
+              !p.left &&
+              script('backup', t.servers.backup, names.backup)}
             {!backup && nextStep !== 'setup' && script('setup', t.servers.setup, names.setup)}
-            {first && p.stage === 'done' && clusterScript()}
+            {first && p.stage === 'done' && !p.left?.services && clusterScript()}
             {restore &&
               first &&
               p.stage === 'done' &&

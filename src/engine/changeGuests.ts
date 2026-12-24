@@ -1,0 +1,39 @@
+import type { Guest } from '../model/guests.ts';
+
+export interface GuestsBack {
+  /** The guests once the change is cancelled. */
+  guests: Guest[];
+  /** Planned during the change, and nowhere on the servers: they go. */
+  dropped: string[];
+  /** Changed or removed during the change: they are as before again. */
+  restored: string[];
+}
+
+const nameOf = (g: Guest) => (g.name ? `${g.name} (${g.id})` : String(g.id));
+const plain = (g: Guest) => JSON.stringify({ ...g, seen: undefined });
+
+/**
+ * The guests as they were when the change began. What the servers have since then stays: a guest
+ * that was created there is no plan any more. Pure.
+ */
+export function guestsBack(
+  now: readonly Guest[],
+  before: readonly Guest[] | undefined,
+): GuestsBack {
+  if (!before) return { guests: [...now], dropped: [], restored: [] };
+  const ids = new Set(before.map((g) => g.id));
+  const byId = new Map(now.map((g) => [g.id, g]));
+  const since = now.filter((g) => !ids.has(g.id));
+  const there = since.filter((g) => g.seen === true || g.adopted);
+  const back = before.map((g) => {
+    const seen = byId.get(g.id)?.seen ?? g.seen;
+    return seen === g.seen ? g : { ...g, seen };
+  });
+  return {
+    guests: [...back, ...there],
+    dropped: since.filter((g) => !there.includes(g)).map(nameOf),
+    restored: before
+      .filter((g) => !byId.has(g.id) || plain(byId.get(g.id)!) !== plain(g))
+      .map(nameOf),
+  };
+}

@@ -79,6 +79,10 @@ export const wizard: Translation<typeof en> = {
     },
   },
   serverMark: {
+    assumed: 'angenommen',
+    assumedTitle:
+      'Kein Server sagt das. StrataProx nimmt es an, bis du es bestätigst oder änderst.',
+    right: 'Es stimmt',
     from: 'vom Server',
     fromTitle: (hosts) => `Gelesen von ${hosts}`,
     differs: (hosts, count, value) => `${hosts} ${count === 1 ? 'meldet' : 'melden'} ${value}`,
@@ -528,6 +532,7 @@ export const wizard: Translation<typeof en> = {
         `${ports} Port${ports === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : 'pro Switch'}`,
       switchPortsShort: (needed, free) => `Braucht ${needed} Ports, nur ${free} frei`,
       switchSingle: 'Ein Switch: alle Server hängen davon ab',
+      assumed: (text) => `${text} (angenommen)`,
       noLacp: 'Bonds als Active-Backup (kein LACP)',
       space: (plan, all) => `${plan} planbar (von ${all})`,
       cephCopies: (n) => `${n} Kopien jedes Blocks`,
@@ -576,6 +581,11 @@ export const wizard: Translation<typeof en> = {
           title: 'Prüfe die Adressen',
           text: 'Es sind noch die Beispiele. Sie müssen zu deinem Netzwerk passen, bevor etwas installiert wird.',
           right: 'Sie stimmen',
+        },
+        dns: {
+          title: 'Prüfe den DNS-Server',
+          text: 'Es ist noch das Beispiel 10.10.10.1, obwohl deine Netze andere Adressen haben. Ohne DNS-Server, der antwortet, bekommen die Server keine Updates.',
+          right: 'Er stimmt',
         },
       },
     },
@@ -754,7 +764,8 @@ export const wizard: Translation<typeof en> = {
     movedMany: (n, ports) => `${n} Kabel sind jetzt in den Ports ${ports}`,
     howRead: 'Wo ein Switch sagt, wer er ist, werden seine echten Ports übernommen.',
     byYou: 'Von dir angeordnet',
-    byApp: 'Von StrataProx angeordnet',
+    byApp: 'Vorschlag von StrataProx, nicht vom Switch gelesen',
+    isSo: 'So ist es eingesteckt',
     giveBack: 'StrataProx anordnen lassen',
     usage: (used, all, free) =>
       `${used} von ${all} Ports belegt, ${free === 1 ? '1 ist' : `${free} sind`} frei`,
@@ -1080,6 +1091,10 @@ export const wizard: Translation<typeof en> = {
     dualUplinkDescription:
       'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt der Backup-Server bei einem Switch-Ausfall erreichbar.',
     offsiteLabel: 'Externe Kopie (3-2-1-Regel)',
+    offsiteWhere: 'Wo steht die Kopie?',
+    offsiteWhereHint: 'So steht es dann auch in den Dokumenten.',
+    offsiteExternal: 'In einem anderen Gebäude',
+    offsiteBuilding: 'Im selben Gebäude',
     offsitePbs:
       'Ein zweiter PBS (oder Band-/S3-Ziel) an einem anderen Standort, befüllt per PBS-Sync-Jobs.',
     offsiteOther: 'Backup-Kopierjob an einen zweiten Standort oder in ein Cloud-Repository.',
