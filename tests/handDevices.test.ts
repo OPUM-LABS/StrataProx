@@ -32,6 +32,7 @@ describe('what a switch says about itself', () => {
     ['USW-Pro-24-PoE, 7.1.26.15869, Linux 3.6.5', 'ubiquiti', '7.1.26.15869'],
     ['FortiSwitch-124F v7.4.2,build0801', 'fortinet', '7.4.2'],
     ['JetStream 24-Port Gigabit L2+ Managed Switch with 4 SFP Slots', 'tplink', ''],
+    ['IPFire 2.29 (x86_64) - Core Update 207', 'ipfire', ''],
     ['A switch, Linux 5.10.0', undefined, ''],
   ])('%s', (text, maker, version) => {
     expect([makerSaying(text)?.id, versionSaid(text)]).toEqual([maker, version]);

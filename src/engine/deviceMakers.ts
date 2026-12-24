@@ -42,6 +42,7 @@ export const DEVICE_MAKERS: readonly DeviceMaker[] = [
     /^Huawei/i,
     /\bHuawei\b/i,
   ),
+  make('ipfire', 'IPFire', 'https://www.ipfire.org/blog', /^IPFire/i, /IPFire/i),
   make('juniper', 'Juniper', 'https://advisory.juniper.net', /^Juniper/i, /\bJuniper\b|JUNOS/i),
   make('lenovo', 'Lenovo', 'https://www.lenovo.com/product_security/advisories', /^Lenovo/i, /\bLenovo\b/i), // prettier-ignore
   make(
