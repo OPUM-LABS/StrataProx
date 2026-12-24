@@ -51,12 +51,12 @@ A Proxmox VE server or Proxmox Backup Server does not belong here: [connect it a
 StrataProx compares the version of the system with the advisories of its maker, and with Synology and QNAP also those of
 the apps. For that it gets a key that can show these versions and nothing else. No program is installed on the NAS.
 
-| NAS         | How to connect it                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------- |
-| Synology    | Switch on SSH. Take an account of the administrators, with the user home service on                  |
-| QNAP        | Switch on SSH. Take an account of the administrators                                                 |
-| TrueNAS     | Create an account just for this, put the line from StrataProx into its public SSH key, switch on SSH |
-| Any, no SSH | Choose **“NAS without SSH”** and enter the version from the page of the NAS, again after each update |
+| NAS         | How to connect it                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| Synology    | Switch on SSH. Take an account of the administrators, with the user home service on                          |
+| QNAP        | Switch on SSH. Take an account of the administrators                                                         |
+| TrueNAS     | Create an account just for this, put the line from StrataProx into its public SSH key, switch on SSH         |
+| Any, no SSH | Choose **“NAS or firewall, no SSH”** and enter the version from the page of the NAS, again after each update |
 
 SSH is a door of its own: with the firewall of the NAS, let only the address of StrataProx in. OpenMediaVault is Debian,
 so connect it as a Linux machine. For Unraid there is no list.

@@ -4,7 +4,8 @@ The same app as on [the website](https://opum-labs.github.io/StrataProx/), behin
 of yours. What you get on top:
 
 - **Your projects in one place:** every browser that signs in sees the same ones.
-- **It reads your servers** over SSH and shows where they differ from the plan.
+- **It reads your servers** over SSH, also every night: what is wrong, what is due, and where they differ from the plan.
+- **It looks for known vulnerabilities** in servers, guests, NAS and firewalls, without telling anybody what you run.
 - **It can set up new servers** and create VMs, if you allow it.
 
 > [!IMPORTANT]

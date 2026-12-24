@@ -219,7 +219,7 @@ export const health = {
       n === 1 ? '1 accepted risk to look at again' : `${n} accepted risks to look at again`,
     dueText: 'Does the reason still hold? Decide again, or revoke it.',
     later: 'Accepted risks to look at again later',
-    link: 'Show on the Health check page',
+    link: 'Show on the Design check page',
   },
   dialog: {
     again: (finding: string) => `Decide again: ${finding}`,

@@ -14,24 +14,40 @@
 
 <a href="https://buymeacoffee.com/opum_labs"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="45"></a>
 
-<img src="docs/images/plan.webp" width="900" alt="The plan of a cluster of three servers with Ceph: health 100, ready for high availability, and a diagram of its servers, switches and networks">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/plan-light.webp">
+  <img src="docs/images/plan.webp" width="900" alt="The design of a cluster of three servers with Ceph: a diagram of its servers, switches and networks, what each port carries, and a design check with health 100">
+</picture>
 
 </div>
 
 StrataProx turns your hardware and your requirements into a complete design. It says what is risky and
-why, and writes the scripts, the order list and the documentation for it. Nothing to install and no
-account: it runs in your browser, and your projects stay there.
+why, and writes the scripts, the order list and the documentation for it. Once the cluster runs, the
+self-hosted edition reads your servers every night and tells you what needs your attention.
+
+There are two editions with the same design tools:
+
+|                                          | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)         |
+| ---------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
+| Made for                                 | trying it, and simple planning                             | real use                                 |
+| Design, check, scripts, order, documents | yes                                                        | yes                                      |
+| Reads your servers                       | with a script you run yourself                             | over SSH, also every night               |
+| Known vulnerabilities, emails, activity  | no                                                         | yes                                      |
+| Sets up new servers, creates VMs         | with scripts and commands you run yourself                 | from the app, if you allow it            |
+| Your projects                            | stay in this browser                                       | in one place, for several people         |
+| You need                                 | nothing                                                    | Docker, or a Debian container on Proxmox |
 
 ## What it does for you
 
 | Step             | What StrataProx does                                                                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Design**       | Seven steps from the servers to the backup, for one server or many: Ceph, ZFS replication, SAN or NAS, networks, VLANs and SDN.                                     |
-| **Check**        | More than 130 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
+| **Check**        | More than 140 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
 | **Build**        | Ready network files and scripts for every server. They show each change before they make it.                                                                        |
 | **Order**        | Every server, disk, cable and rack part as Excel or Word, for people without StrataProx.                                                                            |
 | **Document**     | The plan as Word or PDF: an overview for a customer, a technical design, or an emergency sheet.                                                                     |
-| **Operate**      | Import a running cluster, compare it with the design, plan changes and keep track of routine tasks.                                                                 |
+| **Operate**      | Import a running cluster, see what is wrong or due today, compare it with the design, install updates server by server, plan changes.                               |
+| **Protect**      | Known vulnerabilities in servers, guests, Docker images, NAS and firewalls, and whether everything would come back after a loss.                                    |
 | **Troubleshoot** | Finds out why something went wrong, for example which process filled the memory of a container and when, and says what helps.                                       |
 
 In English and German. After the first visit it also opens without a network, for example in the server
@@ -53,11 +69,13 @@ writes the documentation a company needs.
 
 ## See it
 
-| Design with a live diagram                                                                                 | Scripts for every server                                                                              |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [![The step “Networking” with the ports of each server](docs/images/design.webp)](docs/images/design.webp) | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp) |
-| **What to order**                                                                                          | **Documents for others**                                                                              |
-| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                             | [![The preview of the document](docs/images/documents.webp)](docs/images/documents.webp)              |
+| Seven steps, checked as you go                                                                                                            | Scripts for every server                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [![The step “Storage” with the kinds of storage and what is ready to use](docs/images/design.webp)](docs/images/design.webp)              | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                               |
+| **What to order**                                                                                                                         | **Documents for others**                                                                                                            |
+| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                            | [![The preview of the document](docs/images/documents.webp)](docs/images/documents.webp)                                            |
+| **What needs you today**                                                                                                                  | **Known vulnerabilities**                                                                                                           |
+| [![The page “Today” of a running cluster: updates to install and two tasks that are due](docs/images/today.webp)](docs/images/today.webp) | [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp) |
 
 ## Get started
 
@@ -96,7 +114,7 @@ docker compose logs strataprox              # shows the setup code
 
 - **Design in seven steps:** servers, cluster & compute, storage, networking, backup, rooms & power,
   administration. A **live topology diagram** highlights what the current step changes.
-- **Search** (⌘K or Ctrl+K) over every setting, guest, plan step and action, in German and English
+- **Search** (⌘K or Ctrl+K) over every page, setting, guest, plan step and action, in German and English
 - **Import a running cluster:** a read-only script collects the setup of all servers into one file;
   the app makes a project of it, with networks, storage, backup and guests, and lists what it could
   not match and what no server can tell. The design check then finds gaps on it, such as guests
@@ -108,7 +126,7 @@ docker compose logs strataprox              # shows the setup code
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
   pool size, per server if they differ, accounting for the nearfull ratio and for recovery
   after a disk or server failure.
-- **Design check** with a page of its own: more than 130 Proxmox best-practice rules (quorum, Corosync, Ceph, single
+- **Design check** with a page of its own: more than 140 Proxmox best-practice rules (quorum, Corosync, Ceph, single
   points of failure, backups) with a score. Risky but workable designs can be **accepted with a
   written reason**; the acceptance is voided when the relevant inputs change. It can carry who decided and a day to
   look at it again. What no server tells is asked in a few questions, and recommendations that do
@@ -139,7 +157,7 @@ docker compose logs strataprox              # shows the setup code
   who may do what, and the firewall rules
 - **Activity:** on every page you see what is running, what waits for your answer and what has finished, wherever you
   started it, and you can have the servers read again from there (self-hosted only)
-- **Known vulnerabilities:** which ones your servers, containers, Docker images, NAS, OPNsense, pfSense, UniFi, other Linux machines and (if you
+- **Known vulnerabilities, self-hosted only:** which ones your servers, containers, Docker images, NAS, OPNsense, pfSense, UniFi, other Linux machines and (if you
   allow it) VMs have, which are used in attacks, what to update, and what could not be checked. Only by what the
   makers of the packages say, and nothing about your network goes out. For switches, firewalls and UPS cards it reminds
   you to look for new firmware, and warns you when something of the maker is used in attacks.

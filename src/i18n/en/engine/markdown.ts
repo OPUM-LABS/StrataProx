@@ -55,7 +55,7 @@ export const markdown = {
   status: (score: number, ha: string, haDetail: string, done: number, total: number) =>
     `**Health:** ${score}/100 · **${ha}** — ${haDetail} · **Progress:** ${done} of ${total} steps done`,
   summary: 'Summary',
-  review: 'Health check',
+  review: 'Design check',
   reviewCounts: (
     passed: number,
     total: number,

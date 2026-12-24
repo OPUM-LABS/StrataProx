@@ -85,7 +85,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 1× | Proxmox Backup Server, size open | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target | second PBS or storage for the offsite copy |
 
-### Health check
+### Design check
 
 103 of 110 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
@@ -2960,7 +2960,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
-### Health check
+### Design check
 
 103 of 108 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
@@ -6467,7 +6467,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 1× | Proxmox Backup Server, size open | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target | second PBS or storage for the offsite copy |
 
-### Health check
+### Design check
 
 101 of 108 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
@@ -10111,7 +10111,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
-### Health check
+### Design check
 
 105 of 109 checks passed · 0 critical · 0 warnings · 3 recommendations · 1 accepted risk
 
@@ -13475,7 +13475,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 3× | Proxmox VE Community subscription, 1 year | one per CPU socket: 3 servers × 1; €360 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
-### Health check
+### Design check
 
 104 of 108 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
@@ -16819,7 +16819,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 4× | Proxmox VE Community subscription, 1 year | one per CPU socket: 4 servers × 1; €480 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
-### Health check
+### Design check
 
 104 of 109 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
@@ -21048,7 +21048,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 4× | Proxmox VE Community subscription, 1 year | one per CPU socket: 4 servers × 1; €480 per year (list price, net) |
 | 1× | Proxmox Backup Server Community subscription, 1 year | one per backup server; €560 per year (list price, net) |
 
-### Health check
+### Design check
 
 102 of 109 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
@@ -25210,7 +25210,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 7× | Patch cable RJ45 Cat 6, 3 m | 2 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 3 × remote maintenance (BMCs and management ports) |
 | 1× | Proxmox Backup Server, size open | at the remote site |
 
-### Health check
+### Design check
 
 106 of 108 checks passed · 0 critical · 0 warnings · 2 recommendations · 0 accepted risks
 
