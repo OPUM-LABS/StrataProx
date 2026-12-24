@@ -89,21 +89,24 @@ export class SecurityMemory {
     const at = report.at;
     const old = readPrivate(this.seenFile(id), this.log, isObject) as Seen | null;
     const seen: Seen = old ?? { first: at, machines: {}, days: [] };
+    /** Two containers of Docker with one image can stand for the same machine. */
+    const now: Seen['machines'] = {};
     const machines = report.machines.map((m) => {
       // One that could not be checked today keeps what is known of it.
       if (m.unknown) return m;
       const before = seen.machines[machineKey(m)]?.holes ?? {};
-      const holes: Record<string, string> = {};
+      const holes = (now[machineKey(m)] ??= { at, holes: {} }).holes;
       const findings = m.findings.map((f) => ({
         ...f,
         holes: f.holes.map((h) => {
           const key = `${f.package} ${h.id}`;
-          return { ...h, since: (holes[key] = before[key] ?? at) };
+          const since = (holes[key] = before[key] ?? at);
+          return { ...h, since, ...(since === seen.first ? { initial: true as const } : {}) };
         }),
       }));
-      seen.machines[machineKey(m)] = { at, holes };
       return { ...m, findings };
     });
+    Object.assign(seen.machines, now);
     for (const [key, m] of Object.entries(seen.machines))
       if (Date.parse(at) - Date.parse(m.at) > FORGET) delete seen.machines[key];
 

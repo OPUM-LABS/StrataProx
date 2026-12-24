@@ -9,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { get as getHttps } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import { pipeline } from 'node:stream/promises';
 import { createGunzip, gunzipSync, gzipSync } from 'node:zlib';
 import {
   ADVISORY_THREADS,
+  MUST_HAVE,
   type Advisory,
   FORUM,
   newestAdvisories,
@@ -48,6 +50,7 @@ const sourcesUrl = (release: string, part: string) =>
 const PARTS = ['main', 'contrib', 'non-free', 'non-free-firmware'];
 
 const HOUR = 3600_000;
+const OVERDUE = 3 * 24 * HOUR;
 /** Once a night is enough; the time of the read moves a little. */
 const FRESH = 20 * HOUR;
 /** New source packages in a stable release are rare. */
@@ -57,6 +60,8 @@ const PAGES_FRESH = 14 * 24 * HOUR;
 type MakerRelease = NonNullable<ReturnType<typeof makerOf>>;
 /** A container says itself what it is; nobody has more than that. */
 const MAX_MAKERS = 20;
+/** For one download; the largest takes seconds. */
+const LONGEST = 5 * 60_000;
 const MAX_BYTES = 300 * 1024 * 1024;
 
 export interface Download {
@@ -182,6 +187,9 @@ export class SecurityListStore {
   private readonly fetch: Fetch;
   private readonly now: () => number;
   private readonly kept: Record<string, Kept>;
+  private readonly running = new Map<string, Promise<void>>();
+  private readonly active = new Set<Readable>();
+  private stopped = false;
 
   constructor(
     dataDir: string,
@@ -199,23 +207,51 @@ export class SecurityListStore {
 
   private path = (name: string) => join(this.dir, name);
 
+  /** A download that ends by itself, however the other side behaves, and when it is switched off. */
+  private async ask(url: string): Promise<Download> {
+    if (this.stopped) throw new Error('switched off');
+    const got = await this.fetch(url);
+    const { body } = got;
+    const timer = setTimeout(() => body.destroy(new Error('took too long')), LONGEST);
+    timer.unref();
+    // Whoever reads it gets the error as well.
+    body.on('error', () => undefined);
+    body.once('close', () => {
+      clearTimeout(timer);
+      this.active.delete(body);
+    });
+    this.active.add(body);
+    if (this.stopped) body.destroy(new Error('switched off'));
+    return got;
+  }
+
   private note(name: string, kept: Kept) {
+    if (this.stopped) return;
     this.kept[name] = { ...this.kept[name], ...kept };
     if (!kept.error) delete this.kept[name].error;
     writePrivate(this.path('lists.json'), JSON.stringify(this.kept));
   }
 
-  private isFresh = (name: string, time: number, file = name) =>
-    this.now() - (this.kept[name]?.at ?? 0) < time && existsSync(this.path(file));
+  private isFresh = (name: string, time: number) =>
+    this.now() - (this.kept[name]?.at ?? 0) < time && existsSync(this.path(name));
 
   /** Fetches one list unless it is there; an old one stays when the new one cannot be had. */
-  private async renew(name: string, time: number, work: () => Promise<void>, file = name) {
-    if (this.isFresh(name, time, file)) return;
+  private renew(name: string, time: number, work: () => Promise<void>): Promise<void> {
+    // Two servers that are compared at once wait for the same download.
+    const running = this.running.get(name);
+    if (running) return running;
+    const job = this.fetchList(name, time, work).finally(() => this.running.delete(name));
+    this.running.set(name, job);
+    return job;
+  }
+  private async fetchList(name: string, time: number, work: () => Promise<void>) {
+    if (this.stopped || this.isFresh(name, time)) return;
     try {
       // One hiccup of a mirror should not cost a day.
       await work().catch(work);
       this.note(name, { at: this.now() });
     } catch (e) {
+      if (this.stopped) return;
       const error = e instanceof Error ? e.message : String(e);
       this.note(name, { error });
       this.log(`Security list ${name} not fetched: ${error}`);
@@ -224,9 +260,9 @@ export class SecurityListStore {
 
   /** Writes a download next to its place, checks it, and only then puts it there. */
   private async store(url: string, file: string, check: (path: string) => Promise<void>) {
-    const part = this.path(`${file}.part`);
+    const part = this.path(`${file}.${randomUUID()}.part`);
     try {
-      const { body, gzip } = await this.fetch(url);
+      const { body, gzip } = await this.ask(url);
       let size = 0;
       body.on('data', (c: Buffer) => {
         size += c.length;
@@ -237,6 +273,7 @@ export class SecurityListStore {
         writeFileSync(part, gzipSync(readFileSync(part)), { mode: 0o600 });
       }
       await check(part);
+      if (this.stopped) throw new Error('switched off');
       renameSync(part, this.path(file));
     } finally {
       rmSync(part, { force: true });
@@ -250,16 +287,22 @@ export class SecurityListStore {
   };
 
   private async bytesOf(url: string, max: number): Promise<Buffer> {
-    const { body, gzip } = await this.fetch(url);
+    const { body, gzip } = await this.ask(url);
     const parts: Buffer[] = [];
     let size = 0;
     // A file that is compressed itself stays as it is.
     const packed = gzip && !new URL(url).href.endsWith('.gz');
-    for await (const c of packed ? body.pipe(createGunzip()) : body) {
-      size += (c as Buffer).length;
-      if (size > max) throw new Error('too large');
-      parts.push(c as Buffer);
-    }
+    const collect = async (from: AsyncIterable<unknown>) => {
+      for await (const c of from) {
+        size += (c as Buffer).length;
+        if (size > max) throw new Error('too large');
+        parts.push(c as Buffer);
+      }
+    };
+    // `pipe` alone would wait for ever when the line breaks.
+    if (packed) await pipeline(body, createGunzip(), collect);
+    else await pipeline(body, collect);
+    if (this.stopped) throw new Error('switched off');
     return Buffer.concat(parts);
   }
   private textOf = async (url: string) =>
@@ -343,7 +386,8 @@ export class SecurityListStore {
         if (!newest && this.now() - (known[n]?.at ?? 0) < PAGES_FRESH) continue;
         const html = await this.textOf(`${FORUM}/threads/${thread}/${n > 1 ? `page-${n}` : ''}`);
         const page = readAdvisoryPage(html, thread);
-        if (!page || (n === 1 && page.advisories.length === 0))
+        // Two of the products have hardly any so far.
+        if (!page || (n === 1 && page.advisories.length === 0 && MUST_HAVE.includes(thread)))
           throw new Error('the advisories look different now');
         known[n] = { at: this.now(), advisories: page.advisories };
         last = Math.max(last, page.pages);
@@ -425,6 +469,12 @@ export class SecurityListStore {
       }
     }
     return {
+      missing: (
+        [
+          ['proxmox', 'advisories.json'],
+          ['attacked', 'attacked.json'],
+        ] as const
+      ).flatMap(([id, file]) => (existsSync(this.path(file)) ? [] : [id])),
       debian,
       debianSources,
       makers,
@@ -463,8 +513,22 @@ export class SecurityListStore {
   /** Changes when a list does: then what was compared with the old one is no longer true. */
   stamp = (): string => JSON.stringify(Object.entries(this.kept).map(([n, k]) => [n, k.at]));
 
-  /** Takes them off the disk again. */
+  /** Those that were needed and are not from the last days, by the name the page has for them. */
+  overdue(): string[] {
+    return Object.entries({ ...this.state(), ...this.makers() }).flatMap(([name, { at, error }]) =>
+      error && (!at || this.now() - Date.parse(at) > OVERDUE) ? [name] : [],
+    );
+  }
+
+  /** May be fetched again. */
+  allow() {
+    this.stopped = false;
+  }
+
+  /** Takes them off the disk again, and ends what is being fetched. */
   clear() {
+    this.stopped = true;
+    for (const body of this.active) body.destroy(new Error('switched off'));
     rmSync(this.dir, { recursive: true, force: true });
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     for (const k of Object.keys(this.kept)) delete this.kept[k];

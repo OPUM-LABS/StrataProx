@@ -12,8 +12,12 @@ import { attackedHoles, canBeRepaired, LIKELY_FROM, summarizeSecurity } from './
  * there is an update that was not there when it was made: then it has to be made anew. Pure.
  */
 
+/** Something to install or to restart, not only a newer release or a paid one. */
+export const hasUpdate = (state: Finding['state']): boolean =>
+  state === 'update' || state === 'restart';
+
 const holds = (a: AcceptedHole, f: Finding, now: string) =>
-  a.package === f.package && a.until > now && !(a.waiting && canBeRepaired(f));
+  a.package === f.package && a.until > now && !(a.waiting && hasUpdate(f.state));
 
 export const acceptanceOf = (
   accepted: readonly AcceptedHole[],

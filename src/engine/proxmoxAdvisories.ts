@@ -27,7 +27,12 @@ export interface Advisory {
 export const ADVISORY_THREADS = {
   pve: 'proxmox-virtual-environment-security-advisories.149331',
   pbs: 'proxmox-backup-server-security-advisories.149332',
+  pmg: 'proxmox-mail-gateway-security-advisories.149333',
+  pom: 'proxmox-offline-mirror-security-advisories.149334',
+  pdm: 'proxmox-datacenter-manager-security-advisories.179160',
 } as const;
+/** Without a single advisory in these the page looks different than expected. */
+export const MUST_HAVE: readonly string[] = [ADVISORY_THREADS.pve, ADVISORY_THREADS.pbs];
 export const FORUM = 'https://forum.proxmox.com';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' };

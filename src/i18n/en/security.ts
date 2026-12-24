@@ -29,6 +29,7 @@ export const security = {
   },
   tiles: {
     attacked: 'used in attacks',
+    attackedUnknown: 'The list could not be fetched so far',
     attackedNone: 'None of those found',
     repair: 'packages to update',
     repairNone: 'Nothing to update',
@@ -52,6 +53,7 @@ export const security = {
     repair: (n: number) => `${n} to update`,
     waiting: (n: number) => `${n} without a fix`,
     stale: (n: number) => (n === 1 ? '1 to restart' : `${n} to restart`),
+    partly: 'partly checked',
     unknown: 'not checked',
     none: 'nothing known',
   },
@@ -90,6 +92,8 @@ export const security = {
     list: () => 'The list for this system could not be fetched yet.',
     packages: () =>
       'Which packages are installed is not known. Set the connection up again, so that the current collector is on the server.',
+    late: () => 'The read of the server took too long, so this one was left out.',
+    unread: () => 'This server could not be read.',
     image: () =>
       'This image holds nothing but its program, so there is no list of packages. Look at the site of its maker.',
     agent: () => 'The guest agent of this VM did not answer.',
@@ -97,6 +101,20 @@ export const security = {
       'The guest agent of this VM may not hand out files. Some systems, such as AlmaLinux and Rocky Linux, switch that off.',
     files: () =>
       'This VM did not hand out the list of its packages. That works with Debian, Ubuntu and Alpine.',
+  },
+  broken: 'The last comparison failed',
+  brokenText:
+    'What you see is an older result. Try “Compare now”; the log of StrataProx has the reason.',
+  noReport: 'One of the connected servers has no result yet',
+  noReportText: 'Nothing is known about it so far. Have it read, or try “Compare now”.',
+  goodSoFar: 'Nothing found so far, but not everything could be checked.',
+  cut: 'The list of packages of this machine is not complete, so there can be more.',
+  noAdvisories:
+    'The advisories of Proxmox could not be fetched so far, so nothing is said about its packages.',
+  mail: {
+    broken: 'The search for known vulnerabilities failed. What it says is an older result.',
+    lists: (names: string) =>
+      `Lists of known vulnerabilities that could not be fetched for more than three days: ${names}`,
   },
   app: {
     in: (image: string, where: string) => `${image ? `${image}, ` : ''}in ${where}`,
@@ -219,6 +237,12 @@ export const security = {
     image: 'Images with nothing but a program in them',
     docker: 'Docker in these guests, as none of its containers could be read',
     elsewhere: 'Some packages from elsewhere in these',
+    unread: 'Servers that could not be read',
+    late: 'Left out, because the read took too long',
+    cut: 'Only partly read: the list of packages is not complete',
+    noAdvisories: 'Packages of Proxmox here: its advisories could not be fetched so far',
+    off: 'Off at the time of the read',
+    appsLeft: (n: number) => `${n} more containers of Docker: only 300 are read on each server`,
     always: 'In general',
     alwaysText:
       'Programs that were not installed as a package, web applications, firmware of devices, and mistakes in the configuration. New vulnerabilities are in no list until somebody reports them.',

@@ -72,6 +72,16 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
             {reports.length > 0 ? t.again : t.first}
           </p>
         )}
+        {!working && states.some((s) => s.broken) && (
+          <Banner tone="warning" title={t.broken}>
+            {t.brokenText}
+          </Banner>
+        )}
+        {!working && states.some((s) => !s.report) && reports.length > 0 && (
+          <Banner tone="warning" title={t.noReport}>
+            {t.noReportText}
+          </Banner>
+        )}
         {reports.length > 0 && <Report states={states} security={security} />}
         {reports.length === 0 && !working && <p className="text-sm">{t.nothingYet}</p>}
         <Lists states={states} working={working} security={security} />
@@ -139,14 +149,14 @@ function Tile({
   ago,
 }: {
   tone: string;
-  value: number;
+  value: number | '?';
   title: string;
   text: string;
   ago?: string | undefined;
 }) {
   return (
     <div
-      className={`rounded-md border-t-4 bg-slate-100 px-4 py-3 dark:bg-slate-900 ${value > 0 ? tone : 'border-slate-300 dark:border-slate-700'}`}
+      className={`rounded-md border-t-4 bg-slate-100 px-4 py-3 dark:bg-slate-900 ${value !== 0 ? tone : 'border-slate-300 dark:border-slate-700'}`}
     >
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-sm font-medium">{title}</p>
@@ -156,7 +166,16 @@ function Tile({
   );
 }
 
-function Tiles({ sum, before }: { sum: SecuritySummary; before: SecurityReport['before'] }) {
+function Tiles({
+  sum,
+  before,
+  noAttacked,
+}: {
+  sum: SecuritySummary;
+  before: SecurityReport['before'];
+  /** The list of them was never fetched. */
+  noAttacked: boolean;
+}) {
   const T = useT().security;
   const t = T.tiles;
   const dates = useDateLocale();
@@ -168,9 +187,15 @@ function Tiles({ sum, before }: { sum: SecuritySummary; before: SecurityReport['
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Tile
         tone="border-red-500"
-        value={sum.attacked.holes}
+        value={noAttacked ? '?' : sum.attacked.holes}
         title={t.attacked}
-        text={sum.attacked.holes > 0 ? t.on(sum.attacked.machines) : t.attackedNone}
+        text={
+          noAttacked
+            ? t.attackedUnknown
+            : sum.attacked.holes > 0
+              ? t.on(sum.attacked.machines)
+              : t.attackedNone
+        }
         ago={ago(before?.attacked)}
       />
       <Tile
@@ -217,11 +242,8 @@ function Report({
   );
   const reports = useMemo(() => split.map((s) => s.report), [split]);
   const actions = useMemo(
-    () => ({
-      ...(canEdit ? { accept: security.accept, takeBack: security.takeBack } : {}),
-      ...(reports[0]?.first ? { first: reports[0].first } : {}),
-    }),
-    [security.accept, security.takeBack, reports],
+    () => (canEdit ? { accept: security.accept, takeBack: security.takeBack } : {}),
+    [security.accept, security.takeBack],
   );
   const save = () => {
     const { header, rows } = securityRows(
@@ -245,11 +267,16 @@ function Report({
   const packages = useMemo(() => byPackage(all), [all]).filter((p) =>
     fits([p.package, ...p.machines.map((m) => m.name), ...p.holes.flatMap(numbersOf)].join(' ')),
   );
+  const sumOf = summarizeSecurity(reports);
   const look = reports.flatMap((r) => r.look);
   const readAt = reports.map((r) => r.readAt).sort()[0]!;
   return (
     <AcceptContext value={actions}>
-      <Tiles sum={summarizeSecurity(reports)} before={reports[0]?.before} />
+      <Tiles
+        sum={sumOf}
+        before={reports.length === 1 ? reports[0]!.before : undefined}
+        noAttacked={reports.some((x) => x.missing?.includes('attacked'))}
+      />
       <FormSection
         id="security-holes"
         title={t.holes}
@@ -314,7 +341,9 @@ function Report({
           </ul>
         )}
         {(by === 'machine' ? machines : packages).length === 0 && (
-          <p className="text-sm">{search ? t.noMatch : t.allGood}</p>
+          <p className="text-sm">
+            {search ? t.noMatch : sumOf.unknown > 0 ? t.goodSoFar : t.allGood}
+          </p>
         )}
       </FormSection>
       {look.length > 0 && (

@@ -698,6 +698,8 @@ export interface SecurityState {
   makers: Record<string, ListState>;
   report: SecurityReport | null;
   accepted: AcceptedHole[];
+  /** The last comparison ended without a result; the report is an older one. */
+  broken?: string;
   /** It is about the newest read and the newest lists. */
   fresh: boolean;
 }

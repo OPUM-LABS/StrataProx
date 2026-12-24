@@ -9,6 +9,9 @@ export const LIKELY_FROM = 0.1;
 /** Something can be done about it: an update, a restart, or a newer series. */
 export const canBeRepaired = (f: Finding): boolean => f.state !== 'waiting';
 
+/** Everything in it that has a list was compared; only then may it look well. */
+export const isWhole = (m: CheckedMachine): boolean => !m.unknown && !m.cut && !m.noAdvisories;
+
 export const attackedHoles = (m: CheckedMachine): Hole[] => [
   ...new Map(
     m.findings.flatMap((f) => f.holes.filter((h) => h.attacked)).map((h) => [h.id, h]),
@@ -29,7 +32,7 @@ export function sortMachines(machines: readonly CheckedMachine[]): CheckedMachin
         ? 1
         : m.findings.length > 0
           ? 2
-          : m.unknown
+          : !isWhole(m)
             ? 3
             : 4;
   return [...machines].sort(
@@ -103,7 +106,8 @@ export function summarizeSecurity(reports: readonly SecurityReport[]): SecurityS
     repair: count(canBeRepaired),
     waiting: count((f) => !canBeRepaired(f)),
     unknown:
-      machines.filter((m) => m.unknown).length + reports.reduce((n, r) => n + r.unread.length, 0),
-    checked: machines.filter((m) => !m.unknown).length,
+      machines.filter((m) => !isWhole(m)).length +
+      reports.reduce((n, r) => n + r.unread.filter((g) => g.why !== 'off').length, 0),
+    checked: machines.filter(isWhole).length,
   };
 }

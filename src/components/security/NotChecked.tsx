@@ -6,6 +6,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 export function NotChecked({ reports }: { reports: SecurityReport[] }) {
   const t = useT().security;
   const machines = reports.flatMap((r) => r.machines);
+  const left = reports.reduce((n, r) => n + (r.appsLeft ?? 0), 0);
   const unread = reports.flatMap((r) => r.unread);
   const names = (list: { name: string; id?: number; image?: string }[]) =>
     list
@@ -29,7 +30,15 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
       text: t.not.vmRefused,
       list: machines.filter((m) => m.unknown === 'refused' || m.unknown === 'files'),
     },
-    { text: t.not.container, list: unread.filter((g) => g.kind === 'container') },
+    { text: t.not.unread, list: machines.filter((m) => m.unknown === 'unread') },
+    {
+      text: t.not.container,
+      list: unread.filter((g) => g.kind === 'container' && g.why !== 'off'),
+    },
+    { text: t.not.late, list: machines.filter((m) => m.unknown === 'late') },
+    { text: t.not.cut, list: machines.filter((m) => m.cut && !m.unknown) },
+    { text: t.not.noAdvisories, list: machines.filter((m) => m.noAdvisories && !m.unknown) },
+    { text: t.not.off, list: unread.filter((g) => g.why === 'off') },
     { text: t.not.system, list: machines.filter((m) => m.unknown === 'system') },
     { text: t.not.old, list: machines.filter((m) => m.unknown === 'old') },
     { text: t.not.packages, list: machines.filter((m) => m.unknown === 'packages') },
@@ -47,6 +56,7 @@ export function NotChecked({ reports }: { reports: SecurityReport[] }) {
             <p className="break-words text-slate-600 dark:text-slate-400">{names(g.list)}</p>
           </li>
         ))}
+        {left > 0 && <li className="font-medium">{t.not.appsLeft(left)}</li>}
         <li>
           <p className="font-medium">{t.not.always}</p>
           <p className="text-slate-600 dark:text-slate-400">{t.not.alwaysText}</p>

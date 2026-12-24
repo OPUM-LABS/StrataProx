@@ -4,11 +4,17 @@ import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
 import { ALLOWED_TAG } from '../src/engine/allowVms.ts';
 import { askedNames, makerOf } from '../src/engine/makers.ts';
-import { advisoriesToLookAt, checkMachine } from '../src/engine/securityCheck.ts';
+import {
+  advisoriesToLookAt,
+  checkMachine,
+  DEBIAN_RELEASES,
+  type SecurityLists,
+} from '../src/engine/securityCheck.ts';
 import { withoutAccepted } from '../src/engine/securityAccept.ts';
 import { urgentLines } from '../src/engine/securityReport.ts';
 import { processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
 import { updatesUntil } from '../src/engine/systemSupport.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import type { NightItem } from '../src/lib/nightly.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
@@ -25,7 +31,11 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 6;
+const RULES = 7;
+/** So long nobody waits for a slow mirror: then the page shows what there is, and the rest later. */
+const PATIENCE = 20_000;
+/** One comparison must never hold up the reads of the next night. */
+const LONGEST = 30 * 60_000;
 
 interface Kept {
   stamp: string;
@@ -33,20 +43,28 @@ interface Kept {
 }
 type Root = Record<string, Json>;
 
-/** Every server in a read, also a backup server, which is no server of the cluster. */
-function rootsOf(text: string): Root[] {
+/**
+ * Every server in a read, also a backup server, which is no server of the cluster; and those that
+ * could not be read.
+ */
+function rootsOf(text: string): { roots: Root[]; failed: string[] } {
   const d = obj(JSON.parse(text) as Json);
-  return d.strataprox === 'collector-bundle' ? arr(d.servers).map(obj) : [d];
+  if (d.strataprox !== 'collector-bundle') return { roots: [d], failed: [] };
+  const failed = arr(d.errors).map((e) => str(obj(e).host).slice(0, 253));
+  return { roots: arr(d.servers).map(obj), failed: failed.filter(Boolean) };
 }
 
-const SYSTEMS: Record<string, string> = {
-  debian: 'Debian',
-  alpine: 'Alpine',
-  ubuntu: 'Ubuntu',
-  almalinux: 'AlmaLinux',
-  rocky: 'Rocky Linux',
-};
-const systemOf = (l: PackageList) => (l.os ? `${SYSTEMS[l.os] ?? l.os} ${l.version}`.trim() : '');
+const SYSTEMS = new Map(
+  Object.entries({
+    debian: 'Debian',
+    alpine: 'Alpine',
+    ubuntu: 'Ubuntu',
+    almalinux: 'AlmaLinux',
+    rocky: 'Rocky Linux',
+  }),
+);
+const systemOf = (l: PackageList) =>
+  l.os ? `${SYSTEMS.get(l.os) ?? l.os} ${l.version}`.trim() : '';
 
 /** Containers of Docker with the same image and the same packages in one place count once. */
 function oneOfEach(lists: readonly PackageList[]): { list: PackageList; name: string }[] {
@@ -64,8 +82,10 @@ function oneOfEach(lists: readonly PackageList[]): { list: PackageList; name: st
 function whyNot(
   id: number,
   tags: string,
+  running: boolean,
   roots: readonly Root[],
 ): SecurityReport['unread'][number]['why'] & string {
+  if (!running) return 'off';
   if (tags.split(/[ ,;]+/).includes(ALLOWED_TAG)) return 'soon';
   const told = roots
     .flatMap((r) => arr(r.guestSystems).map(obj))
@@ -73,6 +93,9 @@ function whyNot(
   if (!told) return 'agent';
   return ['debian', 'ubuntu', 'alpine'].includes(str(told.os)) ? 'allow' : 'system';
 }
+
+/** Nobody gets at the containers of Docker in a VM, but its packages tell that it is there. */
+const DOCKER = /^(?:docker(?:-ce|\.io)?|podman|containerd(?:\.io)?)$/;
 
 export class Security {
   private readonly file: string;
@@ -85,18 +108,26 @@ export class Security {
   private on: boolean;
   /** By server: what is being compared. */
   private readonly working = new Map<string, Promise<void>>();
+  /** Why the last comparison ended without a result. */
+  private readonly broken = new Map<string, string>();
+  private readonly patience: number;
 
   constructor(
     dataDir: string,
     log: (line: string) => void,
     servers: Pick<Servers, 'newest' | 'state'>,
-    { fetch, now = Date.now }: { fetch?: Fetch; now?: () => number } = {},
+    {
+      fetch,
+      now = Date.now,
+      patience = PATIENCE,
+    }: { fetch?: Fetch; now?: () => number; patience?: number } = {},
   ) {
     this.file = join(dataDir, 'security.json');
     this.dir = join(dataDir, 'security');
     this.log = log;
     this.servers = servers;
     this.now = now;
+    this.patience = patience;
     this.lists = new SecurityListStore(dataDir, log, { now, ...(fetch ? { fetch } : {}) });
     this.memory = new SecurityMemory(dataDir, log, now);
     this.on = existsSync(this.file) && readFileSync(this.file, 'utf8').includes('"on":true');
@@ -110,7 +141,11 @@ export class Security {
   switch(on: boolean) {
     this.on = on;
     writePrivate(this.file, JSON.stringify({ on }));
-    if (!on) this.lists.clear();
+    if (on) this.lists.allow();
+    else {
+      this.lists.clear();
+      this.broken.clear();
+    }
     this.log(`Search for known holes: ${on ? 'on' : 'off'}`);
   }
 
@@ -122,10 +157,9 @@ export class Security {
       return null;
     }
   }
-  private stampOf(id: string) {
-    const last = this.servers.state().servers.find((s) => s.id === id)?.last;
-    return JSON.stringify([RULES, last?.at ?? '', this.lists.stamp()]);
-  }
+  private readOf = (id: string) => this.servers.state().servers.find((s) => s.id === id)?.last?.at;
+  private stampOf = (id: string, read = this.readOf(id)) =>
+    JSON.stringify([RULES, read ?? '', this.lists.stamp()]);
 
   /** What the page shows; an old result until the new one is there. */
   state(id: string): SecurityState {
@@ -138,6 +172,7 @@ export class Security {
       makers: this.lists.makers(),
       report: known?.report ?? null,
       accepted: this.on ? this.memory.accepted(id) : [],
+      ...(this.broken.has(id) ? { broken: this.broken.get(id)! } : {}),
       fresh: known?.stamp === this.stampOf(id),
     };
   }
@@ -147,20 +182,37 @@ export class Security {
     if (!this.on) throw new ServiceError('closed');
     const running = this.working.get(id);
     if (running) return running;
-    const job = this.compare(id)
-      .catch((e: unknown) => this.log(`Search for known holes: ${String(e)}`))
-      .finally(() => this.working.delete(id));
+    const job = this.compareNewest(id)
+      .then(() => void this.broken.delete(id))
+      .catch((e: unknown) => {
+        this.broken.set(id, e instanceof Error ? e.message : String(e));
+        this.log(`Search for known holes: ${String(e)}`);
+      })
+      .finally(() => {
+        this.working.delete(id);
+        // Whatever was written after it was switched off goes too.
+        if (!this.on) this.lists.clear();
+      });
     this.working.set(id, job);
     return job;
   }
 
-  private async compare(id: string) {
-    const text = this.servers.newest(id).toString('utf8');
-    const roots = rootsOf(text);
+  /** A read that arrives in the meantime is compared as well. */
+  private async compareNewest(id: string) {
+    for (let i = 0; i < 3; i++) {
+      const read = this.readOf(id);
+      await this.compare(id, read);
+      if (!this.on || this.readOf(id) === read) return;
+    }
+  }
+
+  private async compare(id: string, readAt: string | undefined) {
+    const { roots, failed } = rootsOf(this.servers.newest(id).toString('utf8'));
     const machines = roots.map((root) => ({ root, lists: packageLists(root) }));
     const all = machines.flatMap((m) => m.lists ?? []);
-    const wanted: Record<string, Set<string>> = {};
-    const makers: Record<string, Set<string>> = {};
+    // What a container calls its system must not meet anything that is already there.
+    const wanted = Object.create(null) as Record<string, Set<string>>;
+    const makers = Object.create(null) as Record<string, Set<string>>;
     const releases = new Map<string, NonNullable<ReturnType<typeof makerOf>>>();
     for (const l of all) {
       const maker = makerOf(l);
@@ -169,22 +221,45 @@ export class Security {
         const set = (makers[maker.key] ??= new Set());
         for (const n of askedNames(l)) set.add(n);
       }
-      if (l.os !== 'debian' || !l.codename) continue;
+      if (l.os !== 'debian' || !DEBIAN_RELEASES.includes(l.codename)) continue;
       const set = (wanted[l.codename] ??= new Set());
       for (const p of l.packages) set.add(p.source);
       if (l.vm || (l.id === undefined && !l.app)) set.add('linux');
     }
-    await this.lists.refresh(Object.keys(wanted), [...releases.values()]);
-    // Switched off, or the server removed in the meantime.
-    if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return;
-    const stamp = this.stampOf(id);
-    const lists = await this.lists.read(wanted, makers);
+    const fetched = this.lists.refresh(Object.keys(wanted), [...releases.values()]);
+    const write = async (last: boolean) => {
+      // Switched off, or the server removed in the meantime.
+      if (!this.on || !this.servers.state().servers.some((s) => s.id === id)) return;
+      const stamp = last ? this.stampOf(id, readAt) : '';
+      const lists = await this.lists.read(wanted, makers);
+      const report = this.reportOf(machines, failed, all, lists);
+      if (!this.on || (!last && report.machines.every((m) => m.unknown))) return;
+      const kept = { stamp, report: this.memory.note(id, report) } satisfies Kept;
+      writePrivate(this.path(id), JSON.stringify(kept));
+      const holes = report.machines.reduce((n, m) => n + m.findings.length, 0);
+      this.log(
+        `Known holes: ${report.machines.length} machines compared, ${holes} packages with some`,
+      );
+    };
+    const timer = new Promise<'late'>((late) => setTimeout(() => late('late'), this.patience).unref()); // prettier-ignore
+    if ((await Promise.race([fetched, timer])) === 'late') await write(false);
+    await fetched;
+    await write(true);
+  }
 
+  private reportOf(
+    machines: readonly { root: Root; lists: PackageList[] | null }[],
+    failed: readonly string[],
+    all: readonly PackageList[],
+    lists: SecurityLists,
+  ): SecurityReport {
+    const roots = machines.map((m) => m.root);
     const guests = new Map(
       machines
         .flatMap((m) => arr(m.root.guests).map(obj))
         .map((g) => [num(g.vmid) ?? 0, g] as const),
     );
+    const nothing = { system: '', checked: 0, findings: [], minor: 0, elsewhere: [], docker: false }; // prettier-ignore
     const guestName = (gid: number) => str(guests.get(gid)?.name) || String(gid);
     const checked: CheckedMachine[] = [];
     const oldVms: SecurityReport['oldVms'] = [];
@@ -199,7 +274,6 @@ export class Security {
       for (const vm of still?.vms ?? [])
         oldVms.push({ id: vm, name: str(guests.get(vm)?.name) || String(vm), node });
       if (!mine) {
-        const nothing = { system: '', checked: 0, findings: [], minor: 0, elsewhere: [], docker: false }; // prettier-ignore
         checked.push({ kind: 'server', node, name: node, ...nothing, unknown: 'packages' });
         continue;
       }
@@ -224,7 +298,7 @@ export class Security {
                   system: systemOf(l),
                   ...(l.uname?.endsWith('-pve') ? { kernel: l.uname } : {}),
                 },
-            { ...l, docker: l.docker && !l.app && !read.has(l.id) },
+            { ...l, docker: (l.docker || (!!l.vm && l.packages.some((p) => DOCKER.test(p.name)))) && !l.app && !read.has(l.id) }, // prettier-ignore
             lists,
           ),
           ...(until && until < new Date(this.now()).toISOString().slice(0, 10)
@@ -235,19 +309,28 @@ export class Security {
         });
       }
     }
-    const seen = new Set(checked.flatMap((m) => m.id ?? []));
-    const report = this.memory.note(id, {
+    for (const host of failed)
+      checked.push({ kind: 'server', node: host, name: host, ...nothing, unknown: 'unread' });
+    const seen = new Set(checked.flatMap((m) => (m.kind === 'app' ? [] : (m.id ?? []))));
+    const appsLeft = all.reduce((n, l) => n + (l.appsLeft ?? 0), 0);
+    return {
       at: new Date(this.now()).toISOString(),
       readAt: str(roots[0]?.collectedAt),
       machines: checked,
       unread: [...guests]
-        .filter(([gid, g]) => str(g.status) === 'running' && !g.template && !seen.has(gid))
+        .filter(([gid, g]) => !g.template && !seen.has(gid))
         .map(([gid, g]) => ({
           id: gid,
           name: str(g.name),
           ...(str(g.type) === 'lxc'
-            ? { kind: 'container' as const }
-            : { kind: 'vm' as const, why: whyNot(gid, str(g.tags), roots) }),
+            ? {
+                kind: 'container' as const,
+                ...(str(g.status) === 'running' ? {} : { why: 'off' as const }),
+              }
+            : {
+                kind: 'vm' as const,
+                why: whyNot(gid, str(g.tags), str(g.status) === 'running', roots),
+              }),
           node: str(g.node),
         }))
         .sort((a, b) => a.id - b.id),
@@ -257,10 +340,9 @@ export class Security {
         title,
         url,
       })),
-    } satisfies SecurityReport);
-    writePrivate(this.path(id), JSON.stringify({ stamp, report } satisfies Kept));
-    const holes = checked.reduce((n, m) => n + m.findings.length, 0);
-    this.log(`Known holes: ${checked.length} machines compared, ${holes} packages with some`);
+      ...(lists.missing?.length ? { missing: [...lists.missing] } : {}),
+      ...(appsLeft > 0 ? { appsLeft } : {}),
+    };
   }
 
   private mustKnow(id: string) {
@@ -278,21 +360,37 @@ export class Security {
 
   /** What belongs into the mail after the nightly read; the key stays the same for one hole. */
   urgent(id: string, locale: Locale): NightItem[] {
-    const report = this.on ? this.known(id)?.report : undefined;
-    if (!report) return [];
+    if (!this.on) return [];
+    const t = MESSAGES[locale].security.mail;
+    const report = this.known(id)?.report;
     const now = new Date(this.now()).toISOString();
-    return urgentLines(withoutAccepted(report, this.memory.accepted(id), now).report, locale);
+    // Silence would look like safety.
+    const old = this.lists.overdue();
+    return [
+      ...(this.broken.has(id) ? [{ key: `holes-broken:${id}`, text: t.broken }] : []),
+      ...(old.length > 0
+        ? [{ key: `holes-lists:${old.join()}`, text: t.lists(old.join(', ')) }]
+        : []),
+      ...(report
+        ? urgentLines(withoutAccepted(report, this.memory.accepted(id), now).report, locale)
+        : []),
+    ];
   }
 
   /** After the nightly read: all of them, one after the other. */
   async night(): Promise<void> {
     if (!this.on) return;
-    for (const s of this.servers.state().servers) if (s.last) await this.check(s.id);
+    for (const s of this.servers.state().servers) {
+      if (!s.last) continue;
+      const late = new Promise<void>((done) => setTimeout(done, LONGEST).unref());
+      await Promise.race([this.check(s.id), late]);
+    }
   }
 
   /** A server that was removed leaves nothing behind. */
   forget(id: string) {
     rmSync(this.path(id), { force: true });
+    this.broken.delete(id);
     this.memory.forget(id);
   }
 }

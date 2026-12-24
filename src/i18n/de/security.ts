@@ -32,6 +32,7 @@ export const security: Translation<typeof en> = {
   },
   tiles: {
     attacked: 'für Angriffe benutzt',
+    attackedUnknown: 'Die Liste konnte noch nie geholt werden',
     attackedNone: 'Keine der gefundenen Lücken',
     repair: 'Pakete zu aktualisieren',
     repairNone: 'Nichts zu aktualisieren',
@@ -55,6 +56,7 @@ export const security: Translation<typeof en> = {
     repair: (n) => `${n} zu aktualisieren`,
     waiting: (n) => `${n} ohne Reparatur`,
     stale: (n) => (n === 1 ? '1 neu zu starten' : `${n} neu zu starten`),
+    partly: 'teilweise geprüft',
     unknown: 'nicht geprüft',
     none: 'nichts bekannt',
   },
@@ -93,6 +95,8 @@ export const security: Translation<typeof en> = {
     list: () => 'Die Liste für dieses System konnte noch nicht geholt werden.',
     packages: () =>
       'Welche Pakete installiert sind, ist nicht bekannt. Richte die Verbindung neu ein, damit das aktuelle Sammelskript auf dem Server ist.',
+    late: () => 'Das Lesen des Servers dauerte zu lange, darum fehlt diese Maschine.',
+    unread: () => 'Dieser Server konnte nicht gelesen werden.',
     image: () =>
       'Dieses Image enthält nur sein Programm, also gibt es keine Liste der Pakete. Schau auf der Seite des Herstellers.',
     agent: () => 'Der Gast-Agent dieser VM hat nicht geantwortet.',
@@ -100,6 +104,22 @@ export const security: Translation<typeof en> = {
       'Der Gast-Agent dieser VM darf keine Dateien herausgeben. Einige Systeme wie AlmaLinux und Rocky Linux schalten das aus.',
     files: () =>
       'Diese VM hat die Liste ihrer Pakete nicht herausgegeben. Das geht mit Debian, Ubuntu und Alpine.',
+  },
+  broken: 'Der letzte Vergleich ist fehlgeschlagen',
+  brokenText:
+    'Was du siehst, ist ein älteres Ergebnis. Versuch „Jetzt vergleichen“; der Grund steht im Protokoll von StrataProx.',
+  noReport: 'Einer der verbundenen Server hat noch kein Ergebnis',
+  noReportText:
+    'Über ihn ist noch nichts bekannt. Lass ihn lesen, oder versuch „Jetzt vergleichen“.',
+  goodSoFar: 'Bisher nichts gefunden, aber nicht alles konnte geprüft werden.',
+  cut: 'Die Liste der Pakete dieser Maschine ist nicht vollständig, es kann also mehr geben.',
+  noAdvisories:
+    'Die Hinweise von Proxmox konnten noch nie geholt werden, darum steht hier nichts über seine Pakete.',
+  mail: {
+    broken:
+      'Die Suche nach bekannten Lücken ist fehlgeschlagen. Was sie sagt, ist ein älteres Ergebnis.',
+    lists: (names) =>
+      `Listen bekannter Lücken, die seit mehr als drei Tagen nicht geholt werden konnten: ${names}`,
   },
   app: {
     in: (image, where) => `${image ? `${image}, ` : ''}in ${where}`,
@@ -221,6 +241,12 @@ export const security: Translation<typeof en> = {
     image: 'Images, in denen nur ein Programm steckt',
     docker: 'Docker in diesen Gästen, weil keiner seiner Container gelesen werden konnte',
     elsewhere: 'Einzelne Pakete von anderswo in diesen',
+    unread: 'Server, die nicht gelesen werden konnten',
+    late: 'Ausgelassen, weil das Lesen zu lange dauerte',
+    cut: 'Nur teilweise gelesen: Die Liste der Pakete ist nicht vollständig',
+    noAdvisories: 'Pakete von Proxmox: Seine Hinweise konnten noch nie geholt werden',
+    off: 'Beim Lesen ausgeschaltet',
+    appsLeft: (n) => `${n} weitere Container von Docker: Auf jedem Server werden nur 300 gelesen`,
     always: 'Grundsätzlich',
     alwaysText:
       'Programme, die nicht als Paket installiert wurden, Webanwendungen, Firmware von Geräten und Fehler in der Konfiguration. Neue Lücken stehen in keiner Liste, bis sie jemand meldet.',

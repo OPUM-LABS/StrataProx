@@ -234,6 +234,10 @@ describe('the packages of Proxmox', () => {
     expect(psa(a, list('pve-manager 7.4.1'))).toEqual(['pve-manager newer 8.4.17 00001']);
     expect(psa(advisory(1, 'pve-manager 8.4.17'), list('pve-manager 9.0.0'))).toEqual([]);
     expect(psa(advisory(1, 'x-pve 1.2 bookworm'), list('x-pve 1.1'))).toEqual([]);
+    // Repaired in a later release only: this one stays open.
+    expect(psa(advisory(1, 'x-pve 1.2 forky'), list('x-pve 1.1'))).toEqual([
+      'x-pve newer 1.2 00001',
+    ]);
   });
 
   it('of the kernel counts what runs', () => {
@@ -341,6 +345,19 @@ describe('a VM', () => {
   });
 });
 
+describe('a list that is too large', () => {
+  it('is cut, says so, and does not take for ever', () => {
+    const raw = (list: string, more: object = {}) => packageLists({ packages: [{ id: 1, ID: 'debian', VERSION_ID: '13', list, ...more }] } as never)![0]!; // prettier-ignore
+    const many = raw(Array.from({ length: 30_000 }, (_, i) => `x${i} 1.${i} chromium 1.${i}`).join('\n')); // prettier-ignore
+    expect(new Set(many.packages.map((p) => p.sourceVersion)).size).toBe(50);
+    expect(many.cut).toBe(true);
+    expect(raw('bash 5 bash 5').cut).toBeUndefined();
+    expect(raw('bash 5 bash 5\n.build-deps 1 x 1').cut).toBeUndefined();
+    expect(raw('bash 5 bash 5\nb<a>d 5 bash 5').cut).toBe(true);
+    expect(raw('bash 5 bash 5', { cut: true }).cut).toBe(true);
+  });
+});
+
 describe('what still runs', () => {
   it('is told by server, container and VM', () => {
     const root = {
@@ -428,6 +445,21 @@ describe('the collector', () => {
       [200, 'api', 'ghcr.io/x/api:1', 'debian', 'bookworm', ['openssl 3.0.11-1', 'tzdata 2026a-0+deb12u1']], // prettier-ignore
       [200, 'db', 'docker.io/library/postgres:17', '', '', []],
     ]);
+  });
+
+  it('is not to be flooded by a container, and says what it left out', SCRIPT_TEST, () => {
+    const text = runCollectorSandbox(['--stdout'], { cluster: true, hostile: true });
+    expect(text.length).toBeLessThan(8e6);
+    const all = packageLists(JSON.parse(text) as never)!;
+    const inside = all.find((l) => l.id === 200 && !l.app)!;
+    expect(inside.cut).toBe(true);
+    expect(inside.packages.length).toBeLessThanOrEqual(20_000);
+    // What it writes about others stays in its own list.
+    expect(all.filter((l) => l.packages.some((p) => p.name === 'forged')).map((l) => l.id)).toEqual([200]); // prettier-ignore
+    expect(all[0]!.cut).toBeUndefined();
+    // Of 400 containers of Docker 300 are read, and the others get their share.
+    expect(all[0]!.appsLeft).toBe(103);
+    expect(all.some((l) => l.app?.name === 'web')).toBe(true);
   });
 
   it('looks into a VM only when it carries the tag', SCRIPT_TEST, () => {

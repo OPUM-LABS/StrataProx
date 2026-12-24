@@ -59,6 +59,8 @@ export function debianHole(id: string, entry: unknown, release: string): DebianH
 }
 
 export interface SecurityLists {
+  /** Never fetched so far: nothing may look well for lack of them. */
+  missing?: readonly ('proxmox' | 'attacked')[];
   /** By release and source package; a release that is missing has no list. */
   debian: Readonly<Record<string, ReadonlyMap<string, readonly DebianHole[]>>>;
   /** All source packages of a release, to tell which ones come from elsewhere. */
@@ -82,6 +84,20 @@ const OTHER_MAKER = /ubuntu|nodesource|docker|sury|pgdg|percona|~bpo|\+bpo|maria
 
 const majorOf = (version: string) => Number(/^(?:\d+:)?(\d+)/.exec(version)?.[1] ?? 0);
 
+/** Repaired in later releases of Debian only: this one stays open, and nobody says so. */
+function onlyLater(
+  installed: string,
+  fixes: readonly AdvisoryFix[],
+  release: string,
+): { state: HoleState; fixed: string } | null {
+  const place = DEBIAN_RELEASES.indexOf(release);
+  const later = fixes
+    .filter((f) => DEBIAN_RELEASES.indexOf(f.release ?? '') > place)
+    .filter((f) => compareDeb(f.version, installed) > 0)
+    .sort((a, b) => compareDeb(a.version, b.version))[0];
+  return place >= 0 && later ? { state: 'newer', fixed: later.version } : null;
+}
+
 /** null = it has the repair, or never needed it. */
 function askAdvisory(
   installed: string,
@@ -89,7 +105,7 @@ function askAdvisory(
   release: string,
 ): { state: HoleState; fixed: string } | null {
   const mine = fixes.filter((f) => !f.release || f.release === release);
-  if (mine.length === 0) return null;
+  if (mine.length === 0) return onlyLater(installed, fixes, release);
   const sorted = [...mine].sort((a, b) => compareDeb(a.version, b.version));
   const same = sorted.filter((f) => majorOf(f.version) === majorOf(installed)).at(-1);
   if (same)
@@ -117,11 +133,10 @@ function askKernel(
   fixes: readonly AdvisoryFix[],
   release: string,
 ): { state: HoleState; fixed: string } | null {
-  const mine = fixes.filter(
-    (f) => f.package.startsWith('proxmox-kernel-') && (!f.release || f.release === release),
-  );
+  const kernels = fixes.filter((f) => f.package.startsWith('proxmox-kernel-'));
+  const mine = kernels.filter((f) => !f.release || f.release === release);
   const version = kernelVersion(running);
-  if (mine.length === 0 || !version) return null;
+  if (mine.length === 0 || !version) return version ? onlyLater(version, kernels, release) : null;
   const series = seriesOf(running);
   const repaired = (v: string) =>
     mine.some((f) => seriesOf(f.version) === seriesOf(v) && compareDeb(v, f.version) >= 0) ||
@@ -180,8 +195,12 @@ export function checkMachine(
   const out: CheckedMachine = {
     ...about,
     ...{ checked: 0, findings: [], minor: 0, elsewhere: [], docker: list.docker },
+    ...(list.cut ? { cut: true } : {}),
+    ...(lists.missing?.includes('proxmox') && list.packages.some(fromProxmox)
+      ? { noAdvisories: true }
+      : {}),
   };
-  if (list.failed === 'agent' || list.failed === 'refused') return { ...out, unknown: list.failed };
+  if (list.failed && list.failed !== 'files') return { ...out, unknown: list.failed };
   const maker = makerOf(list);
   if (list.app && !list.os) return { ...out, unknown: 'image' };
   if (list.os !== 'debian' && !maker) return { ...out, unknown: 'system' };
@@ -271,15 +290,21 @@ export function checkMachine(
   };
 }
 
-/** Advisories no program can read, about something that is installed. */
+/**
+ * Advisories about something that is installed, but whose fix for it no program can read. Where
+ * the same one also names a fix for another package of that machine, that one already tells.
+ */
 export const advisoriesToLookAt = (
   advisories: readonly Advisory[],
   lists: readonly PackageList[],
-): Advisory[] =>
-  advisories.filter(
-    (a) =>
-      a.fixes.length === 0 &&
-      lists.some((l) =>
-        l.packages.some((p) => a.packages.some((n) => p.name === n || p.name.startsWith(`${n}-`))),
-      ),
-  );
+): Advisory[] => {
+  const machines = lists.map((l) => l.packages.map((p) => p.name));
+  return advisories.filter((a) => {
+    const open = a.packages.filter((n) => !a.fixes.some((f) => f.package.startsWith(n)));
+    return machines.some(
+      (names) =>
+        names.some((p) => open.some((n) => p === n || p.startsWith(`${n}-`))) &&
+        !a.fixes.some((f) => names.some((p) => p.startsWith(f.package))),
+    );
+  });
+};

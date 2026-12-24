@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hasUpdate } from '../../engine/securityAccept.ts';
 import { LIKELY_FROM } from '../../engine/securitySummary.ts';
 import { useT } from '../../i18n/index.ts';
 import type { Finding, Hole } from '../../model/securityFacts.ts';
@@ -17,11 +18,10 @@ export function Holes({
   /** The package they are in, and whether there is an update. */
   of: Pick<Finding, 'package' | 'state'>;
 }) {
-  const { accept, first } = useAccept();
+  const { accept } = useAccept();
   const [accepting, setAccepting] = useState('');
   const [now] = useState(Date.now);
-  const isNew = (h: Hole) =>
-    !!h.since && !!first && h.since > first && now - Date.parse(h.since) < WEEK;
+  const isNew = (h: Hole) => !!h.since && !h.initial && now - Date.parse(h.since) < WEEK;
   const t = useT().security;
   const [all, setAll] = useState(false);
   const shown = all ? holes : holes.slice(0, SHOWN);
@@ -78,7 +78,7 @@ export function Holes({
           )}
           {accept && accepting === h.id && (
             <AcceptForm
-              about={{ package: of.package, hole: h.id, waiting: of.state === 'waiting' }}
+              about={{ package: of.package, hole: h.id, waiting: !hasUpdate(of.state) }}
               onAccept={accept}
               onClose={() => setAccepting('')}
             />

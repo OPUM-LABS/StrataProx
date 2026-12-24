@@ -29,7 +29,11 @@ export interface PackageList {
   kernel?: string;
   uname?: string;
   /** Why a VM told nothing. */
-  failed?: 'agent' | 'refused' | 'files';
+  failed?: 'agent' | 'refused' | 'files' | 'late';
+  /** Not all of its packages could be read. */
+  cut?: true;
+  /** Of the server: containers of Docker that were too many to read. */
+  appsLeft?: number;
   packages: InstalledPackage[];
 }
 
@@ -41,19 +45,66 @@ const nameOf = (x: Json | undefined) =>
   str(x)
     .replace(/[^\w./:@+-]/g, '')
     .slice(0, 300);
-const DEBIAN: Record<string, string> = { '12': 'bookworm', '13': 'trixie', '14': 'forky' };
+const DEBIAN = new Map([
+  ['12', 'bookworm'],
+  ['13', 'trixie'],
+  ['14', 'forky'],
+]);
+const FAILED = ['agent', 'refused', 'late'] as const;
+const MAX_PACKAGES = 20_000;
+/** Nobody has one package in more versions; each is compared with up to thousands of holes. */
+const MAX_VERSIONS = 50;
+
+/** What does not fit is not guessed at, but the list then counts as cut. */
+function readPackages(text: string): { packages: InstalledPackage[]; cut: boolean } {
+  const packages: InstalledPackage[] = [];
+  const versions = new Map<string, number>();
+  let cut = false;
+  for (const l of text ? text.split('\n') : []) {
+    const p = LINE.exec(l);
+    // A name in rpm and one source can both have many.
+    const keys = p ? [`n ${p[1]}`, `s ${p[3]} ${p[4]}`, `s ${p[3]}`] : [];
+    const isNew = p && !versions.has(keys[1]!);
+    if (
+      !p ||
+      packages.length >= MAX_PACKAGES ||
+      (versions.get(keys[0]!) ?? 0) >= MAX_VERSIONS ||
+      (isNew && (versions.get(keys[2]!) ?? 0) >= MAX_VERSIONS)
+    ) {
+      // Names a package manager gives to its own helpers, like `.build-deps`, are none.
+      if (!/^\./.test(l)) cut = true;
+      continue;
+    }
+    versions.set(keys[0]!, (versions.get(keys[0]!) ?? 0) + 1);
+    if (isNew) {
+      versions.set(keys[1]!, 1);
+      versions.set(keys[2]!, (versions.get(keys[2]!) ?? 0) + 1);
+    }
+    packages.push({
+      ...{ name: p[1]!, version: p[2]!, source: p[3]!, sourceVersion: p[4]! },
+      ...(p[5] && p[5] !== '-' ? { module: p[5] } : {}),
+      ...(p[6] ? { vendor: p[6] } : {}),
+    });
+  }
+  return { packages, cut };
+}
 
 /** null = the collector was too old for it, or could not read them. */
 export function packageLists(root: Record<string, Json>): PackageList[] | null {
   if (!Array.isArray(root.packages)) return null;
   // A database of rpm needs another program, so it comes apart.
   const keyOf = (m: Record<string, Json>) => `${num(m.id) ?? ''}/${str(m.app)}`;
-  const rpm = new Map(arr(root.rpm).map(obj).map((m) => [keyOf(m), str(m.list)] as const)); // prettier-ignore
+  const rpm = new Map(
+    arr(root.rpm)
+      .map(obj)
+      .map((m) => [keyOf(m), m] as const),
+  );
   return arr(root.packages)
     .map(obj)
     .map((m) => {
-      const other = m.kind ? undefined : rpm.get(keyOf(m));
-      const kind = other === undefined ? str(m.kind) : 'rpm';
+      const more = m.kind ? undefined : rpm.get(keyOf(m));
+      const kind = more ? 'rpm' : str(m.kind);
+      const { packages, cut } = readPackages(str((more ?? m).list));
       return {
         ...(num(m.id) ? { id: num(m.id)! } : {}),
         os: str(m.ID).toLowerCase().slice(0, 64),
@@ -61,7 +112,7 @@ export function packageLists(root: Record<string, Json>): PackageList[] | null {
         // Images without a shell only tell the number.
         codename: (
           str(m.VERSION_CODENAME) ||
-          (str(m.ID) === 'debian' ? (DEBIAN[str(m.VERSION_ID)] ?? '') : '')
+          (str(m.ID) === 'debian' ? (DEBIAN.get(str(m.VERSION_ID)) ?? '') : '')
         )
           .toLowerCase()
           .slice(0, 64),
@@ -77,27 +128,10 @@ export function packageLists(root: Record<string, Json>): PackageList[] | null {
               uname: /^[\w.+~-]{1,100}$/.exec(str(m.uname))?.[0] ?? '',
             }
           : {}),
-        ...(m.failed
-          ? {
-              failed:
-                m.failed === 'agent' || m.failed === 'refused' ? m.failed : ('files' as const),
-            }
-          : {}),
-        packages: (other ?? str(m.list))
-          .split('\n')
-          .flatMap((l) => {
-            const p = LINE.exec(l);
-            return p
-              ? [
-                  {
-                    ...{ name: p[1]!, version: p[2]!, source: p[3]!, sourceVersion: p[4]! },
-                    ...(p[5] && p[5] !== '-' ? { module: p[5] } : {}),
-                    ...(p[6] ? { vendor: p[6] } : {}),
-                  },
-                ]
-              : [];
-          })
-          .slice(0, 20_000),
+        ...(m.failed ? { failed: FAILED.find((f) => f === m.failed) ?? ('files' as const) } : {}),
+        ...(num(m.appsLeft) ? { appsLeft: num(m.appsLeft)! } : {}),
+        ...(cut || m.cut || more?.cut ? { cut: true as const } : {}),
+        packages,
       };
     });
 }

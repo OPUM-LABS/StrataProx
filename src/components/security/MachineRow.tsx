@@ -1,5 +1,5 @@
 import { Box, Monitor, Package, Server } from 'lucide-react';
-import { attackedHoles, canBeRepaired } from '../../engine/securitySummary.ts';
+import { attackedHoles, canBeRepaired, isWhole } from '../../engine/securitySummary.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import type { CheckedMachine, Finding } from '../../model/securityFacts.ts';
@@ -36,7 +36,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   return (
     <details open={open} className="group">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:bg-slate-900">
-        <span className="flex min-w-48 flex-1 items-center gap-2 text-sm font-medium break-all">
+        <span className="flex min-w-48 flex-1 flex-wrap items-center gap-x-2 text-sm font-medium break-words">
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
           {m.name}
           {(m.kind === 'app' || m.id !== undefined) && (
@@ -67,12 +67,12 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
               {t.chip.stale(m.stale!.length)}
             </span>
           )}
-          {m.unknown && (
+          {!isWhole(m) && (
             <span className={`${chip} bg-slate-500/10 text-slate-700 dark:text-slate-300`}>
-              {t.chip.unknown}
+              {m.unknown ? t.chip.unknown : t.chip.partly}
             </span>
           )}
-          {!m.unknown && m.findings.length === 0 && !m.stale?.length && (
+          {isWhole(m) && m.findings.length === 0 && !m.stale?.length && (
             <span className={`${chip} bg-emerald-500/10 text-emerald-800 dark:text-emerald-300`}>
               {t.chip.none}
             </span>
@@ -89,6 +89,12 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
             {m.onlyFixed && ` ${t.onlyFixed}`}
             {m.kind === 'app' && ` ${t.app.only}`}
           </p>
+        )}
+        {m.cut && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">{t.cut}</p>
+        )}
+        {m.noAdvisories && !m.unknown && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">{t.noAdvisories}</p>
         )}
         {m.ended && !m.unknown && (
           <p className="text-sm text-amber-800 dark:text-amber-300">
@@ -142,11 +148,12 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
 function Findings({ findings }: { findings: Finding[] }) {
   const t = useT().security;
   const head = 'px-2 py-1.5 text-left text-xs font-medium';
-  const cell = 'px-2 py-2 align-top';
+  // On a phone the cells lie below each other: the holes would be out of sight otherwise.
+  const cell = 'px-2 py-2 align-top max-sm:block max-sm:py-1';
   return (
     <div className="relative overflow-x-auto rounded-sm border border-slate-200 dark:border-slate-800">
-      <table className="w-full text-sm">
-        <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+      <table className="w-full text-sm max-sm:block">
+        <thead className="border-b max-sm:sr-only border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
           <tr>
             <th scope="col" className={head}>
               {t.col.package}
@@ -159,9 +166,12 @@ function Findings({ findings }: { findings: Finding[] }) {
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+        <tbody className="max-sm:block divide-y divide-slate-200 dark:divide-slate-800">
           {findings.map((f) => (
-            <tr key={`${f.from} ${f.package} ${f.installed} ${f.state}`}>
+            <tr
+              key={`${f.from} ${f.package} ${f.installed} ${f.state}`}
+              className="max-sm:block max-sm:py-1.5"
+            >
               <th scope="row" className={`${cell} min-w-32 text-left font-medium break-words`}>
                 {f.package}
                 <span className="block font-mono text-xs font-normal break-all text-slate-600 dark:text-slate-400">

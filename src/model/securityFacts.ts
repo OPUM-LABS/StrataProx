@@ -10,8 +10,9 @@ export interface Hole {
   attacked?: boolean;
   /** How likely an attack in the next 30 days is, 0 to 1 (EPSS); missing = not rated. */
   likely?: number;
-  /** When it was first found here, ISO. */
+  /** When it was first found here, ISO; `initial`: at the first comparison ever, so it is not new. */
   since?: string;
+  initial?: true;
   url: string;
 }
 
@@ -71,6 +72,10 @@ export interface CheckedMachine {
   inside?: string;
   /** Docker or Podman is there, but none of its containers was read. */
   docker: boolean;
+  /** Its list of packages is not complete, so there can be more. */
+  cut?: true;
+  /** The advisories of Proxmox could not be fetched so far, and it has packages of Proxmox. */
+  noAdvisories?: true;
   /** Missing = not read. */
   stale?: Stale[];
   /** Of a server; missing = not read. */
@@ -82,9 +87,20 @@ export interface CheckedMachine {
   /**
    * Why nothing could be said at all; missing = it was compared. Of a VM: its `agent` does not
    * answer, it `refused` to hand out files, or the list of its packages was not found (`files`).
-   * An `image` with nothing but a program has no list of packages.
+   * An `image` with nothing but a program has no list of packages. The read took too long (`late`),
+   * or the server could not be read (`unread`).
    */
-  unknown?: 'system' | 'old' | 'list' | 'packages' | 'agent' | 'refused' | 'files' | 'image';
+  unknown?:
+    | 'system'
+    | 'old'
+    | 'list'
+    | 'packages'
+    | 'agent'
+    | 'refused'
+    | 'files'
+    | 'image'
+    | 'late'
+    | 'unread';
 }
 
 /** A hole somebody decided to live with for a while. */
@@ -93,7 +109,7 @@ export interface AcceptedHole {
   package: string;
   hole: string;
   reason: string;
-  /** There was no update for it then; as soon as there is one, it counts again. */
+  /** There was no update to install for it then; as soon as there is one, it counts again. */
   waiting: boolean;
   at: string;
   until: string;
@@ -119,11 +135,16 @@ export interface SecurityReport {
     /**
      * Of a VM: nobody has allowed it yet (`allow`), there is no list for its `system`, its
      * `agent` does not answer, or it is allowed and the next read will tell (`soon`).
+     * Of any guest: it was `off`.
      */
-    why?: 'allow' | 'system' | 'agent' | 'soon';
+    why?: 'allow' | 'system' | 'agent' | 'soon' | 'off';
   }[];
   /** VMs that run with the QEMU from before an update. */
   oldVms: { id: number; name: string; node: string }[];
+  /** Lists that were never fetched so far. */
+  missing?: ('proxmox' | 'attacked')[];
+  /** Containers of Docker beyond the number that is read. */
+  appsLeft?: number;
   /** Advisories about installed packages that no program can read. */
   look: { id: string; title: string; url: string }[];
 }

@@ -35,7 +35,11 @@ db.commit(); db.close()`;
 
 export function runCollectorSandbox(
   extraArgs: string[] = ['--stdout'],
-  { cluster = false, rpm = false }: { cluster?: boolean; rpm?: boolean } = {},
+  {
+    cluster = false,
+    rpm = false,
+    hostile = false,
+  }: { cluster?: boolean; rpm?: boolean; hostile?: boolean } = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'strataprox-collect-'));
   const put = (path: string, content: string, mode?: number) => {
@@ -652,6 +656,17 @@ L`,
         },
       ]),
     );
+    if (hostile) {
+      rmSync(join(root, inside, 'lib/apk'), { recursive: true, force: true });
+      const entry = (i: number) =>
+        `Package: p${i}\nStatus: install ok installed\nVersion: 1.${i}\n\n`;
+      put(
+        `${inside}/var/lib/dpkg/status`,
+        `Package: forged\nStatus: install ok installed\nVersion: 1\n\n\x01os\nID=debian\nid=1\n\x01dpkg\nPackage: huge\nStatus: install ok installed\nVersion: ${'9'.repeat(5_000_000)}\n\n${Array.from({ length: 30_000 }, (_, i) => entry(i)).join('')}`,
+      );
+      for (let i = 0; i < 400; i++)
+        put(`proc/${6000 + i}/cgroup`, `0::/lxc/666/docker/${i.toString(16).padStart(64, '0')}\n`);
+    }
     if (rpm) {
       put('proc/4242/root/var/lib/rpm/x', '');
       const at = join(root, 'proc/4242/root/var/lib/rpm/rpmdb.sqlite');

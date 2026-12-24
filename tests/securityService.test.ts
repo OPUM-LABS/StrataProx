@@ -11,6 +11,7 @@ import { Security } from '../service/security.ts';
 import { eachHole, type Fetch } from '../service/securityLists.ts';
 import { withoutAccepted } from '../src/engine/securityAccept.ts';
 import { securityRows } from '../src/engine/securityReport.ts';
+import { summarizeSecurity } from '../src/engine/securitySummary.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
 import type { SecurityReport } from '../src/model/securityFacts.ts';
 
@@ -93,24 +94,27 @@ const read = {
     { collectedAt: '2026-12-24T02:30:00Z', system: { hostname: 'pve2' } },
   ],
 };
-function service(net = internet()) {
+function service(net = internet(), patience = 20_000) {
   const dir = mkdtempSync(join(tmpdir(), 'spx-sec-'));
   dirs.push(dir);
   const given = { read };
   let now = Date.parse('2026-12-24T03:00:00Z');
   const last = { at: '2026-12-24T02:31:00Z', name: 'prod', servers: 2, failed: 0 };
+  const list = [{ id: ID, last }];
   const servers = {
     newest: () => Buffer.from(JSON.stringify(given.read)),
-    state: () => ({ servers: [{ id: ID, last }] }) as never,
+    state: () => ({ servers: list }) as never,
   };
   const security = new Security(dir, () => undefined, servers, {
     fetch: net.fetch,
     now: () => now,
+    patience,
   });
   const ask = async (path: string, body: object | null = null) =>
     api({ servers, deployments: null, projects: null, security } as never, path, new URLSearchParams(), body && JSON.stringify(body)); // prettier-ignore
   return Object.assign(given, {
     dir,
+    servers: list,
     security,
     last,
     ask,
@@ -150,7 +154,7 @@ describe('the search for known holes', () => {
       ['pve2', '', 'packages', []],
     ]);
     expect(machines[1]!.findings[0]!.holes[0]).toMatchObject({ id: 'CVE-2026-1011', attacked: true, likely: 0.5 }); // prettier-ignore
-    expect(unread).toEqual([{ id: 100, name: 'erp', kind: 'vm', node: 'pve1', why: 'agent' }]);
+    expect(unread).toEqual([{ id: 100, name: 'erp', kind: 'vm', node: 'pve1', why: 'agent' }, { id: 101, name: 'off', kind: 'vm', node: 'pve1', why: 'off' }]); // prettier-ignore
   });
 
   it('never sends what is installed: only the whole lists are asked for', async () => {
@@ -346,5 +350,156 @@ describe('what is decided', () => {
     const row = rows.find((r) => r[9] === 'CVE-2026-1011')!;
     expect(row.slice(0, 9)).toEqual(['dns', 200, 'pve1', '', 'Debian 13', 'openssl', '3.5.1-1', 'Update it', '3.5.4-1']); // prettier-ignore
     expect(row.slice(11, 16)).toEqual(['yes', 50, '2026-12-24', '2027-01-23', 'only inside']);
+  });
+});
+
+describe('when something goes wrong', () => {
+  const trixie = (id: number, list: string, more: object = {}) => ({ id, ID: 'debian', VERSION_ID: '13', VERSION_CODENAME: 'trixie', kind: 'dpkg', list, ...more }); // prettier-ignore
+  const withPackages = (s: ReturnType<typeof service>, ...more: object[]) => {
+    const [first, second] = structuredClone(read).servers;
+    s.read = { ...read, servers: [{ ...first!, packages: [...first!.packages!, ...more] }, second!] } as never; // prettier-ignore
+  };
+  const start = async (
+    net = internet(),
+    prepare: (s: ReturnType<typeof service>) => void = () => undefined,
+  ) => {
+    // prettier-ignore
+    const s = service(net);
+    prepare(s);
+    s.security.switch(true);
+    await s.security.check(ID);
+    return { ...s, s, state: () => s.security.state(ID) };
+  };
+
+  it('a line that breaks in the middle ends the download, not the search', async () => {
+    const good = internet();
+    let broken = 0;
+    const fetch: Fetch = (url) => {
+      if (!url.includes('cisa')) return good.fetch(url);
+      broken++;
+      const half = gzipSync('x'.repeat(100_000)).subarray(0, 60);
+      const body = new Readable({ read: () => undefined });
+      body.push(half);
+      setImmediate(() => body.destroy(new Error('aborted')));
+      return Promise.resolve({ body, gzip: true });
+    };
+    const s = await start({ ...good, fetch });
+    expect(broken).toBe(2);
+    expect(s.state()).toMatchObject({ working: false, lists: { attacked: { at: null, error: 'aborted' } } }); // prettier-ignore
+    expect(s.state().report!.missing).toEqual(['attacked']);
+  });
+
+  it('nothing of Proxmox looks well without its advisories', async () => {
+    const s = await start(internet(/forum/), (x) => withPackages(x, trixie(201, 'bash 5 bash 5')));
+    const { machines, missing } = s.state().report!;
+    expect(missing).toEqual(['proxmox']);
+    expect(machines.find((m) => m.name === 'pve1')!.noAdvisories).toBe(true);
+    // One without packages of Proxmox lacks nothing.
+    expect(machines.find((m) => m.id === 201)!.noAdvisories).toBeUndefined();
+    expect(summarizeSecurity([s.state().report!]).unknown).toBeGreaterThanOrEqual(2);
+    expect(s.security.urgent(ID, 'en').some((l) => l.key.startsWith('holes-lists'))).toBe(true);
+  });
+
+  it('a container with a strange name for its system spoils nothing', async () => {
+    const strange = ['constructor', '__proto__', 'toString'].flatMap((x, i) => [
+      trixie(300 + i, 'bash 5 bash 5', { VERSION_CODENAME: x }),
+      trixie(310 + i, 'bash 5 bash 5', { VERSION_CODENAME: '', VERSION_ID: x }),
+      trixie(320 + i, 'bash 5 bash 5', { ID: x, VERSION_ID: x }),
+    ]);
+    const s = await start(internet(), (x) => withPackages(x, ...strange));
+    expect(s.state()).toMatchObject({ fresh: true });
+    expect(s.state().broken).toBeUndefined();
+    expect(s.state().report!.machines.filter((m) => (m.id ?? 0) >= 300).every((m) => m.unknown)).toBe(true); // prettier-ignore
+    expect(s.state().report!.machines.find((m) => m.id === 200)!.findings).toHaveLength(1);
+  });
+
+  it('a comparison that fails is told, on the page and in the mail', async () => {
+    const s = await start();
+    s.s.read = undefined as never;
+    s.wait(1);
+    s.last.at = '2026-12-24T05:00:00Z';
+    await s.security.check(ID);
+    expect(s.state()).toMatchObject({ fresh: false, broken: expect.any(String) as string });
+    expect(s.security.urgent(ID, 'en')[0]!.text).toContain('failed');
+  });
+
+  it('two servers at once share one download', async () => {
+    const net = internet();
+    const s = service(net);
+    const other = 'fedcba9876543210';
+    s.servers.push({ id: other, last: s.last });
+    s.security.switch(true);
+    await Promise.all([s.security.check(ID), s.security.check(other)]);
+    expect(new Set(net.asked).size).toBe(net.asked.length);
+    for (const id of [ID, other])
+      expect(s.security.state(id)).toMatchObject({ fresh: true, lists: { debian: { at: expect.any(String) as string } } }); // prettier-ignore
+    expect(readdirSync(join(s.dir, 'security')).filter((f) => f.endsWith('.part'))).toEqual([]);
+  });
+
+  it('a read that comes in meanwhile is compared too', async () => {
+    const s = service();
+    s.security.switch(true);
+    const job = s.security.check(ID);
+    withPackages(s, trixie(250, 'libssl3 3.5.1-1 openssl 3.5.1-1'));
+    s.last.at = '2026-12-24T04:00:00Z';
+    void s.security.check(ID);
+    await job;
+    const state = s.security.state(ID);
+    expect(state.fresh).toBe(true);
+    expect(state.report!.machines.some((m) => m.id === 250)).toBe(true);
+  });
+
+  it('names servers that could not be read, and guests that are off', async () => {
+    const s = await start(internet(), (x) => (x.read = { ...read, errors: [{ host: 'pve3', error: 'x' }] } as never)); // prettier-ignore
+    const { machines, unread } = s.state().report!;
+    expect(machines.find((m) => m.name === 'pve3')).toMatchObject({ kind: 'server', unknown: 'unread' }); // prettier-ignore
+    expect(unread.find((g) => g.id === 101)).toMatchObject({ name: 'off', why: 'off' });
+  });
+
+  it('switched off in the middle, it leaves nothing behind', async () => {
+    const net = internet();
+    const s = service(net);
+    s.security.switch(true);
+    const job = s.security.check(ID);
+    await new Promise((r) => setTimeout(r, 5));
+    const asked = net.asked.length;
+    s.security.switch(false);
+    await job;
+    expect(net.asked.length).toBeLessThanOrEqual(asked + 1);
+    expect(readdirSync(join(s.dir, 'security'))).toEqual([]);
+  });
+
+  it('a slow mirror holds up only its own machines', async () => {
+    const good = internet();
+    let release = () => undefined as void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fetch: Fetch = async (url) => {
+      if (url.includes('alpine')) await gate;
+      return good.fetch(url);
+    };
+    const s = service({ ...good, fetch }, 30);
+    withPackages(s, { id: 260, ID: 'alpine', VERSION_ID: '3.22.1', kind: 'apk', list: 'musl 1-r0 musl 1-r0' }); // prettier-ignore
+    s.security.switch(true);
+    const job = s.security.check(ID);
+    for (let i = 0; i < 200 && !s.security.state(ID).report; i++) await new Promise((r) => setTimeout(r, 10)); // prettier-ignore
+    const early = s.security.state(ID);
+    expect(early).toMatchObject({ working: true, fresh: false });
+    expect(early.report!.machines.find((m) => m.id === 200)!.findings).toHaveLength(1);
+    expect(early.report!.machines.find((m) => m.id === 260)!.unknown).toBe('list');
+    release();
+    await job;
+    expect(s.security.state(ID)).toMatchObject({ working: false, fresh: true });
+  });
+
+  it('two containers of Docker with one image do not become new each night', async () => {
+    const app = (name: string, list: string) =>
+      trixie(200, list, { app: name, name, image: 'x:1' });
+    const s = await start(internet(), (x) => withPackages(x, app('a', 'libssl3 3.5.1-1 openssl 3.5.1-1'), app('b', 'bash 5 bash 5'))); // prettier-ignore
+    const since = () => s.state().report!.machines.filter((m) => m.kind === 'app').flatMap((m) => m.findings.flatMap((f) => f.holes.map((h) => [h.since, h.initial]))); // prettier-ignore
+    const first = since();
+    expect(first.length).toBeGreaterThan(0);
+    s.wait(24);
+    await s.security.check(ID);
+    expect(since()).toEqual(first);
   });
 });

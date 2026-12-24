@@ -3,6 +3,7 @@ import type { Finding, Hole, HoleState } from '../model/securityFacts.ts';
 /** Gathers the holes of one machine by package: one update repairs all that wait for it. Pure. */
 export class Findings {
   private readonly by = new Map<string, Finding>();
+  private readonly holes = new Set<string>();
   private readonly compare: (a: string, b: string) => number;
 
   constructor(compare: (a: string, b: string) => number) {
@@ -23,8 +24,11 @@ export class Findings {
     // The highest version is the one to have.
     if (answer.fixed && (!f.fixed || this.compare(answer.fixed, f.fixed) > 0))
       f.fixed = answer.fixed;
-    if (!f.holes.some((h) => h.id === hole.id)) f.holes.push(hole);
     this.by.set(key, f);
+    const known = `${key} ${hole.id}`;
+    if (this.holes.has(known)) return;
+    this.holes.add(known);
+    f.holes.push(hole);
   }
 
   all = (): Finding[] => [...this.by.values()];

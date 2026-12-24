@@ -70,6 +70,10 @@ A list can only hold what somebody has reported. No finding does not mean that n
 - **Minor vulnerabilities,** which Debian fixes with its next bigger update only, are counted but not listed.
 - **When:** after every read. The lists are fetched once a day; when one cannot be had, the one before stays, and the
   page says so.
+- **A slow or missing list** holds up only the machines that need it. The email says so when one could not be fetched
+  for more than three days.
+- **Limits,** so that no container can disturb the read: 20,000 packages for each machine and 300 containers of Docker
+  on each server. What goes beyond is named as not checked.
 - **Files:** `security/` in the data folder. Switching it off deletes them.
 - **Compared with** the tools of the makers on ten systems: `debsecan` for Debian, `oscap` for Ubuntu, `dnf` for
   AlmaLinux and Rocky Linux, and Trivy for Alpine. Nothing was missing.
