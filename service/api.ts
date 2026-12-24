@@ -1,3 +1,4 @@
+import type { Activity } from './activity.ts';
 import type { ProjectDeployment } from './deploy.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
@@ -254,6 +255,8 @@ export async function api(
     guests = null,
     mail = null,
     security = null,
+    activity = null,
+    all = true,
     build = '',
     by = '',
   }: {
@@ -263,6 +266,9 @@ export async function api(
     guests?: GuestCreator | null;
     mail?: NightMail | null;
     security?: Security | null;
+    activity?: Activity | null;
+    /** Whoever asks is an administrator. */
+    all?: boolean;
     /** Of the page this service hands out. */
     build?: string;
     /** Who asks, when several people can sign in. */
@@ -293,6 +299,8 @@ export async function api(
       if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
       if (project) return projectApi(projects, project[1] ?? '', null, build);
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
+      if (path === '/api/activity' && activity)
+        return json(200, { items: activity.list(all, all ? deployments : null) });
       if (path === '/api/servers') return json(200, servers.state());
       if (path === '/api/security/count' && security)
         return json(200, security.count(query.getAll('of').slice(0, 100)));

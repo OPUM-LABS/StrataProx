@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
+import { ActivityPanel } from './components/layout/ActivityPanel.tsx';
+import { Followers } from './components/layout/Followers.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
@@ -510,6 +512,8 @@ export default function App() {
         <AppFooter className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-6" />
       </div>
       {printing && <PrintDocument />}
+      <ActivityPanel making={making} />
+      <Followers key={activeId} view={route.view} />
       <PageFileDrop onFiles={dropFiles} />
     </>
   );

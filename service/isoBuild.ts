@@ -1,3 +1,4 @@
+import type { Ended } from './activity.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   createReadStream,
@@ -38,6 +39,8 @@ export interface IsoInputs {
 }
 
 export class IsoBuilder {
+  /** Says that a build begins; none in most tests. */
+  begin: ((name: string) => Ended) | null = null;
   private readonly dir: string;
   private readonly store: IsoStore;
   private readonly inputs: IsoInputs;
@@ -141,6 +144,7 @@ export class IsoBuilder {
     rmSync(join(this.dir, BUILT), { force: true });
     this.built = null;
     this.building = { running: true, from: name, error: null };
+    const ended = this.begin?.(name);
     const release = this.store.hold(name);
     const args = [
       'prepare-iso',
@@ -167,6 +171,7 @@ export class IsoBuilder {
       release();
       rmSync(tmp, { recursive: true, force: true });
       this.building = { running: false, from: name, error: e.message.slice(0, 300) || 'failed' };
+      ended?.('failed', e.message);
       this.log(`ISO build failed: ${e.message}`);
     };
     child.stderr.on('data', (c: Buffer) => (errors = `${errors}${c.toString()}`.slice(-2000)));
@@ -184,6 +189,7 @@ export class IsoBuilder {
         vlan,
         from: name,
       };
+      ended?.('done');
       this.log(`ISO built from ${name} for ${base}${vlan ? ` in VLAN ${vlan}` : ''}`);
       try {
         writeFileSync(join(this.dir, BUILT), JSON.stringify(this.built), { mode: 0o600 });

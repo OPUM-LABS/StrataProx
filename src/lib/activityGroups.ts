@@ -1,0 +1,67 @@
+import type { ActivityItem } from './serviceTypes.ts';
+import type { Route } from './routes.ts';
+
+/** What of it belongs to the open project, and where each thing is on its pages. Pure. */
+
+export interface ActivityGroups {
+  waiting: ActivityItem[];
+  running: ActivityItem[];
+  finished: ActivityItem[];
+  /** Of other projects, only what goes on. */
+  others: ActivityItem[];
+}
+
+const SHOWN = 8;
+
+export function groupActivity(
+  items: readonly ActivityItem[],
+  /** Its ID, and the connections it uses; null = no project is open. */
+  project: { id: string; connections: ReadonlySet<string> } | null,
+): ActivityGroups {
+  // Neither: it is StrataProx's own, such as an ISO, or a server that is only being connected.
+  const mine = (i: ActivityItem) =>
+    i.project !== undefined
+      ? i.project === project?.id
+      : i.server === undefined || !!project?.connections.has(i.server);
+  const own = items.filter(mine);
+  return {
+    waiting: own.filter((i) => i.state === 'waiting'),
+    running: own.filter((i) => i.state === 'running'),
+    finished: own.filter((i) => i.end !== undefined).slice(0, SHOWN),
+    others: items.filter((i) => !mine(i) && i.end === undefined),
+  };
+}
+
+export interface ActivityPlace {
+  route: Route;
+  /** What to go to on the page. */
+  at?: string;
+}
+/** `runs`: the cluster is there, so its reads are about how it is and no longer about its design. */
+export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
+  const section = (id: string) => `[data-section="${id}"]`;
+  switch (i.kind) {
+    case 'read':
+      if (i.of === 'device') return { route: { view: 'security' }, at: section('security-devices') }; // prettier-ignore
+      return runs ? { route: { view: 'status' }, at: section('op-health') } : { route: { view: 'wizard', step: 'servers' }, at: section('inventory') }; // prettier-ignore
+    case 'security':
+      return { route: { view: 'security' } };
+    case 'guest':
+      return { route: { view: 'guests', ...(i.guest ? { guest: i.guest } : {}) } };
+    case 'deploy':
+      return {
+        route: { view: 'output', tab: 'node' },
+        at: i.question?.kind === 'unlock' ? section('deploy-locked') : `[data-guide="host ${i.name}"]`, // prettier-ignore
+      };
+    case 'isoDownload':
+    case 'isoUpload':
+    case 'isoBuild':
+    case 'machine':
+    case 'dhcp':
+      return { route: { view: 'output', tab: 'node' }, at: section('deploy-auto') };
+    // They end on the page they were started on.
+    case 'readOnce':
+    case 'connect':
+      return null;
+  }
+}

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Servers } from '../service/servers.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
+import { Activity } from '../service/activity.ts';
 import { SSHD, SshServer } from './sshServer.ts';
 
 const PORT = 20_000 + (process.pid % 20_000);
@@ -181,7 +182,12 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
     await servers.read(id, []);
     expect(entry().error?.kind).toBe('data');
     writeFileSync(path, 'echo no such thing >&2; exit 1');
-    await servers.read(id, []);
+    const activity = new Activity();
+    servers.activity = activity;
+    const read = servers.read(id, []);
+    expect(activity.list(false)).toMatchObject([{ kind: 'read', server: id, state: 'running' }]);
+    await read;
+    expect(activity.list(false)).toMatchObject([{ state: 'failed', detail: 'no such thing', of: 'cluster' }]); // prettier-ignore
     expect(entry().error).toMatchObject({ kind: 'failed', detail: 'no such thing' });
     writeFileSync(path, current);
   });

@@ -8,6 +8,100 @@ export const service: Translation<typeof en> = {
     text: 'Die Anmeldung ist abgelaufen oder StrataProx wurde neu gestartet. Deine Projekte sind weiterhin in diesem Browser.',
     again: 'Neu anmelden',
   },
+  activity: {
+    title: 'Aktivität',
+    close: 'Schliessen',
+    waits: (n) => (n === 1 ? '1 Frage' : `${n} Fragen`),
+    runs: (n) => (n === 1 ? '1 läuft' : `${n} laufen`),
+    failed: (n) => `${n} fehlgeschlagen`,
+    ended: (n) => `${n} fertig`,
+    none: 'Nichts läuft.',
+    noneText:
+      'Was eine Weile dauert, steht hier, egal auf welcher Seite du es startest. Es läuft weiter, wenn du eine andere Seite öffnest.',
+    groups: {
+      waiting: 'Wartet auf dich',
+      running: 'Läuft',
+      finished: 'Fertig in den letzten 24 Stunden',
+      others: 'In anderen Projekten',
+    },
+    since: (time) => `seit ${time}`,
+    answer: 'Antworten',
+    show: 'Zeigen',
+    script: (host, step, real) => `${host}: ${step}${real ? '' : ' (schaut nur)'}`,
+    steps: {
+      check: 'Prüfung',
+      setup: 'Einrichtungsskript',
+      cluster: 'Cluster-Skript',
+      join: 'dem Cluster beitreten',
+      read: 'auslesen',
+      backup: 'Skript des Backup-Servers',
+      disks: 'Disks leeren',
+      restore: 'Gäste zurückholen',
+    },
+    asks: {
+      disks: 'Es fragt, welche Disks geleert werden.',
+      erase: 'Es fragt, ob Disks gelöscht werden dürfen.',
+      secret: 'Es fragt nach einem Passwort.',
+      unlock:
+        'Der Schlüssel der Bereitstellung ist gesperrt. Das Skript läuft dort weiter, aber StrataProx kann ihm nicht folgen.',
+    },
+    what: {
+      read: {
+        running: (name) => `${name} wird ausgelesen`,
+        done: (name) => `${name} wurde ausgelesen`,
+        failed: (name) => `${name} liess sich nicht auslesen`,
+      },
+      readOnce: {
+        running: (name) => `Der Cluster von ${name} wird ausgelesen`,
+        done: (name) => `Der Cluster von ${name} wurde ausgelesen`,
+        failed: (name) => `Der Cluster von ${name} liess sich nicht auslesen`,
+      },
+      connect: {
+        running: (name) => `Anmeldung an ${name}`,
+        done: (name) => `An ${name} angemeldet`,
+        failed: (name) => `${name} liess sich nicht einrichten`,
+      },
+      security: {
+        running: (name) => `Suche nach Lücken auf ${name}`,
+        done: (name) => `Lücken verglichen: ${name}`,
+        failed: (name) => `Lücken nicht verglichen: ${name}`,
+      },
+      isoDownload: {
+        running: (name) => `${name} wird heruntergeladen`,
+        done: (name) => `${name} wurde heruntergeladen`,
+        failed: (name) => `${name} wurde nicht heruntergeladen`,
+      },
+      isoUpload: {
+        running: () => 'Ein ISO wird übernommen',
+        done: (name) => `${name} wurde übernommen`,
+        failed: () => 'Das ISO wurde nicht übernommen',
+      },
+      isoBuild: {
+        running: () => 'Das ISO für die Installation wird gebaut',
+        done: () => 'Das ISO für die Installation ist bereit',
+        failed: () => 'Das ISO für die Installation wurde nicht gebaut',
+      },
+      guest: {
+        running: (name) => `${name} wird erstellt`,
+        done: (name) => `${name} wurde erstellt`,
+        failed: (name) => `${name} wurde nicht erstellt`,
+      },
+      preview: {
+        running: (name) => `${name} wird vorbereitet`,
+        failed: (name) => `${name} liess sich nicht vorbereiten`,
+      },
+      machine: {
+        running: (name) => `Welcher Server wird das? ${name}`,
+        done: (name) => name,
+        failed: (name) => name,
+      },
+      dhcp: {
+        running: (card) => `Verteilt auf ${card} Adressen für die Installation`,
+        done: (card) => card,
+        failed: (card) => card,
+      },
+    },
+  },
   reading: {
     title: 'Über SSH auslesen',
     none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',

@@ -292,6 +292,12 @@ export class InstallDhcp {
     }
   }
 
+  /** Since when it runs for `owner`, and on which card; asked often, so nothing else is looked up. */
+  since(owner: string): { card: string; at: string } | null {
+    const r = this.running;
+    return r?.owner === owner ? { card: r.card, at: r.at } : null;
+  }
+
   /** Stops the server of `owner`; nothing when another deployment runs it. */
   stop(owner: string) {
     if (this.running?.owner !== owner) return;

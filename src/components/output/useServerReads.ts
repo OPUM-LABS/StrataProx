@@ -4,6 +4,7 @@ import { nodeInfo } from '../../engine/networkRenderer.ts';
 import { matchNode } from '../../engine/serverImport.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { useT } from '../../i18n/index.ts';
+import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import type { CollectorText } from '../wizard/CollectorInput.tsx';
 
@@ -17,8 +18,11 @@ export function useServerReads() {
   const storeBackupServer = useProject((s) => s.storeBackupServer);
   const completeByRead = useProject((s) => s.completeByRead);
   const [messages, setMessages] = useState<CheckLine[]>([]);
+  const { activeId } = useLibraryIndex();
   const load = (items: CollectorText[]) => {
     const out: CheckLine[] = [];
+    // Another project was opened while it ran: it is not about that one.
+    if (projectLibrary().getIndex().activeId !== activeId) return out;
     for (const { source, text } of items)
       for (const { host, parse, backup } of readCollectorFile(text)) {
         const name = host || source;

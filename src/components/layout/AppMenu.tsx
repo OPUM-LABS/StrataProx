@@ -24,8 +24,7 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
   const { open, close, panel, panelId, toggle } = useMenu();
   const Look = theme === 'dark' ? Sun : Moon;
   return (
-    // At the right edge also where the bar wraps, so that the menu has room.
-    <div className="relative ml-auto">
+    <div className="relative">
       <Button
         {...toggle}
         variant="ghost"

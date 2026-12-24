@@ -31,6 +31,7 @@ import type { NightItem } from '../src/lib/nightly.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
 import type { HandDevice } from '../src/model/schema.ts';
 import type { CheckedMachine, SecurityReport } from '../src/model/securityFacts.ts';
+import type { Activity } from './activity.ts';
 import { writePrivate } from './privateFile.ts';
 import { SecurityMemory } from './securityMemory.ts';
 import { type Fetch, SecurityListStore } from './securityLists.ts';
@@ -129,6 +130,8 @@ function whyNot(
 const DOCKER = /^(?:docker(?:-ce|\.io)?|podman|containerd(?:\.io)?)$/;
 
 export class Security {
+  /** Where it says what it does; none in most tests. */
+  activity: Activity | null = null;
   private readonly file: string;
   private readonly dir: string;
   private readonly log: (line: string) => void;
@@ -215,9 +218,16 @@ export class Security {
     if (this.servers.state().servers.some((s) => s.id === id && !s.last)) return Promise.resolve();
     const running = this.working.get(id);
     if (running) return running;
+    const last = this.servers.state().servers.find((s) => s.id === id);
+    const name = last?.last?.name || last?.address || '';
+    const ended = this.activity?.begin({ kind: 'security', server: id, name });
     const job = this.compareNewest(id)
-      .then(() => void this.broken.delete(id))
+      .then(() => {
+        this.broken.delete(id);
+        ended?.('done');
+      })
       .catch((e: unknown) => {
+        ended?.('failed', e instanceof Error ? e.message : String(e));
         this.broken.set(id, e instanceof Error ? e.message : String(e));
         this.log(`Search for known holes: ${String(e)}`);
       })

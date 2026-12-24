@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, get } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Activity } from './activity.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
 import { IsoStore } from './isoStore.ts';
@@ -88,11 +89,16 @@ function serve() {
         })
       : null;
   const guests = mode === 'deploy' ? new GuestCreator(dataDir, log, { servers }) : null;
+  const activity = new Activity();
+  servers.activity = activity;
+  security.activity = activity;
+  if (guests) guests.activity = activity;
+  if (deployments) deployments.activity = activity;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
     createListener({
-      ...{ login, app, servers, projects, deployments, guests, mail, security },
+      ...{ login, app, servers, projects, deployments, guests, mail, security, activity },
       ...{ certificates, settings, log },
     }),
   );

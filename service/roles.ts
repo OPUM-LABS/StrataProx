@@ -12,6 +12,8 @@ const LOOK = [
   /^\/api\/projects$/,
   /^\/api\/projects\/deleted$/,
   new RegExp(`^/api/projects/${ID}(/revisions(/\\d{1,9})?)?$`),
+  // Of what only an administrator does, the others get nothing in there.
+  /^\/api\/activity$/,
   /^\/api\/servers$/,
   new RegExp(`^/api/servers/${SERVER}/(read|history(/\\d{4}-\\d{2}-\\d{2})?)$`),
   new RegExp(`^/api/security/${SERVER}$`),

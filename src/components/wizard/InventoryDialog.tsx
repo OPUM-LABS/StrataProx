@@ -1,14 +1,15 @@
 import { ArrowRight, Check, Info, ServerCog, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
-import { readCollectorFile } from '../../engine/collector.ts';
 import type { InventoryLine } from '../../engine/inventory.ts';
-import { isNewer, type LoadedRead, withRead } from '../../engine/loadedReads.ts';
+import { isNewer, type LoadedRead } from '../../engine/loadedReads.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { compareServer, identity, matchNode, serversNamed } from '../../engine/serverImport.ts';
 import { MAX_NODES } from '../../model/schema.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
-import { projectStore, useProject } from '../../store/projectStore.ts';
+import { addReads, dropRead, updateRead, useLoadedReads } from '../../store/loadedReads.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ReadPanel } from '../service/ReadPanel.tsx';
 
@@ -63,8 +64,6 @@ export function InventoryButton() {
   );
 }
 
-let nextId = 1;
-
 /** This very read is the one in the project. */
 const isKept = (kept: ServerFacts | undefined, facts: ServerFacts) =>
   kept !== undefined && kept.host === facts.host && kept.collectedAt === facts.collectedAt;
@@ -97,38 +96,11 @@ export function CollectorPanel() {
   const forgetServer = useProject((st) => st.forgetServer);
   const updateCluster = useProject((st) => st.updateCluster);
   const nodes = useMemo(() => allNodes(config), [config]);
-  const [loaded, setLoaded] = useState<LoadedRead[]>([]);
-
-  const add = (items: { source: string; text: string }[]) => {
-    // A bundle (--hosts, --cluster) holds several servers: one card each.
-    const reads = items.flatMap(({ source, text }) =>
-      readCollectorFile(text).map(({ host, parse }): LoadedRead => ({
-        id: nextId++,
-        source: host ? `${host} · ${source}` : source,
-        host: parse.ok ? parse.value.host : host,
-        parse,
-        node: null,
-        applied: false,
-      })),
-    );
-    setLoaded((prev) => reads.reduce(withRead, prev));
-    // Where the plan says the same, there is nothing to decide: the project gets the newer read.
-    for (const { parse } of reads) {
-      if (!parse.ok) continue;
-      const now = projectStore.getState();
-      const node = matchNode(now.config, parse.value);
-      const before = node === null ? undefined : now.servers[String(node)];
-      if (
-        node !== null &&
-        !(before && !before.outdated && isNewer(before, parse.value)) &&
-        compareServer(now.config, node, parse.value, now.servers, locale).changes === 0
-      )
-        now.storeServer(node, parse.value);
-    }
-  };
-
-  const update = (id: number, patch: Partial<LoadedRead>) =>
-    setLoaded((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const { activeId } = useLibraryIndex();
+  const loaded = useLoadedReads(activeId);
+  // Also when this page is left meanwhile: they are here when somebody comes back.
+  const add = (items: { source: string; text: string }[]) => addReads(activeId, items, locale);
+  const update = (id: number, patch: Partial<LoadedRead>) => updateRead(activeId, id, patch);
 
   /** The planned server a loaded file is: chosen by hand, else matched. */
   const nodeOf = (l: LoadedRead): number | null =>
@@ -226,7 +198,7 @@ export function CollectorPanel() {
             node={nodeOf(l)}
             onNode={(node) => update(l.id, { node, applied: false })}
             onApply={(node) => apply(l, node)}
-            onRemove={() => setLoaded((prev) => prev.filter((x) => x.id !== l.id))}
+            onRemove={() => dropRead(activeId, l.id)}
           />
         ))}
       </div>

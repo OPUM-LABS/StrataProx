@@ -13,9 +13,11 @@ import {
   serviceState,
   startRead,
 } from '../../lib/serviceApi.ts';
+import { startedRead, takeRead, takesReads } from '../../lib/pendingReads.ts';
 import { followsNone } from '../../lib/connectedServers.ts';
 import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
 import { isAdmin } from '../../lib/service.ts';
+import { knownActivity } from '../../store/activity.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -45,8 +47,6 @@ export function ReadServers({
   const [state, setState] = useState<ServiceState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
-  /** Reads started here, to load as soon as they are done. */
-  const waiting = useRef(new Set<string>());
   const load = useRef(onLoad);
   useEffect(() => {
     load.current = onLoad;
@@ -79,7 +79,7 @@ export function ReadServers({
         const next = await serviceState();
         setState(next);
         for (const s of next.servers) {
-          if (s.reading || !waiting.current.delete(s.id)) continue;
+          if (s.reading || !takeRead(s.id, projectLibrary().getIndex().activeId)) continue;
           if (!s.error) await use(s);
         }
       }),
@@ -87,8 +87,10 @@ export function ReadServers({
   );
 
   useEffect(() => {
-    void refresh();
+    void Promise.resolve().then(refresh);
   }, [refresh]);
+  // What was started here before the page was left is taken in here again.
+  useEffect(() => takesReads(), []);
   const { own, others } = useConnectedServers(state?.servers);
   // One server of the cluster first; then the backup server, if nothing is read of it yet.
   const wantsBackup =
@@ -103,8 +105,8 @@ export function ReadServers({
 
   const readNow = (id: string) =>
     attempt(async () => {
+      startedRead(id, projectLibrary().getIndex().activeId, knownActivity());
       await startRead(id, peers);
-      waiting.current.add(id);
       await refresh();
     });
 

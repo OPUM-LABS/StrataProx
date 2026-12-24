@@ -1,3 +1,4 @@
+import type { Activity } from './activity.ts';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { Locale } from '../src/i18n/types.ts';
 import { accessApi } from './access.ts';
@@ -50,6 +51,7 @@ export interface ServiceOptions {
   guests?: GuestCreator | null;
   mail?: NightMail | null;
   security?: Security | null;
+  activity?: Activity | null;
   /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
@@ -103,6 +105,7 @@ export function createListener({
   guests = null,
   mail = null,
   security = null,
+  activity = null,
   certificates = null,
   settings = null,
   log,
@@ -264,7 +267,17 @@ export function createListener({
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const r = await api(
           {
-            ...{ servers, deployments, projects, guests, mail, security, build: app.build },
+            ...{
+              servers,
+              deployments,
+              projects,
+              guests,
+              mail,
+              security,
+              activity,
+              build: app.build,
+            },
+            all: user.role === 'admin',
             by: login.several ? user.name : '',
           },
           path,

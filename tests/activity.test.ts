@@ -1,0 +1,167 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Activity } from '../service/activity.ts';
+import { api } from '../service/api.ts';
+import type { Deployments } from '../service/deployments.ts';
+import { mayAsk } from '../service/roles.ts';
+import { groupActivity, placeOf } from '../src/lib/activityGroups.ts';
+import { endedReads, nobodyTakes, startedRead, takeRead, takesReads } from '../src/lib/pendingReads.ts'; // prettier-ignore
+import type { ActivityItem, DeployRun } from '../src/lib/serviceTypes.ts';
+
+const NOW = Date.parse('2026-12-24T12:00:00Z');
+const HOUR = 3600_000;
+
+describe('what the service says it does', () => {
+  let now = NOW;
+  let activity: Activity;
+  beforeEach(() => {
+    now = NOW;
+    activity = new Activity(() => now);
+  });
+  const short = (list: ActivityItem[]) => list.map((i) => `${i.kind} ${i.name} ${i.state}`);
+
+  it('is there from the beginning to a day after the end', () => {
+    let done = 0;
+    const ended = activity.begin({ kind: 'isoDownload', name: 'a.iso' }, () => done / 4);
+    done = 1;
+    expect(activity.list(true)).toMatchObject([{ kind: 'isoDownload', state: 'running', progress: 0.25, since: '2026-12-24T12:00:00.000Z' }]); // prettier-ignore
+    now += HOUR;
+    ended('failed', 'no room '.repeat(100));
+    const [item] = activity.list(true);
+    expect(item).toMatchObject({ state: 'failed', end: '2026-12-24T13:00:00.000Z' });
+    expect(item!.detail).toHaveLength(300);
+    expect(item!.progress).toBeUndefined();
+    // It has ended once.
+    ended('done');
+    expect(activity.list(true)).toHaveLength(1);
+    now += 24 * HOUR;
+    expect(activity.list(true)).toEqual([]);
+  });
+
+  it('nobody is told of what was stopped by hand, and an old one makes room', () => {
+    activity.begin({ kind: 'guest', name: 'x' })(null);
+    expect(activity.list(true)).toEqual([]);
+    for (let i = 0; i < 100; i++) activity.begin({ kind: 'read', name: `${i}` })('done');
+    expect(activity.list(true)).toHaveLength(60);
+    expect(short(activity.list(true))).toContain('read 99 done');
+  });
+
+  const run = (n: number, more: Partial<DeployRun>): DeployRun => ({
+    ...{ n, server: 1, step: 'setup', apply: true, at: '2026-12-24T11:00:00Z', end: null },
+    ...{ result: null, refused: null, detail: '', ...more },
+  });
+  const deployments = (runs: DeployRun[], open = true, lastSeen = NOW) =>
+    ({
+      each: () => [
+        {
+          id: 'p1',
+          deployment: {
+            state: () => ({ project: 'prod', createdAt: 'c', open, runs, servers: [{ index: 1, hostname: 'pve1' }], backup: { index: 0, hostname: 'pbs' } }), // prettier-ignore
+            auto: { state: () => ({ machines: [{ id: 'm', vendor: 'Dell', model: 'R660', serial: 'X1', assigned: null, firstSeen: '2026-12-24T10:00:00Z', lastSeen: new Date(lastSeen).toISOString() }] }) }, // prettier-ignore
+            dhcpSince: () => ({ card: 'eth0', at: '2026-12-24T09:00:00Z' }),
+          },
+        },
+      ],
+    }) as unknown as Deployments;
+
+  it('a script that asks waits for somebody; one that looked and found nothing is no news', () => {
+    const list = activity.list(true, deployments([
+      run(5, { question: { id: 1, kind: 'confirm', host: 'pve1', text: 'Go on?' } }),
+      run(4, { server: 0, step: 'backup' }),
+      run(3, { end: '2026-12-24T11:30:00Z', result: 'ok' }),
+      run(2, { end: '2026-12-24T11:20:00Z', result: 'ok', apply: false }),
+      run(1, { end: '2026-12-24T11:10:00Z', result: 'failed', detail: 'why' }),
+      run(0, { end: '2026-12-22T11:10:00Z', result: 'failed' }),
+    ])); // prettier-ignore
+    expect(short(list)).toEqual([
+      'deploy pve1 done',
+      'deploy pve1 failed',
+      'deploy pve1 waiting',
+      'deploy pbs running',
+      'machine Dell R660 X1 waiting',
+      'dhcp eth0 running',
+    ]);
+    expect(list[2]).toMatchObject({ project: 'p1', projectName: 'prod', question: { kind: 'confirm', text: 'Go on?' } }); // prettier-ignore
+  });
+
+  it('with a locked key nobody follows a script, and a machine that is gone asks no more', () => {
+    const list = activity.list(true, deployments([run(1, {})], false, NOW - HOUR));
+    expect(short(list)).toEqual(['deploy pve1 waiting', 'dhcp eth0 running']);
+    expect(list[0]!.question).toEqual({ kind: 'unlock', text: '' });
+  });
+
+  it('who only looks sees the reads, and nothing of the deployments', async () => {
+    activity.begin({ kind: 'read', name: 'prod', server: 'a' });
+    activity.begin({ kind: 'guest', name: 'dns', project: 'p1' });
+    const ask = async (all: boolean) => {
+      const r = await api({ activity, all, deployments: deployments([run(1, {})]), projects: null, servers: null } as never, '/api/activity', new URLSearchParams(), null); // prettier-ignore
+      return short((JSON.parse(String(r!.body)) as { items: ActivityItem[] }).items);
+    };
+    expect(await ask(false)).toEqual(['read prod running']);
+    expect(await ask(true)).toHaveLength(5);
+    expect(mayAsk('viewer', true, '/api/activity')).toBe(true);
+  });
+});
+
+const item = (id: string, more: Partial<ActivityItem>): ActivityItem => ({ id, kind: 'read', state: 'running', name: id, since: '2026-12-24T12:00:00Z', ...more }); // prettier-ignore
+
+describe('the panel', () => {
+  it('keeps what belongs to other projects apart', () => {
+    const got = groupActivity(
+      [
+        item('mine', { server: 'a' }),
+        item('other', { server: 'b' }),
+        item('asks', { kind: 'deploy', project: 'p1', state: 'waiting' }),
+        item('theirs', { kind: 'deploy', project: 'p2', state: 'waiting' }),
+        item('theirs, over', { kind: 'deploy', project: 'p2', state: 'done', end: 'x' }),
+        item('iso', { kind: 'isoDownload', state: 'done', end: 'x' }),
+      ],
+      { id: 'p1', connections: new Set(['a']) },
+    );
+    const ids = Object.fromEntries(Object.entries(got).map(([k, l]) => [k, l.map((i: ActivityItem) => i.id)])); // prettier-ignore
+    expect(ids).toEqual({ waiting: ['asks'], running: ['mine'], finished: ['iso'], others: ['other', 'theirs'] }); // prettier-ignore
+    // While a new project is made, nothing is of it.
+    expect(groupActivity([item('a', { server: 'a' })], null).others).toHaveLength(1);
+  });
+
+  it('leads to where each thing is', () => {
+    const to = (more: Partial<ActivityItem>, runs = false) => placeOf(item('pve1', more), runs);
+    expect(to({ of: 'cluster' })!.route).toEqual({ view: 'wizard', step: 'servers' });
+    expect(to({ of: 'cluster' }, true)!.route).toEqual({ view: 'status' });
+    expect(to({ of: 'device' }, true)!.route).toEqual({ view: 'security' });
+    expect(to({ kind: 'guest', guest: 200 })!.route).toEqual({ view: 'guests', guest: 200 });
+    expect(to({ kind: 'deploy', number: 1 })!.at).toBe('[data-guide="host pve1"]');
+    expect(to({ kind: 'deploy', question: { kind: 'unlock', text: '' } })!.at).toContain('locked');
+    expect(to({ kind: 'connect' })).toBeNull();
+    // What it goes to is there.
+    const page = readFileSync('src/components/service/DeployView.tsx', 'utf8');
+    expect(page).toContain('data-guide={`host ${s.hostname}`}');
+    expect(page).toContain('id="deploy-locked"');
+  });
+});
+
+describe('a read whose page was left', () => {
+  it('is taken in once, by the page or for it', () => {
+    startedRead('a', 'p1', [item('old', { server: 'a', state: 'done', end: 'x' })]);
+    // The one from before is not it, and the new one still runs.
+    expect(endedReads([item('old', { server: 'a', state: 'done', end: 'x' })])).toEqual([]);
+    expect(endedReads([item('new', { server: 'a' })])).toEqual([]);
+    const ended = [item('new', { server: 'a', state: 'done', end: 'y' })];
+    expect(endedReads(ended)).toEqual([{ server: 'a', project: 'p1', ok: true }]);
+    expect(endedReads(ended)).toEqual([]);
+
+    startedRead('a', 'p1');
+    expect(takeRead('a', 'p2')).toBe(false);
+    expect([takeRead('a', 'p1'), takeRead('a', 'p1')]).toEqual([true, false]);
+    startedRead('a', 'p1');
+    expect(endedReads([item('n', { server: 'a', state: 'failed', end: 'y' })])[0]!.ok).toBe(false);
+  });
+
+  it('is left to a page that takes it', () => {
+    const gone = takesReads();
+    expect(nobodyTakes()).toBe(false);
+    gone();
+    expect(nobodyTakes()).toBe(true);
+  });
+});

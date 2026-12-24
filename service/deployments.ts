@@ -1,3 +1,4 @@
+import type { Activity } from './activity.ts';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
@@ -19,6 +20,18 @@ const ID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|legac
 export const LEGACY = 'legacy';
 
 export class Deployments {
+  private said: Activity | null = null;
+  /** Where the store of ISOs and the builds say what they do. */
+  set activity(activity: Activity) {
+    this.said = activity;
+    this.options.isos!.activity = activity;
+    for (const [id, d] of this.made) this.tell(id, d);
+  }
+  private tell(id: string, d: ProjectDeployment) {
+    d.iso.begin =
+      this.said && ((name) => this.said!.begin({ kind: 'isoBuild', project: id, name }));
+  }
+
   private readonly root: string;
   private readonly log: (line: string) => void;
   private readonly options: Options;
@@ -68,6 +81,7 @@ export class Deployments {
   private load(id: string): ProjectDeployment {
     const d = new ProjectDeployment(join(this.root, id), this.log, this.options);
     this.made.set(id, d);
+    this.tell(id, d);
     return d;
   }
 
@@ -81,6 +95,8 @@ export class Deployments {
     if (!d) throw new ServiceError('notFound');
     return d;
   }
+
+  each = () => [...this.made].map(([id, deployment]) => ({ id, deployment }));
 
   /** All open deployments, for the Projects menu. */
   list(): DeploymentSummary[] {

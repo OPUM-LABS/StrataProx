@@ -8,6 +8,102 @@ export const service = {
     text: 'The login has expired or StrataProx was restarted. Your projects are still in this browser.',
     again: 'Sign in again',
   },
+  /** The panel over every page. */
+  activity: {
+    title: 'Activity',
+    close: 'Close',
+    waits: (n: number) => (n === 1 ? '1 question' : `${n} questions`),
+    runs: (n: number) => `${n} running`,
+    failed: (n: number) => `${n} failed`,
+    ended: (n: number) => `${n} finished`,
+    none: 'Nothing is running.',
+    noneText:
+      'What takes a while is shown here, whichever page you start it on. It goes on when you open another page.',
+    groups: {
+      waiting: 'Waits for you',
+      running: 'Running',
+      finished: 'Finished in the last 24 hours',
+      others: 'In other projects',
+    },
+    since: (time: string) => `since ${time}`,
+    answer: 'Answer',
+    show: 'Show',
+    script: (host: string, step: string, real: boolean) =>
+      `${host}: ${step}${real ? '' : ' (only looks)'}`,
+    steps: {
+      check: 'check',
+      setup: 'setup script',
+      cluster: 'cluster script',
+      join: 'join the cluster',
+      read: 'read',
+      backup: 'backup server script',
+      disks: 'clear disks',
+      restore: 'restore the guests',
+    },
+    asks: {
+      disks: 'It asks which disks to clear.',
+      erase: 'It asks whether to erase disks.',
+      secret: 'It asks for a password.',
+      unlock:
+        'The key of the deployment is locked. The script goes on there, but StrataProx cannot follow it.',
+    },
+    what: {
+      read: {
+        running: (name: string) => `Reading ${name}`,
+        done: (name: string) => `${name} was read`,
+        failed: (name: string) => `${name} could not be read`,
+      },
+      readOnce: {
+        running: (name: string) => `Reading the cluster of ${name}`,
+        done: (name: string) => `The cluster of ${name} was read`,
+        failed: (name: string) => `The cluster of ${name} could not be read`,
+      },
+      connect: {
+        running: (name: string) => `Signing in to ${name}`,
+        done: (name: string) => `Signed in to ${name}`,
+        failed: (name: string) => `${name} could not be set up`,
+      },
+      security: {
+        running: (name: string) => `Looking for vulnerabilities on ${name}`,
+        done: (name: string) => `Vulnerabilities compared: ${name}`,
+        failed: (name: string) => `Vulnerabilities not compared: ${name}`,
+      },
+      isoDownload: {
+        running: (name: string) => `Downloading ${name}`,
+        done: (name: string) => `${name} was downloaded`,
+        failed: (name: string) => `${name} was not downloaded`,
+      },
+      isoUpload: {
+        running: () => 'Taking in an ISO',
+        done: (name: string) => `${name} was taken in`,
+        failed: () => 'The ISO was not taken in',
+      },
+      isoBuild: {
+        running: () => 'Building the ISO for the installation',
+        done: () => 'The ISO for the installation is ready',
+        failed: () => 'The ISO for the installation was not built',
+      },
+      guest: {
+        running: (name: string) => `Creating ${name}`,
+        done: (name: string) => `${name} was created`,
+        failed: (name: string) => `${name} was not created`,
+      },
+      preview: {
+        running: (name: string) => `Preparing ${name}`,
+        failed: (name: string) => `${name} could not be prepared`,
+      },
+      machine: {
+        running: (name: string) => `Which server does this become? ${name}`,
+        done: (name: string) => name,
+        failed: (name: string) => name,
+      },
+      dhcp: {
+        running: (card: string) => `Hands out addresses on ${card} for the installation`,
+        done: (card: string) => card,
+        failed: (card: string) => card,
+      },
+    },
+  },
   reading: {
     title: 'Read over SSH',
     none: 'No server of this project is connected yet. In a cluster one server is enough: it reads the others too.',

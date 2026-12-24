@@ -24,6 +24,13 @@ A project without a connection gets one wherever the servers are read, for examp
 
 You can read the same servers as often as you like, with **“Read again”**. A new read replaces the one before.
 
+## While it reads
+
+You need not wait on the page. **“Activity”** at the top of every page shows what is running, and what came of it in the
+last 24 hours. A read started in the design waits under **Read your servers** until you decide what to take over; this
+holds as long as the tab stays open. The same panel shows downloads, new VMs, and the scripts of a deployment. When a script asks
+something, the button turns yellow and the title of the tab has the number of questions.
+
 ## The server does not accept the key, or its collector is too old
 
 Under the message, enter the root password and choose **“Set it up again”**. There is no need to remove the server, and

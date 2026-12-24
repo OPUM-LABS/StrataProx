@@ -733,3 +733,49 @@ export interface SecurityState {
   /** It is about the newest read and the newest lists. */
   fresh: boolean;
 }
+
+/** Something that takes a while, on whichever page it was started. */
+export interface ActivityItem {
+  id: string;
+  /**
+   * `read`: a connected machine. `readOnce`: a cluster with its password. `connect`: the way in is
+   * set up or taken away. `machine`: a new one that asks which server it becomes.
+   */
+  kind:
+    | 'read'
+    | 'readOnce'
+    | 'connect'
+    | 'security'
+    | 'isoDownload'
+    | 'isoUpload'
+    | 'isoBuild'
+    | 'guest'
+    | 'deploy'
+    | 'machine'
+    | 'dhcp';
+  /** `waiting`: nothing goes on until somebody answers. */
+  state: 'waiting' | 'running' | 'done' | 'failed';
+  /** A host, a guest or a file. */
+  name: string;
+  /** The project it belongs to, or the connection (`server`) that a project uses. */
+  project?: string;
+  projectName?: string;
+  server?: string;
+  /** Of a read: what is read. */
+  of?: 'cluster' | 'backup' | 'device';
+  /** Of a guest. */
+  guest?: number;
+  phase?: 'preview' | 'create';
+  /** Of a script in a deployment: on which server, and whether it changes something. */
+  number?: number;
+  step?: DeployStep;
+  apply?: boolean;
+  /** `unlock`: the key of the deployment is needed again before anybody can follow it. */
+  question?: { kind: DeployQuestion['kind'] | 'unlock'; text: string };
+  since: string;
+  end?: string;
+  /** From 0 to 1. */
+  progress?: number;
+  /** What went wrong, as the machine says it. */
+  detail?: string;
+}

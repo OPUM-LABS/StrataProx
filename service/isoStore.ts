@@ -1,3 +1,4 @@
+import type { Activity, Ended } from './activity.ts';
 import { createHash } from 'node:crypto';
 import {
   createReadStream,
@@ -72,9 +73,12 @@ interface Job {
   shown: NonNullable<IsoState['job']>;
   part: string;
   stop: AbortController;
+  ended: Ended;
 }
 
 export class IsoStore {
+  /** Where it says what it does; none in most tests. */
+  activity: Activity | null = null;
   readonly dir: string;
   private readonly log: (line: string) => void;
   private readonly fetchText: (url: string) => Promise<string>;
@@ -247,6 +251,11 @@ export class IsoStore {
       shown: { kind, name, done: 0, total, error: null },
       part: join(this.dir, `.${kind}-${++this.jobs}.part`),
       stop: new AbortController(),
+      ended:
+        this.activity?.begin(
+          { kind: kind === 'download' ? 'isoDownload' : 'isoUpload', name: name ?? 'ISO' },
+          () => (job.shown.total > 0 ? job.shown.done / job.shown.total : null),
+        ) ?? (() => undefined),
     };
     this.job = job;
     return job;
@@ -255,8 +264,9 @@ export class IsoStore {
   private fail(job: Job, e: unknown) {
     rmSync(job.part, { force: true });
     // Stopped by hand: nobody has to be told.
-    if (job.stop.signal.aborted) return;
+    if (job.stop.signal.aborted) return job.ended(null);
     job.shown.error = (e as Error).message.slice(0, 300) || 'failed';
+    job.ended('failed', job.shown.error);
     this.log(`ISO ${job.shown.kind} failed: ${(e as Error).message}`);
   }
 
@@ -282,6 +292,7 @@ export class IsoStore {
     renameSync(job.part, join(this.dir, name));
     this.record(name, { sha256, verified, at: new Date().toISOString() });
     job.shown.done = job.shown.total + 1;
+    job.ended('done', '', { name });
   }
 
   /** Downloads one of the offered ISOs and checks its SHA-256; runs on after the request. */
@@ -327,6 +338,7 @@ export class IsoStore {
     } catch (e) {
       if (e instanceof ServiceError) {
         rmSync(job.part, { force: true });
+        job.ended('failed');
         if (this.job === job) this.job = null;
         throw e;
       }

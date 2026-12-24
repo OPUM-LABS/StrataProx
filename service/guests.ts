@@ -1,3 +1,4 @@
+import type { Activity } from './activity.ts';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,6 +52,8 @@ interface Options {
 }
 
 export class GuestCreator {
+  /** Where it says what it does; none in most tests. */
+  activity: Activity | null = null;
   private readonly dir: string;
   private readonly log: (line: string) => void;
   private readonly options: Options;
@@ -166,6 +169,10 @@ export class GuestCreator {
     this.jobs.set(id, job);
     const stop = new AbortController();
     this.running.set(id, stop);
+    const ended = this.activity?.begin({
+      ...{ kind: 'guest', project: id, guest: guest.id, name: guest.name },
+      phase: given.apply ? 'create' : 'preview',
+    });
     const target = {
       id: server.hostname,
       host: at.host,
@@ -202,9 +209,15 @@ export class GuestCreator {
         }
       }
       job.result = result;
+      // A preview that went well waits on its page; only what goes wrong is news.
+      ended?.(
+        result !== 'ok' ? 'failed' : given.apply ? 'done' : null,
+        result === 'ok' ? '' : result,
+      );
     })()
       .catch((e: unknown) => {
         job.result = 'failed';
+        ended?.('failed', String(e));
         this.log(`Guest ${guest.id} on ${server.hostname}: ${String(e)}`);
       })
       .finally(() => this.running.delete(id));

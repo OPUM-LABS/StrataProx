@@ -108,7 +108,7 @@ docker compose logs strataprox              # shows the setup code
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
   pool size, per server if they differ, accounting for the nearfull ratio and for recovery
   after a disk or server failure.
-- **Health check** with a page of its own: more than 130 Proxmox best-practice rules (quorum, Corosync, Ceph, single
+- **Design check** with a page of its own: more than 130 Proxmox best-practice rules (quorum, Corosync, Ceph, single
   points of failure, backups) with a score. Risky but workable designs can be **accepted with a
   written reason**; the acceptance is voided when the relevant inputs change. It can carry who decided and a day to
   look at it again. What no server tells is asked in a few questions, and recommendations that do
@@ -137,6 +137,8 @@ docker compose logs strataprox              # shows the setup code
 - **Look after the cluster:** what is wrong and what is due today, how old the newest backup of each guest is and whether
   it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
   who may do what, and the firewall rules
+- **Activity:** on every page you see what is running, what waits for your answer and what has finished, wherever you
+  started it (self-hosted only)
 - **Known vulnerabilities:** which ones your servers, containers, Docker images, NAS, OPNsense, pfSense, UniFi, other Linux machines and (if you
   allow it) VMs have, which are used in attacks, what to update, and what could not be checked. Only by what the
   makers of the packages say, and nothing about your network goes out. For switches, firewalls and UPS cards it reminds
@@ -151,7 +153,7 @@ docker compose logs strataprox              # shows the setup code
   checks, shows what it would run, and never touches a guest that is there.
 - **Export:** all files as a ZIP, JSON project files and links.
 - **Several people, self-hosted only:** each with a login of their own, as administrator, editor or viewer
-- **English and German:** follows the browser language, switchable in the top bar. Everything is
+- **English and German:** follows the browser language, switchable in the menu at the top. Everything is
   translated, including the design checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.
 - **Sample projects:** Ceph on three servers, ZFS replication, a homelab of two servers with QDevice, full mesh, iSCSI SAN,

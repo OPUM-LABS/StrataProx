@@ -432,6 +432,8 @@ export class ProjectDeployment {
     return this.dhcp.state(this.owner);
   }
 
+  dhcpSince = () => (this.stored ? (this.dhcp?.since(this.owner) ?? null) : null);
+
   async dhcpStart(settings: DhcpSettings): Promise<void> {
     if (!this.stored) throw new ServiceError('notFound');
     if (!this.dhcp) throw new ServiceError('noDhcp');

@@ -28,6 +28,7 @@ import type { SearchAction } from '../search/SearchDialog.tsx';
 import { useGuestActions } from '../guests/useGuestActions.ts';
 import { resetOpenProject } from '../projects/resetProject.ts';
 import type { TopTab } from '../../lib/places.ts';
+import { ActivityButton } from './ActivityPanel.tsx';
 import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
@@ -321,7 +322,7 @@ export function TopBar({
           <span className="text-base font-semibold tracking-tight">{APP_NAME}</span>
         </div>
 
-        <div className="flex min-w-60 flex-1 items-center gap-2">
+        <div className="flex min-w-48 flex-1 items-center gap-2">
           <ProjectMenu
             onResult={onLibraryResult}
             onCreate={onCreate}
@@ -375,7 +376,11 @@ export function TopBar({
             <SearchButton actions={actions} />
           </>
         )}
-        <AppMenu onAccess={onAccess} onSettings={view === 'access'} />
+        {/* At the right edge also where the bar wraps, so that the menu has room. */}
+        <div className="ml-auto flex items-center gap-0.5">
+          <ActivityButton making={making} />
+          <AppMenu onAccess={onAccess} onSettings={view === 'access'} />
+        </div>
       </div>
       {pending && !making && view !== 'change' && (
         // An edit of a running cluster: asked at once, before more edits hide what it was.

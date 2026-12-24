@@ -1,3 +1,4 @@
+import type { Activity } from './activity.ts';
 import { currentZone } from './settings.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -130,6 +131,8 @@ function describe(text: string): Omit<NonNullable<ServiceServer['last']>, 'at'> 
 }
 
 export class Servers {
+  /** Where it says what it does; none in most tests. */
+  activity: Activity | null = null;
   private readonly dataDir: string;
   private readonly log: (line: string) => void;
   private readonly now: () => number;
@@ -486,6 +489,8 @@ export class Servers {
     if (this.running.has(key)) throw new ServiceError('busy');
     const stop = new AbortController();
     this.running.set(key, stop);
+    const ended = this.activity?.begin({ kind: 'connect', name: address });
+    let ok = false;
     try {
       const target = { id: 'connect', host, port, hostKey, user: machine ?? this.user };
       const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(120_000)]);
@@ -506,8 +511,10 @@ export class Servers {
       if (no === 'homeOpen') throw new ServiceError('homeOpen');
       if (no || (machine && r.code !== 0 && NO_SUDO.test(r.output)))
         throw new ServiceError('noSudo');
-      return r.code === 0 ? { ok: true } : { output: r.output };
+      ok = r.code === 0;
+      return ok ? { ok: true } : { output: r.output };
     } finally {
+      ended?.(ok ? 'done' : 'failed');
       this.running.delete(key);
     }
   }
@@ -579,6 +586,8 @@ export class Servers {
     const stop = new AbortController();
     this.running.set(key, stop);
     const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
+    const ended = this.activity?.begin({ kind: 'readOnce', name });
+    let ok = false;
     try {
       const target = { id: 'cluster', host: at.host, port: at.port, hostKey, user: this.user };
       const r = await runWithPassword(
@@ -593,8 +602,10 @@ export class Servers {
       if (r.failure?.kind === 'hostKey' || r.failure?.kind === 'unreachable')
         throw new ServiceError('noAnswer');
       this.log(`Cluster read with password: ${name}${r.code === 0 ? '' : ' (failed)'}`);
-      return r.code === 0 && r.stdout.trim() ? { text: r.stdout } : { output: r.output };
+      ok = r.code === 0 && r.stdout.trim() !== '';
+      return ok ? { text: r.stdout } : { output: r.output };
     } finally {
+      ended?.(ok ? 'done' : 'failed');
       this.running.delete(key);
     }
   }
@@ -609,6 +620,10 @@ export class Servers {
     if (server.manual) return Promise.resolve();
     const stop = new AbortController();
     this.running.set(id, stop);
+    const ended = this.activity?.begin({
+      ...{ kind: 'read', server: id, name: server.last?.name || server.address },
+      of: server.machine ? 'device' : server.last?.backup ? 'backup' : 'cluster',
+    });
     server.peers = peers;
     const { host, port } = splitAddress(server.address)!;
     readKey(this.dataDir);
@@ -626,7 +641,7 @@ export class Servers {
     )
       .then((r) => {
         // Removed in the meantime.
-        if (!this.list.includes(server)) return;
+        if (!this.list.includes(server)) return ended?.(null);
         const at = new Date(this.now()).toISOString();
         const text =
           'text' in r
@@ -650,16 +665,24 @@ export class Servers {
           }
           server.last = { at, ...found };
           server.error = null;
+          ended?.('done', '', {
+            name: found.name || server.address,
+            ...(found.backup ? { of: 'backup' as const } : {}),
+          });
           server.collector = server.firewall || server.nas ? lineOf(server) : r.collector;
           this.log(`Read ${server.address}: ${found.servers} servers, ${found.failed} failed`);
         } else {
           server.error =
             'text' in r ? { at, kind: 'data', detail: '' } : { at, kind: r.kind, detail: r.detail };
+          ended?.('failed', server.error.detail || server.error.kind);
           this.log(`Read ${server.address}: ${server.error.kind} ${server.error.detail}`.trim());
         }
         this.save();
       })
-      .catch((e: unknown) => this.log(`Read ${server.address}: ${String(e)}`))
+      .catch((e: unknown) => {
+        ended?.('failed', String(e));
+        this.log(`Read ${server.address}: ${String(e)}`);
+      })
       .finally(() => this.running.delete(id));
   }
 

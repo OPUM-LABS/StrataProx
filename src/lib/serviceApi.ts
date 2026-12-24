@@ -2,6 +2,7 @@ import type { KnownAttack } from '../engine/handDevices.ts';
 import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import type {
+  ActivityItem,
   Deployment,
   DeploymentSummary,
   DhcpSettings,
@@ -37,8 +38,14 @@ export class ServiceFailure extends Error {
 const deployPath = (path: string, id = projectLibrary().getIndex().activeId) =>
   path === 'deploy' || path.startsWith('deploy/') ? `deploy/${id}${path.slice(6)}` : path;
 
+/** Something was asked for that can take a while (store/activity.ts). */
+export const ASKED = 'strataprox:asked';
+
 async function ask(path: string, body?: unknown, project?: string): Promise<Response> {
   let r: Response;
+  const asked = () => window.dispatchEvent(new Event(ASKED));
+  // Some answer only when all is done: what began shows before.
+  if (body !== undefined) window.setTimeout(asked, 300);
   try {
     r = await fetch(`./api/${deployPath(path, project)}`, {
       cache: 'no-store',
@@ -47,12 +54,15 @@ async function ask(path: string, body?: unknown, project?: string): Promise<Resp
   } catch {
     throw new ServiceFailure('offline');
   }
+  if (body !== undefined) asked();
   if (r.ok) return r;
   if (r.status === 401) throw new ServiceFailure('signedOut');
   const answer = (await r.json().catch(() => ({}))) as { error?: ServiceErrorCode };
   throw new ServiceFailure(answer.error ?? 'offline');
 }
 
+export const activityNow = async () =>
+  ((await (await ask('activity')).json()) as { items: ActivityItem[] }).items;
 export const serviceState = async () => (await (await ask('servers')).json()) as ServiceState;
 export const scanServer = async (address: string) =>
   (await (await ask('servers/scan', { address })).json()) as {
