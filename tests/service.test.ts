@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { Customers } from '../service/customers.ts';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:https';
 import type { IncomingHttpHeaders } from 'node:http';
@@ -121,6 +122,7 @@ describe('the self-hosted service', TIMEOUT, () => {
         login: new Login(data, () => now),
         app: readApp(app),
         servers: new Servers(data, (l) => logs.push(l)),
+        customers: new Customers(data),
         projects: new Projects(data, (l) => logs.push(l)),
         deployments: null,
         log: (l) => logs.push(l),
@@ -347,10 +349,14 @@ describe('the self-hosted service', TIMEOUT, () => {
     expect(await call('/api/projects')).toEqual([
       200,
       {
+        me: { name: 'admin', role: 'admin' },
+        whole: true,
+        customers: [{ id: 'own', name: '', right: 'edit' }],
         service: expect.stringMatching(/^[0-9a-f]{16}$/) as string,
         version: expect.any(String) as string,
         projects: [expect.objectContaining({ id, revision: 1 })],
         deleted: [],
+        purged: [],
         build: expect.any(String),
       },
     ]);

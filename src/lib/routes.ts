@@ -46,7 +46,7 @@ export type StartWith = (typeof START_WITH)[number];
 /** Pages whose address is only their name. */
 const PLAIN_VIEWS = [
   ...(['health', 'projects', 'docs', 'operation', 'tasks', 'status', 'loss', 'check'] as const),
-  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'deploy'] as const), // prettier-ignore
+  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'deploy', 'moves'] as const), // prettier-ignore
 ] as const;
 
 export type Route =
@@ -102,6 +102,8 @@ export type Route =
   | { view: 'rebuild' }
   /** VMs and containers: all of them, the one with this ID (v1.28), or the guide. */
   | { view: 'guests'; guest?: number; guide?: true; table?: true }
+  /** VMs that move here from VMware or Hyper-V, one by one. */
+  | { view: 'moves' }
   /** A change to the running cluster (v1.8 item 4). */
   | { view: 'change'; repair?: Repair }
   /** A shared project in the link (see lib/shareLink.ts). */

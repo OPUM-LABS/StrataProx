@@ -64,6 +64,11 @@ async function ask(path: string, body?: unknown, project?: string): Promise<Resp
   throw new ServiceFailure(answer.error ?? 'offline');
 }
 
+export const readJson = async <T>(path: string): Promise<T> =>
+  (await (await ask(path)).json()) as T;
+export const postJson = async <T = object>(path: string, body: object): Promise<T> =>
+  (await (await ask(path, body)).json()) as T;
+
 export const activityNow = async () =>
   ((await (await ask('activity')).json()) as { items: ActivityItem[] }).items;
 export const serviceState = async () => (await (await ask('servers')).json()) as ServiceState;

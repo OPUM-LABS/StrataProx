@@ -1,13 +1,22 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
+import { whatChanged } from '../../engine/whatChanged.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import type { ProjectInfo } from '../../lib/serviceTypes.ts';
 import { parseProjectFile } from '../../model/projectFile.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
-import { projectRevision, projectRevisions, serviceProjects } from '../../store/serviceProjects.ts';
+import {
+  projectRevision,
+  projectRevisions,
+  serviceProjectApi,
+  serviceProjects,
+} from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+
+/** Settings named in one line. */
+const TOLD = 12;
 
 interface Props {
   /** The project whose versions are shown, and its name. */
@@ -23,7 +32,10 @@ interface Props {
  */
 export function ProjectVersionsDialog({ id, name, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  const t = useT().projects.versions;
+  const messages = useT();
+  const t = messages.projects.versions;
+  const w = messages.projects.whatChanged;
+  const [told, setTold] = useState<{ revision: number; text: string } | null>(null);
   // With seconds: versions often come within a minute.
   const date = new Intl.DateTimeFormat(useDateLocale(), {
     dateStyle: 'medium',
@@ -67,6 +79,31 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
         () => setMessage({ tone: 'error', text: t.unreachable }),
       )
       .finally(() => setBusy(null));
+  };
+
+  /** What the next version, or the one of now, made of this one, and who it was. */
+  const tell = async (r: ProjectInfo, next: ProjectInfo | undefined) => {
+    if (told?.revision === r.revision) return setTold(null);
+    setBusy(`w${r.revision}`);
+    try {
+      const [a, b] = await Promise.all([
+        projectRevision(id, r.revision),
+        next ? projectRevision(id, next.revision) : serviceProjectApi.get(id),
+      ]);
+      const [from, to] = [parseProjectFile(a.text), parseProjectFile(b.text)];
+      if (!from.ok || !to.ok) throw new Error('unreadable');
+      const all = whatChanged(from.project, to.project, messages);
+      const what =
+        all
+          .slice(0, TOLD)
+          .map((c) => (c.to ? `${c.label} (${c.to})` : c.label))
+          .join(' · ') + (all.length > TOLD ? ` ${w.more(all.length - TOLD)}` : '');
+      setTold({ revision: r.revision, text: w.then(b.by ?? '', what || w.nothing) });
+    } catch {
+      setMessage({ tone: 'error', text: t.unreachable });
+    } finally {
+      setBusy(null);
+    }
   };
 
   const restore = (r: ProjectInfo) =>
@@ -117,7 +154,7 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
             <p>{t.none}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-              {revisions.map((r) => (
+              {revisions.map((r, i) => (
                 <li key={r.revision} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="min-w-0 flex-1">
                     <span className="block">{date.format(new Date(r.savedAt))}</span>
@@ -145,6 +182,14 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                     {t.compare}
                   </a>
                   <Button
+                    variant="ghost"
+                    busy={busy === `w${r.revision}`}
+                    aria-expanded={told?.revision === r.revision}
+                    onClick={() => void tell(r, revisions[i - 1])}
+                  >
+                    {told?.revision === r.revision ? w.hide : w.after}
+                  </Button>
+                  <Button
                     busy={busy === `c${r.revision}`}
                     disabled={busy !== null}
                     onClick={() => copy(r)}
@@ -161,6 +206,9 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                   >
                     {t.restore}
                   </Button>
+                  {told?.revision === r.revision && (
+                    <p className="basis-full rounded-sm bg-slate-500/10 px-3 py-2">{told.text}</p>
+                  )}
                 </li>
               ))}
             </ul>

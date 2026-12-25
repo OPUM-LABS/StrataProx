@@ -9,7 +9,7 @@ import {
   moveBridge,
   removeBridge,
 } from '../engine/moreBridges.ts';
-import type { Device, GuestVlan, MoreBridge, NicRound, RestoreTests, UpdateRound } from '../model/schema.ts'; // prettier-ignore
+import type { Device, GuestVlan, MoreBridge, Move, NicRound, RestoreTests, UpdateRound } from '../model/schema.ts'; // prettier-ignore
 import { type Rename, withCardNames } from '../engine/nicRename.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
@@ -132,6 +132,8 @@ export interface ProjectState extends ProjectData {
   updateSecurity: (patch: Partial<Config['security']>) => void;
   updateNotifications: (patch: Partial<Config['notifications']>) => void;
   updateMigration: (patch: Partial<Config['migration']>) => void;
+  /** The VMs that move here (engine/moves.ts). */
+  setMoves: (fn: (moves: Move[]) => Move[]) => void;
   updatePower: (patch: Partial<Config['power']>) => void;
   updateWindows: (patch: Partial<Config['windows']>) => void;
   updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
@@ -370,6 +372,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.backupServer ? { backupServer: state.backupServer } : {}),
     ...(state.updateRound ? { updateRound: state.updateRound } : {}),
     ...(state.nicRound ? { nicRound: state.nicRound } : {}),
+    ...(state.moves ? { moves: state.moves } : {}),
     ...(state.restoreTests ? { restoreTests: state.restoreTests } : {}),
   };
 }
@@ -401,9 +404,17 @@ function asBefore(p: OfServers, change: Change): OfServers {
 export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
   const backend = () => storage ?? localStorage;
   const saving = savingState();
+  /** Somebody may only look at the open project (store/lookOnly.ts): then nothing changes it. */
+  const guard = { blocked: () => false, refused: () => undefined as void };
+  /** Opening a project is no change of it. */
+  let opening = false;
   const store = createStore<ProjectState>()(
     persist(
-      (set, get): ProjectState => {
+      (put, get): ProjectState => {
+        const set: typeof put = (next) => {
+          if (!opening && guard.blocked()) return guard.refused();
+          put(next);
+        };
         /**
          * Applies a config change and bumps `meta.updatedAt`. In a running cluster without an
          * open change the first edit keeps the design before it, so that StrataProx can ask what
@@ -1111,6 +1122,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               updateRound: undefined,
               nicRound: undefined,
               restoreTests: undefined,
+              moves: undefined,
             });
             const before: ProjectData = {
               ...structuredClone(kept),
@@ -1151,6 +1163,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           loadProject: (project) => {
             // A simulated failure names servers and links of the project it was made for.
             useFailure.getState().setScenario(null);
+            opening = true;
             set({
               change: undefined,
               asRuns: undefined,
@@ -1165,6 +1178,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               updateRound: undefined,
               nicRound: undefined,
               restoreTests: undefined,
+              moves: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1174,6 +1188,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               restoredFrom: null,
             });
             followGuests();
+            opening = false;
           },
           resetProject: () => {
             useFailure.getState().setScenario(null);
@@ -1191,6 +1206,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               updateRound: undefined,
               nicRound: undefined,
               restoreTests: undefined,
+              moves: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1224,6 +1240,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           },
           setDeployed: (deployed) => set({ deployed }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
+          // They are about the way here, not about how the cluster is built.
+          setMoves: (fn) =>
+            set((s) => {
+              const moves = fn(s.moves ?? []);
+              const migration = { ...s.config.migration, vms: moves.length };
+              const gb = Math.round(moves.flatMap((m) => m.disks).reduce((a, b) => a + b, 0));
+              if (gb > 0) migration.gb = gb;
+              else delete migration.gb;
+              const meta = { ...s.config.meta, updatedAt: now().toISOString() };
+              return { moves, config: { ...s.config, meta, migration } };
+            }),
           storeBackupServer: (backupServer) => set({ backupServer }),
           takeServerSettings: (settings) => setConfig((c) => withServerSettings(c, settings), true),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),
@@ -1272,7 +1299,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
       },
     ),
   );
-  return Object.assign(store, { saving });
+  return Object.assign(store, { saving, guard });
 }
 
 /** Whether the browser took the last save. */

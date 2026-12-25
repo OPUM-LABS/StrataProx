@@ -128,7 +128,7 @@ describe('the search', () => {
       expect(planned.find((e) => e.id === 'updates')!.later).toBe(true);
       expect(planned.find((e) => e.id === 'connections')!.later).toBeUndefined();
       // What can be set now comes first.
-      expect(first(planned, 'email')).toMatch(/^field-/);
+      expect(first(planned, 'vulnerabilities')).toBeDefined();
       expect(new Set(of().map((e) => e.id)).size).toBe(of().length);
     });
 

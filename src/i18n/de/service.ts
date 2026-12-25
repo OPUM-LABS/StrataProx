@@ -5,7 +5,7 @@ export const service: Translation<typeof en> = {
   signOut: 'Abmelden',
   signedOut: {
     title: 'Du bist abgemeldet',
-    text: 'Die Anmeldung ist abgelaufen oder StrataProx wurde neu gestartet. Deine Projekte sind weiterhin in diesem Browser.',
+    text: 'Die Anmeldung ist abgelaufen, StrataProx wurde neu gestartet, oder die Administration hat deinen Zugriff geändert. Bis du dich neu anmeldest, wird nichts mehr gespeichert; was noch nicht gesendet wurde, ist weiterhin in diesem Browser.',
     again: 'Neu anmelden',
   },
   activity: {
@@ -207,7 +207,7 @@ export const service: Translation<typeof en> = {
   mail: {
     title: 'E-Mail nach dem nächtlichen Lesen',
     intro:
-      'Freiwillig. StrataProx schickt, was nicht stimmt, was fällig ist, was nach einem Verlust fehlen würde und was das Lesen erledigt hat, für jedes Projekt, das einem verbundenen Server folgt.',
+      'Freiwillig, für dein eigenes Team: Sie nennt alle Kunden. StrataProx schickt, was nicht stimmt, was fällig ist, was nach einem Verlust fehlen würde und was das Lesen erledigt hat. Einen Bericht nur über einen Kunden stellst du unter Projekte in den Einstellungen dieses Kunden ein.',
     setUp: 'E-Mail einrichten',
     host: 'Mailserver (SMTP)',
     port: 'Port',
@@ -340,6 +340,7 @@ export const service: Translation<typeof en> = {
     busy: 'Auf diesem Server läuft schon etwas.',
     input: 'StrataProx nimmt das nicht an.',
     mailPassword: 'Gib das Passwort des Mailkontos ein.',
+    denied: 'Dazu fehlt dir das Recht. Die Administration kann es dir geben.',
     signedOut: 'Du bist abgemeldet. Seite neu laden, um dich wieder anzumelden.',
     offline: 'StrataProx antwortet nicht.',
     exists: 'Es gibt schon eine Bereitstellung. Diese zuerst beenden.',
@@ -1158,6 +1159,8 @@ export const service: Translation<typeof en> = {
       none: 'Keine Wiederherstellungscodes mehr',
       noneText:
         'Geht das Telefon verloren, hilft dann nur ein Zurücksetzen im Container. Erstelle welche und bewahre sie getrennt vom Telefon auf.',
+      noneInvited:
+        'Geht das Telefon verloren, kann dich nur die Administration wieder hereinlassen. Erstelle welche und bewahre sie getrennt vom Telefon auf.',
       go: 'Wiederherstellungscodes erstellen',
       make: 'Wiederherstellungscodes erstellen',
       makeNew: 'Neue erstellen',
@@ -1213,13 +1216,29 @@ export const service: Translation<typeof en> = {
       roles: {
         admin: {
           title: 'Administration',
-          text: 'Alles: auch Server einrichten, verbinden und sich um StrataProx und seine Personen kümmern.',
+          text: 'Alles, für alle Kunden: auch Server einrichten und verbinden und sich um StrataProx und seine Personen kümmern.',
         },
-        editor: {
-          title: 'Bearbeiten',
-          text: 'Projekte ändern und die verbundenen Server auslesen lassen. Nichts auf den Servern, nichts an StrataProx selbst.',
+        member: {
+          title: 'Ausgewählte Kunden und Projekte',
+          text: 'Was du unten auswählst, und sonst nichts. Nichts auf den Servern, nichts an StrataProx selbst.',
         },
-        viewer: { title: 'Ansehen', text: 'Alle Projekte anschauen, keines ändern.' },
+      },
+      rights: {
+        title: 'Was sichtbar und änderbar ist',
+        all: 'Alle Kunden',
+        allHint: 'Auch die, die später dazukommen.',
+        levels: { none: 'Nichts', view: 'Ansehen', edit: 'Bearbeiten' },
+        of: (name) => `Rechte für ${name}`,
+        projectsOf: (name) => `Projekte von ${name}`,
+        exceptions: (n) => (n === 1 ? '1 Projekt weicht ab' : `${n} Projekte weichen ab`),
+        nothing: 'Sieht noch nichts',
+        team: 'Gehört zu unserem Team',
+        teamText:
+          'Sieht auch, wer was gemacht hat, dazu Notizen unter Kollegen, Preise und Bestellungen. Lass es aus für jemanden beim Kunden. Wer ein Projekt bearbeiten darf, sieht sie dort in jedem Fall.',
+        copy: 'Gleiche Rechte wie …',
+        copyHint: 'Übernimmt die Rechte einer anderen Person; du kannst sie hier noch ändern.',
+        copied: (name) => `Das sind die Rechte von ${name}. Ändere sie, wenn du willst.`,
+        needed: 'Wähle mindestens einen Kunden oder ein Projekt.',
       },
       states: {
         invited: 'eingeladen, noch nicht angemeldet',
@@ -1227,8 +1246,7 @@ export const service: Translation<typeof en> = {
       },
       add: 'Jemanden hinzufügen',
       actions: { role: 'Rechte ändern', invite: 'Neu einladen', remove: 'Entfernen' },
-      askRole: (name) =>
-        `${name} wird abgemeldet und sieht die Änderung nach der nächsten Anmeldung.`,
+      askRole: (name) => `Das gilt sofort; ${name} bleibt angemeldet.`,
       askInvite: (name) =>
         `Bei verlorenem Telefon oder Passwort: Die Anmeldung von ${name} gilt nicht mehr, und mit einem neuen Code lässt sich eine andere wählen.`,
       askRemove: (name) =>
@@ -1242,7 +1260,21 @@ export const service: Translation<typeof en> = {
         `Der Code wird nur jetzt gezeigt und gilt einmal, bis am ${until}. Am besten gibst du ihn persönlich weiter oder in einer Nachricht, die sonst niemand lesen kann.`,
       message: (link, name, code) => `${link}\nName: ${name}\nCode: ${code}`,
       viewer:
-        'Du kannst hier alles anschauen. Änderungen an einem Projekt werden nicht behalten; dafür muss dir die Administration das Recht zum Bearbeiten geben.',
+        'Du kannst dieses Projekt ansehen, nicht ändern. Das Recht dazu kann dir die Administration geben.',
+      refused: 'Nicht geändert: Du darfst dieses Projekt nur ansehen.',
+      refusedShort: 'Nur ansehen',
+      own: {
+        title: 'Dein Name',
+        text: 'Unter ihm steht, was du machst, zum Beispiel eine erledigte Aufgabe. Du kannst dich auch damit anmelden; „admin“ geht weiterhin.',
+        save: 'Namen speichern',
+        done: 'Dein Name ist gespeichert.',
+      },
+      onlyOne: {
+        title: 'Eine zweite Person für die Administration',
+        text: 'Verlierst du Telefon und Wiederherstellungscodes, kann dich nur eine andere Person mit Administrationsrecht ohne Befehl auf dem Server neu einladen.',
+      },
+      askInviteFirst: (name) =>
+        `${name} ist das Konto vom Anfang. Bis der neue Code verwendet wird, kann es sich nicht anmelden.`,
       onlyLook:
         'Die Server neu auslesen können nur Personen, die bearbeiten oder administrieren dürfen.',
     },
@@ -1265,6 +1297,8 @@ export const service: Translation<typeof en> = {
         userRole: 'Rechte geändert',
         userInvited: 'Neu eingeladen',
         userRemoved: 'Jemand wurde entfernt',
+        customerAdded: 'Kunde hinzugefügt',
+        customerRemoved: 'Kunde ist gegangen',
       },
       all: (n) => `Alle ${n} anzeigen`,
     },

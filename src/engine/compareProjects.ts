@@ -6,6 +6,7 @@ import { haReadiness } from './haReadiness.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { evaluate } from './rulesEngine.ts';
 import { summaryFacts } from './summaryFacts.ts';
+import { whatChanged } from './whatChanged.ts';
 
 /**
  * Key numbers of two projects side by side (PLAN.md v1.5 item 6): health first, then the
@@ -59,7 +60,7 @@ export function compareProjects(
   const left = a ? keyNumbers(a, locale) : [];
   const right = b ? keyNumbers(b, locale) : [];
   const titles = [...new Set([...left, ...right].map((g) => g.title))];
-  return titles.map((title) => {
+  const groups = titles.map((title) => {
     const la = new Map(left.find((g) => g.title === title)?.facts ?? []);
     const lb = new Map(right.find((g) => g.title === title)?.facts ?? []);
     const labels = [...new Set([...la.keys(), ...lb.keys()])];
@@ -72,4 +73,13 @@ export function compareProjects(
       }),
     };
   });
+  if (!a || !b) return groups;
+  // The key numbers name what matters; this names whatever else is not the same.
+  const M = MESSAGES[locale];
+  const w = M.projects.whatChanged;
+  const rows = whatChanged(a, b, M).map((c) => ({
+    label: c.label,
+    ...{ a: c.from || w.differs, b: c.to || w.differs, differs: true },
+  }));
+  return rows.length > 0 ? [...groups, { title: w.every, rows }] : groups;
 }

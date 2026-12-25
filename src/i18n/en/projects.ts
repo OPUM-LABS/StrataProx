@@ -19,7 +19,7 @@ export const projects = {
     ways: {
       new: {
         title: 'A new cluster',
-        text: 'With one server or many, bought or not. You plan everything, from the network to the backup.',
+        text: 'With one server or many, bought or not. You plan everything, from the network to the backup, also when your VMs come from VMware or Hyper-V.',
       },
       running: {
         title: 'A running cluster',
@@ -124,9 +124,107 @@ export const projects = {
     unreachable: 'StrataProx cannot be reached. Try again in a moment.',
   },
   /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
+  /** Whose the projects are; only where several customers are looked after. */
+  customers: {
+    title: 'Customers and projects',
+    forWhom: 'For which customer?',
+    others: 'Projects',
+    own: 'Our own',
+    add: 'New customer',
+    name: 'Name of the customer',
+    nameHint: 'Their projects, connections, reports and the rights to see them belong together.',
+    known: 'There is a customer with this name already.',
+    create: 'Add the customer',
+    cancel: 'Cancel',
+    projects: (n: number) => (n === 0 ? 'no project' : n === 1 ? '1 project' : `${n} projects`),
+    needs: (n: number) => (n === 1 ? '1 project needs you' : `${n} projects need you`),
+    noProject: 'No project yet.',
+    newProject: 'New project',
+    settings: 'Settings',
+    settingsOf: (name: string) => `Settings of ${name}`,
+    close: 'Close',
+    rename: 'Name',
+    save: 'Save',
+    saved: 'Saved.',
+    move: 'Move to another customer',
+    moveTo: (project: string) => `Whose is “${project}”?`,
+    moveText:
+      'Whoever has rights for the new customer sees it from then on, and the others no more. Its connections go along.',
+    moved: (project: string, customer: string) => `“${project}” belongs to ${customer} now.`,
+    connections: 'Connections',
+    noConnections: 'None. They are made on the page Connections of a project.',
+    people: 'Who has access',
+    peopleText: 'Administrators see everything. Change the others under Settings → People.',
+    onlyAdmins: 'Only administrators.',
+    toPeople: 'To the people',
+    mail: {
+      title: 'Report for this customer',
+      text: 'After the nightly read: what is wrong and what is due in their projects, and nothing about anybody else. It goes out besides the email for your own team.',
+      to: 'Goes to',
+      toHint: 'Several addresses with commas between them; empty = nobody.',
+      language: 'Language',
+      noServer: 'First set up the mail server under Settings → Email.',
+      toServer: 'To the mail server',
+      invalid: 'This is not an email address.',
+    },
+    leave: {
+      title: 'This customer leaves',
+      text: 'Give them their documents first. Then everything of theirs can go for good.',
+      handOver: 'Projects → open → Documentation → Pass on & hand over',
+      go: 'Delete everything of theirs',
+      list: (projects: number, deleted: number, servers: number) =>
+        `Deleted for good: ${projects} ${projects === 1 ? 'project' : 'projects'} with all versions${deleted ? `, ${deleted} deleted before` : ''}, ${servers} ${servers === 1 ? 'connection' : 'connections'} with everything that was read, and the report by email. It cannot be brought back.`,
+      people: 'These people have no other customer. Remove them, too:',
+      type: (name: string) => `Type “${name}” to confirm`,
+      confirm: 'Delete for good',
+      running: 'A deployment of theirs is still open. End it first.',
+      done: (name: string) => `${name} is gone from StrataProx.`,
+      keys: (hosts: string) =>
+        `The key of StrataProx is still on: ${hosts}. Whoever looks after these servers can take the line that ends in “strataprox” out of /root/.ssh/authorized_keys.`,
+    },
+  },
+  /** What differs between two versions (engine/whatChanged.ts). */
+  openNamed: (name: string) => `Open the project “${name}”`,
+  whatChanged: {
+    title: 'What changed',
+    every: 'Every setting that differs',
+    differs: 'differs',
+    after: 'What changed after it',
+    hide: 'Hide',
+    then: (who: string, what: string) => `Then${who && `, by ${who}`}: ${what}`,
+    nothing: 'Nothing that counts.',
+    more: (n: number) => `and ${n} more`,
+    other: 'Something else',
+    parts: {
+      ...{ riskAcceptances: 'Accepted risks', checklistState: 'Ticks in the plan' },
+      ...{ testResults: 'Results of the tests', routinesDone: 'Tasks that are done' },
+      ...{ recordSigned: 'Handover record', taskLog: 'Log of the tasks' },
+      ...{ servers: 'What was read from the servers', guests: 'VMs and containers' },
+      ...{
+        change: 'The open change',
+        asRuns: 'The design as it runs',
+        history: 'Finished changes',
+      },
+      ...{ follows: 'Connection to the cluster', followsBackup: 'Connection to the backup server' },
+      ...{ devices: 'Devices beside the cluster', backupServer: 'What the backup server says' },
+      ...{ updateRound: 'Round of updates', nicRound: 'Names of the network cards' },
+      ...{ restoreTests: 'Tests of the backups', ready: 'Ready for a loss' },
+      ...{ deployed: 'End of the deployment', rebuild: 'Set up again after a loss' },
+      moves: 'VMs that move here',
+    },
+    areas: {
+      ...{ meta: 'About the project', cluster: 'Servers and cluster', network: 'Network' },
+      ...{ storage: 'Storage', backup: 'Backup', install: 'Installation' },
+      ...{ operations: 'Tasks', security: 'Security', notifications: 'Notifications' },
+      ...{ rooms: 'Rooms', report: 'Documents', migration: 'Move from another platform' },
+      ...{ windows: 'Windows licences', power: 'Power and UPS', monitoring: 'Monitoring' },
+      ...{ order: 'Order list', racks: 'Racks', switchFaces: 'Switch ports' },
+    },
+  },
   sync: {
     stored:
       'Kept by StrataProx: every browser that signs in sees the same projects. Older versions of each are kept.',
+    yours: 'What you may look at. An administrator decides what that is.',
     removeConfirm: (name: string) =>
       `Delete the project "${name}"? It is gone for every browser; StrataProx keeps a copy: you find it under “Deleted projects”.`,
     variant: (name: string) => `${name} (from this browser)`,
@@ -140,6 +238,20 @@ export const projects = {
       `“${name}”, which was open here, was deleted in another browser. You find it under “Deleted projects”.`,
     missing: (name: string) =>
       `StrataProx has “${name}” no more, though nobody deleted it. It is still in this browser: move it in to keep it there again.`,
+    closed: (name: string) =>
+      `You no longer have access to “${name}”, which was open here. An administrator can tell you why.`,
+    somebody: 'Somebody',
+    theirs: (who: string) => `${who} has just changed this project:`,
+    atOnce: (who: string, name: string) => `${who} and you changed “${name}” at the same time`,
+    merged: (who: string, name: string) =>
+      `${who} and you changed “${name}” at the same time. Both count. ${who} changed:`,
+    clash: (who: string) => `You both changed this. What ${who} entered counts now:`,
+    clashLine: (what: string, theirs: string, mine: string) =>
+      theirs && mine ? `${what}: ${theirs} (you: ${mine})` : what,
+    takeMine: 'Use mine',
+    tookMine: 'Yours counts now.',
+    here: (names: string) =>
+      `${names} also ${names.includes(',') ? 'have' : 'has'} this project open`,
     older: (name: string, variant: string) =>
       `StrataProx went back to an older version of “${name}”, for example from a backup. The newer one of this browser is kept here as “${variant}”.`,
     repaired: (name: string, variant: string) =>

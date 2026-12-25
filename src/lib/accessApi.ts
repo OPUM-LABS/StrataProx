@@ -1,3 +1,4 @@
+import type { Rights } from './rights.ts';
 import type { AccessState, CertificateProblem, LoginError, UserRole } from './serviceTypes.ts';
 
 /** Requests of the page “Settings” (service/access.ts). */
@@ -56,11 +57,14 @@ export interface Invitation {
   code: string;
   until: string;
 }
-export const addUser = (name: string, role: UserRole) =>
-  ask<Invitation>('/users/add', { name, role });
+export const addUser = (name: string, role: UserRole, rights: Rights) =>
+  ask<Invitation>('/users/add', { name, role, rights });
 /** Their login of before no longer counts. */
 export const inviteUser = (name: string) => ask<Invitation>('/users/invite', { name });
-export const setUserRole = (name: string, role: UserRole) => ask('/users/role', { name, role });
+export const setUserRights = (name: string, role: UserRole, rights: Rights) =>
+  ask('/users/role', { name, role, rights });
+/** What the first account is called; '' = as before. */
+export const setOwnName = (name: string) => ask('/name', { name });
 export const removeUser = (name: string) => ask('/users/remove', { name });
 export const setZone = (zone: string) => ask('/zone', { zone });
 export const setSteps = (steps: { backup?: boolean; hidden?: boolean }) => ask('/steps', steps);

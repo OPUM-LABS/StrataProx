@@ -10,8 +10,10 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { AuthenticatorSection } from './AuthenticatorSection.tsx';
+import { MailPanel } from '../operation/MailPanel.tsx';
 import { CertificateSection } from './CertificateSection.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
+import { OwnName } from './OwnName.tsx';
 import { PasswordSection } from './PasswordSection.tsx';
 import { RecoverySection } from './RecoverySection.tsx';
 import { UnlockBar } from './Unlock.tsx';
@@ -96,7 +98,7 @@ export function AccessView() {
                 tone="warning"
                 title={state.recovery.madeAt === null ? t.recovery.never : t.recovery.none}
               >
-                <p>{t.recovery.noneText}</p>
+                <p>{state.me.name === FIRST_USER ? t.recovery.noneText : t.recovery.noneInvited}</p>
                 <Button
                   className="mt-2"
                   icon={<ArrowDown className="h-4 w-4" aria-hidden />}
@@ -117,6 +119,9 @@ export function AccessView() {
             onChanged={() => void load()}
             onError={(e) => setError(why(e))}
           />
+          {state.me.name === FIRST_USER && (
+            <OwnName shown={state.me.shown ?? ''} onChanged={() => changed(t.users.own.done)} />
+          )}
           <PasswordSection min={state.passwordMin} onChanged={() => changed(t.password.done)} />
           <AuthenticatorSection onChanged={() => changed(t.authenticator.done)} />
           <RecoverySection recovery={state.recovery} onChanged={() => void load()} />
@@ -128,6 +133,7 @@ export function AccessView() {
               onChanged={changed}
             />
           )}
+          {state.me.role === 'admin' && <MailPanel />}
           {state.certificate && (
             <CertificateSection
               certificate={state.certificate}
@@ -145,7 +151,7 @@ export function AccessView() {
               )
             }
           />
-          <Records records={state.records} several={state.users.length > 0} />
+          <Records records={state.records} several={state.users.length > 1} />
         </>
       )}
     </div>

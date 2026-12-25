@@ -2,6 +2,8 @@ import { Check, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import { mayMake, useAccess } from '../../store/access.ts';
+import { customerName } from '../../lib/rightsText.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { useMenu } from '../ui/useMenu.ts';
@@ -27,15 +29,21 @@ export function ProjectMenu({
   onCreate: () => void;
   /** A new project is in the making: none of these is the one on the page. */
   making: boolean;
-  /** Shows the open project, from a page that makes a new one. */
-  onOpened: (() => void) | null;
+  /** Shows the open project, from where the other one or a new one was. */
+  onOpened: () => void;
 }) {
   const { open, close, panel, panelId, toggle } = useMenu();
   const index = useLibraryIndex();
   // The open project's name and date are live in the store.
   const liveName = useProject((s) => s.config.meta.name);
   const liveUpdated = useProject((s) => s.config.meta.updatedAt);
-  const p = useT().projects;
+  const t = useT();
+  const p = t.projects;
+  const access = useAccess();
+  const customerOf = (id: string) => {
+    const c = access.customers.find((x) => x.id === access.projects[id]?.customer);
+    return access.customers.length > 1 && c ? customerName(c, t) : '';
+  };
   const dates = useDateLocale();
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -81,7 +89,8 @@ export function ProjectMenu({
                       const r = isOpen ? null : projectLibrary().switchTo(e.id);
                       if (r) onResult(r);
                       close(!making);
-                      if (making && r?.ok !== false) onOpened?.();
+                      // The page was about something of the other project, such as a server.
+                      if ((making || r) && r?.ok !== false) onOpened();
                     }}
                     className={`${ITEM} items-start! ${active ? 'font-medium' : ''}`}
                   >
@@ -90,6 +99,11 @@ export function ProjectMenu({
                       aria-hidden
                     />
                     <span className="min-w-0">
+                      {customerOf(e.id) && (
+                        <span className="block truncate text-xs font-semibold text-accent-700 dark:text-accent-400">
+                          {customerOf(e.id)}
+                        </span>
+                      )}
                       <span className="block truncate">{e.name}</span>
                       <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">
                         {active ? `${p.current} · ` : ''}
@@ -102,17 +116,19 @@ export function ProjectMenu({
             })}
           </ul>
           <div className="flex flex-col border-t border-slate-200 pt-2 dark:border-slate-800">
-            <button
-              type="button"
-              className={ITEM}
-              onClick={() => {
-                close(false);
-                onCreate();
-              }}
-            >
-              <Plus className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
-              {p.create}
-            </button>
+            {mayMake(access) && (
+              <button
+                type="button"
+                className={ITEM}
+                onClick={() => {
+                  close(false);
+                  onCreate();
+                }}
+              >
+                <Plus className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
+                {p.create}
+              </button>
+            )}
             <a href={toHash({ view: 'projects' })} className={ITEM} onClick={() => close(false)}>
               <LayoutGrid className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
               {p.all(index.projects.length)}

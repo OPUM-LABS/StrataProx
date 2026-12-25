@@ -360,7 +360,7 @@ describe('a NAS in the service', SCRIPT_TEST, () => {
     expect(() => servers.enterNas('', 'x', 'DSM', '7.2.2')).toThrow('version');
     expect(servers.enterNas(id, '', 'DSM', '7.3.2-86009-6')).toBe(id);
     expect(JSON.parse(servers.newest(id).toString())).toMatchObject({ strataprox: 'nas', nas: { version: '7.3.2-86009-6' } }); // prettier-ignore
-    expect(mayAsk('editor', false, '/api/servers/nas')).toBe(false);
+    expect(mayAsk('member', false, '/api/servers/nas')).toBe(false);
 
     // Before its list is there, nothing is said to be well.
     const security = new Security(dir, () => undefined, servers, { fetch: () => Promise.reject(new Error('offline')), now: () => NOW }); // prettier-ignore

@@ -1,9 +1,10 @@
 import type { UserRole } from '../src/lib/serviceTypes.ts';
 
 /**
- * What someone who is signed in may ask for. An administrator everything; an editor changes
- * projects and has the connected servers read; a viewer only looks. Whatever is not named here
- * is for administrators, so something new is never open by accident.
+ * What someone who is signed in may ask for at all. An administrator everything; the others look at
+ * and change projects and have connected servers read, each time only those their rights name
+ * (scope.ts). Whatever is not named here is for administrators, so something new is never open by
+ * accident.
  */
 
 const ID = '[0-9a-f-]{36}';
@@ -28,8 +29,7 @@ const EDIT = [
 
 export function mayAsk(role: UserRole, read: boolean, path: string): boolean {
   if (role === 'admin') return true;
-  if (read) return LOOK.some((r) => r.test(path));
-  return role === 'editor' && EDIT.some((r) => r.test(path));
+  return (read ? LOOK : EDIT).some((r) => r.test(path));
 }
 
 /** Of the page “Settings”: the own login is everybody's, StrataProx itself is not. */

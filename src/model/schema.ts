@@ -1291,8 +1291,52 @@ export const MigrationSchema = z.object({
   vsan: z.boolean().default(false),
   /** Windows among them: needs the VirtIO drivers. */
   windows: z.boolean().default(true),
+  /** What the old platform costs a year, in the currency of the order list; 0 = not said. */
+  oldPerYear: z.int().min(0).max(100_000_000).optional(),
+  /** Size of the VMs on the list (`moves`), in GB; missing = no list yet. */
+  gb: z.int().min(0).optional(),
+  /** Hours of one evening on which VMs may stand still. */
+  hours: z.int().min(1).max(72).optional(),
 });
 export type MigrationConfig = z.infer<typeof MigrationSchema>;
+
+/** A VM that moves here from another platform (engine/moves.ts). */
+export const MoveSchema = z.object({
+  id: z.string().regex(/^m\d{1,6}$/),
+  name: z.string().trim().min(1).max(120),
+  /** As the old platform says it, e.g. `Microsoft Windows Server 2019 (64-bit)`. */
+  os: z.string().max(160).default(''),
+  /** `uefi` is generation 2 of Hyper-V; '' = not known. */
+  firmware: z.enum(['', 'bios', 'uefi']).default(''),
+  cores: z.int().min(0).max(1024).default(0),
+  memoryGb: z.number().min(0).max(65_536).default(0),
+  /** In GB, one per disk. */
+  disks: z.array(z.number().min(0).max(1_000_000)).max(64).default([]),
+  /** ID of a network of the plan; '' = the first one. */
+  network: z.string().max(64).default(''),
+  /** What the network was called on the old platform. */
+  oldNetwork: z.string().max(200).default(''),
+  address: z.string().max(200).default(''),
+  mac: z.string().max(17).default(''),
+  /** Something is bound to the MAC address, such as a licence. */
+  keepMac: z.boolean().default(false),
+  ...{ tpm: z.boolean().default(false), usb: z.boolean().default(false) },
+  /** A domain controller. */
+  dc: z.boolean().default(false),
+  snapshots: z.boolean().default(false),
+  /** Evening it is planned for, from 1; 0 = none yet. */
+  evening: z.int().min(0).max(999).default(0),
+  dependsOn: z.string().max(200).default(''),
+  /** Its number in Proxmox VE. */
+  vmid: z.int().min(100).max(999_999_999).optional(),
+  state: z.enum(['planned', 'moved', 'confirmed', 'back']).default('planned'),
+  /** Day of the last change of the state, and who said that it works. */
+  day: z.iso.date().optional(),
+  who: z.string().trim().max(80).default(''),
+  note: z.string().max(1000).default(''),
+});
+export type Move = z.infer<typeof MoveSchema>;
+export const MAX_MOVES = 1000;
 export const DEFAULT_MIGRATION: MigrationConfig = {
   source: 'none',
   vms: 0,
@@ -1502,6 +1546,7 @@ export const REPORT_CHAPTERS = [
   'emOn',
   'pageWhat',
   'pageBrings',
+  'pageMove',
   'pageCost',
   'pageNext',
 ] as const;
@@ -1940,6 +1985,8 @@ export const ProjectDataSchema = z.preprocess(
     updateRound: UpdateRoundSchema.optional(),
     nicRound: NicRoundSchema.optional(),
     restoreTests: RestoreTestsSchema.optional(),
+    /** VMs that move here from another platform. */
+    moves: z.array(MoveSchema).max(MAX_MOVES).optional(),
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z
       .object({

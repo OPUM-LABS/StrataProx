@@ -16,6 +16,7 @@ import { api } from '../service/api.ts';
 import { mayAsk } from '../service/roles.ts';
 import { Servers } from '../service/servers.ts';
 import { SSHD, SshServer } from './sshServer.ts';
+import { asked } from './asked.ts';
 
 const PORT = 41_000 + (process.pid % 20_000);
 const KEYS = 'root/.ssh/authorized_keys';
@@ -136,12 +137,12 @@ exit $code`,
 
   it('answers the page, for administrators only', async () => {
     const ask = async (at: string, body: object) =>
-      api({ servers, deployments: null, projects: null as never }, at, new URLSearchParams(), JSON.stringify(body)); // prettier-ignore
+      api(asked({ servers }), at, new URLSearchParams(), JSON.stringify(body)); // prettier-ignore
     expect((await ask(`/api/servers/${id}/connect`, { password: 'wrong' }))!.status).toBe(403);
     const again = await ask('/api/servers/connect', { address, hostKey: await hostKey(), password: RIGHT }); // prettier-ignore
     expect(JSON.parse(String(again!.body))).toEqual({ id });
     for (const at of ['connect', `${id}/connect`, `${id}/disconnect`])
-      expect(mayAsk('editor', false, `/api/servers/${at}`)).toBe(false);
+      expect(mayAsk('member', false, `/api/servers/${at}`)).toBe(false);
   });
 
   it('takes key and collector off the server before it forgets it', async () => {

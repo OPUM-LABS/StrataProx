@@ -1,6 +1,8 @@
-import { Plus } from 'lucide-react';
+import { ArrowRightLeft, Plus } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { useGuestActions } from './useGuestActions.ts';
@@ -8,7 +10,8 @@ import { useGuestWay } from './useGuestWay.ts';
 
 /** Name of the page, what planning a guest does here, and the way to plan one. */
 export function GuestsIntro() {
-  const t = useT().guests;
+  const canEdit = useMayEdit();
+  const { guests: t, moves } = useT();
   const name = useProject((s) => s.config.meta.name);
   const way = useGuestWay();
   const { create } = useGuestActions();
@@ -36,6 +39,13 @@ export function GuestsIntro() {
               onClick={() => create('container')}
             >
               {t.list.createContainer}
+            </Button>
+            <Button
+              variant="ghost"
+              icon={<ArrowRightLeft className="h-4 w-4" aria-hidden />}
+              onClick={() => (window.location.hash = toHash({ view: 'moves' }))}
+            >
+              {moves.card.title}
             </Button>
           </div>
         </div>

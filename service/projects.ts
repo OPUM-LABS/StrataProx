@@ -48,6 +48,8 @@ const KEPT_STEPS = [
 /** Tags of older revisions a project remembers. */
 const KEPT_TAGS = 500;
 /** Deleted projects kept, the oldest go first. */
+/** How many IDs are remembered of what was deleted for good. */
+const KEPT_PURGED = 2000;
 const KEPT_DELETED = 50;
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -72,7 +74,16 @@ export class Projects {
   private readonly dir: string;
   private readonly history: string;
   private readonly deleted: string;
+  /** IDs of what was deleted for good, nothing else: a browser that has a copy drops it. */
+  private readonly purged: string;
   private index = new Map<string, ProjectInfo>();
+  /** By project, the connections it uses. */
+  private readonly uses = new Map<string, string[]>();
+  /**
+   * Whether this connection may tell something about this project. A project says itself what it
+   * uses; that a project of one customer reads the servers of another one must never happen.
+   */
+  belongs: (project: string, server: string) => boolean = () => true;
   /** The kept revisions of a project, newest first, once they were asked for. */
   private readonly older = new Map<string, ProjectInfo[]>();
   private last = '';
@@ -96,6 +107,7 @@ export class Projects {
     this.dir = join(dataDir, 'projects');
     this.history = join(this.dir, 'history');
     this.deleted = join(this.dir, 'deleted');
+    this.purged = join(this.dir, 'purged');
     for (const d of [this.dir, this.history, this.deleted])
       mkdirSync(d, { recursive: true, mode: 0o700 });
     const idFile = join(this.dir, 'service-id');
@@ -105,9 +117,21 @@ export class Projects {
       const id = name.replace(/\.json$/, '');
       if (!ID.test(id) || name === id) continue;
       const saved = this.read(id) ?? this.repair(id);
-      if (saved) this.index.set(id, infoOf(id, saved));
+      if (saved) this.put(id, saved);
     }
   }
+
+  private put(id: string, saved: Saved) {
+    this.index.set(id, infoOf(id, saved));
+    this.uses.set(id, connectionsIn(saved.text));
+  }
+
+  ids = (): string[] => [...this.index.keys()];
+  /** The projects that use a connection. */
+  using = (server: string): string[] =>
+    this.ids().filter((id) => this.uses.get(id)?.includes(server));
+  connections = (id: string): string[] => this.uses.get(id) ?? [];
+  nameOf = (id: string): string => this.index.get(id)?.name ?? '';
 
   /** A damaged project: its file is set aside, and the newest kept revision takes its place. */
   private repair(id: string): Saved | null {
@@ -154,15 +178,30 @@ export class Projects {
    * Every project, newest change first, and the version of this list. `deleted` names those
    * someone deleted: a project that is only missing here is not one of them.
    */
-  list(): { service: string; version: string; projects: ProjectInfo[]; deleted: string[] } {
+  list(): {
+    service: string;
+    version: string;
+    projects: ProjectInfo[];
+    deleted: string[];
+    purged: string[];
+  } {
     const projects = [...this.index.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
     const version = `${this.started}:${this.changes}`;
     const deleted = readdirSync(this.deleted).flatMap((key) => {
       const id = DELETED.exec(key)?.[1];
       return id && !this.index.has(id) ? [id] : [];
     });
-    return { service: this.service, version, projects, deleted: [...new Set(deleted)] };
+    return {
+      ...{ service: this.service, version, projects, deleted: [...new Set(deleted)] },
+      purged: this.gone().filter((id) => !this.index.has(id)),
+    };
   }
+  private gone = (): string[] =>
+    existsSync(this.purged)
+      ? readFileSync(this.purged, 'utf8')
+          .split('\n')
+          .filter((id) => ID.test(id))
+      : [];
 
   get(id: string): StoredProject {
     if (!ID.test(id)) throw new ServiceError('input');
@@ -210,7 +249,7 @@ export class Projects {
       tags: tagged(now?.tags),
     };
     writePrivate(this.file(id), JSON.stringify(saved));
-    this.index.set(id, infoOf(id, saved));
+    this.put(id, saved);
     this.changes++;
     if (!now) this.log(`Project added: ${parsed.project.config.meta.name}`);
     return { revision: saved.revision, tag: tagOf(saved) };
@@ -229,6 +268,7 @@ export class Projects {
       if (!parsed.ok) continue;
       const { follows, followsBackup } = parsed.project;
       if (follows !== server && followsBackup !== server) continue;
+      if (!this.belongs(id, server)) continue;
       const read = applyRead(parsed.project, text);
       const next = completeTasks(read ?? parsed.project, new Date(this.now())) ?? read;
       if (!next) continue;
@@ -257,13 +297,12 @@ export class Projects {
       const now = this.read(id);
       const parsed = now && parseProjectFile(now.text);
       if (!parsed?.ok) continue;
-      const { follows, followsBackup, devices } = parsed.project;
-      const connected = [follows, followsBackup, ...(devices ?? []).map((d) => d.connection)];
+      const { devices } = parsed.project;
+      const mine = (s: string | undefined) => (s && this.belongs(id, s) ? s : undefined);
+      const follows = mine(parsed.project.follows);
+      const connected = this.connections(id).filter((s) => this.belongs(id, s));
       const byHand = handDevices(devices);
-      const found = holes(
-        connected.filter((s) => s !== undefined),
-        byHand,
-      );
+      const found = holes(connected, byHand);
       const look = lookAgain(byHand, dayOf(new Date(this.now())), locale);
       if (!follows) {
         // Without the servers nothing else is known of it.
@@ -302,6 +341,7 @@ export class Projects {
     if (existsSync(join(this.history, id)))
       renameSync(join(this.history, id), join(into, 'history'));
     this.index.delete(id);
+    this.uses.delete(id);
     this.older.delete(id);
     this.changes++;
     this.log(`Project deleted: ${name}`);
@@ -416,6 +456,26 @@ export class Projects {
     return out;
   }
 
+  /** Which project a deleted one was; null = no such name. */
+  deletedId = (key: string): string | null => DELETED.exec(key)?.[1] ?? null;
+
+  /** Whether a deleted project of this ID is still kept, readable or not. */
+  wasDeleted = (id: string): boolean =>
+    readdirSync(this.deleted).some((key) => DELETED.exec(key)?.[1] === id);
+
+  /** Deletes for good: the project and every version of it, everything kept under its id. */
+  purge(id: string) {
+    if (!ID.test(id)) throw new ServiceError('input');
+    if (this.index.has(id)) throw new ServiceError('exists');
+    for (const key of readdirSync(this.deleted))
+      if (DELETED.exec(key)?.[1] === id)
+        rmSync(join(this.deleted, key), { recursive: true, force: true });
+    rmSync(join(this.history, id), { recursive: true, force: true });
+    writePrivate(this.purged, [...this.gone().slice(-KEPT_PURGED), id, ''].join('\n'));
+    this.changes++;
+    this.log(`Project deleted for good: ${id}`);
+  }
+
   /** Brings a deleted project back, with its revisions. */
   undelete(key: string): { id: string } {
     const id = DELETED.exec(key)?.[1];
@@ -429,7 +489,7 @@ export class Projects {
     rmSync(from, { recursive: true, force: true });
     this.older.delete(id);
     const saved = this.read(id)!;
-    this.index.set(id, infoOf(id, saved));
+    this.put(id, saved);
     this.changes++;
     this.log(`Project brought back: ${this.index.get(id)!.name}`);
     return { id };
@@ -449,6 +509,7 @@ const stored = (id: string, saved: Saved): StoredProject => ({
   revision: saved.revision,
   text: saved.text,
   ...(saved.tags && { tags: saved.tags }),
+  ...(saved.by && !saved.byRead && { by: saved.by }),
 });
 
 /**
@@ -498,6 +559,25 @@ function sameProject(a: string, b: string): boolean {
     return same(project(a), project(b));
   } catch {
     return false;
+  }
+}
+
+/** The connections a project says it uses. */
+export function connectionsIn(text: string): string[] {
+  try {
+    const p = (
+      JSON.parse(text) as {
+        project?: {
+          follows?: unknown;
+          followsBackup?: unknown;
+          devices?: { connection?: unknown }[];
+        };
+      }
+    ).project;
+    const all = [p?.follows, p?.followsBackup, ...(p?.devices ?? []).map((d) => d.connection)];
+    return [...new Set(all.filter((c): c is string => typeof c === 'string'))];
+  } catch {
+    return [];
   }
 }
 

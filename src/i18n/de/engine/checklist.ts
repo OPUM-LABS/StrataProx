@@ -855,7 +855,7 @@ export const checklist: Translation<typeof en> = {
   'migrate.inventory': {
     title: (from) => `${from}: VMs auflisten und Reihenfolge planen`,
     detail: (vms) =>
-      `Eine Zeile pro VM${vms ? ` (${vms} geplant)` : ''}. Die Netzwerkeinstellungen jetzt notieren: Der Netzwerkadapter ändert sich, und sie müssen neu eingetragen werden. VMs, die voneinander abhängen, ziehen am selben Abend um; mit den unwichtigen beginnen, Datenbanken und Domänencontroller zuletzt.`,
+      `Eine Zeile pro VM${vms ? ` (${vms} geplant)` : ''}. Die Netzwerkeinstellungen jetzt notieren: Der Netzwerkadapter ändert sich, und sie müssen neu eingetragen werden. VMs, die voneinander abhängen, ziehen am selben Abend um; mit den unwichtigen beginnen, Datenbanken zuletzt. Ein Domänencontroller zieht nicht um, sondern wird hier neu gebaut. StrataProx liest die Liste von der alten Plattform, plant die Abende und hat die Befehle für jede VM: VMs & Container → VMs umziehen.`,
     listing: 'Liste der VMs',
     columns: [
       'VM',
@@ -874,12 +874,12 @@ export const checklist: Translation<typeof en> = {
   'migrate.prepare': {
     title: 'VMware: jede VM vorbereiten',
     detail: (vsan, windows) =>
-      `Ein letztes Backup machen. Die Snapshots löschen, sie bremsen den Import. Die VMware Tools entfernen, später ist das schwierig.${windows ? ' Unter Windows die VirtIO-Treiber installieren und feste IP-Adressen entfernen. ' : ' '}Verschlüsselte Disks lassen sich nicht importieren: zuerst die Verschlüsselungsrichtlinie entfernen. Ein virtuelles TPM kommt nicht mit: die Wiederherstellungsschlüssel bereithalten (BitLocker) oder die Disk-Verschlüsselung in der VM aussetzen.${vsan ? ' **Der Import kann vSAN nicht lesen:** die Disks zuerst auf einen anderen Datastore verschieben (Storage vMotion auf NFS oder lokales VMFS).' : ''}`,
+      `Ein letztes Backup machen. Die Snapshots löschen, sie bremsen den Import. Die VMware Tools entfernen, später ist das schwierig.${windows ? ' Unter Windows die VirtIO-Treiber installieren, solange es noch läuft. ' : ' '}Adressen, Gateway und DNS notieren, aber in der VM lassen: Ausgeschaltet ist sie der Weg zurück. Verschlüsselte Disks lassen sich nicht importieren: zuerst die Verschlüsselungsrichtlinie entfernen. Ein virtuelles TPM kommt nicht mit: die Wiederherstellungsschlüssel bereithalten (BitLocker) oder die Disk-Verschlüsselung in der VM aussetzen.${vsan ? ' **Der Import kann vSAN nicht lesen:** die Disks zuerst auf einen anderen Datastore verschieben (Storage vMotion auf NFS oder lokales VMFS).' : ''}`,
   },
   'migrate.connect': {
     title: 'VMware: den ESXi-Host als Quelle hinzufügen',
     detail:
-      'Rechenzentrum → Storage → Hinzufügen → ESXi, oder auf einem Server wie unten; ein Eintrag pro ESXi-Host. Direkt mit dem Host verbinden, nicht mit vCenter, das ist viel langsamer. Von Proxmox getestet mit ESXi 6.5 bis 8.0.',
+      'Rechenzentrum → Storage → Hinzufügen → ESXi, oder auf einem Server wie unten; ein Eintrag pro ESXi-Host. „Rechenzentrum“ steht in der Weboberfläche von Proxmox VE links ganz oben. Direkt mit dem Host verbinden, nicht mit vCenter, das ist viel langsamer. Von Proxmox getestet mit ESXi 6.5 bis 8.0.',
     certComment: '# fragt nach dem Passwort; die Option ist für das eigene Zertifikat von ESXi',
     listComment: '# zeigt die VMs, die sich importieren lassen',
   },
@@ -891,44 +891,45 @@ export const checklist: Translation<typeof en> = {
   'migrate.waves': {
     title: 'VMware: die VMs gruppenweise umziehen',
     detail: (disks, hours) =>
-      `Pro VM: in VMware herunterfahren, im ESXi-Speicher auswählen, auf Import klicken, Speicher und Netzwerk wählen, den Import starten, danach die VM. Höchstens ${disks} Disks gleichzeitig, sonst blockiert der ESXi-Host. „Live import“ startet die VM schon während des Kopierens und verkürzt den Unterbruch; schlägt er fehl, ist alles seither Geschriebene verloren, deshalb zuerst mit der Test-VM ausprobieren.${hours ? ` Allein die Leitung braucht für alle Daten mindestens ${hours} Stunden; mit deutlich mehr rechnen, denn Disks und ESXi-Host sind meist langsamer.` : ''} **Eine VM nie auf beiden Seiten laufen lassen.** Der Weg zurück: in Proxmox VE herunterfahren und in VMware starten; was sich seither geändert hat, ist verloren.`,
+      `Pro VM: in VMware herunterfahren, im ESXi-Speicher auswählen, auf Import klicken, Speicher und Netzwerk wie im Befehl unten wählen, den Import starten, danach die VM. Höchstens ${disks} Disks gleichzeitig, sonst blockiert der ESXi-Host. „Live import“ startet die VM schon während des Kopierens und verkürzt den Unterbruch; schlägt er fehl, ist alles seither Geschriebene verloren, deshalb zuerst mit der Test-VM ausprobieren.${hours ? ` Mit etwa ${hours[0]} bis ${hours[1]} Stunden für alle Daten rechnen.` : ''} **Eine VM nie auf beiden Seiten laufen lassen.** Der Weg zurück: in Proxmox VE herunterfahren, in VMware starten und die VMware Tools neu installieren, falls sie kein Netz hat; was sich seither geändert hat, ist verloren.`,
     importComment: '# dasselbe auf der Kommandozeile, Namen aus der Liste oben',
   },
   'migrate.after': {
     title: 'VMware: jede VM fertigstellen',
     detail: (windows, ha, backup) =>
-      `Die Netzwerkeinstellungen neu eintragen; der Adapter hat einen neuen Namen und eine neue MAC-Adresse (DHCP-Reservierungen anpassen). Den QEMU Guest Agent installieren.${windows ? ' Startet Windows nicht, zuerst eine SATA-Disk verwenden und sie danach auf VirtIO umstellen.' : ''}${ha ? ' Die VM zu HA hinzufügen.' : ''}${backup ? ' Prüfen, dass sie im nächsten Backup ist.' : ''} Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert.`,
+      `Die Netzwerkeinstellungen neu eintragen; der Adapter hat einen neuen Namen und eine neue MAC-Adresse (DHCP-Reservierungen anpassen). Den QEMU Guest Agent installieren.${windows ? ' Für Windows im Importfenster (Reiter „Erweitert“) „Für VirtIO-SCSI vorbereiten“ anhaken, damit es sicher startet, und die Disk danach auf VirtIO umstellen.' : ''}${ha ? ' Die VM zu HA hinzufügen.' : ''}${backup ? ' Prüfen, dass sie im nächsten Backup ist.' : ''} Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert.`,
     agentComment: '# der Agent muss auch in der VM installiert sein',
     haComment: '# startet auf einem anderen Server neu, wenn einer ausfällt',
   },
   'migrate.finish': {
     title: 'VMware: die alte Umgebung abschalten',
     detail:
-      'Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach hier die Quelle entfernen, die alten Disks löschen und die VMware-Lizenzen kündigen; die Kündigungsfrist beachten. Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.',
+      'Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach hier die Quelle entfernen, die alten Disks löschen und die VMware-Lizenzen kündigen; die Kündigungsfrist beachten. Die Hosts aus Überwachung, DNS und den alten Backup-Aufträgen nehmen. Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.',
   },
 
   'migrate.hyperv-prepare': {
     title: 'Hyper-V: jede VM vorbereiten',
     detail: (windows) =>
-      `Ein letztes Backup machen und alle Prüfpunkte löschen; warten, bis Hyper-V sie zusammengeführt hat, sonst fehlen der Disk die neusten Daten. Die Generation notieren: 1 startet mit BIOS, 2 mit UEFI. Ein virtuelles TPM kommt nicht mit: die Wiederherstellungsschlüssel bereithalten (BitLocker) oder die Disk-Verschlüsselung in der VM aussetzen. Abgeschirmte VMs lassen sich so nicht umziehen.${windows ? ' Unter Windows die VirtIO-Treiber installieren und feste IP-Adressen entfernen. Windows-VMs, die der Host aktiviert (AVMA), verlieren ihre Aktivierung: einen Schlüssel bereithalten.' : ''}`,
+      `Ein letztes Backup machen und alle Prüfpunkte löschen; warten, bis Hyper-V sie zusammengeführt hat, sonst fehlen der Disk die neusten Daten. Die Generation notieren: 1 startet mit BIOS, 2 mit UEFI. Ein virtuelles TPM kommt nicht mit: die Wiederherstellungsschlüssel bereithalten (BitLocker) oder die Disk-Verschlüsselung in der VM aussetzen. Abgeschirmte VMs lassen sich so nicht umziehen. Bei dynamischem Arbeitsspeicher das Maximum notieren: So viel bekommt sie hier, mit weniger als Minimum. Hyper-V-Replikat für eine VM beenden, bevor sie umzieht. Adressen, Gateway und DNS notieren, aber in der VM lassen: Ausgeschaltet ist sie der Weg zurück.${windows ? ' Unter Windows die VirtIO-Treiber installieren, solange es noch läuft. Windows-VMs, die der Host aktiviert (AVMA), verlieren ihre Aktivierung: einen Schlüssel bereithalten.' : ''}`,
     where: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',
     checkpoints: '# muss leer sein',
+    allHosts: '# alle Hosts eines Failover-Clusters oder dieser',
   },
   'migrate.hyperv-connect': {
     title: 'Hyper-V: eine Freigabe für die exportierten VMs',
     detail:
-      'Proxmox VE hat keinen Import für Hyper-V: Jede VM wird in einen Ordner exportiert, und ihre Disks werden von dort über das Netzwerk gelesen. Der Ordner braucht mindestens Platz für die grösste VM; er darf auf irgendeinem Windows-Server liegen. Einem eigenen Benutzer Zugriff geben, nur für den Umzug.',
+      'Proxmox VE hat keinen Import für Hyper-V: Jede VM wird in einen Ordner exportiert, und ihre Disks werden von dort über das Netzwerk gelesen. Der Ordner braucht mindestens Platz für die grösste VM; er darf auf irgendeinem Windows-Server liegen. Bei einem Failover-Cluster statt D:\\export einen Ordner auf einem Cluster-Volume nehmen, etwa C:\\ClusterStorage\\Volume1\\export: Den erreicht jeder Host. Einem eigenen Benutzer Zugriff geben, nur für den Umzug.',
     onHyperv: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',
     onServer: '# auf einem Proxmox-VE-Server; fragt nach dem Passwort',
   },
   'migrate.hyperv-waves': {
     title: 'Hyper-V: die VMs gruppenweise umziehen',
     detail: (hours) =>
-      `Pro VM: herunterfahren und exportieren, eine leere VM mit derselben Firmware anlegen, jede Disk importieren und starten. Die VM steht vom Export bis zum Start still.${hours ? ` Allein die Leitung braucht für alle Daten mindestens ${hours} Stunden, und der Export kommt dazu.` : ' Die Daten werden zweimal kopiert, beim Export und beim Import.'} Weitere Disks kommen an sata1, sata2 und so weiter. Startet sie in die UEFI-Shell, ihre Boot-Datei im UEFI-Menü eintragen (Esc beim Start → Boot Maintenance Manager). **Eine VM nie auf beiden Seiten laufen lassen.** Der Weg zurück: in Proxmox VE herunterfahren und in Hyper-V starten; was sich seither geändert hat, ist verloren.`,
+      `Pro VM: herunterfahren und exportieren, eine leere VM mit derselben Firmware anlegen, jede Disk importieren und starten. Die VM steht vom Export bis zum Start still. Bei einem Failover-Cluster sie zuerst aus den Clusterrollen nehmen, damit kein anderer Host sie startet.${hours ? ` Mit etwa ${hours[0]} bis ${hours[1]} Stunden für alle Daten rechnen, und noch einmal so viel für den Export.` : ' Die Daten werden zweimal kopiert, beim Export und beim Import.'} Weitere Disks kommen an sata1, sata2 und so weiter. Startet sie in die UEFI-Shell, ihre Boot-Datei im UEFI-Menü eintragen (Esc beim Start → Boot Maintenance Manager). **Eine VM nie auf beiden Seiten laufen lassen.** Der Weg zurück: in Proxmox VE herunterfahren und in Hyper-V starten; was sich seither geändert hat, ist verloren.`,
     onHyperv: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',
     generation2: '# auf einem Proxmox-VE-Server: Generation 2 (UEFI)',
     generation1: '# oder Generation 1 (BIOS)',
-    disks: '# danach für beide; BRIDGE oben ist die Bridge oder das VNet ihres Netzes',
+    disks: '# danach für beide; das Netz oben ist das erste der Planung',
   },
   'migrate.hyperv-after': {
     title: 'Hyper-V: jede VM fertigstellen',
@@ -938,7 +939,7 @@ export const checklist: Translation<typeof en> = {
   'migrate.hyperv-finish': {
     title: 'Hyper-V: die alte Umgebung abschalten',
     detail: (windows) =>
-      `Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach die Freigabe hier und auf dem Hyper-V-Host samt Benutzer entfernen und die alten Disks löschen.${windows ? ' Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern genutzt werden, wenn es keine OEM-Lizenzen sind und sie in den letzten 90 Tagen nicht umgezogen sind.' : ''} Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.`,
+      `Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach die Freigabe hier und auf dem Hyper-V-Host samt Benutzer entfernen. Dann die Hosts: den Failover-Cluster auflösen (\`Remove-Cluster -CleanupAD\`), sie aus Domäne, Überwachung, DNS und den alten Backup-Aufträgen nehmen und ihre Disks löschen.${windows ? ' Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern genutzt werden, wenn es keine OEM-Lizenzen sind und sie in den letzten 90 Tagen nicht umgezogen sind.' : ''} Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.`,
   },
   'operate.firewall-check': {
     title: 'Nachsehen, ob die Firewall an ist',

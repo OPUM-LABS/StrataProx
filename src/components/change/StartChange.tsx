@@ -1,4 +1,5 @@
 import {
+  ArrowRightLeft,
   ArrowUpCircle,
   Ban,
   ChevronRight,
@@ -110,9 +111,30 @@ export function StartChange({
       )}
       <Repairs initial={initial} locked={locked} folded={!built && !initial} />
       <CommonChanges locked={locked} folded={!built} />
+      <Moving />
       <OwnChange locked={locked} folded={!built} />
       <ChangeHistory />
     </>
+  );
+}
+
+/** VMs that come from elsewhere: no change to the servers, but looked for here. */
+function Moving() {
+  const m = useT().moves;
+  return (
+    <a
+      href={toHash({ view: 'moves' })}
+      className="flex items-start gap-3 rounded-sm border border-slate-200 p-4 text-sm hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-800"
+    >
+      <ArrowRightLeft
+        className="mt-0.5 h-5 w-5 shrink-0 text-accent-700 dark:text-accent-400"
+        aria-hidden
+      />
+      <span>
+        <span className="block font-semibold">{m.card.title}</span>
+        <span className="block text-slate-600 dark:text-slate-400">{m.card.text}</span>
+      </span>
+    </a>
   );
 }
 

@@ -46,11 +46,12 @@ import {
   fromVmware,
   HYPERV_SHARE,
   HYPERV_STORAGE,
-  leastHours,
+  likelyHours,
   MAX_DISKS,
   migrates,
   SOURCE_NAME,
 } from './migration.ts';
+import { guestNetworks } from './guestGuide.ts';
 import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
 import { powerPlan, powerReturnCommands } from './power.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
@@ -143,6 +144,12 @@ interface StepDef {
 }
 
 const nodeList = (x: Ctx) => serverNames(x.c);
+
+/** The first network for VMs, as `bridge=…,tag=…`. */
+const guestBridge = (x: Ctx) => {
+  const { bridge, tag } = guestNetworks(x.c, x.plan, x.locale)[0]!;
+  return `bridge=${bridge}${tag === null ? '' : `,tag=${tag}`}`;
+};
 
 /** Room for the downloaded ISO and one copy per server, at about 2 GB each. */
 const isoSpaceGb = (servers: number) => 2 * (servers + 1);
@@ -1629,10 +1636,11 @@ const STEPS: StepDef[] = [
         detail: t.detail(x.c.migration.windows),
         commands: [
           t.where,
-          'Get-VM | Format-Table Name, Generation, ProcessorCount, MemoryStartup, State',
-          'Get-VM | Get-VMNetworkAdapter | Format-Table VMName, SwitchName, MacAddress, IPAddresses',
-          'Get-VM | Get-VMHardDiskDrive | Format-Table VMName, ControllerType, Path',
-          `Get-VM | Get-VMSnapshot   ${t.checkpoints}`,
+          `$h = try { (Get-ClusterNode -ErrorAction Stop).Name } catch { $env:COMPUTERNAME }   ${t.allHosts}`,
+          'Get-VM -ComputerName $h | Format-Table Name, ComputerName, Generation, ProcessorCount, MemoryStartup, DynamicMemoryEnabled, State',
+          'Get-VM -ComputerName $h | Get-VMNetworkAdapter | Format-Table VMName, SwitchName, MacAddress, DynamicMacAddressEnabled, IPAddresses',
+          'Get-VM -ComputerName $h | Get-VMHardDiskDrive | Format-Table VMName, ControllerType, Path',
+          `Get-VM -ComputerName $h | Get-VMSnapshot   ${t.checkpoints}`,
         ].join('\n'),
       };
     },
@@ -1675,15 +1683,11 @@ const STEPS: StepDef[] = [
     when: (x) => fromVmware(x.c),
     build: (x) => {
       const t = x.t['migrate.waves'];
-      const hours = leastHours(x.c);
       const main = planStorages(x.c)[0]!.id;
       return {
         title: t.title,
-        detail: t.detail(
-          MAX_DISKS,
-          hours === null ? null : x.num(hours < 10 ? hours.toFixed(1) : String(Math.round(hours))),
-        ),
-        commands: `qm import <VMID> '${ESXI_STORAGE}:<VM.vmx>' --storage ${main}   ${t.importComment}`,
+        detail: t.detail(MAX_DISKS, likelyHours(x.c)),
+        commands: `qm import <VMID> '${ESXI_STORAGE}:<VM.vmx>' --storage ${main} --net0 virtio,${guestBridge(x)}   ${t.importComment}`,
       };
     },
   },
@@ -1720,14 +1724,11 @@ const STEPS: StepDef[] = [
     when: (x) => fromHyperv(x.c),
     build: (x) => {
       const t = x.t['migrate.hyperv-waves'];
-      const hours = leastHours(x.c);
       const main = planStorages(x.c)[0]!.id;
-      const create = `qm create <VMID> --name <NAME> --cores <CORES> --memory <MB> --ostype ${x.c.migration.windows ? '<win11|l26>' : 'l26'} --scsihw virtio-scsi-single --net0 virtio,bridge=<BRIDGE>`;
+      const create = `qm create <VMID> --name <NAME> --cores <CORES> --memory <MB> --ostype ${x.c.migration.windows ? '<win11|l26>' : 'l26'} --scsihw virtio-scsi-single --net0 virtio,${guestBridge(x)}`;
       return {
         title: t.title,
-        detail: t.detail(
-          hours === null ? null : x.num(hours < 10 ? hours.toFixed(1) : String(Math.round(hours))),
-        ),
+        detail: t.detail(likelyHours(x.c)),
         commands: [
           t.onHyperv,
           'Stop-VM <NAME>; Export-VM -Name <NAME> -Path D:\\export',

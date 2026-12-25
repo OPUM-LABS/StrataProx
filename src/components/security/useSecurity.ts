@@ -6,7 +6,8 @@ import {
   ServiceFailure,
   takeBackHole,
 } from '../../lib/serviceApi.ts';
-import { canEdit, hasService } from '../../lib/service.ts';
+import { hasService } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import type { SecurityState } from '../../lib/serviceTypes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import type { AcceptGiven } from './acceptContext.ts';
@@ -30,6 +31,7 @@ export interface Security {
 
 /** Known holes on the servers this project follows; compares by itself what is not yet compared. */
 export function useSecurity(): Security {
+  const canEdit = useMayEdit();
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
@@ -124,7 +126,7 @@ export function useSecurity(): Security {
     if (!stale || !canEdit || asked.current === key) return;
     asked.current = key;
     void check();
-  }, [stale, key, check]);
+  }, [stale, canEdit, key, check]);
   useEffect(() => {
     if (!busy) return;
     const timer = window.setInterval(() => void refresh(), POLL_MS);

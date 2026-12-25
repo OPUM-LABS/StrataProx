@@ -11,6 +11,7 @@ import { diskExamples, isQemu } from '../src/lib/diskExamples.ts';
 import { bootDisksOk, diskNames, fetchedAnswer } from '../src/engine/answerFile.ts';
 import { sha512Crypt } from '../service/crypt.ts';
 import type { Deployments } from '../service/deployments.ts';
+import { Customers } from '../service/customers.ts';
 import { Login } from '../service/login.ts';
 import { Projects } from '../service/projects.ts';
 import { createListener } from '../service/server.ts';
@@ -106,6 +107,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
         login: new Login(data, () => now),
         app: readApp(app),
         servers: new Servers(data, () => {}),
+        customers: new Customers(data),
         projects: new Projects(data, () => {}),
         deployments: {
           answer: (a: string, b: string, base: string) => auto.answer(a, b, base),

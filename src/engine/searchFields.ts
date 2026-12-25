@@ -833,6 +833,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     ...migration,
   },
   {
+    field: 'migration.oldPerYear',
+    step: 'cluster',
+    label: (t) => t.wizard.backup.migration.oldPerYear,
+    words: 'vmware broadcom price cost licence renewal preis kosten lizenz verlängerung',
+    ...migration,
+  },
+  {
     field: 'migration.link',
     step: 'cluster',
     label: (t) => t.wizard.backup.migration.link,

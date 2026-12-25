@@ -69,6 +69,8 @@ function forOthers(config: ProjectConfig): ProjectConfig {
     delete a.note;
   }
   delete c.operations.own;
+  // What the old platform costs is nobody else’s business, like the prices of the order.
+  delete c.migration?.oldPerYear;
   // Who gets the order, and where.
   if (c.order) {
     delete c.order.delivery;
@@ -138,6 +140,8 @@ export function sharedProject(
   delete data.updateRound;
   delete data.nicRound;
   delete data.restoreTests;
+  // The old servers, with their addresses.
+  delete data.moves;
   // Their notes may say more than the plan does.
   delete data.testResults;
   delete data.routinesDone;

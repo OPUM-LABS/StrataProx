@@ -22,6 +22,7 @@ import { guestMacs, onceEach, openHoles } from '../src/engine/onceEach.ts';
 import { staleFacts } from '../src/engine/staleFacts.ts';
 import type { AcceptedHole, CheckedMachine, SecurityReport } from '../src/model/securityFacts.ts';
 import { SCRIPT_TEST } from './helpers.ts';
+import { asked } from './asked.ts';
 
 const WEB = 'a'.repeat(64);
 const EVIL = 'b'.repeat(64);
@@ -276,15 +277,15 @@ while [ "$1" != sh ]; do shift; done; exec "$@"`); // prettier-ignore
 
   it('never becomes a server of the cluster, and only an administrator connects one', async () => {
     await expect(servers.connect('192.0.2.50', hostKey, 'right')).rejects.toThrow('known');
-    expect(mayAsk('editor', false, '/api/servers/connect')).toBe(false);
+    expect(mayAsk('member', false, '/api/servers/connect')).toBe(false);
     const id = servers.state().servers[0]!.id;
-    expect(mayAsk('editor', false, `/api/servers/${id}/read`)).toBe(true);
+    expect(mayAsk('member', false, `/api/servers/${id}/read`)).toBe(true);
   });
 
   it('takes everything away again', async () => {
     const id = servers.state().servers[0]!.id;
     const gone = await api(
-      { servers, deployments: null, projects: null as never },
+      asked({ servers }),
       `/api/servers/${id}/disconnect`,
       new URLSearchParams(),
       JSON.stringify({ password: 'right' }),

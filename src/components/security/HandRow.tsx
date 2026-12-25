@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { deviceMaker } from '../../engine/deviceMakers.ts';
 import { attacksOn, type KnownAttack, lookedToday, makerNameOf, type Seen, stateOf, versionOf } from '../../engine/handDevices.ts'; // prettier-ignore
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { canEdit } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import type { HandDevice } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormWindow } from '../ui/FormWindow.tsx';
@@ -30,6 +30,7 @@ export function HandRow({
   onChange: (device: HandDevice) => void;
   onRemove: () => void;
 }) {
+  const canEdit = useMayEdit();
   const T = useT();
   const t = T.security.devices.noted;
   const dates = useDateLocale();

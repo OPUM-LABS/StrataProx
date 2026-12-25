@@ -29,7 +29,7 @@ Only the newest one. The website always is; for the self-hosted edition, see
 
 ## What counts
 
-- getting in without a login, or doing more than the own role allows
+- getting in without a login, or seeing or doing more than the own rights allow
 - a command on a server that the page did not show or that nobody started
 - reading passwords, keys or projects that belong to somebody else
 - a project, an import or a read that makes StrataProx run something it should not

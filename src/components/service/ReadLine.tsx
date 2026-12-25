@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import type { Into } from '../../lib/pendingReads.ts';
 import { goToPart } from '../../lib/places.ts';
-import { canEdit, hasService } from '../../lib/service.ts';
+import { hasService } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -28,6 +29,7 @@ export function ReadLine({
   /** The last read is too old to say how the servers are now. */
   stale?: boolean;
 }) {
+  const canEdit = useMayEdit();
   const T = useT();
   const t = T.service.reads;
   const r = T.service.reading;

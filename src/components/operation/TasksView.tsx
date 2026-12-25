@@ -1,8 +1,6 @@
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { hasService, isAdmin } from '../../lib/service.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
-import { MailPanel } from './MailPanel.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
@@ -30,7 +28,6 @@ export function TasksView() {
           <PlanSteps steps={once} level={3} />
         </section>
       )}
-      {hasService && isAdmin && <MailPanel />}
       <TaskLogTable />
     </OperationPage>
   );

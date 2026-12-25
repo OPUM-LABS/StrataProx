@@ -1,0 +1,141 @@
+import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
+import type { ProjectData } from '../model/schema.ts';
+
+/**
+ * Two people changed the same project at the same time: their changes together, from what both
+ * started with. What only one of them touched counts. Where both changed the same value, the one
+ * that was saved first stays, and the other is told, so that nobody loses anything unseen. Pure.
+ */
+
+export interface Clash {
+  /** Keys down to the value. */
+  path: (string | number)[];
+  mine: unknown;
+  theirs: unknown;
+}
+
+type Json = unknown;
+type Obj = Record<string, Json>;
+const text = (v: Json) => JSON.stringify(v) ?? 'undefined';
+const same = (a: Json, b: Json) => a === b || stable(a) === stable(b);
+const isObj = (v: Json): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+/** The same text whatever the order of the keys. */
+export function stable(v: Json): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join()}]`;
+  if (isObj(v))
+    return `{${Object.keys(v)
+      .filter((k) => v[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stable(v[k])}`)
+      .join()}}`;
+  return text(v);
+}
+
+/** What names an entry of a list; undefined = they have no names. */
+function keyOf(list: Json[]): ((v: Json) => string) | undefined {
+  for (const key of ['id', 'vlan', 'name', 'connection'] as const) {
+    if (!list.every((v) => isObj(v) && (typeof v[key] === 'string' || typeof v[key] === 'number')))
+      continue;
+    return (v) => String((v as Obj)[key]);
+  }
+  return undefined;
+}
+const unique = (list: string[]) => new Set(list).size === list.length;
+
+function lists(
+  base: Json[],
+  mine: Json[],
+  theirs: Json[],
+  path: Clash['path'],
+  out: Clash[],
+): Json[] {
+  const key = keyOf([...base, ...mine, ...theirs]);
+  if (key && [base, mine, theirs].every((l) => unique(l.map(key)))) {
+    const of = (l: Json[]) => new Map(l.map((v) => [key(v), v]));
+    const [b, m, t] = [of(base), of(mine), of(theirs)];
+    const order = [...theirs.map(key), ...mine.map(key).filter((k) => !t.has(k))];
+    return order.flatMap((k) => {
+      const merged = value(b.get(k), m.get(k), t.get(k), [...path, k], out);
+      return merged === undefined ? [] : [merged];
+    });
+  }
+  // By place, such as the room of each server.
+  if (base.length === mine.length && base.length === theirs.length)
+    return base.map((b, i) => value(b, mine[i], theirs[i], [...path, i], out));
+  // What was added and taken away here, done to theirs.
+  const left = (from: Json[], minus: Json[]) => {
+    const gone = minus.map(stable);
+    return from.filter((v) => {
+      const at = gone.indexOf(stable(v));
+      if (at >= 0) gone.splice(at, 1);
+      return at < 0;
+    });
+  };
+  return [...left(theirs, left(base, mine)), ...left(mine, base)];
+}
+
+function value(base: Json, mine: Json, theirs: Json, path: Clash['path'], out: Clash[]): Json {
+  if (same(mine, theirs) || same(base, mine)) return theirs;
+  if (same(base, theirs)) return mine;
+  if (isObj(mine) && isObj(theirs)) {
+    const b = isObj(base) ? base : {};
+    return Object.fromEntries(
+      [...new Set([...Object.keys(theirs), ...Object.keys(mine)])].flatMap((k) => {
+        const merged = value(b[k], mine[k], theirs[k], [...path, k], out);
+        return merged === undefined ? [] : [[k, merged]];
+      }),
+    );
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs))
+    return lists(Array.isArray(base) ? base : [], mine, theirs, path, out);
+  out.push({ path, mine, theirs });
+  return theirs;
+}
+
+/** null = they cannot be put together: one of them is another project now, or nothing valid. */
+export function mergeProjects(
+  base: ProjectData,
+  mine: ProjectData,
+  theirs: ProjectData,
+): { project: ProjectData; clashes: Clash[] } | null {
+  const made = new Set([base, mine, theirs].map((p) => p.config.meta.createdAt));
+  // Reset, imported anew, or a change was finished: its state is one whole.
+  if (made.size > 1) return null;
+  const count = (p: ProjectData) =>
+    `${p.history?.length ?? 0} ${p.change ? p.change.startedAt : ''}`;
+  if (new Set([base, mine, theirs].map(count)).size > 1) return null;
+  const clashes: Clash[] = [];
+  const merged = value(base, mine, theirs, [], clashes) as ProjectData;
+  const at = [mine, theirs]
+    .map((p) => p.config.meta.updatedAt)
+    .sort()
+    .at(-1)!;
+  merged.config.meta.updatedAt = at;
+  const read = parseProjectFile(serializeProject(merged, new Date(at)));
+  return read.ok
+    ? { project: read.project, clashes: clashes.filter((c) => c.path.at(-1) !== 'updatedAt') }
+    : null;
+}
+
+/** The project with my value after all; null = it does not fit any more. */
+export function withMine(project: ProjectData, { path, mine }: Clash): ProjectData | null {
+  const next = structuredClone(project) as unknown as Obj;
+  let at: Json = next;
+  for (const [i, k] of path.entries()) {
+    if (Array.isArray(at)) {
+      const list = at as Json[];
+      const key = keyOf(list);
+      const n = typeof k === 'number' ? k : key ? list.findIndex((v) => key(v) === k) : -1;
+      if (n < 0) return null;
+      if (i === path.length - 1) list[n] = mine;
+      else at = list[n];
+    } else if (isObj(at)) {
+      if (i === path.length - 1) {
+        if (mine === undefined) Reflect.deleteProperty(at, String(k));
+        else at[k] = mine;
+      } else at = at[k];
+    } else return null;
+  }
+  const read = parseProjectFile(serializeProject(next as unknown as ProjectData, new Date()));
+  return read.ok ? read.project : null;
+}

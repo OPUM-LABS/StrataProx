@@ -72,7 +72,7 @@ export function UnlockBar({
   }, [left, onLocked]);
   const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return (
-    <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-accent-500 bg-white px-4 py-2 text-sm dark:bg-slate-950">
+    <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-[16] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-accent-500 bg-white px-4 py-2 text-sm dark:bg-slate-950">
       <p className="flex min-w-0 flex-1 basis-64 items-start gap-2">
         <LockOpen
           aria-hidden

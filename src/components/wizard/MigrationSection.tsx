@@ -1,6 +1,6 @@
-import { likelyHours } from '../../engine/migration.ts';
-import { plannedDataTb } from '../../engine/storageCapacity.ts';
+import { likelyHours, migrationTb } from '../../engine/migration.ts';
 import { useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { MigrationSteps } from './MigrationSteps.tsx';
 import { Field } from '../ui/Field.tsx';
@@ -18,7 +18,7 @@ export function MigrationSection() {
   const m = t.wizard.backup.migration;
   const g = t.wizard.guide;
   const { migration } = config;
-  const tb = plannedDataTb(config);
+  const tb = migrationTb(config);
   const hours = likelyHours(config);
 
   return (
@@ -67,6 +67,25 @@ export function MigrationSection() {
               }))}
             />
           </PanelRow>
+          <PanelRow cols={1}>
+            <Field
+              label={m.oldPerYear}
+              hint={m.oldPerYearHint(config.order?.currency ?? 'EUR')}
+              field="migration.oldPerYear"
+            >
+              {(id, hint) => (
+                <NumberStepper
+                  id={id}
+                  describedBy={hint}
+                  value={migration.oldPerYear ?? 0}
+                  min={0}
+                  max={100_000_000}
+                  step={1000}
+                  onChange={(n) => update({ oldPerYear: n })}
+                />
+              )}
+            </Field>
+          </PanelRow>
           {migration.source === 'vmware' && (
             <PanelRow cols={1}>
               <Toggle
@@ -90,6 +109,14 @@ export function MigrationSection() {
         </SubPanel>
       )}
       {migration.source !== 'none' && <MigrationSteps />}
+      {migration.source !== 'none' && (
+        <a
+          href={toHash({ view: 'moves' })}
+          className="w-fit text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+        >
+          {t.moves.toPage}
+        </a>
+      )}
     </FormSection>
   );
 }

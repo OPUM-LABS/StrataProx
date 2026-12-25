@@ -1,0 +1,32 @@
+import type { Messages } from '../i18n/messages.ts';
+import { hasAny, OWN_CUSTOMER, type Rights } from './rights.ts';
+import type { CustomerState, UserRole } from './serviceTypes.ts';
+
+/** What a customer is called; the own one has a name only when somebody gave it one. */
+export const customerName = (c: { id: string; name: string }, t: Messages): string =>
+  c.name || (c.id === OWN_CUSTOMER ? t.projects.customers.own : c.id);
+
+/** What somebody may do, in one line. Pure. */
+export function rightsText(
+  role: UserRole,
+  rights: Rights,
+  customers: readonly Pick<CustomerState, 'id' | 'name' | 'projects'>[],
+  t: Messages,
+): string {
+  const r = t.service.access.users.rights;
+  if (role === 'admin') return t.service.access.users.roles.admin.title;
+  if (!hasAny(rights)) return r.nothing;
+  const named = customers.flatMap((c) => {
+    const given = rights.customers?.[c.id];
+    return given ? [`${customerName(c, t)}: ${r.levels[given]}`] : [];
+  });
+  const projects = customers.flatMap((c) =>
+    c.projects.flatMap((p) => {
+      const given = rights.projects?.[p.id];
+      return given ? [`${p.name}: ${r.levels[given]}`] : [];
+    }),
+  );
+  return [...(rights.all ? [`${r.all}: ${r.levels[rights.all]}`] : []), ...named, ...projects].join(
+    ' · ',
+  );
+}

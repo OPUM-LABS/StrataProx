@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { hasService } from './lib/service.ts';
+import { startLookOnly } from './store/lookOnly.ts';
 // Fonts bundled with the app (v1.11 item 3): no request leaves it. Latin holds every letter
 // English and German use (ä, ö, ü, ß included).
 import '@fontsource/ibm-plex-sans/latin-400.css';
@@ -24,6 +25,7 @@ if (import.meta.env.PROD && !hasService && 'serviceWorker' in navigator)
     });
   });
 
+startLookOnly();
 createRoot(root).render(
   <StrictMode>
     <App />

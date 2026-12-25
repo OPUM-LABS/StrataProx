@@ -4,6 +4,14 @@ import { guiPaths } from '../../lib/commandBlocks.ts';
 
 /** Text with the paths through the GUI as the names to click, one after the other. */
 function GuiPaths({ text }: { text: string }) {
+  return text
+    .split(/\*\*([^*]+)\*\*/)
+    .map((part, i) =>
+      i % 2 === 1 ? <strong key={i}>{part}</strong> : <Paths key={i} text={part} />,
+    );
+}
+
+function Paths({ text }: { text: string }) {
   return guiPaths(text).map((part, i) =>
     typeof part === 'string' ? (
       <Fragment key={i}>{part}</Fragment>

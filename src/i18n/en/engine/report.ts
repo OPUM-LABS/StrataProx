@@ -18,6 +18,7 @@ export const report = {
   chapters: {
     pageWhat: 'What it is',
     pageBrings: 'What it protects against',
+    pageMove: 'What the move means',
     pageCost: 'What it costs',
     pageNext: 'What comes next',
     summary: 'The solution at a glance',
@@ -356,7 +357,17 @@ export const report = {
       'What it costs to buy is not known yet: no prices have been entered on the order list.',
     missing: (n: number, all: number) =>
       `${n} of ${all} items have no price yet, so the sum will be higher.`,
-    notIncluded: 'Not included: power, installation by others, and software that runs on it.',
+    notIncluded: (windows: boolean) =>
+      `Not included: power, installation by others, ${windows ? 'the Windows licences for these servers, ' : ''}and software that runs on it.`,
+    today: (from: string) => `For comparison, per year today: ${from}`,
+    moving: {
+      time: (from: number, to: number) =>
+        `Copying takes about ${from} to ${to} hours in all, spread over several evenings.`,
+      timeOpen: 'How long it takes is known once the amount of data is.',
+      down: 'Each system stands still while it moves, at an agreed time. One that nobody misses goes first, as a test.',
+      back: 'Until the old environment is dismantled, every system can go back. What was changed since would then be lost.',
+      risk: 'What can go wrong: a system does not start at once, a licence is bound to the old hardware, or the people who know it are away. That is why somebody confirms each one.',
+    },
     findings: (n: number) =>
       n === 1
         ? 'Decide on 1 open point of the design.'

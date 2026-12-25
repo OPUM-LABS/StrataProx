@@ -24,6 +24,10 @@ export const migrates = (config: ProjectConfig): boolean => config.migration.sou
 export const fromVmware = (config: ProjectConfig): boolean => config.migration.source === 'vmware';
 export const fromHyperv = (config: ProjectConfig): boolean => config.migration.source === 'hyperv';
 
+/** The data that move: of the VMs on the list, else what the design reckons with. */
+export const migrationTb = (config: ProjectConfig): number | null =>
+  config.migration.gb ? config.migration.gb / 1000 : plannedDataTb(config);
+
 /**
  * What to reckon with: disks, the old hosts and the import itself leave a quarter to a half of the
  * line. A rule of thumb; the first VM shows how it is.
@@ -40,7 +44,7 @@ export function likelyHours(config: ProjectConfig): [number, number] | null {
  * and the old host are usually slower, so this is the least to expect, not an estimate.
  */
 export function leastHours(config: ProjectConfig): number | null {
-  const tb = plannedDataTb(config);
+  const tb = migrationTb(config);
   if (tb === null) return null;
   return (tb * 8000) / MIGRATION_LINK_GBPS[config.migration.link] / 3600;
 }

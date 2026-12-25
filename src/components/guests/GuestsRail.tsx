@@ -1,4 +1,5 @@
 import {
+  ArrowRightLeft,
   BookOpen,
   Box,
   EqualNot,
@@ -15,7 +16,7 @@ import { guestNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash, useRoute } from '../../lib/hashNav.ts';
-import { canEdit } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useMemo, useState, type MouseEvent } from 'react';
 import { useProject } from '../../store/projectStore.ts';
 import { inputClass } from '../ui/Field.tsx';
@@ -39,7 +40,8 @@ const look = (active: boolean) =>
 
 /** The left column of “VMs & containers”: every guest as in Proxmox VE, then the guide. */
 export function GuestsRail() {
-  const t = useT().guests;
+  const canEdit = useMayEdit();
+  const { guests: t, moves: m } = useT();
   const r = t.rail;
   const guests = useProject((s) => s.guests);
   const config = useProject((s) => s.config);
@@ -48,17 +50,18 @@ export function GuestsRail() {
   const locale = useLocale();
   const [route, navigate] = useRoute();
   const guide = route.view === 'guests' && route.guide === true;
+  const moving = route.view === 'moves';
   const { open, create } = useGuestActions();
   const id = route.view === 'guests' ? route.guest : undefined;
   const current = guests.some((g) => g.id === id) ? id : undefined;
   const link = (guest: number | undefined) => ({
     href: guest ? `#/guests/${guest}` : '#/guests',
-    'aria-current': guest === current && !guide ? ('page' as const) : undefined,
+    'aria-current': guest === current && !guide && !moving ? ('page' as const) : undefined,
     onClick: (e: MouseEvent) => {
       e.preventDefault();
       open(guest);
     },
-    className: `${entry} ${look(guest === current && !guide)}`,
+    className: `${entry} ${look(guest === current && !guide && !moving)}`,
   });
   const all = useGuestRows();
   // What was searched belongs to its project.
@@ -234,6 +237,14 @@ export function GuestsRail() {
         >
           <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
           {r.guide}
+        </a>
+        <a
+          href={toHash({ view: 'moves' })}
+          aria-current={moving ? 'page' : undefined}
+          className={`${entry} ${look(moving)}`}
+        >
+          <ArrowRightLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {m.rail}
         </a>
         {guide && (
           <div className="lg:ml-3 lg:border-l lg:border-slate-300 lg:dark:border-slate-700">

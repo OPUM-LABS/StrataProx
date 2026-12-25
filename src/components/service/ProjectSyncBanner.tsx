@@ -1,6 +1,8 @@
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { canEdit } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
+import { useRefused } from '../../store/lookOnly.ts';
+import { SyncNotices } from './SyncNotices.tsx';
 import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -18,9 +20,11 @@ export function ProjectSyncBanner({
   quiet?: boolean;
 }) {
   const t = useT().projects.sync;
-  const look = useT().service.access.users.viewer;
+  const look = useT().service.access.users;
+  const canEdit = useMayEdit();
+  const refusedNow = useRefused();
   const { status, problem, local, notices, unreadable, refused } = useProjectSync();
-  useLibraryIndex();
+  const { activeId } = useLibraryIndex();
   const sync = serviceProjects();
   if (!sync) return null;
   const here = local.filter((id) =>
@@ -30,9 +34,17 @@ export function ProjectSyncBanner({
   );
   return (
     <>
-      {!canEdit && (
+      {!canEdit && !quiet && (
         <p className="rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-2 text-sm print:hidden">
-          {look}
+          {look.viewer}
+        </p>
+      )}
+      {refusedNow && (
+        <p
+          role="alert"
+          className="fixed bottom-6 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 rounded-md border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+        >
+          {look.refused}
         </p>
       )}
       {status === 'offline' && <Banner tone="warning" title={t.offline} />}
@@ -59,13 +71,12 @@ export function ProjectSyncBanner({
           <p>{t.unreadableText}</p>
         </Banner>
       )}
-      {notices.length > 0 && (
-        <Banner tone="info" title={t.noticeTitle} onDismiss={() => sync.dismissNotices()}>
-          {notices.map((n, i) => (
-            <p key={i}>{(t[n.kind] as (...a: string[]) => string)(n.name, n.variant)}</p>
-          ))}
-        </Banner>
-      )}
+      <SyncNotices
+        // What others changed is about the open project; the rest waits until it is opened.
+        notices={notices.filter(
+          (n) => (n.kind !== 'theirs' && n.kind !== 'merged') || (n.id === activeId && !quiet),
+        )}
+      />
       {here.length > 0 && !quiet && canEdit && (
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-slate-600 dark:text-slate-400">
           {t.localTitle(here.length)}

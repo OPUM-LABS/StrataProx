@@ -1398,6 +1398,9 @@ export const wizard = {
       link: 'Line to the old hosts',
       data: (tb: string, from: number, to: number) =>
         `Reckon with about ${from} to ${to} hours to copy ${tb} TB, spread over several evenings. The first VM shows how fast it really goes.`,
+      oldPerYear: 'What it costs today, per year',
+      oldPerYearHint: (currency: string) =>
+        `Licences and support, in ${currency}. Shown on the one-page summary beside the new price; 0 = left out.`,
       noData: 'Enter the planned data in the Storage step to see how long the copy takes.',
       vsan: 'The disks are on vSAN',
       vsanDescription: 'The importer cannot read vSAN: they need a detour over another datastore.',

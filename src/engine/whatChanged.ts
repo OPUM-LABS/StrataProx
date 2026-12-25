@@ -1,0 +1,82 @@
+import type { Messages } from '../i18n/messages.ts';
+import { stable } from '../lib/mergeProjects.ts';
+import type { ProjectData } from '../model/schema.ts';
+import { SEARCH_FIELDS } from './searchFields.ts';
+
+/**
+ * What differs between two versions of a project, setting by setting, in the words of the page:
+ * complete, as every value is looked at, not only those somebody thought of. Pure.
+ */
+export interface Changed {
+  /** The setting, or the part of the project. */
+  label: string;
+  /** Field in the design, to go there. */
+  field?: string;
+  /** Values that can be said in a word; '' = more than that. */
+  from: string;
+  to: string;
+}
+
+type Path = (string | number)[];
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Every value that differs, as deep as it goes; lists of another length are one. */
+function leaves(a: unknown, b: unknown, path: Path, out: { path: Path; a: unknown; b: unknown }[]) {
+  if (stable(a) === stable(b)) return;
+  if (isObj(a) && isObj(b))
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)]))
+      leaves(a[k], b[k], [...path, k], out);
+  else if (Array.isArray(a) && Array.isArray(b) && a.length === b.length)
+    a.forEach((v, i) => leaves(v, b[i], [...path, i], out));
+  else out.push({ path, a, b });
+}
+
+const QUIET = new Set(['updatedAt', 'createdAt']);
+
+/** The setting a path in the design belongs to: the longest one that begins like it. */
+export function settingAt(path: Path): { field: string; label: (t: Messages) => string } | null {
+  for (let n = path.length; n > 1; n--) {
+    const field = path.slice(0, n).join('.');
+    const found = SEARCH_FIELDS.find((f) => f.field === field);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** How a value is said; '' = it is more than a word. */
+export function valueText(v: unknown, t: Messages): string {
+  if (typeof v === 'boolean') return v ? t.engine.report.yes : t.engine.report.no;
+  if (typeof v === 'number') return t.common.num(String(v));
+  return typeof v === 'string' && v.length <= 60 ? v : '';
+}
+
+/** What a path is called; `config` first for the design. */
+export function pathLabel(path: Path, t: Messages): { label: string; field?: string } {
+  const w = t.projects.whatChanged;
+  const [part, ...rest] = path;
+  if (part !== 'config')
+    return { label: (w.parts as Record<string, string>)[String(part)] ?? w.other };
+  const s = settingAt(rest);
+  if (s) return { label: s.label(t), field: s.field };
+  const area = (w.areas as Record<string, string>)[String(rest[0])] ?? w.other;
+  return { label: area };
+}
+
+export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
+  const all: { path: Path; a: unknown; b: unknown }[] = [];
+  leaves(before, after, [], all);
+  const out = new Map<string, Changed>();
+  for (const { path, a, b } of all) {
+    if (QUIET.has(String(path.at(-1)))) continue;
+    // Kept by the page itself when a running cluster is opened for the first time.
+    if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
+    const { label, field } = pathLabel(path, t);
+    const [from, to] = [valueText(a, t), valueText(b, t)];
+    const known = out.get(label);
+    // Several values of one setting: that it changed is enough.
+    if (known) Object.assign(known, { from: '', to: '' });
+    else out.set(label, { label, ...(field && { field }), from, to });
+  }
+  return [...out.values()];
+}

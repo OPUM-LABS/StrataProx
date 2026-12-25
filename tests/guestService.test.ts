@@ -8,6 +8,7 @@ import { api } from '../service/api.ts';
 import { GuestCreator } from '../service/guests.ts';
 import { guestSandbox } from './guestSandbox.ts';
 import { cleanConfig, SCRIPT_TEST } from './helpers.ts';
+import { asked } from './asked.ts';
 
 const HOST_KEY = `ssh-ed25519 ${'A'.repeat(68)}`;
 const OTHER_KEY = `ssh-ed25519 ${'B'.repeat(68)}`;
@@ -153,7 +154,7 @@ exec bash -c "$last"`,
   });
 
   it('is not there in a container that may only read', async () => {
-    const parts = { servers: null as never, deployments: null, projects: null as never };
+    const parts = asked({});
     const at = `/api/guests/${PROJECT}`;
     const q = new URLSearchParams();
     expect(await api(parts, at, q, null)).toBeNull();

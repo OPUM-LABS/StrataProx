@@ -5,7 +5,7 @@ export const service = {
   signOut: 'Sign out',
   signedOut: {
     title: 'You are signed out',
-    text: 'The login has expired or StrataProx was restarted. Your projects are still in this browser.',
+    text: 'The login has expired, StrataProx was restarted, or an administrator changed your access. Nothing is saved any more until you sign in again; what was not sent yet is still in this browser.',
     again: 'Sign in again',
   },
   /** The panel over every page. */
@@ -210,7 +210,7 @@ export const service = {
   mail: {
     title: 'Email after the nightly read',
     intro:
-      'Optional. StrataProx sends what is wrong, what is due, what would be missing after a loss and what the read completed, for every project that follows a connected server.',
+      'Optional, for your own team: it names every customer. StrataProx sends what is wrong, what is due, what would be missing after a loss and what the read completed. A report about one customer only is under Projects, in the settings of that customer.',
     setUp: 'Set up the email',
     host: 'Mail server (SMTP)',
     port: 'Port',
@@ -341,6 +341,7 @@ export const service = {
     busy: 'Something is running on this server already.',
     input: 'StrataProx does not accept this.',
     mailPassword: 'Enter the password of the mail account.',
+    denied: 'You do not have the right to do that. An administrator can give it to you.',
     signedOut: 'You are signed out. Reload the page to sign in again.',
     offline: 'StrataProx does not answer.',
     exists: 'There is a deployment already. End it first.',
@@ -1145,6 +1146,8 @@ export const service = {
       none: 'No recovery codes left',
       noneText:
         'If the phone gets lost, only a reset in the container helps then. Make some and keep them apart from the phone.',
+      noneInvited:
+        'If the phone gets lost, only an administrator can let you in again. Make some and keep them apart from the phone.',
       go: 'Make recovery codes',
       make: 'Make recovery codes',
       makeNew: 'Make new ones',
@@ -1201,19 +1204,35 @@ export const service = {
       roles: {
         admin: {
           title: 'Administrator',
-          text: 'Everything: also set up servers, connect them, and look after StrataProx and its people.',
+          text: 'Everything, for every customer: also set up and connect servers, and look after StrataProx and its people.',
         },
-        editor: {
-          title: 'Editor',
-          text: 'Change projects and have the connected servers read. Nothing on the servers, nothing in StrataProx itself.',
+        member: {
+          title: 'Chosen customers and projects',
+          text: 'What you choose below, and nothing else. Nothing on the servers, nothing in StrataProx itself.',
         },
-        viewer: { title: 'Viewer', text: 'Look at every project, change none.' },
+      },
+      rights: {
+        title: 'What they see and change',
+        all: 'All customers',
+        allHint: 'Those you add later, too.',
+        levels: { none: 'Nothing', view: 'View', edit: 'Edit' },
+        of: (name: string) => `Rights for ${name}`,
+        projectsOf: (name: string) => `Projects of ${name}`,
+        exceptions: (n: number) =>
+          n === 1 ? '1 project is different' : `${n} projects are different`,
+        nothing: 'Sees nothing yet',
+        team: 'One of our team',
+        teamText:
+          'Also sees who did what and the notes among colleagues, prices and orders. Leave it off for somebody at the customer. Whoever may edit a project sees them there in any case.',
+        copy: 'Same rights as …',
+        copyHint: 'Takes over the rights of somebody else, to change them here or not.',
+        copied: (name: string) => `These are the rights of ${name}. Change them if you like.`,
+        needed: 'Choose at least one customer or project.',
       },
       states: { invited: 'invited, has not signed in yet', expired: 'the invitation is over' },
       add: 'Add someone',
       actions: { role: 'Change what they may do', invite: 'Invite again', remove: 'Remove' },
-      askRole: (name: string) =>
-        `${name} is signed out and sees the change after signing in again.`,
+      askRole: (name: string) => `It counts at once; ${name} stays signed in.`,
       askInvite: (name: string) =>
         `For a lost phone or password: the login of ${name} no longer counts, and a new code lets them choose another.`,
       askRemove: (name: string) =>
@@ -1228,7 +1247,21 @@ export const service = {
       message: (link: string, name: string, code: string) =>
         `${link}\nName: ${name}\nCode: ${code}`,
       viewer:
-        'You can look at everything here. Changes to a project are not kept; for that, an administrator has to make you an editor.',
+        'You may look at this project, not change it. An administrator can give you the right to.',
+      refused: 'Not changed: you may only look at this project.',
+      refusedShort: 'View only',
+      own: {
+        title: 'Your name',
+        text: 'What you do stands under it, for example a task that is done. You can also sign in with it; “admin” goes on working.',
+        save: 'Save the name',
+        done: 'Your name is saved.',
+      },
+      onlyOne: {
+        title: 'A second administrator',
+        text: 'If you lose phone and recovery codes, only another administrator can invite you again without a command on the server.',
+      },
+      askInviteFirst: (name: string) =>
+        `${name} is the account from the start. Until the new code is used, it cannot sign in.`,
       onlyLook: 'Reading the servers again is for editors and administrators.',
     },
     records: {
@@ -1250,6 +1283,8 @@ export const service = {
         userRole: 'Rights changed',
         userInvited: 'Invited again',
         userRemoved: 'Someone was removed',
+        customerAdded: 'Customer added',
+        customerRemoved: 'Customer has left',
       },
       all: (n: number) => `Show all ${n}`,
     },

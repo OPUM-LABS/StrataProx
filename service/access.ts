@@ -105,11 +105,13 @@ export async function accessApi(
       login.lock(session);
       return json(200, {});
     case 'users/add':
-      return done(login.addUser(who, session, text('name'), text('role')));
+      return done(login.addUser(who, session, text('name'), text('role'), given.rights));
     case 'users/invite':
       return done(login.inviteAgain(who, session, text('name')));
     case 'users/role':
-      return done(login.setRole(who, session, text('name'), text('role')));
+      return done(login.setRights(who, session, text('name'), text('role'), given.rights));
+    case 'name':
+      return done(login.setShown(session, text('name')));
     case 'users/remove':
       return done(login.removeUser(who, session, text('name')));
     case 'zone':

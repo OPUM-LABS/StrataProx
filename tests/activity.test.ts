@@ -13,6 +13,7 @@ import { mayAsk } from '../service/roles.ts';
 import { groupActivity, placeOf } from '../src/lib/activityGroups.ts';
 import { endedReads, notStarted, startedRead } from '../src/lib/pendingReads.ts';
 import type { ActivityItem, DeployRun } from '../src/lib/serviceTypes.ts';
+import { asked } from './asked.ts';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 const HOUR = 3600_000;
@@ -139,12 +140,12 @@ describe('what the service says it does', () => {
     activity.begin({ kind: 'read', name: 'prod', server: 'a' });
     activity.begin({ kind: 'guest', name: 'dns', project: 'p1' });
     const ask = async (all: boolean) => {
-      const r = await api({ activity, all, deployments: deployments([run(1, {})]), projects: null, servers: null } as never, '/api/activity', new URLSearchParams(), null); // prettier-ignore
+      const r = await api(asked({ activity, deployments: deployments([run(1, {})]) }, all ? 'admin' : { all: 'view' }), '/api/activity', new URLSearchParams(), null); // prettier-ignore
       return short((JSON.parse(String(r!.body)) as { items: ActivityItem[] }).items);
     };
     expect(await ask(false)).toEqual(['read prod running']);
     expect(await ask(true)).toHaveLength(5);
-    expect(mayAsk('viewer', true, '/api/activity')).toBe(true);
+    expect(mayAsk('member', true, '/api/activity')).toBe(true);
   });
 });
 

@@ -13,6 +13,7 @@ import { serializeProject } from '../src/model/projectFile.ts';
 import { fakeCluster } from './clusterFixture.ts';
 import { SCRIPT_TEST } from './helpers.ts';
 import { roundSandbox } from './roundSandbox.ts';
+import { asked } from './asked.ts';
 
 const HOST_KEY = `ssh-ed25519 ${'A'.repeat(68)}`;
 const PROJECT = '00000000-0000-4000-8000-000000000000';
@@ -111,8 +112,8 @@ exit $r`,
     });
     // Only an administrator sees or starts it.
     expect(activity.list(false)).toEqual([]);
-    expect(mayAsk('editor', false, `/api/rounds/${PROJECT}/run`)).toBe(false);
-    expect(mayAsk('viewer', true, `/api/rounds/${PROJECT}`)).toBe(false);
+    expect(mayAsk('member', false, `/api/rounds/${PROJECT}/run`)).toBe(false);
+    expect(mayAsk('member', true, `/api/rounds/${PROJECT}`)).toBe(false);
     await work;
     expect(rounds.state(PROJECT)).toMatchObject({ step: 'update', host: 'pve1', result: 'ok' });
     expect(rounds.state(PROJECT)!.output).toContain('A newer kernel is installed');
@@ -157,7 +158,7 @@ exit $r`,
   });
 
   it('is there only where StrataProx may change servers', async () => {
-    const parts = { servers: null as never, deployments: null, projects: null as never };
+    const parts = asked({});
     const at = `/api/rounds/${PROJECT}`;
     const q = new URLSearchParams();
     expect(await api(parts, at, q, null)).toBeNull();

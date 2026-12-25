@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
-import { canEdit, hasService } from '../lib/service.ts';
+import { hasService } from '../lib/service.ts';
+import { customerForNew, setAccess } from './access.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
@@ -33,7 +34,7 @@ async function ask(path: string, body?: unknown): Promise<{ status: number; valu
   const value: unknown = await r.json().catch(() => null);
   if (r.ok || r.status === 409 || r.status === 404) return { status: r.status, value };
   // The service is there and says no: that is not being offline.
-  if (r.status === 400 || r.status === 413) return { status: r.status, value };
+  if (r.status === 400 || r.status === 403 || r.status === 413) return { status: r.status, value };
   throw new Offline();
 }
 
@@ -42,24 +43,28 @@ const conflictOf = (value: unknown) => ({
 });
 
 export const serviceProjectApi: ProjectApi = {
-  async list() {
-    return (await ask('')).value as ProjectList;
+  async list(open) {
+    return (await ask(open ? `?open=${open}` : '')).value as ProjectList;
   },
   async get(id) {
     const r = await ask(`/${id}`);
     if (r.status !== 200) throw new Offline();
     return r.value as StoredProject;
   },
-  async save(id, base, text, tag) {
-    const r = await ask(`/${id}`, { base, text, tag });
+  async revision(id, revision) {
+    const r = await ask(`/${id}/revisions/${revision}`);
+    return r.status === 200 ? (r.value as StoredProject) : null;
+  },
+  async save(id, base, text, tag, customer) {
+    const r = await ask(`/${id}`, { base, text, tag, ...(customer && { customer }) });
     if (r.status === 404) return { gone: true };
-    if (r.status === 400 || r.status === 413) return { refused: true };
+    if (r.status === 400 || r.status === 403 || r.status === 413) return { refused: true };
     return r.status === 409 ? conflictOf(r.value) : (r.value as { revision: number });
   },
   async remove(id, base) {
     const r = await ask(`/${id}/remove`, { base });
     if (r.status === 404) return { gone: true };
-    if (r.status === 400) throw new Error('refused');
+    if (r.status === 400 || r.status === 403) throw new Error('refused');
     return r.status === 409 ? conflictOf(r.value) : { ok: true };
   },
 
@@ -106,7 +111,8 @@ export function serviceProjects(): ProjectSync | null {
         ? navigator.locks.request('strataprox-sync', run)
         : run(),
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
-    readOnly: !canEdit,
+    onAccess: setAccess,
+    customerForNew: () => customerForNew(library.getIndex().activeId),
     onGone: () => {
       window.location.hash = toHash({ view: 'projects' });
     },
@@ -136,6 +142,7 @@ const NONE: SyncView = {
   notices: [],
   unreadable: [],
   refused: [],
+  me: '',
 };
 const nothing = () => () => undefined;
 

@@ -695,6 +695,7 @@ export const output: Translation<typeof en> = {
         nicNames: 'Netzwerkkarten werden gerade umbenannt',
         restore: 'Eine Wiederherstellung wird gerade getestet',
         change: 'Eine Änderung ist offen',
+        moves: 'VMs ziehen gerade um',
       },
       since: (at) => `seit ${at}`,
       at: {
@@ -705,6 +706,7 @@ export const output: Translation<typeof en> = {
         nicNames: (host) => `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo.`,
         restore: (guest) => `Die Kopie von ${guest} ist noch da.`,
         change: (name) => name,
+        moves: (n) => `${n.replace('/', ' von ')} VMs sind umgezogen und bestätigt.`,
       },
       go: 'Weitermachen',
     },

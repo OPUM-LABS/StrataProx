@@ -20,20 +20,39 @@ changed for five minutes, or until you choose **Lock now**.
 
 **Settings → People → Add someone** makes an account. You choose a name and what the person may do:
 
-| Role          | May                                                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| Administrator | everything: also set up and connect servers, the nightly email, the certificate, and who can sign in      |
-| Editor        | change projects and have the connected servers read; nothing on the servers, nothing in StrataProx itself |
-| Viewer        | look at every project; what they change in one is not kept                                                |
+- **Administrator:** everything, for every customer. Also setting up and connecting servers, the nightly
+  email, the certificate, and who can sign in.
+- **Chosen customers and projects:** what you choose, and nothing else.
+
+| You choose                | What it gives                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| **All customers**         | Every customer, those you add later too                                                          |
+| **One customer**          | All their projects, new ones too, and the connections of these projects                          |
+| **One project**           | An exception for this one, in either direction                                                   |
+| **Nothing · View · Edit** | View only looks. Edit changes projects and has connected servers read. Neither touches a server. |
+| **One of our team**       | Also sees who did what, notes among colleagues, prices and orders. Leave it off for a customer.  |
+
+The closest choice wins: a project before its customer, a customer before “All customers”.
+
+**Somebody new with the same rights?** Choose a colleague under **Same rights as …**. That takes their rights
+over once; you can change them before you save, and later changes to one do not touch the other.
 
 StrataProx then shows a link and a code to pass on. The code works once and for a week. With it the person
 chooses a password and sets up an authenticator, so you never know either of them.
 
-- **Once someone has accepted, the login asks for a name.** If you set StrataProx up yourself, leave it empty or
-  enter `admin`: your account from the start stays as it was.
+- **Once someone has accepted, the login asks for a name.** If you set StrataProx up yourself, enter the name
+  you gave yourself under **Your name**, or `admin`.
+- **Rights count at once,** also for whoever is signed in. A project somebody may no longer see
+  disappears from their browser.
 - **Someone lost phone or password:** choose **Invite again**. The old login no longer counts.
 - **Someone leaves:** choose **Remove**. They are signed out at once, and their projects stay.
-- **Every role sees every project.** There are no projects for some people only.
+- **Have a second administrator.** Otherwise only a command on the server helps when you lose your phone.
+
+Two people can work in one project at the same time. See [Projects](projects.md#several-people-in-one-project).
+
+> [!NOTE]
+> As soon as somebody has limited rights, the data folder is marked for this version. An older StrataProx
+> then does not start with it, as it would show everybody everything.
 
 ## Password or phone lost
 
@@ -74,7 +93,8 @@ Or put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox`, with
 - HTTPS only.
 - A password (kept as a scrypt hash) and a one-time code that works once.
 - After five failed attempts an address has to wait, up to 15 minutes.
-- StrataProx itself checks what a role may do, with every request; the page only hides what would be refused.
+- StrataProx itself checks the rights with every request; the page only hides what would be refused. Whoever
+  asks for something of another customer gets the same answer as for something that does not exist.
 - A login lasts 12 hours and ends when StrataProx restarts.
 - Without a login there is only the login page and, before the first login, the setup with its code. Where
   StrataProx sets up servers, also [three addresses for the installer](install-proxmox-ve.md#technical-details).

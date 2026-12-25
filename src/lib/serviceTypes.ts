@@ -1,4 +1,5 @@
 import type { AcceptedHole, SecurityReport } from '../model/securityFacts.ts';
+import type { Customer, Right, Rights } from './rights.ts';
 /** What the self-hosted service and the app tell each other (PLAN.md v2.0 item 3). */
 
 export type ReadErrorKind = 'hostKey' | 'denied' | 'unreachable' | 'failed' | 'data';
@@ -36,6 +37,10 @@ export interface ServiceServer {
   manual?: true;
   /** Of a machine: who signed in there when it was set up. */
   signIn?: string;
+  /** Whose it is. */
+  customer?: string;
+  /** What whoever asks may do with it. */
+  right?: Right;
 }
 
 /** Names of accounts, as Linux allows them. */
@@ -112,7 +117,9 @@ export type ServiceErrorCode =
   /** Another project's deployment plans a server with the same name or address. */
   | 'overlap'
   /** The mail account is another one, so its password is needed. */
-  | 'mailPassword';
+  | 'mailPassword'
+  /** The rights of whoever asks do not go that far. */
+  | 'denied';
 
 /** The mail after the nightly read. */
 export interface MailSettings {
@@ -150,6 +157,12 @@ export interface ProjectInfo {
   marked?: boolean;
   /** Names this revision: after a backup was put back, a number can stand for another one. */
   tag?: string;
+  /** Whose it is. */
+  customer?: string;
+  /** What whoever asks may do with it. */
+  right?: Right;
+  /** Who has it open right now, without whoever asks. */
+  open?: string[];
 }
 /** A deleted project the service still keeps. */
 export interface DeletedProject extends ProjectInfo {
@@ -164,6 +177,8 @@ export interface StoredProject {
   text: string;
   /** The tags of its revisions so far, its own last. */
   tags?: string[];
+  /** Who saved it, when several people can sign in. */
+  by?: string;
 }
 
 /** What the container was installed for: only to read, or also to set up new servers. */
@@ -682,16 +697,45 @@ export type AccessEvent =
   | 'userAdded'
   | 'userRole'
   | 'userInvited'
-  | 'userRemoved';
+  | 'userRemoved'
+  | 'customerAdded'
+  | 'customerRemoved';
 
-export const USER_ROLES = ['admin', 'editor', 'viewer'] as const;
+/** An administrator may do everything; what a member may do stands in the rights. */
+export const USER_ROLES = ['admin', 'member'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 /** The account that is there from the start. */
 export const FIRST_USER = 'admin';
 export interface User {
+  /** The one to sign in with; it stays as it is. */
   name: string;
   role: UserRole;
+  /** Empty for an administrator. */
+  rights: Rights;
+  /** What the first account wants to be called, as its own name says nothing. */
+  shown?: string;
 }
+export const shownName = (u: Pick<User, 'name' | 'shown'>): string => u.shown || u.name;
+/** Who gets the report about one customer after the nightly read, and nothing about the others. */
+export interface CustomerMail {
+  to: string[];
+  when: 'new' | 'always';
+  locale: 'en' | 'de';
+}
+
+/** A customer with what belongs to them, for administrators. */
+export interface CustomerState extends Customer {
+  mail?: CustomerMail;
+  projects: { id: string; name: string }[];
+  /** Deleted projects that are still kept. */
+  deleted: number;
+  servers: { id: string; name: string; address: string }[];
+}
+/** A customer has left; on these addresses the key of StrataProx is still let in. */
+export interface CustomerLeft {
+  keys: string[];
+}
+
 /** Someone who can sign in, or was invited to. */
 export interface UserInfo extends User {
   /** `expired`: invited, and the code no longer works. */

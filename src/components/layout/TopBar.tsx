@@ -13,19 +13,18 @@ import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Route } from '../../lib/hashNav.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
-import { zodParser } from '../../lib/parsers.ts';
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
-import { MetaSchema } from '../../model/schema.ts';
 import type { LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { Button } from '../ui/Button.tsx';
-import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { SearchButton } from '../search/SearchButton.tsx';
 import { useSearchActions } from '../search/useSearchActions.ts';
 import type { TopTab } from '../../lib/places.ts';
 import { ActivityButton } from './ActivityPanel.tsx';
 import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
+import { ProjectName } from './ProjectName.tsx';
 
 interface TopBarProps {
   /** The tab the page is under. */
@@ -40,6 +39,8 @@ interface TopBarProps {
   making: boolean;
   /** Back to the open project, from a page that makes a new one; null = nobody has one yet. */
   onOpenProject: (() => void) | null;
+  /** To the page of the open project that fits how far it is. */
+  onShowProject: () => void;
   onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests' | 'operation') => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
@@ -51,14 +52,13 @@ interface TopBarProps {
   onAccess: () => void;
 }
 
-const parseName = zodParser(MetaSchema.shape.name);
-
 export function TopBar({
   tab: shown,
   built,
   view,
   making,
   onOpenProject,
+  onShowProject,
   onViewChange,
   onOpenSamples,
   onLibraryResult,
@@ -69,9 +69,9 @@ export function TopBar({
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const changeName = useProject((s) => s.change?.name ?? null);
-  const updateMeta = useProject((s) => s.updateMeta);
   const running = useProject((s) => s.config.meta.running === true);
   const attention = useAttention();
+  const mayEdit = useMayEdit();
   const waiting = attention.due + attention.problems;
   const pending = usePendingEdits();
   const edits = useEditAnswers();
@@ -95,7 +95,13 @@ export function TopBar({
   }, []);
   const t = useT();
 
-  const actions = useSearchActions({ onCreate, onLibraryResult, onOpenSamples, onImport });
+  const actions = useSearchActions({
+    onCreate,
+    onLibraryResult,
+    onOpenSamples,
+    onImport,
+    onShowProject,
+  });
 
   const tab = (
     v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
@@ -147,7 +153,7 @@ export function TopBar({
             onResult={onLibraryResult}
             onCreate={onCreate}
             making={making}
-            onOpened={onOpenProject}
+            onOpened={onShowProject}
           />
           {making ? (
             <p className="min-w-0 text-sm">
@@ -158,15 +164,7 @@ export function TopBar({
               </span>
             </p>
           ) : (
-            <>
-              <ValidatedInput
-                value={name}
-                parse={parseName}
-                onCommit={(n) => updateMeta({ name: n })}
-                ariaLabel={t.app.topBar.projectName}
-                className="w-full max-w-xs min-w-0"
-              />
-            </>
+            <ProjectName />
           )}
         </div>
 
@@ -195,7 +193,9 @@ export function TopBar({
               {/* Without a cluster there is nothing on them yet. */}
               {(built || shown === 'operation') &&
                 tab('operation', t.output.operation.title, Activity)}
-              {(built || changeName || shown === 'change') &&
+              {/* Planning one is a change of the project. */}
+              {mayEdit &&
+                (built || changeName || shown === 'change') &&
                 tab('change', t.app.topBar.change, GitCompareArrows)}
               {tab('docs', t.app.topBar.documentation, FileText)}
             </ul>

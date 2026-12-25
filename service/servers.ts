@@ -307,6 +307,7 @@ export class Servers {
     return server;
   }
 
+  has = (id: string): boolean => this.list.some((s) => s.id === id);
   private path = (id: string) => join(this.dataDir, 'reads', `${id}.json`);
 
   state(): ServiceState {

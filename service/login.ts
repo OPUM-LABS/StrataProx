@@ -10,6 +10,8 @@ import {
   type UserInfo,
   type UserRole,
 } from '../src/lib/serviceTypes.ts';
+import { parseRights, type Rights } from '../src/lib/rights.ts';
+import { noteLimits } from './dataFormat.ts';
 import { writePrivate } from './privateFile.ts';
 import { SignIns, type Who } from './signIns.ts';
 import { base32, matchCode, newSecret } from './totp.ts';
@@ -46,6 +48,10 @@ interface StoredLogin {
   secret: string;
   /** Each one signs in once instead of the authenticator; only their hashes are kept. */
   recovery?: { madeAt: string; codes: string[] };
+  /** What the first account wants to be called. */
+  shown?: string;
+  /** The first account, invited again by another administrator. */
+  invite?: { code: string; until: number };
 }
 
 /** Someone who can sign in; the first one is an administrator. */
@@ -55,6 +61,14 @@ interface StoredUser extends Account {
   /** Not set up yet: `salt`, `hash` and `secret` are empty. Only the hash of the code is kept. */
   invite?: { code: string; until: number };
 }
+/** Of before the rights: these two counted for every project. */
+const BEFORE: Record<string, Rights> = {
+  editor: { all: 'edit', team: true },
+  viewer: { all: 'view', team: true },
+};
+/** Rights that end somewhere: a StrataProx of before would not know them. */
+const isLimited = (u: Pick<User, 'role' | 'rights'>) =>
+  u.role !== 'admin' && (!u.rights.all || !!u.rights.customers || !!u.rights.projects);
 /** A code to pass on, and until when it works. */
 interface Invited {
   code: string;
@@ -156,6 +170,8 @@ export class Login {
     this.now = now;
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.signIns = new SignIns(dataDir, now);
+    // Also after the mark was lost, or a backup of only a part was put back.
+    if (this.invited().some(isLimited)) noteLimits(dataDir, true);
   }
 
   private readFile(name: string): unknown {
@@ -170,26 +186,38 @@ export class Login {
   /** Read every time: `strataprox reset-login` works while the service runs. */
   private first(): Account | null {
     const stored = this.readFile('login.json') as StoredLogin | null;
-    return stored && { ...stored, name: FIRST_USER, role: 'admin' };
+    return stored && { ...stored, name: FIRST_USER, role: 'admin', rights: {} };
   }
 
   private invited(): StoredUser[] {
-    return (this.readFile('users.json') as { users: StoredUser[] } | null)?.users ?? [];
+    const users = (this.readFile('users.json') as { users: StoredUser[] } | null)?.users ?? [];
+    return users.map((u) => {
+      const before = BEFORE[u.role as string];
+      return before ? { ...u, role: 'member', rights: before } : { ...u, rights: u.rights ?? {} };
+    });
   }
 
   private saveUsers(users: StoredUser[]) {
+    // First, so that no moment has the rights without the mark.
+    if (users.some(isLimited)) noteLimits(this.dataDir, true);
     writePrivate(join(this.dataDir, 'users.json'), `${JSON.stringify({ version: 1, users })}\n`);
+    if (!users.some(isLimited)) noteLimits(this.dataDir, false);
   }
 
   /** Everybody who is set up. Without the first account nobody signs in. */
   private accounts(): Account[] {
     const first = this.first();
-    return first ? [first, ...this.invited().filter((u) => !u.invite)] : [];
+    return first ? [first, ...this.invited()].filter((u) => !u.invite) : [];
   }
 
   private byName(name: string): Account | null {
     const wanted = fold(name) || FIRST_USER;
-    return this.accounts().find((a) => fold(a.name) === wanted) ?? null;
+    const all = this.accounts();
+    return (
+      all.find((a) => fold(a.name) === wanted) ??
+      all.find((a) => a.shown && fold(a.shown) === wanted) ??
+      null
+    );
   }
 
   /** Whose session it is. */
@@ -202,7 +230,12 @@ export class Login {
   /** Who is signed in; null = nobody. */
   user(token: string | undefined): User | null {
     const account = this.bySession(token);
-    return account && { name: account.name, role: account.role };
+    return (
+      account && {
+        ...{ name: account.name, role: account.role, rights: account.rights },
+        ...(account.shown && { shown: account.shown }),
+      }
+    );
   }
 
   /** The sign-in asks for a name only when there is more than one. */
@@ -223,11 +256,11 @@ export class Login {
     if (token) this.sessions.delete(key(token));
   }
 
-  private save({ name, role, ...stored }: Account) {
+  private save({ name, role, rights, ...stored }: Account) {
     if (name === FIRST_USER)
       return writePrivate(join(this.dataDir, 'login.json'), `${JSON.stringify(stored)}\n`);
     this.saveUsers(
-      this.invited().map((u) => (u.name === name ? { ...u, ...stored, name, role } : u)),
+      this.invited().map((u) => (u.name === name ? { ...u, ...stored, name, role, rights } : u)),
     );
   }
 
@@ -285,7 +318,7 @@ export class Login {
     const names = new Map(this.accounts().map((a) => [a.id, a.name]));
     const mine = (user: string) => all || user === stored?.name;
     return {
-      me: { name: stored?.name ?? '', role: stored?.role ?? 'viewer' },
+      me: this.user(token) ?? { name: '', role: 'member', rights: {} },
       users: all ? this.users() : [],
       unlocked: Math.ceil(this.unlockedFor(token) / 1000),
       sessions: [...this.sessions]
@@ -326,10 +359,23 @@ export class Login {
   }
 
   users(): UserInfo[] {
-    return this.invited().map(({ name, role, createdAt, invite }) => ({
-      ...{ name, role, since: createdAt },
-      state: !invite ? 'ready' : invite.until > this.now() ? 'invited' : 'expired',
-    }));
+    const state = (invite: StoredUser['invite']): UserInfo['state'] =>
+      !invite ? 'ready' : invite.until > this.now() ? 'invited' : 'expired';
+    const first = this.first();
+    return [
+      ...(first
+        ? [
+            {
+              ...{ name: first.name, role: first.role, rights: first.rights, since: '' },
+              ...(first.shown && { shown: first.shown }),
+              state: state(first.invite),
+            },
+          ]
+        : []),
+      ...this.invited().map(({ name, role, rights, createdAt, invite }) => ({
+        ...{ name, role, rights, since: createdAt, state: state(invite) },
+      })),
+    ];
   }
 
   /**
@@ -374,6 +420,51 @@ export class Login {
     return result;
   }
 
+  /** Every name somebody signs in with. */
+  private names(): string[] {
+    const first = this.first()?.shown;
+    return [FIRST_USER, ...(first ? [first] : []), ...this.invited().map((u) => u.name)];
+  }
+
+  /** What the first account is called from now on; it can sign in with both. */
+  setShown(token: string, name: string): { ok: true } | LoginError {
+    const by = this.bySession(token);
+    if (by?.name !== FIRST_USER) return { error: 'role' };
+    const wanted = name.normalize('NFKC').trim();
+    if (wanted && !NAME.test(wanted)) return { error: 'name' };
+    const others = this.invited().map((u) => fold(u.name));
+    if (others.includes(fold(wanted))) return { error: 'taken' };
+    const rest = { ...by };
+    delete rest.shown;
+    this.save({ ...rest, ...(wanted && fold(wanted) !== FIRST_USER && { shown: wanted }) });
+    return { ok: true };
+  }
+
+  /** For the list of what happened: something about a customer. */
+  note(
+    who: Who,
+    event: 'customerAdded' | 'customerRemoved',
+    by: string | undefined,
+    about: string,
+  ) {
+    this.signIns.add(event, who, by, about);
+  }
+
+  /** Rights that name something that is gone go too. */
+  forgetRights(what: 'customers' | 'projects', ids: readonly string[]) {
+    const users = this.invited();
+    const next = users.map((u) => {
+      const list = Object.entries(u.rights[what] ?? {}).filter(([id]) => !ids.includes(id));
+      const rights = { ...u.rights };
+      delete rights[what];
+      return {
+        ...u,
+        rights: { ...rights, ...(list.length && { [what]: Object.fromEntries(list) }) },
+      };
+    });
+    if (JSON.stringify(next) !== JSON.stringify(users)) this.saveUsers(next);
+  }
+
   private invitation() {
     const code = newCode();
     const until = this.now() + INVITE_MS;
@@ -381,17 +472,26 @@ export class Login {
   }
 
   /** The code is shown only this once; with it the new user chooses a password. */
-  addUser(who: Who, token: string, name: string, role: string): Invited | LoginError {
+  addUser(
+    who: Who,
+    token: string,
+    name: string,
+    role: string,
+    given: unknown = {},
+  ): Invited | LoginError {
+    const rights = role === 'admin' ? {} : parseRights(given);
     return this.whileUnlocked(token, (by): Invited | LoginError => {
       const wanted = name.normalize('NFKC').trim();
       const users = this.invited();
-      if (!NAME.test(wanted) || !isRole(role)) return { error: 'name' };
-      if ([FIRST_USER, ...users.map((u) => u.name)].some((n) => fold(n) === fold(wanted)))
-        return { error: 'taken' };
+      if (!NAME.test(wanted) || !isRole(role) || !rights) return { error: 'name' };
+      if (this.names().some((n) => fold(n) === fold(wanted))) return { error: 'taken' };
       if (users.length >= MAX_USERS) return { error: 'busy' };
       const { code, invite } = this.invitation();
       const createdAt = new Date(this.now()).toISOString();
-      this.saveUsers([...users, { ...EMPTY, id: random(), name: wanted, role, createdAt, invite }]);
+      this.saveUsers([
+        ...users,
+        { ...EMPTY, id: random(), name: wanted, role, rights, createdAt, invite },
+      ]);
       this.signIns.add('userAdded', who, by.name, wanted);
       return { code, until: new Date(invite.until).toISOString() };
     });
@@ -405,6 +505,7 @@ export class Login {
     event: 'userInvited' | 'userRole' | 'userRemoved',
     next: (user: StoredUser) => StoredUser | null,
     result: () => T,
+    signOut = true,
   ): T | LoginError {
     return this.whileUnlocked(token, (by): T | LoginError => {
       const users = this.invited();
@@ -412,7 +513,7 @@ export class Login {
       if (!user) return { error: 'unknownUser' };
       if (user.name === by.name) return { error: 'role' };
       this.saveUsers(users.flatMap((u) => (u === user ? (next(u) ?? []) : u)));
-      this.endOf(user.id);
+      if (signOut) this.endOf(user.id);
       this.signIns.add(event, who, by.name, name);
       return result();
     });
@@ -421,20 +522,44 @@ export class Login {
   /** A new invitation: password, authenticator and recovery codes of before no longer count. */
   inviteAgain(who: Who, token: string, name: string): Invited | LoginError {
     const { code, invite } = this.invitation();
+    // The first account has a file of its own. Until it is set up again it cannot sign in.
+    if (name === FIRST_USER)
+      return this.whileUnlocked(token, (by): Invited | LoginError => {
+        const first = this.first();
+        if (!first) return { error: 'unknownUser' };
+        if (by.name === FIRST_USER) return { error: 'role' };
+        this.save({
+          ...{ ...EMPTY, id: random(), name, role: 'admin', rights: {}, invite },
+          ...(first.shown && { shown: first.shown }),
+        });
+        this.endOf(first.id);
+        this.signIns.add('userInvited', who, by.name, name);
+        return { code, until: new Date(invite.until).toISOString() };
+      });
     return this.changeUser(
       ...([who, token, name, 'userInvited'] as const),
-      ({ role, createdAt }) => ({ ...EMPTY, id: random(), name, role, createdAt, invite }),
+      ({ role, rights, createdAt }) => ({
+        ...{ ...EMPTY, id: random(), name, role, rights, createdAt, invite },
+      }),
       () => ({ code, until: new Date(invite.until).toISOString() }),
     );
   }
 
-  setRole(who: Who, token: string, name: string, role: string): { ok: true } | LoginError {
-    if (!isRole(role)) return { error: 'role' };
+  /** Counts at once, also where they are signed in: the rights are asked with every request. */
+  setRights(
+    who: Who,
+    token: string,
+    name: string,
+    role: string,
+    given: unknown,
+  ): { ok: true } | LoginError {
+    const rights = role === 'admin' ? {} : parseRights(given);
+    if (!isRole(role) || !rights) return { error: 'role' };
     return this.changeUser(
       ...([who, token, name, 'userRole'] as const),
-      // Their page still shows what they could do before: they sign in again.
-      (user) => ({ ...user, role, id: random() }),
+      (user) => ({ ...user, role, rights }),
       () => ({ ok: true }),
+      false,
     );
   }
 
@@ -549,8 +674,14 @@ export class Login {
 
   private openInvitation(name: string): StoredUser | undefined {
     if (!this.exists) return undefined;
-    return this.invited().find(
-      (u) => fold(u.name) === fold(name) && u.invite && u.invite.until > this.now(),
+    const first = this.first();
+    const all = [...(first?.invite ? [{ ...first, createdAt: '' }] : []), ...this.invited()];
+    const wanted = fold(name);
+    return all.find(
+      (u) =>
+        (fold(u.name) === wanted || (u.shown && fold(u.shown) === wanted)) &&
+        u.invite &&
+        u.invite.until > this.now(),
     );
   }
 
@@ -604,6 +735,17 @@ export class Login {
       if (!stored) return { error: 'expired' };
       const step = matchCode(stored.secret, code, this.now());
       if (step === null) return { error: 'code' };
+      if (under.user === FIRST_USER) {
+        const first = this.first()!;
+        this.save({
+          ...{ ...stored, name: FIRST_USER, role: 'admin', rights: {} },
+          ...(first.shown && { shown: first.shown }),
+        });
+        this.pending.delete(pending);
+        this.usedStep.set(FIRST_USER, step);
+        this.signIns.add('setup', who);
+        return { session: this.start(stored.id, who) };
+      }
       if (under.user) {
         this.saveUsers(
           this.invited().map(({ invite, ...u }) =>
@@ -615,7 +757,7 @@ export class Login {
         this.signIns.add('setup', who, under.user);
         return { session: this.start(stored.id, who) };
       }
-      this.save({ ...stored, name: FIRST_USER, role: 'admin' });
+      this.save({ ...stored, name: FIRST_USER, role: 'admin', rights: {} });
       try {
         unlinkSync(join(this.dataDir, 'setup-code'));
       } catch {

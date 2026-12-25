@@ -37,7 +37,7 @@ import { guestNetworks, networkCalled, plannedFiles } from '../guestGuide.ts';
 import { guestOs } from '../guestOs.ts';
 import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
-import { plannedDataTb, storageCapacity } from '../storageCapacity.ts';
+import { storageCapacity } from '../storageCapacity.ts';
 import { COLLECTOR_FILENAME } from '../collectorScript.ts';
 import { computeSizing, formatGb } from '../computeSizing.ts';
 import {
@@ -62,7 +62,7 @@ import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
 import { evaluate } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
-import { fromVmware, likelyHours, migrates, SOURCE_NAME } from '../migration.ts';
+import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
 import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
@@ -105,7 +105,7 @@ const OVERVIEW: ReportChapter[] = [
 /** Entries of the log in a document: more than a year of weekly tasks. */
 const LOG_ROWS = 200;
 /** For whoever decides: what, what it brings, what it costs, what comes next. */
-const PAGE: ReportChapter[] = ['pageWhat', 'pageBrings', 'pageCost', 'pageNext'];
+const PAGE: ReportChapter[] = ['pageWhat', 'pageBrings', 'pageMove', 'pageCost', 'pageNext'];
 const FULL_ONLY: ReportChapter[] = ['qdevice', 'setup', 'operate', 'files'];
 const EMERGENCY: ReportChapter[] = [
   'emFirst',
@@ -365,6 +365,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   emOn: emergency.on,
   pageWhat: summary,
   pageBrings,
+  pageMove,
   pageCost,
   pageNext,
 };
@@ -462,6 +463,7 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
   const t = M.engine.report.page;
   const b = budget(config, billOfMaterials(config, plan, locale, { prices: false }));
   const sum = (n: number) => money(n, b.currency, locale);
+  const old = migrates(config) && !running ? (config.migration.oldPerYear ?? 0) : 0;
   const rows: Rich[][] = [
     ...b.once.map((g) => [rich(t.groups[g.group]), rich(sum(g.sum))]),
     ...(b.once.length
@@ -474,6 +476,7 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
       : []),
     ...(b.perYear > 0 ? [[rich(t.perYear), rich(sum(b.perYear))]] : []),
     ...(b.listEuro > 0 ? [[rich(t.perYearList), rich(money(b.listEuro, 'EUR', locale))]] : []),
+    ...(old ? [[rich(t.today(SOURCE_NAME[config.migration.source])), rich(sum(old))]] : []),
   ];
   const open = running
     ? ''
@@ -486,8 +489,16 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
   return [
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
-    ...(running ? [] : [text(t.notIncluded)]),
+    ...(running ? [] : [text(t.notIncluded(b.missing.some((l) => l.id.startsWith('windows-'))))]),
   ];
+}
+
+/** The move in three lines, for whoever decides: how long, what stands still, what can go wrong. */
+function pageMove({ config, locale, running }: Context): Block[] {
+  if (running || !migrates(config)) return [];
+  const t = MESSAGES[locale].engine.report.page.moving;
+  const hours = likelyHours(config);
+  return [list([hours ? t.time(...hours) : t.timeOpen, t.down, t.back, t.risk])];
 }
 
 /** What has to be decided or done before it stands there. */
@@ -835,7 +846,7 @@ function migration({ config, locale }: Context): Block[] {
   if (!migrates(config)) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.migration;
-  const tb = plannedDataTb(config);
+  const tb = migrationTb(config);
   const hours = likelyHours(config);
   return [
     text(t.intro(SOURCE_NAME[config.migration.source])),

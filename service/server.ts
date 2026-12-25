@@ -1,4 +1,5 @@
 import type { Activity } from './activity.ts';
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { Locale } from '../src/i18n/types.ts';
 import { accessApi } from './access.ts';
@@ -18,7 +19,11 @@ import {
 } from './pages.ts';
 import type { NightMail } from './mail.ts';
 import type { Security } from './security.ts';
+import type { Customers } from './customers.ts';
+import { Presence } from './presence.ts';
 import { mayAsk } from './roles.ts';
+import { Scope } from './scope.ts';
+import { shownName } from '../src/lib/serviceTypes.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
 import { browserOf, plainAddress } from './signIns.ts';
@@ -57,6 +62,8 @@ export interface ServiceOptions {
   /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
+  /** Whose everything is. */
+  customers: Customers;
   log: (line: string) => void;
 }
 
@@ -111,6 +118,7 @@ export function createListener({
   activity = null,
   certificates = null,
   settings = null,
+  customers,
   log,
 }: ServiceOptions): RequestListener {
   const send = (
@@ -132,6 +140,10 @@ export function createListener({
   const cookie = (value: string, more = '') => ({
     'Set-Cookie': `${COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict${more}`,
   });
+  const presence = new Presence();
+  // Set here, so that no way to start the service can forget it.
+  projects.belongs = (project, server) =>
+    customers.ofProject(project) === customers.ofServer(server);
   /** Requests per address and minute to the installer's addresses, which need no login. */
   const asked = new Map<string, { minute: number; count: number }>();
   const tooMany = (address: string) => {
@@ -279,10 +291,23 @@ export function createListener({
               mail,
               security,
               activity,
+              customers,
+              presence,
               build: app.build,
             },
-            all: user.role === 'admin',
-            by: login.several ? user.name : '',
+            scope: new Scope(user, customers, projects),
+            customerContext:
+              user.role === 'admin'
+                ? {
+                    ...{ customers, projects, servers, security, deployments },
+                    login,
+                    session,
+                    who,
+                  }
+                : null,
+            by: login.several || user.shown ? shownName(user) : '',
+            me: { name: user.name, role: user.role, ...(user.shown && { shown: user.shown }) },
+            browser: createHash('sha256').update(session).digest('hex'),
           },
           path,
           url.searchParams,

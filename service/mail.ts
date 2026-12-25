@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import type { NightReport } from '../src/lib/nightly.ts';
 import type {
+  CustomerMail,
   MailResult,
   MailSettings,
   MailState,
   ServiceServer,
 } from '../src/lib/serviceTypes.ts';
+import { ADDRESS } from './mailAddress.ts';
 import { writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 import { MailError, sendMail } from './smtp.ts';
@@ -24,11 +26,11 @@ interface Stored extends MailSettings {
 interface Memory {
   /** What the last mail told, or what was there when none was needed. */
   seen: string[];
+  /** The same by customer, for their own reports. */
+  customers?: Record<string, string[]>;
   last: MailState['last'];
 }
 
-const ADDRESS =
-  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 
 export type Night = NightReport & { id: string };
@@ -142,12 +144,48 @@ export class NightMail {
   }
 
   /** After the nightly read. Nothing is sent when there is nothing new, unless asked for. */
-  async night(servers: ServiceServer[], projectsIn: (locale: 'en' | 'de') => Night[]) {
+  async night(
+    servers: ServiceServer[],
+    projectsIn: (locale: 'en' | 'de') => Night[],
+    /** Those who get a report about one customer only, and whose a project is. */
+    { list, ofProject, nameOf }: { list: { id: string; name: string; mail: CustomerMail }[]; ofProject: (project: string) => string; nameOf: (customer: string) => string } = { list: [], ofProject: () => '', nameOf: () => '' }, // prettier-ignore
+  ) {
     const s = this.stored;
     if (!s) return;
+    const { seen, customers = {} } = this.memory;
+    const all = projectsIn(s.locale);
+    // Several customers in one mail: each with its name before those of its projects.
+    const several = new Set(all.map((p) => ofProject(p.id))).size > 1;
+    const team = await this.report(s, new Set(seen), servers, all, '', (p) =>
+      several ? nameOf(ofProject(p.id)) : '',
+    );
+    if (team) this.remember({ seen: team });
+    for (const { id, name, mail } of list) {
+      const own = projectsIn(mail.locale).filter((p) => ofProject(p.id) === id);
+      // What could not be read is for whoever looks after StrataProx.
+      const told = await this.report(
+        { ...s, ...mail },
+        new Set(customers[id] ?? []),
+        [],
+        own,
+        name,
+      );
+      if (told) this.remember({ customers: { ...this.memory.customers, [id]: told } });
+    }
+  }
+
+  /** One mail; what it told, or null when it could not be sent: then it is still new tomorrow. */
+  private async report(
+    s: Stored,
+    seen: ReadonlySet<string>,
+    servers: ServiceServer[],
+    projects: Night[],
+    /** Whose it is; '' = of all. */
+    about: string,
+    whose: (p: Night) => string = () => '',
+  ): Promise<string[] | null> {
     const M = MESSAGES[s.locale].service;
     const t = M.mail.text;
-    const projects = projectsIn(s.locale);
     const failed = servers.flatMap((x) => {
       const name = x.last?.name || x.address;
       if (x.error)
@@ -162,11 +200,9 @@ export class NightMail {
         [...p.problems, ...p.due, ...p.ready].map((i) => `${p.id}:${i.key}`),
       ),
     ];
-    const seen = new Set(this.memory.seen);
-    if (s.when === 'new' && keys.every((k) => seen.has(k))) {
-      this.remember({ seen: keys });
-      return;
-    }
+    if (s.when === 'new' && keys.every((k) => seen.has(k))) return keys;
+    // A customer without a project has nothing to hear about.
+    if (about && projects.length === 0) return keys;
     const list = (title: string, items: string[]) =>
       items.length > 0
         ? [
@@ -192,12 +228,13 @@ export class NightMail {
         ),
         ...list(t.done, p.done),
       ];
-      return [`== ${p.project} ==`, ...(inside.length > 0 ? inside : [t.well])];
+      const name = [whose(p), p.project].filter(Boolean).join(' · ');
+      return [`== ${name} ==`, ...(inside.length > 0 ? inside : [t.well])];
     });
     const wrong = failed.length + projects.reduce((n, p) => n + p.problems.length, 0);
     const due = projects.reduce((n, p) => n + p.due.length, 0);
     const ready = projects.reduce((n, p) => n + p.ready.length, 0);
-    const subject = t.subject(wrong, due, ready);
+    const subject = [t.subject(wrong, due, ready), about].filter(Boolean).join(' · ');
     const body = [
       ...list(
         t.unread,
@@ -206,7 +243,6 @@ export class NightMail {
       ...parts,
       t.end,
     ].join('\n\n');
-    // Not sent: it is still new tomorrow.
-    if ((await this.send(s, subject, `${body}\n`)).ok) this.remember({ seen: keys });
+    return (await this.send(s, subject, `${body}\n`)).ok ? keys : null;
   }
 }

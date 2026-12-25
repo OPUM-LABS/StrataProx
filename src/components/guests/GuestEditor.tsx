@@ -27,6 +27,7 @@ import {
 } from '../../model/guests.ts';
 import { withRealGraphics } from '../../engine/deviceChoice.ts';
 import { editGuest, guestBefore } from '../../store/guestEdits.ts';
+import { MovedHere } from '../moves/MovedHere.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -179,6 +180,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
           </span>
         </Banner>
       )}
+      <MovedHere guest={guest.id} />
       <GuestNotes
         notices={saved}
         live={onServers ? check!.live : null}

@@ -56,8 +56,8 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'who did what when wer wann protokoll logbuch',
   },
   {
-    ...{ id: 'op-mail', title: (t) => t.service.mail.title, place: (t) => t.output.view.routines.title }, // prettier-ignore
-    ...{ route: { view: 'tasks' }, at: ['op-mail'], needs: 'service', cluster: true },
+    ...{ id: 'op-mail', title: (t) => t.service.mail.title, place: (t) => t.service.access.title },
+    ...{ route: { view: 'access' }, at: ['op-mail'], needs: 'admin' },
     words: 'nightly email mail e-mail night report notification smtp notify nächtlich nacht bericht benachrichtigung', // prettier-ignore
   },
   {
@@ -124,6 +124,16 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ id: 'connected-devices', title: (t) => t.security.devices.title, place: (t) => t.service.reads.connections }, // prettier-ignore
     ...{ route: { view: 'connections' }, at: ['connected-devices'], needs: 'service' },
     words: 'connect add device nas synology qnap truenas firewall opnsense pfsense ipfire unifi switch router ups firmware linux raspberry gerät geräte hinzufügen verbinden', // prettier-ignore
+  },
+  {
+    ...{ id: 'moves', title: (t) => t.moves.title, place: (t) => t.guests.title },
+    route: { view: 'moves' },
+    words: 'move migration vmware esxi vcenter vsphere broadcom rvtools hyper-v hyperv import p2v v2v ova ovf vmdk vhdx domain controller dc active directory bitlocker tpm mac address checkpoint snapshot generation failover cluster replica dongle usb exchange evening wave umzug umziehen migrieren domänencontroller mac-adresse prüfpunkt wiederherstellungsschlüssel abend welle', // prettier-ignore
+  },
+  {
+    ...{ id: 'moves-help', title: (t) => t.moves.help.title, place: (t) => t.trouble.title },
+    ...{ route: { view: 'moves' }, at: ['moves-help'] },
+    words: 'inaccessible boot device blue screen bluescreen bsod does not boot start driver virtio scsi sata uefi shell slow no network activation clock after migration langsam startet nicht treiber kein netz aktivierung uhr nach umzug', // prettier-ignore
   },
   // When something breaks
   {

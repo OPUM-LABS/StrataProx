@@ -15,6 +15,7 @@ import type { Sample } from '../../model/samples.ts';
 import type { ServerState } from '../../lib/serverState.ts';
 import { MetaSchema } from '../../model/schema.ts';
 import type { FirstAnswers } from '../../store/newProject.ts';
+import { ForCustomer } from '../projects/ForCustomer.tsx';
 import { FirstStepsHint } from '../access/FirstSteps.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -84,6 +85,7 @@ export function StartView({
         )}
       </header>
       <FirstStepsHint />
+      <ForCustomer />
 
       <section aria-labelledby="start-what" className="flex flex-col gap-3">
         <h2 id="start-what" className="text-lg font-semibold">

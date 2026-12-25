@@ -1,17 +1,21 @@
 import { allNodes } from '../engine/networkRenderer.ts';
+import { moveProgress } from '../engine/moves.ts';
 import { currentServer } from '../engine/updateRound.ts';
 import type { ProjectData, UpdateRound } from '../model/schema.ts';
 import type { Route } from './routes.ts';
 
 export interface OpenRound {
-  kind: 'updates' | 'maintenance' | 'nicNames' | 'restore' | 'change';
+  kind: 'updates' | 'maintenance' | 'nicNames' | 'restore' | 'change' | 'moves';
   since?: string;
   /** Whose turn it is, or what it is called. */
   name: string;
   route: Route;
 }
 
-type Rounds = Pick<ProjectData, 'config' | 'updateRound' | 'nicRound' | 'restoreTests' | 'change'>;
+type Rounds = Pick<
+  ProjectData,
+  'config' | 'updateRound' | 'nicRound' | 'restoreTests' | 'change' | 'moves'
+>;
 
 /**
  * What somebody has begun on the running cluster and not finished. A server may be empty
@@ -38,6 +42,10 @@ export function openRounds(p: Rounds): OpenRound[] {
     });
   if (test)
     out.push({ kind: 'restore', name: `${test.name} (${test.guest})`, route: { view: 'restore-test' } }); // prettier-ignore
+  // Once the first one is over, until somebody has confirmed the last.
+  const { over, back, confirmed, all } = moveProgress(p.moves ?? []);
+  if (over + back > 0 && confirmed < all)
+    out.push({ kind: 'moves', name: `${confirmed}/${all}`, route: { view: 'moves' } });
   if (change)
     out.push({
       ...{ kind: 'change', since: change.startedAt, name: change.name },

@@ -7,6 +7,15 @@ import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
 import type { NightMail } from './mail.ts';
 import type { Security } from './security.ts';
+import { withoutNotes } from '../src/lib/withoutNotes.ts';
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
+import type { Right } from '../src/lib/rights.ts';
+import type { ProjectInfo, StoredProject, User } from '../src/lib/serviceTypes.ts';
+import { customerApi, type CustomerContext } from './customerApi.ts';
+import type { Customers } from './customers.ts';
+import type { Presence } from './presence.ts';
+import { connectionsIn } from './projects.ts';
+import type { Scope } from './scope.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
 /** What the app asks for after the login, as JSON. */
@@ -60,6 +69,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   noDhcp: 409,
   dhcpTaken: 409,
   dhcpRights: 403,
+  denied: 403,
 };
 
 type Given = Record<string, unknown>;
@@ -238,26 +248,92 @@ function roundApi(r: RoundRunner, id: string, path: string, given: Given | null)
 
 /** Requests under `/api/projects`. */
 function projectApi(
-  p: Projects,
+  { projects: p, customers, servers, presence, scope, me, build, by }: Asked,
   path: string,
   given: Given | null,
-  build: string,
-  by = '',
 ): ApiAnswer | null {
-  if (path === '') return given ? null : json(200, { ...p.list(), build });
-  if (path === 'deleted') return given ? null : json(200, { deleted: p.deletedProjects() });
-  const back = /^deleted\/([0-9A-Za-z-]{1,80})\/restore$/.exec(path)?.[1];
-  if (back) return given ? json(200, p.undelete(back)) : null;
+  const customerOf = (project: string) => customers.ofProject(project);
+  /** Without the names of colleagues for whoever is none. */
+  const shown = <T extends ProjectInfo>({ by: who, ...info }: T) => ({
+    ...info,
+    ...(who && scope.notes(info.id) && { by: who }),
+    ...{ customer: customerOf(info.id), right: scope.project(info.id) ?? undefined },
+  });
+  if (path === '') {
+    if (given) return null;
+    const { projects, deleted, purged, version, service } = p.list();
+    const mine = projects.filter((x) => scope.project(x.id));
+    return json(200, {
+      ...{ service, version: `${version}:${customers.changes}:${scope.stamp}`, build, me },
+      projects: mine.map((x) => {
+        const open = by && scope.notes(x.id) ? presence.in(x.id, by) : [];
+        return { ...shown(x), ...(open.length > 0 && { open }) };
+      }),
+      deleted: deleted.filter((id) => scope.project(id)),
+      // The others drop what is not in their list anyway.
+      purged: scope.admin ? purged : [],
+      // One that is missing here may only be none of theirs any more.
+      whole: scope.admin,
+      customers: customers
+        .list()
+        .filter((c) => scope.seesCustomer(c.id))
+        .map(({ id, name }) => ({ id, name, right: scope.customer(id) ?? undefined })),
+    });
+  }
+  if (path === 'deleted')
+    return given
+      ? null
+      : json(200, {
+          deleted: p
+            .deletedProjects()
+            .filter((x) => scope.project(x.id) === 'edit')
+            .map(shown),
+        });
+  const [, key, what] = /^deleted\/([0-9A-Za-z-]{1,80})\/(restore|purge)$/.exec(path) ?? [];
+  if (key) {
+    if (!given) return null;
+    const id = p.deletedId(key);
+    if (!id || scope.project(id) !== 'edit') throw new ServiceError('notFound');
+    if (what === 'restore') return json(200, p.undelete(key));
+    // For good: only whoever looks after StrataProx.
+    if (!scope.admin) return json(403, { error: 'role' });
+    p.purge(id);
+    return json(200, {});
+  }
   const [, id, action, n] =
     /^([0-9a-f-]{36})(?:\/(remove|revisions|restore)(?:\/(\d{1,9}))?)?$/.exec(path) ?? [];
   if (!id || (n && action !== 'revisions')) return null;
+  const isNew = !p.ids().includes(id);
+  const right = scope.project(id);
   if (!given) {
+    // The same answer as for one that is not there.
+    if (!right) throw new ServiceError('notFound');
+    const read = ({ by: who, ...s }: StoredProject) =>
+      scope.notes(id) ? { ...s, ...(who && { by: who }) } : { ...s, text: noteless(s.text) };
     if (action === 'revisions')
-      return json(200, n ? p.revision(id, Number(n)) : { revisions: p.revisions(id) });
-    return action ? null : json(200, p.get(id));
+      return json(200, n ? read(p.revision(id, Number(n))) : { revisions: p.revisions(id).map(shown) }); // prettier-ignore
+    return action ? null : json(200, read(p.get(id)));
   }
   if (action === 'revisions') return null;
   const base = given.base === null ? null : Number(given.base);
+  // A new one belongs to the customer it is made for; everything else to whoever may change it.
+  const making = isNew && base === null && !action;
+  const customer = textIn(given, 'customer') || customers.ofProject(id);
+  // Under the ID of a deleted one, that one would come along to whoever makes the new one.
+  if (making && customer !== customerOf(id) && p.wasDeleted(id)) throw new ServiceError('notFound');
+  if (making ? !scope.makesFor(customer) || !customers.has(customer) : right !== 'edit')
+    throw new ServiceError(right || making ? 'denied' : 'notFound');
+  if (!action || action === 'restore') {
+    // It says itself what it reads: nobody gets at a connection by naming it.
+    const before = new Set(p.connections(id));
+    const wanted = action ? [] : connectionsIn(textIn(given, 'text'));
+    const theirs = making ? customer : customerOf(id);
+    const mayUse = (s: string) =>
+      scope.server(s) !== null && (scope.admin || customers.ofServer(s) === theirs);
+    if (wanted.some((s) => !before.has(s) && servers.has(s) && !mayUse(s)))
+      throw new ServiceError('denied');
+  }
+
   if (base !== null && !Number.isInteger(base)) throw new ServiceError('input');
   const r =
     action === 'remove'
@@ -270,44 +346,82 @@ function projectApi(
           : p.restore(id, base, Number(given.revision), by)
         : p.save(id, base, textIn(given, 'text'), { tag: textIn(given, 'tag'), by });
   if (!r) throw new ServiceError('input');
+  if (making) customers.giveProject(id, customer);
+  // What an administrator connected for it is this customer's from now on.
+  if (scope.admin && 'revision' in r)
+    for (const s of p.connections(id))
+      if (servers.has(s) && p.using(s).every((x) => customerOf(x) === customerOf(id)))
+        customers.giveServer(s, customerOf(id));
   return 'conflict' in r ? json(409, { error: 'conflict', project: r.conflict }) : json(200, r);
+}
+
+function givenIn(body: string): Given {
+  try {
+    const v: unknown = JSON.parse(body || '{}');
+    if (v && typeof v === 'object') return v as Given;
+  } catch {
+    // Below.
+  }
+  throw new ServiceError('input');
+}
+
+/** Who asks, and everything an answer can come from. */
+export interface Asked {
+  servers: Servers;
+  /** null when the container may only read. */
+  deployments: Deployments | null;
+  projects: Projects;
+  customers: Customers;
+  presence: Presence;
+  guests?: GuestCreator | null;
+  rounds?: RoundRunner | null;
+  mail?: NightMail | null;
+  security?: Security | null;
+  activity?: Activity | null;
+  scope: Scope;
+  /** For administrators: what customers are changed with. */
+  customerContext?: CustomerContext | null;
+  /** Of the page this service hands out. */
+  build?: string;
+  /** Who asks, when several people can sign in. */
+  by?: string;
+  me?: Pick<User, 'name' | 'role' | 'shown'>;
+  /** Tells the browsers of one person apart. */
+  browser?: string;
+}
+
+/** A project file for somebody from outside. */
+function noteless(text: string): string {
+  const read = parseProjectFile(text);
+  return read.ok ? serializeProject(withoutNotes(read.project)) : '';
 }
 
 /** null = no such path. `body` is the text of a POST, null for a GET. */
 export async function api(
-  {
-    servers,
-    deployments,
-    projects,
-    guests = null,
-    rounds = null,
-    mail = null,
-    security = null,
-    activity = null,
-    all = true,
-    build = '',
-    by = '',
-  }: {
-    servers: Servers;
-    deployments: Deployments | null;
-    projects: Projects;
-    guests?: GuestCreator | null;
-    rounds?: RoundRunner | null;
-    mail?: NightMail | null;
-    security?: Security | null;
-    activity?: Activity | null;
-    /** Whoever asks is an administrator. */
-    all?: boolean;
-    /** Of the page this service hands out. */
-    build?: string;
-    /** Who asks, when several people can sign in. */
-    by?: string;
-  },
+  asked: Asked,
   path: string,
   query: URLSearchParams,
   body: string | null,
 ): Promise<ApiAnswer | null> {
+  const { servers, deployments, guests, rounds, mail, security, activity } = asked;
+  const { scope, customers, by } = asked;
+  /** Of one that is not theirs they hear no more than of one that is not there. */
+  const onlyWith = (server: string, needed: Right = 'view') => {
+    const right = scope.server(server);
+    if (!right) throw new ServiceError('notFound');
+    if (needed === 'edit' && right !== 'edit') throw new ServiceError('denied');
+  };
   try {
+    const own = /^\/api\/customers(?:\/([a-z]+))?$/.exec(path);
+    if (own) {
+      if (!scope.admin || !asked.customerContext) return null;
+      const r = customerApi(
+        asked.customerContext,
+        own[1] ?? '',
+        body === null ? null : givenIn(body),
+      );
+      return r && json('error' in r ? 400 : 200, r);
+    }
     const deploy = /^\/api\/deploy(?:\/([0-9a-f-]{36}|legacy)(?:\/(.*))?)?$/.exec(path);
     // A container installed only to read has none of this.
     if (deploy && !deployments) return null;
@@ -325,20 +439,53 @@ export async function api(
     );
     if (holes && !security) return null;
     if (body === null) {
-      if (holes?.[1] && !holes[2]) return json(200, security!.state(holes[1]));
+      if (holes?.[1] && !holes[2]) {
+        onlyWith(holes[1]);
+        return json(200, security!.state(holes[1]));
+      }
       if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
       if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
-      if (project) return projectApi(projects, project[1] ?? '', null, build);
+      if (project) {
+        // The page says with it which one it has open.
+        const open = query.get('open') ?? '';
+        if (!project[1] && by && asked.browser && scope.project(open))
+          asked.presence.look(asked.browser, by, open);
+        return projectApi(asked, project[1] ?? '', null);
+      }
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
       if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', null);
       if (path === '/api/activity' && activity)
-        return json(200, { items: activity.list(all, all ? deployments : null) });
-      if (path === '/api/servers') return json(200, servers.state());
+        return json(200, {
+          items: activity
+            .list(scope.admin, scope.admin ? deployments : null)
+            .filter(
+              (i) =>
+                (!i.server || scope.server(i.server)) && (!i.project || scope.project(i.project)),
+            ),
+        });
+      if (path === '/api/servers') {
+        const { servers: list, key, ...state } = servers.state();
+        const mine = list.flatMap((s) => {
+          const right = scope.server(s.id);
+          return right ? [{ ...s, right, customer: customers.ofServer(s.id) }] : [];
+        });
+        // The key is for whoever connects servers.
+        return json(200, { ...state, key: scope.admin ? key : '', servers: mine });
+      }
       if (path === '/api/security/count' && security)
-        return json(200, security.count(query.getAll('of').slice(0, 100)));
+        return json(
+          200,
+          security.count(
+            query
+              .getAll('of')
+              .slice(0, 100)
+              .filter((s) => scope.server(s)),
+          ),
+        );
       if (path === '/api/security/attacks' && security)
         return json(200, security.attacks(query.getAll('maker').slice(0, 100)));
       if (path === '/api/mail' && mail) return json(200, mail.state());
+      if (id) onlyWith(id);
       if (id && action === 'read' && !day) return { status: 200, body: servers.newest(id) };
       if (id && action === 'history')
         return day
@@ -346,21 +493,15 @@ export async function api(
           : json(200, { days: servers.days(id) });
       return null;
     }
-    const given = ((): Given => {
-      try {
-        const v: unknown = JSON.parse(body || '{}');
-        if (v && typeof v === 'object') return v as Given;
-      } catch {
-        // Below.
-      }
-      throw new ServiceError('input');
-    })();
+    const given = givenIn(body);
     if (holes && !holes[1]) {
       security!.switch(given.on === true);
       return json(200, {});
     }
+    if (holes?.[1]) onlyWith(holes[1], 'edit');
+    if (id) onlyWith(id, 'edit');
     if (holes?.[2] === 'accept') {
-      security!.accept(holes[1]!, given, by);
+      security!.accept(holes[1]!, given, by ?? '');
       return json(200, {});
     }
     if (holes?.[2] === 'take-back') {
@@ -373,7 +514,7 @@ export async function api(
     }
     if (deploy && !deploy[1]) return null;
     if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
-    if (project) return projectApi(projects, project[1] ?? '', given, build, by);
+    if (project) return projectApi(asked, project[1] ?? '', given);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
     if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', given);
     const text = (name: string) => textIn(given, name);
@@ -404,7 +545,9 @@ export async function api(
       );
     if (path === '/api/servers') {
       const kind = given.ipfire === true ? 'ipfire' : given.firewall === true ? 'firewall' : given.nas === true ? 'nas' : given.machine === true ? 'machine' : ''; // prettier-ignore
-      return json(200, { id: servers.add(text('address'), text('hostKey'), kind, text('user')) });
+      const made = servers.add(text('address'), text('hostKey'), kind, text('user'));
+      if (customers.has(text('customer'))) customers.giveServer(made, text('customer'));
+      return json(200, { id: made });
     }
     if (path === '/api/servers/nas')
       return json(200, {

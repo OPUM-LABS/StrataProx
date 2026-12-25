@@ -15,7 +15,8 @@ import type { Into } from '../../lib/pendingReads.ts';
 import { goToPart } from '../../lib/places.ts';
 import { followsNone } from '../../lib/connectedServers.ts';
 import type { ServiceServer } from '../../lib/serviceTypes.ts';
-import { canEdit, isAdmin } from '../../lib/service.ts';
+import { isAdmin } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { refreshConnections, useConnections } from '../../store/connections.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -37,6 +38,7 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
  * folded away, to take one over or to remove it.
  */
 export function ReadServers({ into }: { into: Into }) {
+  const canEdit = useMayEdit();
   const T = useT();
   const { reading: t, failures: errors, reads: w, history: h } = T.service;
   const locale = useLocale();
@@ -240,6 +242,7 @@ function ServerRow({
   onRemove: () => void;
   onRemoved: () => void;
 }) {
+  const canEdit = useMayEdit();
   const t = useT().service.reading;
   const [removing, setRemoving] = useState(false);
   // What the block puts right: the key, or the collector it starts.

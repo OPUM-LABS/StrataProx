@@ -24,12 +24,13 @@ export const me: User = (() => {
       : document.querySelector<HTMLMetaElement>(`meta[name="${USER_MARK}"]`)?.content;
   const [, role, name] = /^(\w+) (.*)$/.exec(mark ?? '') ?? [];
   const known = USER_ROLES.find((r) => r === role);
-  return known ? { role: known, name: name! } : { role: 'admin', name: FIRST_USER };
+  // What the rights are, the list of the projects says (store/access.ts).
+  return known
+    ? { role: known, name: name!, rights: {} }
+    : { role: 'admin', name: FIRST_USER, rights: {} };
 })();
 /** Looks after StrataProx itself; without the service everybody does. */
 export const isAdmin = me.role === 'admin';
-/** Changes projects. */
-export const canEdit = me.role !== 'viewer';
 
 const CHECK_MS = 5 * 60_000;
 

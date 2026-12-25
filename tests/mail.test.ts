@@ -10,6 +10,7 @@ import { NightMail, type Night } from '../service/mail.ts';
 import { headerText } from '../service/smtp.ts';
 import { certificate } from '../service/tls.ts';
 import type { ServiceServer } from '../src/lib/serviceTypes.ts';
+import { asked } from './asked.ts';
 
 /** Made up here: this password opens nothing. */
 const SECRET = 'only-for-this-test';
@@ -224,7 +225,7 @@ describe('the settings', () => {
   it('are reached over the API', async () => {
     const mail = new NightMail(mkdtempSync(join(dir, 'api-')), () => {}, { ca: cert.cert });
     const ask = async (path: string, body: unknown = null) => {
-      const r = await api({ mail } as never, path, new URLSearchParams(), body === null ? null : JSON.stringify(body)); // prettier-ignore
+      const r = await api(asked({ mail }), path, new URLSearchParams(), body === null ? null : JSON.stringify(body)); // prettier-ignore
       return { status: r!.status, body: JSON.parse(String(r!.body)) as Record<string, unknown> };
     };
     expect((await ask('/api/mail/test', {})).status).toBe(404);

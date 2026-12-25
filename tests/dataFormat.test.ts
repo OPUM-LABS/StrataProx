@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkDataFormat, DATA_FORMAT } from '../service/dataFormat.ts';
+import { checkDataFormat, DATA_FORMAT, PLAIN_FORMAT } from '../service/dataFormat.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { SCHEMA_VERSION } from '../src/model/schema.ts';
 
@@ -24,7 +24,7 @@ describe('the format of the data folder', () => {
     writeFileSync(join(dir, 'login.json'), '{}');
     check();
     check();
-    expect(text(join(dir, 'format'))).toBe(`${DATA_FORMAT}\n`);
+    expect(text(join(dir, 'format'))).toBe(`${PLAIN_FORMAT}\n`);
     expect(readdirSync(dir).sort()).toEqual(['format', 'login.json']);
   });
 
@@ -37,13 +37,15 @@ describe('the format of the data folder', () => {
   it('does not stop StrataProx when only this file is damaged', () => {
     writeFileSync(join(dir, 'format'), '\0\0');
     check();
-    expect(text(join(dir, 'format'))).toBe(`${DATA_FORMAT}\n`);
+    expect(text(join(dir, 'format'))).toBe(`${PLAIN_FORMAT}\n`);
     expect(lines).toHaveLength(1);
   });
 
   it('goes up together with the version of the project files', () => {
     // An older StrataProx cannot open newer projects, so change both, and this line.
-    expect({ DATA_FORMAT, SCHEMA_VERSION }).toEqual({ DATA_FORMAT: 1, SCHEMA_VERSION: 1 });
+    // The other half of the format, 2, is for rights that end at a customer (login.ts).
+    expect({ PLAIN_FORMAT, SCHEMA_VERSION }).toEqual({ PLAIN_FORMAT: 1, SCHEMA_VERSION: 1 });
+    expect(DATA_FORMAT).toBe(PLAIN_FORMAT + 1);
   });
 });
 

@@ -1,7 +1,9 @@
 import { isEmptyProject } from './newProject.ts';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
-import type { ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
+import { mergeProjects, type Clash } from '../lib/mergeProjects.ts';
+import type { ProjectInfo, StoredProject, User } from '../lib/serviceTypes.ts';
+import type { Access } from './access.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { projectKey, type ProjectLibrary } from './projectLibrary.ts';
@@ -27,6 +29,7 @@ export const SYNC_KEY = `${STORAGE_PREFIX}:sync`;
 export const SYNC_EVERY_MS = 5_000;
 /** How long the page waits after a change before it sends it. */
 export const SEND_AFTER_MS = 1_000;
+const MAX_NOTICES = 5;
 
 export interface ProjectList {
   /** Who keeps them: made once with the service's data. */
@@ -35,18 +38,29 @@ export interface ProjectList {
   projects: ProjectInfo[];
   /** Projects someone deleted. */
   deleted: string[];
+  /** Those deleted for good: no browser keeps a copy. */
+  purged?: string[];
   /** Which build of the page the service hands out; '' = not told. */
   build?: string;
+  /** Who is signed in. */
+  me?: Pick<User, 'name' | 'role' | 'shown'>;
+  /** False when one that is missing may only be none of theirs any more. */
+  whole?: boolean;
+  /** Whose the projects are, of those they see. */
+  customers?: Access['customers'];
 }
 
 export interface ProjectApi {
-  list(): Promise<ProjectList>;
+  /** `open`: the project this page shows, for the others to see. */
+  list(open?: string): Promise<ProjectList>;
   get(id: string): Promise<StoredProject>;
   save(
     id: string,
     base: number | null,
     text: string,
     tag: string,
+    /** Of a new one: whose it is. */
+    customer?: string,
   ): Promise<
     | { revision: number; tag?: string }
     | { conflict: StoredProject }
@@ -54,6 +68,8 @@ export interface ProjectApi {
     /** It does not take this project: something in it is out of range. */
     | { refused: true }
   >;
+  /** A kept revision; null when it is kept no more. */
+  revision?(id: string, revision: number): Promise<StoredProject | null>;
   remove(
     id: string,
     base: number,
@@ -86,6 +102,8 @@ interface SyncState {
    * the same address) knows none of these projects: they are asked about again, not deleted.
    */
   service: string;
+  /** Whose copies these are: the next one who signs in here may see others. */
+  user?: string;
 }
 
 /** `outdated`: the page is of another build than the service. `failed`: see `problem`. */
@@ -98,9 +116,27 @@ export interface SyncNotice {
    * older version, this browser's newer one kept as `variant`. `repaired`: the copy here was
    * damaged and is the service's again; `variant` when an older one was open meanwhile.
    */
-  kind: 'conflict' | 'deleted' | 'gone' | 'missing' | 'older' | 'repaired';
+  kind:
+    | 'conflict'
+    | 'deleted'
+    | 'gone'
+    | 'missing'
+    | 'older'
+    | 'repaired'
+    /** Somebody else changed the open one; `before` and `after` say what. */
+    | 'theirs'
+    /** Two changed it at once: both counted, except for the `clashes`. */
+    | 'merged'
+    /** It is none of theirs any more. */
+    | 'closed';
   name: string;
   variant: string;
+  id?: string;
+  /** Who it was; '' = not told. */
+  by?: string;
+  before?: ProjectData;
+  after?: ProjectData;
+  clashes?: Clash[];
 }
 export interface SyncView {
   status: SyncStatus;
@@ -112,6 +148,8 @@ export interface SyncView {
   unreadable: string[];
   /** Names of projects of this browser that the service does not take. */
   refused: string[];
+  /** Who is signed in, as others see it. */
+  me: string;
 }
 
 /** A short, stable fingerprint of a project. */
@@ -140,7 +178,8 @@ export function createProjectSync({
   lock = (run) => run(),
   build = '',
   onGone = () => undefined,
-  readOnly = false,
+  onAccess = () => undefined,
+  customerForNew = () => null,
 }: {
   library: ProjectLibrary;
   storage: StateStorage;
@@ -153,12 +192,12 @@ export function createProjectSync({
   build?: string;
   /** The open project was deleted elsewhere, and another one took its place. */
   onGone?: () => void;
-  /**
-   * Someone who only looks: nothing is sent. What they change in a project of the service goes
-   * back to what the service has; projects they make stay in their browser.
-   */
-  readOnly?: boolean;
+  /** Whose the projects are and who may change them, with every look at the list. */
+  onAccess?: (access: Access) => void;
+  /** For whom a new project is; null = as the service has it, or nobody. */
+  customerForNew?: () => string | null;
 }) {
+  let access: Access = { customers: [], projects: {}, known: false };
   let view: SyncView = {
     status: 'starting',
     problem: '',
@@ -166,8 +205,15 @@ export function createProjectSync({
     notices: [],
     unreadable: [],
     refused: [],
+    me: '',
   };
-  const notice = (n: SyncNotice) => show({ notices: [...view.notices, n] });
+  const notice = (n: SyncNotice) => {
+    // Of what somebody does now, the last one is enough; from where it began, though.
+    const last = view.notices.find((x) => x.kind === 'theirs' && x.id === n.id);
+    const next = n.kind === 'theirs' && last?.before ? { ...n, before: last.before } : n;
+    const others = view.notices.filter((x) => !(n.kind === 'theirs' && x === last));
+    show({ notices: [...others, next].slice(-MAX_NOTICES) });
+  };
   /** By project, the version it cannot be read or is not taken in. */
   const unreadable = new Map<string, { name: string; at: string }>();
   const refused = new Map<string, { name: string; at: string }>();
@@ -239,6 +285,37 @@ export function createProjectSync({
   }
 
   /**
+   * Two changed it at once: their changes together, when what both started with is still kept. The
+   * next pass sends them. False = they cannot be put together.
+   */
+  async function merge(s: SyncState, theirs: StoredProject): Promise<boolean> {
+    const k = s.known[theirs.id];
+    if (!k || !api.revision) return false;
+    const kept = await api.revision(theirs.id, k.revision);
+    const [base, other] = [kept && parseProjectFile(kept.text), parseProjectFile(theirs.text)];
+    const mine = current(theirs.id)?.data();
+    if (!base?.ok || !other.ok || !mine) return false;
+    // Another line of versions, after a backup was put back.
+    if (k.tag && theirs.tags && !theirs.tags.includes(k.tag)) return false;
+    const r = mergeProjects(base.project, mine, other.project);
+    if (!r) return false;
+    if (!take(s, theirs)) return false;
+    if (hashOf(r.project) !== hashOf(other.project)) {
+      const put = library.put(theirs.id, r.project);
+      if (!put.ok) throw new Error(put.error);
+      again = true;
+    }
+    const { name } = other.project.config.meta;
+    const open = library.getIndex().activeId === theirs.id;
+    if (open || r.clashes.length > 0)
+      notice({
+        ...{ kind: 'merged', name, variant: '', id: theirs.id, by: theirs.by ?? '' },
+        ...{ before: base.project, after: other.project, clashes: r.clashes },
+      });
+    return true;
+  }
+
+  /**
    * Keeps what this browser changed as a project of its own, sent with the next pass; `here`:
    * only in this browser, until it is moved in.
    */
@@ -268,24 +345,29 @@ export function createProjectSync({
   }
 
   /** Takes away a project someone deleted elsewhere. */
-  function dropGone(s: SyncState, id: string) {
+  function dropGone(s: SyncState, id: string, kind: 'gone' | 'closed' = 'gone') {
     const open = library.getIndex().activeId === id;
     const name = library.list().find((p) => p.id === id)?.name ?? '';
     delete s.known[id];
     library.drop(id);
+    show({ notices: view.notices.filter((n) => n.id !== id) });
     if (!open) return;
-    notice({ kind: 'gone', name, variant: '' });
+    notice({ kind, name, variant: '' });
     onGone();
   }
 
   /** The first pass of a browser: its projects are not sent before the page asks. */
-  async function begin({ service, projects }: ProjectList): Promise<SyncState> {
-    const s: SyncState = { known: {}, local: [], version: '', service };
+  async function begin({ service, projects, me, purged = [] }: ProjectList): Promise<SyncState> {
+    const s: SyncState = { known: {}, local: [], version: '', service, user: me?.name ?? '' };
     const drop: string[] = [];
     for (const id of ids()) {
       const data = library.read(id);
       if (!data) continue;
       if (projects.some((p) => p.id === id)) continue;
+      if (purged.includes(id)) {
+        drop.push(id);
+        continue;
+      }
       // An empty project of its own is sent only to an empty service, as its first project.
       if (!isEmptyProject(data)) s.local.push(id);
       else if (projects.length > 0 || ids().length > 1) drop.push(id);
@@ -332,6 +414,23 @@ export function createProjectSync({
     }
   }
 
+  /**
+   * What this browser may not keep, however new its own changes are: a project deleted for good,
+   * and one the person signed in no longer has a right to.
+   */
+  function takeAway(
+    s: SyncState,
+    { projects, deleted = [], purged = [], whole = true }: ProjectList,
+  ) {
+    for (const id of Object.keys(s.known)) {
+      if (projects.some((p) => p.id === id)) continue;
+      if (purged.includes(id)) dropGone(s, id);
+      else if (!whole && !deleted.includes(id)) dropGone(s, id, 'closed');
+      else continue;
+      writeState(s);
+    }
+  }
+
   async function send(s: SyncState, deleted: string[]) {
     for (const id of ids()) {
       if (s.local.includes(id)) continue;
@@ -340,9 +439,23 @@ export function createProjectSync({
       const { hash } = now;
       const k = s.known[id];
       if (k && k.hash === hash) continue;
+      if (k && looksOnly(id)) {
+        await undo(s, id, now.hash);
+        continue;
+      }
       if (refused.get(id)?.at === hash) continue;
       const data = now.data()!;
-      const r = await api.save(id, k ? k.revision : null, textOf(data), k?.tag ?? '');
+      const customer = k ? null : customerForNew();
+      if (!k && access.known && !customer) {
+        // They may make none anywhere: it stays in this browser.
+        s.local.push(id);
+        writeState(s);
+        continue;
+      }
+      const r = await api.save(
+        ...([id, k ? k.revision : null, textOf(data), k?.tag ?? ''] as const),
+        ...(customer ? [customer] : []),
+      );
       if ('refused' in r) {
         refused.set(id, { name: data.config.meta.name, at: hash });
         continue;
@@ -353,8 +466,10 @@ export function createProjectSync({
       if ('revision' in r)
         s.known[id] = { revision: r.revision, hash, ...(r.tag && { tag: r.tag }) };
       else if ('conflict' in r) {
-        keepVariant(s, latest(), 'conflict');
-        take(s, r.conflict);
+        if (!(await merge(s, r.conflict))) {
+          keepVariant(s, latest(), 'conflict');
+          take(s, r.conflict);
+        }
       } else if (deleted.includes(id)) {
         keepVariant(s, latest(), 'deleted');
         dropGone(s, id);
@@ -364,6 +479,13 @@ export function createProjectSync({
     const here = new Set(ids());
     for (const [id, k] of Object.entries(s.known)) {
       if (here.has(id)) continue;
+      if (looksOnly(id)) {
+        // Taken away here only: it comes back with the next look.
+        delete s.known[id];
+        s.version = looked = '';
+        writeState(s);
+        continue;
+      }
       const r = await api.remove(id, k.revision);
       if ('conflict' in r) take(s, r.conflict);
       else delete s.known[id];
@@ -372,7 +494,7 @@ export function createProjectSync({
   }
 
   async function fetchChanges(s: SyncState) {
-    const { version, projects, deleted = [] } = await api.list();
+    const { version, projects, deleted = [], whole: all = true } = await listed();
     if (version === s.version || version === looked) return;
     let whole = true;
     for (const p of projects) {
@@ -402,7 +524,14 @@ export function createProjectSync({
         if (data && theirs.ok && hashOf(theirs.project) !== mine.hash)
           keepVariant(s, data, 'older', true);
       }
+      const open = library.getIndex().activeId === p.id;
+      const before = open && k && stored.by && stored.by !== view.me ? library.read(p.id) : null;
       if (!take(s, stored)) whole = false;
+      else if (before)
+        notice({
+          ...{ kind: 'theirs', name: p.name, variant: '', id: p.id, by: stored.by! },
+          ...{ before, after: library.read(p.id)! },
+        });
     }
     for (const id of unreadable.keys())
       if (!projects.some((p) => p.id === id)) unreadable.delete(id);
@@ -411,6 +540,7 @@ export function createProjectSync({
       const now = current(id);
       if (now && now.hash !== k.hash) continue;
       if (deleted.includes(id) || !now) dropGone(s, id);
+      else if (!all) dropGone(s, id, 'closed');
       else keepHere(s, id);
     }
     // After an update this page may read what it could not: then it asks again.
@@ -421,16 +551,40 @@ export function createProjectSync({
 
   /** What was put back, so that a page that changes something by itself is not fought with. */
   const putBack = new Map<string, string>();
-  async function undo(s: SyncState) {
-    for (const [id, k] of Object.entries(s.known)) {
-      const now = current(id);
-      if (now && (now.hash === k.hash || putBack.get(id) === now.hash)) continue;
-      if (now) putBack.set(id, now.hash);
-      take(s, await api.get(id));
-      writeState(s);
+  async function undo(s: SyncState, id: string, hash: string) {
+    if (putBack.get(id) === hash) return;
+    putBack.set(id, hash);
+    take(s, await api.get(id));
+    writeState(s);
+  }
+  const looksOnly = (id: string) => access.projects[id]?.right === 'view';
+
+  /** The list, and what it says about whoever is signed in. */
+  async function listed(): Promise<ProjectList> {
+    const list = await api.list(library.getIndex().activeId);
+    if (list.me) {
+      access = {
+        customers: list.customers ?? [],
+        projects: Object.fromEntries(
+          list.projects.map((p) => [
+            p.id,
+            { right: p.right ?? 'edit', customer: p.customer ?? '', open: p.open ?? [] },
+          ]),
+        ),
+        known: true,
+      };
+      onAccess(access);
+      const name = list.me.shown ?? list.me.name;
+      if (name !== view.me) show({ me: name });
     }
-    const mine = ids().filter((id) => !s.known[id] && !s.local.includes(id));
-    if (mine.length > 0) writeState({ ...s, local: (s.local = [...s.local, ...mine]) });
+    return list;
+  }
+
+  /** Somebody else signed in here: the copies of the one before are none of their business. */
+  function forgetOther(s: SyncState) {
+    for (const id of ids()) library.drop(id);
+    storage.removeItem(SYNC_KEY);
+    s.known = {};
   }
 
   /** The list this page has worked through, with what it could not take. */
@@ -445,17 +599,23 @@ export function createProjectSync({
     }
     running = lock(async () => {
       try {
-        const list = await api.list();
+        const list = await listed();
         // A page of before an update would cut off what the new one stores.
         if (build && list.build && list.build !== build) return show({ status: 'outdated' });
-        const before = readState();
+        let before = readState();
+        if (before?.user && list.me && before.user !== list.me.name) {
+          forgetOther(before);
+          before = null;
+          looked = '';
+        }
         const known = before?.service === list.service;
-        if (known) await repair(before, list);
-        const s = known ? before : await begin(list);
+        if (known) await repair(before!, list);
+        const s = known ? before! : await begin(list);
+        if (list.me) s.user = list.me.name;
         library.repaired();
         if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
-        if (readOnly) await undo(s);
-        else await send(s, list.deleted ?? []);
+        takeAway(s, list);
+        await send(s, list.deleted ?? []);
         await fetchChanges(s);
         showProblems();
         show({ status: 'synced', problem: '' });
@@ -489,7 +649,9 @@ export function createProjectSync({
      * between: it then shows that version, and nothing was restored.
      */
     async restore(id: string, revision: number): Promise<boolean> {
+      // One that was under way may have begun before the last change; the next one sends it.
       await pass();
+      while (running) await running;
       let restored = false;
       await lock(async () => {
         const s = readState();
@@ -528,8 +690,8 @@ export function createProjectSync({
       if (r.ok) writeState({ ...s, local: s.local.filter((l) => l !== id) });
       return r;
     },
-    dismissNotices() {
-      show({ notices: [] });
+    dismissNotices(which: (n: SyncNotice) => boolean = () => true) {
+      show({ notices: view.notices.filter((n) => !which(n)) });
     },
   };
 }

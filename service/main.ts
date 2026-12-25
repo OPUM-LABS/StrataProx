@@ -6,6 +6,7 @@ import { Activity } from './activity.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
 import { IsoStore } from './isoStore.ts';
+import { Customers } from './customers.ts';
 import { Deployments } from './deployments.ts';
 import { InstallDhcp } from './dhcp.ts';
 import { GuestCreator } from './guests.ts';
@@ -58,6 +59,7 @@ function serve() {
   // First, as it sets the time zone for everything after it.
   const settings = new ServiceSettings(dataDir);
   const projects = new Projects(dataDir, log);
+  const customers = new Customers(dataDir, log);
   const mail = new NightMail(dataDir, log);
   const servers: Servers = new Servers(dataDir, log, {
     onRead: (id, text) => {
@@ -67,12 +69,21 @@ function serve() {
     },
     onNight: async () => {
       await security.night();
-      await mail.night(servers.state().servers, (locale) =>
-        projects.nightReports(
-          locale,
-          (id) => servers.days(id),
-          (ids, byHand) => security.urgent(ids, locale, byHand),
-        ),
+      await mail.night(
+        servers.state().servers,
+        (locale) =>
+          projects.nightReports(
+            locale,
+            (id) => servers.days(id),
+            (ids, byHand) => security.urgent(ids, locale, byHand),
+          ),
+        {
+          list: customers
+            .list()
+            .flatMap(({ id, name, mail: to }) => (to ? [{ id, name, mail: to }] : [])),
+          ofProject: customers.ofProject,
+          nameOf: customers.nameOf,
+        },
       );
     },
   });
@@ -102,7 +113,7 @@ function serve() {
     { cert: certificates.current.cert, key: certificates.current.key },
     createListener({
       ...{ login, app, servers, projects, deployments, guests, rounds, mail, security, activity },
-      ...{ certificates, settings, log },
+      ...{ certificates, settings, customers, log },
     }),
   );
   certificates.onChange = ({ cert, key }) => server.setSecureContext({ cert, key });

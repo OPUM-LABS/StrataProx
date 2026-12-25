@@ -15,6 +15,7 @@ export const report: Translation<typeof en> = {
   chapters: {
     pageWhat: 'Was es ist',
     pageBrings: 'Wovor es schützt',
+    pageMove: 'Was der Umzug bedeutet',
     pageCost: 'Was es kostet',
     pageNext: 'Wie es weitergeht',
     summary: 'Die Lösung auf einen Blick',
@@ -375,8 +376,17 @@ export const report: Translation<typeof en> = {
       'Was die Anschaffung kostet, ist noch nicht bekannt: Auf der Bestellliste sind keine Preise eingetragen.',
     missing: (n, all) =>
       `${n} von ${all} Posten haben noch keinen Preis, die Summe wird also höher.`,
-    notIncluded:
-      'Nicht enthalten: Strom, Installation durch andere und die Software, die darauf läuft.',
+    notIncluded: (windows) =>
+      `Nicht enthalten: Strom, Installation durch andere${windows ? ', die Windows-Lizenzen für diese Server' : ''} und die Software, die darauf läuft.`,
+    today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
+    moving: {
+      time: (from, to) =>
+        `Das Kopieren dauert insgesamt etwa ${from} bis ${to} Stunden, verteilt auf mehrere Abende.`,
+      timeOpen: 'Wie lange es dauert, ist bekannt, sobald die Datenmenge feststeht.',
+      down: 'Jedes System steht still, während es umzieht, zu einer vereinbarten Zeit. Zuerst kommt eines, das niemand vermisst, als Test.',
+      back: 'Bis die alte Umgebung abgebaut ist, kann jedes System zurück. Was seither geändert wurde, wäre dann verloren.',
+      risk: 'Was schiefgehen kann: Ein System startet nicht sofort, eine Lizenz hängt an der alten Hardware, oder wer es kennt, ist nicht da. Darum bestätigt jemand jedes einzelne.',
+    },
     findings: (n) =>
       n === 1
         ? 'Über 1 offenen Punkt der Planung entscheiden.'

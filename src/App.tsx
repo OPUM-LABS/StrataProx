@@ -43,6 +43,7 @@ import { TasksView } from './components/operation/TasksView.tsx';
 import { operationPage, topTab } from './lib/places.ts';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
+import { MovesView } from './components/moves/MovesView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { isBuilt } from './engine/changePicture.ts';
 import { useDateLocale, useDocumentLang, useT } from './i18n/index.ts';
@@ -66,7 +67,8 @@ import { replaceRoute, useRoute, type WizardStep } from './lib/hashNav.ts';
 import { makesProject } from './lib/making.ts';
 import { homeOf, projectCard } from './lib/projectCard.ts';
 import { usePrintMode } from './lib/printing.ts';
-import { hasService, toLogin, useSignedOut } from './lib/service.ts';
+import { SignedOut } from './components/service/SignedOut.tsx';
+import { hasService } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
@@ -100,7 +102,6 @@ export default function App() {
   const imports = useImportSession();
   const { activeId, projects } = useLibraryIndex();
   const printing = usePrintMode();
-  const signedOut = useSignedOut();
   const restoreError = useProject((s) => s.restoreError);
   const restoredFrom = useProject((s) => s.restoredFrom);
   const saveFailed = useSaveFailed();
@@ -272,6 +273,7 @@ export default function App() {
           view={route.view}
           making={making}
           onOpenProject={first ? null : showOpenProject}
+          onShowProject={showOpenProject}
           onViewChange={(v) =>
             navigate(
               v === 'wizard'
@@ -309,7 +311,7 @@ export default function App() {
                 />
               ) : route.view === 'docs' || handsOver ? (
                 <DocsRail current={handsOver ? 'output' : 'docs'} />
-              ) : route.view === 'guests' ? (
+              ) : route.view === 'guests' || route.view === 'moves' ? (
                 <GuestsRail />
               ) : route.view === 'output' && !runs ? (
                 <PlanRail
@@ -328,14 +330,6 @@ export default function App() {
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
             <ProjectSyncBanner quiet={route.view === 'projects'} />
-            {signedOut && (
-              <Banner tone="warning" title={t.service.signedOut.title}>
-                <p>{t.service.signedOut.text}</p>
-                <Button className="mt-2" onClick={toLogin}>
-                  {t.service.signedOut.again}
-                </Button>
-              </Banner>
-            )}
             {/* Someone new reads first what to do. */}
             {!first && route.view === 'output' && notice}
             {restoreError && (
@@ -464,8 +458,11 @@ export default function App() {
               <HealthView key={activeId} />
             ) : route.view === 'guests' ? (
               <GuestsView />
+            ) : route.view === 'moves' ? (
+              <MovesView key={activeId} />
             ) : route.view === 'change' ? (
               <ChangeView
+                key={activeId}
                 onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
                 onDone={(r) => setLibraryError(r.ok ? null : r.error)}
                 repair={route.repair}
@@ -539,6 +536,7 @@ export default function App() {
         <AppFooter className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-6" />
       </div>
       {printing && <PrintDocument />}
+      {hasService && <SignedOut />}
       <ActivityPanel making={making} view={route.view} />
       <ReadWindow key={`window ${activeId}`} />
       <Followers key={activeId} view={route.view} />

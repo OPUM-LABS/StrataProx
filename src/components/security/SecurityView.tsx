@@ -12,7 +12,8 @@ import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { csvFile } from '../../lib/csv.ts';
 import { downloadText } from '../../lib/download.ts';
 import { handDevices } from '../../engine/handDevices.ts';
-import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useAttacks } from './useAttacks.ts';
 import { ServiceFailure, switchSecurity } from '../../lib/serviceApi.ts';
@@ -250,6 +251,7 @@ function Report({
   states: SecurityState[];
   security: ReturnType<typeof useSecurity>;
 }) {
+  const canEdit = useMayEdit();
   const t = useT().security;
   const dates = useDateLocale();
   const locale = useLocale();
@@ -264,7 +266,7 @@ function Report({
   );
   const actions = useMemo(
     () => (canEdit ? { accept: security.accept, takeBack: security.takeBack } : {}),
-    [security.accept, security.takeBack],
+    [canEdit, security.accept, security.takeBack],
   );
   const save = () => {
     const { header, rows } = securityRows(
@@ -432,6 +434,7 @@ function Lists({
   working: boolean;
   security: ReturnType<typeof useSecurity>;
 }) {
+  const canEdit = useMayEdit();
   const t = useT().security;
   const dates = useDateLocale();
   const { lists, makers } = states[0]!;

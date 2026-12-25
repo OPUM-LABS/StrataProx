@@ -13,7 +13,8 @@ import { openQuestions } from '../../engine/confirm.ts';
 import { inDays } from '../../engine/forecast.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { goToPart } from '../../lib/places.ts';
-import { canEdit, hasService } from '../../lib/service.ts';
+import { hasService } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import type { BackupServerFacts } from '../../model/backupFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
@@ -33,6 +34,7 @@ const line = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
  * jobs ended, and what it has set otherwise than the design. A planned one has nothing to say yet.
  */
 export function BackupServerSection() {
+  const canEdit = useMayEdit();
   const t = useT();
   const s = t.wizard.backup.server;
   const facts = useProject((x) => x.backupServer);
@@ -84,6 +86,7 @@ export function BackupServerSection() {
 }
 
 function Told({ facts: b }: { facts: BackupServerFacts }) {
+  const canEdit = useMayEdit();
   const t = useT();
   const s = t.wizard.backup.server;
   const locale = useLocale();
@@ -186,6 +189,7 @@ function Told({ facts: b }: { facts: BackupServerFacts }) {
 
 /** What the server has set, where the design says something else or nobody has said it yet. */
 function Differences({ facts }: { facts: BackupServerFacts }) {
+  const canEdit = useMayEdit();
   const t = useT();
   const b = t.wizard.backup;
   const s = b.server;

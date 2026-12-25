@@ -6,7 +6,8 @@ import { firewallKeyLine } from '../../engine/firewallRead.ts';
 import { nasKeyLine } from '../../engine/nasRead.ts';
 import type { Device as Noted } from '../../model/schema.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
-import { canEdit, isAdmin } from '../../lib/service.ts';
+import { isAdmin } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import {
   disconnectServer,
   reconnectServer,
@@ -17,6 +18,7 @@ import {
 import type { ServiceServer } from '../../lib/serviceTypes.ts';
 import { refreshConnections, useConnections } from '../../store/connections.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
+import { useSameCustomer } from '../../store/useSameCustomer.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { PasswordForm } from '../service/PasswordForm.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -39,6 +41,7 @@ export function Devices({
   guests: ReadonlyMap<string, number>;
   attacks: readonly KnownAttack[];
 }) {
+  const canEdit = useMayEdit();
   const T = useT();
   const t = T.security.devices;
   const locale = useLocale();
@@ -65,7 +68,8 @@ export function Devices({
     },
     [T],
   );
-  const machines = state?.servers.filter((s) => s.machine) ?? [];
+  const ours = useSameCustomer();
+  const machines = state?.servers.filter((s) => s.machine && ours(s)) ?? [];
 
   const set = (next: typeof devices) => projectStore.getState().setDevices(next);
   const read = (id: string) =>
@@ -274,6 +278,7 @@ function Device({
   /** Only here: the key stays there. */
   onRemove: () => void;
 }) {
+  const canEdit = useMayEdit();
   const T = useT();
   const t = T.security.devices;
   const r = T.service.reading;

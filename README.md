@@ -151,9 +151,11 @@ docker compose logs strataprox              # shows the setup code
   you see how much room is left.
 - **Switch ports**: the front of each switch with what is plugged into every port, by drag and drop, one or several at
   once, and with devices of your own. Where the switches say who they are (LLDP), the real ports are taken over.
-- **Moving from VMware or Hyper-V, UPS, monitoring and handover:** steps for moving existing VMs group by group,
-  the size of the UPS and a shutdown before its battery is empty, read access or figures for a
-  monitoring system, and a handover record to fill in and sign.
+- **Moving from VMware or Hyper-V:** StrataProx takes the list of your VMs, suggests which one moves on which evening and how
+  long it stands still, and has the commands for each with the right storage and network. It says what is special, such as a
+  domain controller, a virtual TPM or a dongle, keeps track of what is done, and always has the way back.
+- **UPS, monitoring and handover:** the size of the UPS and a shutdown before its battery is empty, read access or figures
+  for a monitoring system, and a handover record to fill in and sign.
 - **After a loss:** from the last good night of a cluster that is gone, StrataProx makes a new project to set it up again,
   also on other hardware. It keeps old backups and their encryption key, restores every guest from its last
   backup before that night, and puts permissions and firewall rules back. A list shows today what would be missing.
@@ -177,7 +179,9 @@ docker compose logs strataprox              # shows the setup code
   commands for a change. The self-hosted edition can also create a planned guest on a server: it
   checks, shows what it would run, and never touches a guest that is there.
 - **Export:** all files as a ZIP, JSON project files and links.
-- **Several people, self-hosted only:** each with a login of their own, as administrator, editor or viewer
+- **Several customers and people, self-hosted only:** projects belong to customers, and each person sees and changes only
+  the customers and projects you choose. The rights of a colleague can be copied. Two people can work in one project at the
+  same time, and a customer can get a report by email of their own.
 - **English and German:** follows the browser language, switchable in the menu at the top. Everything is
   translated, including the design checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.

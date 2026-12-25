@@ -1,5 +1,6 @@
 import { untouched } from '../../lib/untouched.ts';
 import {
+  Building2,
   ArrowRight,
   Check,
   CircleCheck,
@@ -20,7 +21,11 @@ import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { freeName, homeOf, projectCard, type ProjectCard } from '../../lib/projectCard.ts';
 import type { Route } from '../../lib/routes.ts';
-import { hasService } from '../../lib/service.ts';
+import { giveProject } from '../../lib/customerApi.ts';
+import { customerName } from '../../lib/rightsText.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { mayMake, rightOf, useAccess } from '../../store/access.ts';
+import { Field, inputClass } from '../ui/Field.tsx';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
 import {
@@ -32,7 +37,6 @@ import {
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { Button } from '../ui/Button.tsx';
-import { inputClass } from '../ui/Field.tsx';
 import { railSummaries } from '../wizard/outcomes.ts';
 import { ProjectVersionsDialog } from './ProjectVersionsDialog.tsx';
 import { resetOpenProject } from './resetProject.ts';
@@ -95,6 +99,9 @@ export function ProjectTile({
   const [renaming, setRenaming] = useState(false);
   const [versions, setVersions] = useState(false);
   const { name } = entry;
+  const access = useAccess();
+  const looks = hasService && rightOf(entry.id, access) === 'view';
+  const [moving, setMoving] = useState(false);
   const kept = data?.config.meta.kept;
 
   const open = () => {
@@ -138,6 +145,7 @@ export function ProjectTile({
           {card?.change && <Badge kind="building">{c.change(card.change)}</Badge>}
           {deploying && <Badge kind="building">{p.deployments.open}</Badge>}
           {local && <Badge kind="plain">{p.sync.onlyHere}</Badge>}
+          {looks && <Badge kind="plain">{t.service.access.users.refusedShort}</Badge>}
         </p>
       </div>
 
@@ -192,16 +200,20 @@ export function ProjectTile({
           <span className="flex">
             {data && (
               <>
-                <Tool Icon={Pencil} label={c.rename(name)} onClick={() => setRenaming(true)} />
-                <Tool
-                  Icon={Copy}
-                  label={c.duplicate(name)}
-                  onClick={() =>
-                    onResult(
-                      projectLibrary().copy(entry.id, freeName(p.duplicateName(name), names)),
-                    )
-                  }
-                />
+                {!looks && (
+                  <Tool Icon={Pencil} label={c.rename(name)} onClick={() => setRenaming(true)} />
+                )}
+                {mayMake(access) && (
+                  <Tool
+                    Icon={Copy}
+                    label={c.duplicate(name)}
+                    onClick={() =>
+                      onResult(
+                        projectLibrary().copy(entry.id, freeName(p.duplicateName(name), names)),
+                      )
+                    }
+                  />
+                )}
                 <Tool
                   Icon={Download}
                   label={c.export(name)}
@@ -216,7 +228,14 @@ export function ProjectTile({
                     onClick={() => setVersions(true)}
                   />
                 )}
-                {active && (
+                {hasService && isAdmin && !local && access.customers.length > 1 && (
+                  <Tool
+                    Icon={Building2}
+                    label={`${p.customers.move}: ${name}`}
+                    onClick={() => setMoving(!moving)}
+                  />
+                )}
+                {active && !looks && (
                   <Tool
                     Icon={Eraser}
                     label={c.reset(name)}
@@ -225,14 +244,63 @@ export function ProjectTile({
                 )}
               </>
             )}
-            <Tool Icon={Trash2} danger label={p.remove(name)} onClick={remove} />
+            {!looks && <Tool Icon={Trash2} danger label={p.remove(name)} onClick={remove} />}
           </span>
         </div>
       )}
+      {moving && <MoveTo id={entry.id} name={name} onDone={() => setMoving(false)} />}
       {versions && (
         <ProjectVersionsDialog id={entry.id} name={name} onClose={() => setVersions(false)} />
       )}
     </li>
+  );
+}
+
+/** Gives the project to another customer. */
+function MoveTo({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const t = useT();
+  const c = t.projects.customers;
+  const access = useAccess();
+  const [to, setTo] = useState(access.projects[id]?.customer ?? '');
+  const [failed, setFailed] = useState(false);
+  return (
+    <form
+      className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800"
+      onSubmit={(e) => {
+        e.preventDefault();
+        giveProject(id, to).then(
+          () => {
+            void serviceProjects()?.pass();
+            onDone();
+          },
+          () => setFailed(true),
+        );
+      }}
+    >
+      <Field label={c.moveTo(name)} hint={failed ? t.service.failures.offline : c.moveText}>
+        {(field, hint) => (
+          <select
+            id={field}
+            aria-describedby={hint}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className={inputClass}
+          >
+            {access.customers.map((x) => (
+              <option key={x.id} value={x.id}>
+                {customerName(x, t)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <span className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={to === access.projects[id]?.customer}>
+          {c.save}
+        </Button>
+        <Button onClick={onDone}>{c.cancel}</Button>
+      </span>
+    </form>
   );
 }
 

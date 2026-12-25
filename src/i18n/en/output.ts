@@ -672,6 +672,7 @@ export const output = {
         nicNames: 'Network cards are being renamed',
         restore: 'A restore is being tested',
         change: 'A change is open',
+        moves: 'VMs are moving here',
       },
       since: (at: string) => `since ${at}`,
       at: {
@@ -682,6 +683,7 @@ export const output = {
         nicNames: (host: string) => `It is the turn of ${host}. Its guests may be elsewhere.`,
         restore: (guest: string) => `The copy of ${guest} is still there.`,
         change: (name: string) => name,
+        moves: (n: string) => `${n.replace('/', ' of ')} VMs have moved and are confirmed.`,
       },
       go: 'Go on',
     },

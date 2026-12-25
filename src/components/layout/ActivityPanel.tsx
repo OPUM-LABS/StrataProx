@@ -6,7 +6,8 @@ import { placeOf } from '../../lib/activityGroups.ts';
 import { setDeployMode } from '../../lib/deployMode.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
-import { canEdit, hasService } from '../../lib/service.ts';
+import { hasService } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import type { ActivityItem } from '../../lib/serviceTypes.ts';
 import { hideActivity, showActivity, useActivity } from '../../store/activity.ts';
 import { useLoadedReads } from '../../store/loadedReads.ts';
@@ -70,6 +71,7 @@ export function ActivityPanel({ making, view }: { making: boolean; view: Route['
 }
 
 function Panel({ making, view }: { making: boolean; view: Route['view'] }) {
+  const canEdit = useMayEdit();
   const t = useT().service.activity;
   const { waiting, running, finished, others } = useActivityGroups(making);
   const head = useRef<HTMLHeadingElement>(null);

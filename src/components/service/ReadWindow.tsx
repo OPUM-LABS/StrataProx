@@ -7,7 +7,8 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
 import type { Into } from '../../lib/pendingReads.ts';
 import { goToPart } from '../../lib/places.ts';
-import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { projectStore } from '../../store/projectStore.ts';
 import { closeReadWindow, useReadWindow } from '../../store/readWindow.ts';
@@ -22,6 +23,7 @@ import { useDismiss } from '../ui/useDismiss.ts';
 
 /** Every other way to read the servers, over any page: connecting one, once, or by hand. */
 export function ReadWindow() {
+  const canEdit = useMayEdit();
   const into = useReadWindow();
   return into && canEdit ? <Window into={into} /> : null;
 }

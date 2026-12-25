@@ -1407,6 +1407,9 @@ export const wizard: Translation<typeof en> = {
       link: 'Leitung zu den alten Hosts',
       data: (tb, from, to) =>
         `Rechne mit etwa ${from} bis ${to} Stunden, um ${tb} TB zu kopieren, verteilt auf mehrere Abende. Die erste VM zeigt, wie schnell es wirklich geht.`,
+      oldPerYear: 'Was es heute kostet, pro Jahr',
+      oldPerYearHint: (currency) =>
+        `Lizenzen und Support, in ${currency}. Steht in der Zusammenfassung auf einer Seite neben dem neuen Preis; 0 = weglassen.`,
       noData:
         'Gib im Schritt Speicher die geplanten Daten ein, um zu sehen, wie lange das Kopieren dauert.',
       vsan: 'Die Disks liegen auf vSAN',

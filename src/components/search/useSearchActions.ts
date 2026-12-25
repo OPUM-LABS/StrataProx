@@ -4,7 +4,9 @@ import { hasService, signOut } from '../../lib/service.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { showActivity } from '../../store/activity.ts';
-import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { customerName } from '../../lib/rightsText.ts';
+import { useAccess } from '../../store/access.ts';
+import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { openReadWindow } from '../../store/readWindow.ts';
 import { useGuestActions } from '../guests/useGuestActions.ts';
@@ -27,12 +29,17 @@ export function useSearchActions({
   onLibraryResult,
   onOpenSamples,
   onImport,
+  onShowProject,
 }: {
   onCreate: () => void;
   onLibraryResult: (result: LibraryResult) => void;
   onOpenSamples: () => void;
   onImport: () => void;
+  /** To the page of the open project that fits how far it is. */
+  onShowProject: () => void;
 }): SearchAction[] {
+  const { projects, activeId } = useLibraryIndex();
+  const access = useAccess();
   const t = useT();
   const locale = useLocale();
   const [theme, toggleTheme] = useTheme();
@@ -77,6 +84,21 @@ export function useSearchActions({
           ),
         ]
       : []),
+    // Whoever looks for a customer or a project means that one, not something in the open one.
+    ...projects
+      .filter((p) => p.id !== activeId)
+      .map((p) => {
+        const c = access.customers.find((x) => x.id === access.projects[p.id]?.customer);
+        return action(
+          `project-${p.id}`,
+          (m) => m.projects.openNamed(p.name),
+          c && access.customers.length > 1 ? customerName(c, t) : '',
+          () => {
+            onLibraryResult(projectLibrary().switchTo(p.id));
+            onShowProject();
+          },
+        );
+      }),
     action('new', (m) => m.projects.create, 'project start', onCreate),
     action(
       'duplicate',

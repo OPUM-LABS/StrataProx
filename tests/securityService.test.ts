@@ -15,6 +15,7 @@ import { securityRows } from '../src/engine/securityReport.ts';
 import { summarizeSecurity } from '../src/engine/securitySummary.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
 import type { SecurityReport } from '../src/model/securityFacts.ts';
+import { asked } from './asked.ts';
 
 const ID = '0123456789abcdef';
 const dirs: string[] = [];
@@ -112,7 +113,7 @@ function service(net = internet(), patience = 20_000) {
     patience,
   });
   const ask = async (path: string, body: object | null = null) =>
-    api({ servers, deployments: null, projects: null, security } as never, path, new URLSearchParams(), body && JSON.stringify(body)); // prettier-ignore
+    api(asked({ servers, security }), path, new URLSearchParams(), body && JSON.stringify(body)); // prettier-ignore
   return Object.assign(given, {
     dir,
     servers: list,
@@ -203,8 +204,8 @@ describe('the search for known holes', () => {
 
   it('may be looked at by everybody, compared by editors, switched by administrators', () => {
     const look = `/api/security/${ID}`;
-    expect([mayAsk('viewer', true, look), mayAsk('viewer', false, `${look}/check`)]).toEqual([true, false]); // prettier-ignore
-    expect([mayAsk('editor', false, `${look}/check`), mayAsk('editor', false, '/api/security')]).toEqual([true, false]); // prettier-ignore
+    expect([mayAsk('member', true, look), mayAsk('member', false, `${look}/check`)]).toEqual([true, true]); // prettier-ignore
+    expect(mayAsk('member', false, '/api/security')).toBe(false);
   });
 });
 
@@ -296,8 +297,7 @@ describe('what is decided', () => {
     for (const bad of [{ reason: ' ' }, { days: 0 }, { days: 9999 }, { hole: '' }, { package: 7 }])
       expect((await s.accept(bad))!.status, JSON.stringify(bad)).toBe(400);
     for (const what of ['accept', 'take-back']) {
-      expect(mayAsk('viewer', false, `/api/security/${ID}/${what}`)).toBe(false);
-      expect(mayAsk('editor', false, `/api/security/${ID}/${what}`)).toBe(true);
+      expect(mayAsk('member', false, `/api/security/${ID}/${what}`)).toBe(true);
     }
   });
 
@@ -472,7 +472,7 @@ describe('when something goes wrong', () => {
       text: 'CVE-2026-9001 · used in attacks · Fortinet FortiOS · see whether edge (Fortinet FortiGate 60F) is affected',
     });
     expect(s.security.urgent([], 'en', [{ ...device, known: ['CVE-2026-9001'] }])).toEqual([]);
-    expect(mayAsk('viewer', true, '/api/security/attacks')).toBe(true);
+    expect(mayAsk('member', true, '/api/security/attacks')).toBe(true);
   });
 
   it('the number beside the name of the page is that of the page', async () => {
@@ -481,7 +481,7 @@ describe('when something goes wrong', () => {
     expect(s.security.count([ID])).toEqual({ on: true, attacked: attacked.holes, repair: repair.packages }); // prettier-ignore
     expect(attacked.holes).toBeGreaterThan(0);
     expect(s.security.count(['fedcba9876543210'])).toEqual({ on: true, attacked: 0, repair: 0 });
-    expect(mayAsk('viewer', true, '/api/security/count')).toBe(true);
+    expect(mayAsk('member', true, '/api/security/count')).toBe(true);
     s.s.security.switch(false);
     expect(s.security.count([ID])).toEqual({ on: false, attacked: 0, repair: 0 });
   });

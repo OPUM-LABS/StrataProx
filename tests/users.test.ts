@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { accessApi } from '../service/access.ts';
 import { indexFor, readApp } from '../service/app.ts';
+import { customerApi } from '../service/customerApi.ts';
+import { Customers } from '../service/customers.ts';
 import { Login, setupCode, type Proof } from '../service/login.ts';
 import { Projects } from '../service/projects.ts';
 import { mayAsk } from '../service/roles.ts';
@@ -15,7 +17,7 @@ import { Servers } from '../service/servers.ts';
 import type { Who } from '../service/signIns.ts';
 import { codeAt, stepOf } from '../service/totp.ts';
 import { SERVICE_MARK, USER_MARK } from '../src/lib/appInfo.ts';
-import type { UserRole } from '../src/lib/serviceTypes.ts';
+import { OWN_CUSTOMER, type Rights } from '../src/lib/rights.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { createProjectLibrary } from '../src/store/projectLibrary.ts';
@@ -57,12 +59,17 @@ const accept = async (name: string, invitation: string) => {
   secrets[name] = c.secret;
   return login.finish(HERE, j.pending, code(name));
 };
-const invite = async (admin: string, name: string, role: UserRole) => {
-  const r = login.addUser(HERE, admin, name, role);
+/** The two of before, for every customer. */
+type Old = 'editor' | 'viewer' | 'admin';
+const RIGHTS: Record<Old, Rights> = {
+  ...{ editor: { all: 'edit' }, viewer: { all: 'view' }, admin: {} },
+};
+const invite = async (admin: string, name: string, role: Old) => {
+  const r = login.addUser(HERE, admin, name, role === 'admin' ? 'admin' : 'member', RIGHTS[role]);
   if (!('code' in r)) throw new Error(r.error);
   return r.code;
 };
-const add = async (admin: string, name: string, role: UserRole) => {
+const add = async (admin: string, name: string, role: Old) => {
   const r = await accept(name, await invite(admin, name, role));
   if (!('session' in r)) throw new Error(r.error);
   return r.session;
@@ -97,7 +104,11 @@ describe('several people', { timeout: 60_000 }, () => {
     const j = await login.join(HERE, 'eva', invitation.toLowerCase());
     expect(j).toHaveProperty('pending');
     const r = await accept('Eva', invitation);
-    expect(login.user('session' in r ? r.session : '')).toEqual({ name: 'Eva', role: 'editor' });
+    expect(login.user('session' in r ? r.session : '')).toEqual({
+      name: 'Eva',
+      role: 'member',
+      rights: { all: 'edit' },
+    });
     expect(await accept('Eva', invitation)).toEqual({ error: 'invitation' });
     // The other setup that was under way with the same code ended too.
     expect(await login.choose(HERE, 'pending' in j ? j.pending : '', OTHER, OTHER)).toEqual({ error: 'expired' }); // prettier-ignore
@@ -112,7 +123,7 @@ describe('several people', { timeout: 60_000 }, () => {
     const invitation = await invite(await enterUnlocked(), 'Eva', 'viewer');
     now += 8 * 86_400_000;
     expect(await login.join(HERE, 'Eva', invitation)).toEqual({ error: 'invitation' });
-    expect(login.users()[0]!.state).toBe('expired');
+    expect(login.users()[1]!.state).toBe('expired');
   });
 
   it('are only changed by an administrator, with password and code', async () => {
@@ -121,8 +132,8 @@ describe('several people', { timeout: 60_000 }, () => {
     // An editor cannot unlock anything, and is refused in any case.
     expect(await login.unlock(HERE, eva, proof('Eva'))).toEqual({ error: 'role' });
     expect(login.addUser(HERE, eva, 'Max', 'admin')).toEqual({ error: 'role' });
-    expect(login.setRole(HERE, eva, 'Eva', 'admin')).toEqual({ error: 'role' });
-    expect(login.users().map((u) => u.name)).toEqual(['Eva']);
+    expect(login.setRights(HERE, eva, 'Eva', 'admin', {})).toEqual({ error: 'role' });
+    expect(login.users().map((u) => u.name)).toEqual(['admin', 'Eva']);
     for (const [name, error] of [
       ['', 'name'],
       ['<b>', 'name'],
@@ -130,7 +141,7 @@ describe('several people', { timeout: 60_000 }, () => {
       ['eva', 'taken'],
     ] as const)
       // prettier-ignore
-      expect(login.addUser(HERE, admin, name, 'viewer')).toEqual({ error });
+      expect(login.addUser(HERE, admin, name, 'member')).toEqual({ error });
     expect(login.addUser(HERE, admin, 'Max', 'root')).toEqual({ error: 'name' });
     expect(login.removeUser(HERE, admin, 'Nobody')).toEqual({
       error: 'unknownUser',
@@ -140,7 +151,7 @@ describe('several people', { timeout: 60_000 }, () => {
   it('are changed only while unlocked, in this browser alone, until a while after the last change', async () => {
     const admin = await enter();
     const other = await enter();
-    const make = (session: string, name: string) => login.addUser(HERE, session, name, 'viewer');
+    const make = (session: string, name: string) => login.addUser(HERE, session, name, 'member');
     const minutes = (n: number) => void (now += n * 60_000);
     expect(make(admin, 'A')).toEqual({ error: 'unlock' });
     for (const p of [
@@ -174,13 +185,11 @@ describe('several people', { timeout: 60_000 }, () => {
     expect(login.removeUser(HERE, admin, 'A')).toEqual({ error: 'unlock' });
   });
 
-  it('are signed out when their rights change, are invited again or removed', async () => {
+  it('get other rights at once, and are signed out when invited again or removed', async () => {
     const admin = await enterUnlocked();
     let eva = await add(admin, 'Eva', 'editor');
-    login.setRole(HERE, admin, 'Eva', 'viewer');
-    expect(login.valid(eva)).toBe(false);
-    eva = await enter('Eva');
-    expect(login.user(eva)!.role).toBe('viewer');
+    login.setRights(HERE, admin, 'Eva', 'member', { all: 'view' });
+    expect(login.user(eva)!.rights).toEqual({ all: 'view' });
 
     const again = login.inviteAgain(HERE, admin, 'Eva');
     expect(login.valid(eva)).toBe(false);
@@ -230,7 +239,7 @@ describe('several people', { timeout: 60_000 }, () => {
     const before = readFileSync(join(dir, 'login.json'), 'utf8');
     expect(await login.changePassword(HERE, eva, proof('Eva'), 'a third long password', 'a third long password')).toEqual({ ok: true }); // prettier-ignore
     expect([login.valid(eva), login.valid(admin)]).toEqual([true, true]);
-    expect(login.user(eva)).toEqual({ name: 'Eva', role: 'viewer' });
+    expect(login.user(eva)).toEqual({ name: 'Eva', role: 'member', rights: { all: 'view' } });
     expect(readFileSync(join(dir, 'login.json'), 'utf8')).toBe(before);
   });
 });
@@ -257,34 +266,33 @@ describe('the certificate', { timeout: 60_000 }, () => {
 });
 
 describe('what a role may ask for', () => {
-  const all: [read: boolean, path: string, viewer: boolean, editor: boolean][] = [
-    [true, '/api/projects', true, true],
-    [true, `/api/projects/${ID}`, true, true],
-    [true, `/api/projects/${ID}/revisions/3`, true, true],
-    [true, '/api/servers', true, true],
-    [true, `/api/servers/${SERVER}/history/2026-12-20`, true, true],
-    [false, `/api/projects/${ID}`, false, true],
-    [false, `/api/projects/${ID}/remove`, false, true],
-    [false, `/api/servers/${SERVER}/read`, false, true],
-    [false, '/api/servers', false, false],
-    [false, '/api/servers/scan', false, false],
-    [false, '/api/servers/cluster', false, false],
-    [false, '/api/servers/schedule', false, false],
-    [false, `/api/servers/${SERVER}/remove`, false, false],
-    [true, '/api/mail', false, false],
-    [false, '/api/mail/test', false, false],
-    [true, '/api/deploy', false, false],
-    [true, `/api/deploy/${ID}/log/1`, false, false],
-    [true, `/api/deploy/${ID}/iso/file`, false, false],
-    [false, `/api/deploy/${ID}/iso/upload`, false, false],
-    [false, `/api/deploy/${ID}/run`, false, false],
-    [false, `/api/guests/${ID}/run`, false, false],
-    [true, '/api/something-new', false, false],
-    [false, `/api/projects/${ID}/../../mail`, false, false],
+  const all: [read: boolean, path: string, member: boolean][] = [
+    [true, '/api/projects', true],
+    [true, `/api/projects/${ID}`, true],
+    [true, `/api/projects/${ID}/revisions/3`, true],
+    [true, '/api/servers', true],
+    [true, `/api/servers/${SERVER}/history/2026-12-20`, true],
+    [false, `/api/projects/${ID}`, true],
+    [false, `/api/projects/${ID}/remove`, true],
+    [false, `/api/servers/${SERVER}/read`, true],
+    [false, '/api/servers', false],
+    [false, '/api/servers/scan', false],
+    [false, '/api/servers/cluster', false],
+    [false, '/api/servers/schedule', false],
+    [false, `/api/servers/${SERVER}/remove`, false],
+    [true, '/api/mail', false],
+    [false, '/api/mail/test', false],
+    [true, '/api/deploy', false],
+    [true, `/api/deploy/${ID}/log/1`, false],
+    [true, `/api/deploy/${ID}/iso/file`, false],
+    [false, `/api/deploy/${ID}/iso/upload`, false],
+    [false, `/api/deploy/${ID}/run`, false],
+    [false, `/api/guests/${ID}/run`, false],
+    [true, '/api/something-new', false],
+    [false, `/api/projects/${ID}/../../mail`, false],
   ];
-  it.each(all)('read %s %s', (read, path, viewer, editor) => {
-    expect(mayAsk('viewer', read, path)).toBe(viewer);
-    expect(mayAsk('editor', read, path)).toBe(editor);
+  it.each(all)('read %s %s', (read, path, member) => {
+    expect(mayAsk('member', read, path)).toBe(member);
     expect(mayAsk('admin', read, path)).toBe(true);
   });
 });
@@ -315,7 +323,7 @@ describe('the service itself', { timeout: 60_000 }, () => {
     server = createServer(
       createListener({
         ...{ login, projects, app: readApp(app, 'deploy'), servers: new Servers(dir, () => {}) },
-        ...{ deployments: null, log: () => undefined },
+        ...{ deployments: null, customers: new Customers(dir), log: () => undefined },
       }),
     );
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -356,7 +364,7 @@ describe('the service itself', { timeout: 60_000 }, () => {
     }
     const own = { ...proof('Eva'), next: 'x', repeat: 'x' };
     expect((await ask(eva, 'POST', '/api/access/password', own)).body).toContain('short');
-    expect(login.users().map((u) => u.name)).toEqual(['Eva', 'Vic']);
+    expect(login.users().map((u) => u.name)).toEqual(['admin', 'Eva', 'Vic']);
   });
 
   it('tells the page who looks at it, and offers a viewer no setup of servers', async () => {
@@ -367,8 +375,12 @@ describe('the service itself', { timeout: 60_000 }, () => {
     const vic = await add(admin, 'Vic', 'viewer');
     const page = (await ask(vic, 'GET', '/')).body;
     expect(page).toContain(`name="${SERVICE_MARK}" content="read"`);
-    expect(page).toContain(`name="${USER_MARK}" content="viewer Vic"`);
-    const odd = indexFor(readApp(join(dir, 'app')), { name: '"><script>', role: 'admin' });
+    expect(page).toContain(`name="${USER_MARK}" content="member Vic"`);
+    const odd = indexFor(readApp(join(dir, 'app')), {
+      name: '"><script>',
+      role: 'admin',
+      rights: {},
+    });
     expect(odd.toString()).not.toContain('<script>');
   });
 
@@ -405,7 +417,11 @@ describe('the page of someone who only looks', () => {
       throw new Error(what);
     };
     const api: ProjectApi = {
-      list: async () => projects.list(),
+      list: async () => {
+        const all = projects.list();
+        const looks = all.projects.map((p) => ({ ...p, right: 'view' as const }));
+        return { ...all, projects: looks, customers: [], me: { name: 'Vic', role: 'member' } };
+      },
       get: async (id) => projects.get(id),
       ...{ save: never('save'), remove: never('remove') },
       ...{ restore: never('restore'), undelete: never('undelete') },
@@ -423,7 +439,6 @@ describe('the page of someone who only looks', () => {
       storage,
       api,
       variantName: (n) => n,
-      readOnly: true,
     });
     await sync.pass();
     library.switchTo(ID);
@@ -436,5 +451,51 @@ describe('the page of someone who only looks', () => {
     expect(library.list().length).toBeGreaterThan(1);
     expect(sync.view().status).toBe('synced');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('a customer who leaves', () => {
+  const NORD = '11111111-1111-4111-8111-111111111111';
+  const SUED = '22222222-2222-4222-8222-222222222222';
+  it('takes everything of theirs along, once an administrator has unlocked it, and nothing of others', async () => {
+    const customers = new Customers(dir);
+    const projects = new Projects(dir);
+    const servers = new Servers(dir, () => {});
+    const [nord, sued] = [customers.add('Nord'), customers.add('Sued')];
+    for (const [id, c] of [
+      [NORD, nord],
+      [SUED, sued],
+    ] as const) {
+      projects.save(id, null, serializeProject(createDefaultProject()));
+      customers.giveProject(id, c);
+    }
+    // One that was deleted before belongs to them as well.
+    projects.save('33333333-3333-4333-8333-333333333333', null, serializeProject(createDefaultProject())); // prettier-ignore
+    customers.giveProject('33333333-3333-4333-8333-333333333333', nord);
+    projects.remove('33333333-3333-4333-8333-333333333333', 1);
+    const session = await enter();
+    const leave = (id: string, people: string[]) =>
+      customerApi(
+        { customers, projects, servers, security: null, deployments: null, login, session, who: HERE }, // prettier-ignore
+        'leave',
+        { id, people },
+      );
+    // Still locked: nothing happens.
+    expect(leave(nord, [])).toEqual({ error: 'unlock' });
+    expect(projects.ids()).toHaveLength(2);
+    await login.unlock(HERE, session, proof());
+    login.addUser(HERE, session, 'Keller', 'member', { customers: { [nord]: 'edit' } });
+    login.addUser(HERE, session, 'Vera', 'member', { customers: { [nord]: 'edit', [sued]: 'view' }, projects: { [NORD]: 'view' } }); // prettier-ignore
+    expect(() => leave(OWN_CUSTOMER, [])).toThrow('input');
+    expect(() => leave('nobody', [])).toThrow('notFound');
+    // Whoever does it cannot remove themselves with it.
+    expect(leave(nord, ['Keller', 'admin'])).toEqual({ keys: [] });
+    expect(customers.list().map((c) => c.name)).toEqual(['', 'Sued']);
+    expect(projects.ids()).toEqual([SUED]);
+    expect(projects.deletedProjects()).toEqual([]);
+    expect(projects.list().purged).toHaveLength(2);
+    const people = login.users();
+    expect(people.map((u) => u.name)).toEqual(['admin', 'Vera']);
+    expect(people[1]!.rights).toEqual({ customers: { [sued]: 'view' } });
   });
 });

@@ -1,0 +1,26 @@
+import type { ProjectData } from '../model/schema.ts';
+
+/** Who did something, and what colleagues wrote down for each other. */
+const PERSONAL = new Set(['who', 'by', 'note']);
+
+function blank(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(blank);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [
+      k,
+      // `read`: nobody did it, a read of the servers showed it.
+      PERSONAL.has(k) && typeof v === 'string' && v !== 'read' ? '' : blank(v),
+    ]),
+  );
+}
+
+/**
+ * A project for somebody who looks at it from outside, such as the customer it is about: without
+ * names of colleagues, their notes, and what was offered or ordered. Pure.
+ */
+export function withoutNotes(project: ProjectData): ProjectData {
+  const p = blank(project) as ProjectData;
+  for (const c of [p.config, p.asRuns, p.change?.before]) if (c) delete c.order;
+  return p;
+}

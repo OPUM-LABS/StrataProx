@@ -7,6 +7,7 @@ import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
+import { MovedHere } from '../moves/MovedHere.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
@@ -50,6 +51,7 @@ function byHeading(blocks: readonly Block[]): { title: string; blocks: Block[] }
 export function TroubleView({ guest }: { guest?: number | undefined }) {
   const t = useT();
   const s = t.trouble;
+  const moved = t.moves.help.title;
   const dates = useDateLocale();
   const { readAt } = useClusterState();
   const servers = useServerViews().filter((x) => x.address);
@@ -100,6 +102,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
           </Fold>
         ))}
         <p className="flex flex-wrap gap-x-5 gap-y-1">
+          <Go route={{ view: 'moves' }} label={moved} />
           <Go route={{ view: 'bring-back' }} label={s.back.title} />
           <Go route={{ view: 'change' }} label={s.replace} />
         </p>
@@ -157,6 +160,7 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
           ),
         )}
       </ol>
+      {live && <MovedHere guest={live.id} />}
       <p className="flex flex-wrap gap-x-5 gap-y-1">
         {live && <Go route={{ view: 'guests', guest: live.id }} label={g.toPage} />}
         <Go route={{ view: 'bring-back', ...(live ? { guest: live.id } : {}) }} label={g.toBack} />
