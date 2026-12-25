@@ -11,4 +11,7 @@ export function routerOf({ network }: ProjectConfig): OwnRouter | null {
 /** Whether it is a machine beside the servers. An internet router always is, and there is one. */
 export const isRouterDevice = (r: OwnRouter): boolean =>
   r.kind === 'router' || r.place === 'device';
+/** One firewall with a cable to each switch; of two, each has a switch of its own. */
+export const routerOnBoth = (r: OwnRouter): boolean =>
+  r.kind === 'firewall' && r.place === 'device' && !r.pair && r.bothSwitches === true;
 export const isRouterPair = (r: OwnRouter): boolean => r.kind === 'firewall' && r.pair;

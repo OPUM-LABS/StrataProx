@@ -177,7 +177,9 @@ export function BackupPlanSection() {
           {size ? (
             <>
               <p className="font-medium">
-                {now ? b.estimateMost(tb(size.diskTb)) : b.estimate(tb(size.diskTb))}
+                {now
+                  ? b.estimateMost(tb(size.diskTb))
+                  : b.estimate(tb(size.usualTb), tb(size.diskTb))}
               </p>
               <p className="mt-1 text-slate-600 dark:text-slate-400">
                 {b.estimateDetail(

@@ -327,6 +327,19 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
     (c) => void (c.backup.retention = { last: 3, daily: 7, weekly: 0, monthly: 0, yearly: 0 }),
     ['retention'],
   ],
+  'spof.router-one-switch': [
+    (c) => {
+      c.network.router = { kind: 'firewall', place: 'device', pair: false, guests: [] };
+    },
+    ['firewallBoth'],
+  ],
+  'storage.sites-ceph': [
+    (c) => {
+      c.rooms.servers = ['a', 'a', 'b'];
+      c.rooms.switches = ['a', 'b'];
+    },
+    ['replication'],
+  ],
   'backup.datastore-size': [
     (c) => {
       c.backup.dataTb = 10;

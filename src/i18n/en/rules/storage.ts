@@ -110,7 +110,7 @@ export const storage = {
     label: 'Ceph stays in one room',
     title: 'Ceph across two rooms',
     detail:
-      'Ceph spread over two rooms needs a stretch setup: four copies, two per room, and a tiebreaker monitor in a third room. StrataProx does not plan it: losing a room here can stop Ceph, and recovery crosses the rooms. Keep Ceph in one room, or use a mirrored SAN pair for two rooms.',
+      'Ceph spread over two rooms needs a stretch setup: four copies, two per room, and a tiebreaker monitor in a third room. StrataProx does not plan it: losing a room here can stop Ceph, and recovery crosses the rooms. Keep Ceph in one room. For two rooms, ZFS replication needs no extra hardware and loses at most a few minutes of data; a mirrored SAN pair loses none and costs more.',
   },
   'storage.extra-id': {
     label: 'Every additional storage has its own ID',

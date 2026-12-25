@@ -55,6 +55,7 @@ export const health: Translation<typeof en> = {
       qdevice: 'Ein QDevice in einem eigenen Raum dazunehmen',
       noQdevice: 'Das QDevice entfernen',
       qdeviceRoomC: 'Das QDevice in einen eigenen Raum stellen',
+      firewallBoth: 'Die Firewall an beide Switches anschliessen',
       qdeviceBoth: 'Das QDevice an beide Switches anschliessen',
       corosyncPorts: 'Jedem Server zwei Ports mit 1 GbE geben',
       rdma: 'Netzwerkkarten mit RDMA nehmen',

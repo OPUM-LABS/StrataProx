@@ -19,6 +19,13 @@ import type { ProjectConfig, Retention } from '../model/schema.ts';
 /** Fill level the datastore is sized for. */
 export const DATASTORE_FILL = 0.8;
 
+/**
+ * Rules of thumb for the usual case, no measurement: about half of the changes hit blocks that had
+ * changed before, and compression leaves about 70 % of ordinary data.
+ */
+export const USUAL_CHANGES = 0.5;
+export const USUAL_COMPRESSED = 0.7;
+
 /** Prune levels in the order PBS applies them, with the days between two kept backups. */
 const LEVELS: { key: keyof Retention; gapDays: number }[] = [
   { key: 'last', gapDays: 1 },
@@ -47,8 +54,10 @@ export interface BackupSize {
   changeRatePct: number;
   /** Data stored on the datastore, in TB (upper estimate). */
   storedTb: number;
-  /** Datastore size to plan, so it stays below `DATASTORE_FILL`. */
+  /** Datastore size that is enough in any case, so it stays below `DATASTORE_FILL`. */
   diskTb: number;
+  /** Datastore size that usually does. */
+  usualTb: number;
   span: RetentionSpan;
 }
 
@@ -75,7 +84,12 @@ export function backupSize(config: ProjectConfig, guestsTb = 0): BackupSize | nu
   const { span, changed } = walk(retention, changeRatePct / 100);
   if (span.points === 0) return null;
   const storedTb = dataTb * (1 + changed);
-  return { dataTb, changeRatePct, storedTb, diskTb: storedTb / DATASTORE_FILL, span };
+  const usual = dataTb * (1 + changed * USUAL_CHANGES) * USUAL_COMPRESSED;
+  return {
+    ...{ dataTb, changeRatePct, storedTb, span },
+    diskTb: storedTb / DATASTORE_FILL,
+    usualTb: usual / DATASTORE_FILL,
+  };
 }
 
 const DAY = 86_400_000;

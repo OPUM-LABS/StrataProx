@@ -1,7 +1,8 @@
-import { leastHours } from '../../engine/migration.ts';
+import { likelyHours } from '../../engine/migration.ts';
 import { plannedDataTb } from '../../engine/storageCapacity.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { MigrationSteps } from './MigrationSteps.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
@@ -18,7 +19,7 @@ export function MigrationSection() {
   const g = t.wizard.guide;
   const { migration } = config;
   const tb = plannedDataTb(config);
-  const hours = leastHours(config);
+  const hours = likelyHours(config);
 
   return (
     <FormSection id="migration" title={g.titles.migration} question={g.questions.migration}>
@@ -40,12 +41,7 @@ export function MigrationSection() {
           <PanelRow
             cols={2}
             note={
-              tb === null || hours === null
-                ? m.noData
-                : m.data(
-                    t.common.num(String(tb)),
-                    t.common.num(hours < 10 ? hours.toFixed(1) : hours.toFixed(0)),
-                  )
+              tb === null || hours === null ? m.noData : m.data(t.common.num(String(tb)), ...hours)
             }
           >
             <Field label={m.vms} hint={m.vmsHint} field="migration.vms">
@@ -93,6 +89,7 @@ export function MigrationSection() {
           </PanelRow>
         </SubPanel>
       )}
+      {migration.source !== 'none' && <MigrationSteps />}
     </FormSection>
   );
 }

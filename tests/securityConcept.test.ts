@@ -50,7 +50,7 @@ const doc = (
 };
 
 /** The emergency sheet has chapters of its own (emergency.test.ts). */
-const DOCUMENTS = REPORT_LEVELS.filter((l) => l !== 'emergency');
+const DOCUMENTS = REPORT_LEVELS.filter((l) => l !== 'emergency' && l !== 'page');
 
 describe('security concept', () => {
   it('is offered at every level, but only written when chosen', () => {

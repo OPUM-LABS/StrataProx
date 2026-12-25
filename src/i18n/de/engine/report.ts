@@ -6,12 +6,17 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 /** Like the English texts: for customers, so neutral wording instead of the app's “du”. */
 export const report: Translation<typeof en> = {
   levels: {
+    page: 'Zusammenfassung auf einer Seite',
     overview: 'Übersicht',
     design: 'Technisches Konzept',
     full: 'Vollständiger Plan',
     emergency: 'Notfallblatt',
   },
   chapters: {
+    pageWhat: 'Was es ist',
+    pageBrings: 'Wovor es schützt',
+    pageCost: 'Was es kostet',
+    pageNext: 'Wie es weitergeht',
     summary: 'Die Lösung auf einen Blick',
     diagram: 'Aufbau',
     failures: 'Wenn etwas ausfällt',
@@ -353,6 +358,41 @@ export const report: Translation<typeof en> = {
     noBackup: 'Backups sind nicht Teil dieses Plans.',
   },
 
+  page: {
+    brings: 'Fällt etwas davon aus, geschieht das:',
+    groups: {
+      servers: 'Server und ihre Disks',
+      network: 'Netzwerk und Kabel',
+      rack: 'Rack und Strom',
+      other: 'Backup, Speicher und weitere Geräte',
+      licences: 'Einmalige Lizenzen',
+    },
+    once: 'Einmalig',
+    soFar: 'Einmalig, soweit bekannt',
+    perYear: 'Pro Jahr: Subscriptions',
+    perYearList: 'Pro Jahr: Subscriptions, Listenpreis',
+    noPrices:
+      'Was die Anschaffung kostet, ist noch nicht bekannt: Auf der Bestellliste sind keine Preise eingetragen.',
+    missing: (n, all) =>
+      `${n} von ${all} Posten haben noch keinen Preis, die Summe wird also höher.`,
+    notIncluded:
+      'Nicht enthalten: Strom, Installation durch andere und die Software, die darauf läuft.',
+    findings: (n) =>
+      n === 1
+        ? 'Über 1 offenen Punkt der Planung entscheiden.'
+        : `Über ${n} offene Punkte der Planung entscheiden.`,
+    open: (n) =>
+      n === 1
+        ? '1 offenen Posten der Bestellung klären.'
+        : `${n} offene Posten der Bestellung klären.`,
+    order: 'Die Teile bestellen.',
+    orderBy: (day) => `Die Teile bestellen, Lieferung bis ${day}.`,
+    build: 'Aufbauen, jeden oben genannten Ausfall testen und ein Backup zurückholen.',
+    move: (vms, from) =>
+      `${vms ? `Die ${vms} VMs` : 'Die VMs'} von ${from} umziehen, immer einige zusammen. Das alte System bleibt, bis alles läuft.`,
+    handOver: 'Mit der Dokumentation übergeben.',
+  },
+
   failures: {
     power: 'Der Strom, für längere Zeit',
     powerText:
@@ -621,8 +661,8 @@ export const report: Translation<typeof en> = {
     vms: 'Virtuelle Maschinen',
     data: 'Daten',
     time: 'Zeit, um alle Daten zu kopieren',
-    timeText: (hours) =>
-      `mindestens ${hours} Stunden über die Netzwerkleitung, in der Praxis deutlich mehr`,
+    timeText: (from, to) =>
+      `insgesamt etwa ${from} bis ${to} Stunden, verteilt auf mehrere Abende; die erste virtuelle Maschine zeigt, wie schnell es wirklich geht`,
     open: 'noch offen',
     stepsTitle: 'So läuft es ab',
     steps: [

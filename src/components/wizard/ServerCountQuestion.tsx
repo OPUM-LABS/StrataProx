@@ -1,5 +1,7 @@
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { isTwoSites } from '../../model/derive.ts';
+import { ONE_ROOM, splitRooms } from '../../model/rooms.ts';
 import { followsCount } from '../../model/suggested.ts';
 import { ClusterSchema, MAX_NODES } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -23,6 +25,7 @@ export function ServerCountQuestion() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);
   const updateMeta = useProject((s) => s.updateMeta);
+  const updateRooms = useProject((s) => s.updateRooms);
   const { cluster } = config;
   const isCluster = cluster.deployment === 'cluster';
   // Offered for every cluster: the tie-breaker for an even count, an extra vote for an odd
@@ -93,6 +96,18 @@ export function ServerCountQuestion() {
           onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
         />
       </div>
+      {isCluster && (
+        <Segmented
+          label={c.oneRoom.title}
+          hint={c.oneRoom.hint}
+          value={isTwoSites(config) ? 'two' : 'one'}
+          onChange={(v) => updateRooms(v === 'two' ? splitRooms(config) : ONE_ROOM)}
+          options={[
+            { value: 'one', label: c.oneRoom.one },
+            { value: 'two', label: c.oneRoom.two },
+          ]}
+        />
+      )}
       <Outcomes items={outcomes.servers} />
       {followsCount(config) && (
         <p className="text-sm text-slate-600 dark:text-slate-400">

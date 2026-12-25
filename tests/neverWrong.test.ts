@@ -262,12 +262,13 @@ describe('what is open', () => {
 
   it('asks about the DNS server that was left behind', () => {
     const c = createDefaultConfig();
+    c.meta.confirmed = ['disks', 'ports'];
     const ids = () => openItems(c, [], 0).flatMap((i) => (i.kind === 'confirm' ? [i.id] : []));
     expect(ids()).toEqual(['addresses']);
     Object.assign(c.network.addressing, { gateway: '192.0.2.1' });
     c.network.addressing.vlans.management.subnet = '192.0.2.0/24';
     expect(ids()).toEqual(['dns']);
-    c.meta.confirmed = ['dns'];
+    c.meta.confirmed.push('dns');
     expect(ids()).toEqual([]);
   });
 

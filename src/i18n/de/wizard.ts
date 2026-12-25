@@ -43,6 +43,12 @@ export const wizard: Translation<typeof en> = {
     qdeviceDualLabel: 'QDevice angeschlossen an',
     qdeviceDualDescription:
       'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt die Tie-Break-Stimme bei einem Switch-Ausfall erhalten.',
+    oneRoom: {
+      title: 'Wo werden die Server stehen?',
+      hint: 'Zwei Räume überstehen einen Brand oder Stromausfall in einem davon, aber nicht jeder Speicher funktioniert darüber hinweg. Wer wo steht, ist auf der Seite „Räume & Strom“.',
+      one: 'In einem Raum',
+      two: 'In zwei Räumen oder Gebäuden',
+    },
     sites: {
       title: 'Räume',
       description:
@@ -74,6 +80,29 @@ export const wizard: Translation<typeof en> = {
         offsite: (room) => `Offsite-Kopie (${room})`,
       },
       routerPair: 'Die erste. Stehen in beiden Räumen Server, steht die zweite im anderen.',
+      between: {
+        title: 'Was verbindet die beiden Räume?',
+        text: (fibres, other) =>
+          `Der Plan hat ${[fibres ? `${fibres} einzelne Fasern` : '', other ? `${other} ${other === 1 ? 'Kupfer- oder fertiges Kabel' : 'Kupfer- oder fertige Kabel'}` : ''].filter(Boolean).join(' und ')} zwischen Raum A und B:`,
+        none: 'Kein Kabel des Plans geht von einem Raum in den anderen.',
+        line: (n, what, kind) => `${n} × ${what} (${kind})`,
+        servers: 'Server zum Switch',
+        mesh: 'zwischen den Servern',
+        ways: {
+          direct: {
+            label: 'Kabel direkt durchgezogen',
+            text: 'Die Räume liegen nah beieinander im selben Gebäude, und die Kabel des Plans reichen.',
+          },
+          fibre: {
+            label: 'Glasfasern des Gebäudes',
+            text: 'Eine Leitung mit Patchfeldern an beiden Enden, wie zwischen zwei Gebäuden.',
+          },
+          none: { label: 'Noch nichts', text: 'Sie muss erst verlegt oder gemietet werden.' },
+        },
+        fibres: 'Freie einzelne Fasern',
+        fibresHint: 'Wie es die Person sagt, die die Leitung betreut; leer = nicht bekannt.',
+        less: 'Jeder Server hat ein Kabel zu beiden Switches, darum gehen diese hinüber. Zwei Switches in jedem Raum, verbunden mit zwei oder vier Fasern, brauchen viel weniger Leitungen; StrataProx plant insgesamt zwei Switches, sprich darum mit deinem Netzwerk-Lieferanten.',
+      },
       offsiteBuilding: 'Im Gebäude',
       offsiteExternal: 'Ausserhalb',
     },
@@ -571,6 +600,10 @@ export const wizard: Translation<typeof en> = {
           title: 'Trag die Adresse des Backup-Servers ein',
           text: 'Dann richtet StrataProx ihn zusammen mit dem Cluster ein. Ohne sie werden die Backups nachher von Hand verbunden.',
         },
+        roomLink: {
+          title: 'Sag, was die beiden Räume verbindet',
+          text: 'Der Plan hat Kabel dazwischen. Zwischen zwei Gebäuden muss sie erst jemand verlegen oder mieten.',
+        },
         mailto: {
           title: 'Gib an, wer die Meldungen bekommt',
           text: 'Ohne Adresse erfährt niemand von einem Ausfall.',
@@ -590,6 +623,16 @@ export const wizard: Translation<typeof en> = {
           title: 'Prüfe den DNS-Server',
           text: 'Es ist noch das Beispiel 10.10.10.1, obwohl deine Netze andere Adressen haben. Ohne DNS-Server, der antwortet, bekommen die Server keine Updates.',
           right: 'Er stimmt',
+        },
+        disks: {
+          title: 'Prüfe die Disks für die VMs',
+          text: 'Es sind noch die Beispiele einer neuen Planung. Der Platz, die Bestellung und der Preis kommen von ihnen.',
+          right: 'Sie stimmen',
+        },
+        ports: {
+          title: 'Prüfe die Netzwerk-Ports der Server',
+          text: 'Es sind noch die Beispiele einer neuen Planung. Kabel, Switches und die Nutzung jedes Ports kommen von ihnen.',
+          right: 'Sie stimmen',
         },
       },
     },
@@ -952,6 +995,9 @@ export const wizard: Translation<typeof en> = {
     pair: 'Es gibt zwei, und eine übernimmt, wenn die andere ausfällt (HA)',
     pairText:
       'Jede braucht dann in jedem Netz eine eigene Adresse, und beide teilen eine dritte: das Gateway. Beide brauchen auch einen Weg zum Internetanschluss.',
+    both: 'Sie hängt an beiden Switches',
+    bothText:
+      'Zwei Kabel, eines zu jedem Switch: als LACP, wenn die Switches als einer arbeiten, sonst als Failover-Paar. Dann geht es weiter, wenn ein Switch ausfällt.',
     which: (n) => (n === 0 ? 'Welche VM ist es?' : 'Welche ist die zweite?'),
     whichHint: 'Dann werden ihr Server und ihr Start bei jeder Auslesung geprüft.',
     noGuest: 'Nicht gewählt',
@@ -987,6 +1033,12 @@ export const wizard: Translation<typeof en> = {
     meshTitle: 'Kabel zwischen den Servern',
     meshCables: (n) => `Ein Port für jeden der ${n} anderen Server, ohne Switch`,
     toSwitch: (letters, n) => (n === 1 ? `zu Switch ${letters}` : `zu den Switches ${letters}`),
+    toManagement: 'zum Management-Switch',
+    switchAria: (port, where) => `${port} geht ${where}. Anderen Switch wählen`,
+    switchAuto: 'Wie StrataProx es anordnet',
+    switchTo: (letter) => `Switch ${letter}`,
+    switchManagement: 'Management-Switch',
+    switchManagementText: 'für Ports bis 2,5 GbE',
     together: 'Beide gleichzeitig',
     spare: 'Einer als Reserve',
     modeAria: (link, mode) => `Wie die Ports von ${link} arbeiten: ${mode}. Ändern`,
@@ -1150,9 +1202,10 @@ export const wizard: Translation<typeof en> = {
     changeRateHint: 'Üblich: 1–5 %.',
     pbsDiskTb: 'PBS-Datastore (TB)',
     pbsDiskTbHint: 'Nutzbarer Platz, falls bekannt.',
-    estimate: (disk) => `Etwa ${disk} TB für den Datastore einplanen.`,
+    estimate: (usual, most) =>
+      `Gewöhnlich reichen etwa ${usual} TB für den Datastore, höchstens braucht er etwa ${most} TB.`,
     estimateDetail: (stored, data, rate, points) =>
-      `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Eine obere Schätzung: ein Backup pro Tag, Änderungen über die Disks verteilt, Kompression nicht gerechnet.`,
+      `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Das ist das Höchste: ein Backup pro Tag, jede Änderung an einer anderen Stelle, nichts komprimiert. Gewöhnlich trifft die Hälfte der Änderungen wieder dieselben Stellen, und die Kompression spart etwa 30 %; Filme, Bilder und verschlüsselte Daten lassen sich kaum komprimieren.`,
     estimateMost: (disk) => `Rechnerisch brauchen diese Einstellungen höchstens etwa ${disk} TB.`,
     inUse: (used, all, percent, at) =>
       `Der Datastore enthält jetzt ${used} von ${all} TB (${percent} %), gelesen am ${at}.`,
@@ -1331,6 +1384,8 @@ export const wizard: Translation<typeof en> = {
     syslogHint:
       'IPv4-Adresse, optional. Bekommt eine Kopie der Logs jedes Servers (Syslog, TCP 514), damit ein Eindringling die Spuren nicht löschen kann.',
     migration: {
+      stepsTitle: (n) => `Der Umzug, Schritt für Schritt (${n})`,
+      stepsText: 'Jetzt zum Lesen; abgehakt wird er unter Betrieb, sobald der Cluster läuft.',
       source: 'Herkunft der VMs',
       sources: {
         none: { label: 'Neue VMs', description: 'Es muss nichts umziehen.' },
@@ -1346,10 +1401,10 @@ export const wizard: Translation<typeof en> = {
       vms: 'Anzahl VMs',
       vmsHint: '0 = noch nicht bekannt.',
       link: 'Leitung zu den alten Hosts',
-      data: (tb, hours) =>
-        `${tb} TB brauchen über diese Leitung mindestens ${hours} Stunden; in der Praxis deutlich mehr.`,
+      data: (tb, from, to) =>
+        `Rechne mit etwa ${from} bis ${to} Stunden, um ${tb} TB zu kopieren, verteilt auf mehrere Abende. Die erste VM zeigt, wie schnell es wirklich geht.`,
       noData:
-        'Gib im Schritt Speicher die geplanten Daten ein, um zu sehen, wie lange das Kopieren mindestens dauert.',
+        'Gib im Schritt Speicher die geplanten Daten ein, um zu sehen, wie lange das Kopieren dauert.',
       vsan: 'Die Disks liegen auf vSAN',
       vsanDescription:
         'Der Import kann vSAN nicht lesen: Sie brauchen einen Umweg über einen anderen Datastore.',
@@ -1427,6 +1482,8 @@ export const wizard: Translation<typeof en> = {
       'Eine Bridge führt viele VLANs; den VLAN-Tag pro VM-NIC setzen statt einer Bridge pro VLAN.',
   },
   topology: {
+    save: 'Als Bild speichern',
+    saveFailed: 'Das Bild liess sich nicht erstellen',
     expand: 'Breite Ansicht',
     closeExpanded: 'Schliessen',
     title: 'Live-Topologie',

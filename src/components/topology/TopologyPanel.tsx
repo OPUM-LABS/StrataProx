@@ -6,6 +6,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { STORAGE_PREFIX } from '../../lib/appInfo.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { SavePicture } from './SavePicture.tsx';
 import { TopologyDiagram } from './TopologyDiagram.tsx';
 import { TopologyExpand } from './TopologyExpand.tsx';
 
@@ -72,6 +73,7 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
           </span>
           <ChevronUp className="ml-auto h-4 w-4 text-slate-400" aria-hidden />
         </button>
+        <SavePicture />
         <TopologyExpand />
       </div>
       <div className="border-t border-slate-200 px-3 pt-3 pb-3 dark:border-slate-800">

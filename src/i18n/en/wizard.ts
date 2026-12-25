@@ -44,6 +44,12 @@ export const wizard = {
     qdeviceDualLabel: 'QDevice connected to',
     qdeviceDualDescription:
       'Both picked: a second NIC on the other switch, so a switch failure does not cost the tie-break vote.',
+    oneRoom: {
+      title: 'Where will the servers stand?',
+      hint: 'Two rooms survive a fire or a power failure in one of them, but not every storage works across them. Who stands where is on the page “Rooms & power”.',
+      one: 'In one room',
+      two: 'In two rooms or buildings',
+    },
     sites: {
       title: 'Rooms',
       description:
@@ -75,6 +81,29 @@ export const wizard = {
         offsite: (room: string) => `Offsite copy (${room})`,
       },
       routerPair: 'The first one. With servers in both rooms, the second one stands in the other.',
+      between: {
+        title: 'What connects the two rooms?',
+        text: (fibres: number, other: number) =>
+          `The plan has ${[fibres ? `${fibres} single fibres` : '', other ? `${other} ${other === 1 ? 'copper or ready-made cable' : 'copper or ready-made cables'}` : ''].filter(Boolean).join(' and ')} between room A and B:`,
+        none: 'No cable of the plan goes from one room to the other.',
+        line: (n: number, what: string, kind: string) => `${n} × ${what} (${kind})`,
+        servers: 'server to switch',
+        mesh: 'between the servers',
+        ways: {
+          direct: {
+            label: 'Cables laid straight through',
+            text: 'The rooms are close together in one building, and the cables of the plan reach.',
+          },
+          fibre: {
+            label: 'Fibres of the building',
+            text: 'A line with patch panels at both ends, as between two buildings.',
+          },
+          none: { label: 'Nothing yet', text: 'It has to be laid or rented first.' },
+        },
+        fibres: 'Free single fibres',
+        fibresHint: 'As told by whoever looks after the line; empty = not known.',
+        less: 'Every server has a cable to both switches, so these cross. Two switches in each room, joined by two or four fibres, need far fewer lines; StrataProx plans two switches in all, so ask your network supplier for it.',
+      },
       offsiteBuilding: 'In the building',
       offsiteExternal: 'Outside',
     },
@@ -576,6 +605,10 @@ export const wizard = {
           title: 'Enter the address of the backup server',
           text: 'Then StrataProx sets it up together with the cluster. Without it, the backups are connected by hand afterwards.',
         },
+        roomLink: {
+          title: 'Say what connects the two rooms',
+          text: 'The plan has cables between them. Between two buildings somebody has to lay or rent them first.',
+        },
         mailto: {
           title: 'Enter who gets the notifications',
           text: 'Without an address nobody hears about a failure.',
@@ -595,6 +628,16 @@ export const wizard = {
           title: 'Check the DNS server',
           text: 'It is still the example 10.10.10.1, though your networks have other addresses. Without a DNS server that answers, the servers get no updates.',
           right: 'It is right',
+        },
+        disks: {
+          title: 'Check the disks for the VMs',
+          text: 'They are still the examples of a new design. The space, the parts to order and the price come from them.',
+          right: 'They are right',
+        },
+        ports: {
+          title: 'Check the network ports of the servers',
+          text: 'They are still the examples of a new design. Cables, switches and the use of every port come from them.',
+          right: 'They are right',
         },
       },
     },
@@ -954,6 +997,9 @@ export const wizard = {
     pair: 'There are two, and one takes over when the other fails (HA)',
     pairText:
       'Each then needs an address of its own in every network, and both share a third one: the gateway. Both also need a way to the internet line.',
+    both: 'It is connected to both switches',
+    bothText:
+      'Two cables, one to each switch: as LACP when the switches act as one, otherwise as a failover pair. Then it goes on when a switch fails.',
     which: (n: number): string => (n === 0 ? 'Which VM is it?' : 'Which is the second one?'),
     whichHint: 'Then its server and its start are checked with every read.',
     noGuest: 'Not chosen',
@@ -989,6 +1035,12 @@ export const wizard = {
     meshCables: (n: number) => `One port for each of the other ${n} servers, no switch`,
     toSwitch: (letters: string, n: number) =>
       n === 1 ? `to switch ${letters}` : `to switches ${letters}`,
+    toManagement: 'to the management switch',
+    switchAria: (port: string, where: string) => `${port} goes ${where}. Choose another switch`,
+    switchAuto: 'As StrataProx arranges it',
+    switchTo: (letter: string) => `Switch ${letter}`,
+    switchManagement: 'Management switch',
+    switchManagementText: 'for ports up to 2.5 GbE',
     together: 'Both at once',
     spare: 'One as a spare',
     modeAria: (link: string, mode: string) => `How the ports of ${link} work: ${mode}. Change it`,
@@ -1144,9 +1196,10 @@ export const wizard = {
     changeRateHint: 'Typical: 1–5 %.',
     pbsDiskTb: 'PBS datastore (TB)',
     pbsDiskTbHint: 'Usable space, if known.',
-    estimate: (disk: string) => `Plan about ${disk} TB for the datastore.`,
+    estimate: (usual: string, most: string) =>
+      `Usually about ${usual} TB are enough for the datastore, at most about ${most} TB.`,
     estimateDetail: (stored: string, data: string, rate: string, points: number) =>
-      `${points} backups of ${data} TB at ${rate} % change per day hold up to ${stored} TB; 20 % stay free for garbage collection. An upper estimate: one backup a day, changes spread over the disks, compression not counted.`,
+      `${points} backups of ${data} TB at ${rate} % change per day hold up to ${stored} TB; 20 % stay free for garbage collection. That is the most: one backup a day, every change in another place, nothing compressed. Usually half of the changes hit the same places again and compression saves about 30 %; films, pictures and encrypted data compress hardly at all.`,
     estimateMost: (disk: string) => `By calculation, these settings need at most about ${disk} TB.`,
     inUse: (used: string, all: string, percent: number, at: string) =>
       `The datastore holds ${used} of ${all} TB now (${percent} %), as read on ${at}.`,
@@ -1322,6 +1375,8 @@ export const wizard = {
     syslogHint:
       'IPv4 address, optional. Gets a copy of every server’s log (syslog, TCP 514), so an intruder cannot erase the traces.',
     migration: {
+      stepsTitle: (n: number) => `The move, step by step (${n})`,
+      stepsText: 'To read now; you tick it off under Operation once the cluster runs.',
       source: 'Source of the VMs',
       sources: {
         none: { label: 'New VMs', description: 'Nothing has to move.' },
@@ -1337,9 +1392,9 @@ export const wizard = {
       vms: 'Number of VMs',
       vmsHint: '0 = not known yet.',
       link: 'Line to the old hosts',
-      data: (tb: string, hours: string) =>
-        `${tb} TB need at least ${hours} hours over this line; in practice clearly more.`,
-      noData: 'Enter the planned data in the Storage step to see how long the copy takes at least.',
+      data: (tb: string, from: number, to: number) =>
+        `Reckon with about ${from} to ${to} hours to copy ${tb} TB, spread over several evenings. The first VM shows how fast it really goes.`,
+      noData: 'Enter the planned data in the Storage step to see how long the copy takes.',
       vsan: 'The disks are on vSAN',
       vsanDescription: 'The importer cannot read vSAN: they need a detour over another datastore.',
       windows: 'Windows among them',
@@ -1413,6 +1468,8 @@ export const wizard = {
       'One bridge carries many VLANs; set the VLAN tag per VM NIC instead of one bridge per VLAN.',
   },
   topology: {
+    save: 'Save as picture',
+    saveFailed: 'The picture could not be made',
     expand: 'Full-width view',
     closeExpanded: 'Close',
     title: 'Live topology',

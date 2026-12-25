@@ -7,7 +7,13 @@ import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
 import { routerSpeed } from './router.ts';
-import { backupHosts, dualHomed, qdeviceDualHomed, storageDualHomed } from './switchFailure.ts';
+import {
+  backupHosts,
+  dualHomed,
+  qdeviceDualHomed,
+  routerDual,
+  storageDualHomed,
+} from './switchFailure.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 
 /**
@@ -159,7 +165,12 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       add(h, h, dualHomed(config, h) ? 2 : 1, host);
   const router = routerOf(config);
   if (router && isRouterDevice(router))
-    add('router', 'router', isRouterPair(router) ? 2 : 1, routerSpeed(config, plan));
+    add(
+      'router',
+      'router',
+      isRouterPair(router) || routerDual(config) ? 2 : 1,
+      routerSpeed(config, plan),
+    );
   if (plan.derived.hasQDevice) add('qdevice', 'qdevice', qdeviceDualHomed(config) ? 2 : 1, '1G');
   const link = plan.assignments.find((a) => a.role === 'storage')?.link;
   const storageSpeed = plan.links.find((l) => l.name === link)?.members[0]?.speed ?? top;
@@ -189,7 +200,8 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
       new Map(namedNics(config, n.index).map((x) => [x.name, `${x.group}.${x.position}`])),
     ]),
   );
-  for (const row of switchPortPlan(config, plan).switches.flatMap((s) => s.rows)) {
+  const { switches, management } = switchPortPlan(config, plan);
+  for (const row of [...switches.flatMap((s) => s.rows), ...management]) {
     const ref = refs.get(row.node)?.get(row.port) ?? '';
     add({
       ...{ use: 'server', count: 1, speed: row.speed },

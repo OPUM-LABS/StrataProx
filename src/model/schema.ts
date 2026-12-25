@@ -335,6 +335,17 @@ export const RoomsSchema = z.object({
   router: ServerRoomSchema.optional(),
   /** Room D, the offsite copy's: another room in the same building, or outside it. */
   offsite: z.enum(['building', 'external']).default('external'),
+  /**
+   * What goes from room A to room B: cables laid straight through, fibres of the building, or
+   * nothing yet; missing = nobody has said.
+   */
+  between: z
+    .object({
+      way: z.enum(['direct', 'fibre', 'none']),
+      /** Single fibres that are free; 0 = not known. */
+      fibres: z.int().min(0).max(9999).default(0),
+    })
+    .optional(),
 });
 export type Rooms = z.infer<typeof RoomsSchema>;
 export const DEFAULT_ROOMS: Rooms = {
@@ -549,10 +560,19 @@ export const OrderDeliverySchema = z.object({
 });
 export type OrderDelivery = z.infer<typeof OrderDeliverySchema>;
 
+/** Currencies of the prices on the order list. */
+export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP'] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export const MAX_PRICE = 10_000_000;
+
 /** What the order list knows beyond the design (engine/billOfMaterials.ts), by line. */
 export const OrderSchema = z.object({
   /** The model the user wants, as text. */
   models: z.record(z.string().max(80), OrderModelSchema).optional(),
+  /** What one piece costs, as the user was told; of a subscription, per year. */
+  prices: z.record(z.string().max(80), z.number().min(0).max(MAX_PRICE)).optional(),
+  /** Of these prices; missing = euros. */
+  currency: z.enum(CURRENCIES).optional(),
   /** Already there, or not needed (true); to be ordered after all (false). */
   there: z.record(z.string().max(80), z.boolean()).optional(),
   own: z
@@ -595,6 +615,8 @@ export const RouterSchema = z.object({
   place: z.enum(['device', 'vm']).default('device'),
   /** Two of them: when one fails, the other takes over. */
   pair: z.boolean().default(false),
+  /** One firewall with a cable to each of the two switches. */
+  bothSwitches: z.boolean().optional(),
   /** The VMs it is, by their numbers. */
   guests: z.array(z.int().min(1).max(999_999_999)).max(2).default([]),
   /** Networks that go another way (engine/router.ts): over the switch, or nowhere. */
@@ -604,6 +626,8 @@ export type RouterConfig = z.infer<typeof RouterSchema>;
 
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
+  /** Where a port of its own goes, when the user picked: switch A, B, or the management switch. */
+  portSwitch: z.record(PortRefSchema, z.enum(['a', 'b', 'oob'])).optional(),
   switch: z.object({
     vlan8021q: z.boolean(),
     lacp8023ad: z.boolean(),
@@ -1436,7 +1460,7 @@ export const DEFAULT_MONITORING: MonitoringConfig = { system: 'none', server: ''
 
 /** How much a document of the Documentation page tells, from customer to administrator. */
 /** `emergency` is no level of detail, but a sheet of its own to print. */
-export const REPORT_LEVELS = ['overview', 'design', 'full', 'emergency'] as const;
+export const REPORT_LEVELS = ['page', 'overview', 'design', 'full', 'emergency'] as const;
 export type ReportLevel = (typeof REPORT_LEVELS)[number];
 
 /**
@@ -1476,6 +1500,10 @@ export const REPORT_CHAPTERS = [
   'emCases',
   'emOff',
   'emOn',
+  'pageWhat',
+  'pageBrings',
+  'pageCost',
+  'pageNext',
 ] as const;
 export type ReportChapter = (typeof REPORT_CHAPTERS)[number];
 

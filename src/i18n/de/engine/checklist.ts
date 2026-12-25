@@ -113,6 +113,7 @@ export const checklist: Translation<typeof en> = {
       heading: (name, total, speeds) =>
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
       switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
+      management: 'Management-Switch',
       native: 'nativ',
       oob: (n) => `${n}× 1 GbE Out-of-Band, siehe Firmware-Schritt`,
     },

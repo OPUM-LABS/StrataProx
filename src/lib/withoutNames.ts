@@ -77,6 +77,8 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     // Models, articles and who gets the order are the user's own words.
     delete c.order.own;
     delete c.order.models;
+    // What somebody was offered is between them and the supplier.
+    delete c.order.prices;
     delete c.order.exact;
     delete c.order.delivery;
   }

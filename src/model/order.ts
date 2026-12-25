@@ -28,6 +28,14 @@ export function withModel(c: ProjectConfig, line: string, model: string): Projec
   return withExact(withOrder(c, { models }), line, !!model.trim() && !!c.order?.exact?.[line]);
 }
 
+/** What one piece of a line costs; null = nobody has said. */
+export function withPrice(c: ProjectConfig, line: string, price: number | null): ProjectConfig {
+  const prices = { ...c.order?.prices };
+  if (price === null) delete prices[line];
+  else prices[line] = price;
+  return withOrder(c, { prices });
+}
+
 /** No equivalent will do for this line. */
 export function withExact(c: ProjectConfig, line: string, yes: boolean): ProjectConfig {
   const exact = { ...c.order?.exact };
@@ -68,7 +76,7 @@ export function withoutOwnPart(c: ProjectConfig, id: string): ProjectConfig {
   const there = { ...c.order?.there };
   delete there[id];
   const own = (c.order?.own ?? []).filter((p) => p.id !== id);
-  return withExact(withOrder(c, { own, there }), id, false);
+  return withPrice(withExact(withOrder(c, { own, there }), id, false), id, null);
 }
 
 type DeviceCable = NonNullable<OrderConfig['cables']>[string];

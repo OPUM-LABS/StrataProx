@@ -25,6 +25,17 @@ export const fromVmware = (config: ProjectConfig): boolean => config.migration.s
 export const fromHyperv = (config: ProjectConfig): boolean => config.migration.source === 'hyperv';
 
 /**
+ * What to reckon with: disks, the old hosts and the import itself leave a quarter to a half of the
+ * line. A rule of thumb; the first VM shows how it is.
+ */
+export function likelyHours(config: ProjectConfig): [number, number] | null {
+  const least = leastHours(config);
+  return least === null
+    ? null
+    : [Math.max(1, Math.round(least * 2)), Math.max(2, Math.round(least * 4))];
+}
+
+/**
  * Hours the data needs over the line at its full speed, or null without a data size. Disks
  * and the old host are usually slower, so this is the least to expect, not an estimate.
  */

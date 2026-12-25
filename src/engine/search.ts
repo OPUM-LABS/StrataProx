@@ -465,17 +465,21 @@ export function searchEntries(
     plan.cluster.forEach((s) => step('cluster', s));
     plan.verify.forEach((s) => step('verify', s));
   }
-  plan.operate.forEach((s) =>
+  plan.operate.forEach((s) => {
+    // The move is planned long before there is a cluster to run it on.
+    const early = !has.built && s.id.startsWith('migrate.');
     page(
       `plan-${s.key}`,
       'step',
       [s.title, s.id.replace(/[.-]/g, ' ')],
-      t.output.operation.title,
-      '#/tasks',
-      [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
+      early ? label('cluster') : t.output.operation.title,
+      early ? toHash({ view: 'wizard', step: 'cluster' }) : '#/tasks',
+      early
+        ? [section('migration-steps')]
+        : [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
       firstWords(s.commands),
-    ),
-  );
+    );
+  });
   for (const p of SEARCH_PAGES) {
     if (p.needs && !has[p.needs]) continue;
     entries.push({

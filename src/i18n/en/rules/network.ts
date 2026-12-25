@@ -113,6 +113,40 @@ export const network = {
     detail: (cluster: boolean, pair: boolean) =>
       `After a power failure there is no internet and no way between the networks until ${cluster ? 'the cluster has its majority' : 'the server runs'} and ${pair ? 'one of the VMs' : 'the VM of the firewall'} has started. Let it start before all other guests, and have a computer or a port in the network of the servers, so that you get to them without it.`,
   },
+  'spof.router-one-switch': {
+    label: 'The way to the internet reaches both switches',
+    title: {
+      router: (letter: string) => `The internet router is connected to switch ${letter} only`,
+      firewall: (letter: string) => `The firewall is connected to switch ${letter} only`,
+    },
+    detail: {
+      router:
+        'When this switch fails, the guests have no internet and reach no other network, although there is a second switch. Keep a cable ready for the other one, or use a firewall with a cable to each.',
+      firewall:
+        'When this switch fails, the guests have no internet and reach no other network, although there is a second switch. A second cable to the other switch closes the gap: as LACP when the switches act as one, otherwise as a failover pair.',
+    },
+  },
+  'rooms.between': {
+    label: 'The line between the rooms is enough',
+    title: {
+      none: 'Nothing connects the two rooms yet',
+      copper: 'Copper cables between the rooms',
+      fibres: 'Too few fibres between the rooms',
+    },
+    none: (fibres: number, other: number) =>
+      `The plan needs ${[fibres ? `${fibres} fibres` : '', other ? `${other} copper or ready-made cables` : ''].filter(Boolean).join(' and ')} between them. Between two buildings, laying them takes weeks: settle it before you order anything.`,
+    fewFibres: (need: number, have: number) =>
+      `The plan needs ${need} single fibres, and ${have} are free. Put both switches where most servers stand, use the faster ports, or have more fibres laid.`,
+    copper: (n: number) =>
+      `${n === 1 ? '1 cable does' : `${n} cables do`} not go over the fibres of the building: RJ45, DAC and AOC. Between buildings copper also brings lightning and different earths into the servers. Choose fibre for these cables, or a switch in each room.`,
+  },
+  'network.plug-fits': {
+    label: 'Every cable fits its port',
+    title: (n: number) =>
+      n === 1 ? '1 RJ45 cable has no port that fits' : `${n} RJ45 cables have no port that fits`,
+    detail:
+      'They are in ports from 25 GbE, which take modules (SFP28, QSFP) only. Send these ports of the servers to the management switch, plan ports with RJ45, or choose another cable.',
+  },
   'spof.single-router': {
     label: 'The way to the internet is there twice',
     title: { router: 'Only one internet router', firewall: 'Only one firewall' },

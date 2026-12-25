@@ -1,6 +1,7 @@
 import { Maximize2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
+import { SavePicture } from './SavePicture.tsx';
 import { TopologyDiagram } from './TopologyDiagram.tsx';
 import { useDismiss } from '../ui/useDismiss.ts';
 
@@ -43,11 +44,14 @@ export function TopologyExpand() {
               <h2 id="topology-expanded-title" className="text-base font-semibold">
                 {t.wizard.topology.title}
               </h2>
+              <span className="ml-auto">
+                <SavePicture />
+              </span>
               <button
                 type="button"
                 onClick={() => ref.current?.close()}
                 aria-label={t.wizard.topology.closeExpanded}
-                className="ml-auto rounded-sm p-1 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="rounded-sm p-1 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>

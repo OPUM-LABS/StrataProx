@@ -3,7 +3,7 @@ import { csvFile } from '../lib/csv.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
-import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
+import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
 import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { guestVlans } from './guestVlans.ts';
 import { guestNetwork, planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
@@ -11,7 +11,7 @@ import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceLabel } from './deviceList.ts';
 import { routedNetworks, routerSpeed } from './router.ts';
-import { otherSwitch, routerDual, routerSwitch, switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts'; // prettier-ignore
+import { MANAGEMENT_SWITCH, otherSwitch, routerDual, routerSwitch, switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts'; // prettier-ignore
 
 /**
  * The switch side of the plan, vendor-neutral: one row per cable from a server to a switch,
@@ -64,6 +64,8 @@ export interface SwitchPorts {
 
 export interface SwitchPortPlan {
   switches: SwitchPorts[];
+  /** Ports of the servers on the management switch. */
+  management: SwitchPortRow[];
   /** Ports available per switch as entered (0 = not specified). */
   available: number;
 }
@@ -103,6 +105,7 @@ export function switchPortPlan(
     oob: 0,
     total: 0,
   }));
+  const management: SwitchPortRow[] = [];
 
   for (const node of allNodes(config)) {
     // Its own names keep the shared link's name, its own ports have links of their own.
@@ -116,11 +119,11 @@ export function switchPortPlan(
       const lacp = link.kind === 'bond' && link.bondMode === '802.3ad';
       link.members.forEach((m, i) => {
         const port = names.find((n) => n.slot === m.slot)?.name ?? m.name;
-        const sw = switches[cabling[link.name]?.[i] ?? 0]!;
+        const index = cabling[link.name]?.[i] ?? 0;
         const lag = lacp ? `${node.hostname}-${link.name}` : null;
-        sw.rows.push({
+        (index === MANAGEMENT_SWITCH ? management : switches[index]!.rows).push({
           key: `server-${node.index}/${m.ref}`,
-          switch: sw.index,
+          switch: index,
           node: node.index,
           host: node.hostname,
           port,
@@ -138,15 +141,20 @@ export function switchPortPlan(
   for (const r of routerRows(config, plan, locale)) switches[r.switch]!.others.push(r);
 
   for (const sw of switches) {
-    const counts = new Map<NicSpeed, number>();
-    for (const r of allRows(sw)) counts.set(r.speed, (counts.get(r.speed) ?? 0) + 1);
-    sw.bySpeed = [...counts]
-      .map(([speed, count]) => ({ speed, count }))
-      .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed]);
+    sw.bySpeed = countSpeeds(allRows(sw));
     sw.oob = oobOnSwitch(oob, sw.index).length;
     sw.total = sw.rows.length + sw.others.length + sw.oob;
   }
-  return { switches, available: config.network.switch.portsPerSwitch };
+  return { switches, management, available: config.network.switch.portsPerSwitch };
+}
+
+/** Ports per speed, slowest first. */
+function countSpeeds(rows: readonly SwitchPortRow[]): { speed: NicSpeed; count: number }[] {
+  const counts = new Map<NicSpeed, number>();
+  for (const r of rows) counts.set(r.speed, (counts.get(r.speed) ?? 0) + 1);
+  return [...counts]
+    .map(([speed, count]) => ({ speed, count }))
+    .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed]);
 }
 
 /** Every port with something in it, the servers first. */
@@ -164,14 +172,19 @@ function routerRows(config: ProjectConfig, plan: NetworkPlan, locale: Locale): S
     (a, b) => a - b,
   );
   const first = routerSwitch(config);
-  return (isRouterPair(router) ? ['router', 'router-2'] : ['router']).map((key, i) => {
-    const host = deviceName(config, key) ?? deviceLabel(config, key, locale);
+  const pair = isRouterPair(router);
+  const both = routerOnBoth(router) && routerDual(config);
+  const keys = pair ? ['router', 'router-2'] : both ? ['router', 'router/2'] : ['router'];
+  return keys.map((key, i) => {
+    const device = both ? 'router' : key;
+    const host = deviceName(config, device) ?? deviceLabel(config, device, locale);
+    const port = both ? `LAN ${i + 1}` : 'LAN';
     return {
       key,
       ...{ switch: i === 1 && routerDual(config) ? otherSwitch(first) : first, node: 0, host },
-      ...{ port: 'LAN', link: 'LAN', lag: null, speed: routerSpeed(config, plan) },
+      ...{ port, link: 'LAN', lag: null, speed: routerSpeed(config, plan) },
       ...{ untagged: mine.some((n) => n.vlan === null) ? 'native' : null, tagged, mtu: 1500 },
-      description: `${host} LAN`,
+      description: `${host} ${port}`,
     };
   });
 }
@@ -188,14 +201,21 @@ export const overfullSwitches = (p: SwitchPortPlan): SwitchPorts[] =>
 export function switchPortCsv(
   p: SwitchPortPlan,
   header: readonly string[],
-  t: Pick<SwitchPortTexts, 'switchName' | 'native'>,
+  t: Pick<SwitchPortTexts, 'switchName' | 'native' | 'management'>,
 ): string {
   const single = p.switches.length === 1;
   const rows: (string | number)[][] = [];
-  for (const sw of p.switches)
-    for (const r of allRows(sw))
+  const all = [
+    ...p.switches.map((sw) => ({
+      name: switchTitle(sw, t.switchName(sw.letter, single)),
+      rows: allRows(sw),
+    })),
+    { name: t.management, rows: p.management },
+  ];
+  for (const sw of all)
+    for (const r of sw.rows)
       rows.push([
-        switchTitle(sw, t.switchName(sw.letter, single)),
+        sw.name,
         r.host,
         r.port,
         r.link,
@@ -219,14 +239,52 @@ export interface SwitchPortTexts {
   native: string;
   /** Out-of-band ports on the switch (listed with the firmware step). */
   oob: (n: number) => string;
+  management: string;
+}
+
+/** One table per switch with its title; the management switch only when servers are on it too. */
+export function tableGroups(
+  p: SwitchPortPlan,
+  t: SwitchPortTexts,
+  single = p.switches.length === 1,
+): { index: number; title: string; rows: SwitchPortRow[] }[] {
+  const speeds = (list: { speed: NicSpeed; count: number }[], oob: number) =>
+    [
+      ...list.map((b) => `${b.count}× ${NIC_SPEED_LABEL[b.speed]}`),
+      ...(oob ? [t.oob(oob)] : []),
+    ].join(', ');
+  return [
+    ...p.switches.map((sw) => ({
+      index: sw.index,
+      title: t.heading(
+        switchTitle(sw, t.switchName(sw.letter, single)),
+        sw.total,
+        speeds(sw.bySpeed, sw.oob),
+      ),
+      rows: allRows(sw),
+    })),
+    ...(p.management.length
+      ? [
+          {
+            index: MANAGEMENT_SWITCH,
+            title: t.heading(
+              t.management,
+              p.management.length,
+              speeds(countSpeeds(p.management), 0),
+            ),
+            rows: p.management,
+          },
+        ]
+      : []),
+  ];
 }
 
 /** The port plan as aligned text tables, one per switch (for the plan, Markdown and PDF). */
 export function switchPortTables(p: SwitchPortPlan, t: SwitchPortTexts): string {
   const single = p.switches.length === 1;
-  return p.switches
-    .map((sw) => {
-      const rows = allRows(sw).map((r) => [
+  return tableGroups(p, t, single)
+    .map(({ title, rows: list }) => {
+      const rows = list.map((r) => [
         r.host,
         r.port,
         r.link,
@@ -241,14 +299,7 @@ export function switchPortTables(p: SwitchPortPlan, t: SwitchPortTexts): string 
       const widths = table[0]!.map((_, c) => Math.max(...table.map((row) => row[c]!.length)));
       const line = (row: string[]) =>
         row.map((cell, c) => (c === row.length - 1 ? cell : cell.padEnd(widths[c]!))).join('  ');
-      const speeds = [
-        ...sw.bySpeed.map((b) => `${b.count}× ${NIC_SPEED_LABEL[b.speed]}`),
-        ...(sw.oob ? [t.oob(sw.oob)] : []),
-      ].join(', ');
-      return [
-        `# ${t.heading(switchTitle(sw, t.switchName(sw.letter, single)), sw.total, speeds)}`,
-        ...table.map(line),
-      ].join('\n');
+      return [`# ${title}`, ...table.map(line)].join('\n');
     })
     .join('\n\n');
 }

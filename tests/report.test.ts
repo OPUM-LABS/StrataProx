@@ -45,15 +45,15 @@ const paid = cleanConfig({
   backup: { repository: 'enterprise', subscription: 'basic', pbsSubscription: 'basic' },
 });
 
-/** The emergency sheet has chapters of its own (emergency.test.ts). */
-const DOCUMENTS = REPORT_LEVELS.filter((l) => l !== 'emergency');
+/** The emergency sheet and the one page have chapters of their own (emergency, planning). */
+const DOCUMENTS = REPORT_LEVELS.filter((l) => l !== 'emergency' && l !== 'page');
 
 describe('documents', () => {
   it.each(SAMPLE_CONFIGS)('%s: every level and format in both languages', (_, config) => {
     for (const locale of ['en', 'de'] as const)
       for (const level of REPORT_LEVELS) {
         const { report, available } = build(config, level, {}, locale);
-        expect(report.chapters.length).toBeGreaterThan(5);
+        expect(report.chapters.length).toBeGreaterThan(level === 'page' ? 3 : 5);
         expect(chaptersOf(level)).toEqual(expect.arrayContaining(available));
         for (const text of [reportMarkdown(report), reportHtml(report)])
           expect(text).not.toMatch(/undefined|NaN|\[object/);

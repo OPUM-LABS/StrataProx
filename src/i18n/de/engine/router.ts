@@ -44,6 +44,8 @@ export const router: Translation<typeof en> = {
     `${what} hängt an Switch ${letter}: kein Internet und kein Weg zwischen den Netzen.`,
   oneOfPair: (letter) =>
     `Die Firewall an Switch ${letter} ist nicht erreichbar; die andere übernimmt.`,
+  otherCable: (what, letter) =>
+    `${what} hängt an beiden Switches: Es geht über Switch ${letter} weiter.`,
   inRoom: (what, room) =>
     `${what} steht in Raum ${room}: kein Internet und kein Weg zwischen den Netzen, bis der Raum zurück ist.`,
   vmMoves: (host) =>

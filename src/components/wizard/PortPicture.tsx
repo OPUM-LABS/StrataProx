@@ -16,6 +16,8 @@ import {
   switchCount,
   switchesOf,
   switchLetter,
+  MANAGEMENT_SWITCH,
+  fitsManagement,
 } from '../../engine/switchFailure.ts';
 import { portViews, type PortView } from '../../engine/perServer.ts';
 import type { Traffic } from '../../engine/topology.ts';
@@ -409,6 +411,7 @@ function CardFacts({
   const t = useT();
   const s = t.wizard.portLayout;
   const { link, ports } = card;
+  const setSwitch = useProject((x) => x.setPortSwitch);
   if (!link)
     return (
       <div className="flex flex-col items-start gap-1.5">
@@ -419,17 +422,43 @@ function CardFacts({
   const lacp = config.network.switch.lacp8023ad;
   const speeds = [...new Set(ports.map((p) => t.common.num(NIC_SPEED_LABEL[p.speed])))];
   const both = link.bondMode === '802.3ad';
-  const used = switchesOf(cabling, link.name).map(switchLetter);
+  const reached = switchesOf(cabling, link.name);
+  const used = reached.map(switchLetter);
+  const twoSwitches = switchCount(config) > 1;
+  const management = reached[0] === MANAGEMENT_SWITCH;
+  const only = ports.length === 1 && !link.purposes.includes('unused') ? ports[0]! : null;
+  const canManagement = only !== null && fitsManagement(config, only.speed);
+  const goes = management ? s.toManagement : s.toSwitch(used.join(' + '), used.length);
+  const places = [
+    ...(twoSwitches ? (['a', 'b'] as const) : []),
+    ...(canManagement ? (['oob'] as const) : []),
+  ];
   return (
     <div className="flex flex-col items-start gap-1.5">
       <p className={`${muted} empty:hidden`}>
         {[
           ...(ports.length > 1 ? [link.name] : []),
-          ...(switchCount(config) > 1 && used.length > 0
-            ? [s.toSwitch(used.join(' + '), used.length)]
-            : []),
+          ...(!only && twoSwitches && used.length > 0 ? [goes] : []),
         ].join(' · ')}
       </p>
+      {only && places.length > 0 && (
+        <MenuButton
+          label={twoSwitches || management ? goes : s.switchTo(used[0] ?? 'A')}
+          ariaLabel={s.switchAria(only.name, goes)}
+          empty=""
+          items={[
+            ...places.map((to) => ({
+              key: to,
+              label: to === 'oob' ? s.switchManagement : s.switchTo(to.toUpperCase()),
+              ...(to === 'oob' ? { sub: s.switchManagementText } : {}),
+              onSelect: () => setSwitch(only.ref, to),
+            })),
+            ...(config.network.portSwitch?.[only.ref]
+              ? [{ key: 'auto', label: s.switchAuto, onSelect: () => setSwitch(only.ref, null) }]
+              : []),
+          ]}
+        />
+      )}
       {ports.length > 1 && (
         <MenuButton
           label={both ? s.together : s.spare}

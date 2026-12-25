@@ -2,6 +2,7 @@ import { hasCeph, onEthernet, planStorages, type PlanStorage } from '../model/ex
 import {
   backupRoom,
   isMetro,
+  NIC_SPEED_GBPS,
   qdeviceRoom,
   storageRoom,
   switchRoom,
@@ -10,8 +11,8 @@ import {
 } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
-import type { ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
+import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
+import type { NicSpeed, ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
@@ -32,8 +33,26 @@ export const switchCount = (config: ProjectConfig): number =>
 /** Switch letter (A, B) for a switch index. */
 export const switchLetter = (index: number): string => 'AB'[index] ?? String(index + 1);
 
+/** The management switch in a cabling: it is none of the two that everything runs over. */
+export const MANAGEMENT_SWITCH = 2;
+
+/** Whether a port of this speed can go to the management switch, which has slow ports only. */
+export const fitsManagement = (config: ProjectConfig, speed: NicSpeed): boolean =>
+  config.network.oob.placement === 'separate' && NIC_SPEED_GBPS[speed] <= 2.5;
+
+/** The switch the user picked for a port on its own; null = StrataProx places it. */
+function pickedSwitch(config: ProjectConfig, l: Link): number | null {
+  const [only] = l.members;
+  if (l.members.length !== 1 || !only) return null;
+  const pick = config.network.portSwitch?.[only.ref];
+  if (pick === 'oob') return fitsManagement(config, only.speed) ? MANAGEMENT_SWITCH : null;
+  return pick && switchCount(config) > 1 ? (pick === 'b' ? 1 : 0) : null;
+}
+
 /**
  * Switch index per member of every uplink, in member order.
+ *
+ * - A port on its own goes where the user says.
  *
  * - One switch: everything goes to it.
  * - Two switches: bond members alternate A, B, A, B (each bond survives either switch).
@@ -43,13 +62,13 @@ export const switchLetter = (index: number): string => 'AB'[index] ?? String(ind
 export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<string, number[]> {
   const out: Record<string, number[]> = {};
   const uplinks = uplinksOf(plan);
-  if (switchCount(config) === 1) {
-    for (const l of uplinks) out[l.name] = l.members.map(() => 0);
-    return out;
-  }
+  const one = switchCount(config) === 1;
   const singles: Link[] = [];
   for (const l of uplinks) {
-    if (l.members.length > 1) out[l.name] = l.members.map((_, i) => i % 2);
+    const chosen = pickedSwitch(config, l);
+    if (chosen !== null) out[l.name] = [chosen];
+    else if (one) out[l.name] = l.members.map(() => 0);
+    else if (l.members.length > 1) out[l.name] = l.members.map((_, i) => i % 2);
     else singles.push(l);
   }
   const ringLink = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
@@ -160,7 +179,12 @@ export const routerSwitch = (config: ProjectConfig): number =>
   switchIn(config, config.rooms.router ?? 'a') ?? 0;
 export const routerDual = (config: ProjectConfig): boolean => {
   const r = routerOf(config);
-  return r !== null && isRouterDevice(r) && isRouterPair(r) && switchCount(config) > 1;
+  return (
+    r !== null &&
+    isRouterDevice(r) &&
+    (isRouterPair(r) || routerOnBoth(r)) &&
+    switchCount(config) > 1
+  );
 };
 
 /** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
@@ -328,7 +352,9 @@ export function simulateSwitchFailure(
     else add('warning', routing.otherSwitchMaybe);
   } else if (router && isRouterDevice(router)) {
     const name = routing.the[router.kind];
-    if (routerDual(config)) add('warning', routing.oneOfPair(letter));
+    if (routerDual(config) && isRouterPair(router)) add('warning', routing.oneOfPair(letter));
+    else if (routerDual(config))
+      add('info', routing.otherCable(name, switchLetter(failed === 0 ? 1 : 0)));
     else if (failed === routerSwitch(config)) add('critical', routing.onSwitch(name, letter));
   }
 

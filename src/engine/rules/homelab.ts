@@ -11,6 +11,7 @@ const NOTED = new Set([
   'spof.single-uplink',
   'spof.nas',
   'spof.single-router',
+  'spof.router-one-switch',
   'network.firewall-vm',
   'spof.boot-disk',
   'corosync.single-link',

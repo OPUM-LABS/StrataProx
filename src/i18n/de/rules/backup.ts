@@ -90,8 +90,9 @@ export const backup: Translation<typeof en> = {
     label: 'Datastore-Grösse reicht für die Backups',
     title: 'Der Datastore ist knapp',
     fullTitle: 'Die Backups passen nicht auf den Datastore',
-    detail: (disk, stored, planned) =>
-      `Der Datastore hat ${disk} TB; die aufbewahrten Backups brauchen bis zu ${stored} TB, und etwa ${planned} TB lassen 20 % für die Garbage Collection frei. Platz ergänzen, die Aufbewahrung kürzen oder die Änderungsrate prüfen.`,
+    maybeTitle: 'Der Datastore könnte knapp werden',
+    detail: (disk, usual, most) =>
+      `Der Datastore hat ${disk} TB. Die aufbewahrten Backups brauchen gewöhnlich etwa ${usual} TB und höchstens etwa ${most} TB, wobei 20 % für die Garbage Collection frei bleiben. Platz ergänzen, die Aufbewahrung kürzen oder die Änderungsrate prüfen.`,
   },
   'operations.no-alerts': {
     label: 'Ausfälle werden gemeldet',

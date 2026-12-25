@@ -4,6 +4,21 @@ import type { Translation } from '../types.ts';
 export const storage: Translation<typeof en> = {
   step: {
     primaryLabel: 'Wo liegen die VM-Disks?',
+    suits: {
+      'zfs-replication':
+        'Passt zu 2 bis 5 Servern, kleinem Budget und VMs, die beim Ausfall eines Servers die letzten Minuten verlieren dürfen.',
+      local: 'Passt zu einem einzelnen Server oder zu VMs, die sich selbst absichern.',
+      ceph: 'Passt ab 3 Servern mit schnellen SSDs und Ports ab 10 GbE, besser 25 GbE, wenn nichts verloren gehen darf.',
+      'shared-block': 'Passt, wenn es schon ein SAN gibt oder jemand eines für dich betreibt.',
+      'shared-file': 'Passt, wenn es schon ein gutes NAS gibt, und zu VMs, die wenig schreiben.',
+    },
+    twoRooms: {
+      'zfs-replication': 'Deine zwei Räume: geht gut, über gewöhnliche Leitungen.',
+      local: 'Deine zwei Räume: möglich, aber was in einem verlorenen Raum steht, ist mit ihm weg.',
+      ceph: 'Deine zwei Räume: wird hier nicht geplant. Der Verlust eines Raums kann alles stoppen.',
+      'shared-block': 'Deine zwei Räume: nur mit einem gespiegelten Paar, eines in jedem Raum.',
+      'shared-file': 'Deine zwei Räume: Das NAS steht in einem davon, und mit ihm steht alles.',
+    },
     primaryDesc: {
       'zfs-replication':
         'Jeder Server hat einen eigenen ZFS-Pool; pvesr repliziert Gäste asynchron (Intervall ≥ 1 min). Beim Failover können die letzten Schreibvorgänge verloren gehen.',

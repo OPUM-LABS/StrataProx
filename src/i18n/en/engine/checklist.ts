@@ -117,6 +117,7 @@ export const checklist = {
       heading: (name: string, total: number, speeds: string) =>
         `${name}: ${total} port${total === 1 ? '' : 's'} (${speeds})`,
       switchName: (letter: string, single: boolean) => (single ? 'Switch' : `Switch ${letter}`),
+      management: 'Management switch',
       native: 'native',
       oob: (n: number) => `${n}× 1 GbE out-of-band, see the firmware step`,
     },

@@ -9,12 +9,17 @@ const n = (count: number, one: string, many = `${one}s`) => `${count} ${count ==
  */
 export const report = {
   levels: {
+    page: 'Summary on one page',
     overview: 'Overview',
     design: 'Technical design',
     full: 'Complete plan',
     emergency: 'Emergency sheet',
   } satisfies Record<ReportLevel, string>,
   chapters: {
+    pageWhat: 'What it is',
+    pageBrings: 'What it protects against',
+    pageCost: 'What it costs',
+    pageNext: 'What comes next',
     summary: 'The solution at a glance',
     diagram: 'Architecture',
     failures: 'When something fails',
@@ -333,6 +338,39 @@ export const report = {
     noBackup: 'Backups are not part of this plan.',
   },
 
+  /** The one page for whoever decides. */
+  page: {
+    brings: 'If one of these fails, this happens:',
+    groups: {
+      servers: 'Servers and their disks',
+      network: 'Network and cables',
+      rack: 'Rack and power',
+      other: 'Backup, storage and other devices',
+      licences: 'Licences paid once',
+    },
+    once: 'Paid once',
+    soFar: 'Paid once, as far as known',
+    perYear: 'Per year: subscriptions',
+    perYearList: 'Per year: subscriptions, list price',
+    noPrices:
+      'What it costs to buy is not known yet: no prices have been entered on the order list.',
+    missing: (n: number, all: number) =>
+      `${n} of ${all} items have no price yet, so the sum will be higher.`,
+    notIncluded: 'Not included: power, installation by others, and software that runs on it.',
+    findings: (n: number) =>
+      n === 1
+        ? 'Decide on 1 open point of the design.'
+        : `Decide on ${n} open points of the design.`,
+    open: (n: number) =>
+      n === 1 ? 'Settle 1 open item of the order.' : `Settle ${n} open items of the order.`,
+    order: 'Order the parts.',
+    orderBy: (day: string) => `Order the parts, for delivery by ${day}.`,
+    build: 'Set it up, test each failure listed above and restore a backup.',
+    move: (vms: number, from: string) =>
+      `Move ${vms ? `the ${vms} VMs` : 'the VMs'} from ${from}, a few at a time. The old system stays until everything runs.`,
+    handOver: 'Hand it over with its documentation.',
+  },
+
   failures: {
     power: 'A longer power failure',
     powerText:
@@ -586,8 +624,8 @@ export const report = {
     vms: 'Virtual machines',
     data: 'Data',
     time: 'Time to copy all the data',
-    timeText: (hours: string) =>
-      `at least ${hours} hours over the network line, in practice clearly more`,
+    timeText: (from: number, to: number) =>
+      `about ${from} to ${to} hours in all, spread over several evenings; the first virtual machine shows how fast it really goes`,
     open: 'still open',
     stepsTitle: 'How it goes',
     steps: [

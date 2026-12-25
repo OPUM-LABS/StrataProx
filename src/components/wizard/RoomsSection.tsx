@@ -17,6 +17,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { RoomsBetween } from './RoomsBetween.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
@@ -201,6 +202,8 @@ export function RoomsSection() {
           )}
         </PanelRow>
       </SubPanel>
+
+      <RoomsBetween />
     </FormSection>
   );
 }

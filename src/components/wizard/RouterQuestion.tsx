@@ -20,6 +20,7 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 export function RouterQuestion() {
   const t = useT().wizard.router;
   const router = useProject((s) => s.config.network.router);
+  const twoSwitches = useProject((s) => s.config.network.switch.redundantSwitches);
   const setRouter = useProject((s) => s.setRouter);
   const change = (patch: Partial<RouterConfig>) => router && setRouter({ ...router, ...patch });
   return (
@@ -71,6 +72,14 @@ export function RouterQuestion() {
             checked={router.pair}
             onChange={(pair) => change({ pair, guests: router.guests.slice(0, pair ? 2 : 1) })}
           />
+          {router.place === 'device' && !router.pair && twoSwitches && (
+            <Toggle
+              label={t.both}
+              description={t.bothText}
+              checked={router.bothSwitches === true}
+              onChange={(bothSwitches) => change({ bothSwitches })}
+            />
+          )}
           {router.place === 'vm' && <WhichVm router={router} onChange={change} />}
         </PanelRow>
       )}

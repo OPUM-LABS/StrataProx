@@ -13,6 +13,7 @@ import {
   METRO_VENDORS,
   SAN_PORT_SPEEDS,
   type MetroVendor,
+  type PrimaryStorage,
   type SanProtocol,
 } from '../../model/schema.ts';
 
@@ -91,6 +92,21 @@ export function StorageStep() {
   const { outcomes } = useOutcomes();
   const off = useInactive();
   const labels = t.common.labels;
+
+  /** What it is, and for whom: the second is what one chooses by. */
+  const about = (kind: PrimaryStorage) => (
+    <>
+      <span className="block">{s.primaryDesc[kind]}</span>
+      <span className="mt-1.5 block font-medium text-slate-800 dark:text-slate-200">
+        {s.suits[kind]}
+      </span>
+      {twoSites && (
+        <span className="mt-1.5 block font-medium text-accent-700 dark:text-accent-400">
+          {s.twoRooms[kind]}
+        </span>
+      )}
+    </>
+  );
 
   /** Two uplinks for the NAS and Ethernet SANs, one on each switch (default on). */
   const nas = switched.includes('shared-file');
@@ -179,27 +195,27 @@ export function StorageStep() {
             {
               value: 'zfs-replication',
               label: labels.primaryStorage['zfs-replication'],
-              description: s.primaryDesc['zfs-replication'],
+              description: about('zfs-replication'),
             },
             {
               value: 'local',
               label: labels.primaryStorage['local'],
-              description: s.primaryDesc['local'],
+              description: about('local'),
             },
             {
               value: 'ceph',
               label: labels.primaryStorage['ceph'],
-              description: s.primaryDesc['ceph'],
+              description: about('ceph'),
             },
             {
               value: 'shared-block',
               label: labels.primaryStorage['shared-block'],
-              description: s.primaryDesc['shared-block'],
+              description: about('shared-block'),
             },
             {
               value: 'shared-file',
               label: labels.primaryStorage['shared-file'],
-              description: s.primaryDesc['shared-file'],
+              description: about('shared-file'),
             },
           ]}
         />

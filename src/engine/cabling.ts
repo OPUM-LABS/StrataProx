@@ -47,7 +47,8 @@ export function plugsOf(
   return neighbours.flatMap((n) => {
     const link = plan.links.find((l) => l.members.some((m) => m.name === n.nic));
     const planned = link && cabling[link.name]?.[link.members.findIndex((m) => m.name === n.nic)];
-    return planned === undefined || !n.name
+    // What hangs on the management switch says nothing about A and B.
+    return planned === undefined || planned > 1 || !n.name
       ? []
       : [{ ...n, node, host, link: link!.name, planned }];
   });

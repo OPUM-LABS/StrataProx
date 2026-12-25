@@ -14,7 +14,8 @@ import {
   type SwitchPortGroup,
 } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
-import { cableRuns, deviceCables } from './cables.ts';
+import { cableRuns, deviceCables, portCable } from './cables.ts';
+import { namedNics } from '../model/nicNames.ts';
 import { readPlugs } from './cabling.ts';
 import { deviceLabel } from './deviceList.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -42,6 +43,8 @@ export interface Plugged {
   port: string;
   /** null = of an own device, which goes anywhere. */
   speed: NicSpeed | null;
+  /** Ends in RJ45. */
+  copper?: boolean;
   /** VLANs and LACP, for what the plan sets up on the port. */
   row?: SwitchPortRow;
   note: string;
@@ -61,6 +64,8 @@ export interface FacePort {
   cable: Plugged | null;
   /** The port is slower than what is plugged in. */
   slow: boolean;
+  /** An RJ45 cable in a port that takes modules only. */
+  noPlug: boolean;
 }
 
 export interface SwitchFace {
@@ -106,7 +111,7 @@ function portsOf(
       const label = g.name ? `${g.name}${i}` : String(++plain);
       const short = g.name ? String(i) : label;
       const number = out.length + 1;
-      out.push({ number, label, short, speed: speeds[number] ?? g.speed, group, cable: null, slow: false }); // prettier-ignore
+      out.push({ number, label, short, speed: speeds[number] ?? g.speed, group, cable: null, slow: false, noPlug: false }); // prettier-ignore
     }
   });
   return out;
@@ -159,6 +164,13 @@ export function suggestedGroups(cables: readonly Plugged[]): SwitchPortGroup[] {
 export const switchItemName = (o: SwitchItem, locale: Locale): string =>
   o.name || MESSAGES[locale].engine.switchFaces.other;
 
+/** The cable of a server's port ends in RJ45. */
+const isCopper = (config: ProjectConfig, row: SwitchPortRow): boolean => {
+  const nic = namedNics(config, row.node).find((x) => x.name === row.port);
+  const ref = nic ? `${nic.group}.${nic.position}` : '';
+  return portCable(config, ref, row.speed, row.node).kind === 'copper';
+};
+
 /** Every cable by the switch it goes to. */
 function cablesOf(
   config: ProjectConfig,
@@ -176,7 +188,13 @@ function cablesOf(
   const nameOf = (key: string) => deviceName(config, key) ?? deviceLabel(config, key, locale);
 
   const { plugs, order } = readPlugs(config, plan, servers);
-  for (const sw of switchPortPlan(config, plan, locale).switches)
+  const portPlan = switchPortPlan(config, plan, locale);
+  for (const row of portPlan.management)
+    add('oob', {
+      ...{ key: row.key, of: 'server', device: row.host },
+      ...{ port: row.port, speed: row.speed, row },
+    });
+  for (const sw of portPlan.switches)
     for (const row of allRows(sw)) {
       const told = plugs.find(
         (p) => p.node === row.node && p.nic === row.port && p.name === order[sw.index],
@@ -184,6 +202,7 @@ function cablesOf(
       add(at(sw.index), {
         ...{ key: row.key, of: row.node === 0 ? 'device' : 'server', device: row.host },
         ...{ port: row.port, speed: row.speed, row, read: told?.port ?? '' },
+        copper: row.node > 0 && isCopper(config, row),
       });
     }
 
@@ -214,7 +233,14 @@ function cablesOf(
 
   const oob = oobPlan(config, locale);
   const mgmt = (id: SwitchId, p: (typeof oob.ports)[number]) =>
-    add(id, { key: `oob/${p.id}`, of: 'mgmt', device: p.device, port: p.port, speed: '1G' });
+    add(id, {
+      key: `oob/${p.id}`,
+      of: 'mgmt',
+      device: p.device,
+      port: p.port,
+      speed: '1G',
+      copper: true,
+    });
   for (let i = 0; i < count; i++) oobOnSwitch(oob, i).forEach((p) => mgmt(at(i), p));
   if (oob.placement === 'separate')
     oob.ports.filter((p) => p.cabled && p.switch === null).forEach((p) => mgmt('oob', p));
@@ -272,6 +298,7 @@ export function switchFaces(
     const put = (p: FacePort | undefined | null, c: Plugged): boolean => {
       if (!p || p.cable) return false;
       p.cable = c;
+      p.noPlug = c.copper === true && NIC_SPEED_GBPS[p.speed] >= 25;
       p.slow = c.speed !== null && NIC_SPEED_GBPS[p.speed] < NIC_SPEED_GBPS[c.speed];
       return true;
     };

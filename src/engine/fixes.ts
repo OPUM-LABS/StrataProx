@@ -32,7 +32,15 @@ export const FIX_IDS = [
   ...(['rdma', 'secondSwitch', 'oobSwitch', 'vlans', 'lacp', 'sdn', 'threeCopies'] as const),
   ...(['moreOsds', 'moreDisks', 'enterpriseSsd', 'enterpriseBoot', 'ssdMedia'] as const),
   ...(['bootMirror', 'ownDisks', 'replication', 'twoPaths', 'witness', 'frr'] as const),
-  ...(['storageBoth', 'pbs', 'pbsOwn', 'offsite', 'offsiteOutside', 'backupBoth'] as const),
+  ...([
+    'storageBoth',
+    'pbs',
+    'pbsOwn',
+    'firewallBoth',
+    'offsite',
+    'offsiteOutside',
+    'backupBoth',
+  ] as const),
   ...(['retention', 'datastore', 'encrypt', 'mail', 'sshKeys', 'ups', 'battery'] as const),
   ...(['subscription', 'adActivation', 'adminNetwork'] as const),
   ...(['freeVlans', 'shareNetworks', 'autoPorts'] as const),
@@ -205,6 +213,10 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   frr: (c) => withStorage(c, { meshMode: 'frr-openfabric' }),
   storageBoth: (c) => withStorage(c, { sharedDualUplink: true }),
   pbs: (c) => withBackup(c, { solution: 'pbs', pbsPlacement: 'dedicated' }),
+  firewallBoth: (c) =>
+    c.network.router?.kind === 'firewall'
+      ? withNetwork(c, { router: { ...c.network.router, bothSwitches: true } })
+      : null,
   pbsOwn: (c) => withBackup(c, { pbsPlacement: 'dedicated' }),
   offsite: (c) => withBackup(c, { offsiteCopy: true }),
   offsiteOutside: (c) => withRooms(c, { offsite: 'external' }),
@@ -299,6 +311,8 @@ const FIXES: Record<string, readonly FixId[]> = {
   'storage.shared-storage-link': ['storagePorts'],
   'storage.shared-single-uplink': ['storageBoth'],
   'spof.boot-disk': ['bootMirror'],
+  'spof.router-one-switch': ['firewallBoth'],
+  'storage.sites-ceph': ['replication'],
   'mesh.routing-mode': ['frr'],
   'backup.none': ['pbs'],
   'backup.pbs-in-cluster': ['pbsOwn'],

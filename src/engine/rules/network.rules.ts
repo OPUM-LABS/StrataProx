@@ -7,7 +7,15 @@ import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.
 import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
-import { singleSwitchLinks, storageNetwork, switchCount } from '../switchFailure.ts';
+import {
+  routerDual,
+  routerSwitch,
+  singleSwitchLinks,
+  storageNetwork,
+  switchCount,
+  switchLetter,
+} from '../switchFailure.ts';
+import { roomLinkGap, roomLinks } from '../roomLinks.ts';
 import { cableName, switchFaces } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -659,6 +667,77 @@ export const networkRules: Rule[] = [
         title: r.title,
         detail: r.detail(d.isCluster, pair),
         inputs: { place: 'vm', pair },
+      };
+    },
+  },
+  {
+    // Two switches do not help what hangs on one of them.
+    id: 'spof.router-one-switch',
+    category: 'spof',
+    step: 'network',
+    field: 'network.router',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) => {
+      const router = routerOf(config);
+      if (!router || !isRouterDevice(router) || switchCount(config) < 2) return undefined;
+      if (routerDual(config)) return null;
+      const r = t.network['spof.router-one-switch'];
+      const letter = switchLetter(routerSwitch(config));
+      return {
+        severity: config.cluster.haRequired && router.kind === 'firewall' ? 'warning' : 'info',
+        title: r.title[router.kind](letter),
+        detail: r.detail[router.kind],
+        inputs: { kind: router.kind, switch: letter },
+      };
+    },
+  },
+  {
+    // Counted before it is ordered: a line between buildings is no patch cable.
+    id: 'rooms.between',
+    category: 'network',
+    step: 'rooms',
+    field: 'rooms.between',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) => {
+      const links = roomLinks(config, planNetwork(config));
+      const { between } = config.rooms;
+      if (!links?.lines.length || !between) return undefined;
+      const gap = roomLinkGap(config, links);
+      if (!gap) return null;
+      const r = t.network['rooms.between'];
+      return {
+        severity: gap === 'copper' ? 'warning' : 'critical',
+        title: r.title[gap],
+        detail:
+          gap === 'fibres'
+            ? r.fewFibres(links.fibres, between.fibres)
+            : gap === 'copper'
+              ? r.copper(links.copper + links.fixed)
+              : r.none(links.fibres, links.copper + links.fixed),
+        inputs: { gap, fibres: links.fibres, copper: links.copper + links.fixed },
+      };
+    },
+  },
+  {
+    // The plug decides: a fibre port takes no RJ45 without a module.
+    id: 'network.plug-fits',
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.bond,
+    evaluate: ({ config, t, locale }) => {
+      if (!config.switchFaces) return undefined;
+      const wrong = switchFaces(config, planNetwork(config), {}, locale).flatMap((f) =>
+        f.ports.filter((p) => p.noPlug).map((p) => ({ face: f.title, cable: cableName(p.cable!) })),
+      );
+      if (wrong.length === 0) return null;
+      const r = t.network['network.plug-fits'];
+      return {
+        severity: 'warning',
+        title: r.title(wrong.length),
+        detail: r.detail,
+        items: wrong.map((w) => ({ name: w.cable, note: w.face })),
+        inputs: { cables: wrong.map((w) => w.cable).join('|') },
       };
     },
   },

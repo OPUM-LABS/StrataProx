@@ -897,6 +897,7 @@ export const NOT_SEARCHED: Record<string, string> = {
   'storage.sanMirror.vendor': 'a follow-up question',
   'storage.sanMirror.witness': 'a follow-up question',
   'windows.basis': 'a follow-up question',
+  'rooms.between': 'only with two rooms',
   'rooms.storage': 'in the table of rooms',
   'rooms.oob': 'in the table of rooms',
   'rooms.router': 'in the table of rooms',

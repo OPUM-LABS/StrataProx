@@ -41,6 +41,8 @@ export const router = {
     `${what} is connected to Switch ${letter}: no internet and no way between the networks.`,
   oneOfPair: (letter: string) =>
     `The firewall on Switch ${letter} is out of reach; the other one takes over.`,
+  otherCable: (what: string, letter: string) =>
+    `${what} is connected to both switches: it goes on over Switch ${letter}.`,
   inRoom: (what: string, room: string) =>
     `${what} stands in room ${room}: no internet and no way between the networks until the room is back.`,
   vmMoves: (host: string) =>

@@ -453,6 +453,21 @@ export const output: Translation<typeof en> = {
     inEach: (total) => `in jedem Server; ${total} insgesamt`,
     model: 'Modell (freiwillig)',
     modelAria: (item) => `Modell für: ${item}`,
+    enterPrices: 'Preise eintragen',
+    price: 'Preis pro Stück',
+    pricePerYear: 'Pro Jahr und Stück',
+    priceAria: (item) => `Stückpreis: ${item}`,
+    cost: {
+      title: 'Was es kostet',
+      text: 'Die Preise, die du oben einträgst, für dich und die Zusammenfassung auf einer Seite. Sie stehen nicht auf dem Bestelldokument und nie in einem geteilten Link.',
+      currency: 'Währung',
+      once: 'Einmalig',
+      perYear: 'Pro Jahr',
+      listPrice: (sum) => `dazu ${sum} pro Jahr für die Subscriptions, Listenpreis in Euro`,
+      none: 'Noch kein Preis eingetragen.',
+      missing: (n, all) => `${n} von ${all} Zeilen haben noch keinen Preis.`,
+      page: 'Zur Zusammenfassung auf einer Seite',
+    },
     have: 'Schon vorhanden',
     orderIt: 'Bestellen',
     there: (n) => `Schon vorhanden oder nicht nötig (${n})`,
@@ -725,6 +740,7 @@ export const output: Translation<typeof en> = {
       intro:
         'Dein Cluster als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
       levels: {
+        page: 'Für alle, die entscheiden: was es ist, wovor es schützt und was es kostet, auf einer Seite.',
         overview: 'Für Kunden oder die Geschäftsleitung: die Installation in einfachen Worten.',
         design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',
         full: 'Für alle, die ihn betreiben: auch die Routinen. Die Schritte zum Einrichten eines Servers lassen sich dazunehmen.',
@@ -751,6 +767,7 @@ export const output: Translation<typeof en> = {
     levelNav: 'Ausführlichkeit',
     level: 'Wie ausführlich soll das Dokument sein?',
     levels: {
+      page: 'Für alle, die entscheiden: was es ist, wovor es schützt und was es kostet, auf einer Seite.',
       overview:
         'Für Kunden oder die Geschäftsleitung: die Lösung in einfachen Worten, ohne Befehle.',
       design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',

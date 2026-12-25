@@ -194,15 +194,17 @@ describe('backup rules', () => {
   });
 
   it('compares the estimate with the datastore when its size is given', () => {
-    // Default retention on 10 TB: 55 TB stored, 69 TB planned.
+    // Default retention on 10 TB: at most 55 TB stored and 69 TB planned, usually 29 TB.
     const at = (disk: number) =>
       evaluate(withBackup({ dataTb: 10, pbsDiskTb: disk })).findings.find(
         (f) => f.ruleId === 'backup.datastore-size',
       )?.severity;
     expect(at(0)).toBeUndefined();
     expect(at(70)).toBeUndefined();
-    expect(at(60)).toBe('warning');
-    expect(at(50)).toBe('critical');
+    // What is only possible is worth a line; what is likely is a warning.
+    expect(at(60)).toBe('info');
+    expect(at(25)).toBe('warning');
+    expect(at(20)).toBe('critical');
   });
 
   it('still flags a missing offsite copy', () => {

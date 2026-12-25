@@ -88,8 +88,9 @@ export const backup = {
     label: 'Datastore size fits the backups',
     title: 'The datastore is tight',
     fullTitle: 'The backups do not fit on the datastore',
-    detail: (disk: string, stored: string, planned: string) =>
-      `The datastore has ${disk} TB; the kept backups need up to ${stored} TB, and about ${planned} TB leaves 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate.`,
+    maybeTitle: 'The datastore could become tight',
+    detail: (disk: string, usual: string, most: string) =>
+      `The datastore has ${disk} TB. The kept backups usually need about ${usual} TB and at most about ${most} TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate.`,
   },
   'operations.no-alerts': {
     label: 'Failures are reported',

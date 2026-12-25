@@ -13,11 +13,16 @@ import { cableRuns, fibreChannel, type Cable } from '../../engine/cables.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
-import { integerParser, zodParser } from '../../lib/parsers.ts';
+import { integerParser, zodParser, type ParseResult } from '../../lib/parsers.ts';
+import { toHash } from '../../lib/routes.ts';
+import { budget, isYearly, money } from '../../engine/budget.ts';
+import { Segmented } from '../ui/Segmented.tsx';
 import { goToSection } from '../../lib/sections.ts';
 import { isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
+  CURRENCIES,
   MAX_OWN_PARTS,
+  MAX_PRICE,
   NIC_SPEEDS,
   OrderItemSchema,
   OrderModelSchema,
@@ -39,6 +44,10 @@ const parseModel = zodParser(OrderModelSchema);
 const parseItem = zodParser(OrderItemSchema);
 const parseReason = zodParser(OwnPartSchema.shape.reason);
 const parseCount = integerParser(1, 100_000);
+const wholePrice = integerParser(0, MAX_PRICE);
+/** Empty = nobody has said; 0 is a price. */
+const parsePrice = (text: string): ParseResult<number | null> =>
+  text.trim() === '' ? { ok: true, value: null } : wholePrice(text.replace(/['’\s]/g, ''));
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /** What to buy for this design: from it, and what the user adds or already has. */
@@ -50,6 +59,9 @@ export function OrderView() {
   const b = t.engine.bom;
   const o = t.output.order;
   const lines = useMemo(() => billOfMaterials(config, plan, locale), [config, plan, locale]);
+  /** Most people first want to know what it takes; the fields for prices come when asked for. */
+  const [asked, setAsked] = useState(false);
+  const prices = asked || config.order?.prices !== undefined;
   const wanted = toOrder(lines);
   const there = lines.filter((l) => l.there);
   const open = wanted.filter((l) => l.open);
@@ -64,7 +76,7 @@ export function OrderView() {
       (g) =>
         of(g).length > 0 && (
           <FormSection key={g} id={`order-${g}`} title={b.groups[g]}>
-            <Lines lines={of(g)} />
+            <Lines lines={of(g)} prices={prices} />
           </FormSection>
         ),
     );
@@ -76,6 +88,11 @@ export function OrderView() {
           {o.count(wanted.length)}
           {config.meta.running && ` ${o.running}`}
         </p>
+        {wanted.length > 0 && !prices && (
+          <Button variant="ghost" onClick={() => setAsked(true)}>
+            {o.enterPrices}
+          </Button>
+        )}
         {wanted.length > 0 && (
           <Button
             icon={<ArrowDown className="h-4 w-4" aria-hidden />}
@@ -112,18 +129,19 @@ export function OrderView() {
 
       {servers.length > 0 && (
         <FormSection id="order-servers" title={b.groups.servers}>
-          <Lines lines={servers} perServer />
+          <Lines lines={servers} perServer prices={prices} />
         </FormSection>
       )}
       {groups(['network'])}
       {of('cables').length > 0 && (
         <FormSection id="order-cables" title={b.groups.cables} description={o.cablesText}>
-          <Lines lines={of('cables')} />
+          <Lines lines={of('cables')} prices={prices} />
           <DeviceCables />
         </FormSection>
       )}
       {groups(rest)}
-      <OwnParts />
+      <OwnParts prices={prices} />
+      {wanted.length > 0 && prices && <Costs lines={lines} />}
       {wanted.length > 0 && <OrderDocumentSection lines={lines} />}
       {there.length > 0 && (
         <Fold title={o.there(there.length)} text={o.thereText}>
@@ -131,6 +149,70 @@ export function OrderView() {
         </Fold>
       )}
     </>
+  );
+}
+
+/** The sum of the prices entered, and what it does not know yet. */
+function Costs({ lines }: { lines: BomLine[] }) {
+  const t = useT();
+  const locale = useLocale();
+  const c = t.output.order.cost;
+  const names = t.engine.report.page.groups;
+  const config = useProject((s) => s.config);
+  const setCurrency = useProject((s) => s.setCurrency);
+  const updateReport = useProject((s) => s.updateReport);
+  const b = budget(config, lines);
+  const sum = (n: number) => money(n, b.currency, locale);
+  const rows: [string, string][] = [
+    ...b.once.map((g): [string, string] => [names[g.group], sum(g.sum)]),
+    ...(b.once.length ? [[c.once, sum(b.onceTotal)] as [string, string]] : []),
+    ...(b.perYear > 0 ? [[c.perYear, sum(b.perYear)] as [string, string]] : []),
+  ];
+  return (
+    <FormSection id="order-cost" title={c.title} description={c.text}>
+      <Segmented
+        label={c.currency}
+        value={b.currency}
+        onChange={setCurrency}
+        options={CURRENCIES.map((x) => ({ value: x, label: x }))}
+      />
+      {rows.length > 0 && (
+        <dl className="grid max-w-md grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 text-sm">
+          {rows.map(([name, value]) => (
+            <div key={name} className="contents">
+              <dt className={name === c.once ? 'font-semibold' : ''}>{name}</dt>
+              <dd
+                className={`text-right font-mono tabular-nums ${name === c.once ? 'font-semibold' : ''}`}
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className={muted}>
+        {[
+          b.once.length === 0
+            ? c.none
+            : b.missing.length
+              ? c.missing(b.missing.length, b.lines)
+              : '',
+          b.listEuro > 0 ? c.listPrice(money(b.listEuro, 'EUR', locale)) : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <Button
+        className="w-fit"
+        icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+        onClick={() => {
+          updateReport({ level: 'page' });
+          window.location.hash = toHash({ view: 'docs' });
+        }}
+      >
+        {c.page}
+      </Button>
+    </FormSection>
   );
 }
 
@@ -151,17 +233,33 @@ function GoTo({ line: { open, item } }: { line: BomLine }) {
   );
 }
 
-function Lines({ lines, perServer = false }: { lines: BomLine[]; perServer?: boolean }) {
+function Lines({
+  lines,
+  perServer = false,
+  prices = false,
+}: {
+  lines: BomLine[];
+  perServer?: boolean;
+  prices?: boolean;
+}) {
   return (
     <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
       {lines.map((l) => (
-        <Line key={l.id} line={l} perServer={perServer} />
+        <Line key={l.id} line={l} perServer={perServer} prices={prices} />
       ))}
     </ul>
   );
 }
 
-function Line({ line: l, perServer }: { line: BomLine; perServer: boolean }) {
+function Line({
+  line: l,
+  perServer,
+  prices,
+}: {
+  line: BomLine;
+  perServer: boolean;
+  prices: boolean;
+}) {
   const t = useT();
   const o = t.output.order;
   const config = useProject((s) => s.config);
@@ -194,6 +292,7 @@ function Line({ line: l, perServer }: { line: BomLine; perServer: boolean }) {
               className="text-xs"
             />
           )}
+          {!l.there && prices && <Price line={l.id} item={item} yearly={isYearly(l)} />}
           {l.model && l.group !== 'licences' && <Exact line={l.id} item={item} />}
         </div>
         <Button
@@ -206,6 +305,24 @@ function Line({ line: l, perServer }: { line: BomLine; perServer: boolean }) {
         </Button>
       </div>
     </li>
+  );
+}
+
+/** What one costs, as the user was told. */
+function Price({ line, item, yearly = false }: { line: string; item: string; yearly?: boolean }) {
+  const o = useT().output.order;
+  const price = useProject((s) => s.config.order?.prices?.[line]);
+  const set = useProject((s) => s.setOrderPrice);
+  return (
+    <ValidatedInput
+      value={price ?? null}
+      parse={parsePrice}
+      format={(n) => (n === null ? '' : String(n))}
+      onCommit={(n) => set(line, n)}
+      placeholder={yearly ? o.pricePerYear : o.price}
+      ariaLabel={o.priceAria(item)}
+      className="mt-1.5 text-xs"
+    />
   );
 }
 
@@ -314,7 +431,7 @@ function DeviceCables() {
 }
 
 /** Whatever the design does not know: a warranty, spare disks, installation. */
-function OwnParts() {
+function OwnParts({ prices }: { prices: boolean }) {
   const t = useT();
   const b = t.engine.bom;
   const o = t.output.order;
@@ -358,6 +475,7 @@ function OwnParts() {
                     placeholder={o.reason}
                     ariaLabel={o.reasonAria(p.item || o.newItem)}
                   />
+                  {prices && <Price line={p.id} item={p.item || o.newItem} />}
                   <Exact line={p.id} item={p.item || o.newItem} />
                 </div>
                 <Button

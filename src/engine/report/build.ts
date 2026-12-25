@@ -62,15 +62,16 @@ import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
 import { evaluate } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
-import { fromVmware, leastHours, migrates, SOURCE_NAME } from '../migration.ts';
+import { fromVmware, likelyHours, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
 import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
-import { switchCount } from '../switchFailure.ts';
+import { MANAGEMENT_SWITCH, switchCount } from '../switchFailure.ts';
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
-import { allRows, switchPortPlan, switchTitle } from '../switchPortPlan.ts';
+import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
+import { budget, money } from '../budget.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
 import { code, heading, list, note, readOn, someHa, table, text, type Context } from './context.ts';
@@ -103,6 +104,8 @@ const OVERVIEW: ReportChapter[] = [
 ];
 /** Entries of the log in a document: more than a year of weekly tasks. */
 const LOG_ROWS = 200;
+/** For whoever decides: what, what it brings, what it costs, what comes next. */
+const PAGE: ReportChapter[] = ['pageWhat', 'pageBrings', 'pageCost', 'pageNext'];
 const FULL_ONLY: ReportChapter[] = ['qdevice', 'setup', 'operate', 'files'];
 const EMERGENCY: ReportChapter[] = [
   'emFirst',
@@ -117,13 +120,15 @@ const EMERGENCY: ReportChapter[] = [
 export const chaptersOf = (level: ReportLevel): ReportChapter[] =>
   level === 'emergency'
     ? EMERGENCY
-    : REPORT_CHAPTERS.filter((c) =>
-        EMERGENCY.includes(c)
-          ? false
-          : level === 'overview'
-            ? OVERVIEW.includes(c)
-            : level === 'full' || !FULL_ONLY.includes(c),
-      );
+    : level === 'page'
+      ? PAGE
+      : REPORT_CHAPTERS.filter((c) =>
+          EMERGENCY.includes(c) || PAGE.includes(c)
+            ? false
+            : level === 'overview'
+              ? OVERVIEW.includes(c)
+              : level === 'full' || !FULL_ONLY.includes(c),
+        );
 
 /**
  * Whether a chapter is in the document: as chosen, else on, except the customer's prices and
@@ -231,13 +236,13 @@ export function buildReport(
       chapters,
       // Plain words for the overview, every cable for those who work with it.
       diagram:
-        level === 'overview'
+        level === 'overview' || level === 'page'
           ? overviewSvg(config, plan, locale, {
               reach: reachOf(ctx),
               switchCovered: switchVerdict(config, plan) !== 'outage',
             })
           : exportTopologySvg(config, plan, locale, project.servers),
-      diagramFile: level === 'overview' ? 'overview.svg' : 'topology.svg',
+      diagramFile: level === 'overview' || level === 'page' ? 'overview.svg' : 'topology.svg',
       footer: {
         madeBy: t.createdWith(APP_NAME),
         author: APP_AUTHOR,
@@ -358,6 +363,10 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   emCases: (c) => emergency.cases(c, new Map(failureRows(c).map(([what, , text]) => [what, text]))),
   emOff: emergency.off,
   emOn: emergency.on,
+  pageWhat: summary,
+  pageBrings,
+  pageCost,
+  pageNext,
 };
 
 // ------------------------------------------------------------------- overview
@@ -423,6 +432,93 @@ const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
     ),
   );
 
+/** Why two switches are not enough here, in the words of the failure simulation. */
+const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
+  [
+    ...new Set(
+      Array.from({ length: switchCount(config) }, (_, index) =>
+        simulateFailure(config, plan, { kind: 'switch', index }, locale).effects.flatMap((e) =>
+          e.severity === 'critical' ? [e.text] : [],
+        ),
+      ).flat(),
+    ),
+  ].join(' ');
+
+/** What fails and what then happens, in two columns: the page has room for no more. */
+function pageBrings(c: Context): Block[] {
+  const { brings } = MESSAGES[c.locale].engine.report.page;
+  return [
+    text(brings),
+    table(
+      MESSAGES[c.locale].engine.report.failures.head.slice(0, 2),
+      failureRows(c).map(([what, effect]) => [[{ text: what, bold: true }], effect]),
+    ),
+  ];
+}
+
+/** The prices somebody entered on the order list, and what is still missing in the sum. */
+function pageCost({ config, plan, locale, running }: Context): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.report.page;
+  const b = budget(config, billOfMaterials(config, plan, locale, { prices: false }));
+  const sum = (n: number) => money(n, b.currency, locale);
+  const rows: Rich[][] = [
+    ...b.once.map((g) => [rich(t.groups[g.group]), rich(sum(g.sum))]),
+    ...(b.once.length
+      ? [
+          [
+            [{ text: b.missing.length ? t.soFar : t.once, bold: true }],
+            [{ text: sum(b.onceTotal), bold: true }],
+          ],
+        ]
+      : []),
+    ...(b.perYear > 0 ? [[rich(t.perYear), rich(sum(b.perYear))]] : []),
+    ...(b.listEuro > 0 ? [[rich(t.perYearList), rich(money(b.listEuro, 'EUR', locale))]] : []),
+  ];
+  const open = running
+    ? ''
+    : b.once.length === 0
+      ? t.noPrices
+      : b.missing.length
+        ? t.missing(b.missing.length, b.lines)
+        : '';
+  if (!rows.length && !open) return [];
+  return [
+    ...(rows.length ? [table(undefined, rows)] : []),
+    ...(open ? [text(open)] : []),
+    ...(running ? [] : [text(t.notIncluded)]),
+  ];
+}
+
+/** What has to be decided or done before it stands there. */
+function pageNext({ config, plan, locale, running, evaluation }: Context): Block[] {
+  if (running) return [];
+  const M = MESSAGES[locale];
+  const t = M.engine.report.page;
+  const open = billOfMaterials(config, plan, locale, { prices: false }).filter(
+    (l) => l.open && !l.there,
+  ).length;
+  const { critical, warning } = evaluation.counts;
+  const { vms, source } = config.migration;
+  const date = config.order?.delivery?.date;
+  return [
+    list([
+      ...(critical + warning ? [t.findings(critical + warning)] : []),
+      ...(open ? [t.open(open)] : []),
+      date
+        ? t.orderBy(
+            new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+              new Date(date),
+            ),
+          )
+        : t.order,
+      t.build,
+      ...(migrates(config) ? [t.move(vms, SOURCE_NAME[source])] : []),
+      t.handOver,
+    ]),
+  ];
+}
+
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
   const { config, plan, locale, running, open } = c;
@@ -477,7 +573,8 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   const sw = switchVerdict(config, plan);
   const what = count > 1 ? t.switch : t.onlySwitch;
   if (open.has('switches')) add(t.switch, 'unknown', r.switchUnknown);
-  else if (sw === 'outage' || count === 1) add(what, 'stop', t.switchStop);
+  else if (sw === 'outage' || count === 1)
+    add(what, 'stop', t.switchStop, count > 1 && switchReasons(config, plan, locale));
   else add(what, 'none', t.switchNone);
 
   if (isMetro(storage))
@@ -739,15 +836,13 @@ function migration({ config, locale }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.report.migration;
   const tb = plannedDataTb(config);
-  const hours = leastHours(config);
+  const hours = likelyHours(config);
   return [
     text(t.intro(SOURCE_NAME[config.migration.source])),
     table(undefined, [
       [t.vms, config.migration.vms || t.open],
       [t.data, tb === null ? t.open : M.common.num(formatTb(tb))],
-      ...(hours === null
-        ? []
-        : [[t.time, t.timeText(M.common.num(hours < 10 ? hours.toFixed(1) : hours.toFixed(0)))]]),
+      ...(hours === null ? [] : [[t.time, t.timeText(...hours)]]),
     ]),
     ...(fromVmware(config) && config.migration.vsan ? [note(t.vsan)] : []),
     heading(2, t.stepsTitle),
@@ -1209,26 +1304,18 @@ function switchPorts(context: Context): Block[] {
   const t = MESSAGES[locale].engine.checklist['prep.switches'].ports;
   const { num } = MESSAGES[locale].common;
   const p = switchPortPlan(config, plan, locale);
-  const single = p.switches.length === 1;
   const fronts = switchFronts(context);
-  const listed = p.switches
-    .filter((sw) => allRows(sw).length && !fronts.has(String(sw.index)))
-    .flatMap((sw) => [
-      heading(
-        2,
-        t.heading(
-          switchTitle(sw, t.switchName(sw.letter, single)),
-          sw.total,
-          [
-            ...sw.bySpeed.map((b) => `${b.count}× ${num(NIC_SPEED_LABEL[b.speed])}`),
-            ...(sw.oob ? [t.oob(sw.oob)] : []),
-          ].join(', '),
-        ),
-      ),
+  const listed = tableGroups(p, t)
+    .filter(
+      ({ index, rows }) =>
+        rows.length && !fronts.has(index === MANAGEMENT_SWITCH ? 'oob' : String(index)),
+    )
+    .flatMap(({ title, rows }) => [
+      heading(2, num(title)),
       // The port description only repeats the server and its port.
       table(
         t.columns.slice(0, 8),
-        allRows(sw).map((r) => [
+        rows.map((r) => [
           r.host,
           r.port,
           r.link,

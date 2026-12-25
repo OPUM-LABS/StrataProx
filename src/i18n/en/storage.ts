@@ -2,6 +2,21 @@
 export const storage = {
   step: {
     primaryLabel: 'Where do VM disks live?',
+    suits: {
+      'zfs-replication':
+        'Suits 2 to 5 servers, small budgets, and VMs that may lose the last minutes when a server fails.',
+      local: 'Suits a single server, or VMs that protect themselves.',
+      ceph: 'Suits 3 servers and more with fast SSDs and ports from 10 GbE, better 25 GbE, when nothing may be lost.',
+      'shared-block': 'Suits you when a SAN is there already, or somebody runs one for you.',
+      'shared-file': 'Suits you when a good NAS is there already, and VMs that do not write much.',
+    },
+    twoRooms: {
+      'zfs-replication': 'Your two rooms: works well, over ordinary lines.',
+      local: 'Your two rooms: possible, but what stands in a lost room is gone with it.',
+      ceph: 'Your two rooms: not planned here. Losing one can stop everything.',
+      'shared-block': 'Your two rooms: only with a mirrored pair of arrays, one in each.',
+      'shared-file': 'Your two rooms: the NAS stands in one of them, and everything stops with it.',
+    },
     primaryDesc: {
       'zfs-replication':
         'Each server has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',

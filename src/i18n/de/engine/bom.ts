@@ -50,6 +50,13 @@ export const bom: Translation<typeof en> = {
   ramOpen: 'RAM, Grösse offen',
   notEntered: 'in der Planung nicht eingetragen',
   sizeOpen: 'Grösse offen',
+  sizeReckoned: (usual, most) =>
+    `Grösse offen: gewöhnlich etwa ${usual} TB nutzbar, höchstens ${most} TB`,
+  roomLink: (fibres, copper) =>
+    `Leitung zwischen den beiden Räumen: ${[fibres ? `${fibres} einzelne Fasern` : '', copper ? `${copper} Kupferkabel` : ''].filter(Boolean).join(', ') || 'offen'}`,
+  roomLinkReason:
+    'zu verlegen oder zu mieten, bevor die Kabel bestellt werden; mit Patchfeldern an beiden Enden verdoppeln sich die Patchkabel',
+  offsiteAsLarge: 'so gross wie die Backups, die es aufnimmt',
   lengthOpen: 'Länge offen',
   nicPorts: (speed, plug) => `${speed.replace(' ', '-')}-Netzwerkport, ${plug}`,
   rdmaNicPorts: (speed, plug) =>

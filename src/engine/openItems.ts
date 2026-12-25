@@ -4,7 +4,9 @@ import type { Finding } from './rules/types.ts';
 import { stepOfField } from '../lib/designSteps.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
-import { isHomelab } from '../model/derive.ts';
+import { isHomelab, isTwoSites } from '../model/derive.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { roomLinks } from './roomLinks.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 
 /** What a step still needs: an open finding, an answer that is missing, or one to confirm. */
@@ -12,11 +14,24 @@ export type OpenItem =
   | { kind: 'finding'; step: WizardStep; severity: 'critical' | 'warning'; finding: Finding }
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
-  | { kind: 'confirm'; step: WizardStep; id: 'addresses' | 'dns'; field: string };
+  | { kind: 'confirm'; step: WizardStep; id: ConfirmId; field: string };
+export type ConfirmId = 'addresses' | 'dns' | 'disks' | 'ports';
 export type MissingId =
-  'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription' | 'backupAddress';
+  'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription' | 'backupAddress' | 'roomLink';
 
-const EXAMPLE = createDefaultConfig(new Date(0)).network.addressing;
+const EXAMPLE_CONFIG = createDefaultConfig(new Date(0));
+const EXAMPLE = EXAMPLE_CONFIG.network.addressing;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The disks of the VMs are still those a new project starts with: nobody bought them. */
+function exampleDisks({ storage }: ProjectConfig): string | null {
+  const example = EXAMPLE_CONFIG.storage;
+  if (storage.primary === 'ceph')
+    return same(storage.ceph, example.ceph) ? 'storage.ceph.osdsPerNode' : null;
+  if (storage.primary === 'zfs-replication' && storage.zfs.place === 'own')
+    return same(storage.zfs, example.zfs) ? 'storage.zfs.disksPerNode' : null;
+  return null;
+}
 
 const RANK = { critical: 0, missing: 1, warning: 2, confirm: 3 };
 const rank = (i: OpenItem) => RANK[i.kind === 'finding' ? i.severity : i.kind];
@@ -66,6 +81,13 @@ export function openItems(
       ...{ kind: 'missing', step: 'network', id: 'backupAddress' },
       field: 'network.addressing.devices',
     });
+  // Between two buildings it is the part nobody can add on the day.
+  if (!meta.running && !config.rooms.between && isTwoSites(config))
+    if (roomLinks(config, planNetwork(config))?.lines.length)
+      out.push({
+        ...{ kind: 'missing', step: 'rooms', id: 'roomLink' },
+        field: 'rooms.between',
+      });
   if (channels.includes('smtp') && !notifications.mailto)
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
   if (channels.includes('gotify') && !notifications.gotifyUrl && !meta.running)
@@ -92,6 +114,17 @@ export function openItems(
       ...{ kind: 'confirm', step: 'network', id: 'dns' },
       field: 'network.addressing.dnsServer',
     });
+  // What nobody has looked at is no answer; servers that were read have told it.
+  if (!meta.running && read === 0) {
+    const disks = exampleDisks(config);
+    if (disks && !meta.confirmed?.includes('disks'))
+      out.push({ kind: 'confirm', step: 'storage', id: 'disks', field: disks });
+    if (
+      !meta.confirmed?.includes('ports') &&
+      same(network.nicGroups, EXAMPLE_CONFIG.network.nicGroups)
+    )
+      out.push({ kind: 'confirm', step: 'network', id: 'ports', field: 'network.nicGroups' });
+  }
   return out.sort((a, b) => rank(a) - rank(b));
 }
 

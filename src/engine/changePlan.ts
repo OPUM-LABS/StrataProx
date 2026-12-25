@@ -615,7 +615,8 @@ function hostPorts(p: SwitchPortPlan, host: string): SwitchPortPlan | null {
       };
     })
     .filter((sw) => sw.rows.length > 0);
-  return switches.length ? { ...p, switches } : null;
+  const management = p.management.filter((r) => r.host === host);
+  return switches.length || management.length ? { ...p, switches, management } : null;
 }
 
 /** Corosync link options of a server, as in the cluster script. */
@@ -1429,11 +1430,15 @@ export function buildChangePlan(
       `${sw}|${r.host}|${r.lag ?? r.port}|${r.lag ? r.link : ''}`;
     const tagged = (p: SwitchPortPlan) => {
       const m = new Map<string, Set<number>>();
-      for (const sw of p.switches)
+      const all = [
         // A firewall needs a new network on its port too.
-        for (const r of allRows(sw)) {
+        ...p.switches.map((sw) => ({ letter: sw.letter, rows: allRows(sw) })),
+        { letter: 'M', rows: p.management },
+      ];
+      for (const { letter, rows } of all)
+        for (const r of rows) {
           if (r.node > 0 && !keep.has(r.host)) continue;
-          const k = trunk(sw.letter, r);
+          const k = trunk(letter, r);
           m.set(k, new Set([...(m.get(k) ?? []), ...r.tagged]));
         }
       return m;
@@ -1720,7 +1725,7 @@ export function buildChangePlan(
     if (!portsBefore || !portsAfter) return [];
     const rows = (p: SwitchPortPlan) =>
       new Map(
-        p.switches.flatMap((sw) =>
+        [...p.switches, { letter: 'M', rows: p.management }].flatMap((sw) =>
           sw.rows.filter((r) => r.host === host).map((r) => [`${sw.letter}|${r.port}`, r] as const),
         ),
       );

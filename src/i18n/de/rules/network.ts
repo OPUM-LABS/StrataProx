@@ -90,6 +90,42 @@ export const network: Translation<typeof en> = {
     detail: (cluster, pair) =>
       `Nach einem Stromausfall gibt es kein Internet und keinen Weg zwischen den Netzen, bis ${cluster ? 'der Cluster seine Mehrheit hat' : 'der Server läuft'} und ${pair ? 'eine der VMs' : 'die VM der Firewall'} gestartet ist. Lass sie vor allen anderen Gästen starten, und halte einen Computer oder einen Port im Netz der Server bereit, damit du ohne sie zu ihnen kommst.`,
   },
+  'spof.router-one-switch': {
+    label: 'Der Weg ins Internet erreicht beide Switches',
+    title: {
+      router: (letter) => `Der Internet-Router hängt nur an Switch ${letter}`,
+      firewall: (letter) => `Die Firewall hängt nur an Switch ${letter}`,
+    },
+    detail: {
+      router:
+        'Fällt dieser Switch aus, haben die Gäste kein Internet und erreichen kein anderes Netz, obwohl es einen zweiten Switch gibt. Halte ein Kabel zum anderen bereit, oder nimm eine Firewall mit einem Kabel zu jedem.',
+      firewall:
+        'Fällt dieser Switch aus, haben die Gäste kein Internet und erreichen kein anderes Netz, obwohl es einen zweiten Switch gibt. Ein zweites Kabel zum anderen Switch schliesst die Lücke: als LACP, wenn die Switches als einer arbeiten, sonst als Failover-Paar.',
+    },
+  },
+  'rooms.between': {
+    label: 'Die Leitung zwischen den Räumen reicht',
+    title: {
+      none: 'Noch verbindet nichts die beiden Räume',
+      copper: 'Kupferkabel zwischen den Räumen',
+      fibres: 'Zu wenige Fasern zwischen den Räumen',
+    },
+    none: (fibres, other) =>
+      `Der Plan braucht dazwischen ${[fibres ? `${fibres} Fasern` : '', other ? `${other} Kupfer- oder fertige Kabel` : ''].filter(Boolean).join(' und ')}. Zwischen zwei Gebäuden dauert das Verlegen Wochen: Kläre es, bevor du etwas bestellst.`,
+    fewFibres: (need, have) =>
+      `Der Plan braucht ${need} einzelne Fasern, und ${have} sind frei. Stelle beide Switches dorthin, wo die meisten Server stehen, nimm die schnelleren Ports, oder lass mehr Fasern verlegen.`,
+    copper: (n) =>
+      `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} nicht über die Fasern des Gebäudes: RJ45, DAC und AOC. Zwischen Gebäuden bringt Kupfer ausserdem Blitze und unterschiedliche Erdungen in die Server. Wähle für diese Kabel Glasfaser, oder stelle in jeden Raum einen Switch.`,
+  },
+  'network.plug-fits': {
+    label: 'Jedes Kabel passt in seinen Port',
+    title: (n) =>
+      n === 1
+        ? '1 RJ45-Kabel hat keinen passenden Port'
+        : `${n} RJ45-Kabel haben keinen passenden Port`,
+    detail:
+      'Sie stecken in Ports ab 25 GbE, die nur Module aufnehmen (SFP28, QSFP). Führe diese Ports der Server zum Management-Switch, plane Ports mit RJ45, oder wähle ein anderes Kabel.',
+  },
   'spof.single-router': {
     label: 'Den Weg ins Internet gibt es zweimal',
     title: { router: 'Nur ein Internet-Router', firewall: 'Nur eine Firewall' },

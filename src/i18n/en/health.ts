@@ -58,6 +58,7 @@ export const health = {
       qdevice: 'Add a QDevice in a room of its own',
       noQdevice: 'Remove the QDevice',
       qdeviceRoomC: 'Put the QDevice in a room of its own',
+      firewallBoth: 'Connect the firewall to both switches',
       qdeviceBoth: 'Connect the QDevice to both switches',
       corosyncPorts: 'Add two 1 GbE ports to every server',
       rdma: 'Use network cards with RDMA',

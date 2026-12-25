@@ -33,7 +33,9 @@ import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import { routedNetworks, routerSpeed } from './router.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
+import { backupSize } from './backupSize.ts';
 import { powerPlan } from './power.ts';
+import { roomLinks } from './roomLinks.ts';
 import { powerStrips, rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
@@ -41,6 +43,7 @@ import { oobCables, oobPlan } from './oobPlan.ts';
 import {
   dualHomed,
   qdeviceDualHomed,
+  routerDual,
   storageDualHomed,
   switchedStorages,
 } from './switchFailure.ts';
@@ -314,7 +317,13 @@ export function billOfMaterials(
   }
   const oob = oobPlan(config, locale);
   if (oob.placement === 'separate')
-    add('oob-switch', 'network', 1, t.oobSwitch, t.oobSwitchReason(oobCables(oob)));
+    add(
+      'oob-switch',
+      'network',
+      1,
+      t.oobSwitch,
+      t.oobSwitchReason(oobCables(oob) + portPlan.management.length),
+    );
 
   // Cables of one kind are one line, whatever they are for; so are the transceivers.
   const cables = new Map<string, { item: string; open: boolean; uses: [number, string][] }>();
@@ -407,6 +416,17 @@ export function billOfMaterials(
   for (const [name, { count, reason }] of modules)
     add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason); // prettier-ignore
 
+  // ---- What goes from one room to the other: more than patch cables where these are buildings
+  const between = roomLinks(config, plan);
+  if (between?.lines.length && config.rooms.between?.way !== 'direct') {
+    const { way, fibres } = config.rooms.between ?? {};
+    const enough = way === 'fibre' && fibres !== undefined && fibres >= between.fibres;
+    if (!enough || between.copper + between.fixed > 0)
+      add('room-link', 'cables', 1, t.roomLink(between.fibres, between.copper), t.roomLinkReason, {
+        open: { step: 'rooms', field: 'rooms.between' },
+      });
+  }
+
   // ---- Rack and power
   if (racks) {
     if (config.racks?.use === 'new') {
@@ -443,26 +463,50 @@ export function billOfMaterials(
   const router = routerOf(config);
   if (router?.kind === 'firewall' && isRouterDevice(router)) {
     const pair = isRouterPair(router);
-    const passes = routedNetworks(config, plan).filter((x) => x.by === 'router').length;
-    add('firewall', 'other', pair ? 2 : 1, t.firewall(speed(routerSpeed(config, plan))), pair ? `${t.firewallReason(passes)}; ${t.firewallPair}` : t.firewallReason(passes)); // prettier-ignore
+    const reason = [
+      t.firewallReason(routedNetworks(config, plan).filter((x) => x.by === 'router').length),
+      ...(pair ? [t.firewallPair] : []),
+      ...(!pair && routerDual(config) ? [t.dualNics] : []),
+    ].join('; ');
+    add('firewall', 'other', pair ? 2 : 1, t.firewall(speed(routerSpeed(config, plan))), reason);
   }
   const { pbsPlacement, offsiteCopy } = config.backup;
   // A host with a second NIC on the other switch says so (backup.dualUplink).
   const nics = (host: 'pbs' | 'veeam', reason: string) =>
     dualHomed(config, host) ? `${reason}; ${t.dualNics}` : reason;
+  const { pbsDiskTb } = config.backup;
+  const size = pbsDiskTb ? null : backupSize(config);
+  const round = (tb: number) => num(tb < 10 ? Math.ceil(tb * 10) / 10 : Math.ceil(tb));
+  /** How large the backups are; open, with what StrataProx reckons. */
+  const datastore = pbsDiskTb
+    ? t.datastore(num(pbsDiskTb))
+    : size
+      ? t.sizeReckoned(round(size.usualTb), round(size.diskTb))
+      : t.sizeOpen;
+  const datastoreOpen: Pick<BomLine, 'open'> = pbsDiskTb
+    ? {}
+    : { open: { step: 'backup', field: 'backup.pbsDiskTb' } };
   if (d.usesPbs && pbsPlacement !== 'vm') {
-    const { pbsDiskTb } = config.backup;
     add(
       'pbs',
       'other',
       1,
-      `${t.pbs}, ${pbsDiskTb ? t.datastore(num(pbsDiskTb)) : t.sizeOpen}`,
+      `${t.pbs}, ${datastore}`,
       pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated),
-      pbsDiskTb ? {} : { open: { step: 'backup', field: 'backup.pbsDiskTb' } },
+      datastoreOpen,
     );
   }
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
-  if (d.hasBackup && offsiteCopy) add('offsite', 'other', 1, t.offsite, t.offsiteReason);
+  // The copy holds what the first one holds, so it is as large.
+  if (d.hasBackup && offsiteCopy)
+    add(
+      'offsite',
+      'other',
+      1,
+      d.usesPbs ? `${t.offsite}, ${datastore}` : t.offsite,
+      d.usesPbs ? t.offsiteReason : `${t.offsiteReason}; ${t.offsiteAsLarge}`,
+      d.usesPbs ? datastoreOpen : {},
+    );
   // A NAS or Ethernet SAN cabled to both switches says so (storage.sharedDualUplink).
   const switched = storageDualHomed(config)
     ? new Set(switchedStorages(config).map((p) => p.id))

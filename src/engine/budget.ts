@@ -1,0 +1,76 @@
+import { licensing } from '../model/licensing.ts';
+import type { Currency, ProjectConfig } from '../model/schema.ts';
+import { toOrder, type BomGroup, type BomLine } from './billOfMaterials.ts';
+
+/**
+ * What the design costs, as far as somebody has entered it: the prices of the order list, once and
+ * per year. The only prices StrataProx knows itself are the list prices of the Proxmox
+ * subscriptions, in euros; with another currency they stay apart. Pure.
+ */
+
+/** Lines that are paid every year. */
+const YEARLY: ReadonlySet<string> = new Set(['pve-subscription', 'pbs-subscription']);
+export const isYearly = (l: Pick<BomLine, 'id'>): boolean => YEARLY.has(l.id);
+
+/** Servers with everything in them, then what stands beside them. */
+export type CostGroup = 'servers' | 'network' | 'rack' | 'other' | 'licences';
+const GROUP: Record<BomGroup, CostGroup> = {
+  ...{ servers: 'servers', disks: 'servers', network: 'network', cables: 'network' },
+  ...{ rack: 'rack', other: 'other', own: 'other', licences: 'licences' },
+};
+
+export interface Budget {
+  currency: Currency;
+  /** Paid once, by group, in the order of the list. */
+  once: { group: CostGroup; sum: number }[];
+  onceTotal: number;
+  /** Lines without a price, of those paid once. */
+  missing: BomLine[];
+  lines: number;
+  /** Per year in the chosen currency; the part with list prices only when that is the euro. */
+  perYear: number;
+  /** List prices per year that are not in it, in euros. */
+  listEuro: number;
+}
+
+export function budget(config: ProjectConfig, lines: readonly BomLine[]): Budget {
+  const prices = config.order?.prices ?? {};
+  const currency = config.order?.currency ?? 'EUR';
+  const groups = new Map<CostGroup, number>();
+  const missing: BomLine[] = [];
+  const wanted = toOrder(lines);
+  const single = wanted.filter((l) => !isYearly(l));
+  for (const l of single) {
+    const price = prices[l.id];
+    // The servers can be bought with everything in them: then their parts need no price.
+    if (price === undefined) {
+      if (!(l.perServer && prices.servers !== undefined)) missing.push(l);
+      continue;
+    }
+    groups.set(GROUP[l.group], (groups.get(GROUP[l.group]) ?? 0) + price * l.count);
+  }
+  const { pve, pbs } = licensing(config);
+  let perYear = 0;
+  let listEuro = 0;
+  for (const [id, list] of [
+    ['pve-subscription', pve.perYear],
+    ['pbs-subscription', pbs?.perYear ?? 0],
+  ] as const) {
+    const line = lines.find((l) => l.id === id);
+    const own = prices[id];
+    if (line && own !== undefined) perYear += own * line.count;
+    else if (currency === 'EUR') perYear += list;
+    else listEuro += list;
+  }
+  const once = [...groups].map(([group, sum]) => ({ group, sum }));
+  return {
+    ...{ currency, once, missing, lines: single.length, perYear, listEuro },
+    onceTotal: once.reduce((a, b) => a + b.sum, 0),
+  };
+}
+
+/** `CHF 12’400`, without cents. */
+export const money = (amount: number, currency: Currency, locale: 'en' | 'de'): string =>
+  new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(
+    amount,
+  );

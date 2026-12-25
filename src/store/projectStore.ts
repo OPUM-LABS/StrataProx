@@ -22,6 +22,8 @@ import {
   withDeviceCable,
   withExact,
   withModel,
+  withOrder,
+  withPrice,
   withOwnPart,
   withoutOwnPart,
   withPortCables,
@@ -29,6 +31,7 @@ import {
 } from '../model/order.ts';
 import type {
   CableChoice,
+  Currency,
   OrderConfig,
   OrderDelivery,
   OwnPart,
@@ -184,6 +187,9 @@ export interface ProjectState extends ProjectData {
   setNodeNicName: (node: number, group: number, position: number, name: string) => void;
   /** The model wanted for a line of the order list; '' = none. */
   setOrderModel: (line: string, model: string) => void;
+  /** What one piece costs; null = not known. */
+  setOrderPrice: (line: string, price: number | null) => void;
+  setCurrency: (currency: Currency) => void;
   /** Already there or not needed; `usual` = what counts without saying so. */
   setOrderThere: (line: string, there: boolean, usual: boolean) => void;
   saveOwnPart: (part: Omit<OwnPart, 'id'>, id?: string) => void;
@@ -194,6 +200,8 @@ export interface ProjectState extends ProjectData {
   setOrderDelivery: (patch: OrderDelivery) => void;
   setDeviceCable: (key: string, patch: NonNullable<OrderConfig['cables']>[string]) => void;
   /** The cable of these ports, in every server that shares them with server `node`. */
+  /** The switch a port on its own goes to; null = as StrataProx arranges it. */
+  setPortSwitch: (ref: string, to: 'a' | 'b' | 'oob' | null) => void;
   setPortCables: (refs: readonly string[], patch: CableChoice, node?: number) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
@@ -674,6 +682,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => withPortSettings(c, { portLayout }, node)),
           // The order list says nothing about how the cluster runs, so it is no edit of it.
           setOrderModel: (line, model) => setConfig((c) => withModel(c, line, model), true),
+          setOrderPrice: (line, price) => setConfig((c) => withPrice(c, line, price), true),
+          setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), true),
           setOrderThere: (line, there, usual) =>
             setConfig((c) => withThere(c, line, there, usual), true),
           saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), true),
@@ -684,6 +694,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
+          setPortSwitch: (ref, to) =>
+            setConfig((c) => {
+              const portSwitch = { ...c.network.portSwitch };
+              if (to) portSwitch[ref] = to;
+              else delete portSwitch[ref];
+              const network = { ...c.network, portSwitch };
+              if (Object.keys(portSwitch).length === 0)
+                Reflect.deleteProperty(network, 'portSwitch');
+              return { ...c, network };
+            }, true),
           setPortCables: (refs, patch, node) =>
             setConfig((c) => withPortCables(c, refs, patch, node), true),
           updateStorage: (patch) =>

@@ -45,6 +45,13 @@ export const bom = {
   ramOpen: 'RAM, size open',
   notEntered: 'not entered in the design',
   sizeOpen: 'size open',
+  sizeReckoned: (usual: string, most: string) =>
+    `size open: usually about ${usual} TB usable, at most ${most} TB`,
+  roomLink: (fibres: number, copper: number) =>
+    `Line between the two rooms: ${[fibres ? `${fibres} single fibres` : '', copper ? `${copper} copper cables` : ''].filter(Boolean).join(', ') || 'open'}`,
+  roomLinkReason:
+    'to be laid or rented before the cables are ordered; with patch panels at both ends the patch cables double',
+  offsiteAsLarge: 'as large as the backups it takes',
   lengthOpen: 'length open',
   nicPorts: (speed: string, plug: string) => `${speed} network port, ${plug}`,
   rdmaNicPorts: (speed: string, plug: string) =>

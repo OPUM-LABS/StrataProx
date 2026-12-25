@@ -4,7 +4,7 @@ import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { SHUTDOWN_MIN } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
-import { backupSize, retentionSpan } from '../backupSize.ts';
+import { backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
 import { backupHosts, switchCount } from '../switchFailure.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 
@@ -269,11 +269,13 @@ export const backupRules: Rule[] = [
       if (!size || size.diskTb <= disk) return null;
       const r = t.backup['backup.datastore-size'];
       const tb = (n: number) => (n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
-      const full = size.storedTb > disk;
+      // What is likely decides how bad it is; what is possible is worth a line.
+      const full = size.usualTb * DATASTORE_FILL > disk;
+      const tight = size.usualTb > disk;
       return {
-        severity: full ? 'critical' : 'warning',
-        title: full ? r.fullTitle : r.title,
-        detail: r.detail(tb(disk), tb(size.storedTb), tb(size.diskTb)),
+        severity: full ? 'critical' : tight ? 'warning' : 'info',
+        title: full ? r.fullTitle : tight ? r.title : r.maybeTitle,
+        detail: r.detail(tb(disk), tb(size.usualTb), tb(size.diskTb)),
         inputs: { disk, stored: Math.round(size.storedTb * 10) / 10 },
       };
     },

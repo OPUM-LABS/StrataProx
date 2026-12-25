@@ -438,6 +438,21 @@ export const output = {
     inEach: (total: number) => `in each server; ${total} in all`,
     model: 'Model (optional)',
     modelAria: (item: string) => `Model for: ${item}`,
+    enterPrices: 'Enter prices',
+    price: 'Price each',
+    pricePerYear: 'Per year, each',
+    priceAria: (item: string) => `Price of one: ${item}`,
+    cost: {
+      title: 'What it costs',
+      text: 'The prices you enter above, for you and the summary on one page. They are not on the order document and never in a shared link.',
+      currency: 'Currency',
+      once: 'Paid once',
+      perYear: 'Per year',
+      listPrice: (sum: string) => `plus ${sum} per year for the subscriptions, list price in euros`,
+      none: 'No price entered yet.',
+      missing: (n: number, all: number) => `${n} of ${all} lines have no price yet.`,
+      page: 'To the summary on one page',
+    },
     have: 'Already there',
     orderIt: 'Order it',
     there: (n: number) => `Already there or not needed (${n})`,
@@ -701,6 +716,7 @@ export const output = {
       intro:
         'Your cluster as a document for others: choose how much it tells, then export it. It holds what was read on the servers and what you confirm here.',
       levels: {
+        page: 'For whoever decides: what it is, what it protects against and what it costs, on one page.',
         overview: 'For a customer or management: the installation in plain words.',
         design: 'For an IT team: the overview plus network, addresses, ports and checks.',
         full: 'For whoever runs it: also the routines. The steps to set up a server can be added.',
@@ -727,6 +743,7 @@ export const output = {
     levelNav: 'Level of detail',
     level: 'How much should the document tell?',
     levels: {
+      page: 'For whoever decides: what it is, what it protects against and what it costs, on one page.',
       overview: 'For a customer or management: the solution in plain words, without commands.',
       design: 'For an IT team: the overview plus network, addresses, ports and checks.',
       full: 'For whoever builds it: everything, with every step, command and script.',

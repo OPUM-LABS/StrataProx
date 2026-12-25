@@ -36,6 +36,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['live.killed', 'live.swap', 'live.swap-zfs'],
     ...['live.services', 'live.ups', 'live.ups-others', 'live.old-copy', 'live.snapshots'],
     ...['live.autostart', 'network.oob-shared', 'network.firewall-vm', 'spof.single-router'],
+    ...['spof.router-one-switch'],
     ...['live.firewall-together', 'live.firewall-start'],
   ],
   /** Someone can get in, or read what they should not. */
@@ -60,6 +61,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['storage.roce-rdma', 'storage.shared-lvm', 'ceph.hardware', 'windows.kms-count'],
     ...['security.acme-domain', 'migration.vsan', 'operations.gpu-iommu', 'backup.veeam'],
     ...['operations.nested-virt', 'live.versions', 'rooms.rack-full'],
+    ...['rooms.between', 'network.plug-fits'],
   ],
   /** Everything works, but slowly. */
   slow: [
