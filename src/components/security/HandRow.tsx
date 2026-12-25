@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/routines.ts';
 import { Check, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { deviceMaker } from '../../engine/deviceMakers.ts';
@@ -35,7 +36,7 @@ export function HandRow({
   const t = T.security.devices.noted;
   const dates = useDateLocale();
   const [editing, setEditing] = useState(false);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => localDay());
   const day = (iso: string) => new Date(iso).toLocaleDateString(dates, { timeZone: 'UTC' });
   const state = stateOf(d, attacks, today);
   const { version, read } = versionOf(d, seen);

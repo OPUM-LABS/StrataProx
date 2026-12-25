@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/routines.ts';
 import { useState } from 'react';
 import { type KnownAttack, stateOf } from '../../engine/handDevices.ts';
 import { useT } from '../../i18n/index.ts';
@@ -11,7 +12,7 @@ import { HandDeviceRow } from './HandDeviceRow.tsx';
 export function DevicesDue({ attacks }: { attacks: readonly KnownAttack[] }) {
   const t = useT().security.devices;
   const devices = useProject((s) => s.devices) ?? [];
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => localDay());
   const due = devices.filter(({ hand }) => {
     if (!hand) return false;
     const state = stateOf(hand, attacks, today);

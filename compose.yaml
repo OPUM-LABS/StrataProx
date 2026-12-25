@@ -16,6 +16,8 @@ services:
       STRATAPROX_NAMES: ${STRATAPROX_NAMES:-}
       # deploy = may also set up new servers; only in a staging network.
       STRATAPROX_MODE: ${STRATAPROX_MODE:-read}
+      # Time zone of the nightly read, such as Europe/Zurich. One chosen in StrataProx counts more.
+      TZ: ${TZ:-UTC}
     volumes:
       # Projects, login and certificate: this is what a backup needs.
       - data:/data

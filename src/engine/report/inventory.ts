@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { ServerDisk, ServerFacts } from '../../model/serverFacts.ts';
 import { formatTb } from '../cephCapacity.ts';
@@ -27,7 +28,7 @@ export function inventory({ config, project, locale }: Context): Block[] {
     const at = Date.parse(f.collectedAt);
     return Number.isNaN(at)
       ? '–'
-      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
+      : new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(at);
   };
   const missing = nodes.filter((n) => !(project.servers ?? {})[String(n.index)]);
   const kind = (d: ServerDisk) =>

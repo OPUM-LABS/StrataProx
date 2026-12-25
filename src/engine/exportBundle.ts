@@ -1,3 +1,4 @@
+import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
 import { documentProject } from './report/documentProject.ts';
 import { buildReport } from './report/build.ts';
@@ -115,7 +116,7 @@ function readme({ config, change }: ProjectData, locale: Locale, now: Date): str
   const t = MESSAGES[locale].engine.markdown.inUse;
   return [
     `# ${config.meta.name}`,
-    t.generated(APP_NAME, now.toISOString().slice(0, 10)),
+    t.generated(APP_NAME, localDay(now)),
     `> ${t.noSetup}`,
     ...(change ? [`> **${t.change(change.name)}** ${t.changeText}`] : []),
     [

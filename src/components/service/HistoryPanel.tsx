@@ -1,3 +1,4 @@
+import { CLOCK, parseClock } from '../../lib/clock.ts';
 import { daysUntilFull, daysUntilWorn, inDays, WARN_DAYS } from '../../engine/forecast.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -120,7 +121,10 @@ function Schedule({ state, onSaved }: { state: ServiceState; onSaved: (s: Servic
       aria-label={t.schedule}
       onSubmit={(e) => {
         e.preventDefault();
-        const schedule = { at, keepDays: Number(keep) };
+        const time = parseClock(at);
+        if (!time) return;
+        setAt(time);
+        const schedule = { at: time, keepDays: Number(keep) };
         setReadSchedule(schedule).then(
           () => {
             onSaved({ ...state, schedule });
@@ -135,10 +139,16 @@ function Schedule({ state, onSaved }: { state: ServiceState; onSaved: (s: Servic
           <input
             id={id}
             aria-describedby={hint}
-            type="time"
+            // Not a time field: that one follows the browser and asks for AM or PM.
+            type="text"
             required
-            className={`${inputClass} w-32`}
+            pattern={CLOCK}
+            title={t.atTitle}
+            placeholder="02:30"
+            autoComplete="off"
+            className={`${inputClass} w-24`}
             value={at}
+            onBlur={() => setAt(parseClock(at) ?? at)}
             onChange={(e) => {
               setAt(e.target.value);
               setNote(null);

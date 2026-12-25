@@ -98,7 +98,7 @@ describe('a peak between two reads', () => {
   it('is a warning when the swap filled up within a day, with the time', () => {
     const f = find(peaks(span(7.9)), 'live.swap')!;
     expect(f).toMatchObject({ severity: 'warning', title: 'Swap was nearly full on 1 server' });
-    expect(named(f)).toMatch(/^pve3 \(99 % full on Dec 18, 2026.*1 of 8 GB when read\)$/);
+    expect(named(f)).toMatch(/^pve3 \(99 % full on 18 Dec 2026.*1 of 8 GB when read\)$/);
   });
 
   it('is only worth knowing when it was always full, or weeks ago', () => {
@@ -169,8 +169,8 @@ describe('processes killed for lack of memory', () => {
   it('is a warning while it is recent, with the process and the time', () => {
     const p = logged(kill('2026-12-17T14:10:00Z'));
     expect(find(p, 'live.killed')!.severity).toBe('warning');
-    expect(named(find(p, 'live.killed'))).toContain('last ffmpeg on Dec 17, 2026');
-    expect(gaps(p).warnings.join(' ')).toMatch(/Dec 17, 2026.*Linux killed ffmpeg\./);
+    expect(named(find(p, 'live.killed'))).toContain('last ffmpeg on 17 Dec 2026');
+    expect(gaps(p).warnings.join(' ')).toMatch(/17 Dec 2026.*Linux killed ffmpeg\./);
   });
 
   it('is only worth knowing once it is weeks ago, or no longer in the log', () => {
@@ -226,7 +226,7 @@ describe('a container that filled its memory', () => {
 
   it('needs more when it was full in the last days', () => {
     expect(full({ days: 1, at: at('2026-12-17T10:00:00Z') }).warnings.join(' ')).toMatch(
-      /nearly full once, around Dec 17, 2026.*Give it more/,
+      /nearly full once, around 17 Dec 2026.*Give it more/,
     );
   });
 
@@ -234,7 +234,7 @@ describe('a container that filled its memory', () => {
     const g = full({ days: 1, at: at('2026-11-28T10:00:00Z'), since: 0.3 * GB });
     expect(g.warnings).toEqual([]);
     expect(g.notes.join(' ')).toMatch(
-      /nearly full once, around Nov 28, 2026.*Since then it used at most 0\.3 of 0\.5 GB\./,
+      /nearly full once, around 28 Nov 2026.*Since then it used at most 0\.3 of 0\.5 GB\./,
     );
   });
 

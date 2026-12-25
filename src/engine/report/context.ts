@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
 import type { ProjectConfig, ReportChapter, ReportLevel } from '../../model/schema.ts';
@@ -40,7 +41,9 @@ export function readOn(
     .map((f) => Date.parse(f.collectedAt))
     .filter((x) => !Number.isNaN(x));
   if (!times.length) return '';
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(Math.min(...times));
+  const date = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long' }).format(
+    Math.min(...times),
+  );
   const missing = allNodes(config).filter((n) => !reads[String(n.index)]);
   return missing.length
     ? MESSAGES[locale].engine.report.running.notRead(

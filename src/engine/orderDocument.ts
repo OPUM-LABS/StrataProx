@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import type { SheetCell, SheetRow } from '../lib/xlsx.ts';
 import { xlsx } from '../lib/xlsx.ts';
@@ -107,7 +108,7 @@ export function orderDocument(
 
   const { contact, address, date, note } = config.order?.delivery ?? {};
   const day = (d: Date, timeZone?: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
+    new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
   return {
     ...{ locale, title: t.title, project: config.meta.name, blocks },
     company: config.report.company.trim(),

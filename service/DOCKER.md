@@ -63,6 +63,7 @@ Settings are lines in the file `.env`. After a change, run `docker compose up -d
 | --------------------------------------------------------------------------- | ---------------------------- |
 | use another port                                                            | `STRATAPROX_PORT=9443`       |
 | let it [set up new servers](docs/new-servers.md), only in a staging network | `STRATAPROX_MODE=deploy`     |
+| set the time zone of the nightly read; one chosen in StrataProx counts more | `TZ=Europe/Zurich`           |
 | stay on one version                                                         | `STRATAPROX_TAG=sha-1a2b3c4` |
 
 [All settings](docs/docker-reference.md#settings)

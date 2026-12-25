@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { memoryFull, sizeOf } from './guestSizing.ts';
 import { killedText, memoryText } from './memoryTexts.ts';
 import { currentReads } from '../model/serverFacts.ts';
@@ -306,7 +307,7 @@ export function guestGaps(
   const swap = guestSwap(found, live.servers);
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
-  const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
+  const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale]);
   const wasFull = full && memoryText(full, found, locale);
   const wasKilled = killed && killedText(killed, locale);
   return {

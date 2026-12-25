@@ -1,3 +1,4 @@
+import { localDay } from '../src/lib/routines.ts';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
@@ -384,9 +385,7 @@ export class Security {
             { ...l, docker: (l.docker || (!!l.vm && !device && l.packages.some((p) => DOCKER.test(p.name)))) && !l.app && !read.has(l.id) }, // prettier-ignore
             lists,
           ),
-          ...(until && until < new Date(this.now()).toISOString().slice(0, 10)
-            ? { ended: until }
-            : {}),
+          ...(until && until < localDay(new Date(this.now())) ? { ended: until } : {}),
           ...(stale ? { stale } : {}),
           ...(server && cpu ? { cpu } : {}),
           ...(server && device ? { macs: arr(root.macs).map(str) } : {}),

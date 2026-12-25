@@ -183,7 +183,7 @@ describe('the log', () => {
     expect(text()).toContain('Clean the filters');
     expect(text()).not.toContain('Call the electrician');
     p.s().updateReport({ chapters: { full: { taskLog: true } } });
-    expect(text()).toMatch(/\| Dec 22, 2026 \| Clean the filters \| Ben \| In order: Dusty \|/);
+    expect(text()).toMatch(/\| 22 Dec 2026 \| Clean the filters \| Ben \| In order: Dusty \|/);
   });
 });
 

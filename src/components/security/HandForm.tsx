@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/routines.ts';
 import { useId, useState } from 'react';
 import { deviceMaker, DEVICE_MAKERS } from '../../engine/deviceMakers.ts';
 import { LOOK_EVERY, type Seen } from '../../engine/handDevices.ts';
@@ -64,7 +65,7 @@ export function HandForm({
           version: (read ? seen.version : version).trim().slice(0, 120),
           maker: maker === OTHER ? '' : maker,
           makerName: maker === OTHER ? makerName.trim() : '',
-          looked: device?.looked ?? new Date().toISOString().slice(0, 10),
+          looked: device?.looked ?? localDay(),
           ...(seen ? { seen: seen.key } : device?.seen ? { seen: device.seen } : {}),
         });
       }}

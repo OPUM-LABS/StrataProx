@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../../i18n/dates.ts';
 import { showDay } from '../../lib/days.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
 import { GUEST_TAG, type Guest } from '../../model/guests.ts';
@@ -223,7 +224,7 @@ export function buildReport(
         [
           [t.customer, customer.trim()],
           [t.company, company.trim()],
-          [t.date, new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(now)],
+          [t.date, new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long' }).format(now)],
           // As old as its oldest part.
           [t.running.readAt, serversRun(config, reads) ? readOn(config, reads, locale) : ''],
         ] as [string, string][]
@@ -317,7 +318,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
     const { history = [] } = project;
     if (history.length === 0) return [];
     const t = MESSAGES[locale].engine.report.history;
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    const date = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' });
     return [
       text(t.intro),
       table(
@@ -337,7 +338,10 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
     if (taskLog.length === 0) return [];
     const M = MESSAGES[locale];
     const t = M.engine.report.taskLog;
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    const date = new Intl.DateTimeFormat(TEXT_DATES[locale], {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    });
     const sorted = taskLog
       .map((e, i) => ({ e, i, says: entryTexts(e, locale) }))
       .sort((a, b) => b.e.day.localeCompare(a.e.day) || b.i - a.i);
@@ -377,7 +381,10 @@ function restoreText({ config, project, locale, running }: Context): string {
   const t = MESSAGES[locale].engine.report.summary.restore;
   const last = project.restoreTests?.done.findLast((x) => x.result === 'ok');
   if (last) {
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    const date = new Intl.DateTimeFormat(TEXT_DATES[locale], {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    });
     return t.tested(date.format(new Date(`${last.day}T00:00:00Z`)));
   }
   return running ? t.untested : t.planned[config.operations.restoreTestEvery];
@@ -518,9 +525,10 @@ function pageNext({ config, plan, locale, running, evaluation }: Context): Block
       ...(open ? [t.open(open)] : []),
       date
         ? t.orderBy(
-            new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-              new Date(date),
-            ),
+            new Intl.DateTimeFormat(TEXT_DATES[locale], {
+              dateStyle: 'long',
+              timeZone: 'UTC',
+            }).format(new Date(date)),
           )
         : t.order,
       t.build,
@@ -732,7 +740,7 @@ function backup({ project, config, plan, locale, running, open, level }: Context
   if (store && !store.failed && store.totalBytes > 0) {
     const tb = (bytes: number) => M.common.num(formatTb(bytes / 1e12));
     const dedup = dedupOf(store);
-    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    const day = new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' });
     rows.push([
       t.space,
       [
@@ -1040,7 +1048,9 @@ function handover(c: Context): Block[] {
           s.title,
           passed ? t.passed : r?.result === 'failed' ? t.failed : blank,
           r
-            ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(r.at))
+            ? new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'medium' }).format(
+                new Date(r.at),
+              )
             : blank,
           r?.note || blank,
         ];
@@ -1167,9 +1177,10 @@ function costs({ config, locale }: Context): Block[] {
   if (pbs && pbs.choice !== 'none')
     rows.push(['Proxmox Backup Server', TIER_NAME[pbs.choice], t.perServer(1), euro(pbs.perYear)]);
   if (!rows.length) return [];
-  const asOf = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(PRICES_AS_OF),
-  );
+  const asOf = new Intl.DateTimeFormat(TEXT_DATES[locale], {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(PRICES_AS_OF));
   return [
     table(t.costsHead, [
       ...rows,

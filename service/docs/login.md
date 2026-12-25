@@ -12,6 +12,8 @@ changed for five minutes, or until you choose **Lock now**.
 1. **Recovery codes:** eight codes for the day the phone is lost. Print them or keep them in a password
    manager.
 2. **Time zone:** a container is often set to UTC. One click takes that of the browser.
+   With Docker, `TZ=Europe/Zurich` in `.env` sets it from the start; one chosen in StrataProx counts
+   more. The times on the pages are always those of your browser's time zone, with 24 hours.
 3. **Backup:** how to [back up with Docker](../DOCKER.md#back-up) or
    [the Debian container](../DEBIAN.md#back-up).
 4. **A certificate of your own,** if you like. Then the browser no longer warns.

@@ -66,7 +66,7 @@ describe('why the memory of a guest ran out', () => {
   it('sees when it always comes close at the same time', () => {
     const near = [at(1, 2, 30), at(2, 2, 30)];
     const { facts, tips } = cause([kill()], near)!;
-    expect(facts.at(-1)).toMatch(/always came close between 2:00.AM and 2:30.AM/);
+    expect(facts.at(-1)).toMatch(/always came close between 02:00 and 02:30/);
     expect(tips.join(' ')).toContain('A job probably runs at that time');
     expect(cause([kill()], [at(1, 14), at(2, 2)])!.facts.join(' ')).not.toContain('always');
   });

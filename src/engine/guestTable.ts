@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -123,7 +124,7 @@ export function guestTable(
   const stored = storedBackups(reads);
   const networks = guestNetworks(config, plan, locale);
   const readAt = reads.map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
-  const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
+  const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale]);
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
 
   const words = (list: readonly string[]): TableCell =>

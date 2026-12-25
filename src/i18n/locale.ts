@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
+import { countriesOf } from '../lib/zoneCountries.ts';
 import { MESSAGES, type Messages } from './messages.ts';
 import { LOCALES, type Locale } from './types.ts';
 
@@ -65,32 +66,40 @@ export function useLocale(): Locale {
 }
 
 /**
- * How dates and times are written: in the app's language, as the browser writes them. A
- * browser language of the same language wins (en-GB, de-CH); else the app's language with the
- * browser's region (English in a Swiss browser: en-CH, so day first and 24 hours).
+ * How dates and times are written: in the app's language, as usual in the country of the time
+ * zone, always with 24 hours like Proxmox and its logs. The browser's language alone says too
+ * little: many run an American one elsewhere and would read 3/4 as the 3rd of April.
  */
-export function dateLocale(locale: Locale, languages: readonly string[]): string {
-  const valid = (tag: string) => {
+export function dateLocale(
+  locale: Locale,
+  languages: readonly string[],
+  /** Of the time zone; empty = not known, then the browser's languages decide. */
+  countries: readonly string[] = [],
+): string {
+  const with24 = (tag: string) => {
     try {
-      return Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
+      const full = new Intl.Locale(tag, { hourCycle: 'h23' }).toString();
+      return Intl.DateTimeFormat.supportedLocalesOf(full).length > 0 ? full : null;
     } catch {
-      return false;
+      return null;
     }
   };
-  const same = languages.find((l) => l.toLowerCase().split('-')[0] === locale && valid(l));
-  if (same) return same;
-  const region = languages
-    .map((l) => /^[a-z]{2,3}-([a-z]{2})\b/i.exec(l)?.[1])
-    .find((r) => r !== undefined);
-  return region && valid(`${locale}-${region.toUpperCase()}`)
-    ? `${locale}-${region.toUpperCase()}`
-    : locale;
+  const regionOf = (tag: string) => /^[a-z]{2,3}-([a-z]{2})\b/i.exec(tag)?.[1]?.toLowerCase();
+  const here = (tag: string) => countries.length === 0 || countries.includes(regionOf(tag) ?? '');
+  for (const l of languages) {
+    const own = l.toLowerCase().split('-')[0] === locale && here(l) && with24(l);
+    if (own) return own;
+  }
+  const region = languages.filter(here).map(regionOf).find(Boolean) ?? countries[0];
+  return (region && with24(`${locale}-${region}`)) || `${locale}-u-hc-h23`;
 }
 
 /** For dates and times shown in the app: the language as `dateLocale` says. */
 export function useDateLocale(): string {
   const locale = useLocale();
-  return dateLocale(locale, typeof navigator === 'undefined' ? [] : navigator.languages);
+  if (typeof navigator === 'undefined') return dateLocale(locale, []);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return dateLocale(locale, navigator.languages, countriesOf(zone));
 }
 
 /** The messages of the active language: `const t = useT(); t.wizard.title`. */

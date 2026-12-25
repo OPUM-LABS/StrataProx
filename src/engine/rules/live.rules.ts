@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
@@ -394,7 +395,7 @@ export const liveRules: Rule[] = [
               ? [
                   x.was(
                     Math.round((s.peak.usedGb / s.peak.totalGb) * 100),
-                    new Date(s.peak.at).toLocaleString(ctx.locale, {
+                    new Date(s.peak.at).toLocaleString(TEXT_DATES[ctx.locale], {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     }),

@@ -1,4 +1,5 @@
 import { INSTALL_KEYBOARDS, InstallSchema, type InstallConfig } from '../model/schema.ts';
+import { countriesOf } from './zoneCountries.ts';
 
 /**
  * Keyboard, country and time zone for the installer, guessed from what the browser tells
@@ -36,20 +37,6 @@ const KEYBOARD_OF: Record<string, Keyboard> = {
   // The Netherlands mostly use US keyboards.
   nl: 'en-us',
 };
-
-type ZonedLocale = Intl.Locale & { getTimeZones?: () => string[] | undefined };
-
-/** The countries a time zone belongs to; empty when the browser cannot tell. */
-function countriesOf(timezone: string): string[] {
-  const out: string[] = [];
-  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  for (const a of letters)
-    for (const b of letters) {
-      const zones = (new Intl.Locale(`und-${a}${b}`) as ZonedLocale).getTimeZones?.();
-      if (zones?.includes(timezone)) out.push(`${a}${b}`.toLowerCase());
-    }
-  return out;
-}
 
 const languageOf = (tag: string) => tag.split('-')[0]!.toLowerCase();
 const regionOf = (tag: string) => /-([A-Za-z]{2})(?:-|$)/.exec(tag)?.[1]?.toLowerCase();

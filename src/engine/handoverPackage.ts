@@ -1,3 +1,4 @@
+import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
@@ -104,7 +105,7 @@ export async function handoverPackage(
     `${t.readme}.txt`,
     [
       config.meta.name,
-      t.generated(APP_NAME, now.toISOString().slice(0, 10)),
+      t.generated(APP_NAME, localDay(now)),
       '',
       ...documents.map(([id]) => line(`${t.files[id]}.docx`, t.what[id])),
       line(file, t.what.project),

@@ -202,16 +202,14 @@ describe('dates and times', () => {
       timeStyle: 'short',
     }).format(at);
 
-  it('are written as the browser writes them, in the language of the app', () => {
-    expect(dateLocale('en', ['en-GB', 'de-CH'])).toBe('en-GB');
-    expect(dateLocale('en', ['de-CH', 'en-US'])).toBe('en-US');
-    expect(dateLocale('en', ['de-CH'])).toBe('en-CH');
-    expect(dateLocale('de', ['de-CH'])).toBe('de-CH');
-    expect(dateLocale('de', ['en-US'])).toBe('de-US');
-    expect(dateLocale('en', [])).toBe('en');
-    expect(dateLocale('en', ['fr'])).toBe('en');
-    // English in a Swiss browser: day first and 24 hours, no AM/PM.
-    expect(write('en', ['de-CH'])).not.toMatch(/PM/);
-    expect(write('en', ['en-US'])).toMatch(/PM/);
+  it('are in the language of the app, with 24 hours', () => {
+    expect(dateLocale('en', ['en-GB', 'de-CH'])).toBe('en-GB-u-hc-h23');
+    expect(dateLocale('en', ['de-CH', 'en-US'])).toBe('en-US-u-hc-h23');
+    expect(dateLocale('en', ['de-CH'])).toBe('en-CH-u-hc-h23');
+    expect(dateLocale('de', ['de-CH'])).toBe('de-CH-u-hc-h23');
+    expect(dateLocale('de', ['en-US'])).toBe('de-US-u-hc-h23');
+    expect(dateLocale('en', [])).toBe('en-u-hc-h23');
+    expect(dateLocale('en', ['fr'])).toBe('en-u-hc-h23');
+    for (const language of ['de-CH', 'en-US']) expect(write('en', [language])).toMatch(/15:36$/);
   });
 });

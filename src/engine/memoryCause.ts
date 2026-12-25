@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
@@ -47,9 +48,12 @@ export function dailyWindow(times: readonly string[]): { from: number; to: numbe
 }
 
 const clock = (minutes: number, locale: Locale) =>
-  new Date(2026, 0, 1, Math.floor(minutes / 60), minutes % 60).toLocaleTimeString(locale, {
-    timeStyle: 'short',
-  });
+  new Date(2026, 0, 1, Math.floor(minutes / 60), minutes % 60).toLocaleTimeString(
+    TEXT_DATES[locale],
+    {
+      timeStyle: 'short',
+    },
+  );
 
 /** null = its memory never ran out, or nobody told more than that. */
 export function memoryCause(

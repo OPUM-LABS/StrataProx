@@ -1,3 +1,4 @@
+import { TEXT_DATES } from '../i18n/dates.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
@@ -7,7 +8,7 @@ import type { GuestKills } from './swapState.ts';
 /** When the memory of a guest was full and what was killed for it, in words. Pure. */
 
 export const timeOf = (at: string, locale: Locale) =>
-  new Date(at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(at).toLocaleString(TEXT_DATES[locale], { dateStyle: 'medium', timeStyle: 'short' });
 
 export function memoryText(full: MemoryFull, guest: LiveGuest, locale: Locale): string {
   const M = MESSAGES[locale];

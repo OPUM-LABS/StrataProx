@@ -149,7 +149,7 @@ describe('the order document', () => {
 
   it('has the customer and the delivery, as far as they are given', () => {
     let c = sample();
-    expect(document(c).facts).toEqual([['Date', 'December 22, 2026']]);
+    expect(document(c).facts).toEqual([['Date', '22 December 2026']]);
     c.report.customer = 'Example Ltd';
     c = withDelivery(c, { contact: 'Jo', address: 'Gate 2\nStreet 1', date: '2027-02-01' });
     expect(ProjectConfigSchema.safeParse(c).success).toBe(true);

@@ -216,7 +216,7 @@ describe('a project in the store', () => {
 
 describe('the last good night', () => {
   const day = (n: number, over: Partial<DaySummary> = {}): DaySummary => {
-    const at = new Date(Date.UTC(2026, 11, n, 1, 30));
+    const at = new Date(2026, 11, n, 2, 30);
     return { ...summarize(JSON.stringify(fakeCluster()[0]), at), ...over };
   };
   const guests = (n: number) =>

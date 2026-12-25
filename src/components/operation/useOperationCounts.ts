@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/routines.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { handDevices, stateOf } from '../../engine/handDevices.ts';
 import { isUpToDate, serverUpdates } from '../../engine/updateRound.ts';
@@ -29,7 +30,7 @@ export function useOperationCounts(page: string): OperationCounts {
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
-  const today = new Date(useNow()).toISOString().slice(0, 10);
+  const today = localDay(new Date(useNow()));
   const list = useMemo(
     () => serverUpdates(runningState({ config, servers, change, asRuns }).config, servers),
     [config, servers, change, asRuns],

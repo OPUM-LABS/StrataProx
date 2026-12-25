@@ -1,3 +1,4 @@
+import { localDay } from '../lib/routines.ts';
 import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -126,7 +127,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
 
   // ---------------------------------------------------------------- title
   h(1, config.meta.name);
-  p(t.generated(config.meta.pveVersion, APP_NAME, now.toISOString().slice(0, 10)));
+  p(t.generated(config.meta.pveVersion, APP_NAME, localDay(now)));
   p(t.status(evaluation.score, ha.label, ha.detail, progress.done, progress.total));
   if (!files) p(`> ${t.filesLeftOut}`);
   // Whoever gets only the files has not seen the page: they must say it themselves.
