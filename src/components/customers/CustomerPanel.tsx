@@ -1,16 +1,18 @@
 import { ADDRESS } from '../../lib/mailAddress.ts';
 import { Recipients } from '../operation/Recipients.tsx';
-import { ArrowRight, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { accessState, unlock } from '../../lib/accessApi.ts';
 import {
   customerLeaves,
   customers as allCustomers,
   renameCustomer,
+  setCustomerLogo,
   setCustomerMail,
 } from '../../lib/customerApi.ts';
 import { customerRight, projectRight, OWN_CUSTOMER, type Rights } from '../../lib/rights.ts';
+import { customerLogo } from '../../lib/logoPicture.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -19,6 +21,7 @@ import { shownName, type CustomerState, type UserInfo } from '../../lib/serviceT
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { ProofForm } from '../access/ProofForm.tsx';
 import { Banner } from '../ui/Banner.tsx';
+import { CustomerLogo } from './CustomerLogo.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -85,7 +88,7 @@ export function CustomerPanel({
     return right ? [{ name: shownName(u), right }] : [];
   });
   return (
-    <div className="flex flex-col gap-5 rounded-sm border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+    <div className="flex flex-col gap-5">
       {error && <Banner tone="error" title={error} />}
       {saved && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
@@ -93,6 +96,7 @@ export function CustomerPanel({
         </p>
       )}
       <Rename key={customer.name} name={customer.name} onSave={(n) => run(renameCustomer(id, n))} />
+      <Logo customer={customer} name={name} onSave={(p) => run(setCustomerLogo(id, p))} />
       <Part title={c.people}>
         {people.length === 0 ? (
           <p className="text-sm">{c.onlyAdmins}</p>
@@ -155,6 +159,67 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
+  );
+}
+
+/** A picture of any size: it is made small here, before it goes to StrataProx. */
+function Logo({
+  customer,
+  name,
+  onSave,
+}: {
+  customer: CustomerState;
+  name: string;
+  onSave: (picture: string | null) => void;
+}) {
+  const t = useT();
+  const l = t.customers.logo;
+  const file = useRef<HTMLInputElement>(null);
+  const [bad, setBad] = useState(false);
+  const take = (f: File | undefined) => {
+    setBad(false);
+    if (f) customerLogo(f).then(onSave, () => setBad(true));
+  };
+  return (
+    <Part title={l.title}>
+      <div className="flex flex-wrap items-center gap-3">
+        <CustomerLogo customer={customer} name={name} />
+        <input
+          ref={file}
+          type="file"
+          accept="image/*,.svg"
+          aria-label={l.title}
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => {
+            take(e.target.files?.[0]);
+            // The same file once more is a choice, too.
+            e.target.value = '';
+          }}
+        />
+        <Button
+          icon={<ImagePlus className="h-4 w-4" aria-hidden />}
+          onClick={() => file.current?.click()}
+        >
+          {customer.logo ? l.other : l.choose}
+        </Button>
+        {customer.logo && (
+          <Button
+            variant="ghost"
+            icon={<Trash2 className="h-4 w-4" aria-hidden />}
+            onClick={() => onSave(null)}
+          >
+            {l.remove}
+          </Button>
+        )}
+      </div>
+      {bad && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {t.service.failures.logo}
+        </p>
+      )}
+      <p className={muted}>{l.hint}</p>
+    </Part>
   );
 }
 

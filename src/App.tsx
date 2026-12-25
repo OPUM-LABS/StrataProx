@@ -20,6 +20,7 @@ import { ImportClusterView } from './components/import/ImportClusterView.tsx';
 import { StartView } from './components/start/StartView.tsx';
 import { AccessView } from './components/access/AccessView.tsx';
 import { ProjectsView } from './components/projects/ProjectsView.tsx';
+import { CustomersView } from './components/customers/CustomersView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
@@ -146,7 +147,9 @@ export default function App() {
   // Only the design and the change have a prepared one; every other page is about the cluster.
   const preparing = live.preparing !== undefined;
   const { leavePrepared } = live;
-  const ownPage = ['wizard', 'health', 'change', 'ups', 'access', 'projects'].includes(route.view);
+  const ownPage = ['wizard', 'health', 'change', 'ups', 'access', 'projects', 'customers'].includes(
+    route.view,
+  );
   useEffect(() => {
     if (preparing && !ownPage && !making) leavePrepared();
   }, [preparing, ownPage, making, leavePrepared]);
@@ -230,6 +233,7 @@ export default function App() {
     route.view === 'home' ||
     route.view === 'start' ||
     route.view === 'projects' ||
+    route.view === 'customers' ||
     route.view === 'compare' ||
     route.view === 'open' ||
     route.view === 'import' ||
@@ -343,7 +347,7 @@ export default function App() {
           )}
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
-            <ProjectSyncBanner quiet={route.view === 'projects'} />
+            <ProjectSyncBanner quiet={route.view === 'projects' || route.view === 'customers'} />
             {/* Someone new reads first what to do. */}
             {!first && route.view === 'output' && notice}
             {restoreError && (
@@ -503,6 +507,13 @@ export default function App() {
                 onCreate={() => navigate({ view: 'start' })}
                 onImport={() => navigate({ view: 'import' })}
                 onCompare={(a, b) => navigate({ view: 'compare', a: { id: a }, b: { id: b } })}
+                onResult={(r) => setLibraryError(r.ok ? null : r.error)}
+              />
+            ) : route.view === 'customers' ? (
+              <CustomersView
+                id={route.customer}
+                onOpen={navigate}
+                onCreate={() => navigate({ view: 'start' })}
                 onResult={(r) => setLibraryError(r.ok ? null : r.error)}
               />
             ) : route.view === 'compare' ? (

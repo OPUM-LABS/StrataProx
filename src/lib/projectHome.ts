@@ -174,12 +174,15 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
     ),
     ...edits,
   ];
-  // Of one day, what has a time comes after what only has the day; else as it was recorded.
-  return out
+  return newestFirst(out);
+}
+
+/** Of one day, what has a time comes before what only has the day; else the last one recorded. */
+export const newestFirst = (list: readonly HomeEvent[]): HomeEvent[] =>
+  list
     .map((e, i) => ({ e, i, day: eventDay(e.at) }))
     .sort((a, b) => b.day.localeCompare(a.day) || time(b.e) - time(a.e) || b.i - a.i)
     .map((x) => x.e);
-}
 const time = (e: HomeEvent): number => (e.at.length === 10 ? 0 : Date.parse(e.at) || 0);
 
 // ------------------------------------------------------ who changed what, day by day

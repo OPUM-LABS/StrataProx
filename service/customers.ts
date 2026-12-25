@@ -1,9 +1,11 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { OWN_CUSTOMER, type Customer } from '../src/lib/rights.ts';
+import { CUSTOMER_LOGO_MAX } from '../src/lib/customerLogo.ts';
 import type { CustomerMail } from '../src/lib/serviceTypes.ts';
 import { ADDRESS } from '../src/lib/mailAddress.ts';
-import { readPrivate, writePrivate } from './privateFile.ts';
+import { readPrivate, writeBinaryPrivate, writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 
 /**
@@ -15,6 +17,8 @@ import { ServiceError } from './servers.ts';
 interface Kept extends Customer {
   createdAt: string;
   mail?: CustomerMail;
+  /** Names the picture beside this file; another one has another name. */
+  logo?: string;
 }
 interface File {
   version: 1;
@@ -25,6 +29,13 @@ interface File {
 }
 
 const MAX_CUSTOMERS = 500;
+/** What a picture is, by its first bytes: nothing that could hold a script. */
+export function pictureType(data: Buffer): 'image/webp' | 'image/png' | null {
+  if (data.length < 30 || data.length > CUSTOMER_LOGO_MAX) return null;
+  if (data.toString('latin1', 0, 4) === 'RIFF' && data.toString('latin1', 8, 12) === 'WEBP')
+    return 'image/webp';
+  return data.toString('hex', 0, 8) === '89504e470d0a1a0a' ? 'image/png' : null;
+}
 const fold = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 const isFile = (v: unknown): v is File =>
   !!v &&
@@ -35,6 +46,7 @@ const isFile = (v: unknown): v is File =>
 
 export class Customers {
   private readonly path: string;
+  private readonly logos: string;
   private readonly now: () => number;
   private data: File;
   /** Goes up with every change, so that the pages take the list again. */
@@ -42,6 +54,7 @@ export class Customers {
 
   constructor(dataDir: string, log: (line: string) => void = () => {}, now = Date.now) {
     this.path = join(dataDir, 'customers.json');
+    this.logos = join(dataDir, 'customer-logos');
     this.now = now;
     const read = readPrivate(this.path, log, isFile) as File | null;
     this.data = read ?? { version: 1, customers: [], projects: {}, servers: {} };
@@ -68,9 +81,13 @@ export class Customers {
   }
 
   /** All of them, the own one first, then by name. */
-  list(): (Customer & { mail?: CustomerMail })[] {
+  list(): (Customer & { mail?: CustomerMail; logo?: string })[] {
     return this.data.customers
-      .map(({ id, name, mail }) => ({ id, name, ...(mail && { mail }) }))
+      .map(({ id, name, mail, logo }) => ({
+        ...{ id, name },
+        ...(mail && { mail }),
+        ...(logo && { logo }),
+      }))
       .sort(
         (a, b) =>
           Number(b.id === OWN_CUSTOMER) - Number(a.id === OWN_CUSTOMER) ||
@@ -129,10 +146,42 @@ export class Customers {
       (mail.to.length < 1 || mail.to.length > 20 || !mail.to.every((a) => ADDRESS.test(a)))
     )
       throw new ServiceError('input');
-    this.patch(id, ({ id: own, name, createdAt }) => ({
-      ...{ id: own, name, createdAt },
-      ...(mail && { mail }),
-    }));
+    this.patch(id, (c) => {
+      const next = { ...c };
+      delete next.mail;
+      return mail ? { ...next, mail } : next;
+    });
+  }
+
+  /** The picture of a customer, in base64; null takes it away. */
+  setLogo(id: string, picture: string | null) {
+    this.get(id);
+    if (picture !== null) {
+      const data = Buffer.from(/^[A-Za-z0-9+/]+={0,2}$/.test(picture) ? picture : '', 'base64');
+      if (!pictureType(data)) throw new ServiceError('logo');
+      mkdirSync(this.logos, { recursive: true, mode: 0o700 });
+      writeBinaryPrivate(join(this.logos, id), data);
+      const logo = createHash('sha256').update(data).digest('hex').slice(0, 12);
+      return this.patch(id, (c) => ({ ...c, logo }));
+    }
+    this.patch(id, (c) => {
+      const next = { ...c };
+      delete next.logo;
+      return next;
+    });
+    rmSync(join(this.logos, id), { force: true });
+  }
+  /** null = there is none. */
+  logoOf(id: string): { data: Buffer; type: string } | null {
+    if (!this.data.customers.some((c) => c.id === id && c.logo)) return null;
+    try {
+      const data = readFileSync(join(this.logos, id));
+      const type = pictureType(data);
+      return type && { data, type };
+    } catch {
+      // Lost, or a backup without it: the name is shown.
+      return null;
+    }
   }
 
   /** The customer goes; whatever still belongs to them has to be gone before (offboard.ts). */
@@ -147,5 +196,6 @@ export class Customers {
       projects: rest(this.data.projects),
       servers: rest(this.data.servers),
     });
+    rmSync(join(this.logos, id), { force: true });
   }
 }

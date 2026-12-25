@@ -284,6 +284,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
       'last week yesterday earlier restore letzte woche gestern früher all list versions undo older deleted alle liste ältere gelöscht versionen',
   },
   {
+    ...{ id: 'customers', title: (t) => t.customers.title, route: { view: 'customers' } },
+    needs: 'service',
+    words:
+      'customer client tenant company logo report overview kunde kunden mandant firma logo bericht übersicht',
+  },
+  {
     ...{ id: 'compare', title: (t) => t.projects.compareView.title, route: { view: 'compare' } },
     words: 'compare projects versions difference vergleichen unterschied',
   },

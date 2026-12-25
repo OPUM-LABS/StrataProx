@@ -140,6 +140,8 @@ function customerDeed({ customers, projects, servers }: Asked, path: string, giv
       return { event: 'connectionMoved', customer: id, about: serverName(servers, text(given, 'server')) }; // prettier-ignore
     case 'mail':
       return { event: 'customerMail', customer: id };
+    case 'logo':
+      return { event: 'customerLogo', customer: id };
     default:
       return undefined;
   }

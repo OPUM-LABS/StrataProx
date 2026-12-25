@@ -325,7 +325,7 @@ export const service = {
     hereGo: 'set it up in the settings',
     title: 'Email after the nightly read',
     intro:
-      'Optional, for your own team: it names every customer. StrataProx sends what is wrong, what is due, what would be missing after a loss and what the read completed. A report about one customer only is under Projects, in the settings of that customer.',
+      'Optional, for your own team: it names every customer. StrataProx sends what is wrong, what is due, what would be missing after a loss and what the read completed. A report about one customer only is set up on the page of that customer, under Settings.',
     setUp: 'Set up the email',
     host: 'Mail server (SMTP)',
     port: 'Port',

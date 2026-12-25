@@ -129,6 +129,9 @@ export function customerApi(x: CustomerContext, path: string, given: Given | nul
             },
       );
       return {};
+    case 'logo':
+      x.customers.setLogo(id, given.picture === null ? null : text(given, 'picture'));
+      return {};
     case 'leave':
       return leave(x, id, Array.isArray(given.people) ? given.people.map(String) : []);
     default:

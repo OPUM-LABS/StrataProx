@@ -322,7 +322,7 @@ export const service: Translation<typeof en> = {
     hereGo: 'in den Einstellungen einrichten',
     title: 'E-Mail nach dem nächtlichen Lesen',
     intro:
-      'Freiwillig, für dein eigenes Team: Sie nennt alle Kunden. StrataProx schickt, was nicht stimmt, was fällig ist, was nach einem Verlust fehlen würde und was das Lesen erledigt hat. Einen Bericht nur über einen Kunden stellst du unter Projekte in den Einstellungen dieses Kunden ein.',
+      'Freiwillig, für dein eigenes Team: Sie nennt alle Kunden. StrataProx schickt, was nicht stimmt, was fällig ist, was nach einem Verlust fehlen würde und was das Lesen erledigt hat. Einen Bericht nur über einen Kunden stellst du auf der Seite dieses Kunden unter Einstellungen ein.',
     setUp: 'E-Mail einrichten',
     host: 'Mailserver (SMTP)',
     port: 'Port',

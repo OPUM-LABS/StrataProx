@@ -169,7 +169,8 @@ describe('every action', () => {
   it('knows every form of address the service answers', () => {
     // When one of these changes, the list above and deeds.ts have to follow.
     const forms = [...source('api.ts').matchAll(/\/\^\\\/api\\\/([a-z]+)/g)].map((m) => m[1]);
-    expect([...new Set(forms)].sort()).toEqual(['customers', 'deploy', 'guests', 'projects', 'rounds', 'security', 'servers']); // prettier-ignore
+    // `customer-logo` is only read.
+    expect([...new Set(forms)].sort()).toEqual(['customer', 'customers', 'deploy', 'guests', 'projects', 'rounds', 'security', 'servers']); // prettier-ignore
     expect(source('api.ts')).toContain('(read|remove|history|connect|disconnect)');
     expect(source('api.ts')).toContain('(check|accept|take-back)');
   });

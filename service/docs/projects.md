@@ -10,15 +10,21 @@ The **Projects** page shows what each project is and how it stands.
 Every project and every connection belongs to a customer. Without any, everything is your own, and you see
 nothing of this.
 
-**Projects → New customer** adds one. Then:
+**Projects → New customer** adds one. The page **Customers** then shows all of them at a glance, and which of them
+need you. A click opens the page of one: what is wrong or due, their projects, what happened last, and for
+administrators the settings.
 
 | You want to                        | Where it is                                                         |
 | ---------------------------------- | ------------------------------------------------------------------- |
-| start a project for them           | **New project** beside their name                                   |
+| start a project for them           | **New project** on their page                                       |
 | give them a project that is there  | **Move to another customer** on its card. Its connections go along. |
 | let somebody see only their things | [Settings → People](login.md#several-people)                        |
-| send them a report every night     | **Settings** beside their name. It says nothing about anybody else. |
-| end it, as they leave              | **Settings** beside their name → **This customer leaves**           |
+| show their logo                    | **Settings** on their page → **Logo**                               |
+| send them a report every night     | **Settings** on their page. It says nothing about anybody else.     |
+| end it, as they leave              | **Settings** on their page → **This customer leaves**               |
+
+The logo can be a PNG, JPG, WebP or SVG of any size. The browser makes a small WebP of it, usually below 10 KB. It is
+shown in StrataProx only; the documents carry [your own logo](own-logo.md) or the mark of StrataProx.
 
 When a customer leaves, everything of theirs is deleted for good: projects with all versions, connections and
 what was read. Give them their documents first. StrataProx then names the servers that still have its key;
@@ -135,6 +141,7 @@ of the folder is a backup.
 | `projects/deleted/`          | Deleted projects                                                                        |
 | `reads/<server>/`            | One read a day of each server                                                           |
 | `customers.json`             | The customers, and what belongs to them                                                 |
+| `customer-logos/`            | Their logos, made small                                                                 |
 | `login.json`, `users.json`   | Who can sign in, and what they may do                                                   |
 | `journal/`                   | [Who did what](login.md#who-did-what), a file for each month                            |
 | `mail.json`, `channels.json` | Where the nightly report goes, with password and tokens                                 |

@@ -96,6 +96,7 @@ export const journal = {
     customerRemoved: (a: string) => `Customer has left, everything of theirs deleted${about(a)}`,
     customerRenamed: (a: string, d: string) => `Renamed a customer: ${a} is now ${d}`,
     customerMail: () => 'Changed who gets the nightly report of the customer',
+    customerLogo: () => 'Changed the logo of the customer',
     projectMoved: (a: string) => `Moved a project to this customer${about(a)}`,
     connectionMoved: (a: string) => `Moved a connection to this customer${about(a)}`,
     projectAdded: (a: string) => `Added a project${about(a)}`,

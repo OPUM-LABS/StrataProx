@@ -1,7 +1,6 @@
 import { ArrowRight, CircleCheck, CircleHelp, Construction, OctagonAlert, TriangleAlert } from 'lucide-react'; // prettier-ignore
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { openItemText } from '../../engine/openItems.ts';
-import { keyLabel } from '../../engine/whatChanged.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -9,18 +8,19 @@ import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
 import { LINE_GO } from '../../lib/lineHelpGo.ts';
 import { goToPart } from '../../lib/places.ts';
 import { showField } from '../../lib/focusField.ts';
-import { eventDay, homeEvents, type HomeEvent, type HomeItem } from '../../lib/projectHome.ts';
+import { homeEvents, type HomeItem } from '../../lib/projectHome.ts';
 import { customerName } from '../../lib/rightsText.ts';
-import { localDay } from '../../lib/routines.ts';
 import { urgencyOf } from '../../lib/verdict.ts';
 import { useAccess } from '../../store/access.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { Verdict } from '../operation/Verdict.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { Box } from '../ui/Box.tsx';
 import { Button } from '../ui/Button.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 import { goToOpenItem } from '../wizard/goToOpenItem.ts';
 import { railSummaries } from '../wizard/outcomes.ts';
+import { EventList } from './EventList.tsx';
 import { useEdits } from './useEdits.ts';
 import { useHome, type HomeData } from './useHome.ts';
 
@@ -30,7 +30,6 @@ const linked =
 /** So much is read at a glance. */
 const OPEN = 5;
 const EVENTS = 6;
-const NAMED = 3;
 
 /** The first page of a project: where it stands, what to do next, and what happened last. */
 export function HomeView() {
@@ -42,10 +41,7 @@ export function HomeView() {
   const { activeId } = useLibraryIndex();
   const access = useAccess();
   const customer = access.customers.find((x) => x.id === access.projects[activeId]?.customer);
-  const about = [
-    access.customers.length > 1 && customer ? customerName(customer, t) : '',
-    h.purpose[meta.purpose ?? 'production'],
-  ].filter(Boolean);
+  const whose = access.customers.length > 1 ? customer : undefined;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <header>
@@ -57,7 +53,15 @@ export function HomeView() {
               {' · '}
             </span>
           )}
-          {about.join(' · ')}
+          {whose && (
+            <>
+              <a href={toHash({ view: 'customers', customer: whose.id })} className={linked}>
+                {customerName(whose, t)}
+              </a>
+              {' · '}
+            </>
+          )}
+          {h.purpose[meta.purpose ?? 'production']}
         </p>
       </header>
       {meta.kept ? (
@@ -79,15 +83,6 @@ export function HomeView() {
       </div>
       <Events data={data} />
     </div>
-  );
-}
-
-function Box({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-sm border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-      {title && <h2 className="text-base font-semibold">{title}</h2>}
-      {children}
-    </section>
   );
 }
 
@@ -399,61 +394,19 @@ function Facts({ data }: { data: HomeData }) {
 
 function Events({ data }: { data: HomeData }) {
   const t = useT();
-  const e = t.home.events;
-  const w = t.projects.whatChanged;
-  const dates = useDateLocale();
   const { activeId } = useLibraryIndex();
   const edits = useEdits(activeId);
   const { project, plan } = data;
-  const list = useMemo(() => homeEvents(project, edits).slice(0, EVENTS), [project, edits]);
-  const today = localDay();
-  const yesterday = localDay(new Date(new Date().setDate(new Date().getDate() - 1)));
-  const day = (at: string) => {
-    const d = eventDay(at);
-    return d === today
-      ? e.today
-      : d === yesterday
-        ? e.yesterday
-        : new Date(`${d}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' });
-  };
-  const text = (x: HomeEvent): string => {
-    switch (x.kind) {
-      case 'created':
-        return e.created;
-      case 'deployed':
-        return e.deployed;
-      case 'changeBegun':
-        return e.changeBegun(x.name);
-      case 'changeDone':
-        return e.changeDone(x.name);
-      case 'task':
-        return e.task(x.title, x.ok);
-      case 'restore':
-        return e.restore(x.name, x.ok);
-      case 'test':
-        return e.test(plan.stepTitle(x.step), x.ok);
-      case 'edited': {
-        const names = [...new Set(x.keys.map((k) => keyLabel(k, t)))];
-        const rest = names.length - NAMED;
-        return e.edited(names.slice(0, NAMED).join(', ') + (rest > 0 ? ` ${w.more(rest)}` : ''));
-      }
-    }
-  };
+  const list = useMemo(
+    () =>
+      homeEvents(project, edits)
+        .slice(0, EVENTS)
+        .map((event) => ({ event })),
+    [project, edits],
+  );
   return (
-    <Box title={e.title}>
-      <ul className="flex flex-col gap-2 text-sm">
-        {list.map((x, i) => (
-          <li key={i} className="flex gap-x-4 max-sm:flex-col">
-            <span className="w-28 shrink-0 text-slate-600 dark:text-slate-400">{day(x.at)}</span>
-            <span className="min-w-0 wrap-anywhere">
-              {text(x)}
-              {x.who && (
-                <span className="text-slate-600 dark:text-slate-400"> · {e.by(x.who)}</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <Box title={t.home.events.title}>
+      <EventList list={list} stepTitle={plan.stepTitle} />
     </Box>
   );
 }

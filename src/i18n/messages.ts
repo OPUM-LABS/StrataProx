@@ -1,6 +1,7 @@
 import { app as deApp } from './de/app.ts';
 import { branding as deBranding } from './de/branding.ts';
 import { common as deCommon } from './de/common.ts';
+import { customers as deCustomers } from './de/customers.ts';
 import { guests as deGuests } from './de/guests.ts';
 import { guided as deGuided } from './de/guided.ts';
 import { health as deHealth } from './de/health.ts';
@@ -22,6 +23,7 @@ import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
 import { branding } from './en/branding.ts';
 import { common } from './en/common.ts';
+import { customers } from './en/customers.ts';
 import { guests } from './en/guests.ts';
 import { guided } from './en/guided.ts';
 import { health } from './en/health.ts';
@@ -46,6 +48,7 @@ import type { Locale, Translation } from './types.ts';
 export const en = {
   branding,
   common,
+  customers,
   app,
   health,
   home,
@@ -71,6 +74,7 @@ export type Messages = typeof en;
 export const de: Translation<Messages> = {
   branding: deBranding,
   common: deCommon,
+  customers: deCustomers,
   app: deApp,
   health: deHealth,
   home: deHome,

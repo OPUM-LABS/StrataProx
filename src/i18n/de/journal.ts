@@ -94,6 +94,7 @@ export const journal: Translation<typeof en> = {
     customerRemoved: (a) => `Kunde ist gegangen, alles von ihm wurde gelöscht${about(a)}`,
     customerRenamed: (a, d) => `Hat einen Kunden umbenannt: ${a} heisst jetzt ${d}`,
     customerMail: () => 'Hat geändert, wer den nächtlichen Bericht des Kunden bekommt',
+    customerLogo: () => 'Hat das Logo des Kunden geändert',
     projectMoved: (a) => `Hat ein Projekt zu diesem Kunden verschoben${about(a)}`,
     connectionMoved: (a) => `Hat eine Verbindung zu diesem Kunden verschoben${about(a)}`,
     projectAdded: (a) => `Hat ein Projekt hinzugefügt${about(a)}`,

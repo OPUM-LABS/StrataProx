@@ -370,7 +370,11 @@ export function createListener({
           body,
         );
         return r
-          ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
+          ? send(res, r.status, r.body, {
+              'Content-Type': r.type ?? 'application/json',
+              // Another picture has another address (`?v=`).
+              ...(r.type && { 'Cache-Control': 'private, max-age=86400' }),
+            })
           : send(res, 404);
       }
       if (path === '/login' || path === '/join' || path.startsWith('/setup'))

@@ -1,7 +1,8 @@
-import { Check, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
+import { Building2, Check, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
 import { mayMake, useAccess } from '../../store/access.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -133,6 +134,12 @@ export function ProjectMenu({
               <LayoutGrid className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
               {p.all(index.projects.length)}
             </a>
+            {hasService && (isAdmin || access.customers.length > 1) && (
+              <a href={toHash({ view: 'customers' })} className={ITEM} onClick={() => close(false)}>
+                <Building2 className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
+                {t.customers.title}
+              </a>
+            )}
           </div>
         </div>
       )}

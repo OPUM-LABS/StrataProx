@@ -29,6 +29,8 @@ import { ServiceError, type Servers } from './servers.ts';
 export interface ApiAnswer {
   status: number;
   body: string | Buffer;
+  /** Only of something that is no JSON. */
+  type?: string;
 }
 
 const json = (status: number, value: unknown): ApiAnswer => ({
@@ -288,7 +290,10 @@ function projectApi(
       customers: customers
         .list()
         .filter((c) => scope.seesCustomer(c.id))
-        .map(({ id, name }) => ({ id, name, right: scope.customer(id) ?? undefined })),
+        .map(({ id, name, logo }) => ({
+          ...{ id, name, logo },
+          right: scope.customer(id) ?? undefined,
+        })),
     });
   }
   if (path === 'deleted')
@@ -464,6 +469,12 @@ async function answer(
         body === null ? null : givenIn(body),
       );
       return r && json('error' in r ? 400 : 200, r);
+    }
+    const picture = /^\/api\/customer-logo\/(own|[0-9a-f]{12})$/.exec(path)?.[1];
+    if (picture) {
+      const logo = body === null && scope.seesCustomer(picture) ? customers.logoOf(picture) : null;
+      if (!logo) throw new ServiceError('notFound');
+      return { status: 200, body: logo.data, type: logo.type };
     }
     const deploy = /^\/api\/deploy(?:\/([0-9a-f-]{36}|legacy)(?:\/(.*))?)?$/.exec(path);
     // A container installed only to read has none of this.

@@ -48,16 +48,16 @@ describe('the tab of the top bar', () => {
     expect(tab({ view: 'output', tab: 'export' })).toEqual(['output', 'docs']);
     // The servers are read for the design as long as there is no cluster.
     expect([topTab({ view: 'connections' }, false, false), topTab({ view: 'connections' }, true)]).toEqual(['wizard', 'operation']); // prettier-ignore
-    for (const view of ['projects', 'start', 'access', 'log', 'import'] as const) expect(tab({ view })).toEqual([null, null]); // prettier-ignore
+    for (const view of ['projects', 'customers', 'start', 'access', 'log', 'import'] as const) expect(tab({ view })).toEqual([null, null]); // prettier-ignore
   });
 });
 
 describe('the name of a page', () => {
   const en = MESSAGES.en;
   it('is there for every one, in both languages', () => {
-    const views = ['home', ...OPERATION_VIEWS, 'restore-test', 'rebuild', 'health', 'projects', 'docs', 'import', 'ups', 'access', 'log', 'deploy', 'start', 'compare', 'change', 'guests'] as const; // prettier-ignore
+    const views = ['home', 'customers', ...OPERATION_VIEWS, 'restore-test', 'rebuild', 'health', 'projects', 'docs', 'import', 'ups', 'access', 'log', 'deploy', 'start', 'compare', 'change', 'guests'] as const; // prettier-ignore
     for (const t of [en, MESSAGES.de]) {
-      const names = views.map((view) => pageName({ view }, t));
+      const names = views.map((view) => pageName({ view } as Route, t));
       expect(names.filter((n) => !n.trim())).toEqual([]);
       expect(new Set(names).size).toBe(names.length);
     }

@@ -70,6 +70,8 @@ export type Route =
   | { view: 'health' }
   /** All projects. */
   | { view: 'projects' }
+  /** All customers at a glance, or one of them: self-hosted only. */
+  | { view: 'customers'; customer?: string }
   /** Two projects, or versions of them. */
   | { view: 'compare'; a?: CompareRef; b?: CompareRef }
   /** A running cluster as a new project (v1.29). */
@@ -145,6 +147,8 @@ export function parseHash(hash: string): Route {
     const [a, b] = [parseRef(sub), parseRef(sub2)];
     return a && b ? { view, a, b } : { view };
   }
+  if (view === 'customers')
+    return /^(own|[0-9a-f]{12})$/.test(sub ?? '') ? { view, customer: sub! } : { view };
   // Servers that are there had a way of their own before.
   if (view === 'start' && sub === 'existing') return { view, with: 'new' };
   if (view === 'start') return isOneOf(START_WITH, sub) ? { view, with: sub } : { view };
@@ -180,6 +184,8 @@ export function toHash(route: Route): string {
   if (route.view === 'maintenance') return `#/maintenance/${route.node}`;
   if (route.view === 'trouble' || route.view === 'bring-back')
     return route.guest ? `#/${route.view}/${route.guest}` : `#/${route.view}`;
+  if (route.view === 'customers')
+    return route.customer ? `#/customers/${route.customer}` : '#/customers';
   if (route.view === 'servers') return route.node ? `#/servers/${route.node}` : '#/servers';
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';

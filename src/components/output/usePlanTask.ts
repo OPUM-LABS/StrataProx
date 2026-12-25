@@ -3,7 +3,7 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { chosenPath } from '../../lib/deployGuide.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
-import { planNext, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
+import { planNext, stepTitleIn, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { stageText } from './planStages.ts';
@@ -135,13 +135,6 @@ export function usePlanTask({
         };
     }
   })(next.task);
-  const stepTitle = (key: string) =>
-    [
-      ...plan.prepare,
-      ...plan.perNode.flat(),
-      ...plan.cluster,
-      ...plan.verify,
-      ...plan.operate,
-    ].find((x) => x.key === key)?.title ?? key;
+  const stepTitle = (key: string) => stepTitleIn(plan, key);
   return { stepTitle, stages: next.stages, task: next.task, title, text, go, stage };
 }

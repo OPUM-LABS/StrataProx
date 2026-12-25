@@ -30,6 +30,8 @@ export interface Customer {
   id: string;
   /** '' = the own one, as long as nobody named it. */
   name: string;
+  /** Names the version of their logo; missing = there is none. */
+  logo?: string | undefined;
 }
 
 const right = (g: Given | undefined, otherwise: Right | null): Right | null =>

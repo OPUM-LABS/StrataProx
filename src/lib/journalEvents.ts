@@ -5,7 +5,7 @@ import type { UserRole } from './serviceTypes.ts';
 export const JOURNAL = {
   signIns: ['in', 'recovery', 'out', 'setup', 'failed', 'password', 'authenticator', 'codes', 'ended', 'unlocked'], // prettier-ignore
   people: ['userAdded', 'userRole', 'userInvited', 'userRemoved', 'ownName'],
-  customers: ['customerAdded', 'customerRemoved', 'customerRenamed', 'customerMail', 'projectMoved', 'connectionMoved'], // prettier-ignore
+  customers: ['customerAdded', 'customerRemoved', 'customerRenamed', 'customerMail', 'customerLogo', 'projectMoved', 'connectionMoved'], // prettier-ignore
   projects: ['projectAdded', 'projectChanged', 'projectDeleted', 'versionRestored', 'projectBack', 'projectPurged'], // prettier-ignore
   connections: ['connectionAdded', 'connectionRenewed', 'connectionEnded', 'connectionRemoved', 'deviceEntered', 'serverRead', 'clusterRead', 'oldVmsRead'], // prettier-ignore
   servers: ['script', 'scriptAnswered', 'scriptStopped', 'guestCreated', 'guestTried', 'roundStep'],

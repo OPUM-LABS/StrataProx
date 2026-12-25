@@ -119,3 +119,9 @@ export function planNext({
     })),
   };
 }
+
+/** What a step is called; one the plan does not have any more by its key. */
+export const stepTitleIn = (plan: DeploymentPlan, key: string): string =>
+  [...[plan.prepare, plan.perNode.flat(), plan.cluster, plan.verify, plan.operate]]
+    .flat()
+    .find((s) => s.key === key)?.title ?? key;

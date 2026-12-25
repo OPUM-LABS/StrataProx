@@ -18,6 +18,8 @@ const LOOK = [
   /^\/api\/servers$/,
   // The own logo is on every document.
   /^\/api\/branding$/,
+  // Whether they see the customer at all is asked there.
+  /^\/api\/customer-logo\/(own|[0-9a-f]{12})$/,
   new RegExp(`^/api/servers/${SERVER}/(read|history(/\\d{4}-\\d{2}-\\d{2})?)$`),
   new RegExp(`^/api/security/${SERVER}$`),
   /^\/api\/security\/(attacks|count)$/,

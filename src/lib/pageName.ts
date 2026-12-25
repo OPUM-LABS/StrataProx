@@ -24,6 +24,8 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return t.services.title;
     case 'health':
       return t.health.title;
+    case 'customers':
+      return t.customers.title;
     case 'projects':
       return t.projects.page.title;
     case 'start':

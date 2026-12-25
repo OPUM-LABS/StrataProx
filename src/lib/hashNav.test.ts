@@ -6,6 +6,10 @@ describe('hash navigation', () => {
     ['', DEFAULT_ROUTE],
     ['#', DEFAULT_ROUTE],
     ['#/home', { view: 'home' }],
+    ['#/customers', { view: 'customers' }],
+    ['#/customers/own', { view: 'customers', customer: 'own' }],
+    ['#/customers/0a1b2c3d4e5f', { view: 'customers', customer: '0a1b2c3d4e5f' }],
+    ['#/customers/../x', { view: 'customers' }],
     ['#/design/storage', { view: 'wizard', step: 'storage' }],
     ['#/access', { view: 'access' }],
     ['#/log', { view: 'log' }],
@@ -37,6 +41,8 @@ describe('hash navigation', () => {
       { view: 'wizard', step: 'backup' },
       { view: 'output', tab: 'cluster' },
       { view: 'guests', guest: 100 },
+      { view: 'customers', customer: '0a1b2c3d4e5f' },
+      { view: 'customers' },
     ];
     for (const r of routes) expect(parseHash(toHash(r))).toEqual(r);
   });

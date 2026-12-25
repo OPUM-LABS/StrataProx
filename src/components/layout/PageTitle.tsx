@@ -9,6 +9,7 @@ import { useActivityGroups } from './useActivityGroups.ts';
 /** Pages that are not about the open project. */
 const OWN: readonly Route['view'][] = [
   'projects',
+  'customers',
   'start',
   'open',
   'import',

@@ -1,13 +1,11 @@
-import { Building2, ChevronRight, Columns2, FolderInput, Plus, Settings2 } from 'lucide-react';
+import { ArrowRight, Building2, ChevronRight, Columns2, FolderInput, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { addCustomer } from '../../lib/customerApi.ts';
 import { OWN_CUSTOMER } from '../../lib/rights.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
-import { ServiceFailure } from '../../lib/serviceApi.ts';
 import { mayMake, useAccess, workFor } from '../../store/access.ts';
-import type { Route } from '../../lib/routes.ts';
+import { toHash, type Route } from '../../lib/routes.ts';
 import {
   projectLibrary,
   useLibraryIndex,
@@ -19,8 +17,9 @@ import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts'
 import { FirstStepsHint } from '../access/FirstSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
-import { Field, inputClass } from '../ui/Field.tsx';
-import { CustomerPanel } from './CustomerPanel.tsx';
+import { inputClass } from '../ui/Field.tsx';
+import { CustomerLogo } from '../customers/CustomerLogo.tsx';
+import { NewCustomer } from '../customers/NewCustomer.tsx';
 import { DeletedProjects } from './DeletedProjects.tsx';
 import { OrphanDeployments } from './OrphanDeployments.tsx';
 import { ProjectTile } from './ProjectTile.tsx';
@@ -53,9 +52,7 @@ export function ProjectsView({
   const { local } = useProjectSync();
   const [deploying, lookAgain] = useDeployments();
   const access = useAccess();
-  /** The customer whose settings are open, or `new`. */
-  const [customer, setCustomer] = useState<string | null>(null);
-  const [left, setLeft] = useState<{ name: string; keys: string[] } | null>(null);
+  const [adding, setAdding] = useState(false);
   const cs = p.customers;
   const several = access.customers.length > 1;
   const manages = hasService && isAdmin;
@@ -136,7 +133,7 @@ export function ProjectsView({
           {manages && (
             <Button
               icon={<Building2 className="h-4 w-4" aria-hidden />}
-              onClick={() => setCustomer('new')}
+              onClick={() => setAdding(true)}
             >
               {cs.add}
             </Button>
@@ -195,18 +192,14 @@ export function ProjectsView({
           className={`${inputClass} max-w-sm`}
         />
       )}
-      {left && (
-        <Banner tone="success" title={cs.leave.done(left.name)} onDismiss={() => setLeft(null)}>
-          {left.keys.length > 0 && <p>{cs.leave.keys(left.keys.join(', '))}</p>}
-        </Banner>
-      )}
-      {customer === 'new' && (
+      {adding && (
         <NewCustomer
           onDone={(id) => {
-            void serviceProjects()?.pass();
-            setCustomer(id);
+            const show = () => onOpen({ view: 'customers', customer: id });
+            // The page knows them once the list came anew.
+            void (serviceProjects()?.pass() ?? Promise.resolve()).then(show, show);
           }}
-          onCancel={() => setCustomer(null)}
+          onCancel={() => setAdding(false)}
         />
       )}
       {!several ? (
@@ -224,7 +217,15 @@ export function ProjectsView({
             return (
               <section key={c.id} aria-label={name} className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-300 pb-1.5 dark:border-slate-700">
-                  <h2 className="text-lg font-semibold wrap-anywhere">{name}</h2>
+                  <CustomerLogo customer={c} name={name} size="small" />
+                  <h2 className="text-lg font-semibold wrap-anywhere">
+                    <a
+                      href={toHash({ view: 'customers', customer: c.id })}
+                      className="hover:underline focus-visible:outline-2 focus-visible:outline-accent-500"
+                    >
+                      {name}
+                    </a>
+                  </h2>
                   <span className="text-sm text-slate-600 dark:text-slate-400">
                     {cs.projects(own.length)}
                   </span>
@@ -242,31 +243,16 @@ export function ProjectsView({
                         <span className="sr-only">: {name}</span>
                       </Button>
                     )}
-                    {manages && (
-                      <Button
-                        variant="ghost"
-                        aria-expanded={customer === c.id}
-                        icon={<Settings2 className="h-4 w-4" aria-hidden />}
-                        onClick={() => setCustomer(customer === c.id ? null : c.id)}
-                      >
-                        {customer === c.id ? cs.close : cs.settings}
-                        <span className="sr-only">: {name}</span>
-                      </Button>
-                    )}
+                    <Button
+                      variant="ghost"
+                      icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+                      onClick={() => onOpen({ view: 'customers', customer: c.id })}
+                    >
+                      {cs.overview}
+                      <span className="sr-only">: {name}</span>
+                    </Button>
                   </span>
                 </div>
-                {customer === c.id && (
-                  <CustomerPanel
-                    id={c.id}
-                    projects={own.map((e) => e.id).join()}
-                    onChanged={() => void serviceProjects()?.pass()}
-                    onLeft={(gone, keys) => {
-                      setCustomer(null);
-                      setLeft({ name: gone, keys });
-                      void serviceProjects()?.pass();
-                    }}
-                  />
-                )}
                 {own.length === 0 ? (
                   <p className="text-sm">{cs.noProject}</p>
                 ) : (
@@ -331,50 +317,5 @@ function Group({
         </details>
       )}
     </>
-  );
-}
-
-function NewCustomer({ onDone, onCancel }: { onDone: (id: string) => void; onCancel: () => void }) {
-  const t = useT();
-  const c = t.projects.customers;
-  const [name, setName] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <form
-      className="flex flex-wrap items-end gap-3 rounded-lg border border-accent-500 p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        addCustomer(name.trim()).then(onDone, (x: unknown) =>
-          setError(
-            x instanceof ServiceFailure && x.code === 'known'
-              ? c.known
-              : t.service.failures[x instanceof ServiceFailure ? x.code : 'offline'],
-          ),
-        );
-      }}
-    >
-      <Field label={c.name} hint={error ?? c.nameHint} className="min-w-0 flex-1 basis-72">
-        {(id, hint) => (
-          <input
-            id={id}
-            aria-describedby={hint}
-            aria-invalid={error !== null || undefined}
-            value={name}
-            autoFocus
-            required
-            maxLength={80}
-            onChange={(e) => {
-              setName(e.target.value);
-              setError(null);
-            }}
-            className={inputClass}
-          />
-        )}
-      </Field>
-      <Button type="submit" variant="primary" disabled={!name.trim()}>
-        {c.create}
-      </Button>
-      <Button onClick={onCancel}>{c.cancel}</Button>
-    </form>
   );
 }
