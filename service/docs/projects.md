@@ -5,6 +5,9 @@ others within a few seconds.
 
 The **Projects** page shows what each project is and how it stands.
 
+StrataProx opens on the page “Customers” if you see several of them, else on “Projects”, or on the only project there
+is. A bookmark of another page opens that page.
+
 ## Customers
 
 Every project and every connection belongs to a customer. Without any, everything is your own, and you see

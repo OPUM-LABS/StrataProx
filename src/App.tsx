@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HomeView } from './components/home/HomeView.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
@@ -68,6 +68,7 @@ import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { setDeployMode } from './lib/deployMode.ts';
 import { UpsView } from './components/ups/UpsView.tsx';
 import { replaceRoute, useRoute, type WizardStep } from './lib/hashNav.ts';
+import { countedCustomers, landingPage } from './lib/landing.ts';
 import { makesProject } from './lib/making.ts';
 import { usePrintMode } from './lib/printing.ts';
 import { SignedOut } from './components/service/SignedOut.tsx';
@@ -82,6 +83,8 @@ import {
   newProject,
   type FirstAnswers,
 } from './store/newProject.ts';
+import { useAccess } from './store/access.ts';
+import { useProjectSync } from './store/serviceProjects.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
 import {
   BACKUP_KEY,
@@ -126,19 +129,36 @@ export default function App() {
   const empty = useMemo(() => isEmptyProject(pickProjectData(live)), [live]);
   /** Nobody has a project yet: the page starts with what there is, not with a finished design. */
   const first = empty && projects.length === 1;
-  /** Someone came without an address and has not gone on from the start page yet. */
-  const arriving = useRef(first && window.location.hash === '');
+  /** Someone came without an address: where to is only known once the service told what there is. */
+  const arriving = window.location.hash === '';
+  const access = useAccess();
+  const { status } = useProjectSync();
+  /** It does not answer: then with what this browser knows. */
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (!arriving.current) return;
-    if (first && window.location.hash === '') return replaceRoute({ view: 'start' });
-    if (first && route.view === 'start') return;
-    arriving.current = false;
-    // A new browser of a service that has projects: they came meanwhile.
-    if (route.view === 'start') replaceRoute({ view: 'projects' });
-  }, [first, route.view]);
+    const timer = window.setTimeout(() => setWaited(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const known = !hasService || status !== 'starting' || waited;
+  useEffect(() => {
+    if (!arriving || !known) return;
+    const ids = projects
+      .map((e) => e.id)
+      .filter((id) => !projectLibrary().read(id)?.config.meta.kept);
+    const own = (customer: string) =>
+      !first && ids.some((id) => access.projects[id]?.customer === customer);
+    const open = pickProjectData(projectStore.getState());
+    replaceRoute(
+      landingPage({
+        first,
+        customers: countedCustomers(access.customers, own).length,
+        projects: ids,
+        open: { id: activeId, home: homeOf(open) },
+      }),
+    );
+  }, [arriving, known, first, projects, access, activeId]);
   /** Opens a project that was just made or loaded. */
   const openNew = (project: ProjectData): LibraryResult => {
-    arriving.current = false;
     const r = projectLibrary().begin(project);
     setLibraryError(r.ok ? null : r.error);
     return r;
@@ -158,7 +178,6 @@ export default function App() {
   /** Collector files dropped where it is not clear what they are for. */
   const [dropped, setDropped] = useState<CollectorText[]>([]);
   const openProject = (text: string): boolean => {
-    arriving.current = false;
     const r = openProjectFile(text);
     if ('library' in r) setLibraryError(r.library.ok ? null : r.library.error);
     else setImportOutcome(r);
@@ -272,6 +291,7 @@ export default function App() {
     </Banner>
   );
 
+  if (arriving) return <p className="p-6 text-sm">{t.projects.versions.loading}</p>;
   return (
     <>
       <div className="flex min-h-screen flex-col print:hidden">

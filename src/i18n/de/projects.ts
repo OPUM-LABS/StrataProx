@@ -10,6 +10,8 @@ export const projects: Translation<typeof en> = {
     title: 'Neues Projekt',
     text: 'Deine anderen Projekte bleiben, wie sie sind.',
     welcome: 'Willkommen bei StrataProx',
+    customers: 'Kümmerst du dich um mehrere Kunden?',
+    toCustomers: 'Füge sie zuerst hinzu',
     welcomeText:
       'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
     newName: 'Neues Proxmox-VE-Projekt',

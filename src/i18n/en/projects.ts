@@ -8,6 +8,8 @@ export const projects = {
     title: 'New project',
     text: 'Your other projects stay as they are.',
     welcome: 'Welcome to StrataProx',
+    customers: 'Do you look after several customers?',
+    toCustomers: 'Add them first',
     welcomeText:
       'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; choose how your first one starts.',
     newName: 'New Proxmox VE project',

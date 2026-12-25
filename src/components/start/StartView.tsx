@@ -10,7 +10,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import type { StartWith } from '../../lib/routes.ts';
+import { toHash, type StartWith } from '../../lib/routes.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { useAccess } from '../../store/access.ts';
 import type { Sample } from '../../model/samples.ts';
 import type { ServerState } from '../../lib/serverState.ts';
 import { MetaSchema } from '../../model/schema.ts';
@@ -64,6 +66,7 @@ export function StartView({
   onBack: () => void;
 }) {
   const t = useT().projects.start;
+  const access = useAccess();
   const next = useRef<HTMLElement>(null);
   useEffect(() => {
     // On a phone it is below the ways.
@@ -86,6 +89,17 @@ export function StartView({
       </header>
       <FirstStepsHint />
       <ForCustomer />
+      {first && hasService && isAdmin && access.customers.length < 2 && (
+        <p className="text-sm">
+          {t.customers}{' '}
+          <a
+            href={toHash({ view: 'customers' })}
+            className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+          >
+            {t.toCustomers}
+          </a>
+        </p>
+      )}
 
       <section aria-labelledby="start-what" className="flex flex-col gap-3">
         <h2 id="start-what" className="text-lg font-semibold">

@@ -3,6 +3,7 @@ import { useLocale } from '../../i18n/index.ts';
 import { projectCard, type ProjectCard } from '../../lib/projectCard.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { useAccess } from '../../store/access.ts';
+import { isEmptyProject } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex, type ProjectEntry } from '../../store/projectLibrary.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
@@ -31,7 +32,8 @@ export function useCustomerCards(only?: string) {
       if (!customer || (only && customer !== only)) continue;
       const active = e.id === index.activeId;
       const data = active ? pickProjectData(live) : projectLibrary().read(e.id);
-      if (!data) continue;
+      // The empty one a new StrataProx begins with is nobody's project yet.
+      if (!data || isEmptyProject(data)) continue;
       const deploying = deployments.some((d) => d.projectId === e.id);
       const own = out.get(customer) ?? [];
       own.push({
