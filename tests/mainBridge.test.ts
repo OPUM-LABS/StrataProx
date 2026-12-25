@@ -158,7 +158,7 @@ describe('a project from before the plan knew the name', () => {
     const { project } = run(fakeCluster());
     const next = withBridge(project.config, 'lan');
     const moved = guestsOnBridge(project.guests, project.config, next);
-    expect(moved.map((g) => g.network)).toEqual(['lan', 'lan', 'vmbr0 VLAN 200']);
+    expect(moved.map((g) => g.network)).toEqual(['lan', 'lan', 'lan VLAN 200']);
     expect(withBridge(next, 'vmbr0').network).not.toHaveProperty('bridge');
   });
 });

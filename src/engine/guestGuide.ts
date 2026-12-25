@@ -1,3 +1,4 @@
+import { guestVlanId, guestVlans } from './guestVlans.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { containsIp } from '../lib/ipv4.ts';
@@ -147,6 +148,11 @@ export function guestNetworks(
       tag: vm?.id ?? null,
       gateway: '',
     },
+    ...guestVlans(config).map((v) => ({
+      id: guestVlanId(config, v.vlan),
+      label: [v.name || bridge, `VLAN ${v.vlan}`, v.subnet].filter(Boolean).join(' · '),
+      ...{ bridge, tag: v.vlan, gateway: '' },
+    })),
     ...more,
   ];
 }

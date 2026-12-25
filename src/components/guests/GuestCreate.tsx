@@ -1,3 +1,5 @@
+import { usePlannedNetworks } from './usePlannedNetworks.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { LoaderCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { createMissing, createServers } from '../../engine/guestCreate.ts';
@@ -29,6 +31,8 @@ export function GuestCreate({ guest, creating }: { guest: Guest; creating: Guest
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
+  const planned = usePlannedNetworks();
+  const waits = [guest.network, ...guest.nets.map((n) => n.network)].some((n) => planned.has(n));
   const missing = createMissing(guest, config, servers, locale);
   const choices = useMemo(
     () => createServers(guest, config, plan, servers),
@@ -51,6 +55,21 @@ export function GuestCreate({ guest, creating }: { guest: Guest; creating: Guest
   const running = job !== null && job.result === null;
 
   if (job && running && !mine) return <Banner tone="info" title={c.other(job.name)} />;
+  // Before anybody types a password: the server could not do it.
+  if (waits && !(mine && running))
+    return (
+      <Banner tone="warning" title={t.guests.builder.fields.networkFirst}>
+        <p>
+          {t.guests.builder.fields.networkFirstText}{' '}
+          <a
+            href={toHash({ view: 'change' })}
+            className="font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
+          >
+            {t.guests.builder.fields.networkFirstGo}
+          </a>
+        </p>
+      </Banner>
+    );
   if (missing.length > 0 && !(mine && running))
     return (
       <Banner tone="warning" title={c.missing}>

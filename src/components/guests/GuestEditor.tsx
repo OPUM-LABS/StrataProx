@@ -58,6 +58,7 @@ import { SharedFolders } from './SharedFolders.tsx';
 import { SystemPicker } from './SystemPicker.tsx';
 import { useGuestLoad } from './useGuestLoad.ts';
 import { useGuestActions } from './useGuestActions.ts';
+import { usePlannedNetworks } from './usePlannedNetworks.ts';
 import type { GuestCreating } from './useGuestJob.ts';
 
 const parseName = zodParser(GuestNameSchema);
@@ -98,7 +99,10 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
     id: s.id,
     label: s.id,
   }));
-  const networks = guestNetworks(config, plan, locale);
+  const planned = usePlannedNetworks();
+  const networks = guestNetworks(config, plan, locale).map((n) =>
+    planned.has(n.id) ? { ...n, label: `${n.label} · ${f.networkPlanned}` } : n,
+  );
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const { status, check } = guestStatus(guest, live, locale);
   const onServers = !!check?.live && sameKind(guest, check.live);

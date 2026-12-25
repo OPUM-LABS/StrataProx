@@ -218,6 +218,8 @@ export type NicGroup = z.infer<typeof NicGroupSchema>;
 
 export const MetaSchema = z.object({
   name: z.string().trim().min(1, { error: 'Project name is required' }).max(80),
+  /** The state before a change, kept to look at: the project it is of. */
+  kept: z.object({ of: z.string().max(80) }).optional(),
   pveVersion: z.literal([8, 9]),
   /**
    * new: planning hardware that does not exist yet; existing: the servers are there and
@@ -479,6 +481,21 @@ export const PortLinkSchema = z.object({
 });
 export type PortLink = z.infer<typeof PortLinkSchema>;
 
+export const MAX_GUEST_VLANS = 64;
+/** A further network for guests: a VLAN on the bridge that is there (engine/guestVlans.ts). */
+export const GuestVlanSchema = z.object({
+  vlan: z.number().int().min(1).max(4094),
+  /** What it is for, e.g. “Helpdesk”. */
+  name: z.string().trim().max(64, { error: 'At most 64 characters' }).default(''),
+  subnet: z
+    .union([
+      z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.20.0/24' }),
+      z.literal(''),
+    ])
+    .default(''),
+});
+export type GuestVlan = z.infer<typeof GuestVlanSchema>;
+
 /** A bridge for guests beside the main one (engine/moreBridges.ts). */
 export const MoreBridgeSchema = z.object({
   name: BridgeNameSchema,
@@ -602,6 +619,8 @@ export const NetworkSchema = z.object({
   bridge: BridgeNameSchema.optional(),
   /** Bridges for guests beside it; the ports they are on are in the port assignment. */
   bridges: z.array(MoreBridgeSchema).max(MAX_MORE_BRIDGES).optional(),
+  /** Further networks for guests on the main bridge, without SDN. */
+  guestVlans: z.array(GuestVlanSchema).max(MAX_GUEST_VLANS).optional(),
   /**
    * Per-node interface names that differ from `nicGroups[].names`, keyed by node number:
    * `[group][position]`, '' = use the default name. Nodes beyond the node count are ignored.
@@ -1586,6 +1605,8 @@ export const ChangeSchema = z.object({
   before: ProjectConfigSchema,
   /** The guests as they were then; missing in changes begun before v2.1. */
   guests: GuestsSchema.optional(),
+  /** The server that leaves next: this change brings the one that takes its place. */
+  then: z.object({ remove: z.int().min(1).max(MAX_NODES) }).optional(),
   repair: RepairSchema.optional(),
   /**
    * The number a leaving server had: it was moved to the end of the servers, here and in the
@@ -1631,6 +1652,10 @@ export const ChangeLogSchema = z.object({
   replaced: z.object({ kind: RepairSchema.shape.kind, host: z.string().max(64) }).optional(),
   version: z.object({ from: z.number(), to: z.number() }).optional(),
   areas: z.array(z.enum(CHANGE_AREAS)).max(CHANGE_AREAS.length),
+  /** What was different afterwards, `VLANs: 30 → 30, 230`, in the language of that day. */
+  facts: z.array(z.string().max(300)).max(40).optional(),
+  /** The server that leaves next, by its number. */
+  then: z.object({ remove: z.int().min(1).max(MAX_NODES) }).optional(),
   /** Steps that were not ticked when it was finished. */
   open: z.int().min(0),
   /** What the user writes about it. */

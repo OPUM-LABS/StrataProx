@@ -127,7 +127,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   },
   // When something breaks
   {
-    ...{ id: 'trouble', title: (t) => `${t.trouble.rail}: ${t.trouble.title}`, place: operation, cluster: true },
+    ...{
+      id: 'trouble',
+      title: (t) => `${t.trouble.rail}: ${t.trouble.title}`,
+      place: operation,
+      cluster: true,
+    },
     route: { view: 'trouble' },
     words: 'emergency help down offline broken broke work working problem crash crashes crashed hangs slow stops unreachable reach respond troubleshoot error failure outage server guest vm network storage notfall hilfe ausgefallen kaputt geht defekt problem absturz hängt langsam erreichbar störung fehler', // prettier-ignore
   },

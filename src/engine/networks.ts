@@ -246,7 +246,9 @@ function others(c: ProjectConfig, role: TrafficRole): { id: number | null; subne
         (plan.assignments.some((a) => a.role === r && a.vnet === undefined) ||
           plan.merged.some((m) => m.role === r)),
     ).map((r) => addressing.vlans[r]),
-    ...(stack === 'sdn' ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet })) : []),
+    ...(stack === 'sdn'
+      ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet }))
+      : (c.network.guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet }))),
     ...(oob.placement === 'none' ? [] : [{ id: oob.vlan, subnet: oob.subnet }]),
   ];
 }

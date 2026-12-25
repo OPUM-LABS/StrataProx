@@ -5,6 +5,7 @@ import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
+import { guestVlans } from './guestVlans.ts';
 import { guestNetwork, planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
@@ -80,6 +81,8 @@ function linkVlans(
   const network = (role: TrafficRole) => (role === 'vm' ? guestNetwork(config) : vlans[role]);
   const untagged = plain ? (network(plain.sharesAddressWith ?? plain.role).id ?? 'native') : null;
   const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
+  // The further networks of the guests go where the guests are.
+  if (here.some((a) => a.role === 'vm')) for (const v of guestVlans(config)) tagged.add(v.vlan);
   if (typeof untagged === 'number') tagged.delete(untagged);
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
 }

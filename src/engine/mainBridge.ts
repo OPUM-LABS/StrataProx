@@ -47,7 +47,8 @@ export function bridgeOnServer(
 export function guestsOnBridge(guests: Guest[], before: ProjectConfig, after: ProjectConfig) {
   const [was, is] = [mainBridge(before), mainBridge(after)];
   if (was === is || (before.network.stack === 'sdn' && before.meta.running)) return guests;
-  const moved = (id: string) => (id === was ? is : id);
+  const moved = (id: string) =>
+    id === was ? is : id.startsWith(`${was} VLAN `) ? `${is}${id.slice(was.length)}` : id;
   return guests.map((g) => ({
     ...g,
     network: moved(g.network),

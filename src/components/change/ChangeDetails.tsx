@@ -1,6 +1,11 @@
 import { CircleAlert } from 'lucide-react';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import { DEFAULT_SAFETY_MINUTES, changeOrder, type ChangePlan } from '../../engine/changePlan.ts';
+import {
+  DEFAULT_SAFETY_MINUTES,
+  changeOrder,
+  interruptionOf,
+  type ChangePlan,
+} from '../../engine/changePlan.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import type { StorageClass } from '../../engine/storageChange.ts';
@@ -35,8 +40,14 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
   const e = MESSAGES[locale].engine.change;
   const network = plan.items.flatMap((i) => (i.kind === 'network' ? [i] : []));
   const storage = plan.items.flatMap((i) => (i.kind === 'storage' ? [i] : []));
+  /** Only what is really a step below is announced. */
+  const perServer = plan.change.some((s) => /^change\.net(-last)?\./.test(s.id));
   return (
     <div>
+      <p className="mt-3 text-sm">
+        <span className="font-semibold">{e.interruption.title}</span>{' '}
+        {e.interruption[interruptionOf(plan)]}
+      </p>
       {network.length > 0 && (
         <>
           <h3 className="mt-3 text-sm font-semibold">{c.network}</h3>
@@ -49,7 +60,9 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
                 <span className="text-xs text-slate-600 dark:text-slate-400">
                   {e.network.riskHint[r]}{' '}
                   {r === 'server'
-                    ? e.network.planned
+                    ? perServer
+                      ? e.network.planned
+                      : e.network.plannedOnce
                     : r === 'none'
                       ? e.network.plannedNone
                       : network.some((n) => n.risk === 'cluster' && n.change.area !== 'zone')
@@ -57,7 +70,7 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
                         : e.network.pending}
                 </span>
               </p>
-              {r === 'server' && (
+              {r === 'server' && perServer && (
                 <label className="mt-1 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
                   {e.network.minutesLabel}
                   <input

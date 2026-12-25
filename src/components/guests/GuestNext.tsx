@@ -70,7 +70,9 @@ export function GuestNext({
         <span className="flex flex-wrap gap-2">
           {status === 'different' && live && (
             <>
-              <Button onClick={() => goToSection('guest-commands')}>{s.changeServer}</Button>
+              <Button onClick={() => goToSection('guest-commands')}>
+                {s.changeServer(live.node)}
+              </Button>
               {sameKind(guest, live) && (
                 <Button onClick={() => onSave(takeLiveValues(guest, live))}>{s.takeValues}</Button>
               )}

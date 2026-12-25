@@ -23,6 +23,7 @@ export function changeLog(
   change: Change,
   finishedAt: string,
   open: number,
+  facts: string[] = [],
 ): ChangeLog {
   const { before, repair } = change;
   const { items } = diffProjects(before, target);
@@ -47,6 +48,8 @@ export function changeLog(
     ...(repair && replaced ? { replaced: { kind: repair.kind, host: replaced } } : {}),
     ...(upgrade?.kind === 'upgrade' ? { version: { from: upgrade.from, to: upgrade.to } } : {}),
     areas: CHANGE_AREAS.filter((a) => areas.has(a)),
+    ...(facts.length > 0 ? { facts: facts.slice(0, 40).map((f) => f.slice(0, 300)) } : {}),
+    ...(change.then ? { then: change.then } : {}),
     open,
     note: '',
   };
@@ -60,7 +63,10 @@ export function logLines(entry: ChangeLog, locale: Locale): string[] {
     ...(entry.removed.length ? [t.removed(entry.removed.join(', '))] : []),
     ...(entry.replaced ? [t.replaced(entry.replaced.kind, entry.replaced.host)] : []),
     ...(entry.version ? [t.version(entry.version.from, entry.version.to)] : []),
-    ...(entry.areas.length ? [t.also(entry.areas.map((a) => t.areas[a]).join(', '))] : []),
+    ...(entry.facts ?? []),
+    ...(entry.areas.length && !entry.facts
+      ? [t.also(entry.areas.map((a) => t.areas[a]).join(', '))]
+      : []),
     ...(entry.open ? [t.open(entry.open)] : []),
   ];
 }

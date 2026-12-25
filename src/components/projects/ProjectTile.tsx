@@ -95,6 +95,7 @@ export function ProjectTile({
   const [renaming, setRenaming] = useState(false);
   const [versions, setVersions] = useState(false);
   const { name } = entry;
+  const kept = data?.config.meta.kept;
 
   const open = () => {
     if (!data || !card) return;
@@ -131,7 +132,8 @@ export function ProjectTile({
           <h2 className="text-base font-semibold wrap-anywhere">{name}</h2>
         )}
         <p className="flex flex-wrap gap-1.5">
-          {card && <Badge kind={card.state}>{c.states[card.state]}</Badge>}
+          {card && !kept && <Badge kind={card.state}>{c.states[card.state]}</Badge>}
+          {kept && <Badge kind="plain">{c.keptOf(kept.of)}</Badge>}
           {active && <Badge kind="plain">{p.current}</Badge>}
           {card?.change && <Badge kind="building">{c.change(card.change)}</Badge>}
           {deploying && <Badge kind="building">{p.deployments.open}</Badge>}
@@ -141,7 +143,7 @@ export function ProjectTile({
 
       <div className="flex flex-1 flex-col gap-2 text-sm">
         {card ? (
-          <Facts card={card} />
+          <Facts card={card} kept={kept !== undefined} />
         ) : (
           <p className="text-red-700 dark:text-red-400">{p.compareView.unreadable}</p>
         )}
@@ -235,7 +237,7 @@ export function ProjectTile({
 }
 
 /** Servers and storage, then what matters most in this state. */
-function Facts({ card }: { card: ProjectCard }) {
+function Facts({ card, kept }: { card: ProjectCard; kept: boolean }) {
   const t = useT();
   const c = t.projects.page;
   const dates = useDateLocale();
@@ -256,19 +258,21 @@ function Facts({ card }: { card: ProjectCard }) {
         <br />
         {rail.storage}
       </p>
-      {card.rounds.map((r) => (
-        <p
-          key={r.kind}
-          className="flex items-start gap-1.5 font-medium text-amber-800 dark:text-amber-300"
-        >
-          <Construction className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>
-            {t.output.operation.rounds.titles[r.kind]}
-            {r.name && `: ${r.name}`}
-          </span>
-        </p>
-      ))}
-      {card.inUse ? (
+      {kept && <p className={muted}>{c.keptTile}</p>}
+      {!kept &&
+        card.rounds.map((r) => (
+          <p
+            key={r.kind}
+            className="flex items-start gap-1.5 font-medium text-amber-800 dark:text-amber-300"
+          >
+            <Construction className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>
+              {t.output.operation.rounds.titles[r.kind]}
+              {r.name && `: ${r.name}`}
+            </span>
+          </p>
+        ))}
+      {kept ? null : card.inUse ? (
         <p
           className={`flex items-start gap-1.5 ${waiting.length > 0 ? 'font-medium text-amber-800 dark:text-amber-300' : ''}`}
         >
@@ -302,7 +306,7 @@ function Facts({ card }: { card: ProjectCard }) {
                   .join(', ')}`}
         </p>
       )}
-      {card.state === 'building' && total > 0 && (
+      {!kept && card.state === 'building' && total > 0 && (
         <div className="flex flex-col gap-1">
           <div
             role="progressbar"

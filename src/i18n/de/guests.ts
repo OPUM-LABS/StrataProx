@@ -411,6 +411,11 @@ export const guests: Translation<typeof en> = {
       draft: 'Entwurf',
       draftHint:
         'Nur eine Idee oder für später geplant: nicht in der Summe, der Dokumentation und im Vergleich. ID, Name und IP-Adresse bleiben reserviert.',
+      networkPlanned: 'geplant, noch nicht auf den Servern',
+      networkFirst: 'Das Netz dieses Gastes ist noch nicht auf den Servern',
+      networkFirstText:
+        'Es gehört zu einer Änderung, die noch offen ist. Schliess sie zuerst ab, oder wähl ein anderes Netz.',
+      networkFirstGo: 'Zur Änderung',
       untold: 'Der Server hat nicht gesagt, wie es dort eingestellt ist.',
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
@@ -616,7 +621,7 @@ export const guests: Translation<typeof en> = {
     },
     create: { app: 'Jetzt anlegen', commands: 'Befehle zeigen' },
     on: (node, running) => `${node}, ${running ? 'läuft' : 'aus'}`,
-    changeServer: 'Server anpassen',
+    changeServer: (host) => `Den Befehl zeigen (auf ${host})`,
     takeValues: 'Werte übernehmen',
     goneTitle: (n) =>
       n === 1

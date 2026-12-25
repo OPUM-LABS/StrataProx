@@ -9,7 +9,7 @@ import {
   moveBridge,
   removeBridge,
 } from '../engine/moreBridges.ts';
-import type { Device, MoreBridge, NicRound, RestoreTests, UpdateRound } from '../model/schema.ts'; // prettier-ignore
+import type { Device, GuestVlan, MoreBridge, NicRound, RestoreTests, UpdateRound } from '../model/schema.ts'; // prettier-ignore
 import { type Rename, withCardNames } from '../engine/nicRename.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
@@ -49,6 +49,12 @@ import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
 import type { Taken } from '../engine/verifyServers.ts';
 import { guestsBack } from '../engine/changeGuests.ts';
+import {
+  addGuestVlan,
+  changeGuestVlan,
+  guestVlanId,
+  removeGuestVlan,
+} from '../engine/guestVlans.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { markSeen, planAgain } from '../engine/guestStatus.ts';
@@ -137,6 +143,10 @@ export interface ProjectState extends ProjectData {
   setBridge: (name: string) => void;
   /** Bridges beside it (engine/moreBridges.ts). */
   addBridge: () => void;
+  /** Further networks of the guests on the main bridge (engine/guestVlans.ts). */
+  addGuestVlan: () => void;
+  changeGuestVlan: (vlan: number, patch: Partial<GuestVlan>) => void;
+  removeGuestVlan: (vlan: number) => void;
   changeBridge: (name: string, patch: Partial<MoreBridge>) => void;
   /** On the ports with this one in them; null = on none. */
   moveBridge: (name: string, port: string | null, node?: number) => void;
@@ -258,7 +268,7 @@ export interface ProjectState extends ProjectData {
   /** `fromEdits`: the change is what was edited in the design without one. */
   startChange: (
     name: string,
-    options?: { repair?: Repair | undefined; fromEdits?: boolean },
+    options?: { repair?: Repair | undefined; fromEdits?: boolean; then?: Change['then'] },
   ) => void;
   /** Starts the change that takes server `node` out of the cluster. */
   startRemoval: (name: string, node: number) => void;
@@ -274,7 +284,7 @@ export interface ProjectState extends ProjectData {
    * Ends the change: the target stays the project. Returns the project as it was before
    * (to keep as a variant), or null when no change is open.
    */
-  finishChange: (beforeName: string, open?: number) => ProjectData | null;
+  finishChange: (beforeName: string, open?: number, facts?: string[]) => ProjectData | null;
   /** What the user writes about a finished change, by its place in the history. */
   setHistoryNote: (index: number, note: string) => void;
 
@@ -500,6 +510,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               };
             }),
           addBridge: () => setConfig(addBridge),
+          addGuestVlan: () => setConfig(addGuestVlan),
+          changeGuestVlan: (vlan, patch) => {
+            const was = get().config;
+            setConfig((c) => changeGuestVlan(c, vlan, patch));
+            // Guests planned in it go along when its number changes.
+            if (patch.vlan !== undefined && patch.vlan !== vlan)
+              set((s) => ({
+                guests: guestsRenamed(
+                  s.guests,
+                  guestVlanId(was, vlan),
+                  guestVlanId(s.config, patch.vlan!),
+                ),
+              }));
+          },
+          removeGuestVlan: (vlan) => setConfig((c) => removeGuestVlan(c, vlan)),
           changeBridge: (name, patch) => {
             setConfig((c) => changeBridge(c, name, patch));
             const to = patch.name;
@@ -966,7 +991,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set((s) => ({ guests: s.guests.filter((g) => g.id !== id) }));
             setConfig((c) => c);
           },
-          startChange: (name, { repair, fromEdits = false } = {}) =>
+          startChange: (name, { repair, fromEdits = false, then } = {}) =>
             set((s) =>
               s.change
                 ? {}
@@ -977,6 +1002,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                       before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
                       guests: structuredClone(s.guests),
                       ...(repair ? { repair } : {}),
+                      ...(then ? { then } : {}),
                     },
                     config: sameCeph(s.config, cephStays((fromEdits && s.asRuns) || s.config)),
                     asRuns: undefined,
@@ -1040,7 +1066,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 i === index ? { ...h, note: note.slice(0, 2000) } : h,
               ),
             })),
-          finishChange: (beforeName, open = 0) => {
+          finishChange: (beforeName, open = 0, facts = []) => {
             const s = get();
             if (!s.change) return null;
             const at = now().toISOString();
@@ -1070,6 +1096,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 meta: {
                   ...config.meta,
                   name: beforeName.trim().slice(0, 80) || config.meta.name,
+                  kept: { of: s.config.meta.name },
                   updatedAt: at,
                 },
               },
@@ -1080,7 +1107,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             const count = deployment === 'cluster' ? nodeCount : 1;
             const ticks = withoutChangeTicks(s.checklistState);
             set({
-              history: [...(s.history ?? []), changeLog(s.config, s.change, at, open)].slice(
+              history: [...(s.history ?? []), changeLog(s.config, s.change, at, open, facts)].slice(
                 -MAX_HISTORY,
               ),
             });

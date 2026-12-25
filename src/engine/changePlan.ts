@@ -1,3 +1,6 @@
+import { renderAnswerFile } from './answerFile.ts';
+import { renderSetupScript } from './setupScript.ts';
+import { guestVlans } from './guestVlans.ts';
 import { pbsStore } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import {
@@ -323,11 +326,21 @@ export function repairKinds(c: ProjectConfig): Repair['kind'][] {
 
 /** Common planned changes the Change page offers to start in one click. */
 export type QuickChange =
-  'add-server' | 'remove-server' | 'upgrade' | 'qdevice' | 'ceph-disks' | 'storage' | 'hardware';
+  | 'guest-network'
+  | 'add-server'
+  | 'swap-server'
+  | 'remove-server'
+  | 'upgrade'
+  | 'qdevice'
+  | 'ceph-disks'
+  | 'storage'
+  | 'hardware';
 
 /** Where each quick change is edited: the wizard step and field it opens. */
 export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?: string }> = {
+  'guest-network': { step: 'network', field: 'network.guestVlans' },
   'add-server': { step: 'cluster', field: 'cluster.nodeCount' },
+  'swap-server': { step: 'cluster', field: 'cluster.nodeCount' },
   'remove-server': { step: 'cluster', field: 'cluster.nodeCount' },
   // The version is switched in the header; the plan shows the upgrade straight away.
   upgrade: { step: 'cluster' },
@@ -341,7 +354,11 @@ export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?:
 export function quickChanges(c: ProjectConfig): QuickChange[] {
   const cluster = c.cluster.deployment === 'cluster';
   return [
+    'guest-network',
     ...(c.cluster.nodeCount < MAX_NODES ? (['add-server'] as const) : []),
+    ...(cluster && c.cluster.nodeCount < MAX_NODES && !derive(c).isFullMesh
+      ? (['swap-server'] as const)
+      : []),
     ...(cluster && c.cluster.nodeCount > 1 ? (['remove-server'] as const) : []),
     ...(c.meta.pveVersion === 8 ? (['upgrade'] as const) : []),
     // A witness helps an even number of servers; an odd one has a tie-breaker already.
@@ -514,6 +531,18 @@ export function blockerText(
     // One copy is no way out: a single failure would lose the data.
     ways: [b.addServer, ...(stays >= 2 ? [b.fewerCopies(stays, size)] : [])],
   };
+}
+
+/** What of the running cluster stands still during the change: each thing it can be. */
+export type Interruption = 'none' | 'guestNetwork' | 'servers' | 'reload' | 'repair';
+
+/** From the steps that are really there, so that nothing is announced that does not come. Pure. */
+export function interruptionOf({ change }: Pick<ChangePlan, 'change'>): Interruption {
+  const has = (re: RegExp) => change.some((s) => re.test(s.id));
+  if (has(/^change\.repair\./)) return 'repair';
+  if (has(/^change\.(upgrade|hardware)\./)) return 'servers';
+  if (has(/^change\.net(-last)?\./)) return 'reload';
+  return has(/^change\.vnets$/) ? 'guestNetwork' : 'none';
 }
 
 export interface ChangePlan extends ChangeDiff {
@@ -1546,6 +1575,38 @@ export function buildChangePlan(
     const out: PlanStep[] = [];
     const sdn = planSdn(target, plan);
     const toSdn = net.some((c) => c.area === 'stack' && c.to === 'sdn');
+    for (const c of net) {
+      if (c.area !== 'guestVlan') continue;
+      const v = guestVlans(target).find((w) => w.vlan === c.vlan);
+      const name = c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`;
+      const bridge = mainBridge(target);
+      if (c.op === 'add')
+        out.push(
+          step(
+            `change.vlans.guest.${c.vlan}`,
+            'network',
+            x.guestAddTitle(name),
+            x.guestAddDetail(c.vlan, v?.subnet ?? ''),
+            [
+              x.guestSet,
+              `qm set <VMID> --net0 virtio,bridge=${bridge},tag=${c.vlan}   ${x.moveGuest}`,
+              `pct set <CTID> --net0 name=eth0,bridge=${bridge},tag=${c.vlan},ip=dhcp   ${x.guestCt}`,
+            ],
+          ),
+        );
+      if (c.op === 'remove')
+        out.push(
+          step(
+            `change.vlans.guest.${c.vlan}`,
+            'network',
+            x.guestRemoveTitle(name),
+            x.guestRemoveDetail(c.vlan),
+            [
+              `grep -rl 'tag=${c.vlan}\\b' /etc/pve/nodes/*/qemu-server /etc/pve/nodes/*/lxc   ${x.guestFind}`,
+            ],
+          ),
+        );
+    }
     if (sdn && toSdn) {
       out.push(
         step('change.vnets', 'network', x.sdnTitle, x.sdnDetail, [
@@ -1791,6 +1852,13 @@ export function buildChangePlan(
       prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
       prepare.listing = { title: a.portsTitle(h), download: `strataprox-ports-${h}.txt` };
     }
+    // Of this server only: the pages for a new cluster are locked, as they would form one again.
+    const setup = renderSetupScript(target, plan, n, locale);
+    const answer = renderAnswerFile(target, n.index, plan, locale);
+    prepare.files.push(
+      { name: setup.filename, code: setup.code, download: setup.filename },
+      { name: answer.filename, code: answer.text, download: answer.filename },
+    );
     return [
       prepare,
       step(`change.add.${h}`, 'cluster', a.title(h), a.detail(h, via.hostname), [

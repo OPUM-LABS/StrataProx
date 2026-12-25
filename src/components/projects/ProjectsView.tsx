@@ -1,9 +1,14 @@
-import { Columns2, FolderInput, Plus } from 'lucide-react';
+import { ChevronRight, Columns2, FolderInput, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { hasService } from '../../lib/service.ts';
 import type { Route } from '../../lib/routes.ts';
-import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import {
+  projectLibrary,
+  useLibraryIndex,
+  type LibraryResult,
+  type ProjectEntry,
+} from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { FirstStepsHint } from '../access/FirstSteps.tsx';
@@ -69,6 +74,30 @@ export function ProjectsView({
   const here = projects.filter((e) => local.includes(e.id));
   const orphans = deploying.filter((d) => !projects.some((e) => e.id === d.projectId));
 
+  /** The state before a change: no cluster of its own that could be well or not. */
+  const isKept = (e: ProjectEntry) =>
+    e.id !== index.activeId && projectLibrary().read(e.id)?.config.meta.kept !== undefined;
+  const tiles = (list: readonly ProjectEntry[]) => (
+    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {list.map((e) => (
+        <ProjectTile
+          key={e.id}
+          entry={e}
+          active={e.id === index.activeId}
+          local={local.includes(e.id)}
+          deploying={deploying.some((d) => d.projectId === e.id)}
+          {...(chosen
+            ? { choice: { chosen: chosen.includes(e.id), onChoose: () => choose(e.id) } }
+            : {})}
+          onOpen={onOpen}
+          onResult={(r) => {
+            onResult(r);
+            lookAgain();
+          }}
+        />
+      ))}
+    </ul>
+  );
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -138,25 +167,24 @@ export function ProjectsView({
           className={`${inputClass} max-w-sm`}
         />
       )}
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {shown.map((e) => (
-          <ProjectTile
-            key={e.id}
-            entry={e}
-            active={e.id === index.activeId}
-            local={local.includes(e.id)}
-            deploying={deploying.some((d) => d.projectId === e.id)}
-            {...(chosen
-              ? { choice: { chosen: chosen.includes(e.id), onChoose: () => choose(e.id) } }
-              : {})}
-            onOpen={onOpen}
-            onResult={(r) => {
-              onResult(r);
-              lookAgain();
-            }}
-          />
-        ))}
-      </ul>
+      {tiles(shown.filter((e) => !isKept(e)))}
+      {shown.some(isKept) && (
+        <details className="group/kept rounded-sm border border-slate-300 dark:border-slate-700">
+          <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent-500">
+            <ChevronRight
+              className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-open/kept:rotate-90"
+              aria-hidden
+            />
+            <span>
+              <span className="block text-sm font-semibold">
+                {t.kept(shown.filter(isKept).length)}
+              </span>
+              <span className="block text-xs text-slate-600 dark:text-slate-400">{t.keptText}</span>
+            </span>
+          </summary>
+          <div className="px-4 pb-4">{tiles(shown.filter(isKept))}</div>
+        </details>
+      )}
       {shown.length === 0 && <p className="text-sm">{t.notFound(find.trim())}</p>}
 
       <OrphanDeployments orphans={orphans} onChanged={lookAgain} />

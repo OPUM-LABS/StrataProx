@@ -858,6 +858,14 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'vmbr0 vmbr1 bridge name rename umbenennen',
   },
   {
+    field: 'network.guestVlans',
+    step: 'network',
+    label: (t) => t.wizard.guestVlans.title,
+    words: 'new add vlan port group portgroup vm network neues vlan netz hinzufügen portgruppe',
+    on: (c) => c.network.stack === 'linux',
+    via: 'network.stack',
+  },
+  {
     field: 'network.bridges',
     step: 'network',
     label: (t) => t.wizard.bridges.title,

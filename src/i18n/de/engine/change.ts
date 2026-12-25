@@ -67,7 +67,7 @@ export const change: Translation<typeof en> = {
       'Die Sicherheitseinstellungen, die der Cluster schon hat, für den neuen Server. Jede Zeile auf ihm ausführen; die SSH-Schlüssel der Admins kamen mit dem Cluster.',
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
-      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Setup-Skript anwenden (Etappe Pro Server). Er tritt dem Cluster leer bei: keine Gäste darauf.`,
+      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Setup-Skript anwenden: Es steht unten, zusammen mit den Antworten für eine automatische Installation. Kopier es auf den Server und führ es einmal ohne und einmal mit \`--apply\` aus. Er tritt dem Cluster leer bei: keine Gäste darauf.`,
     portsTitle: (host) => `Switch-Ports für ${host}`,
     title: (host) => `${host} dem Cluster hinzufügen`,
     detail: (host, first) =>
@@ -673,6 +673,18 @@ export const change: Translation<typeof en> = {
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
+  interruption: {
+    title: 'Unterbruch:',
+    none: 'keiner. Nichts, was läuft, wird angefasst.',
+    guestNetwork:
+      'Jeder Gast verliert sein Netzwerk für ein paar Sekunden, wenn er in sein neues Netz wechselt, einer nach dem anderen.',
+    reload:
+      'Jeder Server verliert sein Netzwerk für ein paar Sekunden, einer nach dem anderen. Die Gäste bleiben, wo sie sind; plan es ausserhalb der Arbeitszeit.',
+    servers:
+      'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu.',
+    repair:
+      'Was ausgefallen ist, fehlt schon. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
+  },
   prune: {
     list: '# die Regeln des Backup-Servers heute, und wie sie heissen',
     onlyMore: '# nur, wenn die Regel dort nicht mehr behält als das: Eine kürzere löscht Backups',
@@ -856,6 +868,15 @@ export const change: Translation<typeof en> = {
       `Sobald jeder Server sein neues Netzwerk hat: von jedem Server ein Ping mit ${size} Bytes (MTU ${mtu} minus 28 Bytes Header), der nicht fragmentiert werden darf, zu jedem anderen Server in jedem Netz, das sich ändert. Jeder Ping muss antworten.${mtu > 1500 ? ' „Message too long“ oder keine Antwort heisst, ein Server oder Switch-Port hat noch die alte MTU.' : ''}`,
   },
   vlans: {
+    guestAddTitle: (name) => `Das neue Netz ${name} benutzen`,
+    guestAddDetail: (vlan, subnet) =>
+      `Auf den Servern ändert sich nichts: Ihre Bridge trägt schon jedes VLAN. Gib VLAN ${vlan} zuerst sein Gateway auf dem Router oder der Firewall${subnet ? ` (${subnet})` : ''}, und DHCP, falls Gäste Adressen bekommen sollen. Wähl es dann für einen Gast: Hardware → Network Device → VLAN Tag ${vlan}. Sein Netzwerk ist kurz weg.`,
+    guestSet: '# oder je Gast, auf seinem Server:',
+    guestCt: '# seine übrigen Werte behalten: siehe pct config <CTID>',
+    guestRemoveTitle: (name) => `Das Netz ${name} verlassen`,
+    guestRemoveDetail: (vlan) =>
+      `Kein Gast darf VLAN ${vlan} noch benutzen. Die Suche zeigt, wer es noch tut; gib diesen zuerst ein anderes Netz.`,
+    guestFind: '# darf nichts ausgeben',
     bridgesTitle: 'Die Gäste vom SDN auf die Bridges umziehen',
     bridgesDetail:
       'Die Server bleiben, wie sie sind: Ihre Bridges tragen schon jedes VLAN. Hänge die Netzwerkkarte jedes Gastes von seinem VNet an die Bridge, ein Gast nach dem anderen; sein Netz ist kurz weg. Danach gehen die VNets und die Zone.',
@@ -909,6 +930,7 @@ export const change: Translation<typeof en> = {
         'Jeder Server ist beteiligt und das Quorum steht auf dem Spiel: ein Wartungsfenster planen.',
     },
     planned: 'Unten geplant: ein Schritt pro Server, jeder mit Sicherheitsnetz.',
+    plannedOnce: 'Unten geplant, einmal für den ganzen Cluster.',
     plannedNone: 'Unten geplant: zuerst die Switch-Trunks, dann die Gastnetze.',
     plannedCluster:
       'Unten geplant: HA pausiert, jeder Server mit Sicherheitsnetz, Corosync auf dem dokumentierten Weg geändert.',
@@ -956,6 +978,8 @@ export const change: Translation<typeof en> = {
           return c.vlanAware
             ? 'VM-Bridges werden VLAN-aware'
             : 'VM-Bridges sind nicht mehr VLAN-aware';
+        case 'guestVlan':
+          return `Netz der Gäste ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'neu' : c.op === 'remove' ? 'entfernt' : 'geändert'}`;
         case 'moreBridges':
           return 'Weitere Bridges für Gäste';
         case 'gateway':

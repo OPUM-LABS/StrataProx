@@ -201,6 +201,8 @@ export function createProjectLibrary(
     const data = structuredClone(project);
     const at = now().toISOString();
     data.config.meta = { ...data.config.meta, name, createdAt: at, updatedAt: at };
+    // A copy is there to go on with.
+    delete data.config.meta.kept;
     return data;
   }
 
@@ -303,8 +305,8 @@ export function createProjectLibrary(
      * Ends the open change (v1.8 item 4): the target stays the open project, and the project
      * as it was before is kept as its own entry under `beforeName`.
      */
-    finishChange(beforeName: string, open = 0): LibraryResult {
-      const before = store.getState().finishChange(beforeName, open);
+    finishChange(beforeName: string, open = 0, facts: string[] = []): LibraryResult {
+      const before = store.getState().finishChange(beforeName, open, facts);
       if (!before) return { ok: false, error: 'No change is open' };
       return this.keep(before);
     },

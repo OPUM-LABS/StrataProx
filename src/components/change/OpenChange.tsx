@@ -1,3 +1,5 @@
+import { GuestsInChange } from './GuestsInChange.tsx';
+import { useGuestRows } from '../guests/useGuestRows.ts';
 import { CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestsBack } from '../../engine/changeGuests.ts';
@@ -61,6 +63,8 @@ export function OpenChange({
     () => changePicture(change.before, config, plan.items, change, locale),
     [change, config, plan, locale],
   );
+  /** Guests to create or to change have pages of their own. */
+  const guestWork = useGuestRows().some((r) => r.status === 'planned' || r.status === 'different');
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const next = changeNext(plan, ticks);
   const blocked = plan.blockers.length > 0;
@@ -75,14 +79,15 @@ export function OpenChange({
   const finish = () => {
     if (!window.confirm(next.open > 0 ? c.finishOpen(next.open) : c.finishConfirm)) return;
     const name = c.beforeName(change.before.meta.name, change.name);
-    onFinished(name, projectLibrary().finishChange(name, next.open));
+    const facts = picture.facts.map((f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`);
+    onFinished(name, projectLibrary().finishChange(name, next.open, facts));
     window.scrollTo({ top: 0 });
   };
   const g = c.guide;
   const now: Record<ChangeStage, { title: string; text: string; go: () => void }> = {
     target: {
       title: g.target,
-      text: plan.onlyDesign ? c.onlyDesign : c.nothing,
+      text: plan.onlyDesign ? (guestWork ? c.onlyGuests : c.onlyDesign) : c.nothing,
       go: onEditTarget,
     },
     finish: { title: g.finish, text: g.finishText, go: () => goToSection('change-finish') },
@@ -178,6 +183,8 @@ export function OpenChange({
               </ul>
             </Banner>
           )}
+
+          <GuestsInChange />
 
           <FormSection id="change-differs" title={c.differs}>
             <BeforeAfter picture={picture} />

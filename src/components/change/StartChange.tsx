@@ -7,6 +7,7 @@ import {
   HardDrive,
   Network,
   Pencil,
+  RefreshCw,
   Server,
   ServerCrash,
   ServerOff,
@@ -50,7 +51,9 @@ const REPAIR_ICON: Record<Repair['kind'], LucideIcon> = {
   server: ServerCrash,
 };
 const QUICK_ICON: Record<QuickChange, LucideIcon> = {
+  'guest-network': Network,
   'add-server': Server,
+  'swap-server': RefreshCw,
   'remove-server': ServerOff,
   upgrade: ArrowUpCircle,
   qdevice: Vote,
@@ -312,6 +315,8 @@ function CommonChanges({ locked, folded }: SectionProps) {
   const updateMeta = useProject((s) => s.updateMeta);
   const c = useT().projects.change;
   const { nics, maintenance } = useT().guided;
+  /** The one that is replaced while it still runs. */
+  const [old, setOld] = useState<number | null>(null);
   /** The server that goes into maintenance. */
   const [away, setAway] = useState<number | null>(null);
   const servers = useProject((s) => s.servers);
@@ -331,19 +336,32 @@ function CommonChanges({ locked, folded }: SectionProps) {
   const hostOf = (q: QuickChange) =>
     q === 'add-server'
       ? nodeInfo(withFreeServers(grown, n), n + 1).hostname
-      : q === 'remove-server'
-        ? nodeInfo(config, leaving).hostname
-        : '';
+      : q === 'swap-server'
+        ? old === null
+          ? ''
+          : nodeInfo(config, old).hostname
+        : q === 'remove-server'
+          ? nodeInfo(config, leaving).hostname
+          : '';
   const run = (q: QuickChange) =>
     begin(() => {
       const name = c.quickName[q](hostOf(q));
       if (q === 'remove-server') return remove(name, leaving);
+      if (q === 'swap-server') {
+        if (old === null) return;
+        start(name, { then: { remove: old } });
+        return updateCluster({ nodeCount: n + 1 });
+      }
       start(name);
       // The edit is made; the plan shows at once.
       if (q === 'add-server') return updateCluster({ nodeCount: n + 1 });
       if (q === 'upgrade') return updateMeta({ pveVersion: 9 });
       if (q === 'qdevice') updateCluster({ qdevice: 'available' });
-      const { step, field } = QUICK_CHANGE_FIELD[q];
+      const at = QUICK_CHANGE_FIELD[q];
+      // With SDN the networks of the guests are its VNets.
+      const field =
+        q === 'guest-network' && config.network.stack === 'sdn' ? 'network.sdn' : at.field;
+      const { step } = at;
       // Servers that differ have their hardware in a list of its own.
       goToField(step, field, ['cluster.compute.nodes']);
     });
@@ -363,10 +381,14 @@ function CommonChanges({ locked, folded }: SectionProps) {
             icon={QUICK_ICON[q]}
             title={c.quick[q]}
             text={c.quickText[q]}
-            action={c.quickName[q](hostOf(q))}
+            action={
+              q === 'swap-server' && old === null ? c.chooseServer : c.quickName[q](hostOf(q))
+            }
+            ready={q !== 'swap-server' || old !== null}
             blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
             onStart={() => run(q)}
           >
+            {q === 'swap-server' && <ServerSelect value={old} onChange={setOld} />}
             {q === 'remove-server' && can.length > 1 && (
               <ServerSelect value={leaving} only={can} onChange={setLeaving} />
             )}

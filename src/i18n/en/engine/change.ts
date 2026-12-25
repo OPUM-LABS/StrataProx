@@ -69,7 +69,7 @@ export const change = {
       'The security settings the cluster already has, for the new server. Run every line on it; the SSH keys of the admins came with the cluster.',
     prepareTitle: (host: string) => `Prepare ${host}`,
     prepareDetail: (host: string) =>
-      `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE (same version, name and address as in the plan) and apply its setup script (Per server stage). It joins the cluster empty: no guests on it.`,
+      `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE (same version, name and address as in the plan) and apply its setup script: it is below, with the answers for an automatic installation. Copy it to the server, run it once without and once with \`--apply\`. It joins the cluster empty: no guests on it.`,
     portsTitle: (host: string) => `Switch ports for ${host}`,
     title: (host: string) => `Join ${host} to the cluster`,
     detail: (host: string, first: string) =>
@@ -670,6 +670,17 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  interruption: {
+    title: 'Interruption:',
+    none: 'none. Nothing that runs is touched.',
+    guestNetwork:
+      'each guest loses its network for a few seconds when it is moved to its new network, one at a time.',
+    reload:
+      'each server loses its network for a few seconds, one after the other. Guests stay where they are; plan it outside of working hours.',
+    servers:
+      'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move.',
+    repair: 'what failed is away already. The steps below bring it back and touch nothing else.',
+  },
   prune: {
     list: '# the rules of the backup server today, and what they are called',
     onlyMore: '# only if the rule there keeps no more than this: a shorter one deletes backups',
@@ -862,6 +873,15 @@ export const change = {
       `Once every server has its new network: from each server, a ping of ${size} bytes (MTU ${mtu} less 28 bytes of headers) that must not be fragmented, to every other server on each network that changes. Every ping must answer.${mtu > 1500 ? ' “Message too long” or no answer means a server or switch port still has the old MTU.' : ''}`,
   },
   vlans: {
+    guestAddTitle: (name: string) => `Use the new network ${name}`,
+    guestAddDetail: (vlan: number, subnet: string) =>
+      `Nothing changes on the servers: their bridge carries every VLAN already. First give VLAN ${vlan} its gateway on the router or firewall${subnet ? ` (${subnet})` : ''}, and DHCP if guests should get addresses. Then choose it for a guest: Hardware → Network Device → VLAN Tag ${vlan}. Its network is gone for a moment.`,
+    guestSet: '# or per guest, on its server:',
+    guestCt: '# keep its other values: see pct config <CTID>',
+    guestRemoveTitle: (name: string) => `Leave the network ${name}`,
+    guestRemoveDetail: (vlan: number) =>
+      `No guest may use VLAN ${vlan} any more. The search shows those that still do; give them another network first.`,
+    guestFind: '# must print nothing',
     bridgesTitle: 'Move the guests from the SDN to the bridges',
     bridgesDetail:
       'The servers stay as they are: their bridges carry every VLAN already. Move the network device of each guest from its VNet to the bridge, one guest at a time; its network is gone for a moment. Then the VNets and the zone go.',
@@ -916,6 +936,7 @@ export const change = {
     pending:
       'StrataProx does not plan these steps yet (v1.9): do them by hand, one server at a time, with console access and a copy of /etc/network/interfaces.',
     planned: 'Planned below: one step per server, each with a safety net.',
+    plannedOnce: 'Planned below, once for the whole cluster.',
     plannedNone: 'Planned below: the switch trunks first, then the guest networks.',
     plannedCluster:
       'Planned below: HA paused, each server behind a safety net, Corosync changed the documented way.',
@@ -962,6 +983,8 @@ export const change = {
           return c.vlanAware
             ? 'VM bridges become VLAN-aware'
             : 'VM bridges are no longer VLAN-aware';
+        case 'guestVlan':
+          return `Network of the guests ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'new' : c.op === 'remove' ? 'removed' : 'changed'}`;
         case 'moreBridges':
           return 'Further bridges for guests';
         case 'gateway':

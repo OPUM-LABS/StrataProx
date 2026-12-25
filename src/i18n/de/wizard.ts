@@ -884,6 +884,20 @@ export const wizard: Translation<typeof en> = {
       'Schienen, Stromkabel und Steckdosenleisten fehlen auf der Liste: Niemand hat gesagt, ob es ein Rack gibt.',
     orderGo: 'Rack planen',
   },
+  guestVlans: {
+    title: 'Weitere Netze für VMs',
+    text: 'Jedes ist ein VLAN auf der Bridge der Gäste, wie eine Portgruppe in VMware. Die Server bleiben, wie sie sind; die Switch-Ports lassen das VLAN durch, und ein Gast bekommt es als Netz.',
+    add: 'Ein Netz hinzufügen',
+    name: 'Name',
+    namePlaceholder: 'z. B. Helpdesk',
+    vlan: 'VLAN-ID',
+    subnet: 'Subnetz (optional)',
+    remove: (name) => `Das Netz ${name} entfernen`,
+    taken: 'Dieses VLAN hat schon etwas anderes',
+    vlanNeeded: 'Eine Zahl von 1 bis 4094',
+    inUse: (name, guests) =>
+      `Das Netz ${name} wird noch benutzt von: ${guests}. Trotzdem entfernen?`,
+  },
   bridges: {
     title: 'Weitere Bridges',
     text: 'Für Gäste, die ein Netz getrennt von den anderen brauchen, etwa eine Firewall mit dem Internetanschluss an einem eigenen Port. Die meisten Cluster brauchen keine.',

@@ -885,6 +885,20 @@ export const wizard = {
       'Rails, power cables and power strips are not on the list: nobody has said whether there is a rack.',
     orderGo: 'Plan the rack',
   },
+  guestVlans: {
+    title: 'Further networks for VMs',
+    text: 'Each one is a VLAN on the bridge of the guests, like a port group in VMware. The servers stay as they are; the switch ports let the VLAN through, and a guest gets it as its network.',
+    add: 'Add a network',
+    name: 'Name',
+    namePlaceholder: 'e.g. Helpdesk',
+    vlan: 'VLAN ID',
+    subnet: 'Subnet (optional)',
+    remove: (name: string) => `Remove the network ${name}`,
+    taken: 'Something else has this VLAN',
+    vlanNeeded: 'A number from 1 to 4094',
+    inUse: (name: string, guests: string) =>
+      `The network ${name} is still used by: ${guests}. Remove it anyway?`,
+  },
   bridges: {
     title: 'Further bridges',
     text: 'For guests that need a network apart from the others, such as a firewall with the internet connection on a port of its own. Most clusters need none.',

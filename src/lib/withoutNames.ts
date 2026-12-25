@@ -25,6 +25,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   // Whose key it is can be looked up, and these keep the names of what they are about.
   delete meta.guestKey;
   delete meta.hidden;
+  delete meta.kept;
   cluster.clusterName = PLAIN.cluster.clusterName;
 
   network.naming = { ...structuredClone(DEFAULT_NAMING), start: network.naming.start };
@@ -37,6 +38,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const main = mainStorageId(config);
   delete storage.mainName;
   delete network.bridge;
+  if (network.guestVlans) network.guestVlans = network.guestVlans.map((v) => ({ ...v, name: '' }));
   const bridges = new Map((network.bridges ?? []).map((b, i) => [b.name, `vmbr${i + 1}`]));
   const onBridge = (l: PortLink) => (l.bridge ? { ...l, bridge: bridges.get(l.bridge)! } : l);
   if (network.bridges)

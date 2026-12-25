@@ -1,3 +1,4 @@
+import { guestVlans } from './guestVlans.ts';
 import { samePorts } from './portPlan.ts';
 import { hostName } from '../model/naming.ts';
 import type { PortLink, ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -32,6 +33,8 @@ export type NetworkChange =
   | { area: 'ports' }
   /** The VM bridges become VLAN-aware, or stop being it. */
   | { area: 'bridges'; vlanAware: boolean }
+  /** A further network of the guests on the main bridge. */
+  | { area: 'guestVlan'; op: 'add' | 'remove' | 'change'; vlan: number; name: string }
   /** Bridges beside the main one: added, removed or set in another way. */
   | { area: 'moreBridges' }
   /** The default gateway or the DNS server. */
@@ -68,6 +71,7 @@ export function riskOf(change: NetworkChange): NetworkRisk {
       if (COROSYNC_ROLES.includes(change.role)) return 'cluster';
       return GUEST_ROLES.includes(change.role) && change.op !== 'change' ? 'none' : 'server';
     case 'vnet':
+    case 'guestVlan':
       return 'none';
     case 'zone':
     case 'addresses':
@@ -175,6 +179,17 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   )
     changes.push({ area: 'bridges', vlanAware: vlanAware(after) });
   if (!same(others(before), others(after))) changes.push({ area: 'moreBridges' });
+  const [oldVlans, newVlans] = [guestVlans(before), guestVlans(after)];
+  for (const v of newVlans) {
+    const was = oldVlans.find((w) => w.vlan === v.vlan);
+    if (!was) changes.push({ area: 'guestVlan', op: 'add', vlan: v.vlan, name: v.name });
+    else if (!same(was, v)) changes.push({ area: 'guestVlan', op: 'change', vlan: v.vlan, name: v.name }); // prettier-ignore
+  }
+  // With SDN the VNets take over.
+  if (a.stack === 'linux')
+    for (const w of oldVlans)
+      if (!newVlans.some((v) => v.vlan === w.vlan))
+        changes.push({ area: 'guestVlan', op: 'remove', vlan: w.vlan, name: w.name });
   if (changedWhereActive(before, after, 'network.jumboFramesStorage'))
     changes.push({ area: 'mtu', on: a.jumboFramesStorage });
 

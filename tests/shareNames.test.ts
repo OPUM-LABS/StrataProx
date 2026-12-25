@@ -47,6 +47,7 @@ const STAYS = [
   ...['network.portLayout[].ports[]', 'network.nodePorts{}.nicGroups[].names[]'],
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
   'network.bridges[].subnet',
+  'network.guestVlans[].subnet',
   'network.oob.addresses{}',
   ...['network.sdn.vnets[].gateway', 'network.sdn.corePeers[]', 'network.oob.subnet'],
   ...['network.addressing.gateway', 'network.addressing.dnsServer'],
@@ -61,12 +62,13 @@ const STAYS = [
 
 /** Names, and texts of the user: gone or replaced. */
 const GOES = [
-  ...['meta.name', 'meta.guestKey', 'meta.hidden{}', 'cluster.clusterName'],
+  ...['meta.name', 'meta.kept.of', 'meta.guestKey', 'meta.hidden{}', 'cluster.clusterName'],
   ...['network.sdn.zoneId', 'network.sdn.vnets[].id', 'network.sdn.vnets[].alias'],
   ...['network.naming.pattern', 'network.naming.own{}', 'network.naming.devicePattern'],
   ...['network.naming.devices{}', 'network.addressing.nodeNamePrefix'],
   ...['network.addressing.domain', 'storage.mainName.id', 'storage.extra[].id'],
   ...['network.bridge', 'network.bridges[].name', 'network.bridges[].note'],
+  'network.guestVlans[].name',
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
   ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],
@@ -101,6 +103,7 @@ function named(): ProjectConfig {
   network.addressing.domain = 'zebra.ch';
   storage.mainName = { primary: storage.primary, id: 'zebra-vms' };
   c.network.bridge = 'zebra';
+  c.network.guestVlans = [{ vlan: 230, name: 'Zebra desk', subnet: '192.0.2.0/24' }];
   c.network.bridges = [{ name: 'zebrawan', note: 'Zebra', vlanAware: false, subnet: '' }];
   c.backup.datastore = 'zebra-backups';
   storage.extra = [

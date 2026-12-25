@@ -59,7 +59,9 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
     [n.oneCorosyncLink, n.portLayout, n.jumboFramesStorage, n.router],
     [s.dedicatedStorageNetwork, s.storageTopology, s.meshMode, s.sharedDualUplink],
   ],
-  'vm-networks': ({ network: n, backup: b }) => [n.stack, n.sdn, b.features.vlanAwareBridges],
+  'vm-networks': ({ network: n, backup: b }) => [
+    ...[n.stack, n.sdn, n.guestVlans, b.features.vlanAwareBridges],
+  ],
   names: ({ network: n, backup: b, cluster: x, storage: s }) => [
     [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],

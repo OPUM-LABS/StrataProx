@@ -1,3 +1,4 @@
+import { nodeInfo } from '../../engine/networkRenderer.ts';
 import { Redo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -27,6 +28,8 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
   const [finished, setFinished] = useState<string | null>(null);
   /** The project as it was with the change that was just cancelled. */
   const [cancelled, setCancelled] = useState<{ project: ProjectData; at: string } | null>(null);
+  /** The new server is in; the old one can leave. */
+  const next = useProject((s) => s.history?.at(-1)?.then);
   const at = useProject((s) => s.config.meta.updatedAt);
   const load = useProject((s) => s.loadProject);
 
@@ -63,6 +66,7 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
           </Button>
         </Banner>
       )}
+      {!change && next && <SwapNext node={next.remove} />}
       {change ? (
         <OpenChange
           change={change}
@@ -83,5 +87,29 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
         />
       )}
     </div>
+  );
+}
+
+/** The second half of a swap: the server that was replaced leaves. */
+function SwapNext({ node }: { node: number }) {
+  const c = useT().projects.change;
+  const config = useProject((s) => s.config);
+  const remove = useProject((s) => s.startRemoval);
+  if (node > config.cluster.nodeCount) return null;
+  const host = nodeInfo(config, node).hostname;
+  return (
+    <Banner tone="info" title={c.swapNext(host)}>
+      <p>{c.swapNextText}</p>
+      <Button
+        className="mt-2"
+        variant="primary"
+        onClick={() => {
+          remove(c.quickName['remove-server'](host), node);
+          window.scrollTo({ top: 0 });
+        }}
+      >
+        {c.quickName['remove-server'](host)}
+      </Button>
+    </Banner>
   );
 }

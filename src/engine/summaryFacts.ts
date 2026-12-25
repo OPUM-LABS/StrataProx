@@ -1,3 +1,4 @@
+import { guestVlans } from './guestVlans.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { ssdClasses } from './ssdWear.ts';
 import { serverNames } from '../model/naming.ts';
@@ -42,7 +43,10 @@ export function summaryFacts(
   const { cluster, network, storage, backup } = config;
   const ssd = ssdClasses(config);
   const vlanIds = [
-    ...new Set(plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null)),
+    ...new Set([
+      ...plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null),
+      ...guestVlans(config).map((g) => g.vlan),
+    ]),
   ].sort((a, b) => a - b);
   const features = [
     backup.features.gpuPassthrough && v.gpuPassthrough,

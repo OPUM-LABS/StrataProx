@@ -155,12 +155,22 @@ function changeFiles(
       ...plan.unplanned.map((a) => `- ${M.engine.change.unplanned[a]}`),
       '',
     );
+  const target = buildDeploymentPlan(
+    config,
+    planNetwork(config, undefined, locale),
+    locale,
+    servers,
+  );
+  const setups = new Set(target.scripts.map((s) => s.filename));
+  const isSetup = (file: string) => setups.has(file);
   for (const stage of ['before', 'change', 'after'] as const) {
     if (plan[stage].length === 0) continue;
     out.push(`## ${c.stages[stage].title}`, '', c.stages[stage].intro, '');
     out.push(...stepLines(plan[stage], checklistState, locale));
     for (const s of plan[stage])
-      for (const f of s.files) add(`change/${f.download}`, f.code, f.download.endsWith('.sh'));
+      for (const f of s.files)
+        // The scripts of new servers get a folder each, below.
+        if (!isSetup(f.download)) add(`change/${f.download}`, f.code, f.download.endsWith('.sh'));
   }
   add('change/change-plan.md', `${out.join('\n').trimEnd()}\n`);
   const order = changeOrder(change.before, config, locale);
@@ -171,8 +181,6 @@ function changeFiles(
   if (plan.blockers.length > 0) return;
   const fresh = new Set(plan.items.flatMap((i) => (i.kind === 'add-server' ? [i.index] : [])));
   if (change.repair?.kind === 'server') fresh.add(change.repair.node);
-  const network = planNetwork(config, undefined, locale);
-  const target = buildDeploymentPlan(config, network, locale, servers);
   target.nodes.forEach((n, i) => {
     const script = target.scripts[i];
     if (script && fresh.has(n.index))

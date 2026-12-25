@@ -483,7 +483,9 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     const ceph = sample('ceph-3-node');
     ceph.meta.pveVersion = 9;
     expect(quickChanges(ceph)).toEqual([
+      'guest-network',
       'add-server',
+      'swap-server',
       'remove-server',
       'ceph-disks',
       'storage',

@@ -11,6 +11,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { GuestVlans } from './GuestVlans.tsx';
 import { MoreBridges } from './MoreBridges.tsx';
 import { SdnNetworks } from './SdnNetworks.tsx';
 
@@ -66,7 +67,10 @@ export function VmNetworksSection() {
       {network.stack === 'sdn' ? (
         <SdnNetworks />
       ) : (
-        <p className="text-sm text-slate-600 dark:text-slate-400">{n.linuxNote}</p>
+        <>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{n.linuxNote}</p>
+          <GuestVlans />
+        </>
       )}
       <Field field="network.bridge" label={n.bridge} hint={n.bridgeHint} className="max-w-md">
         {(id, hint) => (

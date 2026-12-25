@@ -72,6 +72,10 @@ export const projects: Translation<typeof en> = {
     steps: (done, total) => `${done} von ${total} Schritten erledigt`,
     problems: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Sachen stimmen nicht`),
     due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
+    kept: (n) => (n === 1 ? '1 aufbewahrter Stand' : `${n} aufbewahrte Stände`),
+    keptText: 'Cluster, wie sie vor einer Änderung waren, zum Nachschauen oder Vergleichen.',
+    keptOf: (name) => `Aufbewahrter Stand von ${name}`,
+    keptTile: 'Wie es vor der Änderung war. Nichts hier sagt, wie es dem Cluster jetzt geht.',
     well: 'Alles in Ordnung',
     notDue: 'Keine Aufgabe ist fällig',
     mostWell: 'Nichts Falsches gefunden, aber nicht alles konnte gelesen werden',
@@ -662,8 +666,24 @@ export const projects: Translation<typeof en> = {
     quickTitle: 'Häufige Änderungen',
     quickHint:
       'StrataProx passt die Planung an, und du kannst sie vor dem ersten Schritt noch ändern.',
+    guests: {
+      title: 'Gäste',
+      count: (create, change) =>
+        [create > 0 ? `${create} zu erstellen` : '', change > 0 ? `${change} zu ändern` : '']
+          .filter(Boolean)
+          .join(', '),
+      text: 'Sie stehen nicht in den Schritten unten: Jeder hat seine Befehle auf seiner eigenen Seite.',
+      create: 'erstellen',
+      change: 'auf dem Server ändern',
+    },
+    onlyGuests:
+      'Nichts an der Planung ist Arbeit an den Servern. Es gibt aber Gäste zu erstellen oder zu ändern: Sie stehen unten.',
+    swapNext: (host) => `Der neue Server ist drin. Jetzt kann ${host} gehen`,
+    swapNextText: 'Seine Gäste ziehen zuerst auf die anderen, dann verlässt er den Cluster.',
     quick: {
+      'guest-network': 'Ein Netz für VMs hinzufügen',
       'add-server': 'Einen Server hinzufügen',
+      'swap-server': 'Einen Server ersetzen, der noch läuft',
       'remove-server': 'Einen Server entfernen',
       upgrade: 'Auf Proxmox VE 9 aktualisieren',
       qdevice: 'Ein QDevice einrichten',
@@ -672,8 +692,12 @@ export const projects: Translation<typeof en> = {
       hardware: 'Mehr RAM, CPU oder Netzwerk-Ports',
     },
     quickText: {
+      'guest-network':
+        'Ein eigenes VLAN, wie eine Portgruppe: ein Name, das VLAN und die Switch-Ports. Server und Gäste bleiben unberührt.',
       'add-server':
         'Seine Switch-Ports, die Installation und der Beitritt, dann seine Disks. Die Gäste laufen weiter.',
+      'swap-server':
+        'Der neue tritt zuerst bei, dann geht der alte: zwei Änderungen, eine nach der anderen. Die Gäste laufen die ganze Zeit.',
       'remove-server':
         'Seine Gäste und seine Daten ziehen zuerst auf die anderen Server, dann verlässt er den Cluster.',
       upgrade:
@@ -686,7 +710,9 @@ export const projects: Translation<typeof en> = {
         'Ein Server nach dem anderen wird dafür ausgeschaltet; seine Gäste ziehen zuerst um.',
     },
     quickName: {
+      'guest-network': () => 'Ein Netz für VMs hinzufügen',
       'add-server': (host) => `${host} hinzufügen`,
+      'swap-server': (host) => `${host} im Betrieb ersetzen`,
       'remove-server': (host) => `${host} entfernen`,
       upgrade: () => 'Auf Proxmox VE 9 aktualisieren',
       qdevice: () => 'QDevice einrichten',

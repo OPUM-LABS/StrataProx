@@ -1,3 +1,4 @@
+import { guestVlans } from './guestVlans.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
@@ -38,6 +39,11 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
   const vm = plan.assignments.find((a) => a.role === 'vm');
   const own = (key: 'management' | 'vm', n: typeof vm): RoutedNetwork[] =>
     n ? [{ key, vnet: '', vlan: n.vlan, subnet: n.subnet, onSwitch: true, by: way(key) }] : [];
+  /** Of the guests, beside their first one. */
+  const further = guestVlans(config).map((v): RoutedNetwork => ({
+    ...{ key: `vlan:${v.vlan}`, vnet: v.name || `VLAN ${v.vlan}`, vlan: v.vlan },
+    ...{ subnet: v.subnet, onSwitch: true, by: way(`vlan:${v.vlan}`) },
+  }));
   const vnets =
     stack === 'sdn'
       ? sdn.vnets.map((v): RoutedNetwork => ({
@@ -54,6 +60,7 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
         vm && vm.subnet !== management?.subnet
         ? own('vm', vm)
         : []),
+    ...further,
     ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: oob.placement === 'shared', by: way('oob') }]), // prettier-ignore
   ];
 }

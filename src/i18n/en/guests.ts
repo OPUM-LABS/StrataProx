@@ -408,6 +408,11 @@ export const guests = {
       draft: 'Draft',
       draftHint:
         'Only an idea or planned for later: not in the totals, the documentation or the comparison. Its ID, name and IP address stay reserved.',
+      networkPlanned: 'planned, not on the servers yet',
+      networkFirst: 'The network of this guest is not on the servers yet',
+      networkFirstText:
+        'It is part of a change that is still open. Finish that first, or choose another network.',
+      networkFirstGo: 'To the change',
       untold: 'The server did not say how it is set there.',
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
@@ -608,7 +613,7 @@ export const guests = {
     },
     create: { app: 'Create it now', commands: 'Show the commands' },
     on: (node: string, running: boolean) => `${node}, ${running ? 'running' : 'off'}`,
-    changeServer: 'Change the server',
+    changeServer: (host: string) => `Show the command (on ${host})`,
     takeValues: 'Take over its values',
     goneTitle: (n: number) =>
       n === 1
