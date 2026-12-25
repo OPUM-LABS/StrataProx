@@ -24,7 +24,7 @@ export function AssumedMark({ field }: { field: string }) {
     <span className="inline-flex flex-wrap items-center gap-x-2">
       <span
         title={t.assumedTitle}
-        className="inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-400 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-500 dark:text-slate-300"
+        className="inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-400 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-500 dark:text-slate-300"
       >
         <CircleHelp className="h-3 w-3" aria-hidden />
         {t.assumed}

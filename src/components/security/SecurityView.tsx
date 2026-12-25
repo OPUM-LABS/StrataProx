@@ -122,7 +122,7 @@ function SwitchOn({ onDone }: { onDone: () => Promise<void> }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <section className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 text-sm">
+    <section className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3 text-sm">
       <h2 className="font-semibold">{t.off.title}</h2>
       <ul className="list-disc space-y-1 pl-5">
         {t.off.points.map((p) => (
@@ -330,13 +330,13 @@ function Report({
           </Button>
         </div>
         {by === 'machine' ? (
-          <div className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          <div className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {machines.map((m) => (
               <MachineRow key={`${m.node} ${m.id ?? ''} ${m.image ?? ''} ${m.name}`} machine={m} />
             ))}
           </div>
         ) : (
-          <ul className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          <ul className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {packages.map((p) => (
               <li
                 key={`${p.from} ${p.package} ${p.state}`}

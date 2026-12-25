@@ -149,7 +149,7 @@ export function FetchList({
         </p>
       )}
       {output && (
-        <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 p-3 font-mono text-[11px] whitespace-pre-wrap dark:bg-slate-800/60">
+        <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 p-3 font-mono text-xs whitespace-pre-wrap dark:bg-slate-800/60">
           {output}
         </pre>
       )}

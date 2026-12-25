@@ -111,7 +111,7 @@ export function IsoPanel({
           {stored.length === 0 ? (
             <p className="text-sm">{t.noneStored}</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            <ul className="flex flex-col divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
               {stored.map((s) => (
                 <li key={s.name} className="flex flex-wrap items-center gap-3 px-3 py-2">
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">

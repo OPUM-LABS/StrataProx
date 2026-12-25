@@ -49,7 +49,7 @@ const TONE = {
   muted: 'text-slate-500 dark:text-slate-400',
 };
 /** The first two columns stay when the others move, so they need a ground of their own. */
-const ground = 'bg-slate-50 dark:bg-slate-950';
+const ground = 'bg-white dark:bg-slate-900';
 const cell = 'px-3 py-2 align-top';
 
 /** All guests side by side. Only to look at: a guest is changed on its page, where its commands are. */
@@ -240,7 +240,7 @@ export function GuestTable() {
             tabIndex={0}
             role="region"
             aria-label={t.title}
-            className="relative max-h-[calc(100vh-var(--header-h,4rem)-2rem)] overflow-auto rounded-sm border border-slate-300 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
+            className="relative max-h-[calc(100vh-var(--header-h,4rem)-2rem)] overflow-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-300 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
           >
             {/* Separate borders: collapsed ones do not move along with sticky cells. */}
             <table className="w-full border-separate border-spacing-0 text-sm">
@@ -316,7 +316,7 @@ function Cell({ value, right, line }: { value: TableCell; right: boolean; line: 
   return (
     <td
       title={title}
-      className={`${cell} ${line} group-hover:bg-slate-100 dark:group-hover:bg-slate-900 ${right ? 'text-right whitespace-nowrap tabular-nums' : 'max-w-72 min-w-24 break-words'} ${tone ? TONE[tone] : ''} ${title ? 'cursor-help underline decoration-dotted underline-offset-4' : ''}`}
+      className={`${cell} ${line} group-hover:bg-slate-100 dark:group-hover:bg-slate-800 ${right ? 'text-right whitespace-nowrap tabular-nums' : 'max-w-72 min-w-24 break-words'} ${tone ? TONE[tone] : ''} ${title ? 'cursor-help underline decoration-dotted underline-offset-4' : ''}`}
     >
       {text}
       {title && <span className="sr-only"> ({title})</span>}

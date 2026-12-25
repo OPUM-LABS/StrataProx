@@ -40,7 +40,7 @@ export function GuidePart({
   return (
     <div
       data-guide={id}
-      className={`scroll-mt-[calc(var(--header-h,4rem)+4rem)] rounded-md border ${state === 'now' && !locked ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
+      className={`scroll-mt-[calc(var(--header-h,4rem)+4rem)] bg-white dark:bg-slate-900 rounded-md border ${state === 'now' && !locked ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
     >
       <h3>
         <button

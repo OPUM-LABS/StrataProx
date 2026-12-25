@@ -20,7 +20,7 @@ export function BeforeYouBegin() {
   return (
     <section
       aria-labelledby="deploy-begin"
-      className="flex flex-col gap-3 rounded-md border border-slate-300 p-4 text-sm dark:border-slate-700"
+      className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-4 text-sm dark:border-slate-700"
     >
       <h2 id="deploy-begin" className="flex items-center gap-2 text-base font-semibold">
         <Clock className="h-4 w-4" aria-hidden />

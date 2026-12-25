@@ -172,7 +172,7 @@ export function GuestList() {
             )}
           </p>
           {rows.length > 0 && (
-            <div className="relative overflow-x-auto rounded-sm border border-slate-200 dark:border-slate-800">
+            <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
               <table className="w-full text-sm">
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>

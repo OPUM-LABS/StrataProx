@@ -321,7 +321,7 @@ function OwnRow({
       {collision && (
         <div
           role="alert"
-          className="flex flex-col gap-2 rounded-md border-l-4 border-red-500 bg-red-500/10 px-3 py-2 text-sm"
+          className="flex flex-col gap-2 rounded-md border-l-4 border-red-500 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm"
         >
           <p className="flex items-start gap-2">
             <TriangleAlert

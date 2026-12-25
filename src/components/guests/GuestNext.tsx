@@ -59,7 +59,7 @@ export function GuestNext({
     );
   const live = check?.live;
   return (
-    <div className="flex flex-col gap-2 rounded-sm border border-slate-200 px-4 py-3 dark:border-slate-800">
+    <div className="flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 px-4 py-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
           <GuestStatusTag status={status} />

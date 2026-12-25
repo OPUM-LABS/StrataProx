@@ -5,15 +5,21 @@ import type { Level, Verdict as Says } from '../../lib/verdict.ts';
 
 const LOOK: Record<Level, { icon: typeof CircleCheck; box: string; className: string }> = {
   good: {
-    ...{ icon: CircleCheck, box: 'border-emerald-600 bg-emerald-500/10 dark:border-emerald-500' },
+    ...{
+      icon: CircleCheck,
+      box: 'border-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 dark:border-emerald-500',
+    },
     className: 'text-emerald-700 dark:text-emerald-400',
   },
   warn: {
-    ...{ icon: TriangleAlert, box: 'border-amber-500 bg-amber-500/10' },
+    ...{ icon: TriangleAlert, box: 'border-amber-500 bg-amber-50 dark:bg-amber-500/10' },
     className: 'text-amber-700 dark:text-amber-400',
   },
   bad: {
-    ...{ icon: OctagonAlert, box: 'border-red-600 bg-red-500/10 dark:border-red-500' },
+    ...{
+      icon: OctagonAlert,
+      box: 'border-red-600 bg-red-50 dark:bg-red-500/10 dark:border-red-500',
+    },
     className: 'text-red-700 dark:text-red-400',
   },
   unknown: {

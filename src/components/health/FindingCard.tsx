@@ -97,7 +97,7 @@ export function FindingCard({
           <FindingItems items={f.items} links />
 
           {f.readAt && (
-            <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               {t.health.card.readAt(new Date(f.readAt).toLocaleDateString(dates))}
             </p>
           )}
@@ -105,7 +105,7 @@ export function FindingCard({
           {accepted && f.acceptance && (
             <blockquote className="mt-2 border-l-2 border-amber-500/50 pl-2 text-xs text-slate-700 italic dark:text-slate-300">
               “{f.acceptance.reason}”
-              <span className="mt-0.5 block text-[11px] text-slate-600 dark:text-slate-400 not-italic">
+              <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400 not-italic">
                 {t.health.card.acceptedOn(
                   new Date(f.acceptance.acceptedAt).toLocaleDateString(dates),
                   f.severity,
@@ -122,7 +122,7 @@ export function FindingCard({
             </p>
           )}
           {f.acceptanceVoided && (
-            <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
               {f.severity === 'critical'
                 ? t.health.card.acceptanceVoidedCritical
                 : t.health.card.acceptanceVoided}

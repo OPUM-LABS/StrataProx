@@ -66,7 +66,7 @@ export function CodeBlock({
   const lines = code.replace(/\n$/, '').split('\n');
 
   return (
-    <figure className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+    <figure className="overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
       <figcaption
         className={`flex flex-wrap items-center gap-2 border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900 ${open ? 'border-b' : ''}`}
       >

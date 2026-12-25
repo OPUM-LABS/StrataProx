@@ -15,7 +15,7 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { useSide, useVersions } from './useSide.ts';
 
-const PANEL = 'rounded-lg border border-slate-200 dark:border-slate-800';
+const PANEL = 'bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800';
 
 /**
  * Two projects, or two versions of one: first what their differences mean, then the problems
@@ -321,7 +321,7 @@ function Numbers({ groups, all }: { groups: ReturnType<typeof compareProjects>; 
   const c = useT().projects.compareView;
   return (
     <div
-      className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800"
+      className="overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
       tabIndex={0}
       role="region"
       aria-label={c.numbers}

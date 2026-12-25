@@ -35,7 +35,7 @@ export function ProjectSyncBanner({
   return (
     <>
       {!canEdit && !quiet && (
-        <p className="rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-2 text-sm print:hidden">
+        <p className="rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-2 text-sm print:hidden">
           {look.viewer}
         </p>
       )}

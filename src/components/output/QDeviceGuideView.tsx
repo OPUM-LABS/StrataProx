@@ -20,10 +20,10 @@ const TONE: Record<QDeviceApplicability, { cls: string }> = {
     cls: 'border-slate-400/60 bg-slate-50 dark:border-slate-500/40 dark:bg-slate-950/30',
   },
   discouraged: {
-    cls: 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900/60',
+    cls: 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900',
   },
   'not-applicable': {
-    cls: 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900/60',
+    cls: 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900',
   },
 };
 
@@ -116,7 +116,7 @@ export function QDeviceGuideView({ explain = false }: { explain?: boolean }) {
               {!explain &&
                 s.commands?.map((c, j) => (
                   <div key={j}>
-                    <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-600 dark:text-slate-400 uppercase">
+                    <p className="mt-1 text-xs font-medium tracking-wide text-slate-600 dark:text-slate-400 uppercase">
                       {t.output.qdevice.on}{' '}
                       <span translate="no" className="normal-case">
                         {c.on}

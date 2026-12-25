@@ -39,7 +39,7 @@ export function OutcomeTags({ items }: { items: Outcome[] }) {
       {items.map((o) => (
         <li
           key={o.text}
-          className={`rounded-sm border border-slate-200 px-1.5 py-0.5 text-[11px] leading-4 dark:border-slate-700 ${META_TONE[o.tone]}`}
+          className={`rounded-sm border border-slate-200 px-1.5 py-0.5 text-xs leading-4 dark:border-slate-700 ${META_TONE[o.tone]}`}
         >
           {o.text}
         </li>

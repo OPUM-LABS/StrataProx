@@ -191,7 +191,7 @@ export function GuestCreate({ guest, creating }: { guest: Guest; creating: Guest
           {facts?.setup?.sshPasswords === false && <Banner tone="warning" title={c.keysOnly} />}
           {ready && !fresh && <p className="text-sm">{c.changed}</p>}
           {scan ? (
-            <div className="flex flex-col gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+            <div className="flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
               {scan.changed && (
                 <Banner tone="error" title={c.changedKey}>
                   {c.changedText}
@@ -233,7 +233,7 @@ export function GuestCreate({ guest, creating }: { guest: Guest; creating: Guest
         </p>
       )}
       {mine && (running || !ready || fresh) && (
-        <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
           <div role="status" className="text-sm font-medium">
             {running ? (
               <span className="flex items-start gap-2">
@@ -263,7 +263,7 @@ export function GuestCreate({ guest, creating }: { guest: Guest; creating: Guest
                 </summary>
                 <pre
                   tabIndex={0}
-                  className="mt-1 max-h-80 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] dark:bg-slate-800/60"
+                  className="mt-1 max-h-80 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs dark:bg-slate-800/60"
                 >
                   {mine.output}
                 </pre>

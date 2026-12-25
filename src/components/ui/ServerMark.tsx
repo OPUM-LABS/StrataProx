@@ -29,7 +29,7 @@ export function ServerMark({ field }: { field: string }) {
     return (
       <span
         title={m.fromTitle(hosts)}
-        className="inline-flex items-center gap-1 rounded-sm bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:bg-slate-950/60 dark:text-slate-300"
+        className="inline-flex items-center gap-1 rounded-sm bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-800 dark:bg-slate-950/60 dark:text-slate-300"
       >
         <ServerCog className="h-3 w-3" aria-hidden />
         {m.from}
@@ -43,7 +43,7 @@ export function ServerMark({ field }: { field: string }) {
         ? mark.value?.toUpperCase()
         : mark.value;
   return (
-    <span className="inline-flex items-center gap-1 rounded-sm bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+    <span className="inline-flex items-center gap-1 rounded-sm bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
       <TriangleAlert className="h-3 w-3" aria-hidden />
       {m.differs(hosts, mark.hosts.length, value ?? '')}
     </span>

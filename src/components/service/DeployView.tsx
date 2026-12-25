@@ -807,7 +807,7 @@ function ServerCard({
   return (
     <article
       data-guide={`host ${s.hostname}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border p-4 transition-opacity ${p.next || bringBack ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -1038,7 +1038,7 @@ function WitnessCard({
   return (
     <article
       data-guide={`host ${w.hostname || w.address}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -1174,7 +1174,7 @@ function PasswordInstall({
       {failed !== null && (
         <div role="alert" className="flex flex-col gap-1">
           <p className={bad}>{t.failed}</p>
-          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] dark:bg-slate-800/60">
+          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs dark:bg-slate-800/60">
             {failed}
           </pre>
         </div>
@@ -1346,7 +1346,7 @@ function Run({ run }: { run: DeployRun }) {
               tabIndex={0}
               aria-label={t.output}
               onScroll={follows}
-              className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
+              className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
             >
               {text || t.noOutput}
             </pre>
@@ -1360,7 +1360,7 @@ function Run({ run }: { run: DeployRun }) {
               role="region"
               aria-label={t.output}
               onScroll={follows}
-              className="max-h-96 overflow-auto rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
+              className="max-h-96 overflow-auto bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
             >
               <ScriptSummary text={text} />
             </div>

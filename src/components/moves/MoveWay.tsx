@@ -220,7 +220,7 @@ export function MoveWay({
   return (
     <ol className="flex flex-col gap-2">
       {returning && (
-        <li className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
+        <li className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
           <p className="text-sm font-semibold">{h.goBackNow(v.name)}</p>
           <p className="max-w-3xl text-sm">{h.goBackIntro}</p>
           {wayBack}

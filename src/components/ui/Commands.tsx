@@ -27,7 +27,7 @@ export function Commands({
         // Long lines scroll sideways, so keyboard users must be able to reach the block.
         tabIndex={0}
         aria-label={t.app.ui.commandsLabel}
-        className="min-w-0 flex-1 overflow-x-auto rounded-md px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-800 dark:text-slate-200 print:whitespace-pre-wrap"
+        className="min-w-0 flex-1 overflow-x-auto rounded-md px-3 py-2 font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200 print:whitespace-pre-wrap"
       >
         {lines
           ? lines.map((line, i) => (
@@ -57,7 +57,7 @@ export function Commands({
             setTimeout(() => setCopied(false), 1500);
           }
         }}
-        className="m-1.5 inline-flex shrink-0 items-center gap-1 rounded bg-white/80 px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-white dark:bg-slate-800/80 dark:text-slate-300 print:hidden"
+        className="m-1.5 inline-flex shrink-0 items-center gap-1 rounded bg-white/80 px-1.5 py-0.5 text-xs text-slate-700 hover:bg-white dark:bg-slate-800/80 dark:text-slate-300 print:hidden"
         aria-label={t.app.ui.copyCommands}
       >
         {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}

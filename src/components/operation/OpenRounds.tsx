@@ -15,7 +15,7 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
         <li key={r.kind}>
           <a
             href={toHash(r.route)}
-            className="flex items-start justify-between gap-3 rounded-md border-l-4 border-amber-500 bg-amber-500/10 px-4 py-3 text-sm hover:bg-amber-500/20 focus-visible:outline-2 focus-visible:outline-accent-500"
+            className="flex items-start justify-between gap-3 rounded-md border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm hover:bg-amber-500/20 focus-visible:outline-2 focus-visible:outline-accent-500"
           >
             <Construction
               className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"

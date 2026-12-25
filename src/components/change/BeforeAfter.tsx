@@ -35,7 +35,7 @@ export function BeforeAfter({
   const words = useT().projects.change.picture;
   const c = { ...words, before: from ?? words.before };
   const side = (title: string, servers: ChangePicture['before']) => (
-    <div className="min-w-0 flex-1 rounded-sm border border-slate-200 p-3 dark:border-slate-800">
+    <div className="min-w-0 flex-1 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-3 dark:border-slate-800">
       <p className="mb-2 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
         {title}
       </p>

@@ -18,7 +18,7 @@ export function Fold({ title, text, startsOpen = false, children }: FoldProps) {
   return (
     <details
       open={startsOpen || undefined}
-      className="group/fold rounded-sm border border-slate-200 dark:border-slate-800"
+      className="group/fold bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800"
     >
       <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-2.5 focus-visible:outline-2 focus-visible:outline-accent-500">
         <ChevronRight

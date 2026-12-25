@@ -203,7 +203,7 @@ export function RebuildView({
             {shown.map((c) => (
               <label
                 key={keyOf(c)}
-                className="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-accent-500 has-checked:bg-accent-500/5 dark:border-slate-800"
+                className="flex cursor-pointer items-start gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-accent-500 has-checked:bg-accent-500/5 dark:border-slate-800"
               >
                 <input
                   type="radio"

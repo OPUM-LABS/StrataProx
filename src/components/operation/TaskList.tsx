@@ -68,7 +68,7 @@ function Row({ routine }: { routine: Routine }) {
             <h3 className="text-sm font-medium wrap-anywhere">
               {step.title}
               {step.own && (
-                <span className="ml-2 rounded bg-slate-500/10 px-1.5 py-0.5 text-[11px] font-normal text-slate-700 dark:text-slate-300">
+                <span className="ml-2 rounded bg-slate-500/10 px-1.5 py-0.5 text-xs font-normal text-slate-700 dark:text-slate-300">
                   {o.task.own}
                 </span>
               )}
@@ -187,7 +187,7 @@ function RecordForm({ routine: { step, last } }: { routine: Routine }) {
   const possible = day !== '' && day <= today && (result === 'ok' || note.trim() !== '');
   return (
     <form
-      className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800"
+      className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800"
       onSubmit={(e) => {
         e.preventDefault();
         if (!possible) return;

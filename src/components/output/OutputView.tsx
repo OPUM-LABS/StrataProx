@@ -578,7 +578,7 @@ function NodePicker({
             className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 font-mono text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
               on
                 ? 'border-accent-500 bg-accent-500/10 font-semibold'
-                : 'border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-900'
+                : 'border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
             }`}
           >
             {n.hostname}

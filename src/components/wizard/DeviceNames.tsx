@@ -21,7 +21,7 @@ const chip = (on: boolean) =>
   `rounded-md border px-2 py-1 font-mono text-xs focus-visible:outline-2 focus-visible:outline-accent-500 ${
     on
       ? 'border-accent-500 bg-accent-500/10'
-      : 'border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-900'
+      : 'border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
   }`;
 
 /** Switches, storage, backup server, UPS …: a name typed in for each, or a pattern for all. */

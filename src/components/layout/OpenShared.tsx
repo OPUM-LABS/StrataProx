@@ -40,7 +40,7 @@ export function OpenShared({
   }, [result]);
 
   const box =
-    'mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-xl border p-6 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60';
+    'mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-xl border p-6 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 
   if (!result)
     return (

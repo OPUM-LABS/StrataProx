@@ -23,7 +23,7 @@ export function ServerProgress({
   const next = waiting.includes(selected - 1) ? undefined : waiting[0];
   return (
     <section aria-label={t.title} className="flex flex-col gap-3">
-      <ul className="max-h-96 divide-y divide-slate-200 overflow-y-auto rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
+      <ul className="max-h-96 divide-y divide-slate-200 overflow-y-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
         {plan.nodes.map((n, i) => {
           const on = n.index === selected;
           return (
@@ -32,7 +32,7 @@ export function ServerProgress({
               className={`relative flex min-h-11 flex-wrap items-center gap-x-5 gap-y-1 border-l-4 px-3 py-2 ${
                 on
                   ? 'border-l-accent-500 bg-accent-500/10'
-                  : 'border-l-transparent hover:bg-slate-100 dark:hover:bg-slate-900'
+                  : 'border-l-transparent hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               {/* The whole row can be clicked. */}

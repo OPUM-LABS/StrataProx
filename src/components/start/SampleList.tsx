@@ -13,7 +13,7 @@ export function SampleList({ onPick }: { onPick: (sample: Sample) => void }) {
             <button
               type="button"
               onClick={() => onPick(s)}
-              className="flex h-full w-full cursor-pointer flex-col gap-1.5 rounded-lg border border-slate-200 p-4 text-left transition-colors hover:border-accent-500 hover:bg-accent-500/5 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
+              className="flex h-full w-full cursor-pointer flex-col gap-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 p-4 text-left transition-colors hover:border-accent-500 hover:bg-accent-500/5 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
             >
               <span className="text-sm font-semibold">{text.title}</span>
               <span className="text-xs text-slate-600 dark:text-slate-400">{text.description}</span>
@@ -21,7 +21,7 @@ export function SampleList({ onPick }: { onPick: (sample: Sample) => void }) {
                 {s.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                   >
                     {tags[tag] ?? tag}
                   </span>

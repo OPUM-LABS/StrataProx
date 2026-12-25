@@ -101,7 +101,7 @@ export function StartView({
                   type="button"
                   aria-pressed={what === 'running' ? undefined : active}
                   onClick={() => (what === 'running' ? onRunning() : onChoose(what))}
-                  className={`flex h-full w-full cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-colors hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 ${active ? 'border-accent-500 bg-accent-500/14' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60'}`}
+                  className={`flex h-full w-full cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-colors hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 ${active ? 'border-accent-500 bg-accent-500/14' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}
                 >
                   <Icon
                     className="mt-0.5 h-5 w-5 shrink-0 text-accent-700 dark:text-accent-400"

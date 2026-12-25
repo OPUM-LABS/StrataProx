@@ -24,7 +24,7 @@ export function DeployServers({
       <h2 id="plan-servers" className="text-lg font-semibold">
         {v.title}
       </h2>
-      <ul className="divide-y divide-slate-200 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
+      <ul className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
         {servers.map((s, i) => (
           <li key={s.index} className="flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2.5">
             <span className="min-w-20 font-mono text-sm">{s.hostname}</span>

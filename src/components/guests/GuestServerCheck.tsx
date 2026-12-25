@@ -39,7 +39,7 @@ export function GuestServerCheck() {
                   </Button>
                 )}
               </div>
-              <ul className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+              <ul className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
                 {unknown.map((g) => (
                   <li
                     key={`${g.node}-${g.id}`}

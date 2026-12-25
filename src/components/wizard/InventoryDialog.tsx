@@ -254,7 +254,7 @@ function LoadedServer({
   return (
     <section
       aria-label={facts?.host || loaded.source}
-      className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+      className="flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
     >
       <header className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">

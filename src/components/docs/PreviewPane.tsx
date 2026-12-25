@@ -35,7 +35,7 @@ export function PreviewPane({
       id="docs-preview"
       data-section="docs-preview"
       aria-labelledby="docs-preview-title"
-      className="flex min-w-0 scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-col rounded-sm border border-slate-300 xl:sticky xl:top-[calc(var(--header-h,4rem)+1rem)] xl:h-[calc(100vh-var(--header-h,4rem)-2rem)] dark:border-slate-700"
+      className="flex min-w-0 scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-col bg-white dark:bg-slate-900 rounded-sm border border-slate-300 xl:sticky xl:top-[calc(var(--header-h,4rem)+1rem)] xl:h-[calc(100vh-var(--header-h,4rem)-2rem)] dark:border-slate-700"
     >
       <div className="flex flex-wrap items-center gap-2 bg-slate-200 px-3 py-1.5 dark:bg-slate-800">
         <h2 id="docs-preview-title" className="min-w-0 flex-1 truncate text-base font-semibold">

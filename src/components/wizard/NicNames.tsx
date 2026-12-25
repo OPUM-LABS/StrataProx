@@ -173,7 +173,7 @@ export function NicNames() {
         </table>
       </div>
 
-      <details className="group rounded-lg border border-slate-200 dark:border-slate-800">
+      <details className="group bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
           <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
           {s.identifyTitle}

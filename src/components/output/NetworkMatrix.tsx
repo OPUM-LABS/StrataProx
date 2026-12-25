@@ -52,7 +52,7 @@ export function NetworkMatrix() {
                   <td translate="no" className={`${td} font-mono text-xs`}>
                     {vlanLabel(a, t.output.network.untagged)}
                     {a.role === 'vm' && a.vlan !== null && !a.vnet && (
-                      <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="block font-sans text-xs text-slate-600 dark:text-slate-400">
                         {t.output.network.perGuestNic}
                       </span>
                     )}
@@ -63,7 +63,7 @@ export function NetworkMatrix() {
                   <td translate="no" className={`${td} font-mono text-xs`}>
                     {a.hostAddressed ? addressRange(config, plan, a.role) : '—'}
                     {a.sharesAddressWith && (
-                      <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="block font-sans text-xs text-slate-600 dark:text-slate-400">
                         {t.output.network.sharesAddress(roleLabel(a.sharesAddressWith))}
                       </span>
                     )}
@@ -98,7 +98,7 @@ export function NetworkMatrix() {
                 <td translate="no" className={`${td} font-mono text-xs whitespace-nowrap`}>
                   {r.address}
                   {r.suggested && (
-                    <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
+                    <span className="block font-sans text-xs text-slate-600 dark:text-slate-400">
                       {t.output.network.suggested}
                     </span>
                   )}
@@ -223,7 +223,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           {icon}

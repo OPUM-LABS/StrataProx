@@ -207,7 +207,7 @@ function Choose({
         {shown.map((x) => (
           <label
             key={x.guest.id}
-            className="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-accent-500 has-checked:bg-accent-500/5 dark:border-slate-800"
+            className="flex cursor-pointer items-start gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-accent-500 has-checked:bg-accent-500/5 dark:border-slate-800"
           >
             <input
               type="radio"
@@ -267,7 +267,7 @@ function Choose({
                     type="button"
                     aria-pressed={v === volume}
                     onClick={() => setTyped({ guest: guest.id, volume: v })}
-                    className="rounded-sm border border-slate-300 px-2 py-1 text-left font-mono text-xs break-all hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 aria-pressed:border-accent-500 aria-pressed:bg-accent-500/10 dark:border-slate-700"
+                    className="bg-white dark:bg-slate-900 rounded-sm border border-slate-300 px-2 py-1 text-left font-mono text-xs break-all hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 aria-pressed:border-accent-500 aria-pressed:bg-accent-500/10 dark:border-slate-700"
                   >
                     {v}
                   </button>
@@ -527,7 +527,7 @@ function GiveUp({ test, onDone }: { test: RestoreTest; onDone: () => void }) {
       </div>
     );
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-slate-300 p-4 dark:border-slate-700">
+    <section className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-4 dark:border-slate-700">
       <h2 className="text-sm font-semibold">{t.giveUp}</h2>
       <p className="text-sm">{t.giveUpText}</p>
       <RunStep kind="restore" step="remove" node={node} host={test.on}>

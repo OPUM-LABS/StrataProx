@@ -66,7 +66,7 @@ export function PassOnCard() {
       {to !== '' && (
         <div
           role="status"
-          className="flex flex-col gap-4 rounded-md border-l-4 border-accent-500 bg-accent-500/5 px-4 py-3"
+          className="flex flex-col gap-4 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/5 px-4 py-3"
         >
           {to === 'customer' && (
             <>

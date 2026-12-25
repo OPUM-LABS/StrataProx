@@ -38,7 +38,7 @@ export function CapacityCard({
 }) {
   const width = (share: number) => `${Math.round(share * 100)}%`;
   return (
-    <div className="@container rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+    <div className="@container bg-white dark:bg-slate-900 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <dl
         className={`grid grid-cols-2 gap-4 ${stats.length === 2 ? '@md:grid-cols-3' : '@lg:grid-cols-4'}`}
       >
@@ -77,7 +77,7 @@ export function CapacityCard({
             />
           )}
         </div>
-        <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-600 dark:text-slate-400">
+        <div className="mt-1 flex justify-between font-mono text-[11px] text-slate-600 dark:text-slate-400">
           <span>0</span>
           <span>{scale}</span>
           <span>{usable}</span>

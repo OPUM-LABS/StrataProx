@@ -143,7 +143,7 @@ export function TopBar({
   return (
     <header
       ref={header}
-      className="relative z-20 border-b sm:sticky sm:top-0 border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden"
+      className="relative z-20 border-b sm:sticky sm:top-0 border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 print:hidden"
     >
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 max-sm:gap-x-2 max-sm:py-2 sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -187,7 +187,7 @@ export function TopBar({
             {/* In one row of its own where there is no room beside the name; it scrolls then. */}
             <ul
               ref={tabs}
-              className="flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto lg:flex-wrap dark:border-slate-800 dark:bg-slate-900"
+              className="flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto lg:flex-wrap dark:border-slate-800 dark:bg-slate-950"
             >
               {tab('wizard', t.app.topBar.wizard, Wand2)}
               {!preparing && tab('guests', t.guests.title, Boxes)}

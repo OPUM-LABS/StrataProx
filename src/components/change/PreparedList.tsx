@@ -127,7 +127,7 @@ function Row({ prepared: p, running }: { prepared: Prepared; running: string | n
       {fit.fewer && <Note text={t.fewer} />}
       {target && asks && (
         <form
-          className="flex flex-col gap-3 rounded-md border-l-4 border-amber-500 bg-amber-500/10 px-4 py-3"
+          className="flex flex-col gap-3 rounded-md border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-500/10 px-4 py-3"
           onSubmit={(e) => {
             e.preventDefault();
             const next = withPrepared(

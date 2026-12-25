@@ -66,7 +66,7 @@ export function Segmented<T extends string>({
     <fieldset
       data-field={field}
       disabled={Boolean(inactive)}
-      className={`flex flex-col gap-1.5 ${inactive ? 'cursor-not-allowed' : ''}`}
+      className={`flex min-w-0 flex-col gap-1.5 ${inactive ? 'cursor-not-allowed' : ''}`}
     >
       <legend
         className={
@@ -80,7 +80,7 @@ export function Segmented<T extends string>({
         className={`${inactive ? 'pointer-events-none opacity-50' : ''} ${
           isCards
             ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
-            : `inline-flex w-fit divide-x divide-slate-300 overflow-hidden rounded-sm border border-slate-300 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-950 ${size === 'sm' ? 'flex-nowrap' : 'flex-wrap'}`
+            : `inline-flex w-fit divide-x divide-slate-300 overflow-hidden rounded-sm border border-slate-300 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-950 ${size === 'sm' ? 'max-w-full flex-nowrap overflow-x-auto!' : 'flex-wrap'}`
         }`}
       >
         {options.map((opt) => {
@@ -106,8 +106,8 @@ export function Segmented<T extends string>({
                     checked
                       ? `border-accent-500 ${ACTIVE}`
                       : opt.disabled
-                        ? 'border-dashed border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400'
-                        : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600'
+                        ? 'border-dashed border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-400'
+                        : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                   }`}
                 >
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
@@ -117,7 +117,7 @@ export function Segmented<T extends string>({
                       <span className="min-w-0">{opt.label}</span>
                     </span>
                     {opt.badge && (
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
                         {opt.badge}
                       </span>
                     )}
@@ -135,7 +135,7 @@ export function Segmented<T extends string>({
                     checked
                       ? `font-medium inset-ring inset-ring-accent-500 ${ACTIVE}`
                       : opt.disabled
-                        ? 'text-slate-400 dark:text-slate-600'
+                        ? 'text-slate-500 opacity-70'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
                   }`}
                 >

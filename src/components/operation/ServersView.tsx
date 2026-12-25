@@ -222,7 +222,7 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
             target="_blank"
             rel="noreferrer"
             title={t.webTitle(s.host)}
-            className="inline-flex items-center gap-2 rounded-sm border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:hover:bg-slate-900"
+            className="inline-flex items-center gap-2 rounded-sm border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             <ExternalLink className="h-4 w-4" aria-hidden />
             {t.web}

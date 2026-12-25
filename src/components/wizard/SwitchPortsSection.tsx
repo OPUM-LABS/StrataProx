@@ -212,7 +212,7 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
             <span className={muted}>{s.byYou}</span>
           ) : (
             <>
-              <span className="rounded-sm border border-dashed border-slate-400 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-500 dark:text-slate-300">
+              <span className="rounded-sm border border-dashed border-slate-400 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-500 dark:text-slate-300">
                 {s.byApp}
               </span>
               <Button variant="ghost" className="text-xs!" onClick={() => set(asDrawn(all, face))}>

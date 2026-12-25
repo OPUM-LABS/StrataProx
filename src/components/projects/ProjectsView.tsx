@@ -178,7 +178,7 @@ export function ProjectsView({
       {chosen && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3 text-sm"
         >
           <p className="font-medium">{chosen.length === 0 ? t.choose : t.chooseOther}</p>
           <Button onClick={() => setChosen(null)}>{t.cancel}</Button>
@@ -314,7 +314,7 @@ function Group({
     <>
       {tiles(shown.filter((e) => !isKept(e)))}
       {shown.some(isKept) && (
-        <details className="group/kept rounded-sm border border-slate-300 dark:border-slate-700">
+        <details className="group/kept bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:border-slate-700">
           <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent-500">
             <ChevronRight
               className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-open/kept:rotate-90"

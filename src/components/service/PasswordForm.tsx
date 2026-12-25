@@ -86,7 +86,7 @@ export function PasswordForm({
       {output !== null && (
         <div role="alert" className="flex flex-col gap-1">
           <p className="text-sm text-red-700 dark:text-red-400">{t.reading.printed}</p>
-          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] whitespace-pre-wrap dark:bg-slate-800/60">
+          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs whitespace-pre-wrap dark:bg-slate-800/60">
             {output}
           </pre>
         </div>

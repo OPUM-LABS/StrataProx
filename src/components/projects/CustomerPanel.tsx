@@ -85,7 +85,7 @@ export function CustomerPanel({
     return right ? [{ name: shownName(u), right }] : [];
   });
   return (
-    <div className="flex flex-col gap-5 rounded-sm border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900/60">
+    <div className="flex flex-col gap-5 rounded-sm border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
       {error && <Banner tone="error" title={error} />}
       {saved && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">

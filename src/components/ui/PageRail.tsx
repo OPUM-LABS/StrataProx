@@ -50,7 +50,7 @@ export function PageRail({
                 {count > 0 && (
                   <span
                     title={countLabel}
-                    className="relative rounded-sm bg-amber-500 px-1.5 font-mono text-[11px] leading-4 font-semibold text-slate-950"
+                    className="relative rounded-sm bg-amber-500 px-1.5 font-mono text-xs leading-4 font-semibold text-slate-950"
                   >
                     <span aria-hidden>{count}</span>
                     <span className="sr-only">{countLabel}</span>

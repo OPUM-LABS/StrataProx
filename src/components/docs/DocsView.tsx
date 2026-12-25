@@ -297,7 +297,7 @@ function ExportCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-sm border border-slate-200 p-4 dark:border-slate-800">
+    <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-4 dark:border-slate-800">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <Icon className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
         {title}

@@ -57,7 +57,7 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
   const command = repair.some((f) => f.state === 'update') ? commandOf(m) : null;
   return (
     <details open={open} className="group">
-      <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:bg-slate-900">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:bg-slate-800">
         <span className="flex min-w-48 flex-1 flex-wrap items-center gap-x-2 text-sm font-medium break-words">
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
           {m.name}
@@ -224,7 +224,7 @@ function Findings({ findings }: { findings: Finding[] }) {
   // On a phone the cells lie below each other: the holes would be out of sight otherwise.
   const cell = 'px-2 py-2 align-top max-sm:block max-sm:py-1';
   return (
-    <div className="relative overflow-x-auto rounded-sm border border-slate-200 dark:border-slate-800">
+    <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
       <table className="w-full text-sm max-sm:block">
         <thead className="border-b max-sm:sr-only border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
           <tr>

@@ -138,7 +138,7 @@ function Moving() {
   return (
     <a
       href={toHash({ view: 'moves' })}
-      className="flex items-start gap-3 rounded-sm border border-slate-200 p-4 text-sm hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-800"
+      className="flex items-start gap-3 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-4 text-sm hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-800"
     >
       <ArrowRightLeft
         className="mt-0.5 h-5 w-5 shrink-0 text-accent-700 dark:text-accent-400"
@@ -182,7 +182,7 @@ function Card({
     <li
       data-change-card={id}
       aria-labelledby={heading}
-      className="flex min-w-0 flex-col gap-2 rounded-sm border border-slate-200 p-4 dark:border-slate-800"
+      className="flex min-w-0 flex-col gap-2 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-4 dark:border-slate-800"
     >
       <h3 id={heading} className="flex items-center gap-2 text-sm font-semibold">
         <Icon aria-hidden className="h-4 w-4 shrink-0 text-accent-700 dark:text-accent-400" />

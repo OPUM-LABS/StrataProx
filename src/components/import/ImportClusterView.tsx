@@ -288,7 +288,7 @@ function Gaps({ project, created }: { project: ProjectData; created: boolean }) 
     [project, locale],
   );
   return (
-    <section className="rounded-lg border border-slate-200 dark:border-slate-800">
+    <section className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
       <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
         <h3 className="font-semibold">{c.gaps}</h3>
         <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
@@ -366,7 +366,7 @@ function Group({
       .filter((l) => l.area === area)
       .sort((a, b) => Number(a.state === 'missing') - Number(b.state === 'missing'));
   return (
-    <section className="rounded-lg border border-slate-200 dark:border-slate-800">
+    <section className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
       <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
         <h3 className="font-semibold">{title}</h3>
         <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{hint}</p>

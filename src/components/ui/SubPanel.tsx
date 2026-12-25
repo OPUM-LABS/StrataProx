@@ -16,7 +16,10 @@ interface SubPanelProps {
  */
 export function SubPanel({ title, meta, children, field }: SubPanelProps) {
   return (
-    <div data-field={field} className="rounded-sm border border-slate-200 dark:border-slate-800">
+    <div
+      data-field={field}
+      className="bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-2.5">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
         {meta}

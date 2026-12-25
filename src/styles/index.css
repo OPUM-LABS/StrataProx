@@ -27,21 +27,30 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /*
-   * v1.11 item 2: a precision-tool palette. Tailwind's blue-tinted slate becomes a neutral
-   * charcoal (950 canvas, 900 surface, 800 hairline, 400 muted text, 100 text), so every
-   * component follows without renaming its classes.
+   * Steel, for long hours at the screen: every level can be told apart by its colour and not only
+   * by a line, and nothing is black or white, as bright text on black glares. 950 is the page and
+   * what lies deeper (fields), 900 what lies on it (sections, panels), 800 their headers and hovers,
+   * 700 their lines, 400 quiet text, 100 text. tests/theme.test.ts keeps the steps and the contrast.
    */
-  --color-slate-50: #fafafa;
-  --color-slate-100: #f4f4f5;
-  --color-slate-200: #e4e4e7;
-  --color-slate-300: #d4d4d8;
-  --color-slate-400: #a1a1aa;
-  --color-slate-500: #71717a;
-  --color-slate-600: #52525b;
-  --color-slate-700: #3f3f46;
-  --color-slate-800: #26262b;
-  --color-slate-900: #141417;
-  --color-slate-950: #0d0d0f;
+  --color-slate-50: #f3f6fa;
+  --color-slate-100: #e2e8f0;
+  --color-slate-200: #d6dde7;
+  --color-slate-300: #c9d2de;
+  --color-slate-400: #b3bfce;
+  --color-slate-500: #8493a8;
+  --color-slate-600: #5f7189;
+  --color-slate-700: #475870;
+  --color-slate-800: #2d3a4b;
+  --color-slate-900: #1e2835;
+  --color-slate-950: #10161f;
+
+  /* A step larger than usual, with room between the lines: much of the app is reading. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
 
   /* Proxmox orange, the only accent: active step, focus ring, primary button. */
   --color-accent-50: #fff4eb;
@@ -56,12 +65,15 @@
   --color-accent-900: #5c2d00;
   --color-accent-950: #331900;
 
+  /* A little lighter than usual, so that it can be read on the header of a section too. */
+  --color-red-400: #ff8285;
+
   /* One muted green, for passed checks and “nothing interrupted” only (decision (b)). */
   --color-emerald-50: #f1f6f3;
   --color-emerald-100: #ddebe2;
   --color-emerald-200: #bbd6c5;
   --color-emerald-300: #8fbba0;
-  --color-emerald-400: #63a07b;
+  --color-emerald-400: #7ab693;
   --color-emerald-500: #3f8a5e;
   --color-emerald-600: #2f734d;
   --color-emerald-700: #255c3e;
@@ -74,7 +86,7 @@
   --color-blue-100: #dbe8f4;
   --color-blue-200: #b9d2e9;
   --color-blue-300: #8fb6d9;
-  --color-blue-400: #6ba0ce;
+  --color-blue-400: #7fb1dc;
   --color-blue-500: #4583b9;
   --color-blue-600: #33699a;
   --color-blue-700: #29537b;
@@ -113,7 +125,7 @@
 
 /*
  * The light mode, on screen: the same levels as the dark one, so that both show the same parts.
- * The page (slate-50) is a warm grey, what lies on it (white) is lighter, as slate-900 is on
+ * The page (slate-50) is a cool grey, what lies on it (white) is lighter, as slate-900 is on
  * slate-950; headers, hovers and code are slate-100, as slate-800 is there. Notes have a tint and
  * not only a line. The dark end of the scales (dark mode) is untouched. In print everything lies
  * on white paper and is drawn by its 1px lines.
@@ -121,15 +133,16 @@
 @media screen {
   :root:not(.dark) {
     --color-white: #ffffff;
-    --color-slate-50: #f3f3f0;
-    --color-slate-100: #e8e8e4;
-    --color-slate-200: #d2d2cc;
-    --color-slate-300: #b6b6af;
-    --color-slate-500: #62625b;
-    --color-slate-600: #484842;
-    --color-slate-700: #33332d;
-    --color-slate-800: #222220;
-    --color-slate-900: #111111;
+    --color-slate-50: #edf0f4;
+    --color-slate-100: #dfe5ec;
+    --color-slate-200: #cdd5df;
+    --color-slate-300: #aab6c4;
+    --color-slate-400: #8593a4;
+    --color-slate-500: #556272;
+    --color-slate-600: #42505f;
+    --color-slate-700: #2e3947;
+    --color-slate-800: #1f2935;
+    --color-slate-900: #141b24;
     --color-accent-50: #fff0e0;
     --color-amber-50: #fdf1d8;
     --color-red-50: #fce9e6;
@@ -160,7 +173,7 @@
 
 @layer base {
   html {
-    @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 dark:antialiased;
     /* Numbers line up in columns everywhere: counts, sizes, addresses, progress. */
     font-variant-numeric: tabular-nums;
   }

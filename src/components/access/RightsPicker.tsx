@@ -31,7 +31,7 @@ export function RightsPicker({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">{r.title}</legend>
-      <div className="rounded-sm border border-slate-300 dark:border-slate-700">
+      <div className="bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:border-slate-700">
         <Line
           name={r.all}
           hint={r.allHint}

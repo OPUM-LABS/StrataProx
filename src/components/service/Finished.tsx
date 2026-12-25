@@ -49,7 +49,7 @@ export function Finished({ children }: { children: ReactNode }) {
     <>
       <section
         aria-labelledby="deploy-finished"
-        className={`flex flex-col gap-4 rounded-md border-l-4 p-5 ${ready ? 'border-emerald-600 bg-emerald-500/10 dark:border-emerald-500' : 'border-amber-500 bg-amber-500/10'}`}
+        className={`flex flex-col gap-4 rounded-md border-l-4 p-5 ${ready ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 dark:border-emerald-500' : 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'}`}
       >
         <div>
           <h2 id="deploy-finished" className="text-xl font-semibold">
@@ -115,7 +115,7 @@ function Group({
   more: (n: number) => string;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-md border border-slate-300 p-4 text-sm dark:border-slate-700">
+    <section className="flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-4 text-sm dark:border-slate-700">
       <h3 className="flex items-center gap-2 font-semibold">
         <Icon className="h-4 w-4 shrink-0" aria-hidden />
         {title}

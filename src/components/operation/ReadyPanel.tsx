@@ -148,7 +148,7 @@ export function ReadyPanel() {
           <p>{open.length === 0 ? t.allReadyText : t.openText}</p>
         </Banner>
       </div>
-      <ul className="flex flex-col divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+      <ul className="flex flex-col divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
         {items.map((i) => {
           const { icon: Icon, className } = ICON[i.state];
           return (

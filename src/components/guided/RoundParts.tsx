@@ -195,7 +195,7 @@ export function GiveUp({
       </div>
     );
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-slate-300 p-4 dark:border-slate-700">
+    <section className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-4 dark:border-slate-700">
       <h2 className="text-sm font-semibold">{t.title}</h2>
       <p className="text-sm">{text ?? (blocks.length > 0 ? t.text : t.nothing)}</p>
       {node !== null && blocks.some((b) => b.on !== '') && (

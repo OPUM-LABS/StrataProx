@@ -55,7 +55,7 @@ export function StepGuide({
   return (
     <section
       aria-labelledby={id}
-      className="@container flex flex-col gap-4 rounded-sm border border-slate-300 p-4 dark:border-slate-700 print:hidden"
+      className="@container flex flex-col gap-4 bg-white dark:bg-slate-900 rounded-sm border border-slate-300 p-4 dark:border-slate-700 print:hidden"
     >
       <h2 id={id} className="text-base font-semibold">
         {title}
@@ -98,7 +98,7 @@ export function StepGuide({
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
         <div className="min-w-0 flex-1 basis-72" role="status">
           <p className="flex items-center gap-2 text-sm font-semibold">
             {busy && (

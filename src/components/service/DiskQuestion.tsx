@@ -66,7 +66,7 @@ export function DiskQuestion({
         {t.title(q.host)}
       </p>
       <p className="text-sm">{t.intro}</p>
-      <ul className="divide-y divide-slate-200 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
+      <ul className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
         {disks.map((d) => (
           <li key={d.name}>
             <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5">

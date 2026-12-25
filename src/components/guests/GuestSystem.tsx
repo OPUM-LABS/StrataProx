@@ -26,7 +26,7 @@ export function GuestSystem({ guest, live }: { guest: Guest; live: LiveGuest }) 
   return (
     <section
       data-section="guest-system"
-      className="rounded-md border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
+      className="bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
     >
       <h2 className="text-xs text-slate-600 dark:text-slate-400">{t.title}</h2>
       <p className="font-medium break-words">{name || t.unknown}</p>

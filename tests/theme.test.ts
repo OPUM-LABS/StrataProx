@@ -35,9 +35,9 @@ describe('the light and the dark mode', () => {
       [dark, 'slate-950', 'slate-900', 'slate-800'],
     ] as const;
     for (const [c, page, surface, header] of levels) {
-      expect(contrast(c[page]!, c[surface]!), surface).toBeGreaterThan(1.05);
+      expect(contrast(c[page]!, c[surface]!), surface).toBeGreaterThan(1.13);
       expect(contrast(c[page]!, c[header]!), header).toBeGreaterThan(1.05);
-      expect(contrast(c[surface]!, c[header]!), header).toBeGreaterThan(1.1);
+      expect(contrast(c[surface]!, c[header]!), header).toBeGreaterThan(1.2);
     }
     // A note is more than its line.
     for (const tint of ['amber-50', 'red-50', 'emerald-50', 'accent-50'])
@@ -47,7 +47,15 @@ describe('the light and the dark mode', () => {
   it('have text that can be read on every level', () => {
     const inks = {
       light: ['slate-500', 'slate-600', 'slate-700', 'accent-700', 'amber-700', 'emerald-700'],
-      dark: ['slate-400', 'slate-300', 'slate-100', 'accent-400', 'emerald-400'],
+      dark: [
+        'slate-400',
+        'slate-300',
+        'slate-100',
+        'accent-400',
+        'emerald-400',
+        'red-400',
+        'blue-400',
+      ],
     };
     for (const ink of inks.light)
       for (const on of ['slate-50', 'white', 'slate-100'])
@@ -55,6 +63,23 @@ describe('the light and the dark mode', () => {
     for (const ink of inks.dark)
       for (const on of ['slate-950', 'slate-900', 'slate-800'])
         expect(contrast(dark[ink]!, dark[on]!), `${ink} on ${on}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('do not glare, and quiet text is no strain either', () => {
+    // Bright text on black seems to bleed; that made the first dark mode tiring.
+    expect(contrast(dark['slate-100']!, dark['slate-900']!)).toBeLessThan(13);
+    expect(contrast(dark['slate-100']!, dark['slate-950']!)).toBeLessThan(15);
+    for (const on of ['slate-950', 'slate-900', 'slate-800'])
+      expect(contrast(dark['slate-400']!, dark[on]!), on).toBeGreaterThan(6);
+    for (const on of ['slate-50', 'white', 'slate-100'])
+      expect(contrast(light['slate-600']!, light[on]!), on).toBeGreaterThan(6);
+    expect(css).toContain('--text-xs: 0.8125rem;');
+    expect(css).toContain('--text-sm: 0.9375rem;');
+  });
+
+  it('draw a section on a surface of its own', () => {
+    const section = readFileSync('src/components/ui/FormSection.tsx', 'utf8');
+    expect(section).toMatch(/className="[^"]*bg-white dark:bg-slate-900 rounded-sm border/);
   });
 
   it('do not lose the colour of a line in the dark', () => {

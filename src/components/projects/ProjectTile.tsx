@@ -53,9 +53,7 @@ const BADGE = {
 
 function Badge({ kind, children }: { kind: keyof typeof BADGE; children: React.ReactNode }) {
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${BADGE[kind]}`}>
-      {children}
-    </span>
+    <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${BADGE[kind]}`}>{children}</span>
   );
 }
 
@@ -124,7 +122,7 @@ export function ProjectTile({
   return (
     <li
       data-project={entry.id}
-      className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-white p-4 dark:bg-slate-900/60 ${choice?.chosen ? 'bg-accent-500/14! ' : ''}${active ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-white p-4 dark:bg-slate-900 ${choice?.chosen ? 'bg-accent-500/14! ' : ''}${active ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
     >
       <div className="flex flex-col gap-2">
         {renaming ? (

@@ -13,7 +13,7 @@ export function GuestsInChange() {
   return (
     <section
       aria-label={c.title}
-      className="rounded-md border border-slate-300 px-4 py-3 text-sm dark:border-slate-700"
+      className="bg-white dark:bg-slate-900 rounded-md border border-slate-300 px-4 py-3 text-sm dark:border-slate-700"
     >
       <p className="font-semibold">
         {c.title}: {c.count(create, open.length - create)}

@@ -15,7 +15,7 @@ export function RealDevices({ live }: { live: LiveGuest }) {
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-sm font-medium">{t.title}</h3>
-      <div className="relative overflow-x-auto rounded-sm border border-slate-200 dark:border-slate-800">
+      <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <tr>

@@ -31,7 +31,8 @@ import { EnterNas } from './EnterNas.tsx';
 
 const NONE: Noted[] = [];
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
-const box = 'rounded-md border border-slate-200 p-3 dark:border-slate-800';
+const box =
+  'bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800';
 
 /** Linux machines beside the cluster, or VMs from the inside: connecting, reading, removing. */
 export function Devices({

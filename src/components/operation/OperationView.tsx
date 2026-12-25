@@ -264,7 +264,7 @@ function Today({ day }: { day: Day }) {
       <DoubtNote readAt={state.readAt} failedAt={failedAt} />
       {quiet && <p className="text-sm">{o.nothingDue}</p>}
       {(unread || (state.stale && !failedAt)) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
           <p className="min-w-0 flex-1 basis-64 text-sm">{unread ? o.neverRead : o.oldRead}</p>
           <ReadLine primary />
         </div>

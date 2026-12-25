@@ -67,7 +67,7 @@ function Window({ into }: { into: Into }) {
           <p className="mt-1 text-slate-600 dark:text-slate-400">{t.text}</p>
         </header>
         {hasService && isAdmin && known && !cluster && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
             <p className="min-w-0 flex-1 basis-60">{t.connectText}</p>
             <Button
               variant="primary"

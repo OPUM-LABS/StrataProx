@@ -104,7 +104,7 @@ export function UsersSection({
         {USER_ROLES.map((r) => (
           <label
             key={r}
-            className="flex cursor-pointer items-start gap-2.5 rounded-md border border-slate-300 px-3 py-2.5 has-checked:border-accent-500 has-checked:bg-accent-500/10 has-focus-visible:outline-2 has-focus-visible:outline-accent-500 dark:border-slate-700"
+            className="flex cursor-pointer items-start gap-2.5 bg-white dark:bg-slate-900 rounded-md border border-slate-300 px-3 py-2.5 has-checked:border-accent-500 has-checked:bg-accent-500/10 has-focus-visible:outline-2 has-focus-visible:outline-accent-500 dark:border-slate-700"
           >
             <input
               type="radio"
@@ -205,7 +205,7 @@ export function UsersSection({
         </div>
       )}
       {!users.some((u) => u.role === 'admin' && u.name !== me && u.state === 'ready') && (
-        <p className="rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-2 text-sm">
+        <p className="rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-2 text-sm">
           <span className="font-medium">{t.onlyOne.title}.</span> {t.onlyOne.text}
         </p>
       )}

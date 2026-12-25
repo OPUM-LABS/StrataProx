@@ -107,7 +107,7 @@ export function GuestNow({ live }: { live: LiveGuest }) {
   return (
     <section
       aria-label={t.title}
-      className="rounded-sm border border-slate-300 px-4 py-3 dark:border-slate-700"
+      className="bg-white dark:bg-slate-900 rounded-sm border border-slate-300 px-4 py-3 dark:border-slate-700"
     >
       {at && (
         <p

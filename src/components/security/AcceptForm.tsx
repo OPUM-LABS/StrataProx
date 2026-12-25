@@ -24,7 +24,7 @@ export function AcceptForm({
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="my-2 flex max-w-xl flex-col gap-3 rounded-md border border-slate-300 p-3 text-sm dark:border-slate-700"
+      className="my-2 flex max-w-xl flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-3 text-sm dark:border-slate-700"
       onSubmit={(e) => {
         e.preventDefault();
         setBusy(true);

@@ -76,7 +76,7 @@ export function ServiceCard({
             {parts.map((p, i) => (
               <li
                 key={p.id}
-                className="flex items-center gap-2 rounded-sm border border-slate-200 px-2 py-1.5 text-sm dark:border-slate-800"
+                className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 px-2 py-1.5 text-sm dark:border-slate-800"
               >
                 <span className="w-5 shrink-0 text-right tabular-nums" aria-hidden>
                   {i + 1}.

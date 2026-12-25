@@ -119,7 +119,7 @@ export function MenuButton({
                   </span>
                 )}
                 {item.warn && (
-                  <span className="ml-auto rounded-sm bg-amber-500/15 px-1.5 text-[11px] whitespace-nowrap text-amber-800 dark:text-amber-300">
+                  <span className="ml-auto rounded-sm bg-amber-500/15 px-1.5 text-xs whitespace-nowrap text-amber-800 dark:text-amber-300">
                     {item.warn}
                   </span>
                 )}

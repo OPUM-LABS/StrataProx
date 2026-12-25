@@ -30,7 +30,7 @@ export function StepStatus({
   if (first) {
     const { title, text } = openItemText(first, t);
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3 print:hidden">
         <div className="min-w-0 flex-1 basis-72" role="status">
           <p className="text-xs text-slate-600 dark:text-slate-400">{s.open(here.length)}</p>
           <p className="text-sm font-semibold">{title}</p>
@@ -55,7 +55,7 @@ export function StepStatus({
   const order = [...steps.slice(at + 1), ...steps.slice(0, at)];
   const next = order.find((x) => all.some((i) => i.step === x.id));
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-emerald-600 bg-emerald-500/10 px-4 py-3 dark:border-emerald-500 print:hidden">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 dark:border-emerald-500 print:hidden">
       <p className="flex min-w-0 flex-1 basis-72 items-center gap-2 text-sm" role="status">
         <Check aria-hidden className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
         {next ? s.clear : s.complete}

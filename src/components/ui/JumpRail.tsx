@@ -30,7 +30,7 @@ export function JumpRail({
         <p className="mb-1 flex items-center gap-2 px-3 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
           {heading}
           {mark && (
-            <span className="rounded-sm border border-slate-300 px-1 font-mono text-[10px] dark:border-slate-700">
+            <span className="rounded-sm border border-slate-300 px-1 font-mono text-[11px] dark:border-slate-700">
               {mark}
             </span>
           )}

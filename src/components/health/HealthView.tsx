@@ -190,7 +190,7 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
     <section
       id="health-score"
       aria-label={s.caption}
-      className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-wrap items-start gap-x-10 gap-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60"
+      className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-wrap items-start gap-x-10 gap-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex flex-col gap-3">
         {fresh ? (
@@ -253,7 +253,7 @@ function Fold({
   return (
     <details
       id={id}
-      className="group/fold scroll-mt-[calc(var(--header-h,4rem)+1rem)] rounded-lg border border-slate-200 dark:border-slate-800"
+      className="group/fold scroll-mt-[calc(var(--header-h,4rem)+1rem)] bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
     >
       <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent-500">
         <ChevronRight

@@ -11,7 +11,7 @@ export function Undecided({ onGo }: { onGo?: () => void }) {
   const waiting = useLoadedReads(useLibraryIndex().activeId).filter((l) => !l.applied).length;
   if (waiting === 0) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3 text-sm">
       <p className="min-w-0 flex-1 basis-52">{t.undecided(waiting)}</p>
       <Button
         onClick={() => {

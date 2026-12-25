@@ -169,7 +169,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
           );
         })}
       </ul>
-      <div className="flex flex-col gap-4 rounded-md border-l-4 border-accent-500 bg-accent-500/5 px-4 py-3">
+      <div className="flex flex-col gap-4 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/5 px-4 py-3">
         <div className="flex flex-col items-start gap-2">
           <h3 className="text-sm font-semibold">{t.package}</h3>
           <p className="text-sm">

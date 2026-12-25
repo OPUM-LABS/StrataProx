@@ -33,7 +33,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
   return (
     <aside
       aria-label={t.title}
-      className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60 print:hidden"
+      className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 print:hidden"
     >
       <h2 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">
         {t.title}
@@ -107,7 +107,7 @@ export function HealthLine({ route }: { route: Route }) {
   const here = route.view === 'guests' ? open(findings).filter(ofGuests) : [];
   return (
     <div
-      className={`flex flex-col gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-800 print:hidden ${route.view === 'wizard' ? 'lg:hidden' : ''}`}
+      className={`flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-800 print:hidden ${route.view === 'wizard' ? 'lg:hidden' : ''}`}
     >
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{t.title}</span>

@@ -39,7 +39,7 @@ export function MemoryTable() {
     <div data-section="op-memory" className="flex flex-col gap-1">
       <h3 className="text-sm font-semibold">{t.title}</h3>
       <p className="text-xs text-slate-600 dark:text-slate-400">{t.text}</p>
-      <div className="relative overflow-x-auto rounded-sm border border-slate-200 dark:border-slate-800">
+      <div className="relative overflow-x-auto bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <tr>

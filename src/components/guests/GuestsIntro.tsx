@@ -23,7 +23,7 @@ export function GuestsIntro() {
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
       </div>
       {canEdit && (
-        <div className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
+        <div className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
           <div className="text-sm">
             <p className="font-semibold">{t.way.title}</p>
             <p className="mt-0.5">{t.way[way]}</p>

@@ -113,7 +113,7 @@ export function ServerLogin({
         </p>
       )}
       {found && (
-        <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
           {instead ? (
             <>
               {proof}

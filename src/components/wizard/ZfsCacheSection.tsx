@@ -29,7 +29,7 @@ export function ZfsCacheSection() {
       description={t.description}
       field="storage.zfsAdvice"
     >
-      <ul className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+      <ul className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
         {advice.map((a) => (
           <li key={a.part} className="px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">

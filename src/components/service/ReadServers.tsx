@@ -298,7 +298,7 @@ function ServerRow({
         </p>
       )}
       {isAdmin && !s.reading && broken && (
-        <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
           <PasswordForm
             action={t.repair}
             onSubmit={async (password) => {
@@ -322,7 +322,7 @@ function ServerRow({
         </div>
       )}
       {removing && (
-        <div className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
           <PasswordForm
             action={t.removeBoth}
             onSubmit={async (password) => {
@@ -370,7 +370,7 @@ function Connect({
   const { reading: t, failures: errors } = useT().service;
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-4 dark:border-slate-800">
+    <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-4 dark:border-slate-800">
       <p className="text-sm text-slate-600 dark:text-slate-400">{t.connectText}</p>
       <ServerLogin
         label={t.address}

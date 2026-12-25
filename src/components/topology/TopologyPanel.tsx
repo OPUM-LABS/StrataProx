@@ -32,7 +32,7 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
     return (
       <section
         aria-label={t.title}
-        className="relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-slate-200 p-3 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 print:hidden"
+        className="relative flex flex-wrap items-center gap-x-4 gap-y-2 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-3 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 print:hidden"
       >
         <div aria-hidden className="pointer-events-none w-60 max-w-full shrink-0">
           <TopologyDiagram focus={focus} layoutWidth={THUMB_WIDTH} thumb />
@@ -58,7 +58,7 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
   return (
     <section
       aria-label={t.title}
-      className="rounded-sm border border-slate-200 dark:border-slate-800"
+      className="bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800"
     >
       <div className="flex items-center gap-1 pr-3">
         <button

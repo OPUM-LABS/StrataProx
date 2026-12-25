@@ -113,7 +113,7 @@ function PlanStepItem({
             </span>
           ) : (
             step.every && (
-              <span className="inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-800 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-800 dark:text-slate-300">
                 <CalendarClock className="h-3 w-3" aria-hidden />
                 {t.output.view.every[step.every]}
               </span>
@@ -272,7 +272,7 @@ const EMBED: Record<PlanEmbed, () => ReactNode> = {
 function EmbedFold({ embed }: { embed: PlanEmbed }) {
   const t = useT();
   return (
-    <details className="group/fold rounded-xl border border-slate-200 dark:border-slate-800 print:hidden">
+    <details className="group/fold bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 print:hidden">
       <summary className="flex cursor-pointer list-none items-center gap-2 bg-white px-4 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent-500 group-open/fold:border-b group-open/fold:border-slate-200 dark:bg-slate-900 dark:group-open/fold:border-slate-800">
         <ChevronRight
           className="h-3.5 w-3.5 transition-transform group-open/fold:rotate-90"

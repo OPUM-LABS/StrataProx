@@ -44,7 +44,7 @@ export function WaitUntil({ change }: { change: Change }) {
     );
   return (
     <form
-      className="flex flex-wrap items-end gap-3 rounded-md border border-slate-300 p-3 dark:border-slate-700"
+      className="flex flex-wrap items-end gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-300 p-3 dark:border-slate-700"
       onSubmit={(e) => {
         e.preventDefault();
         set(day, what);
