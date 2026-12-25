@@ -2,7 +2,7 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { StepBody } from '../output/PlanSteps.tsx';
 import { Fold } from '../ui/Fold.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepText } from '../ui/StepText.tsx';
 
 /** The whole move to read before anything is bought; it is ticked off under Operation. */
 export function MigrationSteps() {
@@ -18,9 +18,7 @@ export function MigrationSteps() {
               <h3 className="text-sm font-semibold">
                 {i + 1}. {s.title}
               </h3>
-              <p className="text-sm">
-                <InlineCode text={s.detail} />
-              </p>
+              <StepText text={s.detail} className="text-sm" />
               <StepBody step={s} />
             </li>
           ))}

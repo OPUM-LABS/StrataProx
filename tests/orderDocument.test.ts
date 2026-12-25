@@ -138,6 +138,7 @@ describe('the order document', () => {
 
   it('leaves out what is there, and says what is still open', () => {
     const c = withThere(sample(), 'servers', true, false);
+    c.backup.pbsDiskTb = 0;
     const doc = document(c);
     expect(doc.blocks[0]!.title).toBe('Parts for servers that are there already');
     expect(doc.blocks[0]!.rows.map((r) => r.item)).not.toContain('Server');

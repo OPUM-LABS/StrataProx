@@ -1,5 +1,7 @@
 # Create VMs and containers
 
+VMs that already run on VMware or Hyper-V: [Move VMs here](move-vms.md).
+
 **“Plan a VM”** and **“Plan a container”** add a guest to the project only. From there, StrataProx can create it on
 a running server, also in a cluster it did not set up but imported. It creates; it never changes or removes a guest
 that is there: for those the page shows the commands, and you run them.
@@ -34,7 +36,7 @@ the cluster says so.
 
 ## Compare all guests
 
-**“Compare in a table”**, above the list of guests, shows them side by side with everything StrataProx knows: size and
+**“All details in a table”**, above the list of guests, shows them side by side with everything StrataProx knows: size and
 real use, network, backups, updates and more. Choose which columns you need, click a column to sort, and save it as CSV
 for a spreadsheet. The table is only to look at. A click on a name opens the guest, where you change it and get the
 commands for the server.

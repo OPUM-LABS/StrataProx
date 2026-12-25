@@ -6,6 +6,8 @@ of yours. What you get on top:
 - **Your projects in one place:** every browser that signs in sees the same ones.
 - **It reads your servers** over SSH, also every night: what is wrong, what is due, and where they differ from the plan.
 - **It looks for known vulnerabilities** in servers, guests, NAS and firewalls, without telling anybody what you run.
+- **It tells you when something needs you,** by email, Gotify, ntfy, Slack and others, and with a bell on every page.
+- **Several people and customers:** each sees only their own projects, and a log says who did what.
 - **It can set up new servers** and create VMs, if you allow it.
 
 > [!IMPORTANT]
@@ -51,6 +53,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | install Proxmox VE on empty machines                             | [Install Proxmox VE](docs/install-proxmox-ve.md)                     |
 | give those machines addresses, as there is no DHCP server        | [DHCP for the installer](docs/dhcp.md)                               |
 | create a VM or container from the app                            | [Create VMs and containers](docs/guests.md)                          |
+| move my VMs here from VMware or Hyper-V                          | [Move VMs](docs/move-vms.md)                                         |
 | know which vulnerabilities my servers and containers have        | [Known vulnerabilities](docs/security.md)                            |
 | back up, restore or update StrataProx                            | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
 | let colleagues or customers in, each only to their own projects  | [Several people](docs/login.md#several-people)                       |

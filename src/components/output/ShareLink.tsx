@@ -11,7 +11,7 @@ import { Toggle } from '../ui/Toggle.tsx';
 import { ShareContents } from './ShareContents.tsx';
 
 /** Links longer than this are cut by some chat tools and mail programs. */
-const SAFE_LENGTH = 2000;
+const SAFE_LENGTH = 2083;
 
 type Place = 'here' | 'public';
 

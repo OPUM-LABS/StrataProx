@@ -75,6 +75,11 @@ export const service = {
         done: (name: string) => `The cluster of ${name} was read`,
         failed: (name: string) => `The cluster of ${name} could not be read`,
       },
+      oldVms: {
+        running: (name: string) => `Reading the VMs of ${name}`,
+        done: (name: string) => `The VMs of ${name} were read`,
+        failed: (name: string) => `The VMs of ${name} could not be read`,
+      },
       connect: {
         running: (name: string) => `Signing in to ${name}`,
         done: (name: string) => `Signed in to ${name}`,
@@ -498,6 +503,7 @@ export const service = {
       'Another DHCP server answers on this network already. StrataProx does not start a second one there; the installer can use the one that is there.',
     dhcpRights:
       'StrataProx may not be a DHCP server here. Run install.sh --deploy again, which allows it; with Docker, use compose.host.yaml or compose.macvlan.yaml.',
+    noVsphere: 'What answers there is no vCenter and no ESXi host.',
     noRoom:
       'The disk of StrataProx has too little room for this. Remove ISOs you no longer need, or make the disk larger.',
     unknownIso:

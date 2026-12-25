@@ -73,6 +73,11 @@ export const service: Translation<typeof en> = {
         done: (name) => `Der Cluster von ${name} wurde ausgelesen`,
         failed: (name) => `Der Cluster von ${name} liess sich nicht auslesen`,
       },
+      oldVms: {
+        running: (name) => `Liest die VMs von ${name}`,
+        done: (name) => `Die VMs von ${name} sind gelesen`,
+        failed: (name) => `Die VMs von ${name} liessen sich nicht lesen`,
+      },
       connect: {
         running: (name) => `Anmeldung an ${name}`,
         done: (name) => `An ${name} angemeldet`,
@@ -497,6 +502,7 @@ export const service: Translation<typeof en> = {
       'In diesem Netz antwortet schon ein anderer DHCP-Server. StrataProx startet dort keinen zweiten; das Installationsprogramm kann den vorhandenen nutzen.',
     dhcpRights:
       'StrataProx darf hier kein DHCP-Server sein. Führ install.sh --deploy nochmals aus, das erlaubt es; mit Docker nimm compose.host.yaml oder compose.macvlan.yaml.',
+    noVsphere: 'Was dort antwortet, ist kein vCenter und kein ESXi-Host.',
     noRoom:
       'Auf der Disk von StrataProx ist zu wenig Platz dafür. Entferne ISOs, die du nicht mehr brauchst, oder vergrössere die Disk.',
     unknownIso:

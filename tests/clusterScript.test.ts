@@ -26,7 +26,12 @@ const silent = (c: ProjectConfig): ProjectConfig => ({
   notifications: { ...c.notifications, channel: 'none' },
 });
 const YES = 'y\n'.repeat(20);
-const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
+/** Nobody has entered the backup server yet: then the script asks for it. */
+const sample = (id: string) => {
+  const { config } = SAMPLES.find((s) => s.id === id)!.build(NOW);
+  config.backup.pbsAddress = '';
+  return config;
+};
 
 const disk = (name: string, serial: string, extra: Partial<ServerDisk> = {}): ServerDisk => ({
   name,

@@ -12,7 +12,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { EraseCommands } from './EraseCommands.tsx';
 import { Commands } from '../ui/Commands.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepText } from '../ui/StepText.tsx';
 
 /** Interactive, ordered implementation checklist (PLAN.md §8). */
 export function Checklist() {
@@ -124,9 +124,10 @@ function StepItem({
         >
           {step.title}
         </label>
-        <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-          <InlineCode text={step.detail} />
-        </p>
+        <StepText
+          text={step.detail}
+          className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400"
+        />
         {step.commands && <Commands text={step.commands} />}
         {step.erase && <EraseCommands text={step.erase} />}
       </div>

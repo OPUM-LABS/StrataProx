@@ -274,6 +274,40 @@ export function runWithPassword(
   machine: '' | 'root' | 'account' = '',
   timeout = READ_MS,
 ): Promise<PasswordRun> {
+  const command = machine ? runWithSh(machine === 'root' ? target.user : 'root') : runInput(scriptArgs); // prettier-ignore
+  const input = machine === 'root' && target.user !== 'root' ? `${password}\n${script}` : script;
+  return withPassword(dataDir, target, password, command, input, signal, onOutput, timeout);
+}
+
+/**
+ * The same on Windows with its SSH server, whose shell may be another one: PowerShell gets the
+ * script as one word it understands everywhere. `cmd` takes no more than 8191 characters.
+ */
+export function runOnWindows(
+  dataDir: string,
+  target: ReadTarget,
+  password: string,
+  script: string,
+  signal: AbortSignal,
+  timeout: number,
+): Promise<PasswordRun> {
+  const quiet = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; "; // prettier-ignore
+  const word = Buffer.from(quiet + script, 'utf16le').toString('base64');
+  const command = `powershell -NoProfile -NonInteractive -EncodedCommand ${word}`;
+  return withPassword(dataDir, target, password, command, '', signal, () => undefined, timeout);
+}
+
+function withPassword(
+  dataDir: string,
+  target: ReadTarget,
+  password: string,
+  command: string,
+  /** What the command gets on its input. */
+  input: string,
+  signal: AbortSignal,
+  onOutput: (chunk: Buffer) => void,
+  timeout: number,
+): Promise<PasswordRun> {
   const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
   writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
   const askpass = join(dataDir, 'askpass');
@@ -298,7 +332,7 @@ export function runWithPassword(
   const args = [
     ...['-F', '/dev/null', '-T', ...options],
     ...['-p', String(target.port), '-l', target.user, '--', target.host],
-    machine ? runWithSh(machine === 'root' ? target.user : 'root') : runInput(scriptArgs),
+    command,
   ];
   return new Promise((resolve) => {
     const ssh = spawn('ssh', args, {
@@ -326,7 +360,7 @@ export function runWithPassword(
       onOutput(c);
     };
     ssh.stdin.on('error', () => undefined);
-    ssh.stdin.end(machine === 'root' && target.user !== 'root' ? `${password}\n${script}` : script);
+    ssh.stdin.end(input);
     ssh.stdout.on('data', (c: Buffer) => {
       add(c);
       size += c.length;

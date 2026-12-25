@@ -8,18 +8,113 @@ export const moves: Translation<typeof en> = {
     'Von VMware oder Hyper-V, eine nach der anderen: welche VM wann, mit ihren eigenen Befehlen, was an ihr besonders ist und was geschafft ist.',
   from: 'Woher kommen sie?',
   sources: { vmware: 'VMware', hyperv: 'Hyper-V' },
+  guide: {
+    title: 'Dein Weg, Schritt für Schritt',
+    trust: `- **Auf der alten Plattform geht nichts verloren.** Es wird kopiert, nicht verschoben: Jede alte VM bleibt dort, ausgeschaltet, bis du sie selbst löschst.
+- **Du kannst jederzeit zurück,** für jede VM einzeln. Die Befehle dafür stehen bei der VM.
+- **Du beginnst mit einer VM, die niemand vermisst.** Erst wenn sie gut läuft, kommen die anderen.`,
+    trustTitle: 'Worauf du dich verlassen kannst',
+    stages: {
+      list: 'Liste holen',
+      connect: 'Weg öffnen',
+      networks: 'Netze zuordnen',
+      evenings: 'Abende planen',
+      test: 'Eine zum Test',
+      rest: 'Die anderen',
+      last: 'Altes abschalten',
+    },
+    now: {
+      list: [
+        'Als Nächstes: die Liste deiner VMs holen',
+        'Dann kennt StrataProx Namen, Grössen und Netze, und du tippst nichts.',
+      ],
+      connect: [
+        'Als Nächstes: Proxmox VE die alte Plattform erreichen lassen',
+        'Das machst du einmal. Für die Benutzer ändert sich nichts.',
+      ],
+      networks: [
+        'Als Nächstes: sagen, welches alte Netz welches neue ist',
+        'Einmal für alle VMs darin.',
+      ],
+      evenings: [
+        'Als Nächstes: wählen, wer wann umzieht',
+        'StrataProx schlägt es vor: zuerst die kleinen, und was zusammengehört am selben Abend.',
+      ],
+      test: [
+        'Als Nächstes: die erste VM umziehen, als Test',
+        'Nimm dir Zeit dafür. Danach kennst du jeden Schritt und weisst, wie lange es dauert.',
+      ],
+      rest: [
+        'Als Nächstes: die anderen umziehen, Abend für Abend',
+        'Jede VM hat dieselben Schritte wie der Test.',
+      ],
+      last: [
+        'Als Nächstes: die alte Plattform abschalten',
+        'Alle VMs sind umgezogen, und jemand hat gesagt, dass sie funktionieren. Lass die alten noch zwei Wochen stehen.',
+      ],
+    },
+    over: ['Geschafft: Alles ist umgezogen', 'Die alte Plattform ist abgeschaltet. Gut gemacht.'],
+    connected: 'Erledigt, der Weg ist offen',
+    switchedOff: 'Erledigt, sie ist abgeschaltet',
+    undo: 'Doch noch nicht erledigt',
+  },
+  fetch: {
+    title: 'StrataProx holt sie',
+    byHand: 'Von Hand',
+    how: 'Wie möchtest du sie holen?',
+    intro: {
+      vmware:
+        'Gib dein vCenter oder einen ESXi-Host ein. Ein Benutzer, der nur lesen darf, genügt. StrataProx fragt nach der Liste, ändert nichts und vergisst das Passwort gleich danach.',
+      hyperv:
+        'Gib einen Hyper-V-Host ein; bei einem Failover-Cluster fragt er alle Hosts. Dort muss der SSH-Server von Windows laufen. StrataProx liest nur und vergisst das Passwort gleich danach.',
+    },
+    ssh: 'Der SSH-Server von Windows ist aus, solange ihn niemand eingeschaltet hat. Auf dem Hyper-V-Host, in der PowerShell als Administrator:',
+    sshTitle: 'Ist der SSH-Server von Windows an?',
+    sshAfter:
+      'Möchtest du das nicht? Dann nimm den Weg „Von Hand“: Er braucht nichts auf dem Host.',
+    address: { vmware: 'vCenter oder ESXi-Host', hyperv: 'Hyper-V-Host' },
+    look: 'Verbinden',
+    looking: 'Verbinde …',
+    compare: {
+      vmware:
+        'Dieses Zertifikat hat der Server selbst gemacht, darum bürgt sonst niemand dafür. Vergleiche den Fingerabdruck (SHA-256) einmal: Dein Browser zeigt ihn, wenn du dieselbe Adresse öffnest und auf die Warnung daneben klickst, bei den Details des Zertifikats.',
+      hyperv: 'Vergleiche diesen Fingerabdruck einmal. Auf dem Hyper-V-Host zeigt ihn das:',
+    },
+    trusted: 'Das Zertifikat ist gültig.',
+    user: {
+      vmware: 'Benutzer, zum Beispiel reader@vsphere.local',
+      hyperv: 'Benutzer mit Administratorrechten auf dem Host',
+    },
+    password: 'Passwort',
+    read: 'Er stimmt überein: Liste lesen',
+    readTrusted: 'Liste lesen',
+    reading: 'Liest die Liste …',
+    failed: 'Der Host war erreichbar, aber statt einer Liste kam das:',
+    noAnswer: {
+      vmware:
+        'Dort antwortet nichts. Stimmt die Adresse, und erreicht StrataProx sie auf Port 443?',
+      hyperv:
+        'Dort antwortet kein SSH-Server. Schalte ihn ein, wie oben gezeigt, oder nimm den Weg „Von Hand“.',
+    },
+    wrong: 'Benutzer oder Passwort stimmen nicht, oder dieser Benutzer darf nicht lesen.',
+    onlyAdmin: 'Wer StrataProx verwaltet, kann sie auch direkt holen lassen.',
+  },
   progress: (over, all, confirmed) =>
     `${over} von ${all} sind umgezogen, ${confirmed} davon bestätigt`,
   back: (n) => (n === 1 ? '1 ging zurück' : `${n} gingen zurück`),
   list: {
     title: 'Welche VMs?',
     text: 'Hol die Liste von der alten Plattform, dann tippst du nichts ab. Sie bleibt in diesem Projekt und ist nie in einem geteilten Link.',
-    where: {
-      vmware:
-        'In PowerCLI, verbunden mit deinem vCenter (Connect-VIServer). Der Befehl liest nur und schreibt vms.csv. Das Blatt „vInfo“ von RVTools, als CSV gespeichert, geht auch.',
-      hyperv:
-        'In der PowerShell als Administrator, auf einem Hyper-V-Host; bei einem Failover-Cluster fragt der Befehl alle. Er liest nur und schreibt vms.csv.',
+    steps: {
+      vmware: `1. Öffne auf deinem Computer die PowerShell. Fehlt PowerCLI: \`Install-Module VMware.PowerCLI -Scope CurrentUser\`
+2. Verbinde dich mit deinem vCenter: \`Connect-VIServer vcenter.example.lan\`
+3. Kopiere den Befehl unten, füge ihn ein und drücke Enter. Er liest nur.
+4. Lade hier die Datei \`vms.csv\`. Sie liegt im Ordner, in dem die PowerShell steht; \`explorer .\` öffnet ihn.`,
+      hyperv: `1. Klicke auf einem Hyper-V-Host mit rechts auf Start und öffne „Terminal (Administrator)“ oder „PowerShell (Administrator)“.
+2. Kopiere den Befehl unten, füge ihn ein und drücke Enter. Er liest nur; bei einem Failover-Cluster fragt er alle Hosts.
+3. Lade hier die Datei \`vms.csv\`. Sie liegt im Ordner, in dem die PowerShell steht; \`explorer .\` öffnet ihn.`,
     },
+    rvtools: 'Hast du RVTools? Die Tabelle „vInfo“, als CSV gespeichert, geht auch.',
     load: 'Liste laden (CSV)',
     drop: 'vms.csv hierher ziehen oder auswählen',
     again: 'Neuere Liste laden',
@@ -65,7 +160,8 @@ export const moves: Translation<typeof en> = {
     back: 'zurück auf der alten Plattform',
   },
   actions: {
-    open: 'So zieht sie um',
+    open: 'Beginnen',
+    goOn: (n, all) => `Weiter (${n} von ${all} erledigt)`,
     close: 'Schliessen',
     moved: 'Sie ist umgezogen',
     confirmed: 'Sie funktioniert',
@@ -98,7 +194,11 @@ export const moves: Translation<typeof en> = {
   hints: {
     dc: {
       short: 'Domänencontroller',
-      text: 'Zieh ihn nicht um: Microsoft rät davon ab, einen Domänencontroller zu exportieren oder zu kopieren, und zwei Kopien beschädigen das Verzeichnis. Bau hier einen neuen, lass ihn beitreten, prüfe mit `dcdiag` und `repadmin /replsummary`, gib ihm die Rollen und stufe dann den alten herunter. Behalte einen, der nicht auf diesem Cluster läuft, und trag ihn als DNS-Server der Proxmox-VE-Server ein.',
+      text: `**Zieh ihn nicht um.** Microsoft rät davon ab, einen Domänencontroller zu kopieren, und zwei Kopien beschädigen das Verzeichnis. Bau stattdessen einen neuen:
+1. Erstelle hier eine neue VM mit Windows Server und nimm sie als Domänencontroller in die Domäne auf.
+2. Prüfe, ob beide sich einig sind: \`dcdiag\` und \`repadmin /replsummary\` zeigen keine Fehler.
+3. Übertrag dem neuen die Rollen (FSMO), dann stuf den alten herunter.
+4. Behalte einen Domänencontroller, der nicht auf diesem Cluster läuft, und trag ihn als DNS-Server der Proxmox-VE-Server ein.`,
     },
     tpm: {
       short: 'virtuelles TPM',
@@ -142,55 +242,149 @@ export const moves: Translation<typeof en> = {
   how: {
     where: 'Wo tippe ich das ein?',
     whereText: (host) =>
-      `Auf einem der Proxmox-VE-Server, als root: Öffne die Weboberfläche${host ? ` (https://${host}:8006)` : ''}, melde dich als root an, klicke links einen Server an und dann „Shell“. Oder mit SSH. Es kann jeder Server des Clusters sein; mach alles auf demselben.`,
-    prepare: 'Vorbereiten',
-    prepareText: {
-      vmware:
-        'Mach ein letztes Backup: Zusammen mit der ausgeschalteten VM ist es dein Weg zurück. Schreib ihre Adressen auf, aber lass sie darin. Entferne dann die VMware Tools, was später schwierig ist.',
-      hyperv:
-        'Mach ein letztes Backup: Zusammen mit der ausgeschalteten VM ist es dein Weg zurück. Schreib ihre Adressen auf, aber lass sie darin.',
+      `1. Öffne die Weboberfläche eines Proxmox-VE-Servers${host ? `: https://${host}:8006` : ''}
+2. Melde dich als \`root\` an.
+3. Klicke links einen Server an, dann „Shell“ (oder nimm SSH).
+4. Füge den Befehl ein, drücke Enter und warte, bis die Zeile mit \`root@…\` wieder da ist.
+Es geht auf jedem Server des Clusters. Mach alles für eine VM auf demselben Server.`,
+    places: {
+      vmware: 'in der Oberfläche von VMware',
+      hyperv: 'auf dem Hyper-V-Host, in der PowerShell als Administrator',
+      vm: 'in der VM selbst',
+      web: 'in der Weboberfläche von Proxmox VE',
+      shell: 'auf einem Proxmox-VE-Server, in seiner Shell',
     },
-    windows:
-      'Installiere auf Windows jetzt die Treiber, solange sie noch läuft: `virtio-win-guest-tools.exe` von der CD „virtio-win“. Auf der alten Plattform schaden sie nicht.',
+    see: 'Das solltest du sehen:',
+    next: (step) => `Erledigt. Weiter mit: ${step}`,
+    end: 'Erledigt, diese VM ist fertig',
+    undo: 'Diesen Schritt noch einmal machen',
+    steps: {
+      prepare: 'Vorbereiten',
+      off: { vmware: 'Die alte herunterfahren', hyperv: 'Die alte herunterfahren und exportieren' },
+      make: 'Hierher holen und starten',
+      look: 'Schauen, ob es ihr gut geht',
+      finish: 'Fertigstellen',
+      virtio: 'Windows schneller machen',
+    },
+    details: 'Angaben zu dieser VM',
+    detailsText: 'Aus der Liste. Ändere, was nicht stimmt: Die Befehle unten richten sich danach.',
+    prepare: {
+      vmware: (windows) => `Am besten am Tag davor. Die VM läuft weiter.
+- **Backup:** Mach ein letztes. Zusammen mit der alten VM ist es dein Weg zurück.
+- **Snapshots:** Lösche sie in VMware und warte, bis das vorbei ist.
+- **Adressen:** Schreib IP-Adresse, Maske, Gateway und DNS auf. Lass sie in der VM, wie sie sind.
+${windows ? '- **Treiber:** Installiere jetzt `virtio-win-guest-tools.exe` von der CD „virtio-win“, solange Windows noch läuft. Auf der alten Plattform schaden sie nicht.\n' : ''}- **VMware Tools:** Entferne sie ganz am Schluss, direkt bevor du die VM herunterfährst. Später ist es schwierig, und ohne sie kann sie ihr Netz verlieren.`,
+      hyperv: (windows) => `Am besten am Tag davor. Die VM läuft weiter.
+- **Backup:** Mach ein letztes. Zusammen mit der alten VM ist es dein Weg zurück.
+- **Prüfpunkte:** Lösche sie in Hyper-V und warte, bis sie zusammengeführt sind.
+- **Adressen:** Schreib IP-Adresse, Maske, Gateway und DNS auf. Lass sie in der VM, wie sie sind.
+- **Replikat:** Kopiert Hyper-V diese VM auf einen anderen Host, beende das zuerst.${windows ? '\n- **Treiber:** Installiere jetzt `virtio-win-guest-tools.exe` von der CD „virtio-win“, solange Windows noch läuft. Auf der alten Plattform schaden sie nicht.' : ''}`,
+    },
     off: {
-      vmware: 'Fahr sie in VMware herunter.',
-      hyperv: 'Herunterfahren und exportieren, auf dem Hyper-V-Host',
+      vmware: `Ab jetzt steht die VM still.
+1. Sorge dafür, dass niemand mehr daran arbeitet.
+2. Fahr sie **von innen** herunter: in Windows über Start, in Linux mit \`poweroff\`. Nimm nicht „Power off“ in VMware.
+3. Warte, bis VMware sie als „Powered off“ zeigt. „Suspended“ genügt nicht.`,
+      hyperv: `Ab jetzt steht die VM still.
+1. Sorge dafür, dass niemand mehr daran arbeitet.
+2. Bei einem Failover-Cluster: Entferne zuerst ihre Rolle im Failovercluster-Manager, damit kein anderer Host sie startet. Die VM selbst bleibt.
+3. Führe diese drei Befehle aus, einen nach dem anderen.`,
     },
-    create: 'Hier anlegen',
-    createText: {
-      vmware: 'Such den Pfad mit der ersten Zeile und setz ihn in die zweite ein.',
-      hyperv:
-        'Setz die Namen der Disks ein, wie die erste Zeile sie zeigt; zuerst die mit dem System.',
+    ways: {
+      label: 'Wie möchtest du es machen?',
+      web: 'Mit Klicken',
+      shell: 'Mit Befehlen',
+      windows:
+        'Nimm mit Windows „Mit Klicken“: Dort kannst du anhaken, was dafür sorgt, dass es sicher startet. Mit den Befehlen kann es mit einem blauen Bildschirm stehen bleiben.',
     },
-    gui: 'Oder von Hand: Klicke unter einem Server den Speicher „esxi1“ an, dann die VM, dann Importieren. Wähle diesen Speicher und dieses Netz:',
-    guiWindows:
-      'Nimm mit Windows diesen Weg: Hake im Importfenster im Reiter „Erweitert“ „Für VirtIO-SCSI vorbereiten“ an. Dann startet es von einer SATA-Disk, für die jedes Windows den Treiber hat.',
-    look: 'Schau, ob es ihr gut geht',
-    looks: [
-      'Sie startet, und ihre Konsole zeigt die Anmeldung.',
-      'Gib ihr ihre Adresse wieder. Wenn Windows sagt, ein anderer Adapter habe sie, der nicht mehr da ist, antworte mit Ja.',
-      'Wer sie braucht, kann damit arbeiten.',
-      'Sie ist im nächsten Backup.',
-    ],
-    finish: 'Wenn es ihr gut geht',
+    clicks: (o) =>
+      `1. Klicke links unter einem Server den Speicher \`esxi1\` an. Seine VMs erscheinen.
+2. Klicke \`${o.name}\` an, dann oben „Import“.
+3. Trage im Reiter „Allgemein“ (General) ein: VM \`${o.id}\`, Standard-Speicher (Default Storage) \`${o.storage}\`, Standard-Bridge (Default Bridge) \`${o.bridge}\`. Lass „Live Import“ aus.
+${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten \`${o.vlan}\` als „VLAN Tag“ ein.\n` : ''}${o.windows ? '5. Hake im Reiter „Erweitert“ (Advanced) „Prepare for VirtIO-SCSI“ an. Dann startet Windows sicher.\n' : ''}${o.mac ? '6. Im Reiter „Erweitert“ (Advanced) darf „Unique MAC addresses“ nicht angehakt sein: Diese VM behält ihre eigene.\n' : ''}7. Warnt das Fenster, dass die VM läuft? Dann brich ab und fahr sie zuerst herunter.
+8. Klicke auf „Import“ und warte im Fenster, das aufgeht, auf „TASK OK“.
+9. Klicke links die neue VM \`${o.id}\` an, dann „Start“.`,
+    paste: {
+      vmware: 'Füge hier die Zeile ein, die du bekommen hast',
+      vmwareHint: 'Dann ist der nächste Befehl vollständig.',
+      vmwareBad: 'In dieser Zeile steht kein Pfad, der mit .vmx endet.',
+      hyperv: (n, all) =>
+        all === 1 ? 'Name der Disk' : n === 1 ? 'Disk 1, die mit dem System' : `Disk ${n}`,
+      hypervHint: 'Kopiere ihn aus der Zeile oben. Dann sind die Befehle unten vollständig.',
+      hypervBad: 'Der Name muss mit .vhdx oder .vhd enden.',
+      open: 'Fülle zuerst das Feld oben aus: Dieser Befehl hat noch eine Lücke (<…>).',
+    },
+    parts: {
+      stop: [
+        'Fährt die VM herunter, als würde es jemand in ihr tun.',
+        'Nichts. Die Zeile kommt wieder, wenn sie aus ist.',
+      ],
+      export: [
+        'Kopiert die VM nach `D:\\export`. Das Original bleibt, wo es ist.',
+        'Einen Balken, der bis zum Ende läuft. Grosse Disks dauern lange.',
+      ],
+      files: [
+        'Zeigt ihre Disks in der Kopie.',
+        'Eine Datei `.vhdx` für jede Disk. Steht dort eine `.avhdx`? Dann ist ein Prüfpunkt übrig: Lösche ihn in Hyper-V, warte, lösche die Kopie und exportiere noch einmal.',
+      ],
+      find: [
+        'Findet die VM auf der alten Plattform.',
+        'Eine Zeile, die mit `esxi1:` beginnt und `.vmx` enthält. Gar nichts? Dann ist die VM auf einem anderen ESXi-Host oder heisst dort anders.',
+      ],
+      import: [
+        'Kopiert die VM hierher. Das Original bleibt, wie es ist.',
+        'Eine Zahl, die bis 100 % steigt, und kein „error“.',
+      ],
+      see: [
+        'Zeigt die Disks, wie Proxmox VE sie sieht.',
+        'Dieselben Namen wie auf dem Hyper-V-Host.',
+      ],
+      create: ['Legt eine leere VM mit derselben Firmware und deinem Netz an.', 'Kein „error“.'],
+      disks: [
+        'Kopiert jede Disk hinein. Der Export bleibt, wie er ist.',
+        '„successfully imported disk“, einmal für jede Disk.',
+      ],
+      start: ['Startet sie.', 'Kein „error“. Links bekommt die VM ein grünes Zeichen.'],
+    },
+    look: (
+      address,
+    ) => `1. Klicke links die VM an, dann „Konsole“. Nach einer Weile zeigt sie die Anmeldung.
+2. Melde dich an und gib ihr die Netzwerkeinstellungen wieder${address ? `: \`${address}\`` : ''}, mit Maske, Gateway und DNS. Die Netzwerkkarte ist eine neue, darum sind sie leer. Sagt Windows, ein fehlender Adapter habe diese Adresse noch, antworte mit „Ja“.
+3. Lass jemanden, der sie braucht, einen Moment damit arbeiten.
+4. Schau, ob sie in einem Backup-Job ist: Rechenzentrum → Backup.`,
+    lookWrong: 'Etwas stimmt nicht? Das hilft',
     finishText:
-      'Sie startet ab jetzt von selbst, meldet Proxmox VE ihren Zustand und wechselt den Server, wenn einer ausfällt.',
-    virtio: 'Windows schneller machen',
+      'Sie startet ab jetzt nach einem Neustart des Servers von selbst und meldet Proxmox VE ihren Zustand. Mit Hochverfügbarkeit wechselt sie den Server, wenn einer ausfällt.',
+    finishAgent: (windows) =>
+      windows
+        ? 'Der Gast-Agent, den es dafür braucht, kam mit den Treibern.'
+        : 'Installiere in der VM auch den Gast-Agenten: `apt install qemu-guest-agent`, oder mit der Paketverwaltung deines Linux.',
     virtioText:
-      'Es läuft von einer langsamen Disk, damit es sicher startet. Gib ihm zuerst eine kleine zweite Disk, damit Windows den schnellen Treiber lädt.',
-    virtioThen:
-      'Schau im Geräte-Manager von Windows: Ist dort eine neue Disk, ohne Warnzeichen? Erst dann stell um. Startet Windows danach nicht, zeigt „Nach dem Umzug geht etwas nicht“ den Weg zurück.',
+      'Windows läuft jetzt von einer langsamen Art Disk, damit es sicher startet. Gib ihm zuerst eine kleine zweite Disk, damit Windows den schnellen Treiber lädt.',
+    virtioThen: `Schau jetzt **in Windows** im Geräte-Manager: Ist dort eine neue Disk, ohne gelbes Zeichen?
+- **Ja:** Mach mit den Befehlen unten weiter. Sie starten Windows neu.
+- **Nein:** Installiere \`virtio-win-guest-tools.exe\` von der CD „virtio-win“ und schau noch einmal.`,
+    virtioAfter:
+      'Startet Windows danach nicht? „Nach dem Umzug geht etwas nicht“ ganz unten zeigt, wie es wieder geht.',
     goBack: 'Der Weg zurück',
+    goBackIntro:
+      'Du kannst immer zurück. Was hier seit dem Umzug geändert wurde, geht nicht mit: Kopiere es vorher hinüber.',
     goBackText: {
-      vmware:
-        'Schalte sie zuerst hier aus. **Lass sie nie auf beiden Seiten laufen.** Starte dann die alte in VMware. Hat sie kein Netz, fehlen die VMware Tools: Installiere sie über ihr Menü neu, das braucht kein Netz. Startet sie gar nicht, hol das letzte Backup zurück. Was hier seit dem Umzug geändert wurde, geht verloren: Kopiere es vorher hinüber.',
-      hyperv:
-        'Schalte sie zuerst hier aus. **Lass sie nie auf beiden Seiten laufen.** Starte dann die alte in Hyper-V; sie hat ihre Adresse noch. Was hier seit dem Umzug geändert wurde, geht verloren: Kopiere es vorher hinüber.',
+      vmware: `1. Schalte die VM hier aus, mit den Befehlen unten.
+2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist.
+3. Starte die alte in VMware.
+4. Kein Netz dort? Dann fehlen die VMware Tools: Installiere sie über ihr Menü neu, das braucht kein Netz.
+5. Startet sie gar nicht, hol das letzte Backup zurück.`,
+      hyperv: `1. Schalte die VM hier aus, mit den Befehlen unten.
+2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist.
+3. Starte die alte in Hyper-V. Sie hat ihre Adresse noch.
+4. Startet sie gar nicht, hol das letzte Backup zurück.`,
     },
+    dc: 'Dieser wird neu gebaut, darum gibt es keine Befehle zum Kopieren.',
   },
   help: {
     title: 'Nach dem Umzug geht etwas nicht',
-    text: 'Was am häufigsten vorkommt und was hilft.',
+    text: 'Was am häufigsten passiert, und was hilft. Die alte VM ist noch da, also nimm dir Zeit.',
     items: {
       boot: {
         title: 'Bluescreen INACCESSIBLE_BOOT_DEVICE, oder sie findet ihre Disk nicht',

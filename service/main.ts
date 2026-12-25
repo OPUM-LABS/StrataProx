@@ -16,6 +16,7 @@ import { RoundRunner } from './rounds.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { Channels } from './channels.ts';
 import { NightMail } from './mail.ts';
+import { OldVms } from './oldVms.ts';
 import { createListener } from './server.ts';
 import { Security } from './security.ts';
 import { Servers } from './servers.ts';
@@ -108,6 +109,8 @@ function serve() {
   const guests = mode === 'deploy' ? new GuestCreator(dataDir, log, { servers }) : null;
   const rounds = guests && new RoundRunner(dataDir, log, guests.hosts);
   const activity = new Activity();
+  const oldVms = new OldVms(dataDir, log);
+  oldVms.activity = activity;
   servers.activity = activity;
   security.activity = activity;
   if (guests) guests.activity = activity;
@@ -128,6 +131,7 @@ function serve() {
         rounds,
         mail,
         channels,
+        oldVms,
         security,
         activity,
       },

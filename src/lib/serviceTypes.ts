@@ -118,8 +118,13 @@ export type ServiceErrorCode =
   | 'overlap'
   /** The mail account is another one, so its password is needed. */
   | 'mailPassword'
+  /** What answers there is no vCenter and no ESXi host. */
+  | 'noVsphere'
   /** The rights of whoever asks do not go that far. */
   | 'denied';
+
+/** Where VMs move here from. */
+export type OldPlatform = 'vmware' | 'hyperv';
 
 /** The mail after the nightly read. */
 export interface MailSettings {
@@ -891,7 +896,9 @@ export interface ActivityItem {
     | 'round'
     | 'deploy'
     | 'machine'
-    | 'dhcp';
+    | 'dhcp'
+    /** The list of the VMs of another platform. */
+    | 'oldVms';
   /** `waiting`: nothing goes on until somebody answers. */
   state: 'waiting' | 'running' | 'done' | 'failed';
   /** A host, a guest or a file. */

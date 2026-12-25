@@ -12,6 +12,7 @@ import { Commands } from '../ui/Commands.tsx';
 import { StepCommands } from '../ui/StepCommands.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepText } from '../ui/StepText.tsx';
 import { NetworkMatrix } from './NetworkMatrix.tsx';
 import { QDeviceGuideView } from './QDeviceGuideView.tsx';
 
@@ -84,7 +85,7 @@ function PlanStepItem({
         level={level}
         done={done}
         startsFolded={done || later}
-        description={<InlineCode text={step.detail} />}
+        description={<StepText text={step.detail} />}
         lead={
           <input
             type="checkbox"
@@ -182,9 +183,10 @@ function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) 
                   <span className="sr-only">: {step.title}</span>
                 </summary>
                 <div className="mt-2 flex flex-col gap-3">
-                  <p className="text-sm text-slate-600 dark:text-slate-400">
-                    <InlineCode text={step.detail} />
-                  </p>
+                  <StepText
+                    text={step.detail}
+                    className="text-sm text-slate-600 dark:text-slate-400"
+                  />
                   <StepBody step={step} />
                 </div>
               </details>

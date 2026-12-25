@@ -42,7 +42,13 @@ function sample(
       // Samples show good practice: named admins rather than root alone.
       config.security.admins = ['alice', 'bob'];
       config.security.sshKeysOnly = true;
+      config.notifications.mailto = 'admin@example.com';
+      // A finished sample asks nothing: its addresses are meant to be so.
+      config.meta.confirmed = ['addresses'];
+      config.backup.pbsAddress = '10.10.10.9';
       patch(config);
+      if (config.backup.repository === 'no-subscription')
+        config.meta.confirmed.push('subscription');
       const riskAcceptances: Record<string, RiskAcceptance> = {};
       for (const f of evaluate(config).findings) {
         const reason = accept[f.ruleId];
@@ -92,6 +98,7 @@ export const SAMPLES: Sample[] = [
         plannedDataTb: 8,
       };
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 30;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
     },
@@ -125,6 +132,7 @@ export const SAMPLES: Sample[] = [
       c.storage.plannedDataTb = 6;
       c.storage.dedicatedStorageNetwork = true;
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 24;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
     },
@@ -165,6 +173,7 @@ export const SAMPLES: Sample[] = [
       c.storage.dataSsd = 'consumer';
       c.storage.bootSsd = 'consumer';
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 4;
       c.backup.repository = 'no-subscription';
     },
     {
@@ -178,6 +187,13 @@ export const SAMPLES: Sample[] = [
     ['Ceph', 'Full mesh', 'FRR'],
     (c) => {
       c.cluster.clusterName = 'pve-mesh';
+      c.cluster.compute = {
+        coresPerSocket: 16,
+        socketsPerNode: 1,
+        ramPerNodeGb: 256,
+        plannedVcpu: 80,
+        plannedRamGb: 300,
+      };
       c.network.nicGroups = [
         // Two of them keep Corosync away from the guests.
         { count: 4, speed: '1G' },
@@ -191,9 +207,10 @@ export const SAMPLES: Sample[] = [
         osdSizeTb: 1.92,
         media: 'ssd',
         replicas: 3,
-        plannedDataTb: 0,
+        plannedDataTb: 4,
       };
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 16;
     },
   ),
   sample(
@@ -204,6 +221,13 @@ export const SAMPLES: Sample[] = [
     (c) => {
       c.cluster.nodeCount = 4;
       c.cluster.clusterName = 'pve-san';
+      c.cluster.compute = {
+        coresPerSocket: 24,
+        socketsPerNode: 1,
+        ramPerNodeGb: 512,
+        plannedVcpu: 160,
+        plannedRamGb: 700,
+      };
       c.cluster.qdevice = 'available';
       c.network.nicGroups = [
         { count: 2, speed: '1G' },
@@ -223,6 +247,7 @@ export const SAMPLES: Sample[] = [
       c.storage.dedicatedStorageNetwork = true;
       c.backup.solution = 'pbs+veeam';
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 40;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
     },
@@ -261,6 +286,7 @@ export const SAMPLES: Sample[] = [
       c.storage.plannedDataTb = 10;
       c.storage.dedicatedStorageNetwork = true;
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 36;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
     },
@@ -309,10 +335,12 @@ export const SAMPLES: Sample[] = [
         storage: 'a',
         backup: 'b',
         qdevice: 'c',
+        between: { way: 'direct', fibres: 0 },
       };
       c.security.syslogServer = '10.10.10.8';
       c.security.certificate = 'custom';
       c.backup.offsiteCopy = true;
+      c.backup.pbsDiskTb = 50;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
     },
@@ -326,6 +354,13 @@ export const SAMPLES: Sample[] = [
       c.cluster.deployment = 'standalone';
       c.cluster.nodeCount = 1;
       c.cluster.haRequired = false;
+      c.cluster.compute = {
+        coresPerSocket: 8,
+        socketsPerNode: 1,
+        ramPerNodeGb: 64,
+        plannedVcpu: 16,
+        plannedRamGb: 40,
+      };
       c.network.nicGroups = [{ count: 2, speed: '1G' }];
       c.network.stack = 'linux';
       c.network.switch = {
@@ -336,7 +371,10 @@ export const SAMPLES: Sample[] = [
       };
       c.storage.primary = 'zfs-replication';
       c.storage.zfs = { ...c.storage.zfs, place: 'system', systemDiskTb: 1.92 };
+      c.storage.plannedDataTb = 1;
       c.backup.pbsPlacement = 'remote';
+      c.backup.pbsDiskTb = 4;
+      c.backup.pbsAddress = '192.0.2.9';
       c.backup.repository = 'no-subscription';
     },
   ),

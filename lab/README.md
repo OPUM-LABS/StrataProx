@@ -41,8 +41,8 @@ This only shows what it would do. Run it again with `--apply` to do it.
 
 ## 2. Open the plan
 
-In StrataProx, open the “Projects” menu in the top bar, choose “Import project (JSON)” and one of the two
-files. (“Import existing cluster” is for servers that already run.) Both match the VMs, so change only what you want to test.
+In StrataProx, choose **Projects → New project → A project file** and one of the two files. (“A running cluster” is
+for servers that already run.) Both match the VMs, so change only what you want to test.
 
 - `lab-zfs.strataprox.json`: ZFS replication
 - `lab-ceph.strataprox.json`: Ceph
@@ -115,7 +115,7 @@ and with `--apply` once more. The test passes when
 
 1. the plan becomes a cluster without a fix by hand,
 2. the last run changes nothing, and
-3. “Check by reading again” in the app passes.
+3. “Read the servers again” under **Verify** in the app finds nothing that differs.
 
 Read the three servers with the app before you download the cluster script (“Read from servers…”, above
 the script in the deployment plan): it only uses disks it knows to be empty. Its first dry run ends with

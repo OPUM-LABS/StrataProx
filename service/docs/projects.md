@@ -49,7 +49,7 @@ The whole cluster is gone? See [After a loss](after-a-loss.md).
 ## What happens at night
 
 Every [connected server](read-servers.md) is read once a night, at 02:30 in StrataProx's time zone. You
-set the time, and how many days are kept, on the **History** panel in the Operate stage.
+set the time, and how many days are kept, under **Operation → Cluster status → History of the servers**.
 
 - **A project that follows a server** takes its new facts as a new version that can be undone. The plan
   itself stays as it is.
@@ -110,14 +110,18 @@ The data are plain files on purpose, not a database: one StrataProx writes them,
 file in one step (a power failure leaves the old version or the new one, never half of one), and a copy
 of the folder is a backup.
 
-| In the data folder  | What it is                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `projects/`         | Each project; a deployment makes its scripts from it                                    |
-| `projects/history/` | Older versions                                                                          |
-| `projects/deleted/` | Deleted projects                                                                        |
-| `reads/<server>/`   | One read a day of each server                                                           |
-| `customers.json`    | The customers, and what belongs to them                                                 |
-| `format`            | How the folder is written, so an older StrataProx does not start on data of a newer one |
+| In the data folder           | What it is                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| `projects/`                  | Each project; a deployment makes its scripts from it                                    |
+| `projects/history/`          | Older versions                                                                          |
+| `projects/deleted/`          | Deleted projects                                                                        |
+| `reads/<server>/`            | One read a day of each server                                                           |
+| `customers.json`             | The customers, and what belongs to them                                                 |
+| `login.json`, `users.json`   | Who can sign in, and what they may do                                                   |
+| `journal/`                   | [Who did what](login.md#who-did-what), a file for each month                            |
+| `mail.json`, `channels.json` | Where the nightly report goes, with password and tokens                                 |
+| `security/`                  | The lists of [known vulnerabilities](security.md), and what was found                   |
+| `format`                     | How the folder is written, so an older StrataProx does not start on data of a newer one |
 
 - **A file that cannot be read** is set aside (`….damaged-<time>`) and named in the log. A project then
   comes back from its newest older version.

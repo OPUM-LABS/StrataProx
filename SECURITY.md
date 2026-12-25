@@ -37,6 +37,8 @@ Only the newest one. The website always is; for the self-hosted edition, see
 These are known and meant to be so:
 
 - An administrator of StrataProx can sign in to servers whose root password they know.
+- StrataProx needs the password of the mail account and the tokens for messages at night, so they lie readable in its data
+  folder. Whoever has the folder or its backup has them.
 - The self-made certificate gives a warning in the browser until it is replaced.
 - The website keeps projects in the browser, where everybody who uses that browser can read them.
 

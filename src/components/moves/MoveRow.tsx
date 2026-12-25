@@ -1,7 +1,7 @@
 import { Check, CheckCheck, ChevronRight, Undo2 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { guestNetworks } from '../../engine/guestGuide.ts';
-import { downtime, isWindows, moveCommands, moveHints, sizeGb } from '../../engine/moves.ts';
+import { downtime, moveHints, sizeGb, stepsDone, stepsOf } from '../../engine/moves.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { integerParser, zodParser, type ParseResult } from '../../lib/parsers.ts';
@@ -9,12 +9,12 @@ import { localDay } from '../../lib/routines.ts';
 import { MoveSchema, type Move } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
+import { Fold } from '../ui/Fold.tsx';
+import { StepText } from '../ui/StepText.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-import { Where } from './Where.tsx';
+import { MoveWay } from './MoveWay.tsx';
 import { useSpan } from './useSpan.ts';
 
 const parseDisks = (text: string, error: string): ParseResult<number[]> => {
@@ -41,10 +41,13 @@ export function MoveRow({
   move: v,
   onChange,
   onRemove,
+  first = false,
 }: {
   move: Move;
   onChange: (patch: Partial<Move>) => void;
   onRemove: () => void;
+  /** It is its turn. */
+  first?: boolean;
 }) {
   const t = useT();
   const m = t.moves;
@@ -54,6 +57,8 @@ export function MoveRow({
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [who, setWho] = useState(v.who);
+  const all = stepsOf(v).length;
+  const over = stepsOf(v).filter((x) => stepsDone(v).has(x)).length;
   const hints = moveHints(v);
   const time = downtime(v, config);
   const gb = sizeGb(v);
@@ -102,16 +107,24 @@ export function MoveRow({
           {v.state === 'confirmed' && v.who && ` (${v.who})`}
         </span>
         <span className="flex flex-wrap gap-1.5">
-          {(v.state === 'planned' || v.state === 'back') && (
-            <Button
-              icon={<Check className="h-4 w-4" aria-hidden />}
-              onClick={() => onChange({ state: 'moved', day: today })}
-            >
-              {m.actions.moved}
-              <span className="sr-only">: {v.name}</span>
-            </Button>
-          )}
-          {v.state === 'moved' && (
+          {(v.state === 'planned' || v.state === 'back') &&
+            (v.dc ? (
+              <Button
+                icon={<Check className="h-4 w-4" aria-hidden />}
+                onClick={() => onChange({ state: 'moved', day: today })}
+              >
+                {m.actions.moved}
+                <span className="sr-only">: {v.name}</span>
+              </Button>
+            ) : (
+              !open && (
+                <Button variant={first ? 'primary' : 'secondary'} onClick={() => setOpen(true)}>
+                  {over > 0 ? m.actions.goOn(over, all) : m.actions.open}
+                  <span className="sr-only">: {v.name}</span>
+                </Button>
+              )
+            ))}
+          {v.state === 'moved' && (v.dc || !open) && (
             <Button
               variant="primary"
               icon={<CheckCheck className="h-4 w-4" aria-hidden />}
@@ -127,7 +140,7 @@ export function MoveRow({
               icon={<Undo2 className="h-4 w-4" aria-hidden />}
               onClick={() => {
                 setOpen(true);
-                onChange({ state: 'back', day: today, who: '' });
+                onChange({ state: 'back', day: today, who: '', done: [] });
               }}
             >
               {m.actions.back}
@@ -183,11 +196,8 @@ function How({
   const m = t.moves;
   const h = m.how;
   const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
   const networks = guestNetworks(config, plan);
-  const c = useMemo(() => moveCommands(v, config, plan, servers), [v, config, plan, servers]);
-  const source = config.migration.source === 'hyperv' ? 'hyperv' : 'vmware';
   const box = (label: string, on: boolean, set: (v: boolean) => void) => (
     <label className="flex items-center gap-2 text-sm">
       <input
@@ -201,188 +211,148 @@ function How({
   );
   return (
     <div className="flex flex-col gap-4 rounded-sm border border-slate-200 bg-slate-500/5 p-4 dark:border-slate-800">
-      <div className="flex flex-wrap items-start gap-4">
-        <Field label={m.fields.name} className="w-56">
-          {(id) => (
-            <ValidatedInput
-              id={id}
-              value={v.name}
-              parse={parseName}
-              onCommit={(name) => onChange({ name })}
-            />
-          )}
-        </Field>
-        <Field label={m.fields.os} hint={m.fields.osHint} className="w-72">
-          {(id, hint) => (
-            <input
-              id={id}
-              aria-describedby={hint}
-              value={v.os}
-              maxLength={160}
-              onChange={(e) => onChange({ os: e.target.value })}
-              className={inputClass}
-            />
-          )}
-        </Field>
-        <Field label={m.fields.disks} hint={m.fields.disksHint} className="w-56">
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={v.disks}
-              format={(d) => d.join(' ')}
-              parse={(text) => parseDisks(text, m.fields.numbers)}
-              onCommit={(disks) => onChange({ disks })}
-              mono
-            />
-          )}
-        </Field>
-        <Field label={m.fields.dependsOn} className="w-56">
-          {(id) => (
-            <input
-              id={id}
-              value={v.dependsOn}
-              maxLength={200}
-              onChange={(e) => onChange({ dependsOn: e.target.value })}
-              className={inputClass}
-            />
-          )}
-        </Field>
-        <Field label={m.fields.evening}>
-          {(id) => (
-            <NumberStepper
-              id={id}
-              value={v.evening}
-              min={0}
-              max={999}
-              onChange={(evening) => onChange({ evening })}
-            />
-          )}
-        </Field>
-        <Field label={m.fields.network} hint={m.fields.networkHint(v.oldNetwork)} className="w-72">
-          {(id, hint) => (
-            <select
-              id={id}
-              aria-describedby={hint}
-              value={v.network}
-              onChange={(e) => onChange({ network: e.target.value })}
-              className={inputClass}
-            >
-              <option value="">{m.fields.networkFirst}</option>
-              {networks.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label={m.fields.firmware} className="w-56">
-          {(id) => (
-            <select
-              id={id}
-              value={v.firmware}
-              onChange={(e) => onChange({ firmware: e.target.value as Move['firmware'] })}
-              className={inputClass}
-            >
-              <option value="">{m.fields.firmwares.none}</option>
-              <option value="bios">{m.fields.firmwares.bios}</option>
-              <option value="uefi">{m.fields.firmwares.uefi}</option>
-            </select>
-          )}
-        </Field>
-        <Field label={m.fields.vmid} className="w-40">
-          {(id) => (
-            <ValidatedInput
-              id={id}
-              value={v.vmid ?? 100}
-              parse={parseId}
-              onCommit={(vmid) => onChange({ vmid })}
-              mono
-            />
-          )}
-        </Field>
-        <div className="flex flex-col gap-1 pt-6">
-          {box(m.fields.dc, v.dc, (dc) => onChange({ dc }))}
-          {box(m.fields.usb, v.usb, (usb) => onChange({ usb }))}
-          {v.mac && box(m.fields.keepMac, v.keepMac, (keepMac) => onChange({ keepMac }))}
+      <Fold
+        title={h.details}
+        text={h.detailsText}
+        startsOpen={hints.some((x) => x === 'system' || x === 'size')}
+      >
+        <div className="flex flex-wrap items-start gap-4">
+          <Field label={m.fields.name} className="w-56">
+            {(id) => (
+              <ValidatedInput
+                id={id}
+                value={v.name}
+                parse={parseName}
+                onCommit={(name) => onChange({ name })}
+              />
+            )}
+          </Field>
+          <Field label={m.fields.os} hint={m.fields.osHint} className="w-72">
+            {(id, hint) => (
+              <input
+                id={id}
+                aria-describedby={hint}
+                value={v.os}
+                maxLength={160}
+                onChange={(e) => onChange({ os: e.target.value })}
+                className={inputClass}
+              />
+            )}
+          </Field>
+          <Field label={m.fields.disks} hint={m.fields.disksHint} className="w-56">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={v.disks}
+                format={(d) => d.join(' ')}
+                parse={(text) => parseDisks(text, m.fields.numbers)}
+                onCommit={(disks) => onChange({ disks })}
+                mono
+              />
+            )}
+          </Field>
+          <Field label={m.fields.dependsOn} className="w-56">
+            {(id) => (
+              <input
+                id={id}
+                value={v.dependsOn}
+                maxLength={200}
+                onChange={(e) => onChange({ dependsOn: e.target.value })}
+                className={inputClass}
+              />
+            )}
+          </Field>
+          <Field label={m.fields.evening}>
+            {(id) => (
+              <NumberStepper
+                id={id}
+                value={v.evening}
+                min={0}
+                max={999}
+                onChange={(evening) => onChange({ evening })}
+              />
+            )}
+          </Field>
+          <Field
+            label={m.fields.network}
+            hint={m.fields.networkHint(v.oldNetwork)}
+            className="w-72"
+          >
+            {(id, hint) => (
+              <select
+                id={id}
+                aria-describedby={hint}
+                value={v.network}
+                onChange={(e) => onChange({ network: e.target.value })}
+                className={inputClass}
+              >
+                <option value="">{m.fields.networkFirst}</option>
+                {networks.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label={m.fields.firmware} className="w-56">
+            {(id) => (
+              <select
+                id={id}
+                value={v.firmware}
+                onChange={(e) => onChange({ firmware: e.target.value as Move['firmware'] })}
+                className={inputClass}
+              >
+                <option value="">{m.fields.firmwares.none}</option>
+                <option value="bios">{m.fields.firmwares.bios}</option>
+                <option value="uefi">{m.fields.firmwares.uefi}</option>
+              </select>
+            )}
+          </Field>
+          <Field label={m.fields.vmid} className="w-40">
+            {(id) => (
+              <ValidatedInput
+                id={id}
+                value={v.vmid ?? 100}
+                parse={parseId}
+                onCommit={(vmid) => onChange({ vmid })}
+                mono
+              />
+            )}
+          </Field>
+          <div className="flex flex-col gap-1 pt-6">
+            {box(m.fields.dc, v.dc, (dc) => onChange({ dc }))}
+            {box(m.fields.usb, v.usb, (usb) => onChange({ usb }))}
+            {v.mac && box(m.fields.keepMac, v.keepMac, (keepMac) => onChange({ keepMac }))}
+          </div>
         </div>
-      </div>
+      </Fold>
       {hints.map((id) => (
-        <p key={id} className="max-w-3xl border-l-4 border-amber-500 pl-3 text-sm">
-          <InlineCode text={m.hints[id].text} />
-        </p>
+        <StepText
+          key={id}
+          text={m.hints[id].text}
+          className="border-l-4 border-amber-500 pl-3 text-sm"
+        />
       ))}
-      {!v.dc && (
-        <ol className="flex flex-col gap-4">
-          <Step n={1} title={h.prepare}>
-            <p className="max-w-3xl text-sm">{h.prepareText[source]}</p>
-            {isWindows(v) && (
-              <p className="max-w-3xl text-sm">
-                <InlineCode text={h.windows} />
-              </p>
-            )}
-          </Step>
-          <Step n={2} title={h.off[source]}>
-            {c.old && <Commands text={c.old} />}
-          </Step>
-          <Step n={3} title={h.create}>
-            <Where />
-            {source === 'vmware' && isWindows(v) && (
-              <p className="max-w-3xl border-l-4 border-accent-500 pl-3 text-sm">{h.guiWindows}</p>
-            )}
-            <p className="max-w-3xl text-sm">{h.createText[source]}</p>
-            <Commands text={c.create} />
-            {source === 'vmware' && (
-              <p className="max-w-3xl text-sm">
-                <InlineCode text={h.gui} /> <span className="font-mono">{c.storage}</span>,{' '}
-                <span className="font-mono">{c.network}</span>
-              </p>
-            )}
-          </Step>
-          <Step n={4} title={h.look}>
-            <ul className="flex max-w-3xl list-disc flex-col gap-1 pl-5 text-sm">
-              {h.looks.map((x, i) => (
-                <li key={x}>{i === 1 && v.address ? `${x} (${v.address})` : x}</li>
-              ))}
-            </ul>
-            <a
-              href="#moves-help"
-              onClick={(e) => {
-                e.preventDefault();
-                document
-                  .querySelector('[data-section="moves-help"]')
-                  ?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="w-fit text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
-            >
-              {m.help.title}
-            </a>
-          </Step>
-          <Step n={5} title={h.finish}>
-            <p className="max-w-3xl text-sm">{h.finishText}</p>
-            <Commands text={c.finish} />
-          </Step>
-          {c.virtio && (
-            <Step n={6} title={h.virtio}>
-              <p className="max-w-3xl text-sm">{h.virtioText}</p>
-              <Commands text={c.virtio[0]} />
-              <p className="max-w-3xl text-sm">{h.virtioThen}</p>
-              <Commands text={c.virtio[1]} />
-            </Step>
-          )}
-        </ol>
-      )}
-      {!v.dc && (
-        <section
-          className={`flex flex-col gap-2 border-l-4 pl-3 ${v.state === 'back' ? 'border-red-500' : 'border-slate-400 dark:border-slate-600'}`}
-        >
-          <h4 className="text-sm font-semibold">{h.goBack}</h4>
-          <p className="max-w-3xl text-sm">
-            <InlineCode text={h.goBackText[source]} />
-          </p>
-          <Commands text={c.back} />
-        </section>
+      {v.dc ? (
+        <p className="text-sm font-medium">{h.dc}</p>
+      ) : (
+        <MoveWay
+          // Back and once more: what was pasted then is no longer right.
+          key={v.state === 'back' ? 'back' : 'way'}
+          move={v}
+          onStep={(step, over) => {
+            const left = (v.done ?? []).filter((x) => x !== step);
+            onChange({
+              done: over ? [...left, step] : left,
+              // It runs here from now on.
+              ...(over && step === 'make' && v.state !== 'confirmed' && { state: 'moved', day: localDay(new Date()) }), // prettier-ignore
+              ...(!over && step === 'make' && v.state === 'moved' && { state: 'planned' }),
+            });
+          }}
+          onConfirm={(who) => onChange({ state: 'confirmed', day: localDay(new Date()), who })}
+        />
       )}
       <Field label={m.note} className="max-w-3xl">
         {(id) => (
@@ -405,16 +375,5 @@ function How({
         {m.actions.remove}
       </Button>
     </div>
-  );
-}
-
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <li className="flex flex-col gap-1.5">
-      <h4 className="text-sm font-semibold">
-        {n}. {title}
-      </h4>
-      {children}
-    </li>
   );
 }

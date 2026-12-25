@@ -3,7 +3,7 @@ import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { derive } from '../model/derive.ts';
 import type { Guest } from '../model/guests.ts';
-import { MoveSchema, MAX_MOVES, type Move, type ProjectConfig } from '../model/schema.ts';
+import { MOVE_STEPS, MoveSchema, MAX_MOVES, type Move, type MoveStep, type ProjectConfig } from '../model/schema.ts'; // prettier-ignore
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { cpuAdvice, guestNetworks, guestStorages, networkCalled } from './guestGuide.ts';
 import { ESXI_STORAGE, HYPERV_STORAGE, MIGRATION_LINK_GBPS } from './migration.ts';
@@ -155,11 +155,16 @@ export function mergeMoves(had: readonly Move[], read: readonly Move[]): Move[] 
     // A new VM in a network that was chosen before belongs there, too.
     const same = had.find((x) => x.oldNetwork && x.oldNetwork === m.oldNetwork)?.network ?? '';
     if (!old) return { ...m, id: `m${++next}`, network: m.network || same };
-    const { id, evening, state, day, who, note, vmid, usb, dc } = old;
+    const { id, evening, state, day, who, note, vmid, usb, dc, done } = old;
     return {
       ...{ ...m, id, state, who, note, usb: usb || m.usb, dc: dc || m.dc },
       ...{ evening: evening || m.evening, network: m.network || old.network },
-      ...{ dependsOn: m.dependsOn || old.dependsOn, ...(day && { day }), ...(vmid && { vmid }) },
+      ...{
+        dependsOn: m.dependsOn || old.dependsOn,
+        ...(day && { day }),
+        ...(vmid && { vmid }),
+        ...(done && { done }),
+      },
     };
   });
   return [...had.filter((m) => !seen.has(fold(m.name))), ...out].slice(0, MAX_MOVES);
@@ -310,11 +315,17 @@ function osType(m: Move): string {
   return /2016|2019|\b10\b/.test(m.os) ? 'win10' : 'win11';
 }
 
+/** One command at a time, each with what it does and what it shows (texts by its ID). */
+export interface CommandPart {
+  id: 'stop' | 'export' | 'files' | 'find' | 'import' | 'see' | 'create' | 'disks' | 'start';
+  text: string;
+}
+
 export interface MoveCommands {
-  /** In PowerShell on the Hyper-V host; '' = nothing to do there on the command line. */
-  old: string;
+  /** In PowerShell on the Hyper-V host; none for VMware, where it is only shut down. */
+  old: CommandPart[];
   /** On a Proxmox VE server, as root: makes the VM here. */
-  create: string;
+  make: CommandPart[];
   /** Once it runs and somebody has looked at it. */
   finish: string;
   /** Moves the system disk of Windows to VirtIO: a small disk first, then the change; null = no Windows. */
@@ -323,6 +334,19 @@ export interface MoveCommands {
   back: string;
   storage: string;
   network: string;
+  bridge: string;
+  vlan: number | null;
+}
+
+/**
+ * What somebody copied out of the answer of a command: the path of a VM in the ESXi storage, or
+ * the name of a disk that was exported. '' = it is not in there.
+ */
+export function foundIn(source: 'vmware' | 'hyperv', pasted: string): string {
+  if (source === 'vmware')
+    return /[A-Za-z][\w.-]*:\S[^\t\n]*?\.vmx(?=\s|$)/.exec(pasted)?.[0] ?? '';
+  const name = pasted.trim().replace(/^['"]+|['"]+$/g, '').split(/[\\/]/).at(-1) ?? ''; // prettier-ignore
+  return /^[^\n]+\.vhdx?$/i.test(name) ? name : '';
 }
 
 /** Everything for one VM, with its own values in it; what is not known stands in <…>. */
@@ -331,6 +355,8 @@ export function moveCommands(
   config: ProjectConfig,
   plan: NetworkPlan,
   servers: Record<string, ServerFacts> = {},
+  /** What was found on the way (`foundIn`), in the order of the disks. */
+  found: readonly string[] = [],
 ): MoveCommands {
   const id = m.vmid ?? "'<VMID>'";
   const store = guestStorages(config, false)[0]?.id ?? 'local-zfs';
@@ -359,35 +385,52 @@ export function moveCommands(
           `[ -n "$V" ] && qm set ${id} --delete ${bus}0 && qm set ${id} --scsi0 "$V",discard=on,iothread=1,ssd=1 --boot order=scsi0 && qm start ${id}`,
         ].join('\n'),
       ];
-  const common = { finish, back, virtio, storage: store, network: net.label };
+  const common = { finish, back, virtio, storage: store, network: net.label, bridge: net.bridge, vlan: net.tag }; // prettier-ignore
   if (hyperv) {
     const uefi = m.firmware === 'uefi';
     const disks = Math.max(1, m.disks.length);
-    const folder = quoted(m.name);
+    const folder = `/mnt/pve/${HYPERV_STORAGE}/${m.name}/Virtual Hard Disks`;
+    const file = (k: number) => found[k] || `<DISK${disks > 1 ? k + 1 : ''}>.vhdx`;
     return {
       ...common,
-      old: `Stop-VM -Name ${quotedPs(m.name)}; Export-VM -Name ${quotedPs(m.name)} -Path D:\\export; Get-ChildItem ${quotedPs(`D:\\export\\${m.name}\\Virtual Hard Disks`)}`,
-      create: [
-        `cd /mnt/pve/${HYPERV_STORAGE}/${folder}/'Virtual Hard Disks' && ls`,
-        [
-          `qm create ${id} --name ${pveName(m.name)} --ostype ${osType(m)}`,
-          `--cores ${m.cores || "'<CORES>'"} --memory ${m.memoryGb ? Math.round(m.memoryGb * 1024) : "'<MB>'"} --cpu ${cpuAdvice(config, servers).type}`,
-          `--scsihw virtio-scsi-single ${nic}`,
-          ...(uefi ? [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`] : []), // prettier-ignore
-        ].join(' \\\n  '),
-        ...Array.from({ length: disks }, (_, i) => `qm disk import ${id} '<DISK${disks > 1 ? i + 1 : ''}>.vhdx' ${store} --target-disk ${bus}${i}`), // prettier-ignore
-        `qm set ${id} --boot order=${bus}0 && qm start ${id}`,
-      ].join('\n'),
+      old: [
+        { id: 'stop', text: `Stop-VM -Name ${quotedPs(m.name)}` },
+        { id: 'export', text: `Export-VM -Name ${quotedPs(m.name)} -Path D:\\export` },
+        {
+          id: 'files',
+          text: `Get-ChildItem ${quotedPs(`D:\\export\\${m.name}\\Virtual Hard Disks`)}`,
+        },
+      ],
+      make: [
+        { id: 'see', text: `ls -1N ${quoted(folder)}` },
+        {
+          id: 'create',
+          text: [
+            `qm create ${id} --name ${pveName(m.name)} --ostype ${osType(m)}`,
+            `--cores ${m.cores || "'<CORES>'"} --memory ${m.memoryGb ? Math.round(m.memoryGb * 1024) : "'<MB>'"} --cpu ${cpuAdvice(config, servers).type}`,
+            `--scsihw virtio-scsi-single ${nic}`,
+            ...(uefi ? [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`] : []), // prettier-ignore
+          ].join(' \\\n  '),
+        },
+        {
+          id: 'disks',
+          text: Array.from({ length: disks }, (_, i) => `qm disk import ${id} ${quoted(`${folder}/${file(i)}`)} ${store} --target-disk ${bus}${i}`).join('\n'), // prettier-ignore
+        },
+        { id: 'start', text: `qm set ${id} --boot order=${bus}0 && qm start ${id}` },
+      ],
     };
   }
   return {
     ...common,
-    old: '',
-    create: [
-      `pvesm list ${ESXI_STORAGE} | grep -i ${quoted(m.name)}`,
-      `qm import ${id} '${ESXI_STORAGE}:<PATH>.vmx' --storage ${store} ${nic}`,
-      `qm start ${id}`,
-    ].join('\n'),
+    old: [],
+    make: [
+      { id: 'find', text: `pvesm list ${ESXI_STORAGE} | grep -i ${quoted(m.name)}` },
+      {
+        id: 'import',
+        text: `qm import ${id} ${quoted(found[0] || `${ESXI_STORAGE}:<PATH>.vmx`)} --storage ${store} ${nic}`,
+      },
+      { id: 'start', text: `qm start ${id}` },
+    ],
   };
 }
 
@@ -407,3 +450,50 @@ export const moveProgress = (moves: readonly Move[]): MoveProgress => ({
   confirmed: moves.filter((m) => m.state === 'confirmed').length,
   back: moves.filter((m) => m.state === 'back').length,
 });
+
+/** The steps one VM has. A domain controller has none: it is built anew. */
+export const stepsOf = (m: Move): MoveStep[] =>
+  m.dc ? [] : MOVE_STEPS.filter((x) => x !== 'virtio' || isWindows(m));
+
+/** What is over: ticked, or said by the state. */
+export function stepsDone(m: Move): ReadonlySet<MoveStep> {
+  const said: MoveStep[] =
+    m.state === 'confirmed'
+      ? ['prepare', 'off', 'make', 'look']
+      : m.state === 'moved'
+        ? ['prepare', 'off', 'make']
+        : [];
+  return new Set([...said, ...(m.done ?? [])]);
+}
+/** The one whose turn it is; null = all are over. */
+export const stepNow = (m: Move): MoveStep | null =>
+  stepsOf(m).find((x) => !stepsDone(m).has(x)) ?? null;
+
+export type Stage = 'list' | 'connect' | 'networks' | 'evenings' | 'test' | 'rest' | 'last';
+
+/** The whole move, from the list to the end of the old platform: which part is over, which is next. */
+export function moveStages(
+  moves: readonly Move[],
+  /** The source is entered in Proxmox VE, and the old platform is switched off: ticked in the plan. */
+  { connected, over }: { connected: boolean; over: boolean },
+): { id: Stage; state: 'done' | 'now' | 'later' }[] {
+  const any = moves.length > 0;
+  const planned = any && moves.every((m) => m.evening > 0);
+  const first = Math.min(...moves.filter((m) => m.evening > 0).map((m) => m.evening));
+  const test = moves.filter((m) => m.evening === first);
+  const confirmed = (list: readonly Move[]) =>
+    list.length > 0 && list.every((m) => m.state === 'confirmed');
+  const done: [Stage, boolean][] = [
+    ['list', any],
+    ['connect', connected || moves.some((m) => m.state !== 'planned')],
+    ...(moves.some((m) => m.oldNetwork)
+      ? [['networks', moves.every((m) => !m.oldNetwork || m.network !== '')] as [Stage, boolean]]
+      : []),
+    ['evenings', planned],
+    ['test', confirmed(test)],
+    ...(moves.length > test.length || !planned ? [['rest', confirmed(moves)] as [Stage, boolean]] : []), // prettier-ignore
+    ['last', over],
+  ];
+  const now = done.findIndex(([, d]) => !d);
+  return done.map(([id, d], i) => ({ id, state: d ? 'done' : i === now ? 'now' : 'later' }));
+}

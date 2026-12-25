@@ -857,7 +857,10 @@ export const checklist = {
   'migrate.inventory': {
     title: (from: string) => `${from}: list the VMs and plan the order`,
     detail: (vms: number) =>
-      `One line per VM${vms ? ` (${vms} planned)` : ''}. Note the network settings now: the network adapter changes, and they must be entered again. VMs that depend on each other move in the same evening; start with the unimportant ones, and databases last. A domain controller is not moved but built anew here. StrataProx reads the list from the old platform, plans the evenings and has the commands for each VM: VMs & containers → Move VMs here.`,
+      `One line per VM${vms ? ` (${vms} planned)` : ''}. StrataProx reads the list from the old platform, plans the evenings and has the commands for each VM: VMs & containers → Move VMs here.
+- **Network settings:** note them now. The network adapter changes, and they must be entered again.
+- **Order:** the unimportant ones first, databases last. VMs that depend on each other move on the same evening.
+- **Domain controllers** are not moved but built anew here.`,
     listing: 'List of VMs',
     columns: [
       'VM',
@@ -876,58 +879,116 @@ export const checklist = {
   'migrate.prepare': {
     title: 'VMware: prepare every VM',
     detail: (vsan: boolean, windows: boolean) =>
-      `Make a last backup. Delete the snapshots, they slow the import down. Remove VMware Tools, which is hard to do later.${windows ? ' Install the VirtIO drivers on Windows while it still runs. ' : ' '}Write down addresses, gateway and DNS, but leave them in the VM: switched off, it is your way back. Encrypted disks cannot be imported: remove the encryption policy first. A virtual TPM does not come along: have the recovery keys ready (BitLocker) or pause the disk encryption in the VM.${vsan ? ' **The importer cannot read vSAN:** move the disks to another datastore first (Storage vMotion to NFS or local VMFS).' : ''}`,
+      `Best in the days before, while the VMs go on running.
+- **Backup:** make a last one of each.
+- **Snapshots:** delete them, they slow the import down.
+- **Addresses:** write down address, gateway and DNS, but leave them in the VM: switched off, it is your way back.${windows ? '\n- **Windows:** install the VirtIO drivers while it still runs.' : ''}
+- **Encrypted disks** cannot be imported: remove the encryption policy first.
+- **Virtual TPM:** it does not come along. Have the recovery keys ready (BitLocker), or pause the disk encryption in the VM.${vsan ? '\n- **The importer cannot read vSAN:** move the disks to another datastore first (Storage vMotion to NFS or local VMFS).' : ''}
+- **VMware Tools:** remove them last, right before the VM is shut down. Later it is hard to do.`,
   },
   'migrate.connect': {
     title: 'VMware: add the ESXi host as a source',
-    detail:
-      'Datacenter → Storage → Add → ESXi, or on a server as below; one entry per ESXi host. “Datacenter” is the top of the tree on the left in the web interface of Proxmox VE. Connect to the host itself, not to vCenter, which is much slower. Tested by Proxmox from ESXi 6.5 to 8.0.',
+    detail: `Once for each ESXi host, by clicking or with the commands below.
+1. Open the web interface of Proxmox VE and click “Datacenter”, at the top of the tree on the left.
+2. Storage → Add → ESXi
+3. ID: \`esxi1\`, for further hosts \`esxi2\` and so on. The commands of StrataProx use this name.
+4. Server: the address of the ESXi host itself. Not vCenter, which is much slower.
+5. Username \`root\` and its password. Tick “Skip Certificate Verification” if the host has a certificate it made itself.
+6. Click “Add”. Below each server on the left, \`esxi1\` appears. Click it: do you see your VMs? Then the way is open.
+Tested by Proxmox from ESXi 6.5 to 8.0.`,
     certComment: '# asks for the password; the option is for ESXi’s own certificate',
     listComment: '# lists the VMs it can import',
   },
   'migrate.pilot': {
     title: (from: string) => `${from}: move one unimportant VM as a test`,
     detail: (backup: boolean) =>
-      `Do every step with it, up to a login from a user, and measure the time. Check that it starts (BIOS stays SeaBIOS, UEFI becomes OVMF), has its network${backup ? ', is in the next backup and can be restored' : ''}. Only then set the dates for the others.`,
+      `Do every step with it, and measure the time. Only then set the dates for the others.
+- It starts. BIOS stays SeaBIOS, UEFI becomes OVMF.
+- It has its network, and a user can sign in.${backup ? '\n- It is in the next backup and can be restored.' : ''}`,
   },
   'migrate.waves': {
     title: 'VMware: move the VMs group by group',
     detail: (disks: number, hours: [number, number] | null) =>
-      `Per VM: shut it down in VMware, select it in the ESXi storage, click Import, choose storage and network as in the command below, start the import, then the VM. At most ${disks} disks at the same time, or the ESXi host blocks. “Live import” starts the VM during the copy and shortens the downtime; if it fails, everything written since is lost, so try it on the test VM first.${hours ? ` Reckon with about ${hours[0]} to ${hours[1]} hours for all the data.` : ''} **Never run a VM on both sides.** The way back: shut it down in Proxmox VE and start it in VMware, and install VMware Tools again if it has no network; what changed since is lost.`,
+      `For each VM:
+1. Shut it down in VMware.
+2. Select it in the ESXi storage and click Import.
+3. Choose storage and network as in the command below, and start the import.
+4. Start the VM here.
+
+Keep in mind:
+- **Never run a VM on both sides.**
+- At most ${disks} disks at the same time, or the ESXi host blocks.${hours ? `\n- Reckon with about ${hours[0]} to ${hours[1]} hours for all the data.` : ''}
+- “Live import” starts the VM during the copy and shortens the downtime. If it fails, everything written since is lost, so try it on the test VM first.
+- **The way back:** shut it down in Proxmox VE and start it in VMware. Install VMware Tools again if it has no network. What changed since is lost.`,
     importComment: '# the same on the command line, names from the list above',
   },
   'migrate.after': {
     title: 'VMware: finish every VM',
     detail: (windows: boolean, ha: boolean, backup: boolean) =>
-      `Enter the network settings again; the adapter has a new name and MAC address (adjust DHCP reservations). Install the QEMU guest agent.${windows ? ' For Windows, tick “Prepare for VirtIO-SCSI” in the import window (tab “Advanced”), so that it starts for sure, and change the disk to VirtIO afterwards.' : ''}${ha ? ' Add the VM to HA.' : ''}${backup ? ' Check that it is in the next backup.' : ''} Have someone who uses it confirm that it works.`,
+      `For each VM, once it runs here:
+- Enter the network settings again. The adapter has a new name and MAC address: adjust DHCP reservations.
+- Install the QEMU guest agent.${windows ? '\n- For Windows, tick “Prepare for VirtIO-SCSI” in the import window (tab “Advanced”), so that it starts for sure. Change the disk to VirtIO afterwards.' : ''}${ha ? '\n- Add the VM to HA.' : ''}${backup ? '\n- Check that it is in the next backup.' : ''}
+- Have someone who uses it confirm that it works.`,
     agentComment: '# the agent must also be installed in the VM',
     haComment: '# restarts on another server when one fails',
   },
   'migrate.finish': {
     title: 'VMware: switch the old environment off',
-    detail:
-      'Keep the old VMs switched off but do not delete them, for at least two weeks and until every moved VM was restored from a new backup once. Then remove the source here, erase the old disks and cancel the VMware licences; mind the notice period. Take the hosts out of monitoring, DNS and the old backup jobs. The old backup software may still be needed to read old backups.',
+    detail: `Not in a hurry. The old VMs stay switched off, but are not deleted:
+- for at least two weeks,
+- and until every moved VM was restored from a new backup once.
+
+Then:
+1. Remove the source here, with the command below.
+2. Take the hosts out of monitoring, DNS and the old backup jobs.
+3. Erase the old disks.
+4. Cancel the VMware licences; mind the notice period.
+Keep the old backup software if you still need to read old backups.`,
   },
 
   'migrate.hyperv-prepare': {
     title: 'Hyper-V: prepare every VM',
     detail: (windows: boolean) =>
-      `Make a last backup and delete all checkpoints; wait until Hyper-V has merged them, or the disk lacks the newest data. Note the generation: 1 starts with BIOS, 2 with UEFI. A virtual TPM does not come along: have the recovery keys ready (BitLocker) or pause the disk encryption in the VM. Shielded VMs cannot move this way. With dynamic memory, note the most it may use: here it gets that much, or less as minimum. End Hyper-V Replica for a VM before it moves. Write down addresses, gateway and DNS, but leave them in the VM: switched off, it is your way back.${windows ? ' Install the VirtIO drivers on Windows while it still runs. Windows VMs that the host activates (AVMA) lose their activation: have a key ready.' : ''}`,
+      `Best in the days before, while the VMs go on running. The commands below show what is there.
+- **Backup:** make a last one of each.
+- **Checkpoints:** delete all of them and wait until Hyper-V has merged them, or the disk lacks the newest data.
+- **Addresses:** write down address, gateway and DNS, but leave them in the VM: switched off, it is your way back.
+- **Generation:** note it. 1 starts with BIOS, 2 with UEFI.
+- **Dynamic memory:** note the most it may use. Here it gets that much, or less as minimum.
+- **Hyper-V Replica:** end it for a VM before it moves.
+- **Virtual TPM:** it does not come along. Have the recovery keys ready (BitLocker), or pause the disk encryption in the VM.
+- **Shielded VMs** cannot move this way.${windows ? '\n- **Windows:** install the VirtIO drivers while it still runs. VMs that the host activates (AVMA) lose their activation: have a key ready.' : ''}`,
     where: '# on the Hyper-V host, in PowerShell as administrator',
     checkpoints: '# must be empty',
     allHosts: '# all hosts of a failover cluster, or this one',
   },
   'migrate.hyperv-connect': {
     title: 'Hyper-V: a share for the exported VMs',
-    detail:
-      'Proxmox VE has no importer for Hyper-V: each VM is exported to a folder and its disks are read from there over the network. The folder needs room for at least the largest VM; it may be on any Windows server. In a failover cluster, take a folder on a cluster volume instead of D:\\export, such as C:\\ClusterStorage\\Volume1\\export: every host reaches it. Give a user of its own access, only for the move.',
+    detail: `Proxmox VE has no importer for Hyper-V. So each VM is exported to a folder, and its disks are read from there over the network. You set this up once.
+1. Choose a folder with room for at least the largest VM. It may be on any Windows server. In a failover cluster, take one on a cluster volume that every host reaches, such as \`C:\\ClusterStorage\\Volume1\\export\`, instead of \`D:\\export\`.
+2. Create a user of its own for it, only for the move.
+3. On the Hyper-V host, share the folder for this user: the first commands below.
+4. On a Proxmox VE server, add the share: the commands after that. They ask for the password.
+5. The last command shows the folder. No error? Then the way is open.`,
     onHyperv: '# on the Hyper-V host, in PowerShell as administrator',
     onServer: '# on a Proxmox VE server; asks for the password',
   },
   'migrate.hyperv-waves': {
     title: 'Hyper-V: move the VMs group by group',
     detail: (hours: [number, number] | null) =>
-      `Per VM: shut it down and export it, create an empty VM with the same firmware, import every disk and start it. The VM is down from the export to the start. In a failover cluster, take it out of the cluster roles first, so that no other host starts it.${hours ? ` Reckon with about ${hours[0]} to ${hours[1]} hours for all the data, and as long again for the export.` : ' The data is copied twice, by the export and by the import.'} Further disks go to sata1, sata2 and so on. If it starts into the UEFI shell, add its boot file in the UEFI menu (Esc at the start → Boot Maintenance Manager). **Never run a VM on both sides.** The way back: shut it down in Proxmox VE and start it in Hyper-V; what changed since is lost.`,
+      `For each VM:
+1. In a failover cluster, take it out of the cluster roles, so that no other host starts it.
+2. Shut it down and export it.
+3. Create an empty VM here, with the same firmware.
+4. Import every disk: the first to sata0, further ones to sata1, sata2 and so on.
+5. Start it.
+
+Keep in mind:
+- **Never run a VM on both sides.**
+- The VM is down from the export to the start.${hours ? ` Reckon with about ${hours[0]} to ${hours[1]} hours for all the data, and as long again for the export.` : ' The data is copied twice, by the export and by the import.'}
+- It starts into the UEFI shell? Add its boot file in the UEFI menu (Esc at the start → Boot Maintenance Manager).
+- **The way back:** shut it down in Proxmox VE and start it in Hyper-V. What changed since is lost.`,
     onHyperv: '# on the Hyper-V host, in PowerShell as administrator',
     generation2: '# on a Proxmox VE server: generation 2 (UEFI)',
     generation1: '# or generation 1 (BIOS)',
@@ -936,12 +997,24 @@ export const checklist = {
   'migrate.hyperv-after': {
     title: 'Hyper-V: finish every VM',
     detail: (windows: boolean, ha: boolean, backup: boolean) =>
-      `Enter the network settings again; the adapter has a new name and MAC address (adjust DHCP reservations). Install the QEMU guest agent.${windows ? ' Windows: once it runs, change the disk from SATA to VirtIO; add a small VirtIO disk first, so that Windows loads the driver. Check the activation.' : ''}${ha ? ' Add the VM to HA.' : ''}${backup ? ' Check that it is in the next backup.' : ''} Have someone who uses it confirm that it works, then delete its export.`,
+      `For each VM, once it runs here:
+- Enter the network settings again. The adapter has a new name and MAC address: adjust DHCP reservations.
+- Install the QEMU guest agent.${windows ? '\n- Windows: change the disk from SATA to VirtIO. Add a small VirtIO disk first, so that Windows loads the driver.\n- Windows: check the activation.' : ''}${ha ? '\n- Add the VM to HA.' : ''}${backup ? '\n- Check that it is in the next backup.' : ''}
+- Have someone who uses it confirm that it works, then delete its export.`,
   },
   'migrate.hyperv-finish': {
     title: 'Hyper-V: switch the old environment off',
     detail: (windows: boolean) =>
-      `Keep the old VMs switched off but do not delete them, for at least two weeks and until every moved VM was restored from a new backup once. Then remove the share here and on the Hyper-V host, with its user. Then the hosts: end the failover cluster (\`Remove-Cluster -CleanupAD\`), take them out of the domain, monitoring, DNS and the old backup jobs, and erase their disks.${windows ? ' The Windows licences of the old hosts may be used on the new servers if they are not OEM licences and were not moved within the last 90 days.' : ''} The old backup software may still be needed to read old backups.`,
+      `Not in a hurry. The old VMs stay switched off, but are not deleted:
+- for at least two weeks,
+- and until every moved VM was restored from a new backup once.
+
+Then:
+1. Remove the share here, with the command below, and on the Hyper-V host, with its user.
+2. End the failover cluster, if there is one: \`Remove-Cluster -CleanupAD\`
+3. Take the hosts out of the domain, monitoring, DNS and the old backup jobs.
+4. Erase their disks.
+${windows ? 'The Windows licences of the old hosts may be used on the new servers if they are not OEM licences and were not moved within the last 90 days.\n' : ''}Keep the old backup software if you still need to read old backups.`,
   },
   'operate.firewall-check': {
     title: 'Look whether the firewall is on',

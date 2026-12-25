@@ -5,7 +5,10 @@ import {
   downtime,
   LIST_COMMAND,
   mergeMoves,
+  foundIn,
   moveCommands,
+  moveStages,
+  stepNow,
   moveHints,
   moveProgress,
   movesCsv,
@@ -146,13 +149,14 @@ describe('the evenings', () => {
 });
 
 describe('the commands of one VM', () => {
+  const made = (c: ReturnType<typeof moveCommands>) => c.make.map((x) => x.text).join('\n');
   const net = { ...plan };
   it('carry storage, bridge and VLAN of the design', () => {
     const c = moveCommands(move({ vmid: 130, os: 'Debian 12' }), vmware, net);
-    expect(c.create).toMatch(
+    expect(made(c)).toMatch(
       /qm import 130 'esxi1:<PATH>\.vmx' --storage \S+ --net0 virtio,bridge=\S+/,
     );
-    expect(c.create).not.toContain('<BRIDGE>');
+    expect(made(c)).not.toContain('<BRIDGE>');
     expect(c.virtio).toBeNull();
   });
 
@@ -162,35 +166,56 @@ describe('the commands of one VM', () => {
       config('hyperv'),
       net,
     );
-    expect(c.create).toContain('--bios ovmf');
-    expect(c.create).toContain('--ostype win10');
-    expect(c.create).toContain('--memory 8192');
-    expect(c.create).toContain('--target-disk sata1');
+    expect(made(c)).toContain('--bios ovmf');
+    expect(made(c)).toContain('--ostype win10');
+    expect(made(c)).toContain('--memory 8192');
+    expect(made(c)).toContain('--target-disk sata1');
     // Without its old disk nothing is taken away.
     expect(c.virtio![1]).toContain('[ -n "$V" ] && qm set 131 --delete sata0');
     const old = moveCommands(move({ firmware: 'bios', disks: [40] }), config('hyperv'), net);
-    expect(old.create).toContain('--target-disk ide0');
-    expect(old.create).not.toContain('ovmf');
+    expect(made(old)).toContain('--target-disk ide0');
+    expect(made(old)).not.toContain('ovmf');
   });
 
   it('keep a MAC address only when something hangs on it', () => {
     const mac = '00:15:5D:01:02:03';
-    expect(moveCommands(move({ mac, keepMac: true }), vmware, net).create).toContain(
-      `virtio=${mac}`,
-    );
-    expect(moveCommands(move({ mac }), vmware, net).create).not.toContain(mac);
+    expect(
+      moveCommands(move({ mac, keepMac: true }), vmware, net)
+        .make.map((x) => x.text)
+        .join('\n'),
+    ).toContain(`virtio=${mac}`);
+    expect(
+      moveCommands(move({ mac }), vmware, net)
+        .make.map((x) => x.text)
+        .join('\n'),
+    ).not.toContain(mac);
   });
 
   it('never let a name out of its quotes', () => {
     const evil = move({ name: "x'; rm -rf / #$(id)" });
     const v = moveCommands(evil, vmware, net);
-    expect(v.create).toContain("grep -i 'x'\\''; rm -rf / #$(id)'");
+    expect(made(v)).toContain("grep -i 'x'\\''; rm -rf / #$(id)'");
     // A placeholder that was forgotten must not become a redirection.
     const empty = moveCommands(move({ disks: [1, 2] }), config('hyperv'), net);
-    expect(empty.create.replace(/'[^'\n]*'/g, '')).not.toMatch(/[<>]/);
+    expect(made(empty).replace(/'[^'\n]*'/g, '')).not.toMatch(/[<>]/);
     const h = moveCommands(evil, config('hyperv'), net);
-    expect(h.old).toContain("Stop-VM -Name 'x''; rm -rf / #$(id)'");
-    expect(h.create).toContain('--name x-rm--rf-id ');
+    expect(h.old.map((x) => x.text).join('\n')).toContain("Stop-VM -Name 'x''; rm -rf / #$(id)'");
+    expect(made(h)).toContain('--name x-rm--rf-id ');
+  });
+
+  it('take what was found on the way, also with spaces and quotes', () => {
+    const line = 'esxi1:ha-datacenter/data store/web 1/web 1.vmx            vmx  import       0';
+    expect(foundIn('vmware', line)).toBe('esxi1:ha-datacenter/data store/web 1/web 1.vmx');
+    expect(foundIn('vmware', 'nothing here')).toBe('');
+    expect(foundIn('hyperv', "'web1 system.vhdx'")).toBe('web1 system.vhdx');
+    expect(foundIn('hyperv', 'D:\\export\\web1\\Virtual Hard Disks\\web1.vhdx')).toBe('web1.vhdx');
+    // The rest of a checkpoint: without its parent it is no disk.
+    expect(foundIn('hyperv', 'web1_5A.avhdx')).toBe('');
+    const v = moveCommands(move({ vmid: 130 }), vmware, net, {}, [foundIn('vmware', line)]);
+    expect(made(v)).toContain(`qm import 130 'esxi1:ha-datacenter/data store/web 1/web 1.vmx' --`);
+    const h = moveCommands(move({ vmid: 130, disks: [1, 2] }), config('hyperv'), net, {}, ["it's.vhdx", 'b.vhdx']); // prettier-ignore
+    expect(made(h)).toContain(`Virtual Hard Disks/it'\\''s.vhdx' `);
+    expect(made(h)).not.toContain('<DISK');
   });
 
   it('switch it off here before the way back', () => {
@@ -202,6 +227,39 @@ describe('the commands of one VM', () => {
   it('take numbers nobody has', () => {
     const got = withVmids([move({}), move({ id: 'm2', vmid: 102 })], [{ id: 100 } as never], [101]);
     expect(got.map((m) => m.vmid)).toEqual([103, 102]);
+  });
+});
+
+describe('the way', () => {
+  const now = (moves: Move[], said = {}) =>
+    moveStages(moves, { connected: false, over: false, ...said }).find((s) => s.state === 'now')
+      ?.id;
+
+  it('has one thing to do next, from the list to the end', () => {
+    const a = move({ oldNetwork: 'LAN' });
+    const b = move({ id: 'm2', name: 'b', oldNetwork: 'LAN' });
+    expect(now([])).toBe('list');
+    expect(now([a, b])).toBe('connect');
+    expect(now([a, b], { connected: true })).toBe('networks');
+    const net = [a, b].map((m) => ({ ...m, network: 'x' }));
+    expect(now(net, { connected: true })).toBe('evenings');
+    const planned = net.map((m, i) => ({ ...m, evening: i + 1 }));
+    expect(now(planned, { connected: true })).toBe('test');
+    // Moved is not enough: somebody has to say that it works.
+    expect(now([{ ...planned[0]!, state: 'moved' }, planned[1]!])).toBe('test');
+    expect(now([{ ...planned[0]!, state: 'confirmed' }, planned[1]!])).toBe('rest');
+    const all = planned.map((m): Move => ({ ...m, state: 'confirmed' }));
+    expect(now(all)).toBe('last');
+    expect(now(all, { over: true })).toBeUndefined();
+  });
+
+  it('of one VM goes step by step, and the state counts as well', () => {
+    expect(stepNow(move({}))).toBe('prepare');
+    expect(stepNow(move({ done: ['prepare'] }))).toBe('off');
+    expect(stepNow(move({ state: 'moved' }))).toBe('look');
+    expect(stepNow(move({ state: 'confirmed', done: ['finish'] }))).toBeNull();
+    expect(stepNow(move({ os: 'Windows 11', state: 'confirmed', done: ['finish'] }))).toBe('virtio'); // prettier-ignore
+    expect(stepNow(move({ dc: true }))).toBeNull();
   });
 });
 

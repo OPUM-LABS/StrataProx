@@ -7,7 +7,7 @@ export const JOURNAL = {
   people: ['userAdded', 'userRole', 'userInvited', 'userRemoved', 'ownName'],
   customers: ['customerAdded', 'customerRemoved', 'customerRenamed', 'customerMail', 'projectMoved', 'connectionMoved'], // prettier-ignore
   projects: ['projectAdded', 'projectChanged', 'projectDeleted', 'versionRestored', 'projectBack', 'projectPurged'], // prettier-ignore
-  connections: ['connectionAdded', 'connectionRenewed', 'connectionEnded', 'connectionRemoved', 'deviceEntered', 'serverRead', 'clusterRead'], // prettier-ignore
+  connections: ['connectionAdded', 'connectionRenewed', 'connectionEnded', 'connectionRemoved', 'deviceEntered', 'serverRead', 'clusterRead', 'oldVmsRead'], // prettier-ignore
   servers: ['script', 'scriptAnswered', 'scriptStopped', 'guestCreated', 'guestTried', 'roundStep'],
   staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady'], // prettier-ignore
   security: ['holesOn', 'holesOff', 'holeAccepted', 'holeTakenBack'],

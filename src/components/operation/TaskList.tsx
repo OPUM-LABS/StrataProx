@@ -11,7 +11,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { StepBody } from '../output/PlanSteps.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepText } from '../ui/StepText.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
 
@@ -119,9 +119,7 @@ function Row({ routine }: { routine: Routine }) {
       <div className="flex flex-col gap-2 pl-8 print:hidden">
         <Fold label={o.task.how} title={step.title}>
           {step.detail && (
-            <p className="text-sm wrap-anywhere whitespace-pre-line text-slate-600 dark:text-slate-400">
-              <InlineCode text={step.detail} />
-            </p>
+            <StepText text={step.detail} className="text-sm text-slate-600 dark:text-slate-400" />
           )}
           {(step.id === 'operate.updates' || step.id === 'operate.restore-test') && (
             <a

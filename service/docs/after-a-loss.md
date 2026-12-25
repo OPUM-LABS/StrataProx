@@ -71,8 +71,8 @@ The cluster script asks for the old encryption key and checks that it fits.
 - The data of the guests: only from the backups.
 - Passwords, second factors, keys, certificates and the values of API tokens.
 
-Users, permissions and firewall rules come back with the guests, if the read of that night has them. For
-that, connect the servers again once after this update. The firewall stays off until you have looked at its rules and switch it on.
+Users, permissions and firewall rules come back with the guests, if the read of that night has them. An old collector
+does not read them: when the bell says that it is too old, set the connection up again. The firewall stays off until you have looked at its rules and switch it on.
 
 ## Be prepared
 
@@ -88,7 +88,8 @@ that, connect the servers again once after this update. The firewall stays off u
 | Passwords, certificates, second factors | You. StrataProx never has them, nor the values of API tokens.                   |
 | A rehearsal                             | You, once a year.                                                               |
 
-- **The nightly email** tells the open points too, if it is set up. For the same point it sends no second one.
+- **The nightly report** tells the open points too, if you have set up the email or
+  [another way](projects.md#messages-by-another-way). For the same point it sends no second one.
   What you accepted as a risk is left out.
 - **The rescue file** is the project with its last read. It has names and addresses in it, but no passwords.
   Keep it off the cluster, for example with the printed key.

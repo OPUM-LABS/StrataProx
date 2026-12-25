@@ -109,6 +109,7 @@ export const journal: Translation<typeof en> = {
     deviceEntered: (a) => `Hat ein Gerät von Hand eingetragen${about(a)}`,
     serverRead: (a) => `Hat einen Server auslesen lassen${about(a)}`,
     clusterRead: (a) => `Hat einen Cluster einmal mit dessen Passwort ausgelesen${about(a)}`,
+    oldVmsRead: (a) => `Hat die Liste der VMs von der alten Plattform gelesen${about(a)}`,
     script: (a, d) => `Hat gestartet${on(a)}: ${d}`,
     scriptAnswered: (a) => `Hat eine Frage des Skripts beantwortet${on(a)}`,
     scriptStopped: (a) => `Hat das Skript abgebrochen${on(a)}`,

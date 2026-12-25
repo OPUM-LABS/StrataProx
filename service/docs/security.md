@@ -137,7 +137,7 @@ checked. Docker inside a VM is checked if you connect the VM as another Linux ma
 - **Accept:** some vulnerabilities do no harm where they are. Write down why, and when StrataProx should ask again.
   Until then the vulnerability no longer counts. One without a fix comes back as soon as there is a fix.
 - **New:** what was found in the last seven days is marked. The numbers on top also show how it stood a month ago.
-- **The email after the nightly read** names what is used in attacks, what is likely to be, and the advisories of
+- **The nightly report,** by email or [another way](projects.md#messages-by-another-way), names what is used in attacks, what is likely to be, and the advisories of
   Proxmox. It is sent once for each new one, not every night.
 - **A table to save** has every vulnerability with its machine, for a report or an audit.
 

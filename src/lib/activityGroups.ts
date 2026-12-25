@@ -63,6 +63,8 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
     case 'machine':
     case 'dhcp':
       return { route: { view: 'output', tab: 'node' }, at: section('deploy-auto') };
+    case 'oldVms':
+      return { route: { view: 'moves' } };
     // They end on the page they were started on.
     case 'readOnce':
     case 'connect':

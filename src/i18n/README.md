@@ -9,7 +9,8 @@ key or a wrong function signature fails `tsc`. Components read texts with `const
   only if unavoidable; prefer splitting around the markup (`before` / `after` keys).
 - Validation messages stay English in the schema (they also validate imported files);
   `t.common.validationError(message)` translates them for display.
-- The Markdown export and the print/PDF document always stay English.
+- Documents (Markdown, Word, PDF) are translated too; they can have a language of their own.
+- A text can hold lists: a line that begins with `- ` or `1. ` becomes one (`src/lib/textBlocks.ts`).
 
 ## German glossary
 
@@ -17,7 +18,7 @@ Follow the German Proxmox VE GUI. Product and protocol names stay as they are.
 
 | English                  | Deutsch                                          |
 | ------------------------ | ------------------------------------------------ |
-| node                     | Knoten (in UI text; `pve1` etc. unchanged)       |
+| server (never “node”)    | Server                                           |
 | storage (generic)        | Speicher                                         |
 | datacenter               | Rechenzentrum                                    |
 | high availability        | Hochverfügbarkeit (HA)                           |

@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { MESSAGES } from '../src/i18n/messages.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -68,5 +69,29 @@ describe('the guides', () => {
     const [url, anchor] = DOCKER_GUIDE.split('#');
     expect(anchors(url!.split('/blob/main/')[1]!)).toContain(anchor);
     expect(anchors('service/DOCKER.md')).toContain('dhcp-for-the-installer');
+  });
+});
+
+/** A button that got another name would send people looking for one that is not there. */
+describe('what the guides call by its name', () => {
+  const texts: string[] = [];
+  const collect = (v: unknown) => {
+    if (typeof v === 'string') texts.push(v);
+    else if (typeof v === 'function') texts.push(String(v));
+    else if (v && typeof v === 'object') Object.values(v).forEach(collect);
+  };
+  collect(MESSAGES.en);
+  const plain = (s: string) => s.replace(/[“”"’'`]/g, '').replace(/\s+/g, ' ').replace(/[.,:…?]+$/, '').trim().toLowerCase(); // prettier-ignore
+  const app = texts.map(plain).join('\n');
+  /** Names of others: Proxmox VE, GitHub, VMware, Excel; and what is no name at all. */
+  const OTHERS = new Set(['prod', 'github actions', 'no', 'by hand', 'debian 12', 'linux', 'nic0', 'rename', 'read-only', 'vinfo', 'permission denied', 'port is already allocated', 'firewall']); // prettier-ignore
+  const pages = ['README.md', 'lab/README.md', 'service/README.md', 'service/DOCKER.md', 'service/DEBIAN.md', ...readdirSync('service/docs').map((f) => `service/docs/${f}`)]; // prettier-ignore
+
+  it.each(pages)('is in the app: %s', (file) => {
+    const text = readFileSync(file, 'utf8')
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/\n\s*/g, ' ');
+    const named = [...text.matchAll(/“([^”]{2,70})”/g)].map((m) => m[1]!);
+    expect(named.filter((n) => !app.includes(plain(n)) && !OTHERS.has(plain(n)))).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { textBlocks } from '../../lib/textBlocks.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { showDay } from '../../lib/days.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
@@ -1403,6 +1404,8 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   return steps.map((s, i): Block => {
+    const all = textBlocks(s.detail);
+    const [first, ...rest] = all;
     const blocks: Block[] = [];
     if (s.note) blocks.push(text(s.note));
     if (s.commands) blocks.push(code(s.commands, s.listing ? 'text' : 'sh'));
@@ -1428,8 +1431,13 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
       ]
         .filter(Boolean)
         .join(' '),
-      detail: rich(s.detail),
-      blocks,
+      detail: rich(first?.kind === 'text' ? first.text : ''),
+      blocks: [
+        ...(first?.kind === 'text' ? rest : all).map((b) =>
+          b.kind === 'text' ? text(b.text) : list(b.items, b.ordered),
+        ),
+        ...blocks,
+      ],
     };
   });
 }

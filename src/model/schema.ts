@@ -1301,6 +1301,10 @@ export const MigrationSchema = z.object({
 export type MigrationConfig = z.infer<typeof MigrationSchema>;
 
 /** A VM that moves here from another platform (engine/moves.ts). */
+/** The way of one VM, in its order. */
+export const MOVE_STEPS = ['prepare', 'off', 'make', 'look', 'finish', 'virtio'] as const;
+export type MoveStep = (typeof MOVE_STEPS)[number];
+
 export const MoveSchema = z.object({
   id: z.string().regex(/^m\d{1,6}$/),
   name: z.string().trim().min(1).max(120),
@@ -1334,6 +1338,8 @@ export const MoveSchema = z.object({
   day: z.iso.date().optional(),
   who: z.string().trim().max(80).default(''),
   note: z.string().max(1000).default(''),
+  /** Steps that were ticked; the state can say more. */
+  done: z.array(z.enum(MOVE_STEPS)).max(MOVE_STEPS.length).optional(),
 });
 export type Move = z.infer<typeof MoveSchema>;
 export const MAX_MOVES = 1000;

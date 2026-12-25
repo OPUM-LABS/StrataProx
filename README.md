@@ -27,15 +27,15 @@ self-hosted edition reads your servers every night and tells you what needs your
 
 There are two editions with the same design tools:
 
-|                                                      | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)         |
-| ---------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
-| Made for                                             | trying it, and simple planning                             | real use                                 |
-| Design, check, scripts, order, documents             | yes                                                        | yes                                      |
-| Reads your servers                                   | with a script you run yourself                             | over SSH, also every night               |
-| Known vulnerabilities, emails and messages, activity | no                                                         | yes                                      |
-| Sets up servers, creates VMs, installs updates       | with scripts and commands you run yourself                 | from the app, if you allow it            |
-| Your projects                                        | stay in this browser                                       | in one place, for several people         |
-| You need                                             | nothing                                                    | Docker, or a Debian container on Proxmox |
+|                                                      | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Made for                                             | trying it, and simple planning                             | real use                                                                   |
+| Design, check, scripts, order, documents             | yes                                                        | yes                                                                        |
+| Reads your servers                                   | with a script you run yourself                             | over SSH, also every night                                                 |
+| Known vulnerabilities, emails and messages, activity | no                                                         | yes                                                                        |
+| Sets up servers, creates VMs, installs updates       | with scripts and commands you run yourself                 | from the app, if you allow it                                              |
+| Your projects                                        | stay in this browser                                       | in one place, for several people and customers, each with their own rights |
+| You need                                             | nothing                                                    | Docker, or a Debian container on Proxmox                                   |
 
 ## What it does for you
 
@@ -48,6 +48,7 @@ There are two editions with the same design tools:
 | **Document**     | The plan as Word or PDF: an overview for a customer, a technical design, or an emergency sheet.                                                                     |
 | **Operate**      | Import a running cluster, see what is wrong or due today, compare it with the design, install updates server by server, plan changes.                               |
 | **Protect**      | Known vulnerabilities in servers, guests, Docker images, NAS and firewalls, and whether everything would come back after a loss.                                    |
+| **Move**         | Bring VMs over from VMware or Hyper-V, evening by evening, with every step explained and a way back.                                                                |
 | **Troubleshoot** | Finds out why something went wrong, for example which process filled the memory of a container and when, and says what helps.                                       |
 
 In English and German. After the first visit it also opens without a network, for example in the server
@@ -69,13 +70,15 @@ writes the documentation a company needs.
 
 ## See it
 
-| Seven steps, checked as you go                                                                                                            | Scripts for every server                                                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [![The step “Storage” with the kinds of storage and what is ready to use](docs/images/design.webp)](docs/images/design.webp)              | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                               |
-| **What to order**                                                                                                                         | **Documents for others**                                                                                                            |
-| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                            | [![The preview of the document](docs/images/documents.webp)](docs/images/documents.webp)                                            |
-| **What needs you today**                                                                                                                  | **Known vulnerabilities**                                                                                                           |
-| [![The page “Today” of a running cluster: updates to install and two tasks that are due](docs/images/today.webp)](docs/images/today.webp) | [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp) |
+| Seven steps, checked as you go                                                                                                                  | Scripts for every server                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [![The step “Storage” with the kinds of storage and what is ready to use](docs/images/design.webp)](docs/images/design.webp)                    | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                               |
+| **What to order**                                                                                                                               | **Documents for others**                                                                                                            |
+| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                                  | [![The preview of the document](docs/images/documents.webp)](docs/images/documents.webp)                                            |
+| **What needs you today**                                                                                                                        | **Known vulnerabilities**                                                                                                           |
+| [![The page “Today” of a running cluster: updates to install and two tasks that are due](docs/images/today.webp)](docs/images/today.webp)       | [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp) |
+| **Move VMs from VMware or Hyper-V**                                                                                                             | **Several customers, each with their own people**                                                                                   |
+| [![The guide for moving VMs: what is done, what comes next, and which VM moves on which evening](docs/images/move.webp)](docs/images/move.webp) | [![The page “Projects” with a project of our own and one of a customer](docs/images/customers.webp)](docs/images/customers.webp)    |
 
 ## Get started
 
@@ -151,9 +154,10 @@ docker compose logs strataprox              # shows the setup code
   you see how much room is left.
 - **Switch ports**: the front of each switch with what is plugged into every port, by drag and drop, one or several at
   once, and with devices of your own. Where the switches say who they are (LLDP), the real ports are taken over.
-- **Moving from VMware or Hyper-V:** StrataProx takes the list of your VMs, suggests which one moves on which evening and how
-  long it stands still, and has the commands for each with the right storage and network. It says what is special, such as a
-  domain controller, a virtual TPM or a dongle, keeps track of what is done, and always has the way back.
+- **Moving from VMware or Hyper-V:** a guide from the list of your VMs, which the self-hosted edition fetches from vCenter or
+  Hyper-V itself, to the day you switch the old platform off. It suggests which VM moves on which evening and how long it
+  stands still, leads through each one step by step with the right storage and network, and says what you should see. It knows
+  what is special, such as a domain controller, a virtual TPM or a dongle, and always has the way back.
 - **UPS, monitoring and handover:** the size of the UPS and a shutdown before its battery is empty, read access or figures
   for a monitoring system, and a handover record to fill in and sign.
 - **After a loss:** from the last good night of a cluster that is gone, StrataProx makes a new project to set it up again,
@@ -162,8 +166,10 @@ docker compose logs strataprox              # shows the setup code
 - **Look after the cluster:** what is wrong and what is due today, how old the newest backup of each guest is and whether
   it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
   who may do what, and the firewall rules
-- **Activity:** on every page you see what is running, what waits for your answer and what has finished, wherever you
-  started it, and you can have the servers read again from there (self-hosted only)
+- **Activity, self-hosted only:** a bell on every page rings when something needs you. Behind it you see what is running,
+  what waits for your answer and what has finished, and you can have the servers read again from there.
+- **A report every night, self-hosted only:** what is wrong or due, by email or to Gotify, ntfy, Apprise, Slack, Mattermost,
+  Discord or a webhook. If you like, only how much, without any name.
 - **Known vulnerabilities, self-hosted only:** which ones your servers, containers, Docker images, NAS, OPNsense, pfSense, UniFi, other Linux machines and (if you
   allow it) VMs have, which are used in attacks, what to update, and what could not be checked. Only by what the
   makers of the packages say, and nothing about your network goes out. For switches, firewalls and UPS cards it reminds

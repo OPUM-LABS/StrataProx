@@ -25,7 +25,7 @@ same page at the bottom of the left column in **Design**. There you connect a se
 
 ## Read again
 
-Open **“Activity”** at the top of any page and choose **“Read again”**. Pages that need a fresh read, such as the
+Open **“Activity”**, the bell at the top of any page, and choose **“Read again”**. Pages that need a fresh read, such as the
 updates or an open change, have the same button beside the time of the last read. A new read replaces the one before.
 
 **No server connected, or not from here?** Then **“Another way”** in the same panel opens a window: read once with the root
@@ -35,8 +35,8 @@ password, or by hand with the collector script.
 
 You need not wait on the page. **“Activity”** shows what is running, and what came of it in the
 last 24 hours. A read started in the design waits under **Read your servers** until you decide what to take over; this
-holds as long as the tab stays open. The same panel shows downloads, new VMs, and the scripts of a deployment. When a script asks
-something, the button turns yellow and the title of the tab has the number of questions.
+holds as long as the tab stays open. The same panel shows downloads, new VMs, and the scripts of a deployment. When something needs you, such as a script with a
+question or a collector that is too old, [the bell](projects.md#what-happens-at-night) turns yellow.
 
 ## The server does not accept the key, or its collector is too old
 

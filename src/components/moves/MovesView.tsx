@@ -1,4 +1,4 @@
-import { Download, Plus, Upload } from 'lucide-react';
+import { Check, Download, Plus, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
   downtime,
@@ -6,11 +6,18 @@ import {
   LIST_COMMAND,
   mergeMoves,
   moveProgress,
+  moveStages,
   movesCsv,
   parseMoves,
   suggestEvenings,
   withVmids,
+  type Stage,
 } from '../../engine/moves.ts';
+import { isDone } from '../../engine/deploymentPlan.ts';
+import { goToSection } from '../../lib/sections.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
+import { Fold } from '../ui/Fold.tsx';
+import { FetchList } from './FetchList.tsx';
 import { readGuests } from '../../engine/guestLoad.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -25,7 +32,8 @@ import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepGuide } from '../ui/StepGuide.tsx';
+import { StepText } from '../ui/StepText.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { MoveHelp } from './MoveHelp.tsx';
@@ -52,14 +60,18 @@ export function MovesView() {
   const from = source === 'none' ? null : source;
   const [told, setTold] = useState<{ ok: boolean; text: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  /** StrataProx gets the list itself, where it can. */
+  const [fetching, setFetching] = useState(hasService && isAdmin);
   const onServers = useMemo(
     () => readGuests(config, servers)?.guests.map((g) => g.id) ?? [],
     [config, servers],
   );
   const keep = (next: Move[]) => setMoves(() => withVmids(next, guests, onServers));
   const load = async (f: File | undefined) => {
-    if (!f) return;
-    const r = parseMoves(await f.text(), config, plan);
+    if (f) read(await f.text());
+  };
+  const read = (csv: string) => {
+    const r = parseMoves(csv, config, plan);
     if (!r.ok) return setTold({ ok: false, text: m.list.bad });
     keep(mergeMoves(moves, r.moves));
     setTold({ ok: true, text: m.list.read(r.moves.length, r.skipped) });
@@ -78,13 +90,32 @@ export function MovesView() {
   );
   const last = steps.filter((s) => ['migrate.finish', 'migrate.hyperv-finish'].includes(s.id));
   const open = moves.filter((x) => x.state !== 'confirmed').length;
+  const ticks = useProject((s) => s.checklistState);
+  const tick = useProject((s) => s.setChecklistStep);
+  const ticked = (list: typeof steps) => list.length > 0 && list.every((s) => isDone(ticks, s.key));
+  const stages = moveStages(moves, { connected: ticked(once), over: ticked(last) });
+  const stage = stages.find((x) => x.state === 'now')?.id ?? null;
+  const SECTION: Record<Stage, string> = {
+    ...{ list: 'moves-list', connect: 'moves-first', networks: 'moves-networks' },
+    ...{ evenings: 'moves-evenings', test: 'moves-evenings', rest: 'moves-evenings' },
+    last: 'moves-last',
+  };
+  const next = moves.filter((x) => x.evening > 0 && x.state !== 'confirmed').sort((a, b) => a.evening - b.evening)[0]?.id; // prettier-ignore
+  const overButton = (list: typeof steps, label: string) => (
+    <Button
+      variant={ticked(list) ? 'ghost' : 'primary'}
+      className="w-fit"
+      icon={ticked(list) ? undefined : <Check className="h-4 w-4" aria-hidden />}
+      onClick={() => list.forEach((s) => tick(s.key, !ticked(list)))}
+    >
+      {ticked(list) ? m.guide.undo : label}
+    </Button>
+  );
   const stepsOf = (list: typeof steps) =>
     list.map((s) => (
       <div key={s.key} className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">{s.title}</h3>
-        <p className="max-w-3xl text-sm">
-          <InlineCode text={s.detail} />
-        </p>
+        <StepText text={s.detail} className="text-sm" />
         <StepBody step={s} />
       </div>
     ));
@@ -129,14 +160,46 @@ export function MovesView() {
 
       {from && (
         <>
+          <StepGuide
+            title={m.guide.title}
+            steps={stages.map((x) => ({ ...x, label: m.guide.stages[x.id] }))}
+            now={{
+              title: (stage ? m.guide.now[stage] : m.guide.over)[0]!,
+              text: (stage ? m.guide.now[stage] : m.guide.over)[1]!,
+            }}
+            {...(stage && { go: () => goToSection(SECTION[stage]) })}
+          >
+            <Fold title={m.guide.trustTitle} startsOpen={p.over === 0}>
+              <StepText text={m.guide.trust} className="text-sm" />
+            </Fold>
+          </StepGuide>
           <FormSection
             id="moves-list"
             title={m.list.title}
             description={m.list.text}
             startsFolded={moves.length > 0}
           >
-            <p className="max-w-3xl text-sm">{m.list.where[from]}</p>
-            <Commands text={LIST_COMMAND[from]} />
+            {hasService && isAdmin && (
+              <Segmented
+                label={m.fetch.how}
+                value={fetching ? 'fetch' : 'hand'}
+                options={[
+                  { value: 'fetch', label: m.fetch.title },
+                  { value: 'hand', label: m.fetch.byHand },
+                ]}
+                onChange={(x) => setFetching(x === 'fetch')}
+              />
+            )}
+            {fetching ? (
+              <FetchList key={from} platform={from} onList={read} />
+            ) : (
+              <>
+                <StepText text={m.list.steps[from]} className="text-sm" />
+                <Commands text={LIST_COMMAND[from]} />
+                {from === 'vmware' && <p className="text-sm">{m.list.rvtools}</p>}
+                {hasService && !isAdmin && <p className="text-sm">{m.fetch.onlyAdmin}</p>}
+              </>
+            )}
             <input
               ref={file}
               type="file"
@@ -150,6 +213,7 @@ export function MovesView() {
               }}
             />
             <div
+              hidden={fetching}
               className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-slate-400 p-4 dark:border-slate-600"
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -200,9 +264,10 @@ export function MovesView() {
           </FormSection>
 
           {once.length > 0 && (
-            <FormSection id="moves-first" title={m.first} startsFolded={p.over > 0}>
+            <FormSection id="moves-first" title={m.first} startsFolded={p.over > 0 || ticked(once)}>
               <Where />
               {stepsOf(once)}
+              {overButton(once, m.guide.connected)}
             </FormSection>
           )}
 
@@ -261,6 +326,7 @@ export function MovesView() {
                           <MoveRow
                             key={x.id}
                             move={x}
+                            first={x.id === next && (stage === 'test' || stage === 'rest')}
                             onChange={(patch) => change(x.id, patch)}
                             onRemove={() => keep(moves.filter((y) => y.id !== x.id))}
                           />
@@ -279,6 +345,7 @@ export function MovesView() {
             <FormSection id="moves-last" title={m.last} startsFolded={open > 0}>
               {open > 0 && <p className="text-sm font-medium">{m.lastOpen(open)}</p>}
               {stepsOf(last)}
+              {overButton(last, m.guide.switchedOff)}
             </FormSection>
           )}
         </>

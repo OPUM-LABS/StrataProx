@@ -1,3 +1,4 @@
+import { asMarkdown } from '../lib/textBlocks.ts';
 import { localDay } from '../lib/routines.ts';
 import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -87,6 +88,7 @@ export function stepLines(
   if (list.length === 0) return [v.nothingToDo, ''];
   return list.flatMap((s, i) => {
     const tick = isDone(ticks, s.key) ? 'x' : ' ';
+    const [first = '', ...rest] = asMarkdown(s.detail);
     const extra: string[] = [];
     if (s.note) extra.push(s.note);
     if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
@@ -97,7 +99,8 @@ export function stepLines(
     if (s.embed === 'network-matrix') extra.push(t.seeNetwork);
     if (s.embed === 'qdevice-guide') extra.push(t.seeGuide);
     return [
-      `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.kind === 'hand' ? '' : ` ${t.kind[s.kind]}`} — ${s.detail}`,
+      `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.kind === 'hand' ? '' : ` ${t.kind[s.kind]}`} — ${first}`,
+      ...rest.flatMap((e) => ['', e.replace(/^/gm, '  ')]),
       ...extra.flatMap((e) => ['', e.replace(/^/gm, '  ')]),
       '',
     ];

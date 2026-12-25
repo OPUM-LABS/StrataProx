@@ -4,6 +4,7 @@ import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import type {
   Unsent,
+  OldPlatform,
   Channel,
   ChannelDraft,
   ChannelResult,
@@ -157,6 +158,19 @@ export const mailState = async () => (await (await ask('mail')).json()) as MailS
 export const saveMail = (settings: MailSettings & { password: string | null }) =>
   ask('mail', settings);
 export const testMail = async () => (await (await ask('mail/test', {})).json()) as MailResult;
+/** The certificate or host key of the old platform, to compare before a password goes there. */
+export const lookAtOld = (platform: OldPlatform, address: string) =>
+  postJson<{ proof: string; fingerprint: string; trusted: boolean }>('old-vms/look', {
+    platform,
+    address,
+  });
+export const readOldVms = (given: {
+  platform: OldPlatform;
+  address: string;
+  proof: string;
+  user: string;
+  password: string;
+}) => postJson<{ csv: string } | { output: string }>('old-vms/read', given);
 export const channels = async () => (await readJson<{ channels: Channel[] }>('channels')).channels;
 export const saveChannel = async (draft: ChannelDraft) =>
   (await postJson<{ id: string }>('channels', draft)).id;

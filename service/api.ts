@@ -10,6 +10,7 @@ import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
 import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
+import type { OldVms } from './oldVms.ts';
 import type { Security } from './security.ts';
 import { withoutNotes } from '../src/lib/withoutNotes.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
@@ -74,6 +75,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   dhcpTaken: 409,
   dhcpRights: 403,
   denied: 403,
+  noVsphere: 409,
 };
 
 type Given = Record<string, unknown>;
@@ -380,6 +382,7 @@ export interface Asked {
   guests?: GuestCreator | null;
   rounds?: RoundRunner | null;
   mail?: NightMail | null;
+  oldVms?: OldVms | null;
   /** Other ways for the same report. */
   channels?: Channels | null;
   security?: Security | null;
@@ -563,6 +566,12 @@ async function answer(
       mail.off();
       return json(200, {});
     }
+    const old = asked.oldVms;
+    const platform = given.platform === 'hyperv' ? 'hyperv' : 'vmware';
+    if (path === '/api/old-vms/look' && old)
+      return json(200, await old.look(platform, text('address')));
+    if (path === '/api/old-vms/read' && old)
+      return json(200, await old.read(platform, text('address'), text('proof'), text('user'), text('password'))); // prettier-ignore
     if (path === '/api/channels' && channels) return json(200, { id: channels.save(given) });
     if (path === '/api/channels/test' && channels)
       return json(200, await channels.test(text('id')));

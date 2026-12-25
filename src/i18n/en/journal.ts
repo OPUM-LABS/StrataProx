@@ -110,6 +110,7 @@ export const journal = {
     deviceEntered: (a: string) => `Entered a device by hand${about(a)}`,
     serverRead: (a: string) => `Had a server read${about(a)}`,
     clusterRead: (a: string) => `Read a cluster once, with its password${about(a)}`,
+    oldVmsRead: (a: string) => `Read the list of VMs from the old platform${about(a)}`,
     script: (a: string, d: string) => `Started${on(a)}: ${d}`,
     scriptAnswered: (a: string) => `Answered a question of the script${on(a)}`,
     scriptStopped: (a: string) => `Stopped the script${on(a)}`,

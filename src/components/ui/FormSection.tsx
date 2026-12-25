@@ -141,7 +141,7 @@ export function FormSection({
       <div id={bodyId} data-section-body hidden={!open} className="px-4 pt-3 pb-5">
         {question && <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>}
         {description && (
-          <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</p>
+          <div className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</div>
         )}
         <div className="flex flex-col gap-4">{children}</div>
       </div>

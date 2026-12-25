@@ -219,6 +219,10 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
       return { event: 'deviceEntered', about: text(given, 'name') };
     case '/api/servers/schedule':
       return { event: 'schedule', detail: text(given, 'at') };
+    case '/api/old-vms/look':
+      return null;
+    case '/api/old-vms/read':
+      return { event: 'oldVmsRead', about: address, after: only('csv') };
     case '/api/mail':
       return { event: 'mailChanged' };
     case '/api/mail/test':

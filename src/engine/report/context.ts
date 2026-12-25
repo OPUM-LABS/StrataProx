@@ -63,7 +63,10 @@ export function someHa({ config, running, live }: Context): { on: number; all: n
 export const heading = (level: 2 | 3, text: string): Block => ({ kind: 'heading', level, text });
 export const text = (s: string): Block => ({ kind: 'text', text: rich(s) });
 export const note = (s: string): Block => ({ kind: 'note', text: rich(s) });
-export const list = (items: string[]): Block => ({ kind: 'list', items: items.map(rich) });
+export const list = (items: string[], ordered = false): Block => ({
+  ...{ kind: 'list', items: items.map(rich) },
+  ...(ordered && { ordered: true }),
+});
 /** Steps to take one after the other. */
 export const steps = (items: string[]): Block => ({
   kind: 'list',

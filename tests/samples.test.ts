@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { billOfMaterials } from '../src/engine/billOfMaterials.ts';
+import { openItems } from '../src/engine/openItems.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { exportMarkdown } from '../src/engine/markdownExport.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -24,6 +26,16 @@ describe('sample projects', () => {
         const e = evaluate(project.config, project.riskAcceptances);
         const open = e.findings.filter((f) => f.severity !== 'info' && f.status === 'open');
         expect(open.map((f) => f.ruleId)).toEqual([]);
+      });
+
+      // The start page calls them finished, and they are the first thing somebody new sees.
+      it('is finished: nothing is asked, and everything can be ordered', () => {
+        const { config, riskAcceptances } = project;
+        const items = openItems(config, evaluate(config, riskAcceptances).findings, 0);
+        expect(items.map((i) => ('id' in i ? i.id : i.finding.ruleId))).toEqual([]);
+        const open = billOfMaterials(config, planNetwork(config)).filter((l) => l.open);
+        // How far two rooms are apart is known only on site.
+        expect(open.map((l) => l.item).filter((x) => !/cable/i.test(x))).toEqual([]);
       });
 
       it('explains every deliberate deviation', () => {
