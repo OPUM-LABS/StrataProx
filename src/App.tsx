@@ -35,6 +35,8 @@ import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
 import { LossView } from './components/operation/LossView.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
+import { BringBackView } from './components/operation/BringBackView.tsx';
+import { TroubleView } from './components/operation/TroubleView.tsx';
 import { ServersView } from './components/operation/ServersView.tsx';
 import { StatusView } from './components/operation/StatusView.tsx';
 import { TasksView } from './components/operation/TasksView.tsx';
@@ -421,6 +423,12 @@ export default function App() {
               <DocsView />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
+            ) : route.view === 'trouble' ? (
+              <TroubleView key={`${activeId} ${route.guest}`} guest={route.guest} />
+            ) : route.view === 'bring-back' ? (
+              <BringBackView key={`${activeId} ${route.guest}`} guest={route.guest} />
+            ) : route.view === 'maintenance' ? (
+              <UpdatesView key={activeId} only={route.node} />
             ) : route.view === 'servers' ? (
               <ServersView key={activeId} node={route.node} />
             ) : route.view === 'tasks' ? (

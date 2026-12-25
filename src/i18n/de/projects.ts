@@ -335,6 +335,8 @@ export const projects: Translation<typeof en> = {
       file: 'Rettungsdatei herunterladen',
       notes: 'Ist aufgeschrieben',
       guide: 'So geht das Üben',
+      sheet: 'Es hängt dort',
+      sheetGo: 'Zum Blatt',
       rehearsal: 'Heute geübt',
     },
     items: {
@@ -367,6 +369,8 @@ export const projects: Translation<typeof en> = {
           'Alle Backups sind dort, wo der Cluster ist. Ein Brand oder Angriff kann beides treffen. Eine Kopie an einem anderen Ort, die vom Cluster aus niemand löschen kann, übersteht das.',
         unknown:
           'Kein Auslesen sagt, ob eine Kopie der Backups an einem anderen Ort ist. Gibt es eine, trag sie im Entwurf ein.',
+        sameBuilding:
+          'Die Kopie ist im selben Gebäude: Feuer oder Wasser können beide treffen. Eine Kopie in einem anderen Gebäude überlebt.',
         copyFailed:
           'Der Backup-Server kopiert an einen anderen Ort, aber die letzte Kopie schlug fehl oder ist zu alt. Schau dir seinen Sync-Job an.',
         inCluster:
@@ -394,6 +398,13 @@ export const projects: Translation<typeof en> = {
         missing:
           'StrataProx hat sie nie. Schreib sie auf oder sichere sie ausserhalb des Clusters, auch die Werte von API-Tokens.',
         old: (at) => `Bestätigt am ${at}, vor über einem Jahr. Stimmt es noch?`,
+      },
+      sheet: {
+        title: 'Das Notfallblatt auf Papier',
+        ok: (at) => `Gedruckt am ${at}. Druck es neu, wenn Server oder Adressen ändern.`,
+        missing:
+          'Ist alles aus, ist auch StrataProx nicht da. Eine Seite neben den Servern sagt, wo man sich anmeldet und was zuerst zu tun ist.',
+        old: (at) => `Gedruckt am ${at}, vor mehr als einem Jahr. Stimmt es noch?`,
       },
       rehearsal: {
         title: 'Eine Übung',

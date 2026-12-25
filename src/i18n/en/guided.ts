@@ -130,6 +130,37 @@ export const guided = {
       removed: 'The copy is gone.',
     },
   },
+  maintenance: {
+    title: (host: string) => `Take ${host} out for maintenance`,
+    short: 'Take it out for maintenance',
+    card: 'Take a server out for maintenance',
+    cardText:
+      'To clean it, move it or change a part: its guests go to the other servers, you do your work, and everything comes back.',
+    intro:
+      'Its guests go to the other servers and keep running. Then you can switch it off and work on it. At the end StrataProx checks it, and the guests come back.',
+    guide: 'The way through the maintenance',
+    begin: 'Take it out',
+    beforeText: 'While this server is away, the others carry everything. As of the last read:',
+    otherRound: 'Something else is open: finish it first.',
+    server: 'The server',
+    work: 'Your work',
+    now: {
+      title: 'Do your work on the server',
+      text: 'It is empty. Nobody notices when it is off.',
+    },
+    workText: [
+      'Its guests are gone, so it may restart or be switched off now.',
+      'Switch it off with the command below, not at the power button. Then do your work.',
+      'Switch it on again and wait until its web interface answers.',
+    ],
+    done: 'The work is done, and it is on again',
+    after: {
+      title: 'The server is back',
+      text: 'Put the last things back.',
+    },
+    finish: 'Finish the maintenance',
+    finishText: 'The guests are where they were. Nothing else is left to do.',
+  },
   updates: {
     title: 'Install updates',
     intro:

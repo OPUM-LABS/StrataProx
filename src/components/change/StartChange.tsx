@@ -11,6 +11,7 @@ import {
   ServerCrash,
   ServerOff,
   Vote,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { toHash } from '../../lib/hashNav.ts';
@@ -310,7 +311,9 @@ function CommonChanges({ locked, folded }: SectionProps) {
   const updateCluster = useProject((s) => s.updateCluster);
   const updateMeta = useProject((s) => s.updateMeta);
   const c = useT().projects.change;
-  const { nics } = useT().guided;
+  const { nics, maintenance } = useT().guided;
+  /** The server that goes into maintenance. */
+  const [away, setAway] = useState<number | null>(null);
   const servers = useProject((s) => s.servers);
   const naming = useProject((s) => s.nicRound !== undefined);
   const cards = useMemo(
@@ -369,6 +372,21 @@ function CommonChanges({ locked, folded }: SectionProps) {
             )}
           </Card>
         ))}
+        {n > 1 && config.cluster.deployment === 'cluster' && (
+          <Card
+            id="maintenance"
+            icon={Wrench}
+            title={maintenance.card}
+            text={maintenance.cardText}
+            action={away === null ? c.chooseServer : maintenance.short}
+            ready={away !== null}
+            onStart={() =>
+              away !== null && (window.location.hash = toHash({ view: 'maintenance', node: away }))
+            }
+          >
+            <ServerSelect value={away} onChange={setAway} />
+          </Card>
+        )}
         {(naming || cards > 0) && (
           <Card
             id="nic-names"

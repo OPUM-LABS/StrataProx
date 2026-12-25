@@ -1,0 +1,169 @@
+import { ArrowRight, ExternalLink, Printer } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { buildReport } from '../../engine/report/build.ts';
+import { documentProject } from '../../engine/report/documentProject.ts';
+import type { Block } from '../../engine/report/model.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { toHash, type Route } from '../../lib/hashNav.ts';
+import { goToPart } from '../../lib/places.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { Fold } from '../ui/Fold.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { GuestSelect } from './GuestSelect.tsx';
+import { OperationPage } from './OperationPage.tsx';
+import { SheetBlocks } from './SheetBlocks.tsx';
+import { useClusterState } from './useOperation.ts';
+import { useLiveGuests } from './useLiveGuests.ts';
+import { useServerViews } from './useServerViews.ts';
+
+const link =
+  'inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+
+/** The chapters of the emergency sheet for this cluster, whatever level the documents have. */
+function useSheet() {
+  const project = useProject((s) => s);
+  const locale = useLocale();
+  return useMemo(() => {
+    const p = documentProject(pickProjectData(project));
+    const config = { ...p.config, report: { ...p.config.report, level: 'emergency' as const } };
+    const { report } = buildReport({ ...p, config }, { locale });
+    return new Map(report.chapters.map((c) => [c.id, c]));
+  }, [project, locale]);
+}
+
+/** One failure after the other: a heading and what belongs to it. */
+function byHeading(blocks: readonly Block[]): { title: string; blocks: Block[] }[] {
+  const out: { title: string; blocks: Block[] }[] = [];
+  for (const b of blocks)
+    if (b.kind === 'heading') out.push({ title: b.text, blocks: [] });
+    else out.at(-1)?.blocks.push(b);
+  return out;
+}
+
+/**
+ * Something is not working: where to look now, as StrataProx itself does not see it, then what to
+ * do for each failure. The words are those of the emergency sheet, so that both say the same.
+ */
+export function TroubleView({ guest }: { guest?: number | undefined }) {
+  const t = useT();
+  const s = t.trouble;
+  const dates = useDateLocale();
+  const { readAt } = useClusterState();
+  const servers = useServerViews().filter((x) => x.address);
+  const sheet = useSheet();
+  const updateReport = useProject((x) => x.updateReport);
+  const print = () => {
+    updateReport({ level: 'emergency' });
+    window.location.hash = toHash({ view: 'docs' });
+  };
+  const part = (id: string): ReactNode => {
+    const c = sheet.get(id as never);
+    return c && <SheetBlocks blocks={c.blocks} />;
+  };
+  return (
+    <OperationPage title={s.title} intro={s.intro}>
+      <Banner tone="info" title={s.notLive.title}>
+        <p>
+          {readAt
+            ? s.notLive.read(
+                new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+              )
+            : s.notLive.never}
+        </p>
+        <span className="mt-2 flex flex-wrap gap-2">
+          {servers.map((x) => (
+            <a
+              key={x.node}
+              href={`https://${x.address}:8006`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-900"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              {s.notLive.open(x.host)}
+              <span className="font-mono text-xs font-normal">{x.address}</span>
+            </a>
+          ))}
+        </span>
+        {servers.length > 1 && <p className="mt-2">{s.notLive.any}</p>}
+      </Banner>
+      <FormSection id="trouble-what" title={s.what}>
+        <Fold title={s.guest.title} startsOpen={guest !== undefined}>
+          <GuestTrouble guest={guest} />
+        </Fold>
+        {byHeading(sheet.get('emCases')?.blocks ?? []).map((c) => (
+          <Fold key={c.title} title={c.title}>
+            <SheetBlocks blocks={c.blocks} />
+          </Fold>
+        ))}
+        <p className="flex flex-wrap gap-x-5 gap-y-1">
+          <Go route={{ view: 'bring-back' }} label={s.back.title} />
+          <Go route={{ view: 'change' }} label={s.replace} />
+        </p>
+      </FormSection>
+      <FormSection id="trouble-first" title={s.first}>
+        {part('emFirst')}
+      </FormSection>
+      <FormSection id="trouble-off-on" title={s.offOn}>
+        <Fold title={sheet.get('emOff')?.title ?? ''}>{part('emOff')}</Fold>
+        <Fold title={sheet.get('emOn')?.title ?? ''}>{part('emOn')}</Fold>
+      </FormSection>
+      <FormSection id="trouble-addresses" title={s.addresses}>
+        {part('emAddresses')}
+      </FormSection>
+      <FormSection id="trouble-sheet" title={s.sheet} description={s.sheetText}>
+        <div>
+          <Button icon={<Printer className="h-4 w-4" aria-hidden />} onClick={print}>
+            {s.sheet}
+          </Button>
+        </div>
+      </FormSection>
+    </OperationPage>
+  );
+}
+
+function Go({ route, label }: { route: Route; label: string }) {
+  return (
+    <a href={toHash(route)} className={link}>
+      {label}
+      <ArrowRight className="h-4 w-4" aria-hidden />
+    </a>
+  );
+}
+
+function GuestTrouble({ guest }: { guest: number | undefined }) {
+  const t = useT().trouble;
+  const g = t.guest;
+  const list = useLiveGuests();
+  const [chosen, setChosen] = useState<number | null>(guest ?? null);
+  const live = list.find((x) => x.id === chosen);
+  const name = live ? `${live.name || live.id} (${live.id})` : g.none;
+  const host = live?.node ?? '';
+  const st = g.steps;
+  return (
+    <div className="flex flex-col gap-3">
+      {list.length > 0 && (
+        <GuestSelect label={g.which} empty={g.none} value={chosen} onChange={setChosen} />
+      )}
+      <ol className="flex max-w-prose list-decimal flex-col gap-1.5 pl-5 text-sm">
+        {[st.look(name, host), st.console, st.others(host), st.hangs, st.again, st.data].map(
+          (x) => (
+            <li key={x}>
+              <InlineCode text={x} />
+            </li>
+          ),
+        )}
+      </ol>
+      <p className="flex flex-wrap gap-x-5 gap-y-1">
+        {live && <Go route={{ view: 'guests', guest: live.id }} label={g.toPage} />}
+        <Go route={{ view: 'bring-back', ...(live ? { guest: live.id } : {}) }} label={g.toBack} />
+        <button type="button" className={link} onClick={() => goToPart('guest-backups')}>
+          {t.back.link}
+        </button>
+      </p>
+    </div>
+  );
+}

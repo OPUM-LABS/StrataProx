@@ -18,6 +18,7 @@ export function LossView() {
   const pbs = useProject((s) => derive(s.config).usesPbs);
   return (
     <OperationPage title={o.loss} intro={o.lossText}>
+      <BringBack />
       <RestoreTestPanel />
       <FormSection id="op-ready" title={t.projects.ready.title} description={t.projects.ready.text}>
         <ReadyPanel />
@@ -26,6 +27,24 @@ export function LossView() {
       {pbs && <BackupServerSection />}
       <AfterLoss />
     </OperationPage>
+  );
+}
+
+/** The most common request of all: a file or a guest from before. */
+function BringBack() {
+  const t = useT().trouble.back;
+  return (
+    <FormSection id="op-back" title={t.title} description={t.intro}>
+      <div>
+        <Button
+          variant="primary"
+          icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+          onClick={() => (window.location.hash = toHash({ view: 'bring-back' }))}
+        >
+          {t.title}
+        </Button>
+      </div>
+    </FormSection>
   );
 }
 

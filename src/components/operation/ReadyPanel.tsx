@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { readiness, type ReadyDate, type ReadyItem } from '../../engine/readiness.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { localDay } from '../../lib/routines.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -111,6 +112,15 @@ export function ReadyPanel() {
         return ok ? takeBack('key') : confirm('key', t.act.key);
       case 'notes':
         return ok ? takeBack('notes') : confirm('notes', t.act.notes);
+      case 'sheet':
+        return (
+          <>
+            <a className={link} href={toHash({ view: 'trouble' })}>
+              {t.act.sheetGo}
+            </a>
+            {ok ? takeBack('sheet') : confirm('sheet', t.act.sheet)}
+          </>
+        );
       case 'rehearsal':
         return (
           <>

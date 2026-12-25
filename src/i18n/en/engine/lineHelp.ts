@@ -111,6 +111,20 @@ export const lineHelp = {
         'StrataProx reads with a small script on the server. The one there is older than this StrataProx and does not tell this.',
       todo: 'Set the connection up again: under Connections, choose “Set it up again” at the server. It takes a minute and changes nothing else.',
     },
+    osdsDown: {
+      means:
+        'After a restart the Ceph disks of a server come back within a few minutes. Until then Ceph has fewer copies, and the next server must not go down.',
+      todo: 'Wait two minutes, then read again. If they stay away: on that server, `systemctl status ceph-osd@<ID>` shows why; `systemctl restart ceph-osd.target` starts all of them. `ceph osd tree down` names those that are missing.',
+    },
+    serviceFailed: {
+      means: 'A service of this server did not start, or stopped with an error.',
+      todo: 'On the server: `systemctl status <NAME>` and `journalctl -u <NAME> -b` say why. Then `systemctl restart <NAME>`, and read again.',
+    },
+    updatesLeft: {
+      means:
+        'Something new is not installed or not running yet. The server works with the old version.',
+      todo: 'Do the part “Update” of this server once more; if only the kernel is old, restart it.',
+    },
     noVerify: {
       means: 'A backup that was damaged on the disk would only show when you need it.',
       todo: 'On the backup server: Datastore → Verify Jobs → Add, weekly, and check backups again after 30 days.',

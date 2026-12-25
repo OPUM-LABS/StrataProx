@@ -111,6 +111,21 @@ export const lineHelp: Translation<typeof en> = {
         'StrataProx liest mit einem kleinen Skript auf dem Server. Das dortige ist älter als dieses StrataProx und sagt das nicht.',
       todo: 'Richte die Verbindung neu ein: unter Verbindungen beim Server „Neu einrichten“. Das dauert eine Minute und ändert sonst nichts.',
     },
+    osdsDown: {
+      means:
+        'Nach einem Neustart kommen die Ceph-Disks eines Servers innert Minuten zurück. Bis dahin hat Ceph weniger Kopien, und der nächste Server darf nicht ausfallen.',
+      todo: 'Warte zwei Minuten und lies dann noch einmal. Bleiben sie weg: Auf diesem Server zeigt `systemctl status ceph-osd@<ID>` warum; `systemctl restart ceph-osd.target` startet alle. `ceph osd tree down` nennt die fehlenden.',
+    },
+    serviceFailed: {
+      means:
+        'Ein Dienst dieses Servers ist nicht gestartet oder mit einem Fehler stehen geblieben.',
+      todo: 'Auf dem Server: `systemctl status <NAME>` und `journalctl -u <NAME> -b` sagen warum. Danach `systemctl restart <NAME>`, und noch einmal lesen.',
+    },
+    updatesLeft: {
+      means:
+        'Etwas Neues ist noch nicht installiert oder läuft noch nicht. Der Server arbeitet mit der alten Version.',
+      todo: 'Mach den Teil „Aktualisieren“ dieses Servers noch einmal; ist nur der Kernel alt, starte ihn neu.',
+    },
     noVerify: {
       means: 'Ein Backup, das auf der Disk beschädigt wurde, fiele erst auf, wenn du es brauchst.',
       todo: 'Auf dem Backup-Server: Datastore → Verify Jobs → Add, wöchentlich, und Backups nach 30 Tagen erneut prüfen.',

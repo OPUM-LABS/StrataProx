@@ -1,0 +1,102 @@
+/** English texts — namespace "trouble" (components/operation/TroubleView.tsx, BringBackView.tsx). */
+export const trouble = {
+  rail: 'Emergency',
+  title: 'Something is not working',
+  intro: 'What to look at first, step by step, for this very cluster.',
+  notLive: {
+    title: 'StrataProx is no live monitor',
+    read: (at: string) =>
+      `It knows the cluster as it was on ${at}. How it is now, the servers themselves say:`,
+    never: 'It has not read the servers yet. How they are, they say themselves:',
+    any: 'If one of them does not answer, try the next: every server shows the whole cluster.',
+    open: (host: string) => `Open ${host}`,
+  },
+  sheet: 'Print the emergency sheet',
+  sheetText:
+    'All of this on paper, for the day on which StrataProx itself is not reachable. Hang it up next to the servers.',
+  what: 'What is wrong?',
+  guest: {
+    title: 'One VM or container does not work',
+    which: 'Which one?',
+    none: 'any of them',
+    steps: {
+      look: (guest: string, host: string) =>
+        `Open the web interface${host && ` of ${host}`} and click ${guest}. Is it running? If not: Start. The line “Tasks” at the bottom says why if it does not.`,
+      console:
+        'It runs, but nobody reaches it: open its Console there. If its login shows, the guest is alive and the network is the problem. Then look at whether others are gone too.',
+      others: (host: string) =>
+        `Are other guests${host && ` on ${host}`} gone too? Then it is the server. Are guests on all servers gone, but only those of one network? Then it is the network or its switch.`,
+      hangs:
+        'The console shows an error or does not react: Reboot. If that does nothing: Stop, then Start. What was not saved in it is lost.',
+      again:
+        'It stops again and again: its memory is often too small. Its page here shows how much it needs, and what Linux killed.',
+      data: 'It starts, but its data is broken or deleted: bring it back from a backup.',
+    },
+    toPage: 'To its page',
+    toBack: 'Bring something back',
+  },
+  first: 'Look first',
+  addresses: 'Where to sign in',
+  offOn: 'Switching everything off and on',
+  replace: 'It is broken for good: replace it',
+  back: {
+    title: 'Bring something back',
+    intro:
+      'A deleted folder, a broken update or a whole guest: where to click in Proxmox VE. Nothing is overwritten unless it says so.',
+    link: 'To the backups',
+    which: 'From which guest?',
+    choose: 'Choose a guest …',
+    noBackup: 'No storage has a backup of this guest, as far as it was read.',
+    unread:
+      'Which backups there are was not read. The steps are the same; you see the list in Proxmox VE.',
+    there: (n: number, newest: string, storage: string) =>
+      `${n === 1 ? '1 backup is' : `${n} backups are`} in ${storage}, the newest of ${newest}.`,
+    damaged: 'The newest one is damaged. Take an older one.',
+    snapshots: (n: number) =>
+      `It also has ${n === 1 ? '1 snapshot' : `${n} snapshots`}. Going back to one is quick, but everything since then is lost.`,
+    what: 'What do you need?',
+    kinds: {
+      files: { label: 'Some files or a folder', description: 'The guest goes on running.' },
+      copy: {
+        label: 'The guest as it was, beside the present one',
+        description: 'To look something up or to compare. Nothing is lost.',
+      },
+      whole: {
+        label: 'The whole guest, instead of the present one',
+        description: 'What it holds now is replaced.',
+      },
+    },
+    steps: {
+      open: (guest: string, host: string) =>
+        `Open the web interface${host && ` of ${host}`}, click ${guest}, then Backup in the list beside it.`,
+      storage: (storage: string) =>
+        `At the top right, choose the storage ${storage}. The list shows all backups with their date.`,
+      pick: 'Click the backup from before the mishap. If you do not know when it was, begin with one that is a day older.',
+      fileRestore:
+        'Click File Restore. After a moment the disks of the guest show as folders; open them down to what you need. For Windows, the drive is the biggest partition.',
+      download:
+        'Click the file or folder and choose Download. A folder comes as a ZIP file. Then copy it back into the guest, by its share or with scp.',
+      cli: 'For very large folders, on a server: `proxmox-file-restore list` and `proxmox-file-restore extract` do the same without the browser.',
+      noFiles: (storage: string) =>
+        `Single files cannot be opened in ${storage} by a click: only a Proxmox Backup Server can do that.`,
+      tar: (id: number) =>
+        `A container backup is an archive. On a server, find it with \`pvesm list <STORAGE> --vmid ${id}\` and its path with \`pvesm path <VOLUME>\`. Then \`mkdir /tmp/back\` and \`tar --zstd -xf <PATH> -C /tmp/back ./etc/hosts\`, with the path you need at the end.`,
+      vmFiles:
+        'For a VM, bring the guest back beside the present one (the second choice above), start it without network, and copy the files out of it.',
+      newId: (storage: string) =>
+        `In the list on the left, click the storage ${storage}, then Backups. Click the backup and choose Restore.`,
+      free: 'Give it a VM ID that is free, tick “Unique”, and leave “Start after restore” off.',
+      network:
+        'Before the first start: Hardware → Network Device → Edit → tick “Disconnect” (for a container: Network → Edit → tick “Disconnect”). Two machines with the same name and address would disturb each other.',
+      after: 'When you have what you need, stop the copy and remove it: More → Remove.',
+      saveFirst:
+        'Make a backup of its present state first (Backup → Backup now): whatever is in it now is gone afterwards.',
+      stop: 'Shut the guest down. If it does not react: Stop.',
+      restore:
+        'Click Restore. It asks before it replaces the guest. Then start it and look whether it works.',
+    },
+    otherwise: 'Test a restore without risk instead',
+  },
+  slow: 'It stops again and again, or is slow?',
+  help: 'Something is wrong with it',
+};

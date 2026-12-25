@@ -31,6 +31,9 @@ export const LINE_HELP = {
   jobGc: 'week',
   noVerify: 'week',
   oldKey: 'week',
+  osdsDown: 'now',
+  serviceFailed: 'today',
+  updatesLeft: 'week',
 } as const satisfies Record<string, Urgency>;
 export type HelpId = keyof typeof LINE_HELP;
 

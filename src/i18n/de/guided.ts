@@ -133,6 +133,37 @@ export const guided: Translation<typeof en> = {
       removed: 'Die Kopie ist weg.',
     },
   },
+  maintenance: {
+    title: (host) => `${host} für eine Wartung herausnehmen`,
+    short: 'Für eine Wartung herausnehmen',
+    card: 'Einen Server für eine Wartung herausnehmen',
+    cardText:
+      'Um ihn zu reinigen, zu verschieben oder ein Teil zu tauschen: Seine Gäste gehen auf die anderen Server, du machst deine Arbeit, und alles kommt zurück.',
+    intro:
+      'Seine Gäste gehen auf die anderen Server und laufen weiter. Dann kannst du ihn ausschalten und daran arbeiten. Am Schluss prüft ihn StrataProx, und die Gäste kommen zurück.',
+    guide: 'Der Weg durch die Wartung',
+    begin: 'Herausnehmen',
+    beforeText: 'Solange dieser Server fehlt, tragen die anderen alles. Stand des letzten Lesens:',
+    otherRound: 'Etwas anderes ist offen: Schliess das zuerst ab.',
+    server: 'Der Server',
+    work: 'Deine Arbeit',
+    now: {
+      title: 'Mach deine Arbeit am Server',
+      text: 'Er ist leer. Niemand merkt, wenn er aus ist.',
+    },
+    workText: [
+      'Seine Gäste sind weg, er darf jetzt also neu starten oder aus sein.',
+      'Schalte ihn mit dem Befehl unten aus, nicht am Netzschalter. Mach dann deine Arbeit.',
+      'Schalte ihn wieder ein und warte, bis seine Weboberfläche antwortet.',
+    ],
+    done: 'Die Arbeit ist getan, und er ist wieder an',
+    after: {
+      title: 'Der Server ist zurück',
+      text: 'Bring die letzten Dinge in Ordnung.',
+    },
+    finish: 'Die Wartung abschliessen',
+    finishText: 'Die Gäste sind, wo sie waren. Sonst ist nichts zu tun.',
+  },
   updates: {
     title: 'Updates einspielen',
     intro:

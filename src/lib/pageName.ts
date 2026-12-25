@@ -40,6 +40,12 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return t.service.deploy.title;
     case 'operation':
       return o.today;
+    case 'maintenance':
+      return t.guided.maintenance.card;
+    case 'trouble':
+      return t.trouble.title;
+    case 'bring-back':
+      return t.trouble.back.title;
     case 'servers':
       return t.servers.title;
     case 'tasks':

@@ -1,0 +1,105 @@
+import type { trouble as en } from '../en/trouble.ts';
+import type { Translation } from '../types.ts';
+
+/** Deutsche Texte — Namensraum "trouble" (components/operation/TroubleView.tsx, BringBackView.tsx). */
+export const trouble: Translation<typeof en> = {
+  rail: 'Notfall',
+  title: 'Etwas funktioniert nicht',
+  intro: 'Wonach du zuerst schaust, Schritt für Schritt, für genau diesen Cluster.',
+  notLive: {
+    title: 'StrataProx überwacht nicht laufend',
+    read: (at) =>
+      `Es kennt den Cluster, wie er am ${at} war. Wie es ihm jetzt geht, sagen die Server selbst:`,
+    never: 'Es hat die Server noch nicht gelesen. Wie es ihnen geht, sagen sie selbst:',
+    any: 'Antwortet einer nicht, nimm den nächsten: Jeder Server zeigt den ganzen Cluster.',
+    open: (host) => `${host} öffnen`,
+  },
+  sheet: 'Das Notfallblatt drucken',
+  sheetText:
+    'All das auf Papier, für den Tag, an dem StrataProx selbst nicht erreichbar ist. Häng es neben die Server.',
+  what: 'Was stimmt nicht?',
+  guest: {
+    title: 'Eine VM oder ein Container funktioniert nicht',
+    which: 'Welcher Gast?',
+    none: 'irgendeiner',
+    steps: {
+      look: (guest, host) =>
+        `Öffne die Weboberfläche${host && ` von ${host}`} und klick auf ${guest}. Läuft der Gast? Wenn nicht: Start. Startet er nicht, sagt die Zeile „Tasks“ unten warum.`,
+      console:
+        'Er läuft, aber niemand erreicht ihn: Öffne dort seine Console. Zeigt sie sein Login, lebt der Gast, und das Netzwerk ist das Problem. Schau dann, ob auch andere weg sind.',
+      others: (host) =>
+        `Sind auch andere Gäste${host && ` auf ${host}`} weg? Dann ist es der Server. Fehlen Gäste auf allen Servern, aber nur die eines Netzes? Dann ist es das Netzwerk oder sein Switch.`,
+      hangs:
+        'Die Console zeigt einen Fehler oder reagiert nicht: Reboot. Hilft das nicht: Stop, dann Start. Was darin nicht gespeichert war, ist weg.',
+      again:
+        'Er stoppt immer wieder: Oft ist sein Speicher zu klein. Seine Seite hier zeigt, wie viel er braucht und was Linux beendet hat.',
+      data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück.',
+    },
+    toPage: 'Zu seiner Seite',
+    toBack: 'Etwas zurückholen',
+  },
+  first: 'Zuerst nachschauen',
+  addresses: 'Wo du dich anmeldest',
+  offOn: 'Alles aus- und einschalten',
+  replace: 'Es ist endgültig kaputt: ersetzen',
+  back: {
+    title: 'Etwas zurückholen',
+    intro:
+      'Ein gelöschter Ordner, ein missglücktes Update oder ein ganzer Gast: wo du in Proxmox VE klickst. Nichts wird überschrieben, ausser es steht da.',
+    link: 'Zu den Backups',
+    which: 'Von welchem Gast?',
+    choose: 'Einen Gast wählen …',
+    noBackup: 'Kein Speicher hat ein Backup dieses Gastes, soweit er gelesen wurde.',
+    unread:
+      'Welche Backups es gibt, wurde nicht gelesen. Die Schritte sind dieselben; die Liste siehst du in Proxmox VE.',
+    there: (n, newest, storage) =>
+      `${n === 1 ? '1 Backup ist' : `${n} Backups sind`} in ${storage}, das neuste vom ${newest}.`,
+    damaged: 'Das neuste ist beschädigt. Nimm ein älteres.',
+    snapshots: (n) =>
+      `Es gibt auch ${n === 1 ? '1 Snapshot' : `${n} Snapshots`}. Dorthin zurück geht schnell, aber alles seither ist weg.`,
+    what: 'Was brauchst du?',
+    kinds: {
+      files: { label: 'Einzelne Dateien oder einen Ordner', description: 'Der Gast läuft weiter.' },
+      copy: {
+        label: 'Den Gast von damals, neben dem heutigen',
+        description: 'Um etwas nachzuschauen oder zu vergleichen. Nichts geht verloren.',
+      },
+      whole: {
+        label: 'Den ganzen Gast, anstelle des heutigen',
+        description: 'Was er jetzt enthält, wird ersetzt.',
+      },
+    },
+    steps: {
+      open: (guest, host) =>
+        `Öffne die Weboberfläche${host && ` von ${host}`}, klick auf ${guest} und dann in der Liste daneben auf Backup.`,
+      storage: (storage) =>
+        `Wähl oben rechts den Speicher ${storage}. Die Liste zeigt alle Backups mit ihrem Datum.`,
+      pick: 'Klick auf das Backup von vor dem Missgeschick. Weisst du nicht, wann das war, beginn mit einem, das einen Tag älter ist.',
+      fileRestore:
+        'Klick auf File Restore. Nach einem Moment erscheinen die Disks des Gastes als Ordner; öffne sie bis zu dem, was du brauchst. Bei Windows ist das Laufwerk die grösste Partition.',
+      download:
+        'Klick auf die Datei oder den Ordner und wähl Download. Ein Ordner kommt als ZIP-Datei. Kopier das dann in den Gast zurück, über seine Freigabe oder mit scp.',
+      cli: 'Für sehr grosse Ordner, auf einem Server: `proxmox-file-restore list` und `proxmox-file-restore extract` machen dasselbe ohne Browser.',
+      noFiles: (storage) =>
+        `Einzelne Dateien lassen sich in ${storage} nicht mit einem Klick öffnen: Das kann nur ein Proxmox Backup Server.`,
+      tar: (id) =>
+        `Das Backup eines Containers ist ein Archiv. Auf einem Server findest du es mit \`pvesm list <STORAGE> --vmid ${id}\` und seinen Pfad mit \`pvesm path <VOLUME>\`. Dann \`mkdir /tmp/back\` und \`tar --zstd -xf <PATH> -C /tmp/back ./etc/hosts\`, am Ende mit dem Pfad, den du brauchst.`,
+      vmFiles:
+        'Hol eine VM neben die heutige zurück (die zweite Wahl oben), starte sie ohne Netzwerk und kopier die Dateien heraus.',
+      newId: (storage) =>
+        `Klick in der Liste links auf den Speicher ${storage}, dann auf Backups. Klick auf das Backup und wähl Restore.`,
+      free: 'Gib ihm eine freie VM ID, setz das Häkchen bei „Unique“ und lass „Start after restore“ aus.',
+      network:
+        'Vor dem ersten Start: Hardware → Network Device → Edit → Häkchen bei „Disconnect“ (bei einem Container: Network → Edit → „Disconnect“). Zwei Maschinen mit demselben Namen und derselben Adresse würden sich stören.',
+      after: 'Hast du, was du brauchst, stopp die Kopie und entfern sie: More → Remove.',
+      saveFirst:
+        'Mach zuerst ein Backup vom jetzigen Stand (Backup → Backup now): Was jetzt darin ist, ist danach weg.',
+      stop: 'Fahr den Gast herunter. Reagiert er nicht: Stop.',
+      restore:
+        'Klick auf Restore. Es fragt nach, bevor es den Gast ersetzt. Starte ihn dann und schau, ob er funktioniert.',
+    },
+    otherwise: 'Stattdessen eine Wiederherstellung ohne Risiko testen',
+  },
+  slow: 'Stoppt er immer wieder, oder ist er langsam?',
+  help: 'Etwas stimmt nicht damit',
+};

@@ -112,6 +112,14 @@ export function GuestNow({ live }: { live: LiveGuest }) {
           </div>
         ))}
       </dl>
+      <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <a href={toHash({ view: 'trouble', guest: live.id })} className={link}>
+          {T.trouble.help}
+        </a>
+        <a href={toHash({ view: 'bring-back', guest: live.id })} className={link}>
+          {T.trouble.back.title}
+        </a>
+      </p>
     </section>
   );
 }

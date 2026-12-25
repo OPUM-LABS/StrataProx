@@ -651,6 +651,7 @@ export const output = {
     rounds: {
       titles: {
         updates: 'Updates are being installed',
+        maintenance: 'A server is out for maintenance',
         nicNames: 'Network cards are being renamed',
         restore: 'A restore is being tested',
         change: 'A change is open',
@@ -659,6 +660,8 @@ export const output = {
       at: {
         updates: (host: string) =>
           `It is the turn of ${host}. Its guests may be elsewhere, and Ceph may be told not to repair.`,
+        maintenance: (host: string) =>
+          `${host}: its guests are elsewhere, and Ceph may be told not to repair.`,
         nicNames: (host: string) => `It is the turn of ${host}. Its guests may be elsewhere.`,
         restore: (guest: string) => `The copy of ${guest} is still there.`,
         change: (name: string) => name,

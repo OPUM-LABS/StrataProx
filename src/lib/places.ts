@@ -5,6 +5,7 @@ import { goToSection } from './sections.ts';
 /** The pages under Operation; the left column shows them all, whichever is open. */
 export const OPERATION_VIEWS = [
   'operation',
+  'trouble',
   'servers',
   'tasks',
   'updates',
@@ -18,11 +19,13 @@ export type OperationView = (typeof OPERATION_VIEWS)[number];
 
 /** Which of them a page belongs to; null = not to Operation. */
 export const operationPage = (view: Route['view']): OperationView | null =>
-  view === 'restore-test' || view === 'rebuild'
+  view === 'restore-test' || view === 'rebuild' || view === 'bring-back'
     ? 'loss'
-    : (OPERATION_VIEWS as readonly string[]).includes(view)
-      ? (view as OperationView)
-      : null;
+    : view === 'maintenance'
+      ? 'servers'
+      : (OPERATION_VIEWS as readonly string[]).includes(view)
+        ? (view as OperationView)
+        : null;
 
 /** Where the parts of Operation are, so that one can be reached from everywhere. */
 export const PARTS = {
@@ -36,6 +39,7 @@ export const PARTS = {
   'op-access': 'status',
   history: 'status',
   'op-restore': 'loss',
+  'op-back': 'loss',
   'op-ready': 'loss',
   'op-loss': 'loss',
   'guest-backups': 'loss',

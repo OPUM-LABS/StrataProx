@@ -1722,6 +1722,8 @@ export type TestResult = z.infer<typeof TestResultSchema>;
 /** An open round of updates, server by server (engine/updateRound.ts). */
 export const UpdateRoundSchema = z.object({
   startedAt: isoDate,
+  /** One server is taken out to work on it; missing = updates are installed. */
+  for: z.literal('maintenance').optional(),
   /** Server numbers in the order they are updated. */
   order: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES),
   done: z.record(NodeKeySchema, isoDate),
@@ -1894,6 +1896,8 @@ export const ProjectDataSchema = z.preprocess(
         file: isoDate.optional(),
         notes: z.iso.date().optional(),
         rehearsal: z.iso.date().optional(),
+        /** The emergency sheet hangs next to the servers. */
+        sheet: z.iso.date().optional(),
       })
       .optional(),
     /**

@@ -8,6 +8,7 @@ import {
   Plug,
   Server,
   ShieldCheck,
+  Siren,
 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import type { OperationView } from '../../lib/places.ts';
@@ -30,6 +31,7 @@ export function OperationRail({ current }: { current: OperationView }) {
           ...{ route: { view: 'operation' }, title: o.today, icon: CalendarCheck },
           ...{ count: n.today, countLabel: o.waiting(n.today) },
         },
+        { route: { view: 'trouble' }, title: t.trouble.rail, icon: Siren },
         { route: { view: 'servers' }, title: t.servers.title, icon: Server },
         { route: { view: 'tasks' }, title: t.output.view.routines.title, icon: ListTodo },
         {

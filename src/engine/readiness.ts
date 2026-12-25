@@ -21,11 +21,13 @@ export const READY_IDS = [
   'file',
   /** Passwords, firewall rules, users: what StrataProx never has. */
   'notes',
+  /** The emergency sheet on paper, for when nothing else answers. */
+  'sheet',
   'rehearsal',
 ] as const;
 export type ReadyId = (typeof READY_IDS)[number];
 /** What someone confirms, or does here, with a date. */
-export type ReadyDate = Extract<ReadyId, 'key' | 'file' | 'notes' | 'rehearsal'>;
+export type ReadyDate = Extract<ReadyId, 'key' | 'file' | 'notes' | 'sheet' | 'rehearsal'>;
 
 /** `old`: it was right once. `unknown`: nothing tells, someone has to look. */
 export type ReadyState = 'ok' | 'missing' | 'old' | 'unknown';
@@ -40,7 +42,15 @@ export interface ReadyItem {
    * the last backup, `notTold` how it ended, `veeam` its jobs are not read, `none` no backup at all.
    */
   why?:
-    'changed' | 'inCluster' | 'failed' | 'veeam' | 'none' | 'unusable' | 'copyFailed' | 'notTold';
+    | 'changed'
+    | 'inCluster'
+    | 'failed'
+    | 'veeam'
+    | 'none'
+    | 'unusable'
+    | 'copyFailed'
+    | 'notTold'
+    | 'sameBuilding';
   /** Guests without a backup, or servers whose last backup failed. */
   names?: string[];
 }
@@ -109,8 +119,14 @@ function offsiteItem(project: ProjectData, now: number): ReadyItem {
   if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
   // What the backup server says counts more than what the design says.
   const copy = offsiteCopy(project.backupServer, now / 1000);
-  if (copy === 'ok') return { id, state: 'ok' };
+  if (copy === 'ok')
+    return config.rooms.offsite === 'building' && backup.offsiteCopy
+      ? { id, state: 'missing', why: 'sameBuilding' }
+      : { id, state: 'ok' };
   if (copy !== 'none') return { id, state: 'missing', why: 'copyFailed' };
+  // In the same building it burns with the rest.
+  if (backup.offsiteCopy && config.rooms.offsite === 'building')
+    return { id, state: 'missing', why: 'sameBuilding' };
   if (backup.offsiteCopy || (derive(config).usesPbs && backup.pbsPlacement === 'remote'))
     return { id, state: 'ok' };
   // An import cannot tell; until someone answers, the design only says what it starts with.
@@ -147,6 +163,7 @@ export function readiness(
       : []),
     fileItem(project, now),
     dated('notes', ready.notes, YEAR, now),
+    dated('sheet', ready.sheet, YEAR, now),
     dated('rehearsal', ready.rehearsal, YEAR, now),
   ];
 }

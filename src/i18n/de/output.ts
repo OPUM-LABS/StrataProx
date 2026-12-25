@@ -674,6 +674,7 @@ export const output: Translation<typeof en> = {
     rounds: {
       titles: {
         updates: 'Updates werden gerade installiert',
+        maintenance: 'Ein Server ist in Wartung',
         nicNames: 'Netzwerkkarten werden gerade umbenannt',
         restore: 'Eine Wiederherstellung wird gerade getestet',
         change: 'Eine Änderung ist offen',
@@ -682,6 +683,8 @@ export const output: Translation<typeof en> = {
       at: {
         updates: (host) =>
           `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo, und Ceph repariert vielleicht nicht.`,
+        maintenance: (host) =>
+          `${host}: Seine Gäste sind anderswo, und Ceph repariert vielleicht nicht.`,
         nicNames: (host) => `${host} ist an der Reihe. Seine Gäste sind vielleicht anderswo.`,
         restore: (guest) => `Die Kopie von ${guest} ist noch da.`,
         change: (name) => name,

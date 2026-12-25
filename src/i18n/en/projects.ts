@@ -337,6 +337,8 @@ export const projects = {
       file: 'Download the rescue file',
       notes: 'It is written down',
       guide: 'How to rehearse',
+      sheet: 'It hangs there',
+      sheetGo: 'To the sheet',
       rehearsal: 'Rehearsed today',
     },
     items: {
@@ -370,6 +372,8 @@ export const projects = {
           'All backups are where the cluster is. A fire or an attack can take both. A copy at another place, which nobody can delete from the cluster, survives.',
         unknown:
           'No read tells whether a copy of the backups is at another place. If there is one, say so in the design.',
+        sameBuilding:
+          'The copy is in the same building: a fire or water can take both. A copy in another building survives.',
         copyFailed:
           'The backup server copies to another place, but the last copy failed or is too old. Look at its sync job.',
         inCluster:
@@ -397,6 +401,13 @@ export const projects = {
         missing:
           'StrataProx never has them. Write them down or save them outside the cluster, also the values of API tokens.',
         old: (at: string) => `Confirmed on ${at}, over a year ago. Does it still fit?`,
+      },
+      sheet: {
+        title: 'The emergency sheet on paper',
+        ok: (at: string) => `Printed on ${at}. Print it again when servers or addresses change.`,
+        missing:
+          'If everything is off, StrataProx is not there either. One page next to the servers says where to sign in and what to do first.',
+        old: (at: string) => `Printed on ${at}, more than a year ago. Is it still right?`,
       },
       rehearsal: {
         title: 'A rehearsal',

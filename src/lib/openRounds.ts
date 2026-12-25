@@ -4,7 +4,7 @@ import type { ProjectData, UpdateRound } from '../model/schema.ts';
 import type { Route } from './routes.ts';
 
 export interface OpenRound {
-  kind: 'updates' | 'nicNames' | 'restore' | 'change';
+  kind: 'updates' | 'maintenance' | 'nicNames' | 'restore' | 'change';
   since?: string;
   /** Whose turn it is, or what it is called. */
   name: string;
@@ -27,7 +27,8 @@ export function openRounds(p: Rounds): OpenRound[] {
   const out: OpenRound[] = [];
   if (updateRound)
     out.push({
-      ...{ kind: 'updates', since: updateRound.startedAt, name: host(updateRound) },
+      kind: updateRound.for ?? 'updates',
+      ...{ since: updateRound.startedAt, name: host(updateRound) },
       route: { view: 'updates' },
     });
   if (nicRound)

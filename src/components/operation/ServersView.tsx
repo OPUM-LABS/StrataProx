@@ -6,15 +6,14 @@ import {
   CircleX,
   ExternalLink,
 } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
-import { serverViews, type ServerView } from '../../engine/serverView.ts';
-import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import type { ReactNode } from 'react';
+import type { ServerView } from '../../engine/serverView.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { runningState } from '../../lib/operation.ts';
-import { useProject } from '../../store/projectStore.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OperationPage } from './OperationPage.tsx';
+import { useServerViews } from './useServerViews.ts';
 
 const link =
   'font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
@@ -22,19 +21,6 @@ const muted = 'text-slate-600 dark:text-slate-400';
 const th = 'py-1.5 pr-4 text-left text-xs font-medium text-slate-600 dark:text-slate-400';
 const td = 'py-2 pr-4 align-top';
 const row = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
-
-/** The cluster as it runs, server by server. */
-function useServerViews(): ServerView[] {
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
-  const change = useProject((s) => s.change);
-  const asRuns = useProject((s) => s.asRuns);
-  const locale = useLocale();
-  return useMemo(() => {
-    const now = runningState({ config, servers, change, asRuns });
-    return serverViews(now.config, now.servers, locale);
-  }, [config, servers, change, asRuns, locale]);
-}
 
 const STATE = {
   online: { icon: CircleCheck, className: 'text-emerald-700 dark:text-emerald-400' },
@@ -95,7 +81,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
   const list = useServerViews();
   const one = list.find((s) => s.node === node);
   return one ? (
-    <One s={one} />
+    <One s={one} alone={list.length === 1} />
   ) : (
     <OperationPage title={t.title} intro={t.intro}>
       <FormSection id="op-servers" title={t.title}>
@@ -153,7 +139,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
   );
 }
 
-function One({ s }: { s: ServerView }) {
+function One({ s, alone }: { s: ServerView; alone: boolean }) {
   const T = useT();
   const t = T.servers;
   const dates = useDateLocale();
@@ -228,6 +214,28 @@ function One({ s }: { s: ServerView }) {
           </a>
         )}
       </header>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {s.guests !== null && !alone && (
+          <li>
+            <a href={toHash({ view: 'maintenance', node: s.node })} className={link}>
+              {T.guided.maintenance.short}
+            </a>
+          </li>
+        )}
+        <li>
+          <a href={toHash({ view: 'trouble' })} className={link}>
+            {T.trouble.help}
+          </a>
+        </li>
+        <li>
+          <a
+            href={toHash({ view: 'change', repair: { kind: 'server', node: s.node } })}
+            className={link}
+          >
+            {T.trouble.replace}
+          </a>
+        </li>
+      </ul>
       <FormSection id="server-facts" title={t.facts} {...(f ? {} : { description: t.notRead })}>
         <dl className="grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
           {facts.map(([k, v]) => (

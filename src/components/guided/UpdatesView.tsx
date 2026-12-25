@@ -1,5 +1,5 @@
 import { ArrowDown } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   afterUpdate,
   beforeRound,
@@ -13,6 +13,7 @@ import {
   skipServer,
   stepBack,
   takeIn,
+  startMaintenance,
   startRound,
   UPDATE_COMMANDS,
   type RoundPart,
@@ -29,6 +30,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -44,10 +46,15 @@ import { MayRun, RunStep } from './RunStep.tsx';
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['before', 'servers', 'after'] as const;
 
-/** Updates, one server after the other (engine/updateRound.ts). Its state is in the project. */
-export function UpdatesView() {
-  const { run, updates: t } = useT().guided;
+/**
+ * Updates, one server after the other (engine/updateRound.ts), or with `only` one server that is
+ * taken out to work on it: the same way there and back. Its state is in the project.
+ */
+export function UpdatesView({ only }: { only?: number }) {
+  const { run, updates: u, maintenance: m } = useT().guided;
   const round = useProject((s) => s.updateRound);
+  /** What is open counts, on whichever of the two pages somebody is. */
+  const out = round ? round.for === 'maintenance' : only !== undefined;
   const setRound = useProject((s) => s.setUpdateRound);
   const edited = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
@@ -59,6 +66,18 @@ export function UpdatesView() {
   );
   const list = useMemo(() => serverUpdates(config, servers), [config, servers]);
   const now = round ? currentServer(round) : null;
+  const t = {
+    ...u,
+    ...(out
+      ? {
+          ...{ intro: m.intro, introAlone: m.intro, guide: m.guide },
+          parts: { ...u.parts, update: m.work },
+          steps: { ...u.steps, servers: m.server },
+          now: { ...u.now, after: m.after },
+          nowText: { ...u.nowText, update: m.now.text },
+        }
+      : {}),
+  };
   const hostOf = (node: number) => list.find((s) => s.node === node)?.host ?? String(node);
   const at = !round ? 'before' : now === null ? 'after' : 'servers';
   const stateOf = (id: (typeof STEPS)[number]): StepState => {
@@ -96,11 +115,12 @@ export function UpdatesView() {
     <RoundJobContext value={jobs}>
       <div className="flex w-full flex-col gap-6">
         <GuideHeader
-          title={t.title}
+          title={out ? m.title(hostOf(round?.order[0] ?? only ?? 1)) : t.title}
           intro={partsOf(config).includes('empty') ? t.intro : t.introAlone}
         />
         <MayRun />
-        <WaitingUpdates />
+        {round && !out && only !== undefined && <Banner tone="warning" title={m.otherRound} />}
+        {!out && <WaitingUpdates />}
         <StepGuide
           title={t.guide}
           steps={STEPS.map((id) => ({
@@ -121,7 +141,11 @@ export function UpdatesView() {
         />
 
         <GuidePart id="updates-before" label="1" title={t.steps.before} state={stateOf('before')}>
-          <Before config={config} started={round !== undefined} />
+          <Before
+            config={config}
+            started={round !== undefined}
+            only={out ? (round?.order[0] ?? only) : undefined}
+          />
         </GuidePart>
 
         <GuidePart
@@ -199,8 +223,16 @@ export function UpdatesView() {
 }
 
 /** What the last read says about being short of one server, and the start. */
-function Before({ config, started }: { config: ProjectConfig; started: boolean }) {
-  const t = useT().guided.updates;
+function Before({
+  config,
+  started,
+  only,
+}: {
+  config: ProjectConfig;
+  started: boolean;
+  only: number | undefined;
+}) {
+  const { updates: t, maintenance: m } = useT().guided;
   const locale = useLocale();
   const clock = useNow();
   const setRound = useProject((s) => s.setUpdateRound);
@@ -216,20 +248,28 @@ function Before({ config, started }: { config: ProjectConfig; started: boolean }
       { config: edited, servers, change, asRuns, checklistState, backupServer },
       now,
       locale,
+      only === undefined,
     );
-  }, [edited, servers, change, asRuns, checklistState, backupServer, clock, locale]);
-  const planned = useMemo(() => startRound(config, servers, new Date()), [config, servers]);
+  }, [edited, servers, change, asRuns, checklistState, backupServer, clock, locale, only]);
+  const start = useCallback(
+    () =>
+      only === undefined
+        ? startRound(config, servers, new Date())
+        : startMaintenance(config, servers, only, new Date()),
+    [config, servers, only],
+  );
+  const planned = useMemo(() => start(), [start]);
   const hosts = new Map(serverUpdates(config, servers).map((s) => [s.node, s.host]));
   const bad = lines.some((l) => l.state === 'fail');
   const first = planned.order[0];
   const begin = () => {
-    const round = startRound(config, servers, new Date());
+    const round = start();
     setRound(round);
     goToGuide(`updates-${round.order[0]}`);
   };
   return (
     <>
-      <p className={muted}>{t.beforeText}</p>
+      <p className={muted}>{only === undefined ? t.beforeText : m.beforeText}</p>
       <CheckLines lines={lines} />
       <ReadLine primary={bad && !started} />
       {first !== undefined && (
@@ -246,7 +286,7 @@ function Before({ config, started }: { config: ProjectConfig; started: boolean }
               icon={<ArrowDown className="h-4 w-4" aria-hidden />}
               onClick={begin}
             >
-              {bad ? t.beginAnyway : t.begin}
+              {bad ? t.beginAnyway : only === undefined ? t.begin : m.begin}
             </Button>
             {bad && <p className={muted}>{t.notWell}</p>}
           </div>
@@ -272,7 +312,9 @@ function ServerPart({
   onSkip: () => void;
   back: ReactNode;
 }) {
-  const t = useT().guided.updates;
+  const { updates, maintenance: m } = useT().guided;
+  const out = round.for === 'maintenance';
+  const t = out ? { ...updates, parts: { ...updates.parts, update: m.work } } : updates;
   const parts = partsOf(config);
   const at = parts.indexOf(round.part);
   const stateOf = (p: RoundPart): StepState => {
@@ -289,7 +331,7 @@ function ServerPart({
       <Track steps={parts.map((p) => ({ label: t.parts[p], state: stateOf(p) }))} />
       <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
       {round.part === 'empty' && <Empty {...props} {...where} />}
-      {round.part === 'update' && <Update {...props} />}
+      {round.part === 'update' && (out ? <Work {...props} /> : <Update {...props} />)}
       {round.part === 'check' && <CheckServer {...props} />}
       {round.part === 'back' && <Back {...props} {...where} />}
       <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
@@ -310,6 +352,18 @@ type PartProps = {
   server: ServerUpdates;
   onNext: () => void;
 };
+
+/** The server is empty: whatever has to be done on it, done by hand. */
+function Work({ server, onNext }: PartProps) {
+  const m = useT().guided.maintenance;
+  return (
+    <>
+      <Texts lines={[...m.workText]} />
+      <Blocks blocks={[{ on: server.host, commands: 'poweroff' }]} />
+      <Next label={m.done} onNext={onNext} quiet={false} />
+    </>
+  );
+}
 
 function Update({ config, server, onNext }: PartProps) {
   const t = useT().guided.updates;
@@ -415,6 +469,8 @@ function After({
 }) {
   const { guided, engine } = useT();
   const t = guided.updates;
+  const m = guided.maintenance;
+  const out = round.for === 'maintenance';
   const record = useProject((s) => s.recordRoutine);
   const setRound = useProject((s) => s.setUpdateRound);
   const [who, setWho] = useState(recordedBy);
@@ -422,7 +478,7 @@ function After({
   const count = Object.keys(round.done).length;
   const finish = () => {
     rememberRecordedBy(who.trim());
-    if (count > 0)
+    if (count > 0 && !out)
       record('operate.updates', localDay(), {
         title: engine.checklist['operate.updates'].title,
         who: who.trim(),
@@ -442,25 +498,27 @@ function After({
       />
       <Texts
         lines={[
-          ...(others ? [t.finish.others] : []),
+          ...(others && !out ? [t.finish.others] : []),
           ...(round.skipped.length > 0
             ? [t.finish.skipped(round.skipped.map(hostOf).join(', '))]
             : []),
-          ...(count > 0 ? [t.finish.text] : []),
+          ...(out ? [m.finishText] : count > 0 ? [t.finish.text] : []),
         ]}
       />
-      <Field label={t.finish.who}>
-        {(id) => (
-          <input
-            id={id}
-            value={who}
-            maxLength={80}
-            onChange={(e) => setWho(e.target.value)}
-            className={`${inputClass} max-w-64`}
-          />
-        )}
-      </Field>
-      <Next label={t.finish.done} onNext={finish} />
+      {!out && (
+        <Field label={t.finish.who}>
+          {(id) => (
+            <input
+              id={id}
+              value={who}
+              maxLength={80}
+              onChange={(e) => setWho(e.target.value)}
+              className={`${inputClass} max-w-64`}
+            />
+          )}
+        </Field>
+      )}
+      <Next label={out ? m.finish : t.finish.done} onNext={finish} />
       <div>{back}</div>
     </>
   );

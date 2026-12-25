@@ -51,6 +51,7 @@ describe('ready for a loss', () => {
       key: '2026-12-21',
       file: '2026-12-21T10:00:00.000Z',
       notes: '2026-12-21',
+      sheet: '2026-12-21',
       rehearsal: '2026-12-21',
     };
     const items = readiness(p, { now: NOW, service: true });
@@ -141,12 +142,12 @@ describe('ready for a loss', () => {
     const keys = (q = p) =>
       nightReport(q, new Date(NOW), 'en', (d) => d).ready.map((i) => i.key.replace('ready:', ''));
     expect(keys()).toEqual([
-      ...['offsite:missing', 'key:missing', 'file:missing', 'notes:missing', 'rehearsal:missing'],
+      ...['offsite:missing', 'key:missing', 'file:missing', 'notes:missing', 'sheet:missing', 'rehearsal:missing'], // prettier-ignore
     ]);
     expect(nightReport(p, new Date(NOW), 'de', (d) => d).ready[1]!.text).toBe(
       'Der Schlüssel der Backups, auf Papier: fehlt',
     );
-    p.ready = { key: '2026-12-21', notes: '2026-12-21', rehearsal: '2025-01-02' };
+    p.ready = { key: '2026-12-21', notes: '2026-12-21', sheet: '2026-12-21', rehearsal: '2025-01-02' }; // prettier-ignore
     expect(keys()).toEqual(['offsite:missing', 'file:missing', 'rehearsal:old']);
 
     // A guest without a backup is a problem of tonight already.

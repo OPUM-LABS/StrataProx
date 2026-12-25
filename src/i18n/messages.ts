@@ -11,6 +11,7 @@ import { security as deSecurity } from './de/security.ts';
 import { servers as deServers } from './de/servers.ts';
 import { service as deService } from './de/service.ts';
 import { storage as deStorage } from './de/storage.ts';
+import { trouble as deTrouble } from './de/trouble.ts';
 import { ups as deUps } from './de/ups.ts';
 import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
@@ -26,6 +27,7 @@ import { security } from './en/security.ts';
 import { servers } from './en/servers.ts';
 import { service } from './en/service.ts';
 import { storage } from './en/storage.ts';
+import { trouble } from './en/trouble.ts';
 import { ups } from './en/ups.ts';
 import { wizard } from './en/wizard.ts';
 import type { Locale, Translation } from './types.ts';
@@ -45,6 +47,7 @@ export const en = {
   security,
   guided,
   servers,
+  trouble,
   ups,
   service,
 };
@@ -64,6 +67,7 @@ export const de: Translation<Messages> = {
   security: deSecurity,
   guided: deGuided,
   servers: deServers,
+  trouble: deTrouble,
   ups: deUps,
   service: deService,
 };

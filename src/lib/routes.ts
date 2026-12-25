@@ -88,6 +88,12 @@ export type Route =
   | { view: 'nic-names' }
   /** Installs updates, one server after the other. */
   | { view: 'updates' }
+  /** Takes this server out to work on it, and brings it back. */
+  | { view: 'maintenance'; node: number }
+  /** Something is not working: what to look at, for a guest or in general. */
+  | { view: 'trouble'; guest?: number }
+  /** Gets a guest or some of its files back from a backup. */
+  | { view: 'bring-back'; guest?: number }
   /** Known holes in what is installed. */
   | { view: 'security' }
   /** Restores one guest beside itself, to see that its backup works. */
@@ -128,6 +134,9 @@ export function parseHash(hash: string): Route {
   if (view === 'guests' && sub === 'table') return { view, table: true };
   if (view === 'guests')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
+  if (view === 'maintenance' && /^[1-9]\d?$/.test(sub ?? '')) return { view, node: Number(sub) };
+  if (view === 'trouble' || view === 'bring-back')
+    return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
   if (view === 'servers')
     return /^[1-9]\d?$/.test(sub ?? '') ? { view, node: Number(sub) } : { view };
   if (isOneOf(PLAIN_VIEWS, view)) return { view };
@@ -150,6 +159,9 @@ export function toHash(route: Route): string {
   if (route.view === 'guests' && route.guide) return '#/guests/guide';
   if (route.view === 'guests' && route.table) return '#/guests/table';
   if (route.view === 'guests') return route.guest ? `#/guests/${route.guest}` : '#/guests';
+  if (route.view === 'maintenance') return `#/maintenance/${route.node}`;
+  if (route.view === 'trouble' || route.view === 'bring-back')
+    return route.guest ? `#/${route.view}/${route.guest}` : `#/${route.view}`;
   if (route.view === 'servers') return route.node ? `#/servers/${route.node}` : '#/servers';
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';

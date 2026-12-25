@@ -1,0 +1,111 @@
+import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { newestBackup, storedBackups } from '../../engine/backupState.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { currentReads } from '../../model/serverFacts.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { FormSection } from '../ui/FormSection.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { GuestSelect } from './GuestSelect.tsx';
+import { useLiveGuests } from './useLiveGuests.ts';
+
+const link =
+  'inline-flex items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+type Kind = 'files' | 'copy' | 'whole';
+
+/** A file, a folder or a whole guest from a backup: where to click, for this guest and storage. */
+export function BringBackView({ guest }: { guest?: number | undefined }) {
+  const T = useT();
+  const t = T.trouble.back;
+  const st = t.steps;
+  const dates = useDateLocale();
+  const name = useProject((s) => s.config.meta.name);
+  const servers = useProject((s) => s.servers);
+  const guests = useLiveGuests();
+  const [chosen, setChosen] = useState<number | null>(guest ?? null);
+  const [kind, setKind] = useState<Kind>('files');
+  const stored = useMemo(() => storedBackups(Object.values(currentReads(servers))), [servers]);
+  const live = guests.find((g) => g.id === chosen);
+  const newest = stored && chosen !== null ? newestBackup(stored, chosen) : null;
+  const storage = newest?.storage ?? stored?.[0]?.storage ?? '<STORAGE>';
+  // Only a backup server opens single files in the browser.
+  const pbs = (newest?.type ?? stored?.[0]?.type ?? 'pbs') === 'pbs';
+  const called = live ? `${live.name || live.id} (${live.id})` : `<${T.trouble.guest.which}>`;
+  const host = live?.node ?? '';
+  const snapshots = live?.check?.snapshots?.count ?? 0;
+  const list = [st.open(called, host), st.storage(storage), st.pick];
+  const steps: Record<Kind, string[]> = {
+    files: pbs
+      ? [...list, st.fileRestore, st.download, st.cli]
+      : [st.noFiles(storage), live?.type === 'container' ? st.tar(live.id) : st.vmFiles],
+    copy: [st.newId(storage), st.pick, st.free, st.network, st.after],
+    whole: [st.saveFirst, st.stop, ...list, st.restore],
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      <header>
+        <a href={toHash({ view: 'trouble' })} className={link}>
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          {T.trouble.title}
+        </a>
+        <p className="mt-2 font-mono text-xs text-accent-700 dark:text-accent-400">{name}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
+        <p className="mt-1 max-w-prose text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
+      </header>
+      <FormSection id="back-guest" title={t.which}>
+        <GuestSelect label={t.which} empty={t.choose} value={chosen} onChange={setChosen} />
+        {chosen !== null && (
+          <div className="flex flex-col gap-1 text-sm" aria-live="polite">
+            {!stored ? (
+              <p>{t.unread}</p>
+            ) : newest ? (
+              <p>
+                {t.there(
+                  newest.count,
+                  new Date(newest.newest * 1000).toLocaleString(dates, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }),
+                  newest.storage,
+                )}
+              </p>
+            ) : (
+              <p className="flex items-center gap-1.5 font-medium text-red-700 dark:text-red-400">
+                <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+                {t.noBackup}
+              </p>
+            )}
+            {newest?.verified === false && (
+              <p className="font-medium text-red-700 dark:text-red-400">{t.damaged}</p>
+            )}
+            {snapshots > 0 && <p>{t.snapshots(snapshots)}</p>}
+          </div>
+        )}
+      </FormSection>
+      <FormSection id="back-how" title={t.what}>
+        <Segmented
+          label={t.what}
+          hideLabel
+          variant="cards"
+          columns={3}
+          value={kind}
+          options={(['files', 'copy', 'whole'] as const).map((v) => ({ value: v, ...t.kinds[v] }))}
+          onChange={setKind}
+        />
+        <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">
+          {steps[kind].map((x) => (
+            <li key={x}>
+              <InlineCode text={x} />
+            </li>
+          ))}
+        </ol>
+        <a href={toHash({ view: 'restore-test' })} className={link}>
+          {t.otherwise}
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </a>
+      </FormSection>
+    </div>
+  );
+}

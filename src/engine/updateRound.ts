@@ -6,6 +6,7 @@ import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverF
 import { operationOf, problemsOf, runningState } from '../lib/operation.ts';
 import { readGuests } from './guestLoad.ts';
 import { allNodes } from './networkRenderer.ts';
+import type { HelpId } from './lineHelp.ts';
 import type { CheckLine } from './verifyServers.ts';
 
 /**
@@ -185,6 +186,20 @@ export function startRound(config: ProjectConfig, servers: Servers, now: Date): 
   };
 }
 
+/** One server for a while without guests, to work on it: the same way there and back. */
+export function startMaintenance(
+  config: ProjectConfig,
+  servers: Servers,
+  node: number,
+  now: Date,
+): UpdateRound {
+  const at = now.toISOString();
+  return {
+    ...{ startedAt: at, for: 'maintenance', order: [node], done: {}, skipped: [] },
+    ...{ part: firstPart(config), since: at, guests: guestsOfRound(config, servers).guests },
+  };
+}
+
 const alone = (config: ProjectConfig) => allNodes(config).length === 1;
 /** A server on its own has nowhere to move its guests. */
 export const partsOf = (config: ProjectConfig): RoundPart[] =>
@@ -329,11 +344,11 @@ export const checkCommands = (config: ProjectConfig): string =>
 
 /** Adds what is known, and says when it is not. */
 function sayTo(lines: CheckLine[]) {
-  return (ok: boolean | null, yes: string, no: string, open: string) =>
+  return (ok: boolean | null, yes: string, no: string, open: string, help?: HelpId) =>
     lines.push(
       ok === null
         ? { state: 'unknown', text: open }
-        : { state: ok ? 'pass' : 'fail', text: ok ? yes : no },
+        : { state: ok ? 'pass' : 'fail', text: ok ? yes : no, ...(!ok && help ? { help } : {}) },
     );
 }
 
@@ -343,12 +358,18 @@ export function serverWell(f: ServerFacts, config: ProjectConfig, locale: Locale
   const lines: CheckLine[] = [];
   const say = sayTo(lines);
   const failed = f.services?.filter((s) => s.state === 'failed').map((s) => s.name);
-  say(failed ? failed.length === 0 : null, t.services, t.failed((failed ?? []).join(', ')), t.servicesUnknown); // prettier-ignore
-  if (!alone(config)) say(f.live.quorate, t.quorate, t.notQuorate, t.quorumUnknown);
+  say(failed ? failed.length === 0 : null, t.services, t.failed((failed ?? []).join(', ')), t.servicesUnknown, 'serviceFailed'); // prettier-ignore
+  if (!alone(config)) say(f.live.quorate, t.quorate, t.notQuorate, t.quorumUnknown, 'notQuorate');
   if (hasCeph(config)) {
     const osds = f.cephCluster?.osds;
     const down = osds?.filter((o) => o.in && !o.up).length;
-    say(down === undefined ? null : down === 0, t.osds, t.osdsDown(down ?? 0), t.cephUnknown);
+    say(
+      down === undefined ? null : down === 0,
+      t.osds,
+      t.osdsDown(down ?? 0),
+      t.cephUnknown,
+      'osdsDown',
+    );
   }
   return lines;
 }
@@ -368,8 +389,15 @@ export function afterUpdate(
   const lines: CheckLine[] = [];
   const say = sayTo(lines);
   const u = f.updates;
-  say(u ? u.ok && u.total === 0 : null, t.updated, t.left(u?.total ?? 0), t.updatesUnknown);
-  if (u) say(u.restart === '', t.restarted, t.restart(u.restart), '');
+  if (r.for !== 'maintenance')
+    say(
+      u ? u.ok && u.total === 0 : null,
+      t.updated,
+      t.left(u?.total ?? 0),
+      t.updatesUnknown,
+      'updatesLeft',
+    );
+  if (u) say(u.restart === '', t.restarted, t.restart(u.restart), '', 'updatesLeft');
   return [...lines, ...serverWell(f, config, locale)];
 }
 
