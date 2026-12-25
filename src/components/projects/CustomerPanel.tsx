@@ -12,7 +12,7 @@ import {
 } from '../../lib/customerApi.ts';
 import { customerRight, projectRight, OWN_CUSTOMER, type Rights } from '../../lib/rights.ts';
 import { customerName } from '../../lib/rightsText.ts';
-import { toHash } from '../../lib/routes.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { mailState, ServiceFailure } from '../../lib/serviceApi.ts';
 import { shownName, type CustomerState, type UserInfo } from '../../lib/serviceTypes.ts';
@@ -111,7 +111,7 @@ export function CustomerPanel({
           className="w-fit"
           icon={<ArrowRight className="h-4 w-4" aria-hidden />}
           onClick={() => {
-            window.location.hash = toHash({ view: 'access' });
+            openPage({ view: 'access' });
             window.setTimeout(() => goToSection('access-users'), 400);
           }}
         >
@@ -217,7 +217,7 @@ function Report({
             className="w-fit"
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}
             onClick={() => {
-              window.location.hash = toHash({ view: 'access' });
+              openPage({ view: 'access' });
               window.setTimeout(() => goToSection('op-mail'), 400);
             }}
           >

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { usePendingEdits } from '../change/usePendingEdits.ts';
@@ -46,10 +46,7 @@ export function DesignCheckView() {
       {(change || pending) && (
         <Banner tone="info" title={change ? o.duringChange(change.name) : o.withEdits}>
           <p>{o.asItRuns}</p>
-          <Button
-            className="mt-2"
-            onClick={() => (window.location.hash = toHash({ view: 'change' }))}
-          >
+          <Button className="mt-2" onClick={() => openPage({ view: 'change' })}>
             {o.toChange}
           </Button>
         </Banner>

@@ -16,7 +16,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { toHash } from '../../lib/hashNav.ts';
+import { toHash, openPage } from '../../lib/hashNav.ts';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { changeNames } from '../../engine/changeNames.ts';
 import { isBuilt } from '../../engine/changePicture.ts';
@@ -113,6 +113,17 @@ export function StartChange({
       <CommonChanges locked={locked} folded={!built} />
       <Moving />
       <OwnChange locked={locked} folded={!built} />
+      <ChangeHistory />
+    </>
+  );
+}
+
+/** While one is open: what else there is, why it has to wait, and what was finished before. */
+export function MeanwhileChanges({ name }: { name: string }) {
+  const locked = useT().projects.change.oneAtATime(name);
+  return (
+    <>
+      <CommonChanges locked={locked} folded />
       <ChangeHistory />
     </>
   );
@@ -424,9 +435,7 @@ function CommonChanges({ locked, folded }: SectionProps) {
             text={maintenance.cardText}
             action={away === null ? c.chooseServer : maintenance.short}
             ready={away !== null}
-            onStart={() =>
-              away !== null && (window.location.hash = toHash({ view: 'maintenance', node: away }))
-            }
+            onStart={() => away !== null && openPage({ view: 'maintenance', node: away })}
           >
             <ServerSelect value={away} onChange={setAway} />
           </Card>
@@ -438,7 +447,7 @@ function CommonChanges({ locked, folded }: SectionProps) {
             title={nics.title}
             text={nics.short}
             action={naming ? nics.goOn : nics.open}
-            onStart={() => (window.location.hash = toHash({ view: 'nic-names' }))}
+            onStart={() => openPage({ view: 'nic-names' })}
           />
         )}
       </Cards>

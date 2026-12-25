@@ -23,7 +23,7 @@ export function Fold({ title, text, startsOpen = false, children }: FoldProps) {
       <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-2.5 focus-visible:outline-2 focus-visible:outline-accent-500">
         <ChevronRight
           aria-hidden
-          className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-open/fold:rotate-90"
+          className="mt-0.5 h-4 w-4 shrink-0 transition-transform [[open]>summary>&]:rotate-90"
         />
         <span className="min-w-0 flex-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
           {title}

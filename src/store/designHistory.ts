@@ -214,6 +214,19 @@ export function createDesignHistory(
       undone = [];
       tell();
     },
+    /** The design as it was before the edits that `count` counts; null = there are none. */
+    start: (): ProjectConfig | null => {
+      const edits = since();
+      if (edits.length === 0) return null;
+      const config = { ...store.getState().config } as Record<string, unknown>;
+      for (const edit of [...edits].reverse())
+        for (const [key, part] of edit.parts) {
+          if (!key.startsWith('config.')) continue;
+          if (part.before === undefined) delete config[key.slice(7)];
+          else config[key.slice(7)] = part.before;
+        }
+      return config as unknown as ProjectConfig;
+    },
     view: () => view,
     subscribe: (l: () => void) => {
       listeners.add(l);

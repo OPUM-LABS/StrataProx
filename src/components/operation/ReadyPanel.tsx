@@ -14,6 +14,8 @@ import { Banner } from '../ui/Banner.tsx';
 import { openReadWindow } from '../../store/readWindow.ts';
 import { Button } from '../ui/Button.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { storedBackups } from '../../engine/backupState.ts';
+import { currentReads } from '../../model/serverFacts.ts';
 import { useNow } from './useOperation.ts';
 
 const ICON = {
@@ -57,6 +59,8 @@ export function ReadyPanel() {
       'application/json',
     );
   };
+  /** What Proxmox VE calls the storage of the backup server. */
+  const pbs = storedBackups(Object.values(currentReads(project.servers)))?.find((s) => s.type === 'pbs')?.storage ?? ''; // prettier-ignore
   const names = (i: ReadyItem) =>
     `${(i.names ?? []).slice(0, NAMED).join(', ')}${(i.names?.length ?? 0) > NAMED ? ', …' : ''}`;
 
@@ -65,6 +69,7 @@ export function ReadyPanel() {
     if (i.id === 'guests' && i.state === 'missing' && !i.why)
       return t.items.guests.without(names(i));
     if (i.id === 'reads' && !hasService && i.state !== 'ok') return t.items.reads.byHand;
+    if (i.id === 'key' && i.state !== 'ok') return t.items.key.missing(pbs);
     const text = (i.why && x[i.why]) ?? x[i.state] ?? x.missing!;
     return typeof text === 'string' ? text : text(i.names ? names(i) : i.at ? day(i.at) : '');
   };
@@ -95,7 +100,7 @@ export function ReadyPanel() {
         if (!hasService) return go(t.act.read, () => openReadWindow('state'), i.id);
         return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToPart('history'), i.id);
       case 'guests':
-        return ok ? null : go(t.act.look, () => goToPart('op-health'), i.id);
+        return ok ? null : go(t.act.look, () => goToPart('guest-backups'), i.id);
       case 'offsite':
         return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
       case 'file':

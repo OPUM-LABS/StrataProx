@@ -4,7 +4,7 @@ import { buildReport } from '../../engine/report/build.ts';
 import { documentProject } from '../../engine/report/documentProject.ts';
 import type { Block } from '../../engine/report/model.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
-import { toHash, type Route } from '../../lib/hashNav.ts';
+import { toHash, type Route, openPage } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { MovedHere } from '../moves/MovedHere.tsx';
@@ -59,7 +59,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
   const updateReport = useProject((x) => x.updateReport);
   const print = () => {
     updateReport({ level: 'emergency' });
-    window.location.hash = toHash({ view: 'docs' });
+    openPage({ view: 'docs' });
   };
   const part = (id: string): ReactNode => {
     const c = sheet.get(id as never);
@@ -110,7 +110,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
       <FormSection id="trouble-first" title={s.first}>
         {part('emFirst')}
       </FormSection>
-      <FormSection id="trouble-off-on" title={s.offOn}>
+      <FormSection id="trouble-off-on" terms={['quorum', 'qdevice', 'osd']} title={s.offOn}>
         <Fold title={sheet.get('emOff')?.title ?? ''}>{part('emOff')}</Fold>
         <Fold title={sheet.get('emOn')?.title ?? ''}>{part('emOn')}</Fold>
       </FormSection>

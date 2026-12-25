@@ -11,6 +11,10 @@ export const servers = {
   load: 'RAM of the guests',
   guests: 'Guests',
   updates: 'Updates',
+  was: {
+    online: (at: string) => `was online on ${at}; now not known`,
+    offline: (at: string) => `was offline on ${at}; now not known`,
+  },
   states: {
     online: 'Online',
     offline: 'Offline',

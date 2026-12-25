@@ -78,7 +78,7 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   {
     ...{ id: 'security', title: (t) => t.security.title, place: operation, cluster: true },
     route: { view: 'security' },
-    words: 'cve cves vulnerability vulnerabilities holes scanner exploit kev patch updates lücken schwachstellen sicherheitslücken', // prettier-ignore
+    words: 'docker image images outdated old container openssl veraltet cve cves vulnerability vulnerabilities holes scanner exploit kev patch updates lücken schwachstellen sicherheitslücken', // prettier-ignore
   },
   {
     ...{ id: 'loss', title: (t) => t.output.operation.loss, place: operation, cluster: true },
@@ -138,12 +138,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   {
     ...{ id: 'moves', title: (t) => t.moves.title, place: (t) => t.guests.title },
     route: { view: 'moves' },
-    words: 'move migration vmware esxi vcenter vsphere broadcom rvtools hyper-v hyperv import p2v v2v ova ovf vmdk vhdx domain controller dc active directory bitlocker tpm mac address checkpoint snapshot generation failover cluster replica dongle usb exchange evening wave umzug umziehen migrieren domänencontroller mac-adresse prüfpunkt wiederherstellungsschlüssel abend welle', // prettier-ignore
+    words: 'exchange sql appliance dongle usb licence move migration vmware esxi vcenter vsphere broadcom rvtools hyper-v hyperv import p2v v2v ova ovf vmdk vhdx domain controller dc active directory bitlocker tpm mac address checkpoint snapshot generation failover cluster replica dongle usb exchange evening wave umzug umziehen migrieren domänencontroller mac-adresse prüfpunkt wiederherstellungsschlüssel abend welle', // prettier-ignore
   },
   {
     ...{ id: 'moves-help', title: (t) => t.moves.help.title, place: (t) => t.trouble.title },
     ...{ route: { view: 'moves' }, at: ['moves-help'] },
-    words: 'inaccessible boot device blue screen bluescreen bsod does not boot start driver virtio scsi sata uefi shell slow no network activation clock after migration langsam startet nicht treiber kein netz aktivierung uhr nach umzug', // prettier-ignore
+    words: 'virtio-win iso cd drivers inaccessible boot device blue screen bluescreen bsod does not boot start driver virtio scsi sata uefi shell slow no network activation clock after migration langsam startet nicht treiber kein netz aktivierung uhr nach umzug', // prettier-ignore
   },
   // When something breaks
   {
@@ -185,7 +185,13 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ id: 'guest-backups', title: (t) => t.wizard.backup.stored.title, place: (t) => t.output.operation.loss }, // prettier-ignore
     ...{ route: { view: 'loss' }, at: ['guest-backups'], cluster: true },
     words:
-      'last newest backup when date of a vm guest damaged verified sound letztes neustes backup wann',
+      'now back up make run manually backup media jetzt sichern machen last newest backup when date of a vm guest damaged verified sound letztes neustes backup wann',
+  },
+  {
+    ...{ id: 'guest-new', title: (t) => t.guests.list.createVm, place: (t) => t.guests.title },
+    route: { view: 'guests' },
+    words:
+      'new vm create make virtual machine container lxc guest plan neue neuer vm erstellen anlegen gast',
   },
   // The common changes, by what people call them
   {
@@ -206,6 +212,13 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ route: { view: 'change' }, at: ['change-failed'], cluster: true },
     pick: ['[data-change-card="server"]'],
     words: 'dead failed broken replace server host toter defekter kaputter server ersetzen',
+  },
+  {
+    ...{ id: 'swap-server', title: (t) => t.projects.change.quick['swap-server'], place: (t) => t.projects.change.quickTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-quick'], cluster: true },
+    pick: ['[data-change-card="swap-server"]'],
+    words:
+      'replace exchange swap old server that still runs new hardware ersetzen austauschen alten server',
   },
   {
     ...{ id: 'add-server', title: (t) => t.projects.change.quick['add-server'], place: (t) => t.projects.change.quickTitle }, // prettier-ignore
@@ -252,7 +265,8 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   },
   {
     ...{ id: 'projects', title: (t) => t.projects.page.title, route: { view: 'projects' } },
-    words: 'all list versions undo older deleted alle liste ältere gelöscht versionen',
+    words:
+      'last week yesterday earlier restore letzte woche gestern früher all list versions undo older deleted alle liste ältere gelöscht versionen',
   },
   {
     ...{ id: 'compare', title: (t) => t.projects.compareView.title, route: { view: 'compare' } },
@@ -261,7 +275,7 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   {
     ...{ id: 'health', title: (t) => t.health.title, route: { view: 'health' } },
     place: (t) => t.app.topBar.wizard,
-    words: 'health findings warnings score risks accepted problems warnungen risiken gesundheit bewertung', // prettier-ignore
+    words: 'single point of failure spof weak schwachstelle ausfallpunkt health findings warnings score risks accepted problems warnungen risiken gesundheit bewertung', // prettier-ignore
   },
   {
     ...{ id: 'guest-table', title: (t) => t.guests.table.title, place: (t) => t.guests.title },
@@ -278,7 +292,7 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   {
     ...{ id: 'deploy-auto', title: (t) => t.service.deploy.auto.title, place: (t) => t.service.deploy.title }, // prettier-ignore
     ...{ route: { view: 'deploy' }, at: ['deploy-auto', 'deploy-start'], needs: 'deploy' },
-    words: 'iso download image usb stick automatic unattended answer file installer pxe herunterladen automatisch unbeaufsichtigt', // prettier-ignore
+    words: 'boot disks iso download image usb stick automatic unattended answer file installer pxe herunterladen automatisch unbeaufsichtigt', // prettier-ignore
   },
   {
     ...{ id: 'deploy-dhcp', title: (t) => t.service.deploy.auto.dhcp.title, place: (t) => t.service.deploy.title }, // prettier-ignore
@@ -300,7 +314,7 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ id: 'access-users', title: (t) => t.service.access.users.title, place: settings },
     ...{ route: { view: 'access' }, at: ['access-users'], needs: 'admin' },
     words:
-      'people user users invite role editor viewer administrator personen benutzer einladen rolle',
+      'second admin administrator add user another person account zweiter admin weiteren benutzer hinzufügen konto people user users invite role editor viewer administrator personen benutzer einladen rolle',
   },
   {
     ...{ id: 'access-password', title: (t) => t.service.access.password.title, place: settings },

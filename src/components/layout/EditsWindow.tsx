@@ -1,0 +1,85 @@
+import { RotateCcw } from 'lucide-react';
+import { useMemo } from 'react';
+import { billOfMaterials } from '../../engine/billOfMaterials.ts';
+import { diffProjects } from '../../engine/changePlan.ts';
+import { changePicture } from '../../engine/changePicture.ts';
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { BeforeAfter } from '../change/BeforeAfter.tsx';
+import { Button } from '../ui/Button.tsx';
+import { FormWindow } from '../ui/FormWindow.tsx';
+
+/**
+ * What the edits made of the design since it was opened: servers, space, licences and what has
+ * to be ordered, side by side. Only here all of them can be discarded, with their list in view.
+ */
+export function EditsWindow({
+  before,
+  count,
+  onDiscard,
+  onClose,
+}: {
+  before: ProjectConfig;
+  count: number;
+  onDiscard: () => void;
+  onClose: () => void;
+}) {
+  const s = useT().app.undo;
+  const locale = useLocale();
+  const config = useProject((x) => x.config);
+  const picture = useMemo(
+    () => changePicture(before, config, diffProjects(before, config).items, {}, locale),
+    [before, config, locale],
+  );
+  const order = useMemo(() => {
+    const of = (c: ProjectConfig) =>
+      new Map(
+        billOfMaterials(c, planNetwork(c), locale, { prices: false })
+          .filter((l) => !l.there)
+          .map((l) => [l.id, l] as const),
+      );
+    const [a, b] = [of(before), of(config)];
+    return [...new Set([...a.keys(), ...b.keys()])].flatMap((id) => {
+      const [was, is] = [a.get(id), b.get(id)];
+      const same = was?.count === is?.count && was?.item === is?.item;
+      return same
+        ? []
+        : [{ id, item: (is ?? was)!.item, was: was?.count ?? 0, is: is?.count ?? 0 }];
+    });
+  }, [before, config, locale]);
+  return (
+    <FormWindow title={s.changes(count)} onClose={onClose}>
+      <p className="text-sm">{s.changesText}</p>
+      <BeforeAfter picture={picture} />
+      {order.length > 0 && (
+        <section className="text-sm">
+          <h3 className="mb-1 font-semibold">{s.order}</h3>
+          <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+            {order.map((l) => (
+              <li key={l.id} className="flex items-baseline gap-3 py-1">
+                <span className="w-20 shrink-0 font-mono text-xs">
+                  {l.was} → {l.is}
+                </span>
+                <span className="min-w-0 wrap-anywhere">{l.item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          icon={<RotateCcw className="h-4 w-4" aria-hidden />}
+          onClick={() => {
+            onDiscard();
+            onClose();
+          }}
+        >
+          {s.discard(count)}
+        </Button>
+        <span className="text-xs text-slate-600 dark:text-slate-400">{s.discardHint}</span>
+      </div>
+    </FormWindow>
+  );
+}

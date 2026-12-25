@@ -76,6 +76,14 @@ function serverDecides({ backup, meta }: ProjectConfig, open: ReadonlySet<Questi
   return !meta.running || open.has('retention');
 }
 
+/** How long Proxmox VE itself keeps backups, where it deletes them as well; null = only the server does. */
+export function alsoDeletes(config: ProjectConfig): Retention | null {
+  if (!config.meta.running) return null;
+  if (serverDecides(config, new Set<QuestionId>(openQuestions(config)))) return null;
+  const own = config.backup.jobs?.find((j) => Object.values(j.retention ?? {}).some((n) => n > 0));
+  return own?.retention ?? config.backup.retention;
+}
+
 /** What the server has set otherwise than the design, or what nobody confirmed there yet. */
 export interface ServerSettings {
   datastore?: string;

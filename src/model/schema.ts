@@ -1297,6 +1297,24 @@ export const MigrationSchema = z.object({
   gb: z.int().min(0).optional(),
   /** Hours of one evening on which VMs may stand still. */
   hours: z.int().min(1).max(72).optional(),
+  /** Day of each evening, the first one first; '' = none yet. */
+  days: z
+    .array(z.union([z.literal(''), z.iso.date()]))
+    .max(999)
+    .optional(),
+  /** The old host, the user of the share and the folder of the exports, for the commands. */
+  host: DeviceAddressSchema.optional(),
+  user: z
+    .string()
+    .regex(/^(?:[\w.-]{1,64}[\\@])?[\w.-]{1,64}(?:@[\w.-]{1,64})?$/)
+    .or(z.literal(''))
+    .optional(),
+  folder: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z]:(?:\\[\w .-]+)+\\?$/)
+    .or(z.literal(''))
+    .optional(),
 });
 export type MigrationConfig = z.infer<typeof MigrationSchema>;
 
@@ -1320,6 +1338,8 @@ export const MoveSchema = z.object({
   network: z.string().max(64).default(''),
   /** What the network was called on the old platform. */
   oldNetwork: z.string().max(200).default(''),
+  /** Its VLAN there; missing = not known, 0 = none. */
+  oldVlan: z.int().min(0).max(4094).optional(),
   address: z.string().max(200).default(''),
   mac: z.string().max(17).default(''),
   /** Something is bound to the MAC address, such as a licence. */

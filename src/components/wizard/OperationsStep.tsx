@@ -8,6 +8,8 @@ import { hasCeph } from '../../model/extraStorage.ts';
 import { NotificationsSchema, SecuritySchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
+import { hasService } from '../../lib/service.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
@@ -51,6 +53,18 @@ export function OperationsStep() {
       <FormSection id="alerts" title={g.titles.alerts} question={g.questions.alerts}>
         <div data-field="notifications.channel" className="flex flex-col gap-2">
           <p className="text-sm text-slate-600 dark:text-slate-400">{b.channelHint}</p>
+          {hasService && (
+            <p className="text-sm">
+              {t.service.mail.here}{' '}
+              <a
+                href={toHash({ view: 'access' })}
+                className="font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+              >
+                {t.service.mail.hereGo}
+              </a>
+            </p>
+          )}
+          {running && <p className="text-sm">{b.channelTest}</p>}
           <ChoiceCards
             label={b.channel}
             options={NOTIFY_CHANNELS.map((v) => ({

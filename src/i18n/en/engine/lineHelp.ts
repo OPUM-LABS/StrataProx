@@ -68,6 +68,15 @@ export const lineHelp = {
       means: 'At least one run was missed. What changed since then would be lost.',
       todo: 'Is the guest still in the job, and does the job still run? Then start it with “Run now”.',
     },
+    storedNowhere: {
+      means: 'If one of these is lost, there is nothing to bring back.',
+      todo: 'Add it to a job in Datacenter → Backup, and make one now. If it is left out on purpose, nothing has to be done.',
+    },
+    attacked: {
+      means:
+        'Somebody uses these vulnerabilities already. Whoever reaches the machine could get in.',
+      todo: 'The page Security names each machine, with what to update. Begin with those that can be reached from the internet.',
+    },
     storedDamaged: {
       means: 'The newest backup cannot be trusted. An older one may still be sound.',
       todo: 'Make a new backup of the guest now, then let the backup server check it. If the new one is damaged too, look at the disks of the backup server.',
@@ -108,8 +117,8 @@ export const lineHelp = {
     },
     oldKey: {
       means:
-        'StrataProx reads with a small script on the server. The one there is older than this StrataProx and does not tell this.',
-      todo: 'Set the connection up again: under Connections, choose “Set it up again” at the server. It takes a minute and changes nothing else.',
+        'StrataProx reads with a small script on the server. Either no server is connected, as after an import from a file, or the script there is older than this StrataProx.',
+      todo: 'Under Connections: if the server is not in the list, connect it. If it is, choose “Set it up again” there. Both take a minute.',
     },
     osdsDown: {
       means:

@@ -111,7 +111,7 @@ export const clusterScript: Translation<typeof en> = {
     zfsFewDisks:
       '! %s: weniger freie Disks des geplanten Typs als geplant. Den Server neu einlesen oder den Pool von Hand anlegen.',
     zfsNoRead:
-      '! %s wurde nicht mit dem Collector gelesen, seine Disks sind unbekannt. In der App einlesen („Von Servern lesen …“, über diesem Skript) und dieses Skript neu herunterladen.',
+      '! %s wurde nicht mit dem Collector gelesen, seine Disks sind unbekannt. In der App einlesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen.',
     zfsStorageLater:
       'Speicher %s folgt, wenn jeder Server den Pool hat: dieses Skript erneut ausführen.',
     storageExists: '= Speicher %s ist eingerichtet',
@@ -182,7 +182,7 @@ export const clusterScript: Translation<typeof en> = {
     askOsd: 'Auf %s /dev/%s (%s) ein OSD anlegen? Alles auf der Disk geht verloren.',
     osdSkipped: '  nicht angelegt',
     noRead:
-      '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt. In der App einlesen („Von Servern lesen …“, über diesem Skript) und dieses Skript neu herunterladen, oder von Hand anlegen (pveceph osd create /dev/<disk>).',
+      '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt. In der App einlesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen, oder von Hand anlegen (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s besteht',
     fileSame: '= %s ist wie geplant',
     fileDiffers:

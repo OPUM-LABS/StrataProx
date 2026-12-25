@@ -4,9 +4,15 @@ import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { SHUTDOWN_MIN } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
-import { backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
+import { backupDataTb, backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
+import { planNetwork } from '../networkGenerator.ts';
 import { backupHosts, switchCount } from '../switchFailure.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
+
+/** What a line really carries of its speed. */
+const LINE_FILL = 0.8;
+/** A full copy that takes longer does not fit into a night. */
+const SLOW_HOURS = 12;
 
 export const backupRules: Rule[] = [
   {
@@ -132,6 +138,35 @@ export const backupRules: Rule[] = [
         title: t.backup['backup.single-uplink'].title,
         detail: t.backup['backup.single-uplink'].detail,
         inputs: { dualUplink: false },
+      };
+    },
+  },
+  {
+    // The nightly run copies only what changed, but the first one and a restore copy everything.
+    id: 'backup.slow-line',
+    ports: true,
+    category: 'backup',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.migrationNetwork,
+    evaluate: ({ config, d, t }): RuleHit | null | undefined => {
+      if (!d.hasBackup || (d.usesPbs && config.backup.pbsPlacement === 'remote')) return null;
+      const plan = planNetwork(config);
+      const way =
+        plan.assignments.find((a) => a.role === 'backup') ??
+        plan.assignments.find((a) => a.role === 'management');
+      const gbps = plan.links.find((l) => l.name === way?.link)?.gbps;
+      if (!gbps || gbps >= 10) return null;
+      const tb = backupDataTb(config);
+      if (tb === null) return undefined;
+      const hours = Math.round((tb * 8000) / gbps / 3600 / LINE_FILL);
+      if (hours <= SLOW_HOURS) return null;
+      return {
+        // Longer than a day: the first backup is not through when the next one begins.
+        severity: hours > 24 ? 'warning' : 'info',
+        title: t.backup['backup.slow-line'].title(hours),
+        detail: t.backup['backup.slow-line'].detail(tb, gbps, hours),
+        inputs: { gbps, hours },
       };
     },
   },

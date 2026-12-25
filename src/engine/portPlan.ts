@@ -152,6 +152,23 @@ export function moveNetwork(
 }
 
 /**
+ * The management network, and with it the backups, on the fastest ports that carry no Corosync.
+ * Null when it is there already or nothing is faster.
+ */
+export function managementOnFast(c: ProjectConfig): ProjectConfig | null {
+  if (c.network.nodePorts) return null;
+  const plan = planNetwork(c);
+  const at = plan.assignments.find((a) => a.role === 'management')?.link;
+  const now = plan.links.find((l) => l.name === at);
+  const [best] = plan.links
+    .filter((l) => !l.purposes.includes('corosync') && !l.purposes.includes('storage'))
+    .sort((a, b) => b.gbps - a.gbps);
+  const port = best?.members[0]?.ref;
+  if (!now || !best || !port || best.gbps <= now.gbps) return null;
+  return withLayout(c, moveNetwork(c, 'management', port));
+}
+
+/**
  * Puts port `ref` to the ports with `to` in them; null = on its own. A network whose last port
  * leaves goes along.
  */

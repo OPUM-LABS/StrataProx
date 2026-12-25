@@ -93,6 +93,15 @@ export function storedLines(
       text: t.damaged(list(damaged)),
     });
   const covered = guests.filter((g) => g.check?.backup);
+  // Nobody told whether a job has them, and there is none: that is worth a word as well.
+  const nowhere = guests
+    .filter((g) => typeof g.check?.backup !== 'boolean' && !newestBackup(stored, g.id))
+    .map(nameOf);
+  if (nowhere.length > 0)
+    lines.push({
+      ...{ state: 'fail', help: 'storedNowhere', key: 'stored:nowhere' },
+      text: t.nowhere(list(nowhere)),
+    });
   if (covered.length === 0) return lines;
   const seconds = now / 1000;
   const of = covered.map((g) => ({ g, b: newestBackup(stored, g.id) }));

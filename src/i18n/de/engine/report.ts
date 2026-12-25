@@ -376,12 +376,12 @@ export const report: Translation<typeof en> = {
       'Was die Anschaffung kostet, ist noch nicht bekannt: Auf der Bestellliste sind keine Preise eingetragen.',
     missing: (n, all) =>
       `${n} von ${all} Posten haben noch keinen Preis, die Summe wird also höher.`,
-    notIncluded: (windows) =>
-      `Nicht enthalten: Strom, Installation durch andere${windows ? ', die Windows-Lizenzen für diese Server' : ''} und die Software, die darauf läuft.`,
+    notIncluded: (windows, offsite) =>
+      `Nicht enthalten: Strom, Installation durch andere${windows ? ', die Windows-Lizenzen für diese Server' : ''}${offsite ? ', die Subscription des zweiten Backup-Servers' : ''} und die Software, die darauf läuft.`,
     today: (from) => `Zum Vergleich, heute pro Jahr: ${from}`,
     moving: {
-      time: (from, to) =>
-        `Das Kopieren dauert insgesamt etwa ${from} bis ${to} Stunden, verteilt auf mehrere Abende.`,
+      time: (from, to, line) =>
+        `Das Kopieren dauert insgesamt etwa ${from} bis ${to} Stunden, verteilt auf mehrere Abende. Gerechnet mit einer Leitung von ${line} zu den alten Servern.`,
       timeOpen: 'Wie lange es dauert, ist bekannt, sobald die Datenmenge feststeht.',
       down: 'Jedes System steht still, während es umzieht, zu einer vereinbarten Zeit. Zuerst kommt eines, das niemand vermisst, als Test.',
       back: 'Bis die alte Umgebung abgebaut ist, kann jedes System zurück. Was seither geändert wurde, wäre dann verloren.',
@@ -389,7 +389,7 @@ export const report: Translation<typeof en> = {
     },
     findings: (n) =>
       n === 1
-        ? 'Über 1 offenen Punkt der Planung entscheiden.'
+        ? 'Über einen offenen Punkt der Planung entscheiden.'
         : `Über ${n} offene Punkte der Planung entscheiden.`,
     open: (n) =>
       n === 1
@@ -399,7 +399,7 @@ export const report: Translation<typeof en> = {
     orderBy: (day) => `Die Teile bestellen, Lieferung bis ${day}.`,
     build: 'Aufbauen, jeden oben genannten Ausfall testen und ein Backup zurückholen.',
     move: (vms, from) =>
-      `${vms ? `Die ${vms} VMs` : 'Die VMs'} von ${from} umziehen, immer einige zusammen. Das alte System bleibt, bis alles läuft.`,
+      `${vms > 1 ? `Die ${vms} VMs` : vms === 1 ? 'Die VM' : 'Die VMs'} von ${from} umziehen, immer einige zusammen. Das alte System bleibt, bis alles läuft.`,
     handOver: 'Mit der Dokumentation übergeben.',
   },
 
@@ -689,6 +689,14 @@ export const report: Translation<typeof en> = {
   },
 
   guests: {
+    coresOf: (n) => (n === 1 ? '1 Kern' : `${n} Kerne`),
+    otherSize: (list) =>
+      `Die Tabelle zeigt, was heute läuft. Eine andere Grösse ist geplant: ${list}.`,
+    plannedName: (name) => `${name} (geplant)`,
+    aheadText: (n) =>
+      n === 1
+        ? 'Eine davon ist erst geplant und auf den Servern noch nicht vorhanden.'
+        : `${n} davon sind erst geplant und auf den Servern noch nicht vorhanden.`,
     intro: (count, cores, memory, disk) =>
       `${count === 1 ? 'Eine virtuelle Maschine oder ein Container ist' : `${count} virtuelle Maschinen und Container sind`} erfasst, zusammen mit ${cores} virtuellen Kernen, ${memory} RAM und ${disk} Speicherplatz.`,
     id: 'ID',

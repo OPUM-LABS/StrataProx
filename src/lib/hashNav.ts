@@ -14,6 +14,28 @@ export function replaceRoute(route: Route): void {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
+/**
+ * A link to another page shows it from its top, as every website does. “Back” is left to the
+ * browser, which knows where one was; a jump to a part of a page goes there by itself.
+ */
+export function startPagesAtTop(): void {
+  document.addEventListener('click', (e) => {
+    const link = (e.target as Element).closest?.('a[href^="#/"]');
+    if (!link || e.defaultPrevented || e.button !== 0) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.getAttribute('href') === window.location.hash) return;
+    window.addEventListener('hashchange', () => window.scrollTo({ top: 0, behavior: 'instant' }), {
+      once: true,
+    });
+  });
+}
+
+/** Opens another page from a button, from its top. */
+export function openPage(route: Route): void {
+  window.location.hash = toHash(route);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
 const getHash = () => window.location.hash;
 
 export function useRoute(): [Route, (route: Route) => void] {

@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -30,7 +30,7 @@ export function OrderCard() {
         <Button
           icon={<ShoppingCart className="h-4 w-4" aria-hidden />}
           onClick={() => {
-            window.location.hash = toHash({ view: 'output', tab: 'order' });
+            openPage({ view: 'output', tab: 'order' });
           }}
         >
           {o.show}

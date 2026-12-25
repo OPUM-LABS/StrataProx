@@ -932,6 +932,7 @@ Keep in mind:
 - Have someone who uses it confirm that it works.`,
     agentComment: '# the agent must also be installed in the VM',
     haComment: '# restarts on another server when one fails',
+    replicaComment: '# first: a copy on another server, or HA cannot start it there',
   },
   'migrate.finish': {
     title: 'VMware: switch the old environment off',
@@ -986,7 +987,7 @@ Keep the old backup software if you still need to read old backups.`,
 
 Keep in mind:
 - **Never run a VM on both sides.**
-- The VM is down from the export to the start.${hours ? ` Reckon with about ${hours[0]} to ${hours[1]} hours for all the data, and as long again for the export.` : ' The data is copied twice, by the export and by the import.'}
+- The VM is down from the export to the start.${hours ? ` Reckon with about ${hours[0]} to ${hours[1]} hours for all the data, the export and the import together.` : ' The data is copied twice, by the export and by the import.'}
 - It starts into the UEFI shell? Add its boot file in the UEFI menu (Esc at the start → Boot Maintenance Manager).
 - **The way back:** shut it down in Proxmox VE and start it in Hyper-V. What changed since is lost.`,
     onHyperv: '# on the Hyper-V host, in PowerShell as administrator',

@@ -1,8 +1,9 @@
 import type { Guest } from '../model/guests.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { Move, ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { type LiveGuests, liveGuests, wasThere } from './guestCompare.ts';
 import { guestStorages } from './guestGuide.ts';
+import { sizeGb, stillToCome } from './moves.ts';
 
 /** What the guests need of the servers, and whether the servers run at all. Pure. */
 
@@ -35,6 +36,8 @@ export const isGone = (g: Guest, live: Pick<LiveGuests, 'complete'> | null, foun
 export function guestLoad(
   guests: readonly Guest[],
   live: Pick<LiveGuests, 'guests' | 'complete'> | null,
+  /** VMs that will move here (engine/moves.ts). */
+  moves: readonly Move[] = [],
 ): GuestLoad {
   const onServers = live?.guests ?? [];
   const byId = new Map(onServers.map((g) => [g.id, g]));
@@ -48,9 +51,10 @@ export function guestLoad(
   const running = onServers.filter((g) => g.running);
   const on = running.length > 0 ? running : onServers;
   const planned = guests.filter((g) => !g.draft && !byId.has(g.id) && !isGone(g, live, false));
+  const coming = stillToCome(moves, new Set([...byId.keys(), ...mine.keys()]));
   return {
-    ...sum([...on.map(size), ...planned]),
-    planned: planned.length,
+    ...sum([...on.map(size), ...planned, ...coming]),
+    planned: planned.length + coming.length,
     off: sum(running.length > 0 ? onServers.filter((g) => !g.running).map(size) : []),
   };
 }
@@ -60,14 +64,17 @@ export function guestDataTb(
   guests: readonly Guest[],
   config: ProjectConfig,
   live: Pick<LiveGuests, 'guests' | 'complete'> | null,
+  moves: readonly Move[] = [],
 ): number {
   const main = guestStorages(config, false)[0]?.id;
   const found = new Set(live?.guests.map((g) => g.id));
-  const gb = guests
-    .filter((g) => !g.draft && !isGone(g, live, found.has(g.id)))
-    .flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks])
-    .filter((d) => (d.storage || main) === main)
-    .reduce((s, d) => s + d.sizeGb, 0);
+  const coming = stillToCome(moves, new Set([...found, ...guests.map((g) => g.id)]));
+  const gb =
+    guests
+      .filter((g) => !g.draft && !isGone(g, live, found.has(g.id)))
+      .flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks])
+      .filter((d) => (d.storage || main) === main)
+      .reduce((s, d) => s + d.sizeGb, 0) + coming.reduce((s, m) => s + sizeGb(m), 0);
   // Proxmox VE counts disks in GiB, the storages of the plan in TB.
   return Math.round((gb * 2 ** 30) / 1e9) / 1000;
 }
@@ -84,10 +91,11 @@ export function withGuestLoad(
   config: ProjectConfig,
   guests: readonly Guest[],
   servers: Record<string, ServerFacts>,
+  moves: readonly Move[] = [],
 ): ProjectConfig {
   const { compute } = config.cluster;
   if (compute.loadFrom !== 'guests') return config;
-  const load = guestLoad(guests, readGuests(config, servers));
+  const load = guestLoad(guests, readGuests(config, servers), moves);
   const plannedVcpu = Math.min(1_000_000, load.cores);
   // 0 would mean “not specified”.
   const plannedRamGb = Math.min(

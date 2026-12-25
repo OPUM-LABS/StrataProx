@@ -1271,10 +1271,29 @@ export const wizard = {
       notPlanned: 'not scheduled',
       well: 'ended well',
       failed: 'failed',
+      twoRules: (own: string, server: string) =>
+        `Two places delete here: Proxmox VE by its backup job (keeps ${own}), and the backup server (keeps ${server}). A backup is gone as soon as one of them drops it, so the shorter rule counts. If only the backup server is to decide, set “Keep all backups” in the job of Proxmox VE.`,
       neverRan: 'never ran',
     },
     /** The backups that are there, by guest. */
     stored: {
+      now: {
+        title: 'Make a backup now',
+        text: 'Of one guest, without waiting for the next run. It goes on running meanwhile.',
+        which: 'Of which guest?',
+        choose: 'Choose a guest …',
+        steps: (guest: string, host: string, storage: string, pbs: boolean) =>
+          `1. Open the web interface of ${host} and click ${guest} on the left.
+2. Click “Backup” in the list beside it, then “Backup now” at the top.
+3. Storage: \`${storage}\`, Mode: “Snapshot”. Click “Backup”, and wait for “TASK OK”.
+${
+  pbs
+    ? '4. Have it checked: in the same list, choose the storage at the top right, click the new backup, then “Verify” if your version shows it. Otherwise on the backup server: Datastore → Content → the guest → the tick “Verify”.'
+    : '4. Look whether the new backup is in the list, with a size like the others.'
+}
+5. Read the servers here once more: the red line is gone when all is well.`,
+        command: (host: string) => `As a command, on ${host}`,
+      },
       title: 'Backups of the guests',
       question: 'Which guests have backups, and how big are they?',
       guest: 'Guest',
@@ -1288,6 +1307,7 @@ export const wizard = {
       sound: 'sound',
       damaged: 'damaged',
       notYet: 'not yet',
+      without: (names: string) => `No backup was found of: ${names}`,
       showAll: (n: number) => `Show all ${n}`,
       fewer: 'Show fewer',
       dedupNote:
@@ -1300,6 +1320,8 @@ export const wizard = {
           : `${n} of these guests are gone, but their backups still take space.`,
     },
     channel: 'Notification channel',
+    channelTest:
+      'Running already? Proxmox VE sends a test: Datacenter → Notifications → choose the target → Test.',
     channelHint: 'One or more, they all get the same messages.',
     channels: {
       smtp: {

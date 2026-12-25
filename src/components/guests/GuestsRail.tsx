@@ -2,6 +2,7 @@ import {
   ArrowRightLeft,
   BookOpen,
   Box,
+  ChevronDown,
   EqualNot,
   Info,
   Monitor,
@@ -17,7 +18,8 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash, useRoute } from '../../lib/hashNav.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { scrollBehavior } from '../../lib/scroll.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { inputClass } from '../ui/Field.tsx';
 import { JumpRail } from '../ui/JumpRail.tsx';
@@ -133,11 +135,34 @@ export function GuestsRail() {
       </li>
     );
   };
+  /** Entries under the visible part of the list: macOS shows no scroll bar for them. */
+  const list = useRef<HTMLUListElement>(null);
+  const [below, setBelow] = useState(0);
+  const count = useCallback(() => {
+    const el = list.current;
+    if (!el) return;
+    const end = el.getBoundingClientRect().bottom;
+    setBelow([...el.children].filter((x) => x.getBoundingClientRect().top > end - 8).length);
+  }, []);
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    // Also when the window or the number of guests changes.
+    const seen = new ResizeObserver(count);
+    seen.observe(el);
+    const changed = new MutationObserver(count);
+    changed.observe(el, { childList: true });
+    return () => {
+      seen.disconnect();
+      changed.disconnect();
+    };
+  }, [count]);
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
       <nav aria-label={t.list.title} className="print:hidden">
         <p className="mb-1 pl-3 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
           {r.guests}
+          {guests.length > 0 && ` (${guests.length})`}
         </p>
         {canEdit && (
           <div className="mb-2 flex flex-wrap gap-1 pl-3">
@@ -201,7 +226,11 @@ export function GuestsRail() {
             </p>
           </div>
         )}
-        <ul className="flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
+        <ul
+          ref={list}
+          onScroll={count}
+          className="flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto"
+        >
           <li className="shrink-0">
             <a {...link(undefined)}>{r.all}</a>
           </li>
@@ -224,6 +253,16 @@ export function GuestsRail() {
           )}
           {drafts.map(item)}
         </ul>
+        {below > 0 && (
+          <button
+            type="button"
+            onClick={() => list.current?.scrollBy({ top: list.current.clientHeight * 0.8, behavior: scrollBehavior() })} // prettier-ignore
+            className="hidden w-full items-center gap-1 border-t border-slate-300 px-3 py-1 text-left text-xs font-medium text-accent-700 hover:underline focus-visible:outline-2 focus-visible:outline-accent-500 lg:flex dark:border-slate-700 dark:text-accent-400"
+          >
+            <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            {r.below(below)}
+          </button>
+        )}
       </nav>
       <div className="flex flex-col gap-1">
         <a

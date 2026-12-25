@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { diffProjects } from '../../engine/changePlan.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 
 /** Whether the design of a running cluster was edited in what is work on its servers. */
@@ -31,8 +31,7 @@ export function useEditAnswers() {
       const fact = asRuns && changePicture(asRuns, config, [], {}, locale).facts[0];
       const name = fact ? `${fact.label}: ${fact.to ?? '–'}` : t.editsName;
       start(name.length > 80 ? `${name.slice(0, 78)} …` : name, { fromEdits: true });
-      window.location.hash = toHash({ view: 'change' });
-      window.scrollTo({ top: 0 });
+      openPage({ view: 'change' });
     },
     accept,
     undo,

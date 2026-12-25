@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { candidates, testedCount } from '../../engine/restoreTest.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -59,7 +59,7 @@ export function RestoreTestPanel() {
         <Button
           variant={open ? 'primary' : 'secondary'}
           icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-          onClick={() => (window.location.hash = toHash({ view: 'restore-test' }))}
+          onClick={() => openPage({ view: 'restore-test' })}
         >
           {open ? t.goOn : t.start}
         </Button>

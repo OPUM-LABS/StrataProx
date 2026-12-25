@@ -96,7 +96,7 @@ describe('the search', () => {
       const hosts = [{ node: 3, host: 'pve3', words: '192.0.2.13 PowerEdge R660 SER123' }];
       const list = (l: Locale) => searchEntries(running, [guest], plan, l, all, hosts);
       const words: Record<string, string> = {
-        'free space': 'guests-usage', 'storage full': 'guests-usage', 'failed disk': 'repair-disk', 'replace server': 'repair-server',
+        'free space': 'guests-usage', 'back up now': 'guest-backups', 'backup media': 'guest-backups', 'single point of failure': 'health', 'second admin': 'access-users', 'virtio-win': 'moves-help', 'virtio win': 'moves-help', dongle: 'moves', 'new vm': 'guest-new',  'storage full': 'guests-usage', 'failed disk': 'repair-disk', 'replace server': 'swap-server', 'dead server': 'repair-server',
         'maintenance mode': 'maintenance', 'migrate vm': 'maintenance', vmotion: 'maintenance', 'delete file': 'bring-back', 'restore vm': 'bring-back',
         'power failure': 'trouble-off-on', 'shut down': 'trouble-off-on', offline: 'trouble', emergency: 'trouble', slow: 'trouble',
         'last backup': 'guest-backups', 'more memory': 'more-hardware', 'port group': 'section-vm-networks', vcenter: 'trouble-addresses',
@@ -104,6 +104,8 @@ describe('the search', () => {
       }; // prettier-ignore
       const e = list('en');
       for (const [q, id] of Object.entries(words)) expect(first(e, q), q).toBe(id);
+      // Both ways are there: the one that still runs, and the one that is dead.
+      expect(search(e, 'replace server').map((x) => x.id)).toContain('repair-server');
       const german = { stromausfall: 'trouble-off-on', 'gelöschte datei': 'bring-back', wartungsmodus: 'maintenance', 'kaputte disk': 'repair-disk', notfall: 'trouble', 'freier platz': 'guests-usage' }; // prettier-ignore
       const d = list('de');
       for (const [q, id] of Object.entries(german)) expect(first(d, q), q).toBe(id);

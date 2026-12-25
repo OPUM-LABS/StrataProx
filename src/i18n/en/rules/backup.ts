@@ -39,6 +39,12 @@ export const backup = {
     detail:
       'If that switch fails, the backup server is cut off: backups pause and nothing can be restored until the switch is back. Give it a second NIC on the other switch (Backup → Backup server on both switches).',
   },
+  'backup.slow-line': {
+    label: 'Speed of the way to the backup server',
+    title: (hours: number) => `Bringing everything back would take about ${hours} hours`,
+    detail: (tb: number, gbps: number, hours: number) =>
+      `Backups use the management network, and that hangs on a port with ${gbps} GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all ${tb} TB: about ${hours} hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.`,
+  },
   'backup.veeam': {
     label: 'Veeam integration notes',
     title: 'Veeam needs its plug-in and workers',

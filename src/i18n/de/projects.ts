@@ -493,8 +493,8 @@ export const projects: Translation<typeof en> = {
       key: {
         title: 'Der Schlüssel der Backups, auf Papier',
         ok: (at) => `Bestätigt am ${at}. Druck ihn neu aus, falls der Schlüssel je ändert.`,
-        missing:
-          'Ohne ihn ist kein verschlüsseltes Backup lesbar, und StrataProx hat ihn nie. Auf einem Server: `proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text`. Statt pbs1 nimm den Namen deines Backup-Storage.',
+        missing: (storage) =>
+          `Ohne ihn ist kein verschlüsseltes Backup lesbar, und StrataProx hat ihn nie. Auf einem Server: \`proxmox-backup-client key paperkey /etc/pve/priv/storage/${storage || '<STORAGE>'}.enc --output-format text\`.${storage ? '' : ' <STORAGE> ist der Name deines Backup-Storage.'}`,
       },
       file: {
         title: 'Eine Rettungsdatei ausserhalb des Clusters',
@@ -900,7 +900,10 @@ export const projects: Translation<typeof en> = {
     beforeName: (project, change) => `${project} (vor ${change})`,
     finished: (name) =>
       `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,
-    finishEarly: 'Ohne die offenen Schritte abschliessen',
+    finishAll: 'Das alles gilt dann als erledigt:',
+    oneAtATime: (name) =>
+      `Eine nach der anderen: Schliess zuerst „${name}“ ab oder brich sie ab. Was du jetzt in der Planung bearbeitest, wird Teil davon.`,
+    finishEarly: 'Er läuft schon so',
     differs: 'Vorher und nachher',
     nothing:
       'Die Planung ist noch gleich wie der Cluster. Ändere sie so, wie der Cluster danach aussehen soll; die Schritte erscheinen dann hier.',

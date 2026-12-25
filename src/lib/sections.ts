@@ -148,21 +148,48 @@ export function openSectionOf(el: HTMLElement): boolean {
   return true;
 }
 
+/** Lights up the header for a moment, so that the eye finds it among the others. */
+function flashHeader(header: Element): void {
+  const start = () => {
+    header.classList.remove('section-flash');
+    void (header as HTMLElement).offsetWidth; // restart the animation
+    header.classList.add('section-flash');
+    header.addEventListener('animationend', () => header.classList.remove('section-flash'), {
+      once: true,
+    });
+  };
+  // Once it is there: on the way it would go unseen. Nothing scrolls when it is in place already.
+  let begun = false;
+  const once = () => {
+    if (begun) return;
+    begun = true;
+    window.removeEventListener('scrollend', once);
+    start();
+  };
+  window.addEventListener('scrollend', once);
+  window.setTimeout(once, 900);
+  const { top } = header.getBoundingClientRect();
+  if (Math.abs(top - headerHeight()) < 24) once();
+}
+
+const headerHeight = () => {
+  const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h'));
+  return Number.isNaN(h) ? 64 : h;
+};
+
 /** Opens a section, scrolls to it and moves the keyboard focus to its header. */
 export function goToSection(id: string): void {
   const el = elements.get(id)?.el;
   if (!el) return;
   setFolded([id], false);
   scrollToElement(el);
+  flashHeader(el.firstElementChild!);
   el.querySelector('button')?.focus({ preventScroll: true });
 }
 
 /** The section at the top of the window: the last one whose header passed the top bar. */
 export function sectionInView(): string | null {
-  const height = parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--header-h'),
-  );
-  const top = Number.isNaN(height) ? 64 : height;
+  const top = headerHeight();
   let current = state.sections[0]?.id ?? null;
   for (const { id } of state.sections) {
     const el = elements.get(id)?.el;

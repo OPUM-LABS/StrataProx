@@ -67,6 +67,8 @@ export const bom: Translation<typeof en> = {
     `${switches === 1 ? '' : 'je '}${ports} für die Server (siehe Port-Plan)`,
   switchOthers: (n, switches) =>
     `${n} für Backup-Server, Speicher und Ähnliches${switches === 1 ? '' : ', auf beiden zusammen'}`,
+  switchCopper: (n) =>
+    `${n} davon sind Kupfer (RJ45): Nimm einen Switch, der auch solche Ports hat, ein Kupfermodul für jeden, oder leg sie auf einen Management-Switch (Netzwerk → Switch-Ports)`,
   switchUplinks: 'dazu Uplinks',
   copper: (cat) => `Patchkabel RJ45 Cat ${cat}`,
   dac: (plug, speed) => `DAC-Kabel ${plug}, ${speed}`,

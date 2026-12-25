@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { useDeployMode } from '../../lib/deployMode.ts';
 import { mismatches, setUpOtherwise } from '../../lib/designDrift.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
 import type { Deployment } from '../../lib/serviceTypes.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
@@ -45,8 +45,7 @@ export function Drift({ deployment }: { deployment: Deployment }) {
     <Button
       className="mt-2"
       onClick={() => {
-        window.location.hash = toHash({ view: 'output', tab: 'node' });
-        window.scrollTo({ top: 0 });
+        openPage({ view: 'output', tab: 'node' });
       }}
     >
       {t.go}

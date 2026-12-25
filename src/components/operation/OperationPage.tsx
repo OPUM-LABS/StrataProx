@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -39,7 +39,7 @@ export function OperationPage({
           <Button
             className="mt-2"
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-            onClick={() => (window.location.hash = toHash({ view: 'output', tab: 'overview' }))}
+            onClick={() => openPage({ view: 'output', tab: 'overview' })}
           >
             {t.app.topBar.deploymentPlan}
           </Button>

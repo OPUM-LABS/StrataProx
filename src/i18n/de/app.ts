@@ -10,7 +10,12 @@ export const app: Translation<typeof en> = {
     undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,
     redoOf: (step) => `Änderung unter ${step} wiederholen`,
     discard: (n) => (n === 1 ? '1 Änderung verwerfen' : `${n} Änderungen verwerfen`),
-    discardShort: (n) => `Verwerfen (${n})`,
+    changes: (n) => `Was sich änderte (${n})`,
+    changesHint:
+      'Zeigt, was deine Bearbeitungen aus der Planung gemacht haben. Dort kannst du sie auch alle verwerfen.',
+    changesText:
+      'Die Planung, als du sie geöffnet hast, und jetzt. Nur was anders ist, steht hier.',
+    order: 'Zu bestellen',
     discardHint:
       'Zurück zum Stand, als du die Planung geöffnet hast. „Rückgängig“ holt alles zurück.',
     undone: (step) => `Rückgängig gemacht: eine Änderung unter ${step}`,

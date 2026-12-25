@@ -27,6 +27,9 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   delete meta.hidden;
   delete meta.kept;
   cluster.clusterName = PLAIN.cluster.clusterName;
+  delete c.migration.host;
+  delete c.migration.user;
+  delete c.migration.folder;
 
   network.naming = { ...structuredClone(DEFAULT_NAMING), start: network.naming.start };
   network.addressing.nodeNamePrefix = PLAIN.network.addressing.nodeNamePrefix;

@@ -14,7 +14,7 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { integerParser, zodParser, type ParseResult } from '../../lib/parsers.ts';
-import { toHash } from '../../lib/routes.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { budget, isYearly, money } from '../../engine/budget.ts';
 import { Segmented } from '../ui/Segmented.tsx';
 import { goToSection } from '../../lib/sections.ts';
@@ -207,7 +207,7 @@ function Costs({ lines }: { lines: BomLine[] }) {
         icon={<ArrowRight className="h-4 w-4" aria-hidden />}
         onClick={() => {
           updateReport({ level: 'page' });
-          window.location.hash = toHash({ view: 'docs' });
+          openPage({ view: 'docs' });
         }}
       >
         {c.page}

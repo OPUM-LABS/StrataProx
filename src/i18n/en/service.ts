@@ -315,6 +315,11 @@ export const service = {
     },
   },
   mail: {
+    other:
+      'This is the morning report of StrataProx. That a disk dies or a backup fails at that moment, Proxmox VE itself tells:',
+    otherGo: 'who gets the messages of Proxmox VE',
+    here: 'These messages come from Proxmox VE itself, at the moment something happens. The morning report of StrataProx is a second email:',
+    hereGo: 'set it up in the settings',
     title: 'Email after the nightly read',
     intro:
       'Optional, for your own team: it names every customer. StrataProx sends what is wrong, what is due, what would be missing after a loss and what the read completed. A report about one customer only is under Projects, in the settings of that customer.',
@@ -891,6 +896,16 @@ export const service = {
       bySerial: 'Serial number',
       byModel: 'Model',
       examples: 'Examples, not read from this machine:',
+      assignConfirm: (host: string, disks: string) =>
+        `Everything on ${disks} of this machine is erased, and it becomes ${host}. Are these its boot disks, not the ones for data?`,
+      disksHow: {
+        title: 'How do I find out which disks these are?',
+        text: `The installer does not tell StrataProx which disks a machine has. So look once, best before the installation:
+- **In the remote maintenance** (iDRAC, iLO, XClarity): Storage → Physical disks shows size, model and serial number of each.
+- **On its screen:** in the installer choose “Advanced Options → Install Proxmox VE (Debug Mode)”, and type \`lsblk -o NAME,SIZE,MODEL,SERIAL\`. The two small ones of the same size are usually for the system.
+- **Safest is the choice “Model”:** then the names \`sda\` or \`nvme0n1\`, which can change with every start, do not matter.
+- Three servers of the same kind? Then the answer of the first is that of the others.`,
+      },
       assign: 'Assign',
       release: 'Take back',
       forget: 'Forget',

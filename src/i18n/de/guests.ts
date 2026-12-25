@@ -17,6 +17,7 @@ export const guests: Translation<typeof en> = {
   },
   withoutVnet: 'ohne VNet',
   rail: {
+    below: (n) => (n === 1 ? '1 weiterer unten' : `${n} weitere unten`),
     guests: 'Gäste',
     all: 'Alle Gäste',
     search: 'Gast suchen …',
@@ -760,6 +761,10 @@ export const guests: Translation<typeof en> = {
   now: {
     title: 'Wie es ihm jetzt geht',
     runsOn: 'Läuft auf',
+    was: { running: 'war an', off: 'war aus' },
+    readAt: (at) => `Gelesen am ${at}`,
+    doubt: (at) =>
+      `So war es am ${at}. Wie es jetzt ist, ist nicht bekannt: StrataProx konnte die Server seither nicht lesen.`,
     running: 'ist an',
     off: 'ist aus',
     cpu: 'CPU',

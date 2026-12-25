@@ -34,9 +34,10 @@ export const migrationTb = (config: ProjectConfig): number | null =>
  */
 export function likelyHours(config: ProjectConfig): [number, number] | null {
   const least = leastHours(config);
-  return least === null
-    ? null
-    : [Math.max(1, Math.round(least * 2)), Math.max(2, Math.round(least * 4))];
+  if (least === null) return null;
+  // From Hyper-V it is copied twice: exported there, imported here.
+  const all = least * (fromHyperv(config) ? 2 : 1);
+  return [Math.max(1, Math.round(all * 2)), Math.max(2, Math.round(all * 4))];
 }
 
 /**

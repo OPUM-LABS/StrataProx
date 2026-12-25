@@ -65,7 +65,13 @@ const BY: Record<Consequence, readonly string[]> = {
   ],
   /** Everything works, but slowly. */
   slow: [
-    ...['compute.vcpu-ratio', 'network.slow-links', 'network.no-vlan', 'sdn.slow-tunnels'],
+    ...[
+      'compute.vcpu-ratio',
+      'network.slow-links',
+      'backup.slow-line',
+      'network.no-vlan',
+      'sdn.slow-tunnels',
+    ],
     ...['network.lacp-unsupported', 'network.mlag-without-lacp', 'ceph.network-speed'],
     ...['ceph.media', 'ceph.consumer-ssd', 'storage.zfs-hdd', 'storage.consumer-zfs'],
     ...['storage.shared-storage-link', 'storage.nvme-speed', 'storage.roce-shared-link'],

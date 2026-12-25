@@ -41,6 +41,12 @@ export const backup: Translation<typeof en> = {
     detail:
       'Fällt dieser Switch aus, ist der Backup-Server abgeschnitten: Backups pausieren, und nichts lässt sich wiederherstellen, bis der Switch wieder läuft. Gib ihm eine zweite NIC am anderen Switch (Backup → Backup-Server an beiden Switches).',
   },
+  'backup.slow-line': {
+    label: 'Tempo des Wegs zum Backup-Server',
+    title: (hours) => `Alles zurückzuholen würde etwa ${hours} Stunden dauern`,
+    detail: (tb, gbps, hours) =>
+      `Backups nehmen das Management-Netz, und das hängt an einem Port mit ${gbps} GbE. Der nächtliche Lauf kopiert nur, was sich geändert hat. Aber das erste Backup und eine Wiederherstellung nach einem Verlust kopieren alle ${String(tb).replace('.', ',')} TB: etwa ${hours} Stunden. Leg das Management-Netz auf einen schnelleren Port (Netzwerk → Welcher Port was trägt), oder nimm diese Zeit in Kauf.`,
+  },
   'backup.veeam': {
     label: 'Hinweise zur Veeam-Integration',
     title: 'Veeam benötigt sein Plug-in und Worker',

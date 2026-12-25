@@ -322,6 +322,7 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
   'backup.pbs-in-cluster': [(c) => void (c.backup.pbsPlacement = 'vm'), ['pbsOwn']],
   'backup.no-offsite': [(c) => void (c.backup.offsiteCopy = false), ['offsite']],
   'backup.offsite-building': [(c) => void (c.rooms.offsite = 'building'), ['offsiteOutside']],
+  'backup.slow-line': [(c) => void (c.backup.dataTb = 12), ['fastManagement']],
   'backup.single-uplink': [(c) => void (c.backup.dualUplink = false), ['backupBoth']],
   'backup.short-retention': [
     (c) => void (c.backup.retention = { last: 3, daily: 7, weekly: 0, monthly: 0, yearly: 0 }),

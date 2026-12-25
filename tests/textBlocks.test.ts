@@ -26,6 +26,7 @@ describe('the text of a step', () => {
     for (const { moves, engine } of Object.values(MESSAGES)) {
       const c = engine.checklist;
       const h = moves.how;
+      const vm = { windows: 'new', tpm: true, appliance: false } as const;
       const all = [
         ...[c['migrate.prepare'].detail(true, true), c['migrate.connect'].detail],
         ...[c['migrate.waves'].detail(4, [2, 4]), c['migrate.after'].detail(true, true, true)],
@@ -33,9 +34,16 @@ describe('the text of a step', () => {
         ...[c['migrate.hyperv-connect'].detail, c['migrate.hyperv-waves'].detail([2, 4])],
         ...[c['migrate.hyperv-after'].detail(true, true, true)],
         ...[c['migrate.hyperv-finish'].detail(true), c['migrate.pilot'].detail(true)],
-        ...[h.prepare.vmware(true), h.prepare.hyperv(true), h.off.vmware, h.off.hyperv],
-        ...[h.look('192.0.2.1'), h.goBackText.vmware, h.goBackText.hyperv],
-        h.clicks({ id: '100', name: 'a', storage: 's', bridge: 'b', vlan: '4', windows: true, mac: true }), // prettier-ignore
+        ...[h.prepare.vmware(vm), h.prepare.hyperv(vm), h.off.vmware, h.off.hyperv],
+        ...[
+          h.look('192.0.2.1', true),
+          h.look('192.0.2.1', false),
+          h.cd.text.vmware,
+          h.cd.text.hyperv,
+          h.goBackText.vmware,
+          h.goBackText.hyperv,
+        ],
+        h.clicks({ id: '100', name: 'a', storage: 's', bridge: 'b', vlan: '4', windows: true, old: true, mac: true }), // prettier-ignore
       ];
       for (const text of all) {
         const blocks = textBlocks(text);

@@ -3,6 +3,8 @@ import { guestBackups } from '../../engine/backupServerView.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useLiveGuests } from '../operation/useLiveGuests.ts';
+import { BackupNow } from './BackupNow.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
@@ -19,7 +21,10 @@ export function GuestBackupsSection() {
   const servers = useProject((x) => x.servers);
   const [all, setAll] = useState(false);
   const rows = useMemo(() => guestBackups(config, guests, servers), [config, guests, servers]);
+  const live = useLiveGuests();
   if (!rows?.length) return null;
+  const known = new Set(rows.map((r) => r.id));
+  const without = live.filter((g) => !known.has(g.id));
   const several = new Set(rows.map((r) => r.storage)).size > 1;
   const gone = rows.filter((r) => r.gone);
   const sized = rows.some((r) => r.bytes !== null);
@@ -94,6 +99,12 @@ export function GuestBackupsSection() {
           {all ? s.fewer : s.showAll(rows.length)}
         </Button>
       )}
+      {without.length > 0 && (
+        <p className="border-l-4 border-red-600 pl-3 text-sm dark:border-red-500">
+          {s.without(without.map((g) => `${g.name || g.id} (${g.id})`).join(', '))}
+        </p>
+      )}
+      <BackupNow />
       <p className={muted}>
         {sized ? (rows.some((r) => r.pbs) ? s.dedupNote : '') : s.noSizes}{' '}
         {gone.length > 0 && s.goneNote(gone.length)}

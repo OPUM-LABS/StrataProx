@@ -16,7 +16,7 @@ import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { OUTPUT_TABS, toHash, type OutputTab } from '../../lib/hashNav.ts';
+import { OUTPUT_TABS, type OutputTab, openPage } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { DeployView } from '../service/DeployView.tsx';
@@ -488,9 +488,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           {config.meta.running ? (
             <FormSection id="plan-check" title={t.output.check.title}>
               <div>
-                <Button onClick={() => (window.location.hash = toHash({ view: 'check' }))}>
-                  {t.output.check.toPage}
-                </Button>
+                <Button onClick={() => openPage({ view: 'check' })}>{t.output.check.toPage}</Button>
               </div>
             </FormSection>
           ) : (

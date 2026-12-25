@@ -13,6 +13,7 @@ import { toHash } from '../../lib/hashNav.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OperationPage } from './OperationPage.tsx';
+import { useDoubt } from './useOperation.ts';
 import { useServerViews } from './useServerViews.ts';
 
 const link =
@@ -30,7 +31,19 @@ const STATE = {
 
 function State({ s }: { s: ServerView }) {
   const t = useT().servers;
+  const dates = useDateLocale();
+  const { at, doubt } = useDoubt();
   const id = s.online === null ? 'unknown' : s.online ? 'online' : 'offline';
+  // Green is for what holds now. After a failed or old read nobody knows.
+  if (doubt && s.online !== null) {
+    const when = new Date(at).toLocaleString(dates, { dateStyle: 'short', timeStyle: 'short' });
+    return (
+      <span className={`inline-flex items-start gap-1.5 font-medium ${muted}`}>
+        <CircleHelp className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        {t.was[id === 'online' ? 'online' : 'offline'](when)}
+      </span>
+    );
+  }
   const { icon: Icon, className } = STATE[id];
   return (
     <span className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${className}`}>

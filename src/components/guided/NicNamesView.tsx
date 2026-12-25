@@ -27,7 +27,7 @@ import {
   type RoundPart,
 } from '../../engine/updateRound.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { goToGuide } from '../../lib/scroll.ts';
 import type { NicRound, ProjectConfig } from '../../model/schema.ts';
@@ -241,7 +241,7 @@ export function NicNamesView({ onBack }: { onBack: () => void }) {
               back={<BackStep to={backTo} onBack={back} />}
               onDone={() => {
                 setRound(undefined);
-                window.location.hash = toHash({ view: 'change' });
+                openPage({ view: 'change' });
               }}
             />
           )}

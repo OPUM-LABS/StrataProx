@@ -30,6 +30,7 @@ import {
 import { useOperationCounts } from './useOperationCounts.ts';
 
 import { byUrgency, urgencyOf, verdictOf, type Level } from '../../lib/verdict.ts';
+import type { CheckLine } from '../../engine/verifyServers.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { Verdict } from './Verdict.tsx';
 
@@ -42,16 +43,24 @@ function useToday() {
   const failedAt = useFailedRead(state.readAt);
   const project = useProject((s) => s);
   const now = useNow();
+  const t = useT();
+  const counts = useOperationCounts('operation');
+  const attacked = counts.security?.attacked ?? 0;
   return useMemo(() => {
     const today = localDay(new Date(now));
     const due = dueNow(routines);
-    const problems = byUrgency([...problemsOf(state), ...forecast]);
+    const holes: CheckLine[] =
+      attacked > 0
+        ? [{ state: 'fail', help: 'attacked', text: t.output.operation.glance.attacked(attacked) }]
+        : [];
+    const problems = byUrgency([...problemsOf(state), ...holes, ...forecast]);
     const warnings = liveWarnings(evaluation.findings);
     const ready = readiness(pickProjectData(project), { now, service: hasService });
     const risks = evaluation.findings.filter((f) => reviewDue(f, today));
     const unknown = unknownOf(state).length;
     const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
     return {
+      counts,
       ...{ state, evaluation, failedAt, due, problems, warnings, ready, risks, unknown, doubt },
       undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
       rounds: openRounds(project),
@@ -60,7 +69,7 @@ function useToday() {
         due: due.length + risks.length,
       }),
     };
-  }, [routines, state, evaluation, forecast, failedAt, project, now]);
+  }, [routines, state, evaluation, forecast, failedAt, project, now, attacked, counts, t]);
 }
 type Day = ReturnType<typeof useToday>;
 
@@ -84,7 +93,7 @@ function Glance({ day }: { day: Day }) {
   const t = useT();
   const g = t.output.operation.glance;
   const dates = useDateLocale();
-  const n = useOperationCounts('operation');
+  const n = day.counts;
   const { readAt } = day.state;
   const servers = useProject((s) => s.servers);
   const online = useMemo(() => {
@@ -137,13 +146,17 @@ function Glance({ day }: { day: Day }) {
               ? 'bad'
               : holes.repair + n.devices > 0
                 ? 'warn'
-                : 'good'
+                : holes.waiting > 0
+                  ? 'unknown'
+                  : 'good'
         }
         lines={[
           holes
             ? holes.attacked > 0
               ? g.attacked(holes.attacked)
-              : g.repair(holes.repair)
+              : holes.waiting > 0 && holes.repair === 0
+                ? g.comparing
+                : g.repair(holes.repair)
             : g.notLooked,
           n.devices > 0 && g.devices(n.devices),
         ]}
@@ -247,7 +260,7 @@ function Today({ day }: { day: Day }) {
   ];
   const quiet = wrong === 0 && due.length === 0 && risks.length === 0;
   return (
-    <FormSection id="op-today" title={o.now}>
+    <FormSection id="op-today" terms={['osd', 'garbageCollection']} title={o.now}>
       <DoubtNote readAt={state.readAt} failedAt={failedAt} />
       {quiet && <p className="text-sm">{o.nothingDue}</p>}
       {(unread || (state.stale && !failedAt)) && (

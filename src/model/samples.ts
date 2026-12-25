@@ -20,6 +20,10 @@ export interface Sample {
 
 type Patch = (c: ProjectConfig) => void;
 
+/** A sample shows the usual ports; whoever has much data decides this for themselves. */
+const SLOW_RESTORE =
+  'The nightly backup copies only what has changed. After a total loss, the most important VMs come back first.';
+
 function sample(
   id: string,
   title: string,
@@ -252,6 +256,7 @@ export const SAMPLES: Sample[] = [
       c.backup.pbsSubscription = 'community';
     },
     {
+      'backup.slow-line': SLOW_RESTORE,
       'spof.nas':
         'Dual-controller SAN with redundant power, connected over two independent fabrics.',
     },
@@ -291,6 +296,7 @@ export const SAMPLES: Sample[] = [
       c.backup.pbsSubscription = 'community';
     },
     {
+      'backup.slow-line': SLOW_RESTORE,
       'spof.nas':
         'NAS with two controllers and redundant power, connected to both switches; backups are on a separate server.',
     },
@@ -344,6 +350,7 @@ export const SAMPLES: Sample[] = [
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';
     },
+    { 'backup.slow-line': SLOW_RESTORE },
   ),
   sample(
     'standalone',

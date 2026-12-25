@@ -58,6 +58,12 @@ describe('the backups of the guests', () => {
     expect(lines([guest(100), guest(200, { verified: null, lastGood: null })]).join()).toContain('unknown: The backup server has not checked a backup lately of: g200'); // prettier-ignore
   });
 
+  it('are named when there is none and nobody told of a job either', () => {
+    const unknown = { ...live(300), check: undefined } as unknown as LiveGuest;
+    expect(lines([guest(100)], [live(100), unknown]).join()).toContain('fail: No backup of g300 (300) was found'); // prettier-ignore
+    expect(lines([guest(100), guest(300)], [live(100), unknown]).join()).not.toContain('No backup');
+  });
+
   it('say nothing of a check where nothing checks, and of guests without a job', () => {
     const plain = lines([guest(100, { verified: null, lastGood: null })], [live(100)], 'dir');
     expect(plain).toEqual(['pass: The newest backup of the guest is younger than 8 days.']);

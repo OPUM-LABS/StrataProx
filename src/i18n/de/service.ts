@@ -312,6 +312,11 @@ export const service: Translation<typeof en> = {
     },
   },
   mail: {
+    other:
+      'Das ist der Morgenbericht von StrataProx. Dass eine Disk stirbt oder ein Backup misslingt, meldet Proxmox VE selbst im selben Moment:',
+    otherGo: 'wer die Meldungen von Proxmox VE bekommt',
+    here: 'Diese Meldungen kommen von Proxmox VE selbst, in dem Moment, in dem etwas passiert. Der Morgenbericht von StrataProx ist eine zweite E-Mail:',
+    hereGo: 'in den Einstellungen einrichten',
     title: 'E-Mail nach dem nächtlichen Lesen',
     intro:
       'Freiwillig, für dein eigenes Team: Sie nennt alle Kunden. StrataProx schickt, was nicht stimmt, was fällig ist, was nach einem Verlust fehlen würde und was das Lesen erledigt hat. Einen Bericht nur über einen Kunden stellst du unter Projekte in den Einstellungen dieses Kunden ein.',
@@ -890,6 +895,16 @@ export const service: Translation<typeof en> = {
       bySerial: 'Seriennummer',
       byModel: 'Modell',
       examples: 'Beispiele, nicht von dieser Maschine gelesen:',
+      assignConfirm: (host, disks) =>
+        `Auf ${disks} dieser Maschine wird alles gelöscht, und sie wird zu ${host}. Sind das ihre Boot-Disks und nicht die für Daten?`,
+      disksHow: {
+        title: 'Wie finde ich heraus, welche Disks das sind?',
+        text: `Das Installationsprogramm sagt StrataProx nicht, welche Disks eine Maschine hat. Schau darum einmal nach, am besten vor der Installation:
+- **In der Fernwartung** (iDRAC, iLO, XClarity): Speicher → Physische Disks zeigt Grösse, Modell und Seriennummer von jeder.
+- **An ihrem Bildschirm:** Wähle im Installationsprogramm „Advanced Options → Install Proxmox VE (Debug Mode)“ und tippe \`lsblk -o NAME,SIZE,MODEL,SERIAL\`. Die zwei kleinen mit derselben Grösse sind meistens die fürs System.
+- **Am sichersten ist die Auswahl „Modell“:** Dann spielen die Namen \`sda\` oder \`nvme0n1\` keine Rolle, die mit jedem Start wechseln können.
+- Drei Server derselben Bauart? Dann gilt die Antwort des ersten auch für die anderen.`,
+      },
       assign: 'Zuweisen',
       release: 'Zurücknehmen',
       forget: 'Vergessen',

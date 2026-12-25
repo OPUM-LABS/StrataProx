@@ -208,6 +208,12 @@ describe('the rack on the order list', () => {
     const c = sample();
     const doc = () =>
       orderDocument(c, billOfMaterials(c, planNetwork(c), 'en', { forSales: true }), 'en', NOW);
+    // Nobody chose a height yet: a suggestion is no demand.
+    expect(doc().blocks[0]!.rows[0]!.purpose).not.toContain('high');
+    const n = c.cluster.nodeCount;
+    c.racks!.units = Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`server-${i + 1}`, 1]),
+    );
     expect(doc().blocks[0]!.rows[0]!.purpose).toContain('at most 1 rack unit high');
     expect(doc().blocks[0]!.rows.map((r) => r.item)).toContain('Rail kit');
     expect(doc().blocks.map((b) => b.title)).toContain('Rack and power');

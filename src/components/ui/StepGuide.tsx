@@ -30,6 +30,7 @@ export function StepGuide({
   steps,
   now,
   go,
+  onStep,
   away = false,
   busy = false,
   children,
@@ -39,6 +40,8 @@ export function StepGuide({
   now: { title: string; text: string };
   /** Goes to where it is done. */
   go?: () => void;
+  /** Goes to any of them, whoever wants to look ahead. */
+  onStep?: (id: string) => void;
   /** On another page than this one. */
   away?: boolean;
   /** It goes on by itself: something is running. */
@@ -75,7 +78,17 @@ export function StepGuide({
               <span
                 className={`block text-sm ${s.state === 'now' ? 'font-semibold' : s.state === 'later' ? 'text-slate-600 dark:text-slate-400' : ''}`}
               >
-                {s.label}
+                {onStep ? (
+                  <button
+                    type="button"
+                    onClick={() => onStep(s.id)}
+                    className="cursor-pointer underline decoration-slate-400 underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-accent-500"
+                  >
+                    {s.label}
+                  </button>
+                ) : (
+                  s.label
+                )}
                 <span className="sr-only">, {t.states[s.state]}</span>
               </span>
               {s.note && (

@@ -140,7 +140,12 @@ export function billOfMaterials(
   // ---- Servers: the hosts, their network ports and boot devices
   const racks = rackPlan(config, locale);
   const inRacks = racks ? [...racks.racks.flatMap((r) => r.devices), ...racks.homeless] : [];
-  const heights = new Set(inRacks.flatMap((x) => (x.kind === 'server' ? [x.units] : [])));
+  // Only a height somebody chose is a demand on the supplier; the suggested one is none.
+  const heights = new Set(
+    inRacks.flatMap((x) =>
+      x.kind === 'server' ? [config.racks?.units?.[x.key] ? x.units : 0] : [],
+    ),
+  );
   add(
     'servers',
     'servers',
@@ -148,7 +153,7 @@ export function billOfMaterials(
     t.servers,
     [
       n > 1 ? t.serversCluster(n) : t.serversSingle,
-      ...(heights.size === 1 ? [t.serverHeight([...heights][0]!)] : []),
+      ...(heights.size === 1 && !heights.has(0) ? [t.serverHeight([...heights][0]!)] : []),
     ].join('; '),
   );
   // CPUs and RAM, by what each server has.
@@ -300,6 +305,9 @@ export function billOfMaterials(
       }
       for (const [k, c] of here) kinds.set(k, Math.max(kinds.get(k) ?? 0, c));
     }
+    // A switch with ports for modules takes no patch cable: that has to be said when it is bought.
+    const copper = [...kinds].reduce((n, [k, c]) => n + (/RJ45/.test(k) ? c : 0), 0);
+    const fast = [...kinds.keys()].some((k) => !/RJ45/.test(k));
     const oobMost = Math.max(...portPlan.switches.map((s) => s.oob));
     const others = runs.filter((x) => x.use === 'device').reduce((a, x) => a + x.count, 0);
     add(
@@ -309,6 +317,7 @@ export function billOfMaterials(
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
       [
         t.switchPorts([...kinds].map(([k, c]) => `${c} × ${k}`).join(', '), swCount),
+        ...(copper && fast ? [t.switchCopper(copper)] : []),
         ...(others ? [t.switchOthers(others, swCount)] : []),
         ...(oobMost ? [t.oobPorts(oobMost)] : []),
         t.switchUplinks,

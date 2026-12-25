@@ -90,6 +90,7 @@ export const health: Translation<typeof en> = {
       adActivation: 'Über Active Directory aktivieren',
       adminNetwork: 'Nur das Management-Netz zulassen',
       freeVlans: 'Jedem Netz ein eigenes VLAN geben',
+      fastManagement: 'Management und Backups auf die schnellsten Ports legen',
       autoPorts: 'StrataProx die Ports verteilen lassen',
       shareNetworks: 'Ein Netz für beide nutzen',
     },

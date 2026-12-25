@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { startPagesAtTop } from './lib/hashNav.ts';
 import { hasService } from './lib/service.ts';
 import { startLookOnly } from './store/lookOnly.ts';
 // Fonts bundled with the app (v1.11 item 3): no request leaves it. Latin holds every letter
@@ -26,6 +27,7 @@ if (import.meta.env.PROD && !hasService && 'serviceWorker' in navigator)
   });
 
 startLookOnly();
+startPagesAtTop();
 createRoot(root).render(
   <StrictMode>
     <App />

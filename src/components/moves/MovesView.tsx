@@ -1,5 +1,6 @@
-import { Check, Download, Plus, Upload } from 'lucide-react';
+import { Check, Download, Plus, Undo2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import type { z } from 'zod';
 import {
   downtime,
   HOURS_DEFAULT,
@@ -18,19 +19,21 @@ import { goToSection } from '../../lib/sections.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { Fold } from '../ui/Fold.tsx';
 import { FetchList } from './FetchList.tsx';
-import { readGuests } from '../../engine/guestLoad.ts';
+import { readGuests, serversRun } from '../../engine/guestLoad.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
-import { MAX_MOVES, type Move } from '../../model/schema.ts';
+import { MAX_MOVES, MigrationSchema, type Move } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { StepBody } from '../output/PlanSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
-import { Field } from '../ui/Field.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { zodParser } from '../../lib/parsers.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { StepGuide } from '../ui/StepGuide.tsx';
 import { StepText } from '../ui/StepText.tsx';
@@ -66,19 +69,34 @@ export function MovesView() {
     () => readGuests(config, servers)?.guests.map((g) => g.id) ?? [],
     [config, servers],
   );
-  const keep = (next: Move[]) => setMoves(() => withVmids(next, guests, onServers));
+  const keep = (next: Move[], whole = false) =>
+    setMoves(() => withVmids(next, guests, onServers), whole);
   const load = async (f: File | undefined) => {
     if (f) read(await f.text());
   };
   const read = (csv: string) => {
     const r = parseMoves(csv, config, plan);
     if (!r.ok) return setTold({ ok: false, text: m.list.bad });
-    keep(mergeMoves(moves, r.moves));
+    keep(mergeMoves(moves, r.moves), true);
     setTold({ ok: true, text: m.list.read(r.moves.length, r.skipped) });
   };
   const change = (id: string, patch: Partial<Move>) =>
-    setMoves((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    setMoves((all) => {
+      const next = all.map((x) => (x.id === id ? { ...x, ...patch } : x));
+      if (patch.state !== 'back') return next;
+      // The copy here keeps its number, so another try needs a new one.
+      const used = all.find((x) => x.id === id)?.vmid;
+      return withVmids(
+        next.map((x) => (x.id === id ? { ...x, vmid: undefined } : x)),
+        guests,
+        used ? [...onServers, used] : onServers,
+      );
+    });
   const p = moveProgress(moves);
+  /** Evenings as they were before they were suggested anew. */
+  const [before, setBefore] = useState<ReadonlyMap<string, number> | null>(null);
+  /** There are servers to move to. */
+  const run = serversRun(config, servers);
   const evenings = [...new Set(moves.map((x) => x.evening))].sort(
     // Those without one at the end.
     (a, b) => Number(a === 0) - Number(b === 0) || a - b,
@@ -95,6 +113,9 @@ export function MovesView() {
   const ticked = (list: typeof steps) => list.length > 0 && list.every((s) => isDone(ticks, s.key));
   const stages = moveStages(moves, { connected: ticked(once), over: ticked(last) });
   const stage = stages.find((x) => x.state === 'now')?.id ?? null;
+  /** Everything is planned, and there is nothing to move to yet. */
+  const waits = stage === 'connect' && !run;
+  const words = waits ? m.guide.now.wait : stage ? m.guide.now[stage] : m.guide.over;
   const SECTION: Record<Stage, string> = {
     ...{ list: 'moves-list', connect: 'moves-first', networks: 'moves-networks' },
     ...{ evenings: 'moves-evenings', test: 'moves-evenings', rest: 'moves-evenings' },
@@ -163,16 +184,26 @@ export function MovesView() {
           <StepGuide
             title={m.guide.title}
             steps={stages.map((x) => ({ ...x, label: m.guide.stages[x.id] }))}
-            now={{
-              title: (stage ? m.guide.now[stage] : m.guide.over)[0]!,
-              text: (stage ? m.guide.now[stage] : m.guide.over)[1]!,
-            }}
-            {...(stage && { go: () => goToSection(SECTION[stage]) })}
+            now={{ title: words[0]!, text: words[1]! }}
+            {...(stage && !waits && { go: () => goToSection(SECTION[stage]) })}
+            onStep={(id) => goToSection(SECTION[id as Stage])}
           >
             <Fold title={m.guide.trustTitle} startsOpen={p.over === 0}>
               <StepText text={m.guide.trust} className="text-sm" />
             </Fold>
           </StepGuide>
+          {
+            told &&
+            <Banner tone={told.ok ? 'success' : 'error'} title={told.text} onDismiss={() => setTold(null)} /> // prettier-ignore
+          }
+          {moves.length > 0 && config.migration.vms > moves.length && (
+            <div className="flex flex-wrap items-center gap-3 border-l-4 border-amber-500 pl-3 text-sm">
+              <p className="min-w-0 flex-1 basis-72">
+                {m.list.partOf(moves.length, config.migration.vms)}
+              </p>
+              <Button onClick={() => setMoves((all) => all, true)}>{m.list.whole}</Button>
+            </div>
+          )}
           <FormSection
             id="moves-list"
             title={m.list.title}
@@ -231,10 +262,6 @@ export function MovesView() {
               </Button>
               <span className="text-sm">{moves.length === 0 ? m.list.drop : m.list.againText}</span>
             </div>
-            {
-              told &&
-              <Banner tone={told.ok ? 'success' : 'error'} title={told.text} onDismiss={() => setTold(null)} /> // prettier-ignore
-            }
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 icon={<Plus className="h-4 w-4" aria-hidden />}
@@ -264,7 +291,8 @@ export function MovesView() {
           </FormSection>
 
           {once.length > 0 && (
-            <FormSection id="moves-first" title={m.first} startsFolded={p.over > 0 || ticked(once)}>
+            <FormSection id="moves-first" title={m.first} startsFolded={stage !== 'connect'}>
+              <OwnValues source={from} />
               <Where />
               {stepsOf(once)}
               {overButton(once, m.guide.connected)}
@@ -292,21 +320,64 @@ export function MovesView() {
                   </Field>
                   <Button
                     variant={moves.every((x) => x.evening === 0) ? 'primary' : 'secondary'}
-                    onClick={() => setMoves((all) => suggestEvenings(all, config))}
+                    onClick={() => {
+                      setBefore(moves.some((x) => x.evening > 0) ? new Map(moves.map((x) => [x.id, x.evening])) : null); // prettier-ignore
+                      setMoves((all) => suggestEvenings(all, config));
+                    }}
                   >
                     {moves.every((x) => x.evening === 0)
                       ? m.evenings.suggest
                       : m.evenings.suggestAgain}
                   </Button>
+                  <Segmented
+                    label={m.evenings.line}
+                    value={config.migration.link}
+                    options={(['1G', '10G', '25G'] as const).map((v) => ({
+                      value: v,
+                      label: v.replace('G', ' GbE'),
+                    }))}
+                    onChange={(link) => updateMigration({ link })}
+                  />
                 </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">{m.evenings.lineHint}</p>
+                {before && (
+                  <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+                    {m.evenings.changed}
+                    <Button
+                      icon={<Undo2 className="h-4 w-4" aria-hidden />}
+                      onClick={() => {
+                        setMoves((all) =>
+                          all.map((x) => ({ ...x, evening: before.get(x.id) ?? x.evening })),
+                        );
+                        setBefore(null);
+                      }}
+                    >
+                      {m.evenings.undo}
+                    </Button>
+                  </div>
+                )}
                 {evenings.map((e) => {
                   const own = moves.filter((x) => x.evening === e);
-                  const times = own.map((x) => downtime(x, config) ?? [0, 0]);
+                  // A domain controller is built anew, nothing of it is copied.
+                  const times = own.filter((x) => !x.dc).map((x) => downtime(x, config) ?? [0, 0]);
                   const sum = [0, 1].map((k) => times.reduce((n, x) => n + x[k]!, 0));
                   return (
                     <section key={e} className="flex flex-col gap-1" data-evening={e}>
                       <h3 className="flex flex-wrap items-baseline gap-x-3 text-base font-semibold">
                         {e === 0 ? m.evenings.none : m.evenings.n(e)}
+                        {e > 0 && (
+                          <input
+                            type="date"
+                            aria-label={m.evenings.day(e)}
+                            value={config.migration.days?.[e - 1] ?? ''}
+                            onChange={(ev) => {
+                              const days = Array.from({ length: Math.max(e, config.migration.days?.length ?? 0) }, (_, i) => config.migration.days?.[i] ?? ''); // prettier-ignore
+                              days[e - 1] = ev.target.value;
+                              updateMigration({ days });
+                            }}
+                            className={`${inputClass} w-40! self-center font-normal`}
+                          />
+                        )}
                         {e === 1 && own.length === 1 && (
                           <span className="text-sm font-normal">({m.evenings.test})</span>
                         )}
@@ -350,6 +421,47 @@ export function MovesView() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** What only the user knows of the old platform, for the commands that open the way. */
+function OwnValues({ source }: { source: 'vmware' | 'hyperv' }) {
+  const o = useT().moves.own;
+  const migration = useProject((s) => s.config.migration);
+  const update = useProject((s) => s.updateMigration);
+  const { host, user, folder } = MigrationSchema.shape;
+  const field = (
+    key: 'host' | 'user' | 'folder',
+    label: string,
+    schema: z.ZodType<string | undefined>,
+    bad: string,
+    hint?: string,
+  ) =>
+    // prettier-ignore
+    <Field label={label} hint={hint} className="w-72 max-w-full">
+      {(id, described) => (
+        <ValidatedInput
+          id={id}
+          describedBy={described}
+          value={migration[key] ?? ''}
+          parse={(text) => {
+            const r = zodParser(schema)(text.trim());
+            return r.ok ? { ok: true, value: r.value ?? '' } : { ok: false, error: bad };
+          }}
+          onCommit={(value) => update({ [key]: value })}
+          mono
+        />
+      )}
+    </Field>;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{o.text}</p>
+      <div className="flex flex-wrap items-start gap-4">
+        {field('host', o.host[source], host, o.badHost)}
+        {source === 'hyperv' && field('user', o.user, user, o.badUser, o.userHint)}
+        {source === 'hyperv' && field('folder', o.folder, folder, o.badFolder, o.folderHint)}
+      </div>
     </div>
   );
 }

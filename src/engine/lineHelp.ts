@@ -20,6 +20,7 @@ export const LINE_HELP = {
   backupFailed: 'today',
   storedNone: 'today',
   storedOld: 'today',
+  storedNowhere: 'today',
   storedDamaged: 'today',
   storeGone: 'now',
   storeFull: 'today',
@@ -34,6 +35,7 @@ export const LINE_HELP = {
   osdsDown: 'now',
   serviceFailed: 'today',
   updatesLeft: 'week',
+  attacked: 'today',
 } as const satisfies Record<string, Urgency>;
 export type HelpId = keyof typeof LINE_HELP;
 

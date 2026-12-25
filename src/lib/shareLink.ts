@@ -1,12 +1,18 @@
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import {
+  DEFAULT_INSTALL,
   DEFAULT_LOCAL,
   DEFAULT_MIGRATION,
   DEFAULT_MONITORING,
   DEFAULT_NAMING,
   DEFAULT_NOTIFICATIONS,
+  DEFAULT_OOB,
+  DEFAULT_OPERATIONS,
   DEFAULT_POWER,
   DEFAULT_WINDOWS,
+  DEFAULT_RETENTION,
+  DEFAULT_SAN_MIRROR,
+  DEFAULT_SDN,
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
   DEFAULT_SECURITY,
@@ -71,6 +77,10 @@ function forOthers(config: ProjectConfig): ProjectConfig {
   delete c.operations.own;
   // What the old platform costs is nobody else’s business, like the prices of the order.
   delete c.migration?.oldPerYear;
+  // Nor where it is, and who signs in there.
+  delete c.migration?.host;
+  delete c.migration?.user;
+  delete c.migration?.folder;
   // Who gets the order, and where.
   if (c.order) {
     delete c.order.delivery;
@@ -194,6 +204,67 @@ export function shareContents(data: ProjectData): ShareContent[] {
   ];
 }
 
+/** Settings with the value that opening a project gives them when they are missing. */
+const UNTOUCHED: readonly (readonly [path: string, value: unknown])[] = [
+  ['report', DEFAULT_REPORT],
+  ['rooms', DEFAULT_ROOMS],
+  ['notifications', DEFAULT_NOTIFICATIONS],
+  ['notifications.smtpServer', ''],
+  ['notifications.gotifyUrl', ''],
+  ['migration', DEFAULT_MIGRATION],
+  ['power', DEFAULT_POWER],
+  ['windows', DEFAULT_WINDOWS],
+  ['monitoring', DEFAULT_MONITORING],
+  ['install', DEFAULT_INSTALL],
+  ['operations', DEFAULT_OPERATIONS],
+  // The admin sources have no default of their own and always stay.
+  ...Object.entries(DEFAULT_SECURITY).flatMap(([k, v]) =>
+    k === 'adminSources' ? [] : [[`security.${k}`, v] as const],
+  ),
+  ['network.naming', DEFAULT_NAMING],
+  ['network.oob', DEFAULT_OOB],
+  ['network.sdn.corePeers', []],
+  ['network.sdn.coreAsn', DEFAULT_SDN.coreAsn],
+  ['network.switch.portsPerSwitch', 0],
+  ['cluster.qdeviceAddress', ''],
+  ['cluster.qdeviceDualUplink', true],
+  ['cluster.qdeviceUplink', null],
+  ['cluster.compute.socketsPerNode', 1],
+  ['storage.local', DEFAULT_LOCAL],
+  ['storage.sanMirror', DEFAULT_SAN_MIRROR],
+  ['storage.sanPortSpeed', '32G'],
+  ['storage.sharedDualUplink', true],
+  ['storage.sharedUplink', null],
+  ['storage.sharedAddresses', []],
+  ['storage.sharedCapacityTb', 0],
+  ['storage.plannedDataTb', 0],
+  ['storage.bootDiskGb', 480],
+  ['storage.extra', []],
+  ['backup.retention', DEFAULT_RETENTION],
+  ['backup.schedule', '21:00'],
+  ['backup.dualUplink', true],
+  ['backup.uplink', null],
+  ['backup.encrypt', true],
+  ['backup.dataTb', 0],
+  ['backup.changeRatePct', 2],
+];
+
+/** Both files open as the same project, whatever the order of their settings. */
+function sameProject(a: string, b: string): boolean {
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.entries(v)
+              .sort(([x], [y]) => (x < y ? -1 : 1))
+              .map(([k, x]) => [k, sorted(x)]),
+          )
+        : v;
+  const [x, y] = [parseProjectFile(a), parseProjectFile(b)];
+  return x.ok && y.ok && JSON.stringify(sorted(x.project)) === JSON.stringify(sorted(y.project));
+}
+
 /** The link data of `project` (what follows `#/open/`). */
 export async function encodeShare(
   project: ProjectData,
@@ -205,28 +276,19 @@ export async function encodeShare(
   };
   if (data.guests.length === 0) delete file.project.guests;
   // Untouched settings come back as the schema's defaults; left out, the link stays short.
-  const { config } = file.project;
-  const untouched = {
-    report: DEFAULT_REPORT,
-    rooms: DEFAULT_ROOMS,
-    notifications: DEFAULT_NOTIFICATIONS,
-    migration: DEFAULT_MIGRATION,
-    power: DEFAULT_POWER,
-    windows: DEFAULT_WINDOWS,
-    monitoring: DEFAULT_MONITORING,
-  };
-  for (const [key, value] of Object.entries(untouched))
-    if (JSON.stringify(config[key]) === JSON.stringify(value)) delete config[key];
-  const network = config.network as Record<string, unknown>;
-  if (JSON.stringify(network.naming) === JSON.stringify(DEFAULT_NAMING)) delete network.naming;
-  const storage = config.storage as Record<string, unknown>;
-  if (JSON.stringify(storage.local) === JSON.stringify(DEFAULT_LOCAL)) delete storage.local;
-  // The admin sources have no default of their own and always stay.
-  const security = config.security as Record<string, unknown>;
-  for (const [key, value] of Object.entries(DEFAULT_SECURITY))
-    if (key !== 'adminSources' && JSON.stringify(security[key]) === JSON.stringify(value))
-      delete security[key];
-  const json = JSON.stringify(file);
+  const full = JSON.stringify(file);
+  for (const [path, value] of UNTOUCHED) {
+    const keys = path.split('.');
+    const last = keys.pop()!;
+    const at = keys.reduce<Record<string, unknown> | undefined>(
+      (o, k) => o?.[k] as Record<string, unknown> | undefined,
+      file.project.config,
+    );
+    if (at && JSON.stringify(at[last]) === JSON.stringify(value)) delete at[last];
+  }
+  const short = JSON.stringify(file);
+  // A link that opens as something else would be worse than a long one.
+  const json = sameProject(full, short) ? short : full;
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
   return `${VERSION}.${toBase64Url(packed)}`;
 }

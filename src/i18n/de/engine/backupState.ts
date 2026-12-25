@@ -9,6 +9,7 @@ export const backupState: Translation<typeof en> = {
     others === 0
       ? `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`
       : `Das neuste Backup ${n === 1 ? 'des Gastes' : `der ${n} Gäste`}, von denen ein Job bekannt ist, ist jünger als ${days} Tage. Von ${others} weiteren ist kein Job bekannt.`,
+  nowhere: (names) => `Von ${names} wurde kein Backup gefunden, und es ist kein Job dafür bekannt.`,
   damaged: (guests) =>
     `Der Backup-Server fand Schäden im neusten Backup von: ${guests}. Mach jetzt ein neues.`,
   checked: (n) =>

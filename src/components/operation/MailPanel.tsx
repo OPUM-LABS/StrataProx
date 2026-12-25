@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { mailOff, mailState, saveMail, ServiceFailure, testMail } from '../../lib/serviceApi.ts';
 import type { MailSettings, MailState } from '../../lib/serviceTypes.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -25,6 +26,16 @@ export function MailPanel() {
   }, []);
   return (
     <FormSection id="op-mail" title={t.title} description={t.intro}>
+      <p className="text-sm">
+        {t.other}{' '}
+        <button
+          type="button"
+          onClick={() => goToField('operations', 'notifications.channel')}
+          className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+        >
+          {t.otherGo}
+        </button>
+      </p>
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}

@@ -24,8 +24,9 @@ describe('project link', () => {
         SAMPLES.map(async (s) => shareUrl(await encodeShare(s.build(NOW)), PAGE).length),
       )),
     );
-    // 2,083 was the limit of Internet Explorer; nothing had a lower one.
-    expect(longest).toBeLessThanOrEqual(2083);
+    // 2,083 was the limit of Internet Explorer; nothing had a lower one. How well it packs depends
+    // on the processor and on Node by some characters, so there has to be room below it.
+    expect(longest).toBeLessThanOrEqual(2083 - 100);
   });
 
   it('leaves out the data read from servers unless asked', async () => {

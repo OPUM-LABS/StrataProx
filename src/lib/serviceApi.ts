@@ -97,6 +97,8 @@ export interface SecurityCount {
   on: boolean;
   attacked: number;
   repair: number;
+  /** Connections nothing was compared of yet. */
+  waiting: number;
 }
 export const securityCount = async (servers: readonly string[]) =>
   (await (

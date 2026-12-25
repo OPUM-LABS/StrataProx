@@ -9,6 +9,8 @@ import {
   moveCommands,
   moveStages,
   stepNow,
+  stillToCome,
+  goesAlong,
   moveHints,
   moveProgress,
   movesCsv,
@@ -16,7 +18,9 @@ import {
   suggestEvenings,
   withVmids,
 } from '../src/engine/moves.ts';
-import { likelyHours } from '../src/engine/migration.ts';
+import { likelyHours, migrationTb } from '../src/engine/migration.ts';
+import { nodeInfo } from '../src/engine/networkRenderer.ts';
+import { isTwoSites, siteOf } from '../src/model/derive.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
 import { openRounds } from '../src/lib/openRounds.ts';
 import { sharedProject } from '../src/lib/shareLink.ts';
@@ -58,7 +62,7 @@ describe('the list of VMs', () => {
     );
     expect(a).toMatchObject({ name: 'sql1', cores: 8, memoryGb: 64, disks: [1024] });
     expect(moveHints(a!)).toEqual(
-      expect.arrayContaining(['oldWindows', 'sql', 'large', 'network']),
+      expect.arrayContaining(['oldWindows', 'sql', 'largeDb', 'network']),
     );
   });
 
@@ -124,6 +128,14 @@ describe('the evenings', () => {
     expect(on.app).toBeGreaterThan(1);
     expect(on.dc1).toBeGreaterThan(on.app!);
     expect(on.dc2).not.toBe(on.dc1);
+  });
+
+  it('take one that is called a test before another small one', () => {
+    const list = [
+      move({ name: 'proxy', disks: [20], os: 'Debian 12' }),
+      move({ id: 'm2', name: 'test1', disks: [40], os: 'Debian 12', oldNetwork: 'LAN' }),
+    ];
+    expect(suggestEvenings(list, vmware).find((m) => m.evening === 1)?.name).toBe('test1');
   });
 
   it('leave what is over where it was', () => {
@@ -224,6 +236,60 @@ describe('the commands of one VM', () => {
     expect(c.back.split('\n').at(-1)).toBe('qm shutdown 130');
   });
 
+  it('copy to another server before high availability, where every server has its own disks', () => {
+    const zfs: ProjectConfig = {
+      ...vmware,
+      storage: { ...vmware.storage, primary: 'zfs-replication' },
+      cluster: { ...vmware.cluster, haRequired: true },
+    };
+    const c = moveCommands(move({ vmid: 130 }), zfs, planNetwork(zfs));
+    expect(c.replicated).toBe(true);
+    const at = (x: string) => c.finish.indexOf(x);
+    expect(at('pvesr create-local-job 130-0')).toBeGreaterThan(0);
+    expect(at('ha-manager add vm:130')).toBeGreaterThan(at('pvesr create-local-job 130-0'));
+    // It may only start where its copy is.
+    expect(c.finish).toContain('ha-manager rules add node-affinity vm130');
+    // Never onto itself.
+    for (const [, from, to] of c.finish.matchAll(/(\S+)\) TO=(\S+);;/g)) expect(to).not.toBe(from);
+    expect(c.back).toContain('pvesr delete 130-0');
+    // Ceph is there on every server.
+    expect(moveCommands(move({ vmid: 130 }), vmware, net).finish).not.toContain('pvesr');
+    // Disks of one server alone: high availability could not start it anywhere else.
+    const alone: ProjectConfig = { ...zfs, storage: { ...zfs.storage, primary: 'local' } };
+    expect(moveCommands(move({ vmid: 130 }), alone, net).finish).not.toContain('ha-manager');
+  });
+
+  it('copy into the other room, when there are two', () => {
+    const b = SAMPLES.map((s) => s.build().config).find((c) => c.storage.primary === 'zfs-replication' && isTwoSites(c)); // prettier-ignore
+    if (!b) return;
+    const c = moveCommands(move({ vmid: 130 }), b, planNetwork(b));
+    const site = (h: string) => siteOf(b, Array.from({ length: b.cluster.nodeCount }, (_, i) => nodeInfo(b, i + 1).hostname).indexOf(h) + 1); // prettier-ignore
+    for (const [, from, to] of c.finish.matchAll(/(\S+)\) TO=(\S+);;/g))
+      expect(site(to!)).not.toBe(site(from!));
+  });
+
+  it('know what is special: Exchange by its short name, databases, closed systems, old Windows', () => {
+    expect(moveHints(move({ name: 'exch01' }))).toContain('exchange');
+    expect(moveHints(move({ name: 'sql-erp', os: 'Debian 12', disks: [2000] }))).toEqual([
+      'sql',
+      'largeDb',
+    ]);
+    expect(moveHints(move({ name: 'files', os: 'Debian 12', disks: [2000] }))).toEqual(['large']);
+    expect(moveHints(move({ name: 'vendor-appliance', os: 'Other Linux (64-bit)' }))).toContain(
+      'appliance',
+    );
+    const old = moveCommands(move({ vmid: 130, os: 'Microsoft Windows Server 2012 (64-bit)' }), vmware, net); // prettier-ignore
+    expect(old.make.map((p) => p.text).join()).toContain('--net0 e1000');
+  });
+
+  it('go back together with what belongs to them', () => {
+    const erp = move({ state: 'moved', dependsOn: 'sql' });
+    const sql = move({ id: 'm2', name: 'SQL', state: 'confirmed' });
+    const other = move({ id: 'm3', name: 'x', state: 'moved' });
+    expect(goesAlong(erp, [erp, sql, other])).toEqual([sql]);
+    expect(goesAlong(sql, [erp, sql, other])).toEqual([erp]);
+  });
+
   it('take numbers nobody has', () => {
     const got = withVmids([move({}), move({ id: 'm2', vmid: 102 })], [{ id: 100 } as never], [101]);
     expect(got.map((m) => m.vmid)).toEqual([103, 102]);
@@ -239,15 +305,18 @@ describe('the way', () => {
     const a = move({ oldNetwork: 'LAN' });
     const b = move({ id: 'm2', name: 'b', oldNetwork: 'LAN' });
     expect(now([])).toBe('list');
-    expect(now([a, b])).toBe('connect');
-    expect(now([a, b], { connected: true })).toBe('networks');
+    // Planning needs no servers: it comes before the way is opened.
+    expect(now([a, b])).toBe('networks');
     const net = [a, b].map((m) => ({ ...m, network: 'x' }));
-    expect(now(net, { connected: true })).toBe('evenings');
+    expect(now(net)).toBe('evenings');
     const planned = net.map((m, i) => ({ ...m, evening: i + 1 }));
+    expect(now(planned)).toBe('connect');
     expect(now(planned, { connected: true })).toBe('test');
     // Moved is not enough: somebody has to say that it works.
     expect(now([{ ...planned[0]!, state: 'moved' }, planned[1]!])).toBe('test');
     expect(now([{ ...planned[0]!, state: 'confirmed' }, planned[1]!])).toBe('rest');
+    // Another one than suggested is as good a test.
+    expect(now([planned[0]!, { ...planned[1]!, state: 'confirmed' }])).toBe('rest');
     const all = planned.map((m): Move => ({ ...m, state: 'confirmed' }));
     expect(now(all)).toBe('last');
     expect(now(all, { over: true })).toBeUndefined();
@@ -278,6 +347,37 @@ describe('how far it is', () => {
   it('is never in a shared link', () => {
     const shared = sharedProject({ ...base, config: { ...vmware, migration: { ...vmware.migration, oldPerYear: 9 } }, moves: [move({})] }); // prettier-ignore
     expect(JSON.stringify(shared)).not.toMatch(/web1|oldPerYear/);
+  });
+
+  it('does not make 25 VMs one when the first is added by hand', () => {
+    const store = createProjectStore(undefined);
+    const { updateMigration, updateStorage, setMoves } = store.getState();
+    updateMigration({ source: 'vmware', vms: 25 });
+    updateStorage({ primary: 'zfs-replication', plannedDataTb: 4 });
+    setMoves(() => [move({ disks: [600] })]);
+    const now = () => store.getState().config;
+    expect(now().migration).toMatchObject({ vms: 25 });
+    expect(migrationTb(now())).toBe(4);
+    // A list that was read is all of them.
+    setMoves((all) => all, true);
+    expect(now().migration).toMatchObject({ vms: 1, gb: 600 });
+    updateMigration({ vms: 25 });
+    expect(migrationTb(now())).toBe(4);
+  });
+
+  it('counts in the load of the design until the VMs are there themselves', () => {
+    const store = createProjectStore(undefined);
+    store.getState().setMoves(() => [move({ cores: 4, memoryGb: 16, vmid: 100 }), move({ id: 'm2', name: 'b', cores: 2, memoryGb: 8, vmid: 101 })]); // prettier-ignore
+    expect(store.getState().config.cluster.compute).toMatchObject({
+      ...{ loadFrom: 'guests', plannedVcpu: 6, plannedRamGb: 24 },
+    });
+    const list = store.getState().moves!;
+    expect(stillToCome(list, new Set([100])).map((m) => m.name)).toEqual(['b']);
+  });
+
+  it('takes twice as long from Hyper-V, where everything is copied twice', () => {
+    const c = (source: 'vmware' | 'hyperv') => ({ ...config(source), migration: { ...config(source).migration, gb: 4000 } }); // prettier-ignore
+    expect(likelyHours(c('hyperv'))![0]).toBe(likelyHours(c('vmware'))![0] * 2);
   });
 
   it('counts for the duration everywhere, and stops counting when the list is empty', () => {

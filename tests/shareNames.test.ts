@@ -55,6 +55,7 @@ const STAYS = [
   ...['storage.sharedAddresses[]', 'storage.extra[].addresses[]', 'backup.pbsAddress'],
   ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
   ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
+  'migration.days[]',
   ...['order.models{}', 'racks.own[].id', 'switchFaces.own[].id'],
   // What the maker calls the ports: sfp-sfpplus.
   'switchFaces.faces{}.groups[].name',
@@ -63,6 +64,7 @@ const STAYS = [
 /** Names, and texts of the user: gone or replaced. */
 const GOES = [
   ...['meta.name', 'meta.kept.of', 'meta.guestKey', 'meta.hidden{}', 'cluster.clusterName'],
+  ...['migration.host', 'migration.user', 'migration.folder'],
   ...['network.sdn.zoneId', 'network.sdn.vnets[].id', 'network.sdn.vnets[].alias'],
   ...['network.naming.pattern', 'network.naming.own{}', 'network.naming.devicePattern'],
   ...['network.naming.devices{}', 'network.addressing.nodeNamePrefix'],

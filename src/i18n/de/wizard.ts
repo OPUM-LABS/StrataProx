@@ -1276,9 +1276,28 @@ export const wizard: Translation<typeof en> = {
       notPlanned: 'nicht eingeplant',
       well: 'gut beendet',
       failed: 'fehlgeschlagen',
+      twoRules: (own, server) =>
+        `Hier löschen zwei Stellen: Proxmox VE nach seinem Backup-Job (behält ${own}) und der Backup-Server (behält ${server}). Ein Backup ist weg, sobald es eine von beiden fallen lässt, also zählt die kürzere Regel. Soll nur der Backup-Server entscheiden, stell im Job von Proxmox VE „Alle Backups behalten“ ein.`,
       neverRan: 'lief noch nie',
     },
     stored: {
+      now: {
+        title: 'Jetzt ein Backup machen',
+        text: 'Von einem Gast, ohne auf den nächsten Lauf zu warten. Er läuft dabei weiter.',
+        which: 'Von welchem Gast?',
+        choose: 'Gast wählen …',
+        steps: (guest, host, storage, pbs) =>
+          `1. Öffne die Weboberfläche von ${host} und klicke links ${guest} an.
+2. Klicke in der Liste daneben auf „Backup“, dann oben auf „Backup jetzt erstellen“.
+3. Speicher: \`${storage}\`, Modus: „Snapshot“. Klicke auf „Backup“ und warte auf „TASK OK“.
+${
+  pbs
+    ? '4. Lass es prüfen: Wähle in derselben Liste oben rechts den Speicher, klicke das neue Backup an, dann „Verifizieren“, falls deine Version das zeigt. Sonst auf dem Backup-Server: Datastore → Inhalt → der Gast → das Häkchen „Verifizieren“.'
+    : '4. Schau, ob das neue Backup in der Liste steht, mit einer Grösse wie die anderen.'
+}
+5. Lies hier die Server noch einmal: Die rote Zeile ist weg, wenn alles gut ist.`,
+        command: (host) => `Als Befehl, auf ${host}`,
+      },
       title: 'Backups der Gäste',
       question: 'Welche Gäste haben Backups, und wie gross sind sie?',
       guest: 'Gast',
@@ -1292,6 +1311,7 @@ export const wizard: Translation<typeof en> = {
       sound: 'in Ordnung',
       damaged: 'beschädigt',
       notYet: 'noch nicht',
+      without: (names) => `Kein Backup gefunden von: ${names}`,
       showAll: (n) => `Alle ${n} zeigen`,
       fewer: 'Weniger zeigen',
       dedupNote:
@@ -1304,6 +1324,8 @@ export const wizard: Translation<typeof en> = {
           : `${n} dieser Gäste sind weg, ihre Backups brauchen aber weiter Platz.`,
     },
     channel: 'Benachrichtigungskanal',
+    channelTest:
+      'Läuft er schon? Proxmox VE schickt einen Test: Rechenzentrum → Benachrichtigungen → das Ziel wählen → Testen.',
     channelHint: 'Einer oder mehrere, alle bekommen dieselben Meldungen.',
     channels: {
       smtp: {

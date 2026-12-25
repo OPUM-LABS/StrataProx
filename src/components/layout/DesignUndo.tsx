@@ -1,10 +1,12 @@
-import { Redo2, RotateCcw, Undo2 } from 'lucide-react';
+import { ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { useRoute, type WizardStep } from '../../lib/hashNav.ts';
 import { APPLE } from '../../lib/platform.ts';
 import { designHistory, useDesignHistory } from '../../store/useDesignHistory.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
+import { EditsWindow } from './EditsWindow.tsx';
 
 const TEXT = 'textarea, select, [contenteditable], input:not([type="radio"], [type="checkbox"])';
 
@@ -15,6 +17,8 @@ export function DesignUndo({ current }: { current: WizardStep }) {
   const { count, undo, redo } = useDesignHistory();
   const [, navigate] = useRoute();
   const [said, setSaid] = useState('');
+  /** The design before the edits, while the window with them is open. */
+  const [before, setBefore] = useState<ProjectConfig | null>(null);
   const title = (step: WizardStep) => t.common.steps[step].title;
   const go = useCallback(
     (back: boolean) => {
@@ -64,16 +68,23 @@ export function DesignUndo({ current }: { current: WizardStep }) {
         <Button
           variant="ghost"
           className="px-2! py-1! text-xs!"
-          title={`${s.discard(count)}. ${s.discardHint}`}
-          aria-label={s.discard(count)}
-          icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden />}
-          onClick={() => {
+          title={s.changesHint}
+          icon={<ListChecks className="h-3.5 w-3.5" aria-hidden />}
+          onClick={() => setBefore(designHistory.start())}
+        >
+          {s.changes(count)}
+        </Button>
+      )}
+      {before && (
+        <EditsWindow
+          before={before}
+          count={count}
+          onDiscard={() => {
             designHistory.discard();
             setSaid(s.discarded);
           }}
-        >
-          {s.discardShort(count)}
-        </Button>
+          onClose={() => setBefore(null)}
+        />
       )}
       <span aria-live="polite" className="sr-only">
         {said}

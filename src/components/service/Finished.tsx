@@ -4,7 +4,7 @@ import { isDone, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { goToElement } from '../../lib/focusField.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { toHash, openPage } from '../../lib/hashNav.ts';
 import type { OutputTab } from '../../lib/routes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -64,14 +64,12 @@ export function Finished({ children }: { children: ReactNode }) {
             <Button
               variant="primary"
               icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-              onClick={() => (window.location.hash = toHash({ view: 'guests' }))}
+              onClick={() => openPage({ view: 'guests' })}
             >
               {t.firstVm}
             </Button>
           )}
-          <Button onClick={() => (window.location.hash = toHash({ view: 'operation' }))}>
-            {t.toOperation}
-          </Button>
+          <Button onClick={() => openPage({ view: 'operation' })}>{t.toOperation}</Button>
         </div>
       </section>
       <div className="grid gap-4 md:grid-cols-2">

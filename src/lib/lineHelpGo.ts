@@ -13,6 +13,7 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>>
   backupFailed: { part: 'guest-backups' },
   storedNone: { part: 'guest-backups' },
   storedOld: { part: 'guest-backups' },
+  storedNowhere: { part: 'guest-backups' },
   storedDamaged: { part: 'guest-backups' },
   storeGone: { part: 'backup-server' },
   storeFull: { part: 'backup-server' },
@@ -22,5 +23,6 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>>
   jobGc: { part: 'backup-server' },
   noGc: { part: 'backup-server' },
   noVerify: { part: 'backup-server' },
+  attacked: { route: { view: 'security' } },
   oldKey: { part: 'connected-servers' },
 };

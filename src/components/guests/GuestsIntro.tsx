@@ -1,6 +1,6 @@
 import { ArrowRightLeft, Plus } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -43,7 +43,7 @@ export function GuestsIntro() {
             <Button
               variant="ghost"
               icon={<ArrowRightLeft className="h-4 w-4" aria-hidden />}
-              onClick={() => (window.location.hash = toHash({ view: 'moves' }))}
+              onClick={() => openPage({ view: 'moves' })}
             >
               {moves.card.title}
             </Button>

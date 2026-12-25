@@ -1,13 +1,14 @@
 import { csvFile } from '../lib/csv.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
-import { derive } from '../model/derive.ts';
+import { derive, isTwoSites, serversAt } from '../model/derive.ts';
 import type { Guest } from '../model/guests.ts';
 import { MOVE_STEPS, MoveSchema, MAX_MOVES, type Move, type MoveStep, type ProjectConfig } from '../model/schema.ts'; // prettier-ignore
 import type { ServerFacts } from '../model/serverFacts.ts';
-import { cpuAdvice, guestNetworks, guestStorages, networkCalled } from './guestGuide.ts';
+import { cpuAdvice, guestNetworks, guestStorages, local, networkCalled } from './guestGuide.ts';
 import { ESXI_STORAGE, HYPERV_STORAGE, MIGRATION_LINK_GBPS } from './migration.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
+import { nodeInfo } from './networkRenderer.ts';
 
 /**
  * The VMs that move here from VMware or Hyper-V, one by one: read from a list, spread over evenings,
@@ -125,6 +126,7 @@ export function parseMoves(text: string, config: ProjectConfig, plan: NetworkPla
       ...{ id: `m${moves.length + 1}`, name, os: cell('os').slice(0, 160) },
       firmware: /uefi|efi|^2$/.test(firmware) ? 'uefi' : /bios|^1$/.test(firmware) ? 'bios' : '',
       cores: Math.round(number(cell('cores'))),
+      ...(at.has('vlan') || vlan > 0 ? { oldVlan: Math.min(4094, Math.round(vlan)) } : {}),
       memoryGb: number(cell('memoryGb')) || Math.round(number(cell('memoryMb')) / 102.4) / 10,
       disks: disks.length > 0 ? disks : mib > 0 ? [Math.ceil(mib / 1024)] : [],
       ...{
@@ -174,10 +176,18 @@ export function mergeMoves(had: readonly Move[], read: readonly Move[]): Move[] 
 export function movesCsv(moves: readonly Move[], locale: Locale): string {
   const t = MESSAGES[locale].moves;
   return csvFile(
-    ['Name', 'OS', 'Firmware', 'CPUs', 'RAM (GB)', 'Disks (GB)', 'Network', 'IP', 'MAC', 'Depends on', 'Evening', 'ID', t.state, t.day, t.who, t.note], // prettier-ignore
+    ['Name', 'OS', 'Firmware', 'CPUs', 'RAM (GB)', 'Disks (GB)', 'Network', 'VLAN', 'IP', 'MAC', 'Depends on', 'Evening', 'ID', t.state, t.day, t.who, t.note], // prettier-ignore
     moves.map((m) => [
       ...[m.name, m.os, m.firmware, m.cores || '', m.memoryGb || '', m.disks.join(' ')],
-      ...[m.oldNetwork, m.address, m.mac, m.dependsOn, m.evening || '', m.vmid ?? ''],
+      ...[
+        m.oldNetwork,
+        m.oldVlan ?? '',
+        m.address,
+        m.mac,
+        m.dependsOn,
+        m.evening || '',
+        m.vmid ?? '',
+      ],
       ...[t.states[m.state], m.day ?? '', m.who, m.note],
     ]),
   );
@@ -187,10 +197,13 @@ export function movesCsv(moves: readonly Move[], locale: Locale): string {
 
 export const isWindows = (m: Pick<Move, 'os'>): boolean => /windows|microsoft/i.test(m.os);
 /** Of Windows before Server 2016: the installer of the drivers may not run there. */
-const isOldWindows = (m: Pick<Move, 'os'>) =>
+export const isOldWindows = (m: Pick<Move, 'os'>) =>
   /windows\s*(server\s*)?(®\s*)?(2000|2003|2008|2012|xp|vista|7|8)/i.test(m.os);
 
-export type HintId = 'system' | 'dc' | 'tpm' | 'usb' | 'oldWindows' | 'mac' | 'snapshots' | 'large' | 'exchange' | 'sql' | 'network' | 'size'; // prettier-ignore
+export type HintId = 'system' | 'dc' | 'tpm' | 'usb' | 'appliance' | 'oldWindows' | 'mac' | 'snapshots' | 'large' | 'largeDb' | 'exchange' | 'sql' | 'network' | 'size'; // prettier-ignore
+/** A closed system of a vendor: nothing can be installed in it. */
+const isAppliance = (m: Pick<Move, 'name' | 'os'>) =>
+  /appliance|(^|[^a-z])ova($|[^a-z])|^other /i.test(`${m.name}\n${m.os}`) || /^other /i.test(m.os);
 /** From this size on the first evening shows whether the time is enough. */
 const LARGE_GB = 1000;
 export const sizeGb = (m: Pick<Move, 'disks'>): number => m.disks.reduce((a, b) => a + b, 0);
@@ -198,18 +211,20 @@ export const sizeGb = (m: Pick<Move, 'disks'>): number => m.disks.reduce((a, b) 
 /** What to think of with this VM, the most important first. */
 export function moveHints(m: Move): HintId[] {
   const text = `${m.name} ${m.os}`;
+  const exchange = /exch|(^|[^a-z])ex\d/i.test(text);
+  const sql = /sql|oracle|postgres|datenbank|database|(^|[^a-z])db/i.test(text);
   return [
     ...(m.dc ? (['dc'] as const) : []),
     ...(m.tpm ? (['tpm'] as const) : []),
     ...(m.usb ? (['usb'] as const) : []),
+    ...(isAppliance(m) ? (['appliance'] as const) : []),
     ...(isOldWindows(m) ? (['oldWindows'] as const) : []),
     ...(m.keepMac ? (['mac'] as const) : []),
     ...(m.snapshots ? (['snapshots'] as const) : []),
-    ...(/exchange|(^|[^a-z])ex\d/i.test(text) ? (['exchange'] as const) : []),
-    ...(/sql|oracle|postgres|datenbank|database|(^|[^a-z])db/i.test(text)
-      ? (['sql'] as const)
-      : []),
-    ...(sizeGb(m) >= LARGE_GB ? (['large'] as const) : []),
+    ...(exchange ? (['exchange'] as const) : []),
+    ...(sql ? (['sql'] as const) : []),
+    // The files of a running database cannot be copied beforehand. A domain controller is built anew.
+    ...(sizeGb(m) >= LARGE_GB && !m.dc ? ([exchange || sql ? 'largeDb' : 'large'] as const) : []),
     ...(!m.network && m.oldNetwork ? (['network'] as const) : []),
     ...(!m.os ? (['system'] as const) : []),
     ...(sizeGb(m) === 0 ? (['size'] as const) : []),
@@ -256,8 +271,13 @@ export function suggestEvenings(moves: readonly Move[], config: ProjectConfig): 
     units.set(root(m.id), [...(units.get(root(m.id)) ?? []), m]);
   const cost = (u: Move[]) => u.reduce((n, m) => n + minutes(m), 0);
   const sorted = [...units.values()].sort((a, b) => cost(a) - cost(b));
+  // That its network is not chosen yet holds for all of them at first.
+  const plain = (m: Move) => moveHints(m).every((h) => h === 'network');
+  const isTest = (u: Move[]) => /(^|[^a-z])(test|lab|demo|temp|tmp)/i.test(u[0]!.name);
   const test =
-    sorted.find((u) => u.length === 1 && !isWindows(u[0]!) && moveHints(u[0]!).length === 0) ??
+    // One called so is missed by nobody.
+    sorted.find((u) => u.length === 1 && isTest(u) && plain(u[0]!)) ??
+    sorted.find((u) => u.length === 1 && !isWindows(u[0]!) && plain(u[0]!)) ??
     sorted.find((u) => u.length === 1) ??
     sorted[0];
   const done = Math.max(0, ...moves.filter((m) => m.state !== 'planned').map((m) => m.evening));
@@ -328,6 +348,8 @@ export interface MoveCommands {
   make: CommandPart[];
   /** Once it runs and somebody has looked at it. */
   finish: string;
+  /** `finish` also copies it to another server all the time: high availability starts it from there. */
+  replicated: boolean;
   /** Moves the system disk of Windows to VirtIO: a small disk first, then the change; null = no Windows. */
   virtio: [first: string, then: string] | null;
   /** Back to the old platform: switches it off here, for good. */
@@ -349,6 +371,47 @@ export function foundIn(source: 'vmware' | 'hyperv', pasted: string): string {
   return /^[^\n]+\.vhdx?$/i.test(name) ? name : '';
 }
 
+/** Where the exports of Hyper-V go, without a backslash at the end. */
+export const exportFolder = (config: ProjectConfig): string =>
+  (config.migration.folder || 'D:\\export').replace(/\\+$/, '');
+export const pathPs = (path: string): string => (/^[\w:\\.-]+$/.test(path) ? path : quotedPs(path));
+
+/**
+ * What keeps a VM going when its server fails: high availability, and before it, where every
+ * server has disks of its own, the copy on another one. Without the copy it could not start there.
+ */
+function safetyOf(
+  id: number | string,
+  m: Move,
+  config: ProjectConfig,
+): {
+  ha: boolean;
+  replicate: string[];
+  /** It may only start where its copy is: said with a rule, or before Proxmox VE 9 with a group. */
+  only?: 'rule' | 'group';
+} {
+  const d = derive(config);
+  const storage = guestStorages(config, false)[0];
+  const wanted = d.isCluster && config.cluster.haRequired && !m.usb;
+  if (storage?.kind !== 'zfs-replication') return { ha: wanted && !local(storage), replicate: [] };
+  if (!wanted) return { ha: false, replicate: [] };
+  const names = Array.from({ length: config.cluster.nodeCount }, (_, i) => nodeInfo(config, i + 1).hostname); // prettier-ignore
+  const other = (n: number): string => {
+    // With two rooms the copy belongs in the other one.
+    const near = isTwoSites(config) ? serversAt(config, 0).includes(n) : null;
+    const far = near === null ? [] : serversAt(config, near ? 1 : 0);
+    return names[(far[(n - 1) % far.length] ?? (n % names.length) + 1) - 1]!;
+  };
+  return {
+    ha: true,
+    ...(names.length > 2 ? { only: config.meta.pveVersion === 9 ? 'rule' : 'group' } : {}), // prettier-ignore
+    replicate: [
+      `case $(hostname) in ${names.map((h, i) => `${h}) TO=${other(i + 1)};;`).join(' ')} esac`,
+      `pvesr create-local-job ${id}-0 "$TO" --schedule "*/15" && pvesr schedule-now ${id}-0`,
+    ],
+  };
+}
+
 /** Everything for one VM, with its own values in it; what is not known stands in <…>. */
 export function moveCommands(
   m: Move,
@@ -362,18 +425,24 @@ export function moveCommands(
   const store = guestStorages(config, false)[0]?.id ?? 'local-zfs';
   const networks = guestNetworks(config, plan);
   const net = networkCalled(networks, m.network) ?? networks[0]!;
-  const model = m.keepMac && m.mac ? `virtio=${m.mac}` : 'virtio';
+  // The drivers may be missing in an old Windows; it has one for this card.
+  const card = isOldWindows(m) ? 'e1000' : 'virtio';
+  const model = m.keepMac && m.mac ? `${card}=${m.mac}` : card;
   const nic = `--net0 ${model},bridge=${net.bridge}${net.tag === null ? '' : `,tag=${net.tag}`}`;
   const windows = isWindows(m);
   // Generation 1 started from IDE, so the system has the driver for it; it takes three disks.
   const hyperv = config.migration.source === 'hyperv';
   const bus = hyperv && m.firmware !== 'uefi' && m.disks.length < 4 ? 'ide' : 'sata';
-  const ha = derive(config).isCluster && config.cluster.haRequired && !m.usb;
+  const { ha, replicate, only } = safetyOf(id, m, config);
   const finish = [
     `qm set ${id} --agent enabled=1 --onboot 1`,
-    ...(ha ? [`ha-manager add vm:${id} --state started`] : []),
+    ...replicate,
+    ...(ha && only !== 'group' ? [`ha-manager add vm:${id} --state started`] : []),
+    ...(ha && only === 'rule' ? [`ha-manager rules add node-affinity vm${id} --resources vm:${id} --nodes "$(hostname),$TO" --strict 1`] : []), // prettier-ignore
+    ...(ha && only === 'group' ? [`ha-manager groupadd vm${id} --nodes "$(hostname),$TO" --restricted 1 && ha-manager add vm:${id} --state started --group vm${id}`] : []), // prettier-ignore
+    ...(replicate.length > 0 ? ['pvesr status'] : []),
   ].join('\n');
-  const back = [...(ha ? [`ha-manager remove vm:${id}`] : []), `qm set ${id} --onboot 0`, `qm shutdown ${id}`].join('\n'); // prettier-ignore
+  const back = [...(ha ? [`ha-manager remove vm:${id}`] : []), ...(replicate.length > 0 ? [`pvesr delete ${id}-0`] : []), `qm set ${id} --onboot 0`, `qm shutdown ${id}`].join('\n'); // prettier-ignore
   // In two parts: whoever copies has to look whether Windows found the small disk in between.
   const virtio: MoveCommands['virtio'] = !windows
     ? null
@@ -385,24 +454,25 @@ export function moveCommands(
           `[ -n "$V" ] && qm set ${id} --delete ${bus}0 && qm set ${id} --scsi0 "$V",discard=on,iothread=1,ssd=1 --boot order=scsi0 && qm start ${id}`,
         ].join('\n'),
       ];
-  const common = { finish, back, virtio, storage: store, network: net.label, bridge: net.bridge, vlan: net.tag }; // prettier-ignore
+  const folder = exportFolder(config);
+  const common = { finish, replicated: replicate.length > 0, back, virtio, storage: store, network: net.label, bridge: net.bridge, vlan: net.tag }; // prettier-ignore
   if (hyperv) {
     const uefi = m.firmware === 'uefi';
     const disks = Math.max(1, m.disks.length);
-    const folder = `/mnt/pve/${HYPERV_STORAGE}/${m.name}/Virtual Hard Disks`;
+    const share = `/mnt/pve/${HYPERV_STORAGE}/${m.name}/Virtual Hard Disks`;
     const file = (k: number) => found[k] || `<DISK${disks > 1 ? k + 1 : ''}>.vhdx`;
     return {
       ...common,
       old: [
         { id: 'stop', text: `Stop-VM -Name ${quotedPs(m.name)}` },
-        { id: 'export', text: `Export-VM -Name ${quotedPs(m.name)} -Path D:\\export` },
+        { id: 'export', text: `Export-VM -Name ${quotedPs(m.name)} -Path ${pathPs(folder)}` },
         {
           id: 'files',
-          text: `Get-ChildItem ${quotedPs(`D:\\export\\${m.name}\\Virtual Hard Disks`)}`,
+          text: `Get-ChildItem ${quotedPs(`${folder}\\${m.name}\\Virtual Hard Disks`)}`,
         },
       ],
       make: [
-        { id: 'see', text: `ls -1N ${quoted(folder)}` },
+        { id: 'see', text: `ls -1N ${quoted(share)}` },
         {
           id: 'create',
           text: [
@@ -414,7 +484,7 @@ export function moveCommands(
         },
         {
           id: 'disks',
-          text: Array.from({ length: disks }, (_, i) => `qm disk import ${id} ${quoted(`${folder}/${file(i)}`)} ${store} --target-disk ${bus}${i}`).join('\n'), // prettier-ignore
+          text: Array.from({ length: disks }, (_, i) => `qm disk import ${id} ${quoted(`${share}/${file(i)}`)} ${store} --target-disk ${bus}${i}`).join('\n'), // prettier-ignore
         },
         { id: 'start', text: `qm set ${id} --boot order=${bus}0 && qm start ${id}` },
       ],
@@ -432,6 +502,44 @@ export function moveCommands(
       { id: 'start', text: `qm start ${id}` },
     ],
   };
+}
+
+// ------------------------------------------------------------------- what they need here
+
+/**
+ * The VMs on the list that nobody else counts yet: neither planned in the project nor on the
+ * servers. A domain controller is built anew, and needs its place as well.
+ */
+export const stillToCome = (moves: readonly Move[], taken: ReadonlySet<number>): Move[] =>
+  moves.filter((m) => !m.vmid || !taken.has(m.vmid));
+
+/**
+ * How many VMs and how much data the design counts with. A list that was read is all of them;
+ * one that is filled in by hand is not, as long as the design knows of more.
+ */
+export function countMoves(
+  migrationBefore: ProjectConfig['migration'],
+  had: number,
+  moves: readonly Move[],
+  whole: boolean,
+): ProjectConfig['migration'] {
+  const migration = { ...migrationBefore };
+  delete migration.gb;
+  if (!whole && migration.vms > Math.max(had, moves.length)) return migration;
+  const gb = Math.round(moves.reduce((n, m) => n + sizeGb(m), 0));
+  return { ...migration, vms: moves.length, ...(gb > 0 ? { gb } : {}) };
+}
+
+/** Those that have to go along when one goes back: they need it, or it needs them. */
+export function goesAlong(m: Move, moves: readonly Move[]): Move[] {
+  const needs = (a: Move, b: Move) =>
+    a.dependsOn.split(/[,;]+/).some((x) => x.trim().toLowerCase() === b.name.trim().toLowerCase());
+  return moves.filter(
+    (x) =>
+      x.id !== m.id &&
+      (x.state === 'moved' || x.state === 'confirmed') &&
+      (needs(x, m) || needs(m, x)),
+  );
 }
 
 // ------------------------------------------------------------------- how far
@@ -479,19 +587,19 @@ export function moveStages(
 ): { id: Stage; state: 'done' | 'now' | 'later' }[] {
   const any = moves.length > 0;
   const planned = any && moves.every((m) => m.evening > 0);
-  const first = Math.min(...moves.filter((m) => m.evening > 0).map((m) => m.evening));
-  const test = moves.filter((m) => m.evening === first);
   const confirmed = (list: readonly Move[]) =>
     list.length > 0 && list.every((m) => m.state === 'confirmed');
   const done: [Stage, boolean][] = [
     ['list', any],
-    ['connect', connected || moves.some((m) => m.state !== 'planned')],
     ...(moves.some((m) => m.oldNetwork)
       ? [['networks', moves.every((m) => !m.oldNetwork || m.network !== '')] as [Stage, boolean]]
       : []),
     ['evenings', planned],
-    ['test', confirmed(test)],
-    ...(moves.length > test.length || !planned ? [['rest', confirmed(moves)] as [Stage, boolean]] : []), // prettier-ignore
+    // Planning needs no servers, this does.
+    ['connect', connected || moves.some((m) => m.state !== 'planned')],
+    // Whichever somebody took for the test.
+    ['test', moves.some((m) => m.state === 'confirmed')],
+    ...(moves.length > 1 || !planned ? [['rest', confirmed(moves)] as [Stage, boolean]] : []), // prettier-ignore
     ['last', over],
   ];
   const now = done.findIndex(([, d]) => !d);

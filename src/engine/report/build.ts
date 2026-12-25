@@ -456,12 +456,16 @@ const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale)
 /** What fails and what then happens, in two columns: the page has room for no more. */
 function pageBrings(c: Context): Block[] {
   const { brings } = MESSAGES[c.locale].engine.report.page;
+  const rows = failureRows(c);
+  // Two columns have no room for it, but whoever decides has to know it.
+  const { replicaLoss } = MESSAGES[c.locale].engine.report.failures;
   return [
     text(brings),
     table(
       MESSAGES[c.locale].engine.report.failures.head.slice(0, 2),
-      failureRows(c).map(([what, effect]) => [[{ text: what, bold: true }], effect]),
+      rows.map(([what, effect]) => [[{ text: what, bold: true }], effect]),
     ),
+    ...(rows.some(([, , happens]) => happens.includes(replicaLoss)) ? [text(replicaLoss)] : []),
   ];
 }
 
@@ -497,7 +501,18 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
   return [
     ...(rows.length ? [table(undefined, rows)] : []),
     ...(open ? [text(open)] : []),
-    ...(running ? [] : [text(t.notIncluded(b.missing.some((l) => l.id.startsWith('windows-'))))]),
+    ...(running
+      ? []
+      : [
+          text(
+            t.notIncluded(
+              b.missing.some((l) => l.id.startsWith('windows-')),
+              config.backup.offsiteCopy &&
+                (config.backup.solution === 'pbs' || config.backup.solution === 'pbs+veeam') &&
+                config.backup.pbsSubscription !== 'none',
+            ),
+          ),
+        ]),
   ];
 }
 
@@ -506,7 +521,8 @@ function pageMove({ config, locale, running }: Context): Block[] {
   if (running || !migrates(config)) return [];
   const t = MESSAGES[locale].engine.report.page.moving;
   const hours = likelyHours(config);
-  return [list([hours ? t.time(...hours) : t.timeOpen, t.down, t.back, t.risk])];
+  const line = config.migration.link.replace('G', ' GbE');
+  return [list([hours ? t.time(...hours, line) : t.timeOpen, t.down, t.back, t.risk])];
 }
 
 /** What has to be decided or done before it stands there. */
@@ -875,10 +891,18 @@ function migration({ config, locale }: Context): Block[] {
 /** The guests saved in the project, without drafts; a customer sees what there is, not how it is connected. */
 function guests({ project, config, plan, locale, level, running }: Context): Block[] {
   const live = readGuests(config, project.servers ?? {});
-  const saved = (project.guests ?? []).filter(
+  const known = (project.guests ?? []).filter(
     (g) => !g.draft && guestStatus(g, live).status !== 'gone',
   );
-  if (saved.length === 0) return [];
+  if (known.length === 0) return [];
+  // Beside guests that run, one that is only planned must not look as if it was there.
+  const ahead = new Set(live ? known.filter((g) => guestStatus(g, live).status === 'planned') : []);
+  const { plannedName } = MESSAGES[locale].engine.report.guests;
+  const saved = known.map((g) => {
+    if (ahead.has(g)) return { ...g, name: plannedName(g.name) };
+    const real = live?.guests.find((l) => l.id === g.id && sameKind(g, l));
+    return real ? { ...g, cores: real.cores, memoryGb: real.memoryGb } : g;
+  });
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;
   const gb = (x: number) => M.common.num(formatGb(x));
@@ -890,12 +914,26 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
       ? `${names[g.kind === 'container' ? 'container' : 'vm']}, ${name}`
       : names[guestSystem(g)];
   };
-  const total = guestTotals(saved);
-  const intro = text(t.intro(total.count, total.cores, gb(total.memoryGb), gb(total.diskGb)));
+  const later = saved.flatMap((g, i) => {
+    const as = known[i]!;
+    const other = [
+      as.cores !== g.cores && t.coresOf(as.cores),
+      as.memoryGb !== g.memoryGb && gb(as.memoryGb),
+    ].filter(Boolean);
+    return other.length > 0 ? [`${g.name}: ${other.join(', ')}`] : [];
+  });
+  const total = guestTotals(known.filter((g) => !ahead.has(g)));
+  const intro: Block[] = [
+    ...(total.count > 0
+      ? [text(t.intro(total.count, total.cores, gb(total.memoryGb), gb(total.diskGb)))]
+      : []),
+    ...(ahead.size > 0 ? [text(t.aheadText(ahead.size))] : []),
+    ...(later.length > 0 ? [note(t.otherSize(later.join('; ')))] : []),
+  ];
   const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(guestDiskGb(g))];
   if (level === 'overview')
     return [
-      intro,
+      ...intro,
       table(
         [t.name, t.purpose, t.system, t.cores, t.memory, t.disk],
         saved.map((g) => [g.name, g.purpose, system(g), ...size(g)]),
@@ -937,7 +975,7 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
   const disks = saved.flatMap((g) => g.disks.map((d) => ({ g, d })));
   const network = (id: string) => networkCalled(networks, id)?.label ?? (id || '–');
   return [
-    intro,
+    ...intro,
     table(
       [t.id, t.name, t.purpose, t.system, t.cores, t.memory, t.disk, t.storage],
       saved.map((g) => [

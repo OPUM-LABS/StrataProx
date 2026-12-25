@@ -1,7 +1,7 @@
 import { isCounted, type Fix } from '../../engine/fixes.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useLocale, useT, type Messages } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { formatEuro } from '../../model/licensing.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { usePendingEdits } from '../change/usePendingEdits.ts';
@@ -26,8 +26,7 @@ export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
     const before = projectStore.getState().config;
     solve(fix.config, fix.asChange ? title : null);
     if (fix.asChange) {
-      window.location.hash = toHash({ view: 'change' });
-      window.scrollTo({ top: 0 });
+      openPage({ view: 'change' });
     } else setFixed({ title, before, after: projectStore.getState().config });
   };
   return (
@@ -49,9 +48,7 @@ export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
             // They would count as how the cluster runs already.
             <div className="flex flex-col items-start gap-2">
               <p className="text-xs">{f.pending}</p>
-              <Button onClick={() => (window.location.hash = toHash({ view: 'change' }))}>
-                {f.toPending}
-              </Button>
+              <Button onClick={() => openPage({ view: 'change' })}>{f.toPending}</Button>
             </div>
           ) : (
             <div>

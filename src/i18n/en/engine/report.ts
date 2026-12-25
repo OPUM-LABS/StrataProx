@@ -357,12 +357,12 @@ export const report = {
       'What it costs to buy is not known yet: no prices have been entered on the order list.',
     missing: (n: number, all: number) =>
       `${n} of ${all} items have no price yet, so the sum will be higher.`,
-    notIncluded: (windows: boolean) =>
-      `Not included: power, installation by others, ${windows ? 'the Windows licences for these servers, ' : ''}and software that runs on it.`,
+    notIncluded: (windows: boolean, offsite: boolean) =>
+      `Not included: power, installation by others, ${windows ? 'the Windows licences for these servers, ' : ''}${offsite ? 'the subscription of the second backup server, ' : ''}and software that runs on it.`,
     today: (from: string) => `For comparison, per year today: ${from}`,
     moving: {
-      time: (from: number, to: number) =>
-        `Copying takes about ${from} to ${to} hours in all, spread over several evenings.`,
+      time: (from: number, to: number, line: string) =>
+        `Copying takes about ${from} to ${to} hours in all, spread over several evenings. This reckons with a line of ${line} to the old servers.`,
       timeOpen: 'How long it takes is known once the amount of data is.',
       down: 'Each system stands still while it moves, at an agreed time. One that nobody misses goes first, as a test.',
       back: 'Until the old environment is dismantled, every system can go back. What was changed since would then be lost.',
@@ -378,7 +378,7 @@ export const report = {
     orderBy: (day: string) => `Order the parts, for delivery by ${day}.`,
     build: 'Set it up, test each failure listed above and restore a backup.',
     move: (vms: number, from: string) =>
-      `Move ${vms ? `the ${vms} VMs` : 'the VMs'} from ${from}, a few at a time. The old system stays until everything runs.`,
+      `Move ${vms > 1 ? `the ${vms} VMs` : vms === 1 ? 'the VM' : 'the VMs'} from ${from}, a few at a time. The old system stays until everything runs.`,
     handOver: 'Hand it over with its documentation.',
   },
 
@@ -653,6 +653,14 @@ export const report = {
   },
 
   guests: {
+    coresOf: (n: number) => (n === 1 ? '1 core' : `${n} cores`),
+    otherSize: (list: string) =>
+      `The table shows what runs today. Another size is planned: ${list}.`,
+    plannedName: (name: string) => `${name} (planned)`,
+    aheadText: (n: number) =>
+      n === 1
+        ? 'One of them is only planned and does not exist on the servers yet.'
+        : `${n} of them are only planned and do not exist on the servers yet.`,
     intro: (count: number, cores: number, memory: string, disk: string) =>
       `${count === 1 ? 'One virtual machine or container is' : `${count} virtual machines and containers are`} recorded, with ${cores} virtual cores, ${memory} of memory and ${disk} of disk space in total.`,
     id: 'ID',

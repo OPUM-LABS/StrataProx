@@ -1,6 +1,6 @@
 import { ArrowRight, Check, CheckCheck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { foundIn, isWindows, moveCommands, stepNow, stepsDone, stepsOf, type CommandPart } from '../../engine/moves.ts'; // prettier-ignore
+import { foundIn, goesAlong, isOldWindows, isWindows, moveCommands, moveHints, stepNow, stepsDone, stepsOf, type CommandPart } from '../../engine/moves.ts'; // prettier-ignore
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -22,10 +22,16 @@ import { Where } from './Where.tsx';
  */
 export function MoveWay({
   move: v,
+  returning,
+  onReturn,
   onStep,
   onConfirm,
 }: {
   move: Move;
+  /** It goes back to the old platform: that comes first now. */
+  returning: boolean;
+  /** It is back there, or it stays here after all. */
+  onReturn: (back: boolean) => void;
   /** A step is over, or is to be done again. */
   onStep: (step: MoveStep, done: boolean) => void;
   onConfirm: (who: string) => void;
@@ -37,6 +43,10 @@ export function MoveWay({
   const plan = useNetworkPlan();
   const source = config.migration.source === 'hyperv' ? 'hyperv' : 'vmware';
   const windows = isWindows(v);
+  const old = isOldWindows(v);
+  const moves = useProject((s) => s.moves) ?? [];
+  const along = goesAlong(v, moves).map((x) => x.name);
+  const special = moveHints(v);
   const disks = Math.max(1, v.disks.length);
   const [pasted, setPasted] = useState<readonly string[]>([]);
   const found = pasted.map((x) => foundIn(source, x));
@@ -110,7 +120,15 @@ export function MoveWay({
     prepare: (
       <>
         <Place at={h.places[source === 'vmware' ? 'vmware' : 'hyperv']} also={h.places.vm} />
-        <StepText text={h.prepare[source](windows)} className="text-sm" />
+        <StepText
+          text={h.prepare[source]({
+            windows: old ? 'old' : windows ? 'new' : 'no',
+            tpm: v.tpm,
+            appliance: special.includes('appliance'),
+          })}
+          className="text-sm"
+        />
+        {windows && !old && <DriverCd source={source} />}
       </>
     ),
     off: (
@@ -138,7 +156,7 @@ export function MoveWay({
           <StepText
             text={h.clicks({
               ...{ id: String(v.vmid ?? ''), name: v.name, storage: c.storage, bridge: c.bridge },
-              ...{ vlan: c.vlan === null ? '' : String(c.vlan), windows, mac: v.keepMac },
+              ...{ vlan: c.vlan === null ? '' : String(c.vlan), windows, old, mac: v.keepMac },
             })}
             className="text-sm"
           />
@@ -156,7 +174,7 @@ export function MoveWay({
     look: (
       <>
         <Place at={h.places.web} also={h.places.vm} />
-        <StepText text={h.look(v.address)} className="text-sm" />
+        <StepText text={h.look(v.address, windows)} className="text-sm" />
         <button
           type="button"
           onClick={() => goToSection('moves-help')}
@@ -170,6 +188,7 @@ export function MoveWay({
       <>
         <Place at={h.places.shell} />
         <p className="max-w-3xl text-sm">{h.finishText}</p>
+        {c.replicated && <StepText text={h.finishCopy} className="text-sm" />}
         <Commands text={c.finish} className="" />
         <StepText text={h.finishAgent(windows)} className="text-sm" />
       </>
@@ -180,13 +199,48 @@ export function MoveWay({
         <p className="max-w-3xl text-sm">{h.virtioText}</p>
         <Commands text={c.virtio[0]} className="" />
         <StepText text={h.virtioThen} className="text-sm" />
+        <DriverCd source={source} />
         <Commands text={c.virtio[1]} className="" />
         <p className="max-w-3xl text-sm">{h.virtioAfter}</p>
       </>
     ),
   };
+  const wayBack = (
+    <>
+      <StepText text={h.goBackData} className="text-sm" />
+      {along.length > 0 && (
+        <p className="max-w-3xl border-l-4 border-amber-500 pl-3 text-sm">
+          {h.goBackAlong(along.join(', '))}
+        </p>
+      )}
+      <StepText text={h.goBackText[source]} className="text-sm" />
+      <Commands text={c.back} />
+    </>
+  );
   return (
     <ol className="flex flex-col gap-2">
+      {returning && (
+        <li className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
+          <p className="text-sm font-semibold">{h.goBackNow(v.name)}</p>
+          <p className="max-w-3xl text-sm">{h.goBackIntro}</p>
+          {wayBack}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              icon={<Check className="h-4 w-4" aria-hidden />}
+              onClick={() => onReturn(true)}
+            >
+              {h.goBackDone}
+            </Button>
+            <Button variant="ghost" onClick={() => onReturn(false)}>
+              {h.goBackNot}
+            </Button>
+          </div>
+        </li>
+      )}
+      {v.state === 'back' && (
+        <li className="max-w-3xl border-l-4 border-slate-400 pl-3 text-sm">{h.goBackAgain}</li>
+      )}
       {steps.map((s, i) => {
         const done = over.has(s);
         const next = steps.find((x, k) => k > i && !over.has(x));
@@ -199,7 +253,7 @@ export function MoveWay({
               label={String(i + 1)}
               title={titleOf(s)}
               state={done ? 'done' : s === now ? 'now' : 'later'}
-              startsOpen={s === now}
+              startsOpen={s === now && !returning}
             >
               {body[s]}
               {s === 'look' && !done ? (
@@ -247,13 +301,24 @@ export function MoveWay({
           </li>
         );
       })}
-      <li>
-        <Fold key={v.state} title={h.goBack} text={h.goBackIntro} startsOpen={v.state === 'back'}>
-          <StepText text={h.goBackText[source]} className="text-sm" />
-          <Commands text={c.back} />
-        </Fold>
-      </li>
+      {!returning && v.state !== 'back' && (
+        <li>
+          <Fold title={h.goBack} text={h.goBackIntro}>
+            {wayBack}
+          </Fold>
+        </li>
+      )}
     </ol>
+  );
+}
+
+/** Where the drivers for Windows come from, and how they get into the VM. */
+export function DriverCd({ source }: { source: 'vmware' | 'hyperv' }) {
+  const { cd } = useT().moves.how;
+  return (
+    <Fold title={cd.title}>
+      <StepText text={cd.text[source]} className="text-sm" />
+    </Fold>
   );
 }
 

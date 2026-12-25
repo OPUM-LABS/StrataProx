@@ -24,8 +24,13 @@ import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { scrollBehavior } from '../../lib/scroll.ts';
 import { RightsPicker } from './RightsPicker.tsx';
 import { UnlockedForm, type Unlocking } from './Unlock.tsx';
+
+/** What is shown only once has to be seen: the code of an invitation. */
+const intoView = (el: HTMLElement | null) =>
+  el?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
 
 type Doing = { what: 'add' } | { what: 'role' | 'invite' | 'remove'; user: UserInfo };
 
@@ -186,16 +191,18 @@ export function UsersSection({
   return (
     <FormSection id="access-users" title={t.title} description={t.text}>
       {invited && (
-        <Banner tone="info" title={t.pass(invited.name)} onDismiss={() => setInvited(null)}>
-          <p>{t.passText(new Date(invited.until).toLocaleDateString(dates))}</p>
-          <Commands
-            text={t.message(
-              new URL('./join', window.location.href.split('#')[0]).href,
-              invited.name,
-              invited.code,
-            )}
-          />
-        </Banner>
+        <div ref={intoView} className="scroll-mt-24">
+          <Banner tone="info" title={t.pass(invited.name)} onDismiss={() => setInvited(null)}>
+            <p>{t.passText(new Date(invited.until).toLocaleDateString(dates))}</p>
+            <Commands
+              text={t.message(
+                new URL('./join', window.location.href.split('#')[0]).href,
+                invited.name,
+                invited.code,
+              )}
+            />
+          </Banner>
+        </div>
       )}
       {!users.some((u) => u.role === 'admin' && u.name !== me && u.state === 'ready') && (
         <p className="rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-2 text-sm">

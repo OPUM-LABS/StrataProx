@@ -8,6 +8,7 @@ export const backupState = {
     others === 0
       ? `The newest backup of ${n === 1 ? 'the guest' : `all ${n} guests`} is younger than ${days} days.`
       : `The newest backup of the ${n === 1 ? 'guest' : `${n} guests`} known to be in a job is younger than ${days} days. Of ${others} more, no job is known.`,
+  nowhere: (names: string) => `No backup of ${names} was found, and no job for them is known.`,
   damaged: (guests: string) =>
     `The backup server found damage in the newest backup of: ${guests}. Make a new one now.`,
   checked: (n: number) =>

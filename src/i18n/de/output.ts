@@ -638,6 +638,7 @@ export const output: Translation<typeof en> = {
         n === 0
           ? 'alle Server sind aktuell'
           : `etwas zu installieren auf ${n} von ${all} ${all === 1 ? 'Server' : 'Servern'}`,
+      comparing: 'noch nicht verglichen',
       attacked: (n) =>
         n === 1 ? '1 Lücke wird für Angriffe benutzt' : `${n} Lücken werden für Angriffe benutzt`,
       repair: (n) =>

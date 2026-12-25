@@ -19,6 +19,8 @@ import { pickProjectData, projectStore, useProject } from '../../store/projectSt
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+import { Fold } from '../ui/Fold.tsx';
+import { StepText } from '../ui/StepText.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -423,6 +425,8 @@ function AssignForm({
       className="flex flex-wrap items-end gap-3"
       onSubmit={(e) => {
         e.preventDefault();
+        const host = servers.find((s) => String(s.index) === server)?.hostname ?? '';
+        if (!window.confirm(t.assignConfirm(host, disks.pattern))) return;
         void act(async () => {
           // The answer is made from the copy the service keeps: send what changed here first.
           await serviceProjects()?.pass();
@@ -524,6 +528,11 @@ function AssignForm({
       <Button type="submit" variant="primary" disabled={!ready}>
         {t.assign}
       </Button>
+      <div className="basis-full">
+        <Fold title={t.disksHow.title}>
+          <StepText text={t.disksHow.text} className="text-sm" />
+        </Fold>
+      </div>
     </form>
   );
 }

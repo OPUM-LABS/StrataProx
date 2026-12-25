@@ -2,6 +2,7 @@ import { CircleCheck, CircleHelp, Plug, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { keepText } from '../../engine/backupJobs.ts';
 import {
+  alsoDeletes,
   daysToFull,
   dedupOf,
   growthOf,
@@ -44,7 +45,12 @@ export function BackupServerSection() {
   const { known, backup } = useReading(useInto());
   if (!facts && !there) return null;
   return (
-    <FormSection id="backup-server" title={s.title} question={s.question}>
+    <FormSection
+      id="backup-server"
+      terms={['pbs', 'retention', 'garbageCollection']}
+      title={s.title}
+      question={s.question}
+    >
       {facts && backup?.outdated && (
         <p className="text-sm text-amber-800 dark:text-amber-300">
           {t.service.reads.outdated}{' '}
@@ -272,6 +278,9 @@ function Jobs({ facts: b }: { facts: BackupServerFacts }) {
   const locale = useLocale();
   const dates = useDateLocale();
   const jobs = b.jobs.filter((j) => j.schedule !== '' || j.end !== null || j.kind === 'gc');
+  // Proxmox VE deletes too, by its own jobs: then the shorter of both is what counts.
+  const own = alsoDeletes(useProject((x) => x.config));
+  const prune = jobs.find((j) => j.kind === 'prune' && j.keep)?.keep;
   if (jobs.length === 0) return <p className="text-sm">{s.noJobs}</p>;
   return (
     <div className="overflow-x-auto">
@@ -339,6 +348,11 @@ function Jobs({ facts: b }: { facts: BackupServerFacts }) {
           ))}
         </tbody>
       </table>
+      {own && prune && keepText(own, locale) !== keepText(prune, locale) && (
+        <p className="mt-2 max-w-prose border-l-4 border-amber-500 pl-3 text-sm">
+          {s.twoRules(keepText(own, locale), keepText(prune, locale))}
+        </p>
+      )}
     </div>
   );
 }

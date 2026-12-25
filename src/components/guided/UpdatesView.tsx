@@ -20,7 +20,7 @@ import {
   type ServerUpdates,
 } from '../../engine/updateRound.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
@@ -203,7 +203,7 @@ export function UpdatesView({ only }: { only?: number }) {
               config={config}
               hostOf={hostOf}
               back={<BackStep to={backTo} onBack={back} />}
-              onDone={() => (window.location.hash = toHash({ view: 'operation' }))}
+              onDone={() => openPage({ view: 'operation' })}
             />
           )}
         </GuidePart>

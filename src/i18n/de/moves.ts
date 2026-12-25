@@ -1,5 +1,16 @@
 import type { Translation } from '../types.ts';
-import type { moves as en } from '../en/moves.ts';
+import type { moves as en, PrepareFor } from '../en/moves.ts';
+
+const driversDe = ({ windows }: PrepareFor) =>
+  windows === 'new'
+    ? '- **Treiber:** Installiere jetzt `virtio-win-guest-tools.exe` von der CD „virtio-win“, solange Windows noch läuft. Auf der alten Plattform schaden sie nicht.\n'
+    : windows === 'old'
+      ? '- **Treiber:** Lass sie für später. In diesem alten Windows läuft das Installationsprogramm vielleicht nicht, und es startet auch ohne sie.\n'
+      : '';
+const bitlockerDe = ({ tpm }: PrepareFor) =>
+  tpm
+    ? '- **BitLocker:** Halte den Wiederherstellungsschlüssel bereit, und direkt vor dem Herunterfahren: `Suspend-BitLocker -MountPoint C: -RebootCount 0`\n'
+    : '';
 
 export const moves: Translation<typeof en> = {
   title: 'VMs hierher umziehen',
@@ -31,6 +42,10 @@ export const moves: Translation<typeof en> = {
       connect: [
         'Als Nächstes: Proxmox VE die alte Plattform erreichen lassen',
         'Das machst du einmal. Für die Benutzer ändert sich nichts.',
+      ],
+      wait: [
+        'Geplant. Es geht weiter, wenn deine neuen Server laufen',
+        'Dann öffnest du den Weg zur alten Plattform und ziehst die erste VM um, als Test. Bis dahin kannst du hier alles ändern.',
       ],
       networks: [
         'Als Nächstes: sagen, welches alte Netz welches neue ist',
@@ -122,6 +137,9 @@ export const moves: Translation<typeof en> = {
     empty: 'Von Hand ausfüllen',
     emptyText: 'Eine leere Tabelle für Excel; lade sie danach hier.',
     add: 'Eine VM hinzufügen',
+    partOf: (n, all) =>
+      `Die Planung nennt ${all} VMs, diese Liste hat ${n}. Die Planung rechnet weiter mit ihrer eigenen Zahl und ihrer eigenen Datenmenge.`,
+    whole: 'Die Liste ist vollständig',
     bad: 'In dieser Datei gibt es keine Spalte mit Namen. Die erste Zeile muss sagen, was die Spalten sind, zum Beispiel „Name“.',
     read: (n, skipped) =>
       `${n} ${n === 1 ? 'VM' : 'VMs'} gelesen${skipped ? `, ${skipped} ${skipped === 1 ? 'Zeile' : 'Zeilen'} ohne Namen ausgelassen` : ''}.`,
@@ -129,7 +147,7 @@ export const moves: Translation<typeof en> = {
   },
   evenings: {
     title: 'Welche wann?',
-    text: 'Zuerst eine kleine VM, die niemand vermisst. Dann von klein nach gross, zusammen, was voneinander abhängt. Domänencontroller am Schluss.',
+    text: 'Zuerst eine kleine VM, die niemand vermisst. Dann von klein nach gross, zusammen, was voneinander abhängt („Hängt ab von“, in den Angaben zu einer VM). Domänencontroller am Schluss: Sie werden neu gebaut.',
     hours: 'Stunden pro Abend',
     suggest: 'Abende vorschlagen',
     suggestAgain: 'Neu vorschlagen',
@@ -138,6 +156,11 @@ export const moves: Translation<typeof en> = {
     test: 'der Test',
     sum: (time) => `insgesamt ${time}`,
     tooLong: 'Das ist mehr, als du hast. Verschieb etwas auf einen anderen Abend.',
+    line: 'Leitung zu den alten Hosts',
+    lineHint: 'Alle Zeiten auf dieser Seite bauen darauf auf.',
+    day: (n) => `Tag von Abend ${n}`,
+    changed: 'Die Abende sind neu vorgeschlagen.',
+    undo: 'Meine zurückholen',
   },
   down: (time) => `steht etwa ${time} still`,
   range: (from, to) => `${from} bis ${to}`,
@@ -145,6 +168,11 @@ export const moves: Translation<typeof en> = {
     title: 'Welches Netz ist welches?',
     text: 'Links, wie es auf der alten Plattform heisst, rechts das aus dieser Planung. Es gilt für jede VM darin.',
     open: 'wählen …',
+    vlan: (n) => `VLAN ${n}`,
+    other: (old, here) =>
+      `Dort ist es VLAN ${old}, hier ${here}. Die VMs behalten ihre Adressen nur, wenn beides dasselbe Netz ist: Frag, wer die Switches betreut.`,
+    untagged: 'kein VLAN',
+    missing: 'Ist das Netz, das du brauchst, nicht dabei? Ein Netz für VMs hinzufügen',
     vms: (n) => (n === 1 ? '1 VM' : `${n} VMs`),
   },
   min: (n) => `${n} Min.`,
@@ -164,12 +192,14 @@ export const moves: Translation<typeof en> = {
     goOn: (n, all) => `Weiter (${n} von ${all} erledigt)`,
     close: 'Schliessen',
     moved: 'Sie ist umgezogen',
+    built: 'Der neue läuft',
     confirmed: 'Sie funktioniert',
     back: 'Sie muss zurück',
     again: 'Noch einmal versuchen',
     remove: 'Gehört nicht zum Umzug',
     removeConfirm: (name) => `${name} von der Liste nehmen? Mit der VM passiert nichts.`,
   },
+  stepsLeft: (n) => (n === 1 ? '1 Schritt ist noch offen' : `${n} Schritte sind noch offen`),
   confirmText: 'Wer arbeitet damit und sagt, dass es geht?',
   fields: {
     name: 'Name',
@@ -193,7 +223,7 @@ export const moves: Translation<typeof en> = {
   },
   hints: {
     dc: {
-      short: 'Domänencontroller',
+      short: 'Domänencontroller: neu bauen',
       text: `**Zieh ihn nicht um.** Microsoft rät davon ab, einen Domänencontroller zu kopieren, und zwei Kopien beschädigen das Verzeichnis. Bau stattdessen einen neuen:
 1. Erstelle hier eine neue VM mit Windows Server und nimm sie als Domänencontroller in die Domäne auf.
 2. Prüfe, ob beide sich einig sind: \`dcdiag\` und \`repadmin /replsummary\` zeigen keine Fehler.
@@ -208,18 +238,26 @@ export const moves: Translation<typeof en> = {
       short: 'USB-Gerät',
       text: 'Ein Dongle in einem Server bindet die VM an diesen Server: Sie kann nicht wandern, und HA muss aus bleiben. Ein USB-Geräteserver im Netz oder eine Lizenz ohne Dongle vermeidet das. Eingebunden wird er unter Hardware → Hinzufügen → USB-Gerät.',
     },
+    appliance: {
+      short: 'geschlossenes System',
+      text: 'Darin lässt sich nichts installieren oder entfernen. Frag den Hersteller nach einer Version für Proxmox VE oder KVM (oft eine `.qcow2`-Datei) und übernimm die Einstellungen: Das ist ruhiger, als sie umzuziehen. Ziehst du sie trotzdem um, teste sie, bevor du sie brauchst.',
+    },
     oldWindows: {
       short: 'altes Windows',
-      text: 'Vor Server 2016 läuft das Installationsprogramm der neuesten Treiber-CD vielleicht nicht. Die Treiber sind noch darauf: Installiere sie von Hand im Geräte-Manager, oder nimm eine ältere CD. Ohne Treiber läuft es mit IDE und der Netzwerkkarte „Intel E1000“, nur langsamer. Es bekommt keine Sicherheitsupdates mehr: Gib ihm ein eigenes Netz.',
+      text: 'Vor Server 2016 läuft das Installationsprogramm der neuesten Treiber-CD vielleicht nicht. Die Treiber sind noch darauf: Installiere sie von Hand im Geräte-Manager, oder nimm eine ältere CD. Ohne Treiber läuft es mit IDE und der Netzwerkkarte „Intel E1000“, nur langsamer; die Befehle unten nehmen diese Karte. Es bekommt keine Sicherheitsupdates mehr: Gib ihm ein eigenes Netz.',
     },
     mac: { short: 'feste MAC-Adresse', text: 'Sie bleibt: Der Befehl unten enthält sie.' },
     snapshots: {
-      short: 'Snapshots',
-      text: 'Lösche sie (bei Hyper-V: Prüfpunkte) zuerst auf der alten Plattform und warte, bis sie zusammengeführt sind. Sonst ist der Import sehr langsam, oder der Disk fehlen die neuesten Daten.',
+      short: 'Snapshots (Prüfpunkte)',
+      text: 'Lösche sie zuerst auf der alten Plattform und warte, bis sie zusammengeführt sind. Sonst ist der Import sehr langsam, oder der Disk fehlen die neuesten Daten.',
     },
     large: {
       short: 'gross',
       text: 'Sie steht lange still. Nimm ein Wochenende, oder kopiere die Daten vorher: hier eine neue VM, die Dateien mit `robocopy /MIR` oder `rsync`, während die alte läuft, und am Abend nur noch, was sich geändert hat.',
+    },
+    largeDb: {
+      short: 'gross',
+      text: 'Sie steht lange still: Nimm ein Wochenende. Kopiere die Dateien einer Datenbank nicht, während sie läuft, sie wären beschädigt. Reicht die Zeit nicht: Bau hier eine neue VM, spiel vorher ein Backup der Datenbank ein und am Abend nur noch das letzte Log-Backup.',
     },
     exchange: {
       short: 'Exchange',
@@ -230,14 +268,14 @@ export const moves: Translation<typeof en> = {
       text: 'Fahr sie sauber herunter, ohne dass jemand damit arbeitet. Mach direkt davor auch ein Backup der Datenbank selbst: Das ist der schnellste Weg zurück.',
     },
     network: {
-      short: 'Netz offen',
+      short: 'Netz noch nicht gewählt',
       text: 'Wähle oben unter „Welches Netz ist welches?“ oder unten nur für diese VM.',
     },
     system: {
-      short: 'System offen',
+      short: 'System nicht bekannt',
       text: 'Trag unten ein, welches System darin läuft: Windows braucht mehr Schritte als Linux.',
     },
-    size: { short: 'Grösse offen', text: 'Ohne ihre Grösse gibt es keine Zeit.' },
+    size: { short: 'Grösse nicht bekannt', text: 'Ohne ihre Grösse gibt es keine Zeit.' },
   },
   how: {
     where: 'Wo tippe ich das ein?',
@@ -269,16 +307,28 @@ Es geht auf jedem Server des Clusters. Mach alles für eine VM auf demselben Ser
     details: 'Angaben zu dieser VM',
     detailsText: 'Aus der Liste. Ändere, was nicht stimmt: Die Befehle unten richten sich danach.',
     prepare: {
-      vmware: (windows) => `Am besten am Tag davor. Die VM läuft weiter.
+      vmware: (o) => `Am besten am Tag davor. Die VM läuft weiter.
 - **Backup:** Mach ein letztes. Zusammen mit der alten VM ist es dein Weg zurück.
 - **Snapshots:** Lösche sie in VMware und warte, bis das vorbei ist.
 - **Adressen:** Schreib IP-Adresse, Maske, Gateway und DNS auf. Lass sie in der VM, wie sie sind.
-${windows ? '- **Treiber:** Installiere jetzt `virtio-win-guest-tools.exe` von der CD „virtio-win“, solange Windows noch läuft. Auf der alten Plattform schaden sie nicht.\n' : ''}- **VMware Tools:** Entferne sie ganz am Schluss, direkt bevor du die VM herunterfährst. Später ist es schwierig, und ohne sie kann sie ihr Netz verlieren.`,
-      hyperv: (windows) => `Am besten am Tag davor. Die VM läuft weiter.
+${driversDe(o)}${bitlockerDe(o)}${o.appliance ? '' : '- **VMware Tools:** Entferne sie ganz am Schluss, direkt bevor du die VM herunterfährst. Später ist es schwierig, und ohne sie kann sie ihr Netz verlieren.'}`,
+      hyperv: (o) => `Am besten am Tag davor. Die VM läuft weiter.
 - **Backup:** Mach ein letztes. Zusammen mit der alten VM ist es dein Weg zurück.
 - **Prüfpunkte:** Lösche sie in Hyper-V und warte, bis sie zusammengeführt sind.
 - **Adressen:** Schreib IP-Adresse, Maske, Gateway und DNS auf. Lass sie in der VM, wie sie sind.
-- **Replikat:** Kopiert Hyper-V diese VM auf einen anderen Host, beende das zuerst.${windows ? '\n- **Treiber:** Installiere jetzt `virtio-win-guest-tools.exe` von der CD „virtio-win“, solange Windows noch läuft. Auf der alten Plattform schaden sie nicht.' : ''}`,
+- **Replikat:** Kopiert Hyper-V diese VM auf einen anderen Host, beende das zuerst.
+${driversDe(o)}${bitlockerDe(o)}`,
+    },
+    cd: {
+      title: 'Woher bekomme ich die CD „virtio-win“?',
+      text: {
+        vmware: `Es ist eine einzige Datei, \`virtio-win.iso\`, vom Fedora-Projekt, und kostenlos. Die neueste: \`https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso\`
+- **In VMware:** Lade sie auf einen Datastore hoch. Bei der VM: Einstellungen bearbeiten → CD/DVD-Laufwerk → ISO-Datei aus dem Datenspeicher, und „Verbunden“ anhaken.
+- **In Proxmox VE:** ein Speicher für ISO-Dateien → „ISO-Images“ → „Von URL herunterladen“. Bei der VM: Hardware → Hinzufügen → CD/DVD-Laufwerk.`,
+        hyperv: `Es ist eine einzige Datei, \`virtio-win.iso\`, vom Fedora-Projekt, und kostenlos. Die neueste: \`https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso\`
+- **In Hyper-V:** Kopiere sie auf den Host. Bei der VM: Einstellungen → DVD-Laufwerk → Abbilddatei. Generation 2 ohne DVD-Laufwerk: Füge unter „SCSI-Controller“ eines hinzu.
+- **In Proxmox VE:** ein Speicher für ISO-Dateien → „ISO-Images“ → „Von URL herunterladen“. Bei der VM: Hardware → Hinzufügen → CD/DVD-Laufwerk.`,
+      },
     },
     off: {
       vmware: `Ab jetzt steht die VM still.
@@ -301,7 +351,7 @@ ${windows ? '- **Treiber:** Installiere jetzt `virtio-win-guest-tools.exe` von d
       `1. Klicke links unter einem Server den Speicher \`esxi1\` an. Seine VMs erscheinen.
 2. Klicke \`${o.name}\` an, dann oben „Import“.
 3. Trage im Reiter „Allgemein“ (General) ein: VM \`${o.id}\`, Standard-Speicher (Default Storage) \`${o.storage}\`, Standard-Bridge (Default Bridge) \`${o.bridge}\`. Lass „Live Import“ aus.
-${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten \`${o.vlan}\` als „VLAN Tag“ ein.\n` : ''}${o.windows ? '5. Hake im Reiter „Erweitert“ (Advanced) „Prepare for VirtIO-SCSI“ an. Dann startet Windows sicher.\n' : ''}${o.mac ? '6. Im Reiter „Erweitert“ (Advanced) darf „Unique MAC addresses“ nicht angehakt sein: Diese VM behält ihre eigene.\n' : ''}7. Warnt das Fenster, dass die VM läuft? Dann brich ab und fahr sie zuerst herunter.
+${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten \`${o.vlan}\` als „VLAN Tag“ ein.\n` : ''}${o.windows ? '5. Hake im Reiter „Erweitert“ (Advanced) „Prepare for VirtIO-SCSI“ an. Dann startet Windows sicher.\n' : ''}${o.old ? '- Wähle im selben Reiter bei den Netzwerkkarten das Modell „E1000“: Dafür hat dieses alte Windows einen Treiber.\n' : ''}${o.mac ? '6. Im Reiter „Erweitert“ (Advanced) darf „Unique MAC addresses“ nicht angehakt sein: Diese VM behält ihre eigene.\n' : ''}7. Warnt das Fenster, dass die VM läuft? Dann brich ab und fahr sie zuerst herunter.
 8. Klicke auf „Import“ und warte im Fenster, das aufgeht, auf „TASK OK“.
 9. Klicke links die neue VM \`${o.id}\` an, dann „Start“.`,
     paste: {
@@ -320,7 +370,7 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
         'Nichts. Die Zeile kommt wieder, wenn sie aus ist.',
       ],
       export: [
-        'Kopiert die VM nach `D:\\export`. Das Original bleibt, wo es ist.',
+        'Kopiert die VM in den Ordner für die Exporte. Das Original bleibt, wo es ist.',
         'Einen Balken, der bis zum Ende läuft. Grosse Disks dauern lange.',
       ],
       files: [
@@ -348,13 +398,16 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     },
     look: (
       address,
+      windows,
     ) => `1. Klicke links die VM an, dann „Konsole“. Nach einer Weile zeigt sie die Anmeldung.
-2. Melde dich an und gib ihr die Netzwerkeinstellungen wieder${address ? `: \`${address}\`` : ''}, mit Maske, Gateway und DNS. Die Netzwerkkarte ist eine neue, darum sind sie leer. Sagt Windows, ein fehlender Adapter habe diese Adresse noch, antworte mit „Ja“.
+2. Melde dich an und gib ihr die Netzwerkeinstellungen wieder${address ? `: \`${address}\`` : ''}, mit Maske, Gateway und DNS. ${windows ? 'Die Netzwerkkarte ist eine neue, darum sind sie leer. Sagt Windows, ein fehlender Adapter habe diese Adresse noch, antworte mit „Ja“.' : 'Die Adresse steht noch in ihrer Datei, aber die Netzwerkkarte heisst jetzt anders. `ip a` zeigt den neuen Namen. Setz ihn anstelle des alten ein: in `/etc/network/interfaces` (Debian) oder in der Datei unter `/etc/netplan/` (Ubuntu); bei Red Hat, Rocky oder Alma nimm `nmtui`. Starte die VM dann neu.'}
 3. Lass jemanden, der sie braucht, einen Moment damit arbeiten.
 4. Schau, ob sie in einem Backup-Job ist: Rechenzentrum → Backup.`,
     lookWrong: 'Etwas stimmt nicht? Das hilft',
     finishText:
       'Sie startet ab jetzt nach einem Neustart des Servers von selbst und meldet Proxmox VE ihren Zustand. Mit Hochverfügbarkeit wechselt sie den Server, wenn einer ausfällt.',
+    finishCopy:
+      '**Hier hat jeder Server seine eigenen Disks.** Darum richten die Befehle auch eine Kopie auf einem anderen Server ein, alle 15 Minuten neu, und die Hochverfügbarkeit startet die VM von dort. Was seit der letzten Kopie geschrieben wurde, geht dann verloren. Führe die Befehle auf dem Server aus, auf dem die VM ist. Am Schluss muss `pvesr status` für sie „OK“ zeigen; die erste Kopie dauert eine Weile.',
     finishAgent: (windows) =>
       windows
         ? 'Der Gast-Agent, den es dafür braucht, kam mit den Treibern.'
@@ -367,6 +420,15 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     virtioAfter:
       'Startet Windows danach nicht? „Nach dem Umzug geht etwas nicht“ ganz unten zeigt, wie es wieder geht.',
     goBack: 'Der Weg zurück',
+    goBackNow: (name) => `${name} geht zurück: Mach zuerst das hier`,
+    goBackDone: 'Sie ist zurück, die alte läuft',
+    goBackNot: 'Sie bleibt doch hier',
+    goBackAlong: (names) =>
+      `Diese gehören dazu und sind auch umgezogen: ${names}. Schau, ob sie mit zurück müssen.`,
+    goBackData:
+      'Neue Daten: Kopiere bei Dateien die Ordner, in denen sich etwas geändert hat. Mach bei einer Datenbank hier ein Backup und spiel es in der alten ein, bevor jemand damit arbeitet.',
+    goBackAgain:
+      'Sie läuft wieder auf der alten Plattform. Die Kopie hier bleibt, ausgeschaltet; lösche sie, wenn du sie nicht mehr brauchst. Für einen neuen Versuch hat sie eine neue Nummer bekommen, damit nichts im Weg ist.',
     goBackIntro:
       'Du kannst immer zurück. Was hier seit dem Umzug geändert wurde, geht nicht mit: Kopiere es vorher hinüber.',
     goBackText: {
@@ -378,7 +440,8 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
       hyperv: `1. Schalte die VM hier aus, mit den Befehlen unten.
 2. **Lass sie nie auf beiden Seiten laufen:** Warte, bis sie hier aus ist.
 3. Starte die alte in Hyper-V. Sie hat ihre Adresse noch.
-4. Startet sie gar nicht, hol das letzte Backup zurück.`,
+4. Bei einem Failover-Cluster: Gib ihr die Rolle zurück (Rollen → Rolle konfigurieren → Virtueller Computer). Hatte sie ein Replikat? Schalte auch das wieder ein.
+5. Startet sie gar nicht, hol das letzte Backup zurück.`,
     },
     dc: 'Dieser wird neu gebaut, darum gibt es keine Befehle zum Kopieren.',
   },
@@ -436,6 +499,21 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     },
   },
   first: 'Einmal, vor der ersten',
+  own: {
+    text: 'Trag ein, was du weisst: Dann sind die Befehle unten vollständig.',
+    host: { vmware: 'Adresse des ESXi-Hosts', hyperv: 'Adresse des Hyper-V-Hosts' },
+    user: 'Benutzer der Freigabe',
+    userHint: 'Wie Windows ihn nennt, zum Beispiel FIRMA\\umzug oder umzug.',
+    folder: 'Ordner für die Exporte',
+    folderHint: 'Bei einem Failover-Cluster: C:\\ClusterStorage\\Volume1\\export',
+    badHost: 'Eine IP-Adresse oder ein Name, ohne https://.',
+    badUser: 'Buchstaben, Ziffern, Punkt, Binde- und Unterstrich; die Domäne davor mit \\.',
+    badFolder: 'Ein Ordner mit seinem Laufwerk, zum Beispiel D:\\export.',
+  },
+  windowsOnList: (n) =>
+    n === 1
+      ? 'Auf der Umzugsliste ist 1 VM mit Windows Server: übernehmen'
+      : `Auf der Umzugsliste sind ${n} VMs mit Windows Server: Zahl übernehmen`,
   last: 'Wenn alle umgezogen sind',
   lastOpen: (n) =>
     n === 1

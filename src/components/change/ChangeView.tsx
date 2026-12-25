@@ -8,7 +8,7 @@ import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { OpenChange } from './OpenChange.tsx';
-import { StartChange } from './StartChange.tsx';
+import { MeanwhileChanges, StartChange } from './StartChange.tsx';
 
 interface ChangeViewProps {
   onEditTarget: () => void;
@@ -86,6 +86,7 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
           onEditTarget={onEditTarget}
         />
       )}
+      {change && <MeanwhileChanges name={change.name} />}
     </div>
   );
 }

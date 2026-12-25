@@ -1,7 +1,9 @@
 import { ArrowRight } from 'lucide-react';
-import { guestNetworks } from '../../engine/guestGuide.ts';
+import { guestNetworks, networkCalled } from '../../engine/guestGuide.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/routes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -23,11 +25,20 @@ export function MoveNetworks() {
         {old.map((name) => {
           const own = moves.filter((m) => m.oldNetwork === name);
           const chosen = new Set(own.map((m) => m.network));
+          const vlan = own.find((m) => m.oldVlan)?.oldVlan;
+          // A bridge that passes all VLANs on has the old one, too.
+          const same = vlan
+            ? networks.flatMap((n) => networkCalled(networks, `${n.id} VLAN ${vlan}`) ?? [])
+            : [];
+          const here = chosen.size === 1 ? networkCalled(networks, own[0]!.network) : undefined;
+          const tag = here && (here.tag ?? config.network.sdn.vnets.find((v) => v.id === here.id)?.tag ?? null); // prettier-ignore
           return (
             <li key={name} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="w-56 wrap-anywhere">
                 <span className="font-medium">{name}</span>{' '}
-                <span className="text-slate-600 dark:text-slate-400">({t.vms(own.length)})</span>
+                <span className="text-slate-600 dark:text-slate-400">
+                  ({[vlan && t.vlan(vlan), t.vms(own.length)].filter(Boolean).join(', ')})
+                </span>
               </span>
               <ArrowRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
               <select
@@ -43,16 +54,30 @@ export function MoveNetworks() {
                 className={`${inputClass} w-80! max-w-full`}
               >
                 <option value="">{t.open}</option>
-                {networks.map((n) => (
+                {[...networks, ...same].map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.label}
                   </option>
                 ))}
               </select>
+              {here && vlan && tag !== vlan && (
+                <p className="basis-full border-l-4 border-amber-500 pl-3">
+                  {t.other(vlan, tag ? t.vlan(tag) : t.untagged)}
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
+      <button
+        type="button"
+        onClick={() =>
+          goToElement(toHash({ view: 'wizard', step: 'network' }), ['[data-section="vm-networks"]'])
+        }
+        className="w-fit cursor-pointer text-left text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+      >
+        {t.missing}
+      </button>
     </FormSection>
   );
 }

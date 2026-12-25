@@ -62,6 +62,8 @@ export const bom = {
     `${switches === 1 ? '' : 'each '}${ports} for the servers (see the port plan)`,
   switchOthers: (n: number, switches: number) =>
     `${n} for the backup server, storage and the like${switches === 1 ? '' : ', on both together'}`,
+  switchCopper: (n: number) =>
+    `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports)`,
   switchUplinks: 'plus uplinks',
   copper: (cat: string) => `Patch cable RJ45 Cat ${cat}`,
   dac: (plug: string, speed: string) => `DAC cable ${plug}, ${speed}`,

@@ -8,7 +8,7 @@ import { documentProject } from '../../engine/report/documentProject.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT, type Locale } from '../../i18n/index.ts';
 import { downloadBytes, downloadText } from '../../lib/download.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { toHash, openPage } from '../../lib/hashNav.ts';
 import { RECIPIENTS, type Recipient } from '../../lib/passOn.ts';
 import { createZip } from '../../lib/zip.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
@@ -181,7 +181,7 @@ function DocumentFor({
           icon={<ArrowRight className="h-4 w-4" aria-hidden />}
           onClick={() => {
             update({ level });
-            window.location.hash = toHash({ view: 'docs' });
+            openPage({ view: 'docs' });
           }}
         >
           {p.look}

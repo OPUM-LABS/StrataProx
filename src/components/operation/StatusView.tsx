@@ -29,7 +29,12 @@ function Health() {
   const state = useClusterState();
   const failedAt = useFailedRead(state.readAt);
   return (
-    <FormSection id="op-health" title={o.lastRead} description={o.healthText}>
+    <FormSection
+      id="op-health"
+      terms={['quorum', 'corosync', 'osd']}
+      title={o.lastRead}
+      description={o.healthText}
+    >
       <DoubtNote readAt={state.readAt} failedAt={failedAt} />
       <ReadLine primary={!state.readAt} stale={state.stale} />
       {[

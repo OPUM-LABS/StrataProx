@@ -7,6 +7,7 @@ import {
   WINDOWS_VIRTUAL_URL,
   windowsLicensing,
 } from '../../model/windowsLicensing.ts';
+import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
@@ -24,6 +25,8 @@ export function WindowsSection() {
   const g = t.wizard.guide;
   const { windows } = config;
   const lic = windowsLicensing(config);
+  const onList =
+    useProject((s) => s.moves)?.filter((m) => /windows server/i.test(m.os)).length ?? 0;
 
   const number = (key: NumberField, min = 0, max = 5000) => (
     <Field label={w[key]} hint={w.hints[key]} field={`windows.${key}`}>
@@ -43,6 +46,11 @@ export function WindowsSection() {
   return (
     <FormSection id="windows" title={g.titles.windows} question={g.questions.windows}>
       {number('vms')}
+      {onList > 0 && onList !== windows.vms && (
+        <Button className="w-fit" onClick={() => update({ vms: onList })}>
+          {t.moves.windowsOnList(onList)}
+        </Button>
+      )}
       {lic && (
         <>
           <Segmented

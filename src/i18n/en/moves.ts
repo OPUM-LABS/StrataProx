@@ -1,3 +1,20 @@
+/** What is special about the VM that is prepared. */
+export interface PrepareFor {
+  windows: 'no' | 'new' | 'old';
+  tpm: boolean;
+  appliance: boolean;
+}
+const driversEn = ({ windows }: PrepareFor) =>
+  windows === 'new'
+    ? '- **Drivers:** install `virtio-win-guest-tools.exe` from the CD “virtio-win” now, while Windows still runs. They do no harm on the old platform.\n'
+    : windows === 'old'
+      ? '- **Drivers:** leave them for later. The installer may not run in this old Windows, and it starts without them.\n'
+      : '';
+const bitlockerEn = ({ tpm }: PrepareFor) =>
+  tpm
+    ? '- **BitLocker:** have the recovery key ready, and right before you shut it down: `Suspend-BitLocker -MountPoint C: -RebootCount 0`\n'
+    : '';
+
 /** The page on which VMs move here from VMware or Hyper-V (engine/moves.ts). */
 export const moves = {
   title: 'Move VMs here',
@@ -30,6 +47,10 @@ export const moves = {
       connect: [
         'Next: let Proxmox VE reach the old platform',
         'You do this once. Nothing changes for your users.',
+      ],
+      wait: [
+        'Planned. It goes on when your new servers run',
+        'Then you open the way to the old platform, and move the first VM as a test. Until then you can change everything here.',
       ],
       networks: ['Next: say which old network is which new one', 'Once for all VMs in it.'],
       evenings: [
@@ -118,6 +139,9 @@ export const moves = {
     empty: 'Fill it in by hand',
     emptyText: 'An empty table for Excel; load it here afterwards.',
     add: 'Add one VM',
+    partOf: (n: number, all: number) =>
+      `The design says ${all} VMs, this list has ${n}. The design goes on counting with its own number and its own amount of data.`,
+    whole: 'The list is complete',
     bad: 'There is no column with names in this file. The first line has to say what the columns are, for example “Name”.',
     read: (n: number, skipped: number) =>
       `${n} ${n === 1 ? 'VM' : 'VMs'} read${skipped ? `, ${skipped} ${skipped === 1 ? 'line' : 'lines'} without a name left out` : ''}.`,
@@ -125,7 +149,7 @@ export const moves = {
   },
   evenings: {
     title: 'Which one when?',
-    text: 'First one small VM that nobody misses. Then from small to large, those that depend on each other together. Domain controllers at the end.',
+    text: 'First one small VM that nobody misses. Then from small to large, those that depend on each other together (“Depends on”, in the details of a VM). Domain controllers at the end: they are built anew.',
     hours: 'Hours per evening',
     suggest: 'Suggest the evenings',
     suggestAgain: 'Suggest them again',
@@ -134,6 +158,11 @@ export const moves = {
     test: 'the test',
     sum: (time: string) => `${time} in all`,
     tooLong: 'This is more than you have. Move something to another evening.',
+    line: 'Line to the old hosts',
+    lineHint: 'Every time on this page builds on it.',
+    day: (n: number) => `Day of evening ${n}`,
+    changed: 'The evenings are suggested anew.',
+    undo: 'Take mine back',
   },
   down: (time: string) => `down for about ${time}`,
   range: (from: string, to: string) => `${from} to ${to}`,
@@ -141,6 +170,11 @@ export const moves = {
     title: 'Which network is which?',
     text: 'On the left as the old platform calls it, on the right the one of this design. It counts for every VM in it.',
     open: 'choose …',
+    vlan: (n: number) => `VLAN ${n}`,
+    other: (old: number, here: string) =>
+      `There it is VLAN ${old}, here ${here}. The VMs keep their addresses only if both are the same network: ask whoever looks after the switches.`,
+    untagged: 'no VLAN',
+    missing: 'Is the network you need not there? Add a network for VMs',
     vms: (n: number) => (n === 1 ? '1 VM' : `${n} VMs`),
   },
   min: (n: number) => `${n} min`,
@@ -160,12 +194,14 @@ export const moves = {
     goOn: (n: number, all: number) => `Go on (${n} of ${all} done)`,
     close: 'Close',
     moved: 'It has moved',
+    built: 'The new one runs',
     confirmed: 'It works',
     back: 'It has to go back',
     again: 'Try it again',
     remove: 'Not part of the move',
     removeConfirm: (name: string) => `Take ${name} off the list? Nothing happens to the VM.`,
   },
+  stepsLeft: (n: number) => (n === 1 ? '1 step is still open' : `${n} steps are still open`),
   confirmText: 'Who uses it and says that it works?',
   fields: {
     name: 'Name',
@@ -189,7 +225,7 @@ export const moves = {
   },
   hints: {
     dc: {
-      short: 'domain controller',
+      short: 'domain controller: build a new one',
       text: `**Do not move it.** Microsoft advises against copying a domain controller, and two copies damage the directory. Build a new one instead:
 1. Create a new Windows Server VM here, and let it join the domain as a domain controller.
 2. Check that both agree: \`dcdiag\` and \`repadmin /replsummary\` show no errors.
@@ -204,9 +240,13 @@ export const moves = {
       short: 'USB device',
       text: 'A dongle plugged into a server binds the VM to that server: it cannot move, and HA must stay off. A USB device server in the network, or a licence without a dongle, avoids that. Put it in under Hardware → Add → USB device.',
     },
+    appliance: {
+      short: 'closed appliance',
+      text: 'Nothing can be installed or removed in it. Ask its vendor for a version for Proxmox VE or KVM (often a `.qcow2` file) and take over its settings: that is calmer than moving it. If you move it all the same, test it before you need it.',
+    },
     oldWindows: {
       short: 'old Windows',
-      text: 'Before Server 2016, the installer on the newest driver CD may not run. The drivers are still on it: install them by hand in the Device Manager, or take an older CD. Without drivers it runs on IDE and the network card “Intel E1000”, only slower. It gets no security updates any more: give it a network of its own.',
+      text: 'Before Server 2016, the installer on the newest driver CD may not run. The drivers are still on it: install them by hand in the Device Manager, or take an older CD. Without drivers it runs on IDE and the network card “Intel E1000”, only slower; the commands below take this card. It gets no security updates any more: give it a network of its own.',
     },
     mac: { short: 'fixed MAC address', text: 'It is kept: the command below has it.' },
     snapshots: {
@@ -217,6 +257,10 @@ export const moves = {
       short: 'large',
       text: 'It stands still for long. Take a weekend, or copy the data beforehand: a new VM here, the files with `robocopy /MIR` or `rsync` while the old one runs, and on the evening only what has changed.',
     },
+    largeDb: {
+      short: 'large',
+      text: 'It stands still for long: take a weekend. Do not copy the files of a database while it runs, they would be damaged. If the time is not enough: build a new VM here, restore a backup of the database into it beforehand, and on the evening only the last log backup.',
+    },
     exchange: {
       short: 'Exchange',
       text: 'Stop its services properly before you shut it down, and start it only here again: mail that came in on one side is missing on the other. A new server with moved mailboxes is the calmer way.',
@@ -226,14 +270,14 @@ export const moves = {
       text: 'Shut it down cleanly, with no user on it. Make a backup of the database itself as well, right before: it is the quickest way back.',
     },
     network: {
-      short: 'network open',
+      short: 'network not chosen',
       text: 'Choose above, under “Which network is which?”, or below for this VM alone.',
     },
     system: {
-      short: 'system open',
+      short: 'system not known',
       text: 'Enter below which system runs in it: Windows needs more steps than Linux.',
     },
-    size: { short: 'size open', text: 'Without its size there is no time.' },
+    size: { short: 'size not known', text: 'Without its size there is no time.' },
   },
   how: {
     where: 'Where do I type this?',
@@ -266,16 +310,28 @@ Any server of the cluster will do. Do everything for one VM on the same server.`
     details: 'Details of this VM',
     detailsText: 'From the list. Change them where they are not right: the commands below follow.',
     prepare: {
-      vmware: (windows: boolean) => `Best a day before. The VM goes on running.
+      vmware: (o: PrepareFor) => `Best a day before. The VM goes on running.
 - **Backup:** make a last one. Together with the old VM, it is your way back.
 - **Snapshots:** delete them in VMware, and wait until that is over.
 - **Addresses:** write down IP address, mask, gateway and DNS. Leave them as they are in the VM.
-${windows ? '- **Drivers:** install `virtio-win-guest-tools.exe` from the CD “virtio-win” now, while Windows still runs. They do no harm on the old platform.\n' : ''}- **VMware Tools:** remove them at the very end, right before you shut the VM down. Later it is hard, and without them it may lose its network.`,
-      hyperv: (windows: boolean) => `Best a day before. The VM goes on running.
+${driversEn(o)}${bitlockerEn(o)}${o.appliance ? '' : '- **VMware Tools:** remove them at the very end, right before you shut the VM down. Later it is hard, and without them it may lose its network.'}`,
+      hyperv: (o: PrepareFor) => `Best a day before. The VM goes on running.
 - **Backup:** make a last one. Together with the old VM, it is your way back.
 - **Checkpoints:** delete them in Hyper-V, and wait until they are merged.
 - **Addresses:** write down IP address, mask, gateway and DNS. Leave them as they are in the VM.
-- **Replica:** if Hyper-V copies this VM to another host, end that first.${windows ? '\n- **Drivers:** install `virtio-win-guest-tools.exe` from the CD “virtio-win” now, while Windows still runs. They do no harm on the old platform.' : ''}`,
+- **Replica:** if Hyper-V copies this VM to another host, end that first.
+${driversEn(o)}${bitlockerEn(o)}`,
+    },
+    cd: {
+      title: 'Where do I get the CD “virtio-win”?',
+      text: {
+        vmware: `It is one file, \`virtio-win.iso\`, from the Fedora project, and free. The newest one: \`https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso\`
+- **In VMware:** upload it to a datastore. At the VM: Edit Settings → CD/DVD drive → Datastore ISO file, and tick “Connected”.
+- **In Proxmox VE:** a storage for ISO files → “ISO Images” → “Download from URL”. At the VM: Hardware → Add → CD/DVD Drive.`,
+        hyperv: `It is one file, \`virtio-win.iso\`, from the Fedora project, and free. The newest one: \`https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso\`
+- **In Hyper-V:** copy it to the host. At the VM: Settings → DVD Drive → Image file. Generation 2 without a DVD drive: add one under “SCSI Controller”.
+- **In Proxmox VE:** a storage for ISO files → “ISO Images” → “Download from URL”. At the VM: Hardware → Add → CD/DVD Drive.`,
+      },
     },
     off: {
       vmware: `From now on the VM stands still.
@@ -301,12 +357,14 @@ ${windows ? '- **Drivers:** install `virtio-win-guest-tools.exe` from the CD “
       bridge: string;
       vlan: string;
       windows: boolean;
+      /** An old Windows, whose drivers may be missing. */
+      old: boolean;
       mac: boolean;
     }) =>
       `1. On the left, below a server, click the storage \`esxi1\`. Its VMs appear.
 2. Click \`${o.name}\`, then “Import” at the top.
 3. On the tab “General” enter: VM \`${o.id}\`, Default Storage \`${o.storage}\`, Default Bridge \`${o.bridge}\`. Leave “Live Import” off.
-${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter \`${o.vlan}\` as “VLAN Tag”.\n` : ''}${o.windows ? '5. On the tab “Advanced”, tick “Prepare for VirtIO-SCSI”. Then Windows starts for sure.\n' : ''}${o.mac ? '6. On the tab “Advanced”, “Unique MAC addresses” must not be ticked: this VM keeps its own.\n' : ''}7. Is there a warning that the VM is running? Then stop, and shut it down first.
+${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter \`${o.vlan}\` as “VLAN Tag”.\n` : ''}${o.windows ? '5. On the tab “Advanced”, tick “Prepare for VirtIO-SCSI”. Then Windows starts for sure.\n' : ''}${o.old ? '- On the same tab, under “Network Interfaces”, choose the model “E1000”: this old Windows has a driver for it.\n' : ''}${o.mac ? '6. On the tab “Advanced”, “Unique MAC addresses” must not be ticked: this VM keeps its own.\n' : ''}7. Is there a warning that the VM is running? Then stop, and shut it down first.
 8. Click “Import”, and wait for “TASK OK” in the window that opens.
 9. Click the new VM \`${o.id}\` on the left, then “Start”.`,
     paste: {
@@ -325,7 +383,7 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
         'Nothing. The line comes back when it is off.',
       ],
       export: [
-        'Copies the VM to `D:\\export`. The original stays where it is.',
+        'Copies the VM to the folder for the exports. The original stays where it is.',
         'A bar that runs to the end. Large disks take long.',
       ],
       files: [
@@ -350,13 +408,16 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
     } satisfies Record<string, [string, string]>,
     look: (
       address: string,
+      windows: boolean,
     ) => `1. Click the VM on the left, then “Console”. After a while it shows the login.
-2. Sign in, and give it its network settings again${address ? `: \`${address}\`` : ''}, with mask, gateway and DNS. The network card is a new one, so they are empty. When Windows says that a missing adapter still has this address, answer “Yes”.
+2. Sign in, and give it its network settings again${address ? `: \`${address}\`` : ''}, with mask, gateway and DNS. ${windows ? 'The network card is a new one, so they are empty. When Windows says that a missing adapter still has this address, answer “Yes”.' : 'The address is still in its file, but the network card has another name now. `ip a` shows the new name. Put it in place of the old one in `/etc/network/interfaces` (Debian) or in the file under `/etc/netplan/` (Ubuntu); with Red Hat, Rocky or Alma use `nmtui`. Then restart the VM.'}
 3. Let somebody who uses it work with it for a moment.
 4. Look whether it is part of a backup job: Datacenter → Backup.`,
     lookWrong: 'Something is wrong? What helps',
     finishText:
       'From now on it starts by itself after a restart of the server and tells its state to Proxmox VE. With high availability, it moves to another server when one fails.',
+    finishCopy:
+      '**Here every server has its own disks.** So the commands also set up a copy on another server, new every 15 minutes, and high availability starts the VM from it. What was written since the last copy is lost then. Run the commands on the server where the VM is. At the end, `pvesr status` has to show “OK” for it; the first copy takes a while.',
     finishAgent: (windows: boolean): string =>
       windows
         ? 'The guest agent it needs came with the drivers.'
@@ -369,6 +430,15 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
     virtioAfter:
       'Windows does not start afterwards? “It does not work after the move” at the bottom shows how it does again.',
     goBack: 'The way back',
+    goBackNow: (name: string) => `${name} goes back: do this first`,
+    goBackDone: 'It is back, the old one runs',
+    goBackNot: 'It stays here after all',
+    goBackAlong: (names: string) =>
+      `These belong to it and moved as well: ${names}. Look whether they have to go back with it.`,
+    goBackData:
+      'New data: for files, copy the folders that were changed. For a database, make a backup here, and restore it in the old one before anybody works with it.',
+    goBackAgain:
+      'It runs on the old platform again. The copy made here stays, switched off; delete it when you no longer need it. For another try it has got a new number, so nothing is in its way.',
     goBackIntro:
       'You can always go back. What was changed here since the move does not go along: copy it over first.',
     goBackText: {
@@ -380,7 +450,8 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
       hyperv: `1. Switch the VM off here, with the commands below.
 2. **Never run it on both sides:** wait until it is off here.
 3. Start the old one in Hyper-V. It still has its address.
-4. If it does not start at all, bring back the last backup.`,
+4. In a failover cluster: give it its role back (Roles → Configure Role → Virtual Machine). Did it have a replica? Switch that on again, too.
+5. If it does not start at all, bring back the last backup.`,
     },
     dc: 'This one is built anew, so there are no commands to copy it.',
   },
@@ -438,6 +509,22 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
     },
   },
   first: 'Once, before the first one',
+  own: {
+    text: 'Fill in what you know: then the commands below are complete.',
+    host: { vmware: 'Address of the ESXi host', hyperv: 'Address of the Hyper-V host' },
+    user: 'User of the share',
+    userHint: 'As Windows calls it, such as COMPANY\\move or move.',
+    folder: 'Folder for the exports',
+    folderHint: 'In a failover cluster: C:\\ClusterStorage\\Volume1\\export',
+    badHost: 'An IP address or a name, without https://.',
+    badUser: 'Letters, digits, dot, dash and underscore; the domain in front with \\.',
+    badFolder: 'A folder with its drive, such as D:\\export.',
+  },
+  /** In the design, from the list. */
+  windowsOnList: (n: number) =>
+    n === 1
+      ? 'The move list has 1 Windows Server VM: take it over'
+      : `The move list has ${n} Windows Server VMs: take the number over`,
   last: 'When all of them have moved',
   lastOpen: (n: number) =>
     n === 1

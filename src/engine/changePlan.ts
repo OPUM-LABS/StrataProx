@@ -545,6 +545,24 @@ export function interruptionOf({ change }: Pick<ChangePlan, 'change'>): Interrup
   return has(/^change\.vnets$/) ? 'guestNetwork' : 'none';
 }
 
+/**
+ * Only who gets the messages, or a further network that no guest is in yet: no guest can lose
+ * anything by it, so nobody has to make backups first.
+ */
+function harmless({ items }: ChangeDiff, before: ProjectConfig, target: ProjectConfig): boolean {
+  const stays = before.network.sdn.vnets.every((v) =>
+    target.network.sdn.vnets.some((x) => JSON.stringify(x) === JSON.stringify(v)),
+  );
+  return (
+    items.length > 0 &&
+    items.every(
+      (i) =>
+        (i.kind === 'update' && /^(alerts|monitoring)\./.test(i.stepId)) ||
+        (i.kind === 'network' && i.risk === 'none' && stays),
+    )
+  );
+}
+
 export interface ChangePlan extends ChangeDiff {
   /** Why it cannot work: then there are no steps. */
   blockers: ChangeBlocker[];
@@ -677,13 +695,17 @@ export function buildChangePlan(
     };
   };
   const beforeSteps = [
-    step(
-      'change.before.backup',
-      'validate',
-      t.before.backup.title,
-      failed ? t.before.failed.backup(failed.kind === 'server') : t.before.backup.detail,
-      [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
-    ),
+    ...(harmless(diff, before, target)
+      ? []
+      : [
+          step(
+            'change.before.backup',
+            'validate',
+            t.before.backup.title,
+            failed ? t.before.failed.backup(failed.kind === 'server') : t.before.backup.detail,
+            [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
+          ),
+        ]),
     step(
       'change.before.health',
       'validate',

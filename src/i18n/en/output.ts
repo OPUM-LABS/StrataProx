@@ -619,6 +619,7 @@ export const output = {
         n === 0
           ? 'all servers are up to date'
           : `something to install on ${n} of ${all} ${all === 1 ? 'server' : 'servers'}`,
+      comparing: 'not compared yet',
       attacked: (n: number) =>
         n === 1 ? '1 vulnerability is used in attacks' : `${n} vulnerabilities are used in attacks`,
       repair: (n: number) =>

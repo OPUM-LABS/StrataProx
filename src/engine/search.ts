@@ -166,6 +166,8 @@ export function search(entries: readonly SearchEntry[], query: string, limit = 4
         }
         if (title === folded) score += 40;
         else if (title.startsWith(folded)) score += 15;
+        // Somebody thought of exactly this phrase.
+        else if (tokens.length > 1 && ` ${words}`.includes(` ${folded}`)) score += 4;
         // The page itself before a setting that goes by the same name.
         if (entry.first && score > 0) score += 5;
         // What the plan uses comes before what it does not.

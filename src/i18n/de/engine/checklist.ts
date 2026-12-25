@@ -930,6 +930,8 @@ Daran denken:
 - Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert.`,
     agentComment: '# der Agent muss auch in der VM installiert sein',
     haComment: '# startet auf einem anderen Server neu, wenn einer ausfällt',
+    replicaComment:
+      '# zuerst: eine Kopie auf einem anderen Server, sonst kann HA sie dort nicht starten',
   },
   'migrate.finish': {
     title: 'VMware: die alte Umgebung abschalten',
@@ -984,7 +986,7 @@ Die alte Backup-Software behalten, falls alte Backups noch gelesen werden müsse
 
 Daran denken:
 - **Eine VM nie auf beiden Seiten laufen lassen.**
-- Die VM steht vom Export bis zum Start still.${hours ? ` Mit etwa ${hours[0]} bis ${hours[1]} Stunden für alle Daten rechnen, und noch einmal so viel für den Export.` : ' Die Daten werden zweimal kopiert, beim Export und beim Import.'}
+- Die VM steht vom Export bis zum Start still.${hours ? ` Mit etwa ${hours[0]} bis ${hours[1]} Stunden für alle Daten rechnen, Export und Import zusammen.` : ' Die Daten werden zweimal kopiert, beim Export und beim Import.'}
 - Sie startet in die UEFI-Shell? Ihre Boot-Datei im UEFI-Menü eintragen (Esc beim Start → Boot Maintenance Manager).
 - **Der Weg zurück:** in Proxmox VE herunterfahren und in Hyper-V starten. Was sich seither geändert hat, ist verloren.`,
     onHyperv: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',

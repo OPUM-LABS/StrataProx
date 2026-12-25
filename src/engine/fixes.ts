@@ -9,6 +9,7 @@ import { billOfMaterials } from './billOfMaterials.ts';
 import { diffProjects } from './changePlan.ts';
 import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
+import { managementOnFast } from './portPlan.ts';
 import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
 
 /**
@@ -40,6 +41,7 @@ export const FIX_IDS = [
     'offsite',
     'offsiteOutside',
     'backupBoth',
+    'fastManagement',
   ] as const),
   ...(['retention', 'datastore', 'encrypt', 'mail', 'sshKeys', 'ups', 'battery'] as const),
   ...(['subscription', 'adActivation', 'adminNetwork'] as const),
@@ -220,6 +222,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   pbsOwn: (c) => withBackup(c, { pbsPlacement: 'dedicated' }),
   offsite: (c) => withBackup(c, { offsiteCopy: true }),
   offsiteOutside: (c) => withRooms(c, { offsite: 'external' }),
+  fastManagement: managementOnFast,
   backupBoth: (c) => withBackup(c, { dualUplink: true }),
   // At least as much as a new project keeps; what reaches further stays.
   retention: (c) => {
@@ -319,6 +322,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'backup.no-offsite': ['offsite'],
   'backup.offsite-building': ['offsiteOutside'],
   'backup.single-uplink': ['backupBoth'],
+  'backup.slow-line': ['fastManagement'],
   'backup.short-retention': ['retention'],
   'backup.datastore-size': ['datastore'],
   'backup.unencrypted': ['encrypt'],

@@ -67,6 +67,15 @@ export const lineHelp: Translation<typeof en> = {
       means: 'Mindestens ein Lauf ist ausgefallen. Was sich seither geändert hat, wäre verloren.',
       todo: 'Ist der Gast noch im Job, und läuft der Job noch? Dann starte ihn mit „Run now“.',
     },
+    storedNowhere: {
+      means: 'Geht einer dieser Gäste verloren, gibt es nichts zum Zurückholen.',
+      todo: 'Nimm ihn unter Rechenzentrum → Backup in einen Job auf und mach jetzt ein Backup. Ist er mit Absicht ausgelassen, ist nichts zu tun.',
+    },
+    attacked: {
+      means:
+        'Diese Lücken werden bereits ausgenutzt. Wer die Maschine erreicht, könnte hineinkommen.',
+      todo: 'Die Seite Sicherheit nennt jede Maschine und was zu aktualisieren ist. Beginne mit denen, die aus dem Internet erreichbar sind.',
+    },
     storedDamaged: {
       means: 'Dem neusten Backup ist nicht zu trauen. Ein älteres kann noch in Ordnung sein.',
       todo: 'Mach jetzt ein neues Backup des Gastes und lass es vom Backup-Server prüfen. Ist auch das neue beschädigt, schau nach den Disks des Backup-Servers.',
@@ -108,8 +117,8 @@ export const lineHelp: Translation<typeof en> = {
     },
     oldKey: {
       means:
-        'StrataProx liest mit einem kleinen Skript auf dem Server. Das dortige ist älter als dieses StrataProx und sagt das nicht.',
-      todo: 'Richte die Verbindung neu ein: unter Verbindungen beim Server „Neu einrichten“. Das dauert eine Minute und ändert sonst nichts.',
+        'StrataProx liest mit einem kleinen Skript auf dem Server. Entweder ist kein Server verbunden, wie nach einem Import aus einer Datei, oder das Skript dort ist älter als dieses StrataProx.',
+      todo: 'Unter Verbindungen: Steht der Server nicht in der Liste, verbinde ihn. Steht er dort, wähle bei ihm „Neu einrichten“. Beides dauert eine Minute.',
     },
     osdsDown: {
       means:

@@ -83,7 +83,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-50 of 58 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+51 of 59 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
@@ -2293,13 +2293,13 @@ if on pve1 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve1 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve1
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve1
 fi
 if on pve2 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve2 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve2
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve2
 fi
 if storage_exists vm-zfs; then
   msg '= Storage %s is set up' vm-zfs
@@ -2979,7 +2979,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 12× | 25 GbE network port, SFP28 | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
 | 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 25 GbE SFP28, 3 × 1 GbE RJ45 for the servers (see the port plan); 2 for the backup server, storage and the like, on both together; plus uplinks |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 25 GbE SFP28, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 2 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 14× | DAC cable SFP28, 25 GbE, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
@@ -2991,7 +2991,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-53 of 59 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+53 of 60 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -3001,6 +3001,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
+- **Bringing everything back would take about 22 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 8 TB: about 22 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
 
 ### Network
 
@@ -5854,9 +5855,9 @@ osd() {
   fi
   run "$node" pveceph osd create "/dev/$dev"
 }
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
 if have ceph && ceph osd pool ls 2>/dev/null | grep -qx vm-pool; then
   msg '= Pool %s exists' vm-pool
 else
@@ -6560,7 +6561,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-54 of 62 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+55 of 63 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -9525,9 +9526,9 @@ osd() {
   fi
   run "$node" pveceph osd create "/dev/$dev"
 }
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
 if have ceph && ceph osd pool ls 2>/dev/null | grep -qx vm-pool; then
   msg '= Pool %s exists' vm-pool
 else
@@ -10184,7 +10185,7 @@ exports[`sample projects > 3-server cluster with NFS NAS > exports to Markdown 1
 
 Proxmox VE 9 deployment plan · generated by StrataProx on 2026-12-17
 
-**Health:** 96/100 · **HA ready** — Survives 1 server failure with quorum. · **Progress:** 0 of 62 steps done
+**Health:** 92/100 · **HA ready** — Survives 1 server failure with quorum. · **Progress:** 0 of 62 steps done
 
 ## 1. Overview
 
@@ -10250,7 +10251,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 6× | 1 GbE network port, RJ45 | 2 per server |
 | 12× | 10 GbE network port, SFP+ | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 4 for the backup server, storage and the like, on both together; plus uplinks |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 4 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Management switch, 1 GbE | out-of-band management: 7 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 18× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × NAS nas-vm to switch |
 | 13× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 7 × remote maintenance (BMCs and management ports) |
@@ -10262,7 +10263,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-48 of 53 checks passed · 0 critical · 0 warnings · 4 recommendations · 1 accepted risk
+48 of 54 checks passed · 0 critical · 0 warnings · 4 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -10277,6 +10278,9 @@ Everything this design needs, with the reason. Prices are up to you.
 
 - **The NAS is a single point of failure** (Warning) — HA protects against server failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.
   - Reason: _NAS with two controllers and redundant power, connected to both switches; backups are on a separate server._
+  - Accepted: 2026-12-17T12:00:00.000Z
+- **Bringing everything back would take about 28 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 10 TB: about 28 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.
+  - Reason: _The nightly backup copies only what has changed. After a total loss, the most important VMs come back first._
   - Accepted: 2026-12-17T12:00:00.000Z
 
 ### Network
@@ -13667,7 +13671,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 12× | 10 GbE network port, SFP+ | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
 | 18× | SATA/SAS SSD, 3.84 TB (ZFS pool) | 6 per server |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 2 for the backup server, storage and the like, on both together; plus uplinks |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 2 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 16× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
@@ -13678,7 +13682,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-48 of 53 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
+48 of 54 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -13687,6 +13691,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **Bringing everything back would take about 17 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 6 TB: about 17 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
 
 ### Network
 
@@ -16379,19 +16384,19 @@ if on pve1 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve1 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve1
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve1
 fi
 if on pve2 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve2 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve2
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve2
 fi
 if on pve3 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve3 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve3
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve3
 fi
 if storage_exists vm-zfs; then
   msg '= Storage %s is set up' vm-zfs
@@ -16992,7 +16997,7 @@ exports[`sample projects > 4-server cluster across two rooms > exports to Markdo
 
 Proxmox VE 9 deployment plan · generated by StrataProx on 2026-12-17
 
-**Health:** 100/100 · **HA ready** — Survives 2 server failures with quorum. · **Progress:** 0 of 80 steps done
+**Health:** 96/100 · **HA ready** — Survives 2 server failures with quorum. · **Progress:** 0 of 80 steps done
 
 ## 1. Overview
 
@@ -17058,7 +17063,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 8× | 1 GbE network port, RJ45 | 2 per server |
 | 16× | 25 GbE network port, SFP28 | 4 per server |
 | 8× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 25 GbE SFP28, 4 × 1 GbE RJ45 for the servers (see the port plan); 8 for the backup server, storage and the like, on both together; plus uplinks |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 25 GbE SFP28, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Management switch, 1 GbE | out-of-band management: 11 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 24× | Fibre patch cable LC, multimode OM4, length open | 16 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 4 × SAN san-lvm to switch |
 | 21× | Patch cable RJ45 Cat 6, length open | 8 × server to switch; 11 × remote maintenance (BMCs and management ports); 2 × QDevice to switch |
@@ -17074,7 +17079,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-60 of 66 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+60 of 67 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -17084,6 +17089,14 @@ Everything this design needs, with the reason. Prices are up to you.
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
+
+#### Accepted risks
+
+> These deviations from best practice were accepted deliberately.
+
+- **Bringing everything back would take about 42 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 15 TB: about 42 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.
+  - Reason: _The nightly backup copies only what has changed. After a total loss, the most important VMs come back first._
+  - Accepted: 2026-12-17T12:00:00.000Z
 
 ### Network
 
@@ -21298,7 +21311,7 @@ exports[`sample projects > 4-server cluster with iSCSI SAN > exports to Markdown
 
 Proxmox VE 9 deployment plan · generated by StrataProx on 2026-12-17
 
-**Health:** 96/100 · **HA ready** — Survives 2 server failures with quorum. · **Progress:** 0 of 76 steps done
+**Health:** 92/100 · **HA ready** — Survives 2 server failures with quorum. · **Progress:** 0 of 76 steps done
 
 ## 1. Overview
 
@@ -21364,7 +21377,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | 8× | 1 GbE network port, RJ45 | 2 per server |
 | 16× | 10 GbE network port, SFP+ | 4 per server |
 | 8× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 10 GbE SFP+, 4 × 1 GbE RJ45 for the servers (see the port plan); 8 for the backup server, storage and the like, on both together; plus uplinks |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 10 GbE SFP+, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
 | 1× | Management switch, 1 GbE | out-of-band management: 10 ports (BMCs, storage controllers, switch management), plus an uplink |
 | 24× | DAC cable SFP+, 10 GbE, 3 m | 16 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × Veeam server to switch; 2 × SAN san-lvm to switch |
 | 20× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 10 × remote maintenance (BMCs and management ports); 2 × QDevice to switch |
@@ -21378,7 +21391,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-52 of 60 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+52 of 61 checks passed · 0 critical · 0 warnings · 7 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -21396,6 +21409,9 @@ Everything this design needs, with the reason. Prices are up to you.
 
 - **The SAN is a single point of failure** (Warning) — HA protects against server failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.
   - Reason: _Dual-controller SAN with redundant power, connected over two independent fabrics._
+  - Accepted: 2026-12-17T12:00:00.000Z
+- **Bringing everything back would take about 33 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 12 TB: about 33 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.
+  - Reason: _The nightly backup copies only what has changed. After a total loss, the most important VMs come back first._
   - Accepted: 2026-12-17T12:00:00.000Z
 
 ### Network

@@ -499,8 +499,8 @@ export const projects = {
       key: {
         title: 'The key of the backups, on paper',
         ok: (at: string) => `Confirmed on ${at}. Print it again if the key is ever changed.`,
-        missing:
-          'Without it, no encrypted backup can be read, and StrataProx never has it. On a server: `proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text`. In place of pbs1, take the name of your backup storage.',
+        missing: (storage: string) =>
+          `Without it, no encrypted backup can be read, and StrataProx never has it. On a server: \`proxmox-backup-client key paperkey /etc/pve/priv/storage/${storage || '<STORAGE>'}.enc --output-format text\`.${storage ? '' : ' <STORAGE> is the name of your backup storage.'}`,
       },
       file: {
         title: 'A rescue file outside the cluster',
@@ -899,7 +899,10 @@ export const projects = {
     bringBack: 'Bring it back',
     beforeName: (project: string, change: string) => `${project} (before ${change})`,
     finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
-    finishEarly: 'Finish without the open steps',
+    finishAll: 'All of this then counts as done:',
+    oneAtATime: (name: string) =>
+      `One after the other: finish or cancel “${name}” first. What you edit in the design now becomes part of it.`,
+    finishEarly: 'It runs like that already',
     differs: 'Before and after',
     nothing:
       'The design is still the same as the cluster. Change it to what the cluster should look like afterwards; the steps then appear here.',

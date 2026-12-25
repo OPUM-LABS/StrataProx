@@ -7,13 +7,14 @@ export function useGuestLoad() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
+  const moves = useProject((s) => s.moves);
   return useMemo(() => {
     const live = readGuests(config, servers);
     return {
-      load: guestLoad(guests, live),
-      dataTb: guestDataTb(guests, config, live),
+      load: guestLoad(guests, live, moves),
+      dataTb: guestDataTb(guests, config, live, moves),
       run: serversRun(config, servers),
       readAt: live?.readAt,
     };
-  }, [config, servers, guests]);
+  }, [config, servers, guests, moves]);
 }

@@ -47,6 +47,7 @@ import { newestEntries } from '../lib/routines.ts';
 import { without, withLog } from '../lib/taskLog.ts';
 import { withServerSettings, type ServerSettings } from '../engine/backupServerView.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
+import { countMoves } from '../engine/moves.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
@@ -133,7 +134,8 @@ export interface ProjectState extends ProjectData {
   updateNotifications: (patch: Partial<Config['notifications']>) => void;
   updateMigration: (patch: Partial<Config['migration']>) => void;
   /** The VMs that move here (engine/moves.ts). */
-  setMoves: (fn: (moves: Move[]) => Move[]) => void;
+  /** `whole`: these are all of them, as when a list was read. */
+  setMoves: (fn: (moves: Move[]) => Move[], whole?: boolean) => void;
   updatePower: (patch: Partial<Config['power']>) => void;
   updateWindows: (patch: Partial<Config['windows']>) => void;
   updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
@@ -423,7 +425,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
          */
         const setConfig = (fn: (c: Config) => Config, known = false) =>
           set((s) => {
-            const next = withGuestLoad(fn(s.config), s.guests, s.servers);
+            const next = withGuestLoad(fn(s.config), s.guests, s.servers, s.moves);
             const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
             // No part of an open change either: cancelling that must not take it along.
             if (known)
@@ -447,7 +449,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
         const followGuests = () =>
           set((s) => {
             const guests = markSeen(s.guests, s.config, s.servers);
-            const config = withGuestLoad(s.config, guests, s.servers);
+            const config = withGuestLoad(s.config, guests, s.servers, s.moves);
             return guests === s.guests && config === s.config ? {} : { guests, config };
           });
         /** Reads replace each other: what the old one knew is remembered first. */
@@ -492,7 +494,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateReport: (patch) =>
             setConfig((c) => ({ ...c, report: { ...c.report, ...patch } }), true),
           updateMigration: (patch) =>
-            setConfig((c) => ({ ...c, migration: { ...c.migration, ...patch } })),
+            setConfig((c) => {
+              const migration = { ...c.migration, ...patch };
+              // Another number than the list has: its size does not stand for all of them any more.
+              if (patch.vms !== undefined && patch.vms !== (get().moves?.length ?? 0))
+                delete migration.gb;
+              return { ...c, migration };
+            }),
           updateWindows: (patch) =>
             setConfig((c) => ({ ...c, windows: { ...c.windows, ...patch } })),
           updatePower: (patch) => setConfig((c) => ({ ...c, power: { ...c.power, ...patch } })),
@@ -960,6 +968,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } },
                   get().guests,
                   servers,
+                  get().moves,
                 ),
                 // During a change it can be the target already: the state before stays.
                 ...(asRuns && !change ? { asRuns: applyServer(asRuns, node, facts, servers) } : {}),
@@ -980,7 +989,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             if (!ProjectConfigSchema.safeParse(next).success) return;
             next.meta.updatedAt = now().toISOString();
             set({
-              config: withGuestLoad(next, get().guests, servers),
+              config: withGuestLoad(next, get().guests, servers, get().moves),
               guests: guestsOnBridge(get().guests, config, next),
               // It says how the cluster is, so it is no edit that still has to be carried out.
               ...(asRuns ? { asRuns: taken(asRuns) } : {}),
@@ -1241,15 +1250,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setDeployed: (deployed) => set({ deployed }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           // They are about the way here, not about how the cluster is built.
-          setMoves: (fn) =>
+          setMoves: (fn, whole = false) =>
             set((s) => {
-              const moves = fn(s.moves ?? []);
-              const migration = { ...s.config.migration, vms: moves.length };
-              const gb = Math.round(moves.flatMap((m) => m.disks).reduce((a, b) => a + b, 0));
-              if (gb > 0) migration.gb = gb;
-              else delete migration.gb;
+              const had = s.moves ?? [];
+              const moves = fn(had);
+              const migration = countMoves(s.config.migration, had.length, moves, whole);
+              const { compute } = s.config.cluster;
+              // As with the first guest: nobody gave a load yet, so it is their sum.
+              const follow = !compute.loadFrom && !compute.plannedVcpu && !compute.plannedRamGb;
+              const cluster = follow
+                ? { ...s.config.cluster, compute: { ...compute, loadFrom: 'guests' as const } }
+                : s.config.cluster;
               const meta = { ...s.config.meta, updatedAt: now().toISOString() };
-              return { moves, config: { ...s.config, meta, migration } };
+              const config = { ...s.config, meta, migration, cluster };
+              return { moves, config: withGuestLoad(config, s.guests, s.servers, moves) };
             }),
           storeBackupServer: (backupServer) => set({ backupServer }),
           takeServerSettings: (settings) => setConfig((c) => withServerSettings(c, settings), true),

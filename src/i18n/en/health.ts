@@ -93,6 +93,7 @@ export const health = {
       adActivation: 'Activate through Active Directory',
       adminNetwork: 'Allow only the management network',
       freeVlans: 'Give each network a VLAN of its own',
+      fastManagement: 'Put management and backups on the fastest ports',
       autoPorts: 'Let StrataProx arrange the ports',
       shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,

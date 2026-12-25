@@ -5,6 +5,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { currentReads, type LiveGuest } from '../../model/serverFacts.ts';
+import { useDoubt } from '../operation/useOperation.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 const link =
@@ -31,6 +32,7 @@ export function GuestNow({ live }: { live: LiveGuest }) {
       node: Number(byNode.find(([, f]) => f.host === live.node)?.[0] ?? 0),
     };
   }, [servers, live]);
+  const { at, doubt } = useDoubt();
   const num = (n: number) => T.common.num(String(Math.round(n * 10) / 10));
   const percent = (part: number, all: number) => Math.round((part / all) * 100);
   const unknown = (text: string = t.unknown) => <span className={muted}>{text}</span>;
@@ -42,7 +44,10 @@ export function GuestNow({ live }: { live: LiveGuest }) {
       t.runsOn,
       <span className="inline-flex flex-wrap items-center gap-1.5">
         {live.running ? (
-          <Play className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden />
+          <Play
+            className={`h-3.5 w-3.5 ${doubt ? muted : 'text-emerald-700 dark:text-emerald-400'}`}
+            aria-hidden
+          />
         ) : (
           <Square className={`h-3.5 w-3.5 ${muted}`} aria-hidden />
         )}
@@ -54,7 +59,7 @@ export function GuestNow({ live }: { live: LiveGuest }) {
         ) : (
           live.node
         )}
-        <span className={muted}>{live.running ? t.running : t.off}</span>
+        <span className={muted}>{(doubt ? t.was : t)[live.running ? 'running' : 'off']}</span>
       </span>,
     ],
     [
@@ -104,6 +109,15 @@ export function GuestNow({ live }: { live: LiveGuest }) {
       aria-label={t.title}
       className="rounded-sm border border-slate-300 px-4 py-3 dark:border-slate-700"
     >
+      {at && (
+        <p
+          className={`mb-2 text-xs ${doubt ? 'font-medium text-amber-800 dark:text-amber-300' : muted}`}
+        >
+          {(doubt ? t.doubt : t.readAt)(
+            new Date(at).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+          )}
+        </p>
+      )}
       <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
         {rows.map(([k, v]) => (
           <div key={k}>

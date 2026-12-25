@@ -312,7 +312,7 @@ export const change: Translation<typeof en> = {
     hours: (n) => (n <= 1 ? 'in der letzten Stunde' : `vor ${n} Stunden`),
     days: (n) => `vor ${n} Tagen`,
     backupsUnread: (host) =>
-      `${host}: Die letzten Backups wurden nicht gelesen. Der Schlüssel auf dem Server nutzt noch ein älteres Skript.`,
+      `${host}: Die letzten Backups wurden nicht gelesen. Der Server ist nicht verbunden, oder sein Schlüssel nutzt noch ein älteres Skript.`,
     noBackupYet: (host) => `${host}: Kein beendetes Backup gefunden.`,
     backupFailed: (host, age) => `${host}: Das letzte Backup ist fehlgeschlagen (${age}).`,
     backupWarnings: (host, age) => `${host}: Das letzte Backup endete mit Warnungen (${age}).`,

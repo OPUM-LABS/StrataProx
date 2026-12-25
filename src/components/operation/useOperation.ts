@@ -54,6 +54,16 @@ export function useFailedRead(readAt: string): string | undefined {
   return at && Date.parse(at) > (Date.parse(readAt) || 0) ? at : undefined;
 }
 
+/**
+ * Whether what the pages show still holds: it was not read for long, or the last attempt failed.
+ * `at`: when it was so.
+ */
+export function useDoubt(): { at: string; doubt: boolean } {
+  const { readAt, stale } = useClusterState();
+  const failed = useFailedRead(readAt);
+  return { at: readAt, doubt: readAt !== '' && (stale || failed !== undefined) };
+}
+
 /** Storages that will be full soon, from the nights the service keeps; nothing without it. */
 export function useForecast(): CheckLine[] {
   const follows = useProject((s) => s.follows ?? null);

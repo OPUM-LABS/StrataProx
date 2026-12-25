@@ -438,6 +438,19 @@ const cases: Case[] = [
     'warning',
   ],
   [
+    'much data over a slow port',
+    cleanConfig({ backup: { dataTb: 12 } }),
+    'backup.slow-line',
+    'warning',
+  ],
+  ['little data over a slow port', cleanConfig({ backup: { dataTb: 1 } }), 'backup.slow-line', undefined], // prettier-ignore
+  [
+    'much data to a PBS elsewhere',
+    cleanConfig({ backup: { dataTb: 12, pbsPlacement: 'remote' } }),
+    'backup.slow-line',
+    undefined,
+  ],
+  [
     'backup server on one switch',
     cleanConfig({ backup: { dualUplink: false } }),
     'backup.single-uplink',

@@ -77,9 +77,16 @@ export function OpenChange({
     after: c.stages.after.intro,
   };
   const finish = () => {
-    if (!window.confirm(next.open > 0 ? c.finishOpen(next.open) : c.finishConfirm)) return;
     const name = c.beforeName(change.before.meta.name, change.name);
     const facts = picture.facts.map((f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`);
+    // Whoever says that it runs already has to see what all is in it.
+    const all = facts.slice(0, NAMED).map((f) => `• ${f}`);
+    const more = facts.length > NAMED ? [`… (${facts.length})`] : [];
+    const ask =
+      next.open > 0
+        ? [c.finishOpen(next.open), ...(all.length > 0 ? [[c.finishAll, ...all, ...more].join('\n')] : [])] // prettier-ignore
+        : [c.finishConfirm];
+    if (!window.confirm(ask.join('\n\n'))) return;
     onFinished(name, projectLibrary().finishChange(name, next.open, facts));
     window.scrollTo({ top: 0 });
   };
@@ -122,9 +129,7 @@ export function OpenChange({
         </Button>
         {/* Done, but not ticked one by one. */}
         {!blocked && next.at !== 'target' && next.at !== 'finish' && (
-          <Button variant="ghost" onClick={finish}>
-            {c.finishEarly}
-          </Button>
+          <Button onClick={finish}>{c.finishEarly}</Button>
         )}
         <Button
           variant="ghost"

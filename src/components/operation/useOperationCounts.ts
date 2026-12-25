@@ -52,7 +52,7 @@ export function useOperationCounts(page: string): OperationCounts {
   }, [key, page]);
   const count = found && found.key === key ? found.count : null;
   return {
-    today: attention.due + attention.problems,
+    today: attention.due + attention.problems + (count?.on && count.attacked > 0 ? 1 : 0),
     updates: told.length === 0 ? null : told.filter((s) => !isUpToDate(s)).length,
     servers: list.length,
     security: count?.on ? count : null,

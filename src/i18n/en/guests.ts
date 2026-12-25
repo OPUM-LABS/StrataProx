@@ -16,6 +16,7 @@ export const guests = {
   },
   withoutVnet: 'without a VNet',
   rail: {
+    below: (n: number) => (n === 1 ? '1 more below' : `${n} more below`),
     guests: 'Guests',
     all: 'All guests',
     search: 'Find a guest …',
@@ -753,6 +754,10 @@ export const guests = {
   now: {
     title: 'How it is now',
     runsOn: 'Runs on',
+    was: { running: 'was on', off: 'was off' },
+    readAt: (at: string) => `As read on ${at}`,
+    doubt: (at: string) =>
+      `So it was on ${at}. How it is now is not known: StrataProx could not read the servers since.`,
     running: 'is on',
     off: 'is off',
     cpu: 'CPU',

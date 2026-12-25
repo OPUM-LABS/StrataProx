@@ -5,7 +5,7 @@ import { allNodes } from '../../engine/networkRenderer.ts';
 import { canRestore, renderRestoreScript, toRestore } from '../../engine/restoreScript.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -66,9 +66,7 @@ export function GuestsBack({ byHand, onServers }: { byHand: boolean; onServers: 
           {!byHand && missing.length > 0 && can && (
             <Button onClick={onServers}>{t.toServers}</Button>
           )}
-          <Button onClick={() => (window.location.hash = toHash({ view: 'guests' }))}>
-            {t.toList}
-          </Button>
+          <Button onClick={() => openPage({ view: 'guests' })}>{t.toList}</Button>
         </div>
       </Banner>
       {!can && <p className="text-sm">{t.noScript}</p>}

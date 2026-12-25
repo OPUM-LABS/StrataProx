@@ -483,15 +483,22 @@ export class Security {
   }
 
   /** How many wait on the page, for the number beside its name. */
-  count(ids: readonly string[]): { on: boolean; attacked: number; repair: number } {
-    if (!this.on) return { on: false, attacked: 0, repair: 0 };
+  count(ids: readonly string[]): {
+    on: boolean;
+    attacked: number;
+    repair: number;
+    waiting: number;
+  } {
+    if (!this.on) return { on: false, attacked: 0, repair: 0, waiting: 0 };
     const all = ids.flatMap((id) => {
       const report = this.known(id)?.report;
       return report ? [{ report, accepted: this.memory.accepted(id) }] : [];
     });
     const { reports } = openHoles(all, new Date(this.now()).toISOString());
     const sum = summarizeSecurity(reports);
-    return { on: true, attacked: sum.attacked.holes, repair: sum.repair.packages };
+    // Not compared yet, or never able to: that is no good news.
+    const waiting = ids.length - all.length;
+    return { on: true, attacked: sum.attacked.holes, repair: sum.repair.packages, waiting };
   }
 
   /** Nobody knows whether its version is concerned, only that something of its maker is attacked. */

@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { derive } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -39,7 +39,7 @@ function BringBack() {
         <Button
           variant="primary"
           icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-          onClick={() => (window.location.hash = toHash({ view: 'bring-back' }))}
+          onClick={() => openPage({ view: 'bring-back' })}
         >
           {t.title}
         </Button>
@@ -56,7 +56,7 @@ function AfterLoss() {
       <div>
         <Button
           icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-          onClick={() => (window.location.hash = toHash({ view: 'rebuild' }))}
+          onClick={() => openPage({ view: 'rebuild' })}
         >
           {t.title}
         </Button>

@@ -51,6 +51,7 @@ import {
   migrates,
   SOURCE_NAME,
 } from './migration.ts';
+import { exportFolder, pathPs } from './moves.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
 import { powerPlan, powerReturnCommands } from './power.ts';
@@ -144,6 +145,14 @@ interface StepDef {
 }
 
 const nodeList = (x: Ctx) => serverNames(x.c);
+
+/** Before HA, where every server has disks of its own: without a copy the VM could not start elsewhere. */
+const replicaLine = (x: Ctx, ha: boolean) =>
+  ha && x.c.storage.primary === 'zfs-replication'
+    ? [
+        `pvesr create-local-job <VMID>-0 <SERVER> --schedule "*/15"   ${x.t['migrate.after'].replicaComment}`,
+      ]
+    : [];
 
 /** The first network for VMs, as `bridge=…,tag=…`. */
 const guestBridge = (x: Ctx) => {
@@ -1618,7 +1627,7 @@ const STEPS: StepDef[] = [
         title: t.title,
         detail: t.detail,
         commands: [
-          `pvesm add esxi ${ESXI_STORAGE} --server <ESXI-IP> --username root --password --skip-cert-verification 1   ${t.certComment}`,
+          `pvesm add esxi ${ESXI_STORAGE} --server ${x.c.migration.host || '<ESXI-IP>'} --username root --password --skip-cert-verification 1   ${t.certComment}`,
           `pvesm list ${ESXI_STORAGE}   ${t.listComment}`,
         ].join('\n'),
       };
@@ -1651,15 +1660,22 @@ const STEPS: StepDef[] = [
     when: (x) => fromHyperv(x.c),
     build: (x) => {
       const t = x.t['migrate.hyperv-connect'];
+      const { host, user = '' } = x.c.migration;
+      const folder = pathPs(exportFolder(x.c));
+      const quotedUser = user ? `'${user}'` : '<USER>';
+      // `COMPANY\\anna` and `anna@company.example`: Proxmox VE wants both parts by themselves.
+      const [, before = '', name = '', after = ''] =
+        /^(?:([^\\]+)\\)?([^@]+)(?:@(.+))?$/.exec(user) ?? [];
+      const domain = before || after;
       return {
         title: t.title,
         detail: t.detail,
         commands: [
           t.onHyperv,
-          `New-Item -ItemType Directory D:\\export; New-SmbShare -Name ${HYPERV_SHARE} -Path D:\\export -FullAccess <USER>`,
-          `icacls D:\\export /grant "<USER>:(OI)(CI)M"`,
+          `New-Item -ItemType Directory ${folder}; New-SmbShare -Name ${HYPERV_SHARE} -Path ${folder} -FullAccess ${quotedUser}`,
+          `icacls ${folder} /grant "${user || '<USER>'}:(OI)(CI)M"`,
           t.onServer,
-          `pvesm add cifs ${HYPERV_STORAGE} --server <HYPERV-IP> --share ${HYPERV_SHARE} --username <USER> --password --content import`,
+          `pvesm add cifs ${HYPERV_STORAGE} --server ${host || '<HYPERV-IP>'} --share ${HYPERV_SHARE} --username ${name || '<USER>'}${domain && ` --domain ${domain}`} --password --content import`,
           `ls /mnt/pve/${HYPERV_STORAGE}`,
         ].join('\n'),
       };
@@ -1703,6 +1719,7 @@ const STEPS: StepDef[] = [
         detail: t.detail(x.c.migration.windows, ha, x.d.hasBackup),
         commands: [
           `qm set <VMID> --agent enabled=1 --onboot 1   ${t.agentComment}`,
+          ...replicaLine(x, ha),
           ...(ha ? [`ha-manager add vm:<VMID> --state started   ${t.haComment}`] : []),
         ].join('\n'),
       };
@@ -1731,7 +1748,7 @@ const STEPS: StepDef[] = [
         detail: t.detail(likelyHours(x.c)),
         commands: [
           t.onHyperv,
-          'Stop-VM <NAME>; Export-VM -Name <NAME> -Path D:\\export',
+          `Stop-VM <NAME>; Export-VM -Name <NAME> -Path ${pathPs(exportFolder(x.c))}`,
           t.generation2,
           `${create} --machine q35 --bios ovmf --efidisk0 ${main}:1,efitype=4m,pre-enrolled-keys=1`,
           t.generation1,
@@ -1756,6 +1773,7 @@ const STEPS: StepDef[] = [
         detail: t.detail(x.c.migration.windows, ha, x.d.hasBackup),
         commands: [
           `qm set <VMID> --agent enabled=1 --onboot 1   ${same.agentComment}`,
+          ...replicaLine(x, ha),
           ...(ha ? [`ha-manager add vm:<VMID> --state started   ${same.haComment}`] : []),
         ].join('\n'),
       };

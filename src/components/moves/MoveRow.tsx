@@ -36,6 +36,9 @@ const STATE: Record<Move['state'], string> = {
   back: 'bg-red-500/15 text-red-900 dark:text-red-200',
 };
 
+/** Steps still open. */
+const openSteps = (v: Move) => stepsOf(v).filter((x) => !stepsDone(v).has(x)).length;
+
 /** One VM: what it is, how long it stands still, what is special, and, opened, how it moves. */
 export function MoveRow({
   move: v,
@@ -56,6 +59,9 @@ export function MoveRow({
   const config = useProject((s) => s.config);
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [returning, setReturning] = useState(false);
+  /** Confirmed is not finished: it may not start by itself yet. */
+  const left = v.state === 'confirmed' ? openSteps(v) : 0;
   const [who, setWho] = useState(v.who);
   const all = stepsOf(v).length;
   const over = stepsOf(v).filter((x) => stepsDone(v).has(x)).length;
@@ -113,7 +119,7 @@ export function MoveRow({
                 icon={<Check className="h-4 w-4" aria-hidden />}
                 onClick={() => onChange({ state: 'moved', day: today })}
               >
-                {m.actions.moved}
+                {m.actions.built}
                 <span className="sr-only">: {v.name}</span>
               </Button>
             ) : (
@@ -134,13 +140,20 @@ export function MoveRow({
               <span className="sr-only">: {v.name}</span>
             </Button>
           )}
-          {(v.state === 'moved' || v.state === 'confirmed') && (
+          {left > 0 && !open && (
+            <Button onClick={() => setOpen(true)}>
+              {m.stepsLeft(left)}
+              <span className="sr-only">: {v.name}</span>
+            </Button>
+          )}
+          {(v.state === 'moved' || v.state === 'confirmed') && !v.dc && !returning && (
             <Button
               variant="ghost"
               icon={<Undo2 className="h-4 w-4" aria-hidden />}
               onClick={() => {
                 setOpen(true);
-                onChange({ state: 'back', day: today, who: '', done: [] });
+                // It counts as back once somebody says so, not with this click.
+                setReturning(true);
               }}
             >
               {m.actions.back}
@@ -175,7 +188,19 @@ export function MoveRow({
           </Button>
         </form>
       )}
-      {open && <How move={v} hints={hints} onChange={onChange} onRemove={onRemove} />}
+      {open && (
+        <How
+          move={v}
+          hints={hints}
+          onChange={onChange}
+          onRemove={onRemove}
+          returning={returning}
+          onReturn={(back) => {
+            setReturning(false);
+            if (back) onChange({ state: 'back', day: today, who: '', done: [] });
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -186,8 +211,12 @@ function How({
   hints,
   onChange,
   onRemove,
+  returning,
+  onReturn,
 }: {
   move: Move;
+  returning: boolean;
+  onReturn: (back: boolean) => void;
   hints: ReturnType<typeof moveHints>;
   onChange: (patch: Partial<Move>) => void;
   onRemove: () => void;
@@ -342,6 +371,8 @@ function How({
           // Back and once more: what was pasted then is no longer right.
           key={v.state === 'back' ? 'back' : 'way'}
           move={v}
+          returning={returning}
+          onReturn={onReturn}
           onStep={(step, over) => {
             const left = (v.done ?? []).filter((x) => x !== step);
             onChange({

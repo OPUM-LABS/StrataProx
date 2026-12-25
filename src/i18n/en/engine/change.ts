@@ -312,7 +312,7 @@ export const change = {
     hours: (n: number) => (n <= 1 ? 'within the last hour' : `${n} hours ago`),
     days: (n: number) => `${n} days ago`,
     backupsUnread: (host: string) =>
-      `${host}: the last backups were not read. The key on the server still uses an older script.`,
+      `${host}: the last backups were not read. The server is not connected, or its key still uses an older script.`,
     noBackupYet: (host: string) => `${host}: no finished backup was found.`,
     backupFailed: (host: string, age: string) => `${host}: the last backup failed (${age}).`,
     backupWarnings: (host: string, age: string) =>
