@@ -4,7 +4,7 @@ import { compareProjects } from '../../engine/compareProjects.ts';
 import { compareInWords, guestChanges, type Problem } from '../../engine/compareWords.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { CompareRef } from '../../lib/compareRef.ts';
-import { homeOf, projectCard } from '../../lib/projectCard.ts';
+import { homeOf } from '../../store/newProject.ts';
 import type { Route } from '../../lib/routes.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
@@ -161,12 +161,7 @@ function Picker({
         <div>
           <Button
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-            onClick={() =>
-              onOpened(
-                projectLibrary().switchTo(value.id),
-                homeOf(projectCard(data, new Date(), 'en').state),
-              )
-            }
+            onClick={() => onOpened(projectLibrary().switchTo(value.id), homeOf(data))}
           >
             {c.open(letter)}
           </Button>

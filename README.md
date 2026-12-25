@@ -41,6 +41,7 @@ There are two editions with the same design tools:
 
 | Step             | What StrataProx does                                                                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Home**         | Every project opens with the one next step, what is still open, what there is at a glance, and what happened last.                                                  |
 | **Design**       | Seven steps from the servers to the backup, for one server or many: Ceph, ZFS replication, SAN or NAS, networks, VLANs and SDN.                                     |
 | **Check**        | More than 140 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
 | **Build**        | Ready network files and scripts for every server. They show each change before they make it.                                                                        |

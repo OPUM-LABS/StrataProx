@@ -45,11 +45,23 @@ export type StartWith = (typeof START_WITH)[number];
 
 /** Pages whose address is only their name. */
 const PLAIN_VIEWS = [
-  ...(['health', 'projects', 'docs', 'operation', 'tasks', 'status', 'loss', 'check'] as const),
+  ...([
+    'home',
+    'health',
+    'projects',
+    'docs',
+    'operation',
+    'tasks',
+    'status',
+    'loss',
+    'check',
+  ] as const),
   ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'deploy', 'moves', 'services'] as const), // prettier-ignore
 ] as const;
 
 export type Route =
+  /** The open project at a glance, and what to do next. */
+  | { view: 'home' }
   | { view: 'wizard'; step: WizardStep }
   | { view: 'output'; tab: OutputTab }
   /** How a new project begins. */
@@ -116,7 +128,7 @@ export type Route =
 type PlainRoute = Extract<Route, { view: (typeof PLAIN_VIEWS)[number] }>;
 const isPlain = (route: Route): route is PlainRoute => isOneOf(PLAIN_VIEWS, route.view);
 
-export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'servers' };
+export const DEFAULT_ROUTE: Route = { view: 'home' };
 
 export function parseHash(hash: string): Route {
   const [view, sub, sub2] = hash.replace(/^#\/?/, '').split('/');

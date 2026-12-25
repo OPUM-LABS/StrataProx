@@ -5,6 +5,7 @@ describe('hash navigation', () => {
   it.each<[string, Route]>([
     ['', DEFAULT_ROUTE],
     ['#', DEFAULT_ROUTE],
+    ['#/home', { view: 'home' }],
     ['#/design/storage', { view: 'wizard', step: 'storage' }],
     ['#/access', { view: 'access' }],
     ['#/log', { view: 'log' }],

@@ -6,6 +6,7 @@ import {
   Boxes,
   FileText,
   GitCompareArrows,
+  House,
   ListChecks,
   Wand2,
 } from 'lucide-react';
@@ -40,9 +41,9 @@ interface TopBarProps {
   making: boolean;
   /** Back to the open project, from a page that makes a new one; null = nobody has one yet. */
   onOpenProject: (() => void) | null;
-  /** To the page of the open project that fits how far it is. */
+  /** To the first page of the open project. */
   onShowProject: () => void;
-  onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests' | 'operation') => void;
+  onViewChange: (view: 'home' | 'wizard' | 'output' | 'docs' | 'guests' | 'operation') => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
   onCreate: () => void;
@@ -106,8 +107,10 @@ export function TopBar({
     onShowProject,
   });
 
+  /** All tabs at once, right after the cluster was set up: only their names fit in one row then. */
+  const every = !running && !preparing && built && mayEdit;
   const tab = (
-    v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
+    v: 'home' | 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,
     Icon: typeof Wand2,
   ) => (
@@ -122,7 +125,7 @@ export function TopBar({
             : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
         }`}
       >
-        <Icon className="h-3.5 w-3.5" aria-hidden />
+        <Icon className={`h-3.5 w-3.5 ${every ? 'lg:max-2xl:hidden' : ''}`} aria-hidden />
         {label}
         {v === 'operation' && waiting > 0 && (
           <>
@@ -189,6 +192,7 @@ export function TopBar({
               ref={tabs}
               className="flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto lg:flex-wrap dark:border-slate-800 dark:bg-slate-950"
             >
+              {!preparing && tab('home', t.home.title, House)}
               {tab('wizard', t.app.topBar.wizard, Wand2)}
               {!preparing && tab('guests', t.guests.title, Boxes)}
               {/* Nobody carries out the plan of a cluster that is there: it is under Operation then. */}

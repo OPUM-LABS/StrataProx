@@ -39,6 +39,10 @@ const operation = (t: Messages) => t.output.operation.title;
 const settings = (t: Messages) => t.service.access.title;
 
 export const SEARCH_PAGES: readonly SearchPage[] = [
+  {
+    ...{ id: 'home', title: (t) => t.home.title, route: { view: 'home' } },
+    words: 'home start overview summary dashboard next step todo what happened startseite übersicht zusammenfassung nächster schritt offen verlauf zuletzt', // prettier-ignore
+  },
   // Operation
   {
     ...{ id: 'today', title: (t) => t.output.operation.today, place: operation, cluster: true },

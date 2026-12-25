@@ -6,6 +6,8 @@ import type { Route } from './routes.ts';
 export function pageName(route: Route, t: Messages, guests: readonly Guest[] = []): string {
   const o = t.output.operation;
   switch (route.view) {
+    case 'home':
+      return t.home.title;
     case 'wizard':
       return t.common.steps[route.step].title;
     case 'output':

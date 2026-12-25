@@ -1,0 +1,59 @@
+import { useMemo } from 'react';
+import { readiness } from '../../engine/readiness.ts';
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import type { CheckLine } from '../../engine/verifyServers.ts';
+import { useT } from '../../i18n/index.ts';
+import { liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
+import { openRounds } from '../../lib/openRounds.ts';
+import { reviewDue } from '../../lib/risks.ts';
+import { dueNow, localDay } from '../../lib/routines.ts';
+import { hasService } from '../../lib/service.ts';
+import { byUrgency, verdictOf } from '../../lib/verdict.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
+import {
+  useClusterState,
+  useFailedRead,
+  useForecast,
+  useNow,
+  useRoutines,
+} from './useOperation.ts';
+import { useOperationCounts } from './useOperationCounts.ts';
+
+/** Everything that decides how the day begins, worked out once for the sentence and the list. */
+export function useToday() {
+  const routines = useRoutines();
+  const state = useClusterState();
+  const evaluation = useEvaluation();
+  const forecast = useForecast();
+  const failedAt = useFailedRead(state.readAt);
+  const project = useProject((s) => s);
+  const now = useNow();
+  const t = useT();
+  const counts = useOperationCounts('operation');
+  const attacked = counts.security?.attacked ?? 0;
+  return useMemo(() => {
+    const today = localDay(new Date(now));
+    const due = dueNow(routines);
+    const holes: CheckLine[] =
+      attacked > 0
+        ? [{ state: 'fail', help: 'attacked', text: t.output.operation.glance.attacked(attacked) }]
+        : [];
+    const problems = byUrgency([...problemsOf(state), ...holes, ...forecast]);
+    const warnings = liveWarnings(evaluation.findings);
+    const ready = readiness(pickProjectData(project), { now, service: hasService });
+    const risks = evaluation.findings.filter((f) => reviewDue(f, today));
+    const unknown = unknownOf(state).length;
+    const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
+    return {
+      counts,
+      ...{ state, evaluation, failedAt, due, problems, warnings, ready, risks, unknown, doubt },
+      undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
+      rounds: openRounds(project),
+      verdict: verdictOf({
+        ...{ problems, warnings: warnings.length, unknown, doubt },
+        due: due.length + risks.length,
+      }),
+    };
+  }, [routines, state, evaluation, forecast, failedAt, project, now, attacked, counts, t]);
+}
+export type Day = ReturnType<typeof useToday>;

@@ -57,7 +57,7 @@ export function goToPart(id: Part): void {
   goToElement(toHash({ view: PARTS[id] }), [selectorOf(id)]);
 }
 
-export type TopTab = 'wizard' | 'guests' | 'output' | 'operation' | 'change' | 'docs';
+export type TopTab = 'home' | 'wizard' | 'guests' | 'output' | 'operation' | 'change' | 'docs';
 /** The tab of the top bar a page is under; null = under none, as it is not about the project. */
 export function topTab(route: Route, running: boolean, built = true): TopTab | null {
   // Before there is a cluster the servers are read for the design.
@@ -70,4 +70,4 @@ export function topTab(route: Route, running: boolean, built = true): TopTab | n
   return isTab(route.view) ? route.view : null;
 }
 const isTab = (view: Route['view']): view is TopTab & Route['view'] =>
-  ['wizard', 'guests', 'output', 'operation', 'change', 'docs'].includes(view);
+  ['home', 'wizard', 'guests', 'output', 'operation', 'change', 'docs'].includes(view);

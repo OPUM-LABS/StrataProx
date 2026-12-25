@@ -4,6 +4,7 @@ import { common as deCommon } from './de/common.ts';
 import { guests as deGuests } from './de/guests.ts';
 import { guided as deGuided } from './de/guided.ts';
 import { health as deHealth } from './de/health.ts';
+import { home as deHome } from './de/home.ts';
 import { engine as deEngine } from './de/engine/index.ts';
 import { output as deOutput } from './de/output.ts';
 import { projects as deProjects } from './de/projects.ts';
@@ -24,6 +25,7 @@ import { common } from './en/common.ts';
 import { guests } from './en/guests.ts';
 import { guided } from './en/guided.ts';
 import { health } from './en/health.ts';
+import { home } from './en/home.ts';
 import { engine } from './en/engine/index.ts';
 import { output } from './en/output.ts';
 import { projects } from './en/projects.ts';
@@ -46,6 +48,7 @@ export const en = {
   common,
   app,
   health,
+  home,
   wizard,
   storage,
   output,
@@ -70,6 +73,7 @@ export const de: Translation<Messages> = {
   common: deCommon,
   app: deApp,
   health: deHealth,
+  home: deHome,
   wizard: deWizard,
   storage: deStorage,
   output: deOutput,

@@ -1,0 +1,459 @@
+import { ArrowRight, CircleCheck, CircleHelp, Construction, OctagonAlert, TriangleAlert } from 'lucide-react'; // prettier-ignore
+import { useMemo, type ReactNode } from 'react';
+import { openItemText } from '../../engine/openItems.ts';
+import { keyLabel } from '../../engine/whatChanged.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
+import { LINE_GO } from '../../lib/lineHelpGo.ts';
+import { goToPart } from '../../lib/places.ts';
+import { showField } from '../../lib/focusField.ts';
+import { eventDay, homeEvents, type HomeEvent, type HomeItem } from '../../lib/projectHome.ts';
+import { customerName } from '../../lib/rightsText.ts';
+import { localDay } from '../../lib/routines.ts';
+import { urgencyOf } from '../../lib/verdict.ts';
+import { useAccess } from '../../store/access.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { Verdict } from '../operation/Verdict.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
+import { Button } from '../ui/Button.tsx';
+import { StepCircle } from '../ui/StepGuide.tsx';
+import { goToOpenItem } from '../wizard/goToOpenItem.ts';
+import { railSummaries } from '../wizard/outcomes.ts';
+import { useEdits } from './useEdits.ts';
+import { useHome, type HomeData } from './useHome.ts';
+
+const muted = 'text-sm text-slate-600 dark:text-slate-400';
+const linked =
+  'cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+/** So much is read at a glance. */
+const OPEN = 5;
+const EVENTS = 6;
+const NAMED = 3;
+
+/** The first page of a project: where it stands, what to do next, and what happened last. */
+export function HomeView() {
+  const t = useT();
+  const h = t.home;
+  const data = useHome();
+  const { project, card, day, home } = data;
+  const { meta, cluster } = project.config;
+  const { activeId } = useLibraryIndex();
+  const access = useAccess();
+  const customer = access.customers.find((x) => x.id === access.projects[activeId]?.customer);
+  const about = [
+    access.customers.length > 1 && customer ? customerName(customer, t) : '',
+    h.purpose[meta.purpose ?? 'production'],
+  ].filter(Boolean);
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{meta.name}</h1>
+        <p className={`mt-1 ${muted}`}>
+          {!meta.kept && (
+            <span className="font-medium text-slate-900 dark:text-slate-100">
+              {t.projects.page.states[card.state]}
+              {' · '}
+            </span>
+          )}
+          {about.join(' · ')}
+        </p>
+      </header>
+      {meta.kept ? (
+        <Box>
+          <p className="text-sm font-semibold">{t.projects.page.keptOf(meta.kept.of)}</p>
+          <p className="text-sm">{t.projects.page.keptTile}</p>
+        </Box>
+      ) : (
+        <>
+          {card.inUse && (
+            <Verdict verdict={day.verdict} alone={cluster.deployment === 'standalone'} />
+          )}
+          <Next data={data} />
+        </>
+      )}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        {!meta.kept && home.next?.kind !== 'begin' && <Open data={data} />}
+        {home.next?.kind !== 'begin' && <Facts data={data} />}
+      </div>
+      <Events data={data} />
+    </div>
+  );
+}
+
+function Box({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-3 rounded-sm border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+      {title && <h2 className="text-base font-semibold">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+type Tone = 'bad' | 'warn' | 'unknown' | 'round';
+interface Said {
+  tone: Tone;
+  title: string;
+  text?: string | false | undefined;
+  go: () => void;
+  /** On the button. */
+  label: string;
+}
+
+/** What each thing is called, and where it is done. */
+function useSay({ plan }: HomeData): (item: HomeItem) => Said {
+  const t = useT();
+  const dates = useDateLocale();
+  const { next, open } = t.home;
+  const o = t.output.operation;
+  const to = (route: Route) => () => openPage(route);
+  return (item) => {
+    switch (item.kind) {
+      case 'begin':
+        return {
+          ...{ tone: 'unknown', title: next.begin.title, text: next.begin.text },
+          ...{ go: () => showField('servers', 'cluster.nodeCount'), label: next.begin.go },
+        };
+      case 'problem': {
+        const { help } = item.line;
+        const way = help && LINE_GO[help];
+        return {
+          tone: urgencyOf(item.line) === 'now' ? 'bad' : 'warn',
+          title: item.line.text,
+          text: help && t.engine.lineHelp.lines[help].means,
+          go: () =>
+            !way ? goToPart('op-today') : 'part' in way ? goToPart(way.part) : openPage(way.route),
+          label: next.show,
+        };
+      }
+      case 'round': {
+        const { round } = item;
+        const day = (d: string) =>
+          new Date(`${d}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' });
+        return {
+          tone: 'round',
+          title: round.waits
+            ? open.waits(round.name, day(round.waits.until))
+            : o.rounds.titles[round.kind] + (round.kind === 'change' ? `: ${round.name}` : ''),
+          text: round.waits
+            ? round.waits.what
+            : round.kind !== 'change' && round.name && o.rounds.at[round.kind](round.name),
+          ...{ go: to(round.route), label: next.goOn },
+        };
+      }
+      case 'read':
+        return {
+          tone: 'unknown',
+          title: item.never ? next.read.never : next.read.again,
+          text: item.never ? o.neverRead : o.oldRead,
+          ...{ go: to({ view: 'connections' }), label: next.show },
+        };
+      case 'due':
+        return {
+          ...{ tone: 'warn', title: t.output.view.guide.due(item.count), text: next.due.text },
+          ...{ go: () => goToPart('op-today'), label: next.due.go },
+        };
+      case 'warning':
+        return {
+          ...{ tone: 'warn', title: item.finding.title, text: item.finding.detail },
+          ...{ go: () => goToPart('op-today'), label: next.show },
+        };
+      case 'plan':
+        return { tone: 'unknown', title: plan.title, text: plan.text, go: plan.go, label: next.goOn }; // prettier-ignore
+      case 'design': {
+        const { title, text } = openItemText(item.item, t);
+        const bad = item.item.kind === 'finding' && item.item.severity === 'critical';
+        return {
+          tone: bad ? 'bad' : item.item.kind === 'finding' ? 'warn' : 'unknown',
+          title,
+          text: item.item.kind === 'finding' ? item.item.finding.detail : text,
+          ...{ go: () => goToOpenItem(item.item), label: next.toDesign },
+        };
+      }
+      case 'findings':
+        return {
+          tone: 'warn',
+          title: o.open.design(item.critical, item.warnings),
+          ...{ go: to({ view: 'health' }), label: next.show },
+        };
+      case 'loss':
+        return {
+          tone: 'warn',
+          title: o.open.loss(item.open, item.total),
+          ...{ go: to({ view: 'loss' }), label: next.show },
+        };
+    }
+  };
+}
+
+/** The one thing to do, with one button that leads to it. */
+function Next({ data }: { data: HomeData }) {
+  const h = useT().home.next;
+  const say = useSay(data);
+  const { home, card } = data;
+  const item = home.next;
+  const planned = card.state === 'planned' && item?.kind === 'plan';
+  const { title, text, go, label } = !item
+    ? { title: h.done[card.state], text: h.doneText, go: null, label: '' }
+    : planned
+      ? // Nothing of the plan yet: its first page comes first.
+        {
+          ...{ title: h.toPlan.title, text: h.toPlan.text, label: h.toPlan.go },
+          go: () => openPage({ view: 'output', tab: 'overview' }),
+        }
+      : say(item);
+  return (
+    <section
+      aria-labelledby="home-next"
+      className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border-l-4 px-4 py-4 ${item ? 'border-accent-500 bg-white dark:bg-slate-900' : 'border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-500/10'}`}
+    >
+      <div className="min-w-0 flex-1 basis-80">
+        <h2 id="home-next" className={muted}>
+          {h.title}
+        </h2>
+        <p className="text-lg font-semibold wrap-anywhere">{title}</p>
+        {text && <p className="mt-0.5 line-clamp-3 max-w-prose text-sm">{text}</p>}
+      </div>
+      {item?.kind === 'read' ? (
+        <ReadLine primary />
+      ) : (
+        go && (
+          <Button
+            variant="primary"
+            icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+            onClick={go}
+          >
+            {label}
+          </Button>
+        )
+      )}
+    </section>
+  );
+}
+
+const TONE: Record<Tone, { icon: typeof CircleCheck; className: string }> = {
+  bad: { icon: OctagonAlert, className: 'text-red-700 dark:text-red-400' },
+  warn: { icon: TriangleAlert, className: 'text-amber-700 dark:text-amber-400' },
+  round: { icon: Construction, className: 'text-amber-700 dark:text-amber-300' },
+  unknown: { icon: CircleHelp, className: 'text-slate-600 dark:text-slate-400' },
+};
+
+function Open({ data }: { data: HomeData }) {
+  const t = useT();
+  const o = t.home.open;
+  const say = useSay(data);
+  const { home, card, plan } = data;
+  const shown = home.open.slice(0, OPEN);
+  const states = t.service.deploy.guide.states;
+  const building = card.state === 'building';
+  return (
+    <Box title={o.title}>
+      {building && (
+        <ol className="flex flex-col gap-2 text-sm">
+          {plan.stages.map((s, i) => (
+            <li key={s.id} className="flex items-center gap-2">
+              <StepCircle state={s.state}>{i + 1}</StepCircle>
+              <span className={s.state === 'now' ? 'font-semibold' : ''}>{plan.stage(s.id)}</span>
+              <span className={muted}>{states[s.state]}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {shown.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+          {shown.map((item, i) => {
+            const { tone, title, go } = say(item);
+            const { icon: Icon, className } = TONE[tone];
+            return (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={go}
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-sm py-2 text-left text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:bg-slate-800"
+                >
+                  <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    {item.kind === 'plan' ? `${o.plan}: ${title}` : title}
+                  </span>
+                  <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 opacity-70" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        !building && <p className="text-sm">{o.none}</p>
+      )}
+      {(home.open.length > OPEN || card.inUse) && (
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          {home.open.length > OPEN && <span>{o.more(home.open.length - OPEN)}</span>}
+          <a href={toHash({ view: card.inUse ? 'operation' : 'health' })} className={linked}>
+            {card.inUse ? o.toOperation : o.toDesign}
+          </a>
+        </p>
+      )}
+    </Box>
+  );
+}
+
+/** What there is, in a line each. */
+function Facts({ data }: { data: HomeData }) {
+  const t = useT();
+  const f = t.home.facts;
+  const dates = useDateLocale();
+  const { card, day, facts, project } = data;
+  const own = useNetworkPlan();
+  const { config } = card;
+  // During a change the cluster still runs as it was.
+  const rail = useMemo(
+    () => railSummaries(config, config === project.config ? own : planNetwork(config), t),
+    [config, project.config, own, t],
+  );
+  const { readAt } = day.state;
+  const read = card.inUse && readAt !== '';
+  const wrong = day.state.backups.filter((l) => l.state === 'fail').length;
+  const { guests, fullest, services, online } = facts;
+  const step = (s: 'servers' | 'cluster' | 'storage' | 'network' | 'backup'): Route => ({
+    view: 'wizard',
+    step: s,
+  });
+  const rows: { title: string; route: Route; lines: (string | false)[] }[] = [
+    {
+      ...{ title: t.common.steps.servers.title, route: read ? { view: 'servers' } : step('servers') }, // prettier-ignore
+      lines: [
+        read && online !== null && t.output.operation.glance.online(online, facts.servers),
+        rail.servers,
+      ],
+    },
+    { title: t.common.steps.cluster.title, route: step('cluster'), lines: [rail.cluster] },
+    {
+      ...{ title: t.common.steps.storage.title, route: read ? { view: 'status' } : step('storage') }, // prettier-ignore
+      lines: [
+        rail.storage,
+        read && !!fullest && f.fullest(fullest.id, Math.round(fullest.share * 100)),
+      ],
+    },
+    { title: t.common.steps.network.title, route: step('network'), lines: [rail.network] },
+    {
+      ...{ title: t.common.steps.backup.title, route: read ? { view: 'loss' } : step('backup') },
+      lines: [
+        rail.backup,
+        read &&
+          (wrong > 0
+            ? f.backupWrong(wrong)
+            : day.state.backups.some((l) => l.state === 'pass') &&
+              day.state.backups.every((l) => l.state === 'pass') &&
+              f.backupWell),
+      ],
+    },
+    {
+      ...{ title: f.guests, route: { view: 'guests' } },
+      lines: [
+        read && guests.all !== null
+          ? f.guestsLive(guests.all, guests.on)
+          : f.guestsPlanned(guests.planned, t.common.num(String(guests.memoryGb))),
+      ],
+    },
+    ...(services.all > 0
+      ? [
+          {
+            ...{ title: t.services.title, route: { view: 'services' } as Route },
+            lines: [read ? f.services(services.on, services.all) : String(services.all)],
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Box title={f.title}>
+      <p className={muted}>
+        {read
+          ? f.read(new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' })) // prettier-ignore
+          : card.inUse
+            ? f.unread
+            : f.planned}
+      </p>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
+        {rows.map((r) => (
+          <div key={r.title} className="contents">
+            <dt>
+              <a href={toHash(r.route)} className={linked}>
+                {r.title}
+              </a>
+            </dt>
+            <dd className="wrap-anywhere max-sm:mb-1">
+              {r.lines
+                .filter((l) => l !== false)
+                .map((l) => (
+                  <span key={l} className="block">
+                    {l}
+                  </span>
+                ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Box>
+  );
+}
+
+function Events({ data }: { data: HomeData }) {
+  const t = useT();
+  const e = t.home.events;
+  const w = t.projects.whatChanged;
+  const dates = useDateLocale();
+  const { activeId } = useLibraryIndex();
+  const edits = useEdits(activeId);
+  const { project, plan } = data;
+  const list = useMemo(() => homeEvents(project, edits).slice(0, EVENTS), [project, edits]);
+  const today = localDay();
+  const yesterday = localDay(new Date(new Date().setDate(new Date().getDate() - 1)));
+  const day = (at: string) => {
+    const d = eventDay(at);
+    return d === today
+      ? e.today
+      : d === yesterday
+        ? e.yesterday
+        : new Date(`${d}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' });
+  };
+  const text = (x: HomeEvent): string => {
+    switch (x.kind) {
+      case 'created':
+        return e.created;
+      case 'deployed':
+        return e.deployed;
+      case 'changeBegun':
+        return e.changeBegun(x.name);
+      case 'changeDone':
+        return e.changeDone(x.name);
+      case 'task':
+        return e.task(x.title, x.ok);
+      case 'restore':
+        return e.restore(x.name, x.ok);
+      case 'test':
+        return e.test(plan.stepTitle(x.step), x.ok);
+      case 'edited': {
+        const names = [...new Set(x.keys.map((k) => keyLabel(k, t)))];
+        const rest = names.length - NAMED;
+        return e.edited(names.slice(0, NAMED).join(', ') + (rest > 0 ? ` ${w.more(rest)}` : ''));
+      }
+    }
+  };
+  return (
+    <Box title={e.title}>
+      <ul className="flex flex-col gap-2 text-sm">
+        {list.map((x, i) => (
+          <li key={i} className="flex gap-x-4 max-sm:flex-col">
+            <span className="w-28 shrink-0 text-slate-600 dark:text-slate-400">{day(x.at)}</span>
+            <span className="min-w-0 wrap-anywhere">
+              {text(x)}
+              {x.who && (
+                <span className="text-slate-600 dark:text-slate-400"> · {e.by(x.who)}</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Box>
+  );
+}

@@ -6,7 +6,6 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import { openRounds, type OpenRound } from './openRounds.ts';
 import { liveWarnings, operationOf, problemsOf, runningState, unknownOf } from './operation.ts';
-import type { Route } from './routes.ts';
 import { riskRoutines } from './risks.ts';
 import { dueNow, localDay, routinesOf } from './routines.ts';
 
@@ -86,13 +85,6 @@ export function projectCard(
     unknown: unknownOf(health).length,
     rounds: openRounds(project).filter((r) => r.kind !== 'change'),
   };
-}
-
-/** Where work on a project goes on. */
-export function homeOf(state: ProjectState): Route {
-  if (state === 'running') return { view: 'operation' };
-  if (state === 'building') return { view: 'output', tab: 'overview' };
-  return { view: 'wizard', step: 'servers' };
 }
 
 /** `name`, with a number when another project has it already. */

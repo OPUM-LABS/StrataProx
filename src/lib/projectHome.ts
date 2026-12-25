@@ -1,0 +1,264 @@
+import type { Finding } from '../engine/rulesEngine.ts';
+import type { OpenItem } from '../engine/openItems.ts';
+import type { CheckLine } from '../engine/verifyServers.ts';
+import type { ProjectData } from '../model/schema.ts';
+import type { Urgency } from '../engine/lineHelp.ts';
+import { serviceViews } from '../engine/services.ts';
+import { liveGuests } from '../engine/guestCompare.ts';
+import { guestTotals } from '../engine/guestList.ts';
+import { currentReads } from '../model/serverFacts.ts';
+import { runningState } from './operation.ts';
+import type { ProjectState } from './projectCard.ts';
+import type { OpenRound } from './openRounds.ts';
+import { localDay } from './routines.ts';
+import { byUrgency, urgencyOf } from './verdict.ts';
+
+/**
+ * The first page of a project: the one thing to do next, what is open besides, and what happened
+ * last. What comes first is a fixed order, so that it can be tested. Pure.
+ */
+
+/** Something that waits for somebody. */
+export type HomeItem =
+  /** A read found it wrong. */
+  | { kind: 'problem'; line: CheckLine }
+  /** Somebody began it on the servers: one of them may be empty meanwhile. */
+  | { kind: 'round'; round: OpenRound }
+  /** Nobody knows how the cluster is: never read, long ago, or the last attempt failed. */
+  | { kind: 'read'; never: boolean }
+  /** Tasks, and accepted risks to look at again. */
+  | { kind: 'due'; count: number }
+  /** What wears out or ends, on the running servers. */
+  | { kind: 'warning'; finding: Finding }
+  /** The deployment plan has something left; its own guide says what. */
+  | { kind: 'plan' }
+  /** The design lacks it. */
+  | { kind: 'design'; item: OpenItem }
+  /** What the design check says about a cluster that runs with it anyway. */
+  | { kind: 'findings'; critical: number; warnings: number }
+  /** Points open for a loss. */
+  | { kind: 'loss'; open: number; total: number }
+  /** Nobody has answered anything yet. */
+  | { kind: 'begin' };
+
+export interface HomeInput {
+  state: ProjectState;
+  /** The cluster stands, maybe with steps left. */
+  inUse: boolean;
+  /** Somebody has put something into the project. */
+  begun: boolean;
+  /** Of the last read, with the holes that are used in attacks and the storages soon full. */
+  problems: readonly CheckLine[];
+  rounds: readonly OpenRound[];
+  readAt: string;
+  doubt: boolean;
+  due: number;
+  warnings: readonly Finding[];
+  /** The steps of the plan are not all done, and it is this cluster that is set up with it. */
+  planLeft: boolean;
+  design: readonly OpenItem[];
+  loss: { open: number; total: number };
+}
+
+export interface Home {
+  /** null = nobody has to do anything now. */
+  next: HomeItem | null;
+  /** What is open besides, in its order. */
+  open: HomeItem[];
+}
+
+/** What a running cluster can live with: named, but never the next step, or it would be for ever. */
+const quiet = (i: HomeItem): boolean =>
+  i.kind === 'findings' || i.kind === 'loss' || (i.kind === 'round' && !!i.round.waits);
+
+/** The one thing to do next, and the rest. */
+export function homeOfProject(p: HomeInput): Home {
+  const items = homeItems(p);
+  const first = items[0];
+  // In a cluster that runs, an answer missing in the design can wait too.
+  if (!first || quiet(first) || (p.inUse && first.kind === 'design'))
+    return { next: null, open: items };
+  return { next: first, open: items.slice(1) };
+}
+
+/** Everything that waits, what comes first at the top. */
+function homeItems(p: HomeInput): HomeItem[] {
+  if (!p.begun) return [{ kind: 'begin' }];
+  const design = p.design.map((item): HomeItem => ({ kind: 'design', item }));
+  const plan: HomeItem[] = p.planLeft ? [{ kind: 'plan' }] : [];
+  // First the design: what is set up now would have to change.
+  if (p.state === 'planned') return design.length > 0 ? design : plan;
+  if (!p.inUse) return [...plan, ...design];
+
+  // An old read proves nothing, so what it found waits until there is a new one.
+  const problems = p.doubt ? [] : byUrgency(p.problems);
+  const lines = (when: Urgency) =>
+    problems
+      .filter((l) => urgencyOf(l) === when)
+      .map((line): HomeItem => ({ kind: 'problem', line }));
+  const round = (r: OpenRound): HomeItem => ({ kind: 'round', round: r });
+  // A change that waits for a day needs nobody now.
+  const waits = p.rounds.filter((r) => r.waits);
+  const changes = p.rounds.filter((r) => r.kind === 'change' && !r.waits);
+  const count = (s: 'critical' | 'warning') =>
+    p.design.filter((i) => i.kind === 'finding' && i.severity === s).length;
+  const [critical, warnings] = [count('critical'), count('warning')];
+  const begun = p.rounds.filter((r) => r.kind !== 'change' && !r.waits);
+  return [
+    ...lines('now'),
+    ...begun.map(round),
+    ...(p.doubt ? [{ kind: 'read', never: p.readAt === '' } as const] : []),
+    ...lines('today'),
+    ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
+    ...changes.map(round),
+    ...plan,
+    ...lines('week'),
+    ...(p.doubt ? [] : p.warnings.map((finding): HomeItem => ({ kind: 'warning', finding }))),
+    ...(critical + warnings > 0 ? [{ kind: 'findings', critical, warnings } as const] : []),
+    ...p.design
+      .filter((i) => i.kind !== 'finding')
+      .map((item): HomeItem => ({ kind: 'design', item })),
+    ...(p.loss.open > 0 ? [{ kind: 'loss', ...p.loss } as const] : []),
+    ...waits.map(round),
+  ];
+}
+
+// ----------------------------------------------------------------- what happened last
+
+export type HomeEvent = {
+  /** A time, or only a day (`2026-12-25`) where no more was kept. */
+  at: string;
+  who: string;
+} & (
+  | { kind: 'created' | 'deployed' }
+  | { kind: 'changeBegun' | 'changeDone'; name: string }
+  | { kind: 'task'; title: string; ok: boolean }
+  | { kind: 'restore'; name: string; ok: boolean }
+  | { kind: 'test'; step: string; ok: boolean }
+  /** What somebody changed in the project that day, as keys of whatChanged.ts. */
+  | { kind: 'edited'; keys: string[] }
+);
+
+/** The day of a time, in the reader's own time zone. */
+export const eventDay = (at: string): string => {
+  if (at.length === 10) return at;
+  return localDay(new Date(at));
+};
+
+/** What the project itself remembers, the newest first. */
+export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): HomeEvent[] {
+  const { meta } = p.config;
+  const out: HomeEvent[] = [
+    { kind: 'created', at: meta.createdAt, who: '' },
+    ...(p.deployed?.complete ? [{ kind: 'deployed', at: p.deployed.at, who: '' } as const] : []),
+    ...(p.change
+      ? [{ kind: 'changeBegun', at: p.change.startedAt, name: p.change.name, who: '' } as const]
+      : []),
+    ...(p.history ?? []).map(
+      (h) => ({ kind: 'changeDone', at: h.finishedAt, name: h.name, who: '' }) as const,
+    ),
+    // What a read ticked by itself was done by nobody, night after night.
+    ...(p.taskLog ?? [])
+      .filter((e) => e.by !== 'read' && e.title !== '')
+      .map(
+        (e) =>
+          ({ kind: 'task', at: e.day, title: e.title, ok: e.result === 'ok', who: e.who }) as const,
+      ),
+    ...(p.restoreTests?.done ?? []).map(
+      (r) =>
+        ({ kind: 'restore', at: r.day, name: r.name, ok: r.result === 'ok', who: '' }) as const,
+    ),
+    ...Object.entries(p.testResults ?? {}).map(
+      ([step, r]) =>
+        ({ kind: 'test', at: r.at, step, ok: r.result === 'passed', who: '' }) as const,
+    ),
+    ...edits,
+  ];
+  // Of one day, what has a time comes after what only has the day; else as it was recorded.
+  return out
+    .map((e, i) => ({ e, i, day: eventDay(e.at) }))
+    .sort((a, b) => b.day.localeCompare(a.day) || time(b.e) - time(a.e) || b.i - a.i)
+    .map((x) => x.e);
+}
+const time = (e: HomeEvent): number => (e.at.length === 10 ? 0 : Date.parse(e.at) || 0);
+
+// ------------------------------------------------------ who changed what, day by day
+
+/** A kept version of the project; the one of now has no number. */
+export interface Version {
+  revision: number | null;
+  savedAt: string;
+  byRead?: boolean | undefined;
+  by?: string | undefined;
+}
+export interface EditDay {
+  at: string;
+  who: string;
+  /** The version to compare with; the others where that one is of another project. */
+  before: Version[];
+  after: Version;
+}
+const EDIT_DAYS = 3;
+
+/** The last days somebody changed the project, from its versions, the newest first. */
+export function editDays(all: readonly Version[]): EditDay[] {
+  const list = all.map((v) => ({ v, day: eventDay(v.savedAt) }));
+  const days = [...new Set(list.filter((x) => !x.v.byRead).map((x) => x.day))];
+  return days
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, EDIT_DAYS)
+    .flatMap((day): EditDay[] => {
+      const own = list.filter((x) => x.day === day).map((x) => x.v);
+      const after = own[0]!;
+      // Begun that day: compared with the first version there is.
+      const earlier = list.find((x) => x.day < day)?.v;
+      const before = [...(earlier ? [earlier] : []), ...own.slice(1).reverse()];
+      if (before.length === 0) return [];
+      const people = own.flatMap((v) => (!v.byRead && v.by ? [v.by] : []));
+      return [{ at: after.savedAt, who: [...new Set(people)].join(', '), before, after }];
+    });
+}
+
+/** Told by an event of its own, or kept by the page itself. */
+const TOLD = new Set(['history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'config.meta']); // prettier-ignore
+export const editedKeys = (keys: readonly string[]): string[] => keys.filter((k) => !TOLD.has(k));
+
+// ------------------------------------------------------------------ the cluster as read
+
+export interface HomeFacts {
+  /** Servers of the cluster, and those online; null = no read tells. */
+  servers: number;
+  online: number | null;
+  guests: { planned: number; memoryGb: number; all: number | null; on: number };
+  /** The storage with the least room left. */
+  fullest: { id: string; share: number } | null;
+  services: { on: number; all: number };
+}
+
+/** What the last read tells about the cluster as it runs. */
+export function homeFacts(project: ProjectData, now: number): HomeFacts {
+  const { config, servers } = runningState(project);
+  const reads = currentReads(servers);
+  const newest = Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
+  const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
+  const live = liveGuests(reads, count)?.guests ?? null;
+  const totals = guestTotals(project.guests);
+  const stores = newest
+    .flatMap((f) => f.live.storageStatus ?? [])
+    .flatMap((s) =>
+      s.active && s.usedBytes !== undefined && s.totalBytes
+        ? [{ id: s.id, share: s.usedBytes / s.totalBytes }]
+        : [],
+    );
+  const services = serviceViews(project, now);
+  return {
+    servers: count,
+    online: newest.find((f) => f.live.online !== null)?.live.online?.length ?? null,
+    guests: {
+      ...{ planned: totals.count, memoryGb: totals.memoryGb },
+      ...{ all: live?.length ?? null, on: live?.filter((g) => g.running).length ?? 0 },
+    },
+    fullest: stores.sort((a, b) => b.share - a.share)[0] ?? null,
+    services: { on: services.filter((s) => s.state === 'on').length, all: services.length },
+  };
+}

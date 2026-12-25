@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
+import { HomeView } from './components/home/HomeView.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
 import { ActivityPanel } from './components/layout/ActivityPanel.tsx';
 import { PageTitle } from './components/layout/PageTitle.tsx';
@@ -67,14 +68,19 @@ import { setDeployMode } from './lib/deployMode.ts';
 import { UpsView } from './components/ups/UpsView.tsx';
 import { replaceRoute, useRoute, type WizardStep } from './lib/hashNav.ts';
 import { makesProject } from './lib/making.ts';
-import { homeOf, projectCard } from './lib/projectCard.ts';
 import { usePrintMode } from './lib/printing.ts';
 import { SignedOut } from './components/service/SignedOut.tsx';
 import { hasService } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
-import { isEmptyProject, namedProject, newProject, type FirstAnswers } from './store/newProject.ts';
+import {
+  homeOf,
+  isEmptyProject,
+  namedProject,
+  newProject,
+  type FirstAnswers,
+} from './store/newProject.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
 import {
   BACKUP_KEY,
@@ -144,11 +150,8 @@ export default function App() {
   useEffect(() => {
     if (preparing && !ownPage && !making) leavePrepared();
   }, [preparing, ownPage, making, leavePrepared]);
-  /** The page of the open project that fits how far it is. */
-  const showOpenProject = () => {
-    const data = pickProjectData(projectStore.getState());
-    navigate(homeOf(projectCard(data, new Date(), 'en').state));
-  };
+  /** Its first page, or its first question. */
+  const showOpenProject = () => navigate(homeOf(pickProjectData(projectStore.getState())));
   /** Collector files dropped where it is not clear what they are for. */
   const [dropped, setDropped] = useState<CollectorText[]>([]);
   const openProject = (text: string): boolean => {
@@ -201,7 +204,7 @@ export default function App() {
     // Its name is on every document, so it is in the language of whoever opens it.
     project.config.meta.name = t.app.samples.items[sample.id]?.title ?? sample.title;
     project.config.meta.name = projectLibrary().freeName(project.config.meta.name);
-    if (openNew(project).ok) navigate({ view: 'wizard', step: 'servers' });
+    if (openNew(project).ok) navigate({ view: 'home' });
   };
   /** Files on the start page: a project opens, what the collector wrote goes to the import. */
   const startWithFiles = (files: CollectorText[]) => {
@@ -224,6 +227,7 @@ export default function App() {
   const handsOver = runs && route.view === 'output' && route.tab === 'export';
   // Pages that are not about the open project, or need all the width.
   const fullWidth =
+    route.view === 'home' ||
     route.view === 'start' ||
     route.view === 'projects' ||
     route.view === 'compare' ||
@@ -288,7 +292,7 @@ export default function App() {
             navigate(
               v === 'wizard'
                 ? { view: 'wizard', step: firstStep }
-                : v === 'docs' || v === 'guests' || v === 'operation'
+                : v === 'home' || v === 'docs' || v === 'guests' || v === 'operation'
                   ? { view: v }
                   : { view: 'output', tab: 'overview' },
             )
@@ -426,6 +430,8 @@ export default function App() {
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
                 onPlanChange={() => navigate({ view: 'change' })}
               />
+            ) : route.view === 'home' ? (
+              <HomeView key={activeId} />
             ) : route.view === 'docs' ? (
               <DocsView />
             ) : route.view === 'operation' ? (
@@ -534,7 +540,7 @@ export default function App() {
                 payload={route.payload}
                 onDone={(r) => {
                   if (r && !r.ok) setLibraryError(r.error);
-                  navigate({ view: 'output', tab: 'overview' });
+                  navigate({ view: 'home' });
                 }}
               />
             ) : null}

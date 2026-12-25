@@ -19,7 +19,7 @@ import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { freeName, homeOf, projectCard, type ProjectCard } from '../../lib/projectCard.ts';
+import { freeName, projectCard, type ProjectCard } from '../../lib/projectCard.ts';
 import type { Route } from '../../lib/routes.ts';
 import { giveProject } from '../../lib/customerApi.ts';
 import { customerName } from '../../lib/rightsText.ts';
@@ -34,6 +34,7 @@ import {
   type LibraryResult,
   type ProjectEntry,
 } from '../../store/projectLibrary.ts';
+import { homeOf } from '../../store/newProject.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { Button } from '../ui/Button.tsx';
@@ -106,7 +107,7 @@ export function ProjectTile({
     if (!data || !card) return;
     const r = projectLibrary().switchTo(entry.id);
     onResult(r);
-    if (r.ok) onOpen(homeOf(card.state));
+    if (r.ok) onOpen(homeOf(data));
   };
   const remove = () => {
     if (local) {

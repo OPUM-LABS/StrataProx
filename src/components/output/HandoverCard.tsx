@@ -22,7 +22,7 @@ import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 import { DocumentLanguage } from './DocumentLanguage.tsx';
-import type { GoToPlan } from './PlanGuide.tsx';
+import type { GoToPlan } from './usePlanTask.ts';
 
 /** What a person says is done; everything else is read from the project. */
 const BY_HAND: readonly HandoverId[] = ['record', 'filed'];

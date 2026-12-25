@@ -38,6 +38,7 @@ describe('the pages under Operation', () => {
 describe('the tab of the top bar', () => {
   const tab = (route: Route) => [topTab(route, false), topTab(route, true)];
   it('is marked on every page of a project', () => {
+    expect(tab({ view: 'home' })).toEqual(['home', 'home']);
     expect(tab({ view: 'security' })).toEqual(['operation', 'operation']);
     expect(tab({ view: 'health' })).toEqual(['wizard', 'wizard']);
     expect(tab({ view: 'ups' })).toEqual(['wizard', 'wizard']);
@@ -54,7 +55,7 @@ describe('the tab of the top bar', () => {
 describe('the name of a page', () => {
   const en = MESSAGES.en;
   it('is there for every one, in both languages', () => {
-    const views = [...OPERATION_VIEWS, 'restore-test', 'rebuild', 'health', 'projects', 'docs', 'import', 'ups', 'access', 'log', 'deploy', 'start', 'compare', 'change', 'guests'] as const; // prettier-ignore
+    const views = ['home', ...OPERATION_VIEWS, 'restore-test', 'rebuild', 'health', 'projects', 'docs', 'import', 'ups', 'access', 'log', 'deploy', 'start', 'compare', 'change', 'guests'] as const; // prettier-ignore
     for (const t of [en, MESSAGES.de]) {
       const names = views.map((view) => pageName({ view }, t));
       expect(names.filter((n) => !n.trim())).toEqual([]);

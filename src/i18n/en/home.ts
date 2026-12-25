@@ -1,0 +1,76 @@
+import type { ProjectState } from '../../lib/projectCard.ts';
+
+/** English texts — namespace "home" (components/home): the first page of a project. */
+export const home = {
+  title: 'Home',
+  purpose: { production: 'Production', homelab: 'Homelab' },
+  next: {
+    title: 'Next step',
+    begin: {
+      title: 'Say what you want to build',
+      text: 'The first question is how many servers there will be. Everything else follows from the answers.',
+      go: 'Begin with the servers',
+    },
+    toPlan: {
+      title: 'The design is finished: set up the servers',
+      text: 'The deployment plan says what to do, step by step.',
+      go: 'To the deployment plan',
+    },
+    due: {
+      text: 'Do it, then record it. StrataProx then knows when it is due again.',
+      go: 'To the tasks',
+    },
+    read: {
+      never: 'Read the servers',
+      again: 'Read the servers again',
+    },
+    show: 'Show me',
+    goOn: 'Go on',
+    toDesign: 'Go to the setting',
+    done: {
+      planned: 'Nothing is open',
+      building: 'Nothing is open',
+      running: 'Nothing needs you now',
+    } satisfies Record<ProjectState, string>,
+    doneText: 'StrataProx says here when something does.',
+  },
+  open: {
+    title: 'Still open',
+    none: 'Nothing else.',
+    more: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
+    toDesign: 'All of the design check',
+    toOperation: 'All of it under Operation',
+    plan: 'Next in the deployment plan',
+    waits: (name: string, until: string) => `The change “${name}” waits until ${until}`,
+  },
+  facts: {
+    title: 'At a glance',
+    planned: 'As it is designed',
+    read: (at: string) => `Read on ${at}`,
+    unread: 'As it is designed. The servers were not read yet.',
+    hardware: 'Each server',
+    guests: 'VMs and containers',
+    guestsPlanned: (n: number, memory: string) =>
+      n === 0 ? 'none planned yet' : `${n} planned, ${memory} GB of memory`,
+    guestsLive: (all: number, on: number) => `${all}, of which ${on} ${on === 1 ? 'runs' : 'run'}`,
+    fullest: (id: string, percent: number) => `${id} is ${percent} % full`,
+    services: (on: number, all: number) => `${on} of ${all} run`,
+    backupWrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+    backupWell: 'in order',
+  },
+  events: {
+    title: 'What happened last',
+    today: 'Today',
+    yesterday: 'Yesterday',
+    created: 'The project was created',
+    deployed: 'StrataProx set the servers up',
+    changeBegun: (name: string) => `Change begun: ${name}`,
+    changeDone: (name: string) => `Change finished: ${name}`,
+    task: (title: string, ok: boolean) => (ok ? `Done: ${title}` : `Went wrong: ${title}`),
+    restore: (name: string, ok: boolean) =>
+      ok ? `Restore of ${name} tested: it works` : `Restore of ${name} tested: it failed`,
+    test: (title: string, ok: boolean) => (ok ? `Test passed: ${title}` : `Test failed: ${title}`),
+    edited: (what: string) => `Changed in the project: ${what}`,
+    by: (who: string) => `by ${who}`,
+  },
+};

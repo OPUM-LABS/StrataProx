@@ -1,4 +1,6 @@
 import { browserRegion } from '../lib/browserRegion.ts';
+import type { Route } from '../lib/routes.ts';
+import { untouched } from '../lib/untouched.ts';
 import { keptAs, type ServerState } from '../lib/serverState.ts';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { createDefaultProject } from '../model/defaults.ts';
@@ -36,9 +38,25 @@ export function namedProject(
  * Nobody has put anything into it: another project may take its place. A sample just opened is
  * as unchanged, but someone chose it.
  */
-export function isEmptyProject({ config, servers, guests }: ProjectData): boolean {
-  const { createdAt, updatedAt } = config.meta;
-  if (createdAt !== updatedAt) return false;
+export function isEmptyProject(project: ProjectData): boolean {
+  const { createdAt, updatedAt } = project.config.meta;
+  return createdAt === updatedAt && nothingIn(project);
+}
+
+/** At most the start page was answered: nothing to sum up yet, so it opens with its first question. */
+export function isUnanswered({ config, ...project }: ProjectData): boolean {
+  const { mode } = createDefaultProject().config.meta;
+  return (
+    untouched(config) &&
+    nothingIn({ ...project, config: { ...config, meta: { ...config.meta, mode } } })
+  );
+}
+
+/** Where a project opens. */
+export const homeOf = (project: ProjectData): Route =>
+  isUnanswered(project) ? { view: 'wizard', step: 'servers' } : { view: 'home' };
+
+function nothingIn({ config, servers, guests }: ProjectData): boolean {
   if (guests.length > 0 || Object.keys(servers).length > 0) return false;
   // The name and dates are its own, the installer's language is this browser's.
   const rest = ({ meta: { pveVersion, mode, running }, ...c }: typeof config) =>

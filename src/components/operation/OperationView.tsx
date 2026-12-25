@@ -1,16 +1,12 @@
 import { ArrowRight, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
-import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
-import { readiness } from '../../engine/readiness.ts';
-import { openRounds } from '../../lib/openRounds.ts';
-import { liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
-import { hasService } from '../../lib/service.ts';
+import { problemsOf } from '../../lib/operation.ts';
 import { goToPart } from '../../lib/places.ts';
-import { reviewDue } from '../../lib/risks.ts';
-import { dueNow, localDay } from '../../lib/routines.ts';
-import { pickProjectData, useProject } from '../../store/projectStore.ts';
+import { urgencyOf, type Level } from '../../lib/verdict.ts';
+import { currentReads } from '../../model/serverFacts.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
@@ -20,58 +16,8 @@ import { DoubtNote } from './DoubtNote.tsx';
 import { OpenRounds } from './OpenRounds.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskList } from './TaskList.tsx';
-import {
-  useClusterState,
-  useFailedRead,
-  useForecast,
-  useNow,
-  useRoutines,
-} from './useOperation.ts';
-import { useOperationCounts } from './useOperationCounts.ts';
-
-import { byUrgency, urgencyOf, verdictOf, type Level } from '../../lib/verdict.ts';
-import type { CheckLine } from '../../engine/verifyServers.ts';
-import { currentReads } from '../../model/serverFacts.ts';
+import { useToday, type Day } from './useToday.ts';
 import { Verdict } from './Verdict.tsx';
-
-/** Everything that decides how the day begins, worked out once for the sentence and the list. */
-function useToday() {
-  const routines = useRoutines();
-  const state = useClusterState();
-  const evaluation = useEvaluation();
-  const forecast = useForecast();
-  const failedAt = useFailedRead(state.readAt);
-  const project = useProject((s) => s);
-  const now = useNow();
-  const t = useT();
-  const counts = useOperationCounts('operation');
-  const attacked = counts.security?.attacked ?? 0;
-  return useMemo(() => {
-    const today = localDay(new Date(now));
-    const due = dueNow(routines);
-    const holes: CheckLine[] =
-      attacked > 0
-        ? [{ state: 'fail', help: 'attacked', text: t.output.operation.glance.attacked(attacked) }]
-        : [];
-    const problems = byUrgency([...problemsOf(state), ...holes, ...forecast]);
-    const warnings = liveWarnings(evaluation.findings);
-    const ready = readiness(pickProjectData(project), { now, service: hasService });
-    const risks = evaluation.findings.filter((f) => reviewDue(f, today));
-    const unknown = unknownOf(state).length;
-    const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
-    return {
-      counts,
-      ...{ state, evaluation, failedAt, due, problems, warnings, ready, risks, unknown, doubt },
-      undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
-      rounds: openRounds(project),
-      verdict: verdictOf({
-        ...{ problems, warnings: warnings.length, unknown, doubt },
-        due: due.length + risks.length,
-      }),
-    };
-  }, [routines, state, evaluation, forecast, failedAt, project, now, attacked, counts, t]);
-}
-type Day = ReturnType<typeof useToday>;
 
 /** What the day begins with: what is wrong and due, and how the other pages stand. */
 export function OperationView() {
