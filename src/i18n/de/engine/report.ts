@@ -713,7 +713,7 @@ export const report: Translation<typeof en> = {
 
   windows: {
     intro:
-      'Die virtuellen Maschinen mit Windows Server brauchen Lizenzen von Microsoft. Sie sind nicht Teil der Proxmox-Subskription.',
+      'Die virtuellen Maschinen mit Windows Server brauchen Lizenzen von Microsoft. Sie sind nicht Teil der Proxmox-Subscription.',
     vms: 'Virtuelle Maschinen mit Windows Server',
     edition: 'Edition',
     channel: 'Art der Lizenz',

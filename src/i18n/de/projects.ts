@@ -12,17 +12,18 @@ export const projects: Translation<typeof en> = {
     welcome: 'Willkommen bei StrataProx',
     welcomeText:
       'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
-    question: 'Wähle einen Anfang',
+    newName: 'Neues Proxmox-VE-Projekt',
+    question: 'Wie möchtest du beginnen?',
     back: 'Alle Projekte',
     notYet: 'noch nicht erstellt',
     backTo: (name) => `Zurück zu „${name}“`,
     ways: {
       new: {
-        title: 'Einen neuen Cluster',
+        title: 'Ein neuer Cluster',
         text: 'Mit einem Server oder vielen, gekauft oder nicht. Du planst alles, vom Netzwerk bis zum Backup.',
       },
       running: {
-        title: 'Einen laufenden Cluster',
+        title: 'Ein laufender Cluster',
         text: 'StrataProx liest ihn und zeigt, wie er gebaut ist und was fehlt. Es ändert nichts.',
       },
       sample: {

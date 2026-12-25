@@ -66,6 +66,11 @@ export const app = {
       'Reset the project to defaults? What it is now stays among its versions on the Projects page, so you can restore it.',
   },
   samples: {
+    /** Tags that are words and no names. */
+    tags: {
+      ...{ Replication: 'Replication', 'Full mesh': 'Full mesh', 'Two rooms': 'Two rooms' },
+      Standalone: 'Standalone',
+    } as Record<string, string>,
     /** By sample id; missing ones fall back to the data's text. */
     items: {
       'ceph-3-node': {

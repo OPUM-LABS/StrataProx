@@ -16,7 +16,7 @@ export const bom: Translation<typeof en> = {
     cables: 'Kabel und Transceiver',
     rack: 'Rack und Strom',
     other: 'Weitere Maschinen',
-    licences: 'Lizenzen und Subskriptionen',
+    licences: 'Lizenzen und Subscriptions',
     own: 'Eigene Zeilen',
   },
   csvHeader: ['Gruppe', 'Anzahl', 'pro Server', 'Position', 'Modell', 'Grund'],
@@ -140,7 +140,8 @@ export const bom: Translation<typeof en> = {
   calReason: 'eine pro Benutzer oder Gerät, das einen Windows-Server nutzt',
   rdsReason: 'für Remotedesktops, zusätzlich zur CAL',
   qdevice: 'QDevice-Host',
-  qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine ausserhalb des Clusters',
+  qdeviceReason:
+    'zusätzliche Stimme im Cluster; jede kleine Linux-Maschine ausserhalb des Clusters',
   firewall: (speed) => `Firewall, Netzwerkports mit ${speed}`,
   firewallReason: (networks) =>
     `verbindet ${networks === 1 ? '1 Netz' : `${networks} Netze`} mit dem Internet, braucht also VLANs und genug Durchsatz mit eingeschalteten Regeln`,
@@ -168,7 +169,7 @@ export const bom: Translation<typeof en> = {
   metroWitness: 'Witness für die gespiegelten Arrays',
   metroWitnessReason:
     'in einem dritten Raum: entscheidet, welches Array weiterläuft, wenn die Spiegelverbindung ausfällt',
-  subscription: (product, tier) => `${product} ${tier}, Subskription für 1 Jahr`,
+  subscription: (product, tier) => `${product} ${tier}, Subscription für 1 Jahr`,
   perSocket: (servers, cpus) =>
     `eine pro CPU-Sockel: ${servers} Server${cpus === null ? '' : ` × ${cpus}`}`,
   perBackupServer: 'eine pro Backup-Server',

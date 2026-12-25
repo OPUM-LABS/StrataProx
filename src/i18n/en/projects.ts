@@ -10,6 +10,7 @@ export const projects = {
     welcome: 'Welcome to StrataProx',
     welcomeText:
       'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; choose how your first one starts.',
+    newName: 'New Proxmox VE project',
     question: 'Choose how to start',
     back: 'All projects',
     /** After “New project” in the top bar. */

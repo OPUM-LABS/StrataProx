@@ -35,7 +35,7 @@ export function VmNetworksSection() {
       id="vm-networks"
       title={g.titles.vmNetworks}
       question={g.questions.vmNetworks}
-      terms={['sdn']}
+      terms={['sdn', 'vnet']}
     >
       <Segmented
         field="network.stack"

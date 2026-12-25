@@ -552,7 +552,7 @@ export const service: Translation<typeof en> = {
           text: 'Der Speicher-Schritt braucht ihn.',
         },
         witness: {
-          title: (host) => `den QDevice-Witness ${host} vorbereiten`,
+          title: (host) => `den QDevice-Host ${host} vorbereiten`,
           text: 'Der Speicher-Schritt braucht ihn.',
         },
         services: {
@@ -817,7 +817,7 @@ export const service: Translation<typeof en> = {
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
       ],
       witnessStep:
-        'Der QDevice-Witness, vor dem Speicher: ihn bestätigen und den Schlüssel des ersten Servers annehmen lassen. Der Speicher-Schritt richtet das QDevice dann ohne Passwort ein.',
+        'Der QDevice-Host, vor dem Speicher: ihn bestätigen und den Schlüssel des ersten Servers annehmen lassen. Der Speicher-Schritt richtet das QDevice dann ohne Passwort ein.',
       backupStep:
         'Der Backup-Server, jederzeit vor dem Speicher: sein Skript. Der Speicher-Schritt verbindet ihn dann mit dem Cluster, mit dem Token, den das Skript erstellt hat; sein Secret siehst und kopierst du nicht.',
       hint: 'Bei jedem Server steht, was als Nächstes kommt. Server, die nicht an der Reihe sind, sind abgeblendet.',
@@ -845,7 +845,7 @@ export const service: Translation<typeof en> = {
         join: (host) => `Wartet, bis ${host} beigetreten ist`,
         members: 'Wartet, bis jeder Server beigetreten ist',
         backup: (host) => `Wartet, bis der Backup-Server ${host} eingerichtet ist`,
-        qdevice: (host) => `Wartet, bis der QDevice-Witness ${host} vorbereitet ist`,
+        qdevice: (host) => `Wartet, bis der QDevice-Host ${host} vorbereitet ist`,
       },
       single: [
         'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
@@ -910,16 +910,17 @@ export const service: Translation<typeof en> = {
       },
     },
     witness: {
-      label: 'QDevice-Witness',
+      label: 'QDevice-Host',
       confirmed: (fingerprint) => `Fingerabdruck bestätigt: ${fingerprint}`,
-      where: 'Vergleiche ihn auf der Konsole des Witness:',
+      where: 'Vergleiche ihn auf der Konsole des QDevice-Hosts:',
       next: 'Als Nächstes: den Schlüssel des ersten Servers annehmen lassen',
-      waits: 'Wartet, bis der erste Server verbunden ist: Der Witness nimmt seinen Schlüssel an',
+      waits:
+        'Wartet, bis der erste Server verbunden ist: Der QDevice-Host nimmt seinen Schlüssel an',
       ready: 'Vorbereitet. Der Speicher-Schritt richtet das QDevice ein',
-      text: 'Der Witness bekommt keinen Schlüssel dieser Bereitstellung. Er bekommt corosync-qnetd und lässt den ersten Server mit dessen Schlüssel herein, wie „pvecm qdevice setup“ es braucht; sonst ändert sich dort nichts.',
-      showBlock: 'Block für den Witness zeigen',
-      block: 'Witness vorbereiten',
-      done: 'Ich habe ihn auf dem Witness ausgeführt',
+      text: 'Der QDevice-Host bekommt keinen Schlüssel dieser Bereitstellung. Er bekommt corosync-qnetd und lässt den ersten Server mit dessen Schlüssel herein, wie „pvecm qdevice setup“ es braucht; sonst ändert sich dort nichts.',
+      showBlock: 'Block für den QDevice-Host zeigen',
+      block: 'QDevice-Host vorbereiten',
+      done: 'Ich habe ihn auf dem QDevice-Host ausgeführt',
       rootLogin:
         'Unter einfachem Debian darf root sich über SSH nicht mit Passwort anmelden (PermitRootLogin prohibit-password). Dann den Block stattdessen dort in einer Root-Shell ausführen.',
     },
@@ -1074,7 +1075,7 @@ export const service: Translation<typeof en> = {
       backup: {
         title: 'StrataProx sichern',
         container:
-          'Nimm diesen Container auf deinem Proxmox-VE-Server unter Datacenter → Backup in einen Job auf. Projekte, Anmeldung und Zertifikat sind darin.',
+          'Nimm diesen Container auf deinem Proxmox-VE-Server unter Rechenzentrum → Backup in einen Job auf. Projekte, Anmeldung und Zertifikat sind darin.',
         docker:
           'Alles liegt im Volume `data`. Im Ordner von compose.yaml schreibt es `docker compose exec -T strataprox tar cz -C /data . > strataprox-data.tar.gz` in eine Datei. Sie enthält die Anmeldung, bewahre sie also geschützt auf.',
         tick: 'Es ist gesichert',

@@ -1,11 +1,13 @@
 import { browserRegion } from '../lib/browserRegion.ts';
 import { keptAs, type ServerState } from '../lib/serverState.ts';
+import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { createDefaultProject } from '../model/defaults.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 
 /** A new project, with the installer's keyboard, country and time zone from this browser. */
 export function newProject(now: Date = new Date()): ProjectData {
   const project = createDefaultProject(now);
+  project.config.meta.name = MESSAGES[currentLocale()].projects.start.newName;
   Object.assign(project.config.install, browserRegion());
   return project;
 }

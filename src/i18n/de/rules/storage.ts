@@ -27,7 +27,7 @@ export const storage: Translation<typeof en> = {
     label: 'Ceph-Netzwerk ist schnell genug',
     titleSlow: (gbps) => `Ceph über ${gbps} GbE`,
     detailSlow:
-      'Jeder Schreibvorgang wird über das Netzwerk auf andere Server repliziert. Unter 10 GbE dauert die Wiederherstellung nach einem Platten- oder Serverausfall Stunden, und die I/O der VMs leidet stark. Proxmox empfiehlt für Ceph mindestens 10 GbE.',
+      'Jeder Schreibvorgang wird über das Netzwerk auf andere Server repliziert. Unter 10 GbE dauert die Wiederherstellung nach einem Disk- oder Serverausfall Stunden, und die I/O der VMs leidet stark. Proxmox empfiehlt für Ceph mindestens 10 GbE.',
     titleNvme: 'NVMe-OSDs über 10 GbE',
     detailNvme:
       'Ein einzelnes NVMe-Laufwerk kann einen 10-GbE-Link übertreffen, das Netzwerk begrenzt also die Schreibgeschwindigkeit und verlangsamt die Wiederherstellung. Für das Ceph-Netzwerk 25 GbE oder schneller einplanen.',
@@ -45,19 +45,19 @@ export const storage: Translation<typeof en> = {
     label: 'Ceph hält drei Kopien',
     title: 'Ceph-Pool mit nur 2 Kopien',
     detail:
-      'Mit size=2 bleibt nach einem Plattenausfall nur eine Kopie. Mit min_size=2 stoppt dann jede I/O auf den betroffenen PGs bis zur Wiederherstellung; min_size=1 hält die VMs zwar am Laufen, riskiert aber dauerhaften Datenverlust, wenn diese letzte Kopie ausfällt oder beschädigt ist. Proxmox empfiehlt size=3/min_size=2.',
+      'Mit size=2 bleibt nach einem Disk-Ausfall nur eine Kopie. Mit min_size=2 stoppt dann jede I/O auf den betroffenen PGs bis zur Wiederherstellung; min_size=1 hält die VMs zwar am Laufen, riskiert aber dauerhaften Datenverlust, wenn diese letzte Kopie ausfällt oder beschädigt ist. Proxmox empfiehlt size=3/min_size=2.',
   },
   'ceph.capacity': {
     label: 'Ceph hat Platz für die geplanten Daten',
     titleNoFit: (planned) => `${dec(planned)} passen nicht in Ceph`,
     titleFill: (planned, fill) => `${dec(planned)} füllen Ceph zu ${fill}`,
     detailFull: (usable, copies, nearfull, full, recommended) =>
-      `Der Cluster fasst mit ${copies} Kopien höchstens ${dec(usable)}. Ab ${nearfull} warnt Ceph (nearfull), bei ${full} blockiert es alle Schreibvorgänge. Weitere OSDs oder grössere Platten hinzufügen; höchstens ${dec(recommended)} einplanen.`,
+      `Der Cluster fasst mit ${copies} Kopien höchstens ${dec(usable)}. Ab ${nearfull} warnt Ceph (nearfull), bei ${full} blockiert es alle Schreibvorgänge. Weitere OSDs oder grössere Disks hinzufügen; höchstens ${dec(recommended)} einplanen.`,
     titleHeadroom: (planned) => `${dec(planned)} lassen Ceph zu wenig Reserve`,
     detailNodeLoss: (fill, usable, recommended) =>
       `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Serverausfall würden die wiederhergestellten Daten die verbleibenden Server über nearfull bringen. Höchstens ${dec(recommended)} einplanen.`,
     detailOsdLoss: (fill, usable, recommended) =>
-      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Plattenausfall würden die anderen Platten dieses Servers über nearfull laufen. Höchstens ${dec(recommended)} einplanen.`,
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Disk-Ausfall würden die anderen Disks dieses Servers über nearfull laufen. Höchstens ${dec(recommended)} einplanen.`,
     detailFillTarget: (fill, usable, recommended) =>
       `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber es bleibt kein Platz für Wachstum, Snapshots und Rebalancing. Höchstens ${dec(recommended)} einplanen.`,
   },
@@ -77,7 +77,7 @@ export const storage: Translation<typeof en> = {
     detailUneven: (hosts) =>
       `${dec(hosts)}. Ceph gewichtet OSDs nach Grösse, grössere Server erhalten also mehr Daten und mehr I/O. Die Ausfallplanung berücksichtigt bereits den Verlust des grössten Servers.`,
     detailUnevenMixed: (hosts) =>
-      `${dec(hosts)}. Ceph gewichtet OSDs nach Grösse, grössere Server erhalten also mehr Daten und mehr I/O, und bei gemischten Plattentypen geben die langsamsten OSDs das Tempo vor – Device Classes (pveceph pool create … --crush_rule) verwenden, um Pools auf einem Typ zu halten. Die Ausfallplanung berücksichtigt bereits den Verlust des grössten Servers.`,
+      `${dec(hosts)}. Ceph gewichtet OSDs nach Grösse, grössere Server erhalten also mehr Daten und mehr I/O, und bei gemischten Disk-Typen geben die langsamsten OSDs das Tempo vor – Device Classes (pveceph pool create … --crush_rule) verwenden, um Pools auf einem Typ zu halten. Die Ausfallplanung berücksichtigt bereits den Verlust des grössten Servers.`,
   },
   'ceph.media': {
     label: 'Ceph-OSD-Medien eignen sich für VM-Disks',
@@ -87,7 +87,7 @@ export const storage: Translation<typeof en> = {
   },
   'ceph.hardware': {
     label: 'Hinweise zur Ceph-Hardware',
-    title: 'Ceph braucht direkten Plattenzugriff',
+    title: 'Ceph braucht direkten Zugriff auf die Disks',
     detail:
       'Einen HBA (oder RAID-Controller im IT-/Passthrough-Modus) verwenden – niemals Hardware-RAID-Volumes als OSDs. Enterprise-SSDs/NVMe mit Power-Loss-Protection bevorzugen und RAM einplanen: etwa 4–8 GiB pro OSD plus MON/MGR.',
   },

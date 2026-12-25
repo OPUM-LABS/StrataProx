@@ -8,7 +8,7 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 
 /** File name of a document of the project `name`. */
 export const documentName = (name: string, report: Report, ext: string): string =>
-  `${fileSlug(name)}-${report.level}.${ext}`;
+  `${fileSlug(name)}-${fileSlug(report.subtitle)}.${ext}`;
 
 /** A picture for Word. */
 export async function wordPicture(svg: string): Promise<DocxPicture> {

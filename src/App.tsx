@@ -188,6 +188,8 @@ export default function App() {
   };
   const pickSample = (sample: Sample) => {
     const project = sample.build();
+    // Its name is on every document, so it is in the language of whoever opens it.
+    project.config.meta.name = t.app.samples.items[sample.id]?.title ?? sample.title;
     project.config.meta.name = projectLibrary().freeName(project.config.meta.name);
     if (openNew(project).ok) navigate({ view: 'wizard', step: 'servers' });
   };
@@ -234,6 +236,7 @@ export default function App() {
   // Beside the design each change shows at once what it means; elsewhere one line is enough.
   const beside = withHealth && step !== null;
 
+  // At the first start, and until it is confirmed where the commands and scripts are.
   const notice = !disclaimerSeen && (
     <Banner tone="warning" title={t.app.disclaimer.title}>
       <p>{hasService ? t.app.disclaimer.dataService : t.app.disclaimer.data}</p>
@@ -334,7 +337,7 @@ export default function App() {
               </Banner>
             )}
             {/* Someone new reads first what to do. */}
-            {!first && notice}
+            {!first && route.view === 'output' && notice}
             {restoreError && (
               <Banner
                 tone="warning"

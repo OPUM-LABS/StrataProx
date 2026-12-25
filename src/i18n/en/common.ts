@@ -62,7 +62,7 @@ export const common = {
     quorum:
       'The majority of votes a cluster needs to keep running; without it the servers stop changing anything, to avoid split decisions.',
     corosync:
-      'The cluster’s heartbeat: servers check on each other several times a second, so it needs a quiet, low-latency link.',
+      'The cluster’s heartbeat: servers check on each other several times a second, so it needs a quiet, low-latency link. Link0 and link1 are two ways for it: when one is cut, the other keeps the cluster together.',
     ha: 'High availability: when a server fails, its VMs start again on the remaining servers automatically.',
     ceph: 'Storage built from the disks inside the servers; every block is kept on several servers.',
     osd: 'Ceph’s name for one data disk; each OSD stores a share of the data.',
@@ -79,6 +79,16 @@ export const common = {
     offsite:
       'A further copy of the backups in another building, so a fire or ransomware cannot destroy both.',
     room: 'A place with its own power and fire protection: a server room, a rack room or a building. Whatever stands in a room fails with it.',
+    vnet: 'A network for guests that the SDN creates on every server under one name; a VM picks it like a bridge. Its zone says how it travels between the servers: usually as a VLAN.',
+    guest: 'A virtual machine or a container: whatever runs on the servers.',
+    retention:
+      'Which backups stay. “Prune” removes those that no rule keeps any more; the space comes back with the next garbage collection.',
+    garbageCollection:
+      'Backups share their data blocks. This job deletes the blocks that no backup needs any more; until it has run, removed backups free no space.',
+    realm:
+      'Where an account comes from: “pam” are the Linux users of the servers, “pve” the users of Proxmox VE itself, others a directory such as Active Directory. It stands behind the name: root@pam.',
+    collector:
+      'A script that reads how a server is set up and writes it to one file. It changes nothing and reads no passwords or keys.',
     sdn: 'Software-defined networking: guest networks (zones, VNets) managed for the whole cluster in the web interface.',
   },
   /** Opens the explanation of a term. */
@@ -102,6 +112,12 @@ export const common = {
     pbs: 'PBS',
     offsite: 'Offsite copy',
     room: 'Room',
+    vnet: 'VNet and zone',
+    guest: 'Guest',
+    retention: 'Prune',
+    garbageCollection: 'Garbage collection',
+    realm: 'Realm',
+    collector: 'Collector',
     sdn: 'SDN',
   },
   termAria: (term: string) => `What is ${term}?`,

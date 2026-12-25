@@ -176,7 +176,7 @@ export const topology = {
       label: (host: string) => `${host} fails`,
       standalone: 'The only server is down: all guests stop until it is back.',
       quorumHolds: (votes: number, total: number, quorum: number) =>
-        `${votes} of ${total} votes remain (quorum needs ${quorum}): the cluster stays quorate.`,
+        `${votes} of ${total} votes remain (quorum needs ${quorum}): the cluster keeps its majority.`,
       quorumLost: (votes: number, quorum: number, ha: boolean) =>
         `Only ${votes} vote${votes === 1 ? '' : 's'} remain, quorum needs ${quorum}: the cluster loses quorum, guests cannot be started or changed${ha ? ' and HA fences the remaining servers' : ''}.`,
       haRestarts: (host: string, use: string) =>

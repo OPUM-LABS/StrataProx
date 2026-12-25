@@ -30,9 +30,9 @@ export const topology: Translation<typeof en> = {
     storage: 'Mesh · Speicher',
   },
   qdevice: {
-    title: 'QDevice-Zeuge',
+    title: 'QDevice',
     missingTitle: 'Kein QDevice',
-    missingSub: 'Tie-Break-Stimme fehlt',
+    missingSub: 'seine Stimme fehlt',
   },
   pbs: {
     vmTitle: 'PBS als VM',
@@ -87,7 +87,7 @@ export const topology: Translation<typeof en> = {
     storage: 'Speicher / Migration',
     ceph: 'Ceph',
     backup: 'Backup',
-    witness: 'QDevice-Zeuge',
+    witness: 'QDevice',
   },
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>
     `Cluster mit ${nodes} Servern · ${votes} Stimmen, Quorum ${quorum}, verkraftet ${tolerated} ${tolerated === 1 ? 'Serverausfall' : 'Serverausfälle'}`,
@@ -149,7 +149,7 @@ export const topology: Translation<typeof en> = {
     migrationDown: (link) => `${link} ist ausgefallen: Live-Migration steht.`,
     backupNetworkDown: (link) => `${link} ist ausgefallen: Backups stehen.`,
     qdeviceDown: (letter) =>
-      `Das QDevice (an Switch ${letter}) ist nicht erreichbar: keine Tie-Break-Stimme, bis es zurück ist.`,
+      `Das QDevice (an Switch ${letter}) ist nicht erreichbar: seine Stimme fehlt, bis es zurück ist.`,
     storageHostDown: (ids, letter) =>
       `${ids} (an Switch ${letter}) ist nicht erreichbar: VM-Disks dort hängen.`,
     storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,

@@ -131,6 +131,7 @@ export const backup = {
       'The importer of Proxmox VE cannot read vSAN. The disks must first move to another datastore (NFS or local VMFS), which needs space for them and time. Accept this once that space is there.',
   },
   'rooms.rack-full': {
+    label: 'Every device has a place in a rack',
     title: 'Not everything fits into the racks',
     detail:
       'These devices have no free place high enough in the racks of their room. Add a rack, choose a higher one, or move the others together.',

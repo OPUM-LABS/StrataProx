@@ -72,7 +72,7 @@ export const health: Translation<typeof en> = {
       ownDisks: 'Den VMs eigene Disks geben',
       replication: 'ZFS mit Replikation nehmen',
       twoPaths: 'Zwei Pfade planen',
-      witness: 'Einen Zeugen in einem dritten Raum planen',
+      witness: 'Einen Witness in einem dritten Raum planen',
       frr: 'FRR den Weg finden lassen (OpenFabric)',
       fasterPorts: 'Ports mit 25 GbE statt der mit 10 GbE nehmen',
       storageBoth: 'Den Speicher an beide Switches anschliessen',

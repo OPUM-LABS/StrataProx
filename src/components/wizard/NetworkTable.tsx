@@ -1,3 +1,4 @@
+import { Term } from '../ui/Term.tsx';
 import { Trash2, TriangleAlert } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import {
@@ -270,7 +271,11 @@ function OwnRow({
         className={`grid grid-cols-[6.75rem_minmax(0,1fr)_2.25rem] items-start gap-x-3 gap-y-1 ${COLS}`}
       >
         <div className="col-span-2 self-center text-sm @lg:col-span-1">
-          {label[role]}
+          {role === 'corosync0' || role === 'corosync1' ? (
+            <Term id="corosync">{label[role]}</Term>
+          ) : (
+            label[role]
+          )}
           {role === 'management' && (
             <span className="mt-1 block empty:hidden">
               <ServerMark field="network.addressing.vlans.management.subnet" />

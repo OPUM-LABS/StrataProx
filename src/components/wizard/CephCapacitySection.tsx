@@ -44,7 +44,7 @@ export function CephCapacitySection() {
   const c = t.storage.ceph;
 
   return (
-    <FormSection id="ceph-capacity" title={c.title} description={c.description}>
+    <FormSection id="ceph-capacity" title={c.title} description={c.description} terms={['osd']}>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           field="storage.ceph.osdsPerNode"

@@ -6,7 +6,8 @@ export const confirm: Translation<typeof en> = {
   questions: {
     replication: {
       label: 'Kopien der Gäste auf einem anderen Server',
-      question: 'Werden die Gäste auf einen anderen Server repliziert (Datacenter → Replication)?',
+      question:
+        'Werden die Gäste auf einen anderen Server repliziert (Rechenzentrum → Replication)?',
     },
     switches: {
       label: 'Zweiter Netzwerk-Switch',

@@ -591,7 +591,7 @@ export const change: Translation<typeof en> = {
     haOff: {
       title: 'Hochverfügbarkeit ausschalten',
       detail:
-        'Die Gäste verlassen die HA-Verwaltung und laufen weiter; nach einem Serverausfall startet sie niemand anderswo neu. Übrige HA-Regeln oder -Gruppen lassen sich in der GUI löschen (Datacenter → HA).',
+        'Die Gäste verlassen die HA-Verwaltung und laufen weiter; nach einem Serverausfall startet sie niemand anderswo neu. Übrige HA-Regeln oder -Gruppen lassen sich in der GUI löschen (Rechenzentrum → HA).',
       list: '# zeigt die Gäste unter HA',
       remove: '# einmal pro Gast; er läuft weiter',
       policy: '# /etc/pve/datacenter.cfg: die Zeile "ha: shutdown_policy=migrate" entfernen',
@@ -625,7 +625,7 @@ export const change: Translation<typeof en> = {
     alertsOff: {
       title: 'Benachrichtigungsziel entfernen',
       detail:
-        'Zuerst die Regeln, dann das Ziel, auf das sie zeigen. Danach erfährt niemand von einem fehlgeschlagenen Backup oder einem gefenceten Server, ausser das eingebaute Mail-Ziel erreicht jemanden.',
+        'Zuerst die Regeln, dann das Ziel, auf das sie zeigen. Danach erfährt niemand von einem fehlgeschlagenen Backup oder einem Server, den der Cluster zwangsweise neu gestartet hat, ausser das eingebaute Mail-Ziel erreicht jemanden.',
     },
     alertsFewer: {
       title: 'Ein Benachrichtigungsziel entfernen',
@@ -699,7 +699,7 @@ export const change: Translation<typeof en> = {
     less: (wanted) =>
       `Die Planung behält stellenweise weniger (${wanted}). Damit kein Backup ungefragt gelöscht wird, bleibt die grössere Zahl; die kürzere Regel steht als Kommentar da.`,
     jobsToo: (keep) =>
-      `Auch Proxmox VE löscht: Seine Backup-Jobs behalten ${keep}, und was sie löschen, ist weg, egal was der Backup-Server behalten würde. Um weiter zurückzukommen, ändere auch die Aufbewahrung dieser Jobs (Datacenter → Backup → Edit → Retention).`,
+      `Auch Proxmox VE löscht: Seine Backup-Jobs behalten ${keep}, und was sie löschen, ist weg, egal was der Backup-Server behalten würde. Um weiter zurückzukommen, ändere auch die Aufbewahrung dieser Jobs (Rechenzentrum → Backup → Bearbeiten → Retention).`,
   },
   storage: {
     cls: {
@@ -818,7 +818,7 @@ export const change: Translation<typeof en> = {
       'Nichts nutzt das Mesh zwischen den Servern mehr. Seine SDN-Fabric geht, einmal für den ganzen Cluster; die Kabel können nach den nächsten Schritten weg.',
     detailFrr:
       'Nichts nutzt das Mesh zwischen den Servern mehr. FRR wird auf jedem Server ausgeschaltet; die Kabel können nach den nächsten Schritten weg.',
-    fabric: '# Datacenter → SDN → Fabrics: die Fabric „mesh“ löschen, dann SDN → Apply',
+    fabric: '# Rechenzentrum → SDN → Fabrics: die Fabric „mesh“ löschen, dann SDN → Apply',
     everyServer: '# auf jedem Server',
   },
   corosync: {
@@ -835,7 +835,7 @@ export const change: Translation<typeof en> = {
     everyServerFirst: '# zuerst auf jedem Server:',
     thenEveryServer: '# dann auf jedem Server:',
     haOnTitle: 'HA wieder starten',
-    haOnDetail: 'Sobald jeder Link verbunden und der Cluster quorate ist.',
+    haOnDetail: 'Sobald jeder Link verbunden und der Cluster seine Mehrheit hat.',
     confTitle: 'Die Corosync-Links in corosync.conf ändern',
     confDetail:
       'Der dokumentierte Weg: Eine Kopie wird bearbeitet, ihre config_version um eins erhöht und in einem Zug an ihren Platz verschoben; Corosync übernimmt die neue Datei auf jedem Server. Ein Link behält durchgehend seine Adressen, so bleibt die Mehrheit erhalten.',

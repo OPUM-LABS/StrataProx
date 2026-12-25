@@ -31,7 +31,7 @@ export const wizard: Translation<typeof en> = {
     clusterName: 'Clustername',
     clusterNameHint: 'Max. 15 Zeichen; nach dem Erstellen nicht mehr änderbar.',
     haRequired: 'Hochverfügbarkeit (HA) erforderlich',
-    qdeviceAvailable: 'Externes QDevice / Witness verfügbar?',
+    qdeviceAvailable: 'Externes QDevice verfügbar?',
     qdeviceYes: 'Ja, verfügbar',
     qdeviceNo: 'Nein',
     qdeviceHintEven:
@@ -42,7 +42,7 @@ export const wizard: Translation<typeof en> = {
     qdeviceGuideText: 'Zum Lesen; die Befehle stehen im Bereitstellungsplan',
     qdeviceDualLabel: 'QDevice angeschlossen an',
     qdeviceDualDescription:
-      'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt die Tie-Break-Stimme bei einem Switch-Ausfall erhalten.',
+      'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt seine Stimme bei einem Switch-Ausfall erhalten.',
     oneRoom: {
       title: 'Wo werden die Server stehen?',
       hint: 'Zwei Räume überstehen einen Brand oder Stromausfall in einem davon, aber nicht jeder Speicher funktioniert darüber hinweg. Wer wo steht, ist auf der Seite „Räume & Strom“.',
@@ -236,7 +236,7 @@ export const wizard: Translation<typeof en> = {
   },
   licensing: {
     description:
-      'Jede Subskription schaltet das Enterprise-Repository frei: gründlicher getestete Updates. Alle Server eines Clusters brauchen dieselbe Stufe.',
+      'Jede Subscription schaltet das Enterprise-Repository frei: gründlicher getestete Updates. Alle Server eines Clusters brauchen dieselbe Stufe.',
     pve: (cpus) => `Proxmox VE (für ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
     pbs: 'Proxmox Backup Server (für 1 Server)',
     none: 'Keine',
@@ -707,6 +707,7 @@ export const wizard: Translation<typeof en> = {
       twoRooms: 'zwei Räume',
       racks: (n) => (n === 1 ? '1 Rack' : `${n} Racks`),
       noUps: 'keine USV',
+      ups: 'USV',
       admins: (n) => (n === 0 ? 'nur root' : n === 1 ? '1 Admin' : `${n} Admins`),
     },
     /** Section titles; the question of the same name stands under each. */
@@ -759,7 +760,7 @@ export const wizard: Translation<typeof en> = {
       power: 'Was passiert bei einem Stromausfall?',
       migration: 'Woher kommen die VMs?',
       compute: 'Wie viel passt auf die Server?',
-      licensing: 'Welche Proxmox-Subskription, und was kostet sie?',
+      licensing: 'Welche Proxmox-Subscription, und was kostet sie?',
       windows: 'Laufen hier VMs mit Windows Server, und welche Lizenzen brauchen sie?',
     },
   },
@@ -884,6 +885,9 @@ export const wizard: Translation<typeof en> = {
     },
     summary: (racks, used, units) =>
       `${racks === 1 ? '1 Rack' : `${racks} Racks`} · ${used} von ${units} Höheneinheiten belegt`,
+    unitsFree: (n, from, to) => `${n} HE frei (${from}–${to})`,
+    bandsOff: 'Jede Höheneinheit zeigen',
+    bandsOn: (n) => `Ab ${n} freien Höheneinheiten nur eine Zeile zeigen`,
     unitShort: 'HE',
     picture: 'Was wo hinkommt',
     how: 'Zieh ein Gerät an einen anderen Platz, oder klick es an, um Höhe und mehr zu ändern. Die Höhen sind Vorschläge, bis du die Modelle kennst.',
@@ -1424,7 +1428,7 @@ export const wizard: Translation<typeof en> = {
         },
       },
       perRoom: 'So viele in jedem der beiden Räume.',
-      connection: 'Wie die Server von ihr hören',
+      connection: 'Anbindung der USV',
       network: 'Netzwerkkarte',
       usb: 'USB an einem Server',
       connectionHint: 'Eine Netzwerkkarte hängt nicht davon ab, dass ein bestimmter Server läuft.',
@@ -1489,8 +1493,8 @@ export const wizard: Translation<typeof en> = {
     title: 'Live-Topologie',
     show: 'Diagramm öffnen',
     hint: {
-      servers: 'Hervorgehoben: Server, Stimmen und der Quorum-Zeuge.',
-      cluster: 'Hervorgehoben: Server, Stimmen und der Quorum-Witness.',
+      servers: 'Hervorgehoben: Server, Stimmen und das QDevice.',
+      cluster: 'Hervorgehoben: Server, Stimmen und das QDevice.',
       network: 'Hervorgehoben: Switches und alle Uplinks, eingefärbt nach ihrem Verkehr.',
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',
       backup: 'Hervorgehoben: Backup-Ziele und die externe Kopie.',

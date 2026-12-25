@@ -3,7 +3,7 @@ import { SAMPLES, type Sample } from '../../model/samples.ts';
 
 /** The sample projects to start from. */
 export function SampleList({ onPick }: { onPick: (sample: Sample) => void }) {
-  const items = useT().app.samples.items;
+  const { items, tags } = useT().app.samples;
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {SAMPLES.map((s) => {
@@ -23,7 +23,7 @@ export function SampleList({ onPick }: { onPick: (sample: Sample) => void }) {
                     key={tag}
                     className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                   >
-                    {tag}
+                    {tags[tag] ?? tag}
                   </span>
                 ))}
               </span>

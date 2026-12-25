@@ -51,7 +51,7 @@ export const common: Translation<typeof en> = {
     quorum:
       'Die Stimmenmehrheit, die ein Cluster zum Weiterlaufen braucht; ohne sie ändern die Server nichts mehr, um widersprüchliche Entscheidungen zu vermeiden.',
     corosync:
-      'Der Herzschlag des Clusters: Die Server prüfen einander mehrmals pro Sekunde, deshalb braucht er eine ruhige Verbindung mit geringer Latenz.',
+      'Der Herzschlag des Clusters: Die Server prüfen einander mehrmals pro Sekunde, deshalb braucht er eine ruhige Verbindung mit geringer Latenz. Link0 und Link1 sind zwei Wege dafür: Fällt einer aus, hält der andere den Cluster zusammen.',
     ha: 'Hochverfügbarkeit: Fällt ein Server aus, starten seine VMs automatisch auf den übrigen Servern neu.',
     ceph: 'Speicher aus den Disks in den Servern; jeder Block liegt auf mehreren Servern.',
     osd: 'Cephs Name für eine Daten-Disk; jedes OSD speichert einen Teil der Daten.',
@@ -68,6 +68,16 @@ export const common: Translation<typeof en> = {
     offsite:
       'Eine weitere Kopie der Backups in einem anderen Gebäude, damit Feuer oder Ransomware nicht beide zerstören.',
     room: 'Ein Ort mit eigener Stromversorgung und eigenem Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was in einem Raum steht, fällt mit ihm aus.',
+    vnet: 'Ein Netz für Gäste, das das SDN auf jedem Server unter einem Namen anlegt; eine VM wählt es wie eine Bridge. Seine Zone sagt, wie es zwischen den Servern läuft: meist als VLAN.',
+    guest: 'Eine virtuelle Maschine oder ein Container: alles, was auf den Servern läuft.',
+    retention:
+      'Welche Backups bleiben. „Prune“ entfernt die, die keine Regel mehr behält; der Platz kommt mit der nächsten Garbage Collection zurück.',
+    garbageCollection:
+      'Backups teilen sich ihre Datenblöcke. Dieser Job löscht die Blöcke, die kein Backup mehr braucht; bis er gelaufen ist, geben entfernte Backups keinen Platz frei.',
+    realm:
+      'Woher ein Konto kommt: „pam“ sind die Linux-Benutzer der Server, „pve“ die Benutzer von Proxmox VE selbst, andere ein Verzeichnis wie Active Directory. Er steht hinter dem Namen: root@pam.',
+    collector:
+      'Ein Skript, das liest, wie ein Server eingerichtet ist, und es in eine Datei schreibt. Es ändert nichts und liest keine Passwörter oder Schlüssel.',
     sdn: 'Software-defined Networking: Gastnetze (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
   },
   termsLabel: 'Erklärt:',
@@ -89,6 +99,12 @@ export const common: Translation<typeof en> = {
     pbs: 'PBS',
     offsite: 'Externe Kopie',
     room: 'Raum',
+    vnet: 'VNet und Zone',
+    guest: 'Gast',
+    retention: 'Prune',
+    garbageCollection: 'Garbage Collection',
+    realm: 'Realm',
+    collector: 'Collector',
     sdn: 'SDN',
   },
   termAria: (term) => `Was ist ${term}?`,

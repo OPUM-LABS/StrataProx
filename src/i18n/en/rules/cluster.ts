@@ -22,7 +22,7 @@ export const cluster = {
     detailBoth:
       'Neither room keeps a majority of the votes on its own, even with the QDevice. Move servers so that the rooms are even and the QDevice in a third room decides.',
     detailOneOdd: (letter: string) =>
-      `Room ${letter} holds the majority of the votes: the other room survives only the loss of the smaller one. Add a QDevice in a third room, reachable from both rooms on its own path: with an odd number of servers it holds one vote less than there are servers and keeps either room quorate.`,
+      `Room ${letter} holds the majority of the votes: the other room survives only the loss of the smaller one. Add a QDevice in a third room, reachable from both rooms on its own path: with an odd number of servers it holds one vote less than there are servers and lets either room keep the majority.`,
     detailQdeviceHere: (letter: string) =>
       `The QDevice stands in room ${letter}: losing that room takes the servers there and the QDevice’s votes, and the other room is left without a majority. Put the QDevice in room C, reachable from both rooms on its own path.`,
     titleOne: (letter: string) => `Losing room ${letter} stops the cluster`,

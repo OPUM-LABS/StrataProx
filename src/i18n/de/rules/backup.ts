@@ -98,7 +98,7 @@ export const backup: Translation<typeof en> = {
     label: 'Ausfälle werden gemeldet',
     title: 'Niemand erfährt von einem fehlgeschlagenen Backup',
     detail:
-      'Ohne Benachrichtigungsziel geht ein fehlgeschlagenes Backup oder ein gefencter Server nur per Mail des Servers selbst an root, die die meisten Mailserver ablehnen. Ausfälle bleiben dann unbemerkt, bis etwas fehlt. Mail, Gotify oder einen Webhook wählen.',
+      'Ohne Benachrichtigungsziel geht ein fehlgeschlagenes Backup oder ein Server, den der Cluster zwangsweise neu gestartet hat, nur per Mail des Servers selbst an root, die die meisten Mailserver ablehnen. Ausfälle bleiben dann unbemerkt, bis etwas fehlt. Mail, Gotify oder einen Webhook wählen.',
   },
   'operations.ceph-alerts': {
     label: 'Cephs Zustand wird gemeldet',
@@ -133,6 +133,7 @@ export const backup: Translation<typeof en> = {
       'Der Import von Proxmox VE kann vSAN nicht lesen. Die Disks müssen zuerst auf einen anderen Datastore (NFS oder lokales VMFS), und das braucht Platz und Zeit. Akzeptiere das, sobald dieser Platz vorhanden ist.',
   },
   'rooms.rack-full': {
+    label: 'Jedes Gerät hat einen Platz in einem Rack',
     title: 'Nicht alles passt in die Racks',
     detail:
       'Für diese Geräte ist in den Racks ihres Raums kein Platz frei, der hoch genug ist. Füge ein Rack hinzu, wähle ein höheres, oder rücke die anderen zusammen.',

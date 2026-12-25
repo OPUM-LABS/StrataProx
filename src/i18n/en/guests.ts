@@ -585,7 +585,7 @@ export const guests = {
     name: {
       gone: 'Deleted there?',
       different: 'Differs',
-      incomplete: 'Incomplete',
+      incomplete: 'Details missing',
       unread: 'Not read yet',
       planned: 'Planned',
       draft: 'Draft',

@@ -832,7 +832,7 @@ export const change = {
     everyServerFirst: '# on every server first:',
     thenEveryServer: '# then on every server:',
     haOnTitle: 'Start HA again',
-    haOnDetail: 'Once every link is connected and the cluster is quorate.',
+    haOnDetail: 'Once every link is connected and the cluster has its majority.',
     confTitle: 'Change the Corosync links in corosync.conf',
     confDetail:
       'The documented way: a copy is edited, its config_version raised by one, and moved into place in one go; Corosync takes the new file on every server. One link keeps its addresses throughout, so the cluster stays quorate.',

@@ -119,7 +119,7 @@ export const output: Translation<typeof en> = {
       checkText: 'Lies die Server; was dem Plan entspricht, wird abgehakt.',
       done: 'Alles ist erledigt',
       doneText:
-        'Jeder Schritt des Plans ist abgehakt. Die Liste für die Übergabe steht unter „Weitergabe & Übergabe“.',
+        'Jeder Schritt des Plans ist abgehakt. Die Liste für die Übergabe steht unter „Export & Übergabe“.',
       due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
       dueText: 'Erledige sie und halte sie auf der Seite „Betrieb“ fest.',
       routineText:
@@ -242,7 +242,7 @@ export const output: Translation<typeof en> = {
           'Sicher im Betrieb halten: zuerst einmalige Schritte, dann Routinen mit ihrem Intervall. Halte bei jeder Routine fest, wann sie erledigt wurde.',
       },
       export: {
-        title: 'Weitergabe & Übergabe',
+        title: 'Export & Übergabe',
         intro: 'Den Plan jemandem geben, und die Installation übergeben, sobald sie fertig ist.',
       },
     },
@@ -661,7 +661,7 @@ export const output: Translation<typeof en> = {
     asItRuns:
       'Die Server werden darum mit dem Cluster verglichen, wie er läuft, nicht mit der neuen Planung.',
     toChange: 'Zur Änderung',
-    export: 'Weitergabe & Übergabe',
+    export: 'Export & Übergabe',
     waiting: (n) => (n === 1 ? '1 Sache zu tun' : `${n} Dinge zu tun`),
     notBuilt: 'Der Cluster scheint noch nicht gebaut zu sein',
     notBuiltText:

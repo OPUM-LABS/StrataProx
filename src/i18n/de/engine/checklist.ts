@@ -809,9 +809,10 @@ export const checklist: Translation<typeof en> = {
   'alerts.target': {
     title: 'Benachrichtigungen einrichten',
     detail: (channels, updates) =>
-      `Fehlgeschlagene Backups, gefencte Server und fehlgeschlagene Replikationen werden ${channels.map((c) => (c === 'smtp' ? 'per Mail' : c === 'gotify' ? 'an Gotify' : 'an den Webhook')).join(' und ')} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
+      `Fehlgeschlagene Backups, vom Cluster zwangsweise neu gestartete Server und fehlgeschlagene Replikationen werden ${channels.map((c) => (c === 'smtp' ? 'per Mail' : c === 'gotify' ? 'an Gotify' : 'an den Webhook')).join(' und ')} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
     targetComment: 'StrataProx: Alarme für das Team',
-    errorsComment: 'fehlgeschlagene Backups, Fencing, fehlgeschlagene Replikation',
+    errorsComment:
+      'fehlgeschlagene Backups, zwangsweise neu gestartete Server, fehlgeschlagene Replikation',
     updatesComment: 'anstehende Paket-Updates',
     addComment: '# die Einträge unten ans Ende beider Dateien anfügen',
     webhookName: (name) =>
@@ -878,7 +879,7 @@ export const checklist: Translation<typeof en> = {
   'migrate.connect': {
     title: 'VMware: den ESXi-Host als Quelle hinzufügen',
     detail:
-      'Datacenter → Storage → Add → ESXi, oder auf einem Server wie unten; ein Eintrag pro ESXi-Host. Direkt mit dem Host verbinden, nicht mit vCenter, das ist viel langsamer. Von Proxmox getestet mit ESXi 6.5 bis 8.0.',
+      'Rechenzentrum → Storage → Hinzufügen → ESXi, oder auf einem Server wie unten; ein Eintrag pro ESXi-Host. Direkt mit dem Host verbinden, nicht mit vCenter, das ist viel langsamer. Von Proxmox getestet mit ESXi 6.5 bis 8.0.',
     certComment: '# fragt nach dem Passwort; die Option ist für das eigene Zertifikat von ESXi',
     listComment: '# zeigt die VMs, die sich importieren lassen',
   },

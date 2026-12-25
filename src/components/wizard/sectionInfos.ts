@@ -154,6 +154,7 @@ function sectionTitle(id: string, t: Messages): string {
     names: t.wizard.names.title,
     oob: t.wizard.network.oobTitle,
     rooms: t.wizard.cluster.sites.title,
+    'switch-ports': t.wizard.guide.titles.switchPorts,
   };
   return other[id] ?? titles[id] ?? id;
 }

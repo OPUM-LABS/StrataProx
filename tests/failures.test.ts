@@ -31,7 +31,7 @@ describe('failure simulations', () => {
       const ceph = sim(sample('ceph-3-node'), { kind: 'server', node: 1 });
       expect(ceph.verdict).toBe('degraded');
       expect(ceph.effects.map((e) => e.text)).toContain(
-        '2 of 3 votes remain (quorum needs 2): the cluster stays quorate.',
+        '2 of 3 votes remain (quorum needs 2): the cluster keeps its majority.',
       );
       expect(sim(sample('standalone'), { kind: 'server', node: 1 }).verdict).toBe('outage');
     });

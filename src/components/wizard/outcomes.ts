@@ -280,7 +280,7 @@ export function railSummaries(
       config.racks !== undefined &&
         config.racks.use !== 'none' &&
         r.racks(rackPlan(config)!.racks.length),
-      config.power.ups !== 'none' ? 'UPS' : r.noUps,
+      config.power.ups !== 'none' ? r.ups : r.noUps,
     ]),
     operations: join([
       channelsOf(config)

@@ -144,7 +144,12 @@ export function OperationsStep() {
         )}
       </FormSection>
 
-      <FormSection id="admins" title={g.titles.admins} question={g.questions.admins}>
+      <FormSection
+        id="admins"
+        title={g.titles.admins}
+        question={g.questions.admins}
+        terms={['realm']}
+      >
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <Field label={b.admins} hint={b.adminsHint} field="security.admins">
             {(id, hint) => (

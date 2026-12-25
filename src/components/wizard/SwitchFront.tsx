@@ -180,7 +180,7 @@ export function SwitchFront({
         onLeave();
       }}
       // The ports get narrower first; a wide switch scrolls then.
-      style={{ minWidth: `${columnCount * 3.5 + blocks.length * 0.75 + 1}rem` }}
+      style={{ minWidth: `${columnCount * 3.25 + blocks.length * 0.75 + 1}rem` }}
       className={`relative flex w-full items-end gap-3 rounded-sm border-2 border-slate-400 bg-slate-50 p-3 select-none dark:border-slate-600 dark:bg-slate-950 ${held ? 'cursor-grabbing' : ''}`}
     >
       {blocks.map(({ group, name, columns }) => (

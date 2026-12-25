@@ -69,6 +69,10 @@ export const app: Translation<typeof en> = {
       'Projekt auf die Vorgaben zurücksetzen? Der jetzige Stand bleibt unter seinen Versionen auf der Seite Projekte, du kannst ihn also wiederherstellen.',
   },
   samples: {
+    tags: {
+      ...{ Replication: 'Replikation', 'Full mesh': 'Voll vermascht', 'Two rooms': 'Zwei Räume' },
+      Standalone: 'Einzelner Server',
+    },
     items: {
       'ceph-3-node': {
         title: '3-Server-Ceph-Cluster',

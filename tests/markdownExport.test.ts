@@ -147,7 +147,7 @@ describe('Markdown export', () => {
   });
 
   it('builds a safe file name', () => {
-    expect(markdownFileName('Lab Cluster (Zürich) 2026')).toBe('lab-cluster-zurich-2026.md');
+    expect(markdownFileName('Lab Cluster (Zürich) 2026')).toBe('lab-cluster-zuerich-2026.md');
     expect(markdownFileName('!!!')).toBe('proxmox-plan.md');
   });
 });

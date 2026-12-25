@@ -715,6 +715,7 @@ export const wizard = {
       twoRooms: 'two rooms',
       racks: (n: number) => (n === 1 ? '1 rack' : `${n} racks`),
       noUps: 'no UPS',
+      ups: 'UPS',
       admins: (n: number) => (n === 0 ? 'only root' : n === 1 ? '1 admin' : `${n} admins`),
     },
     /** Section titles; the question of the same name stands under each. */
@@ -885,6 +886,9 @@ export const wizard = {
     },
     summary: (racks: number, used: number, units: number) =>
       `${racks === 1 ? '1 rack' : `${racks} racks`} · ${used} of ${units} units in use`,
+    unitsFree: (n: number, from: number, to: number) => `${n} units free (${from}–${to})`,
+    bandsOff: 'Show every unit',
+    bandsOn: (n: number) => `Show ${n} and more free units as one`,
     unitShort: 'U',
     picture: 'What goes where',
     how: 'Drag a device to another place, or click it to change its height and more. Heights are suggestions until you know the models.',

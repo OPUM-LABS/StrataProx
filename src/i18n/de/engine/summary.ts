@@ -21,7 +21,7 @@ export const summary: Translation<typeof en> = {
     guestRam: 'Gast-RAM',
     vcpuRatio: 'vCPU pro Kern',
     pve: 'Proxmox VE',
-    subscriptions: 'Subskriptionen',
+    subscriptions: 'Subscriptions',
     nicsPerNode: 'NICs pro Server',
     bonds: 'Bonds',
     vlans: 'VLANs',

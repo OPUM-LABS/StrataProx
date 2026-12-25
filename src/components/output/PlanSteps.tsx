@@ -227,6 +227,8 @@ export function AppSteps({ steps }: { steps: PlanStep[] }) {
     <FormSection
       id="plan-by-app"
       title={a.title}
+      // Nothing in it is for the reader: it opens for whoever is curious.
+      startsFolded
       description={a.text}
       done={own.every((s) => isDone(state, s.key))}
       lead={<TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
@@ -247,6 +249,7 @@ export function CheckedSteps({ steps, onCheck }: { steps: PlanStep[]; onCheck: (
     <FormSection
       id={`plan-checked-${checked[0]!.key}`}
       title={c.title}
+      startsFolded
       description={c.text}
       done={checked.every((s) => isDone(state, s.key))}
       lead={<ListChecks className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}

@@ -26,12 +26,12 @@ export const lineHelp: Translation<typeof en> = {
     ceph: {
       means:
         'Ceph hat weniger Kopien als geplant, oder etwas anderes stimmt nicht. Bei HEALTH_WARN laufen die Gäste weiter. Bei HEALTH_ERR können einige stillstehen.',
-      todo: 'Starte jetzt keinen Server neu. In Proxmox VE nennt Datacenter → Ceph den Grund; `ceph osd tree down` listet ausgefallene Disks. Ist eine Disk tot, ersetz sie. Ist ein Server aus, bring ihn zuerst zurück.',
+      todo: 'Starte jetzt keinen Server neu. In Proxmox VE nennt Rechenzentrum → Ceph den Grund; `ceph osd tree down` listet ausgefallene Disks. Ist eine Disk tot, ersetz sie. Ist ein Server aus, bring ihn zuerst zurück.',
     },
     ha: {
       means:
         'HA konnte einen Gast nicht starten oder verschieben und versucht es nicht von selbst noch einmal.',
-      todo: 'Schau in Datacenter → HA nach dem Gast im Zustand „error“. Behebe den Grund (oft eine fehlende Disk oder zu wenig RAM), setz ihn auf „disabled“ und dann auf „started“.',
+      todo: 'Schau in Rechenzentrum → HA nach dem Gast im Zustand „error“. Behebe den Grund (oft eine fehlende Disk oder zu wenig RAM), setz ihn auf „disabled“ und dann auf „started“.',
     },
     storageOff: {
       means: 'Dieser Server erreicht den Speicher nicht. Gäste mit Disks darauf stehen dort still.',
@@ -44,7 +44,7 @@ export const lineHelp: Translation<typeof en> = {
     },
     firewallOff: {
       means: 'Die Regeln sind da, filtern aber nichts.',
-      todo: 'Halt eine Konsole auf einem Server offen und schalte sie in Datacenter → Firewall → Options ein.',
+      todo: 'Halt eine Konsole auf einem Server offen und schalte sie in Rechenzentrum → Firewall → Options ein.',
     },
     firewallStopped: {
       means: 'Die Firewall ist eingeschaltet, aber ihr Dienst läuft nicht: Nichts wird gefiltert.',
@@ -52,12 +52,12 @@ export const lineHelp: Translation<typeof en> = {
     },
     uncovered: {
       means: 'Wird einer davon gelöscht, verschlüsselt oder beschädigt, ist er weg.',
-      todo: 'Nimm ihn in Datacenter → Backup in einen Job auf, oder wähl dort „All“. Er kann auch mit Absicht fehlen; dann akzeptier das Risiko in der Prüfung der Planung.',
+      todo: 'Nimm ihn in Rechenzentrum → Backup in einen Job auf, oder wähl dort „All“. Er kann auch mit Absicht fehlen; dann akzeptier das Risiko in der Prüfung der Planung.',
     },
     backupFailed: {
       means:
         'Der letzte Lauf hat von mindestens einem Gast kein Backup gemacht. Die Backups davor sind da.',
-      todo: 'Das Protokoll der Aufgabe in Proxmox VE (Datacenter → Tasks, vzdump) sagt warum. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Starte den Job danach mit „Run now“ noch einmal.',
+      todo: 'Das Protokoll der Aufgabe in Proxmox VE (Rechenzentrum → Aufgaben, vzdump) sagt warum. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Starte den Job danach mit „Run now“ noch einmal.',
     },
     storedNone: {
       means: 'Ein Job nennt diese Gäste, aber kein Speicher hat ein Backup von ihnen.',

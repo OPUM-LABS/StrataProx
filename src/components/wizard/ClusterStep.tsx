@@ -60,6 +60,7 @@ export function ClusterStep() {
       <FormSection
         id="compute"
         title={g.titles.compute}
+        terms={['guest']}
         question={g.questions.compute}
         description={t.wizard.compute.description}
       >

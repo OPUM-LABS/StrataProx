@@ -591,7 +591,7 @@ export const guests: Translation<typeof en> = {
     name: {
       gone: 'Dort gelöscht?',
       different: 'Weicht ab',
-      incomplete: 'Unvollständig',
+      incomplete: 'Angaben fehlen',
       unread: 'Nicht eingelesen',
       planned: 'Geplant',
       draft: 'Entwurf',

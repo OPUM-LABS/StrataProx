@@ -45,7 +45,7 @@ export function NetworksSection() {
       id="networks"
       title={g.titles.networks}
       question={g.questions.networks}
-      terms={plan.derived.isCluster ? ['bond', 'fullMesh', 'jumbo'] : ['bond', 'jumbo']}
+      terms={plan.derived.isCluster ? ['corosync', 'bond', 'fullMesh', 'jumbo'] : ['bond', 'jumbo']}
     >
       <SubPanel title={t.wizard.ipPlan.networks} field="network.addressing.networks">
         <PanelRow cols={1} note={n.vlanTableNote}>

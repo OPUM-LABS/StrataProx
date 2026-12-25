@@ -199,7 +199,7 @@ export const live: Translation<typeof en> = {
     label: 'Ceph hält genug Kopien',
     titleSingle: 'Ein Ceph-Pool hält nur eine Kopie',
     detailSingle:
-      'Fällt eine Disk aus, sind ihre Daten verloren und die Gäste mit ihnen. Erhöhe den Pool auf drei Kopien: Ceph schreibt die weiteren im laufenden Betrieb, wenn der Platz reicht (Datacenter → Ceph → Pools).',
+      'Fällt eine Disk aus, sind ihre Daten verloren und die Gäste mit ihnen. Erhöhe den Pool auf drei Kopien: Ceph schreibt die weiteren im laufenden Betrieb, wenn der Platz reicht (Rechenzentrum → Ceph → Pools).',
     titleMin: 'Ein Ceph-Pool schreibt auch mit nur einer Kopie weiter',
     detailMin:
       'Mit min_size 1 nimmt Ceph Schreibzugriffe noch an, wenn nur eine Kopie übrig ist. Fällt auch diese Disk aus, sind die neusten Daten weg. Setz min_size auf 2.',

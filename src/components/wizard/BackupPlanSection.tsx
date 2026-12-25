@@ -54,7 +54,12 @@ export function BackupPlanSection() {
 
   return (
     <>
-      <FormSection id="retention" title={g.titles.retention} question={g.questions.retention}>
+      <FormSection
+        id="retention"
+        title={g.titles.retention}
+        question={g.questions.retention}
+        terms={['retention']}
+      >
         {backup.jobs?.length ? (
           <BackupJobs jobs={backup.jobs} />
         ) : (
@@ -96,7 +101,12 @@ export function BackupPlanSection() {
         </div>
       </FormSection>
 
-      <FormSection id="datastore" title={g.titles.datastore} question={g.questions.datastore}>
+      <FormSection
+        id="datastore"
+        title={g.titles.datastore}
+        question={g.questions.datastore}
+        terms={['garbageCollection']}
+      >
         <div className="flex flex-wrap gap-4">
           <Field
             label={b.dataTb}

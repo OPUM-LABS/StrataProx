@@ -34,7 +34,7 @@ export const cluster: Translation<typeof en> = {
       'Hochverfügbarkeit startet Gäste auf anderen Servern neu. Ein einzelner Host hat keinen weiteren Server und kein Quorum, ha-manager kann also nichts tun. Mindestens 3 Server (oder 2 + QDevice) einplanen oder HA deaktivieren.',
   },
   'quorum.two-node-no-qdevice': {
-    label: '2-Server-Cluster hat einen Tie-Breaker',
+    label: '2-Server-Cluster hat ein QDevice',
     title: '2-Server-Cluster ohne QDevice',
     detailHa:
       'Bei zwei Stimmen braucht das Quorum beide Server: Fällt einer aus, verliert der andere das Quorum, /etc/pve wird schreibgeschützt und HA kann nichts übernehmen. Ein QDevice ergänzen (corosync-qnetd auf einem externen Host).',
@@ -42,10 +42,10 @@ export const cluster: Translation<typeof en> = {
       'Fällt ein Server aus, verliert der andere das Quorum: /etc/pve wird schreibgeschützt und Gäste lassen sich erst nach einem manuellen `pvecm expected 1` starten. Ein QDevice verhindert das.',
   },
   'quorum.even-no-qdevice': {
-    label: 'Gerade Serverzahl hat einen Tie-Breaker',
+    label: 'Bei gerader Serverzahl gibt es ein QDevice',
     title: (nodes) => `Gerade Serverzahl (${nodes}) ohne QDevice`,
     detail: (half) =>
-      `Eine 50/50-Teilung (z. B. ein ausgefallener Link zwischen den Switches mit je ${half} Servern auf jeder Seite) lässt beide Hälften ohne Quorum und stoppt HA im ganzen Cluster. Ein QDevice oder eine ungerade Serverzahl dient als Tie-Breaker.`,
+      `Eine 50/50-Teilung (z. B. ein ausgefallener Link zwischen den Switches mit je ${half} Servern auf jeder Seite) lässt beide Hälften ohne Quorum und stoppt HA im ganzen Cluster. Ein QDevice oder eine ungerade Serverzahl gibt einer Hälfte die Mehrheit.`,
   },
   'quorum.qdevice-odd': {
     label: 'QDevice nur dort, wo es hilft',
@@ -57,7 +57,7 @@ export const cluster: Translation<typeof en> = {
     label: 'Das QDevice hat einen eigenen Raum',
     title: 'QDevice im Raum der Server',
     detail:
-      'Das QDevice steht im selben Raum wie die Server: Ein Stromausfall oder eine Netzstörung dort nimmt den Tie-Breaker mit. Ein eigener Raum (Raum C) mit getrennter Stromversorgung hält seine Stimme unabhängig.',
+      'Das QDevice steht im selben Raum wie die Server: Ein Stromausfall oder eine Netzstörung dort nimmt es mit. Ein eigener Raum (Raum C) mit getrennter Stromversorgung hält seine Stimme unabhängig.',
   },
   'quorum.qdevice-placement': {
     label: 'Platzierung des QDevice',
@@ -69,7 +69,7 @@ export const cluster: Translation<typeof en> = {
     label: 'QDevice an beiden Switches',
     title: 'Das QDevice hängt an einem Switch',
     detail:
-      'Fällt dieser Switch aus, verliert der Cluster die Tie-Break-Stimme genau dann, wenn er sie brauchen könnte. Gib dem QDevice-Host eine zweite NIC am anderen Switch (Cluster → QDevice an beiden Switches).',
+      'Fällt dieser Switch aus, verliert der Cluster die Stimme des QDevice genau dann, wenn er sie brauchen könnte. Gib dem QDevice-Host eine zweite NIC am anderen Switch (Cluster → QDevice an beiden Switches).',
   },
   'quorum.large-cluster': {
     label: 'Clustergrösse in komfortablen Corosync-Grenzen',
@@ -98,7 +98,7 @@ export const cluster: Translation<typeof en> = {
   },
   'compute.room-headroom': {
     label: 'Die Gäste passen in einen Raum',
-    title: (letter) => `Ohne Raum ${letter} haben die Gäste keinen Platz`,
+    title: (letter) => `Fällt Raum ${letter} aus, reicht der RAM nicht für alle Gäste`,
     detail: (share) =>
       `Die Server im anderen Raum bräuchten ${share} ihres RAM für alle Gäste, HA kann dort also nicht jeden starten. Plane mehr RAM oder weniger Gäste, oder leg fest, welche aus bleiben dürfen.`,
   },
