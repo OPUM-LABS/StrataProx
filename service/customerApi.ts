@@ -2,6 +2,7 @@ import type { CustomerLeft, CustomerState } from '../src/lib/serviceTypes.ts';
 import { OWN_CUSTOMER } from '../src/lib/rights.ts';
 import type { Customers } from './customers.ts';
 import type { Deployments } from './deployments.ts';
+import type { Journal } from './journal.ts';
 import type { Login } from './login.ts';
 import type { Projects } from './projects.ts';
 import type { Security } from './security.ts';
@@ -17,6 +18,7 @@ export interface CustomerContext {
   security: Security | null;
   deployments: Deployments | null;
   login: Login;
+  journal?: Journal | null;
   session: string;
   who: Who;
 }
@@ -80,6 +82,7 @@ function leave(x: CustomerContext, id: string, people: string[]) {
     customers.remove(id);
     login.forgetRights('customers', [id]);
     login.forgetRights('projects', gone);
+    x.journal?.forget(id);
     login.note(x.who, 'customerRemoved', by.name, own.name);
     return { keys };
   });

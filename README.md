@@ -182,6 +182,7 @@ docker compose logs strataprox              # shows the setup code
 - **Several customers and people, self-hosted only:** projects belong to customers, and each person sees and changes only
   the customers and projects you choose. The rights of a colleague can be copied. Two people can work in one project at the
   same time, and a customer can get a report by email of their own.
+- **Log, self-hosted only:** who did what and when, for a year, also what somebody tried and may not do.
 - **English and German:** follows the browser language, switchable in the menu at the top. Everything is
   translated, including the design checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.

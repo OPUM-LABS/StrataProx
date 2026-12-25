@@ -7,7 +7,15 @@ import { useProject } from '../../store/projectStore.ts';
 import { useActivityGroups } from './useActivityGroups.ts';
 
 /** Pages that are not about the open project. */
-const OWN: readonly Route['view'][] = ['projects', 'start', 'open', 'import', 'compare', 'access'];
+const OWN: readonly Route['view'][] = [
+  'projects',
+  'start',
+  'open',
+  'import',
+  'compare',
+  'access',
+  'log',
+];
 
 /**
  * The title of the browser tab: what waits for an answer, the page, and the project. So several

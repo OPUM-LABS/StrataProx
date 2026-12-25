@@ -1,4 +1,4 @@
-import { LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { LogOut, Moon, ScrollText, Settings, Sun } from 'lucide-react';
 import {
   LOCALE_LABEL,
   LOCALES,
@@ -7,7 +7,8 @@ import {
   useT,
   type Locale,
 } from '../../i18n/index.ts';
-import { hasService, signOut } from '../../lib/service.ts';
+import { toHash } from '../../lib/routes.ts';
+import { hasService, isAdmin, signOut } from '../../lib/service.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -66,6 +67,12 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
                 <Settings className="h-4 w-4" aria-hidden />
                 {t.service.access.title}
               </button>
+              {isAdmin && (
+                <a className={ITEM} href={toHash({ view: 'log' })} onClick={() => close(false)}>
+                  <ScrollText className="h-4 w-4" aria-hidden />
+                  {t.journal.title}
+                </a>
+              )}
               <button type="button" className={ITEM} onClick={() => void signOut()}>
                 <LogOut className="h-4 w-4" aria-hidden />
                 {t.service.signOut}

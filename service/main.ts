@@ -9,6 +9,7 @@ import { IsoStore } from './isoStore.ts';
 import { Customers } from './customers.ts';
 import { Deployments } from './deployments.ts';
 import { InstallDhcp } from './dhcp.ts';
+import { Journal } from './journal.ts';
 import { GuestCreator } from './guests.ts';
 import { RoundRunner } from './rounds.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
@@ -108,12 +109,13 @@ function serve() {
   if (guests) guests.activity = activity;
   if (rounds) rounds.activity = activity;
   if (deployments) deployments.activity = activity;
+  const journal = new Journal(dataDir);
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
     createListener({
       ...{ login, app, servers, projects, deployments, guests, rounds, mail, security, activity },
-      ...{ certificates, settings, customers, log },
+      ...{ certificates, settings, customers, journal, log },
     }),
   );
   certificates.onChange = ({ cert, key }) => server.setSecureContext({ cert, key });
@@ -146,6 +148,7 @@ function serve() {
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.on(signal, () => {
       servers.stop();
+      journal.close();
       deployments?.close();
       guests?.close();
       rounds?.close();

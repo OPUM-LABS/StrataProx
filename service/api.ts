@@ -1,7 +1,10 @@
 import type { Activity } from './activity.ts';
 import type { ProjectDeployment } from './deploy.ts';
+import { doingOf, doneBy, named, said } from './deeds.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
+import type { Journal } from './journal.ts';
+import type { Deed, JournalState } from '../src/lib/journalEvents.ts';
 import type { Projects } from './projects.ts';
 import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
@@ -381,6 +384,11 @@ export interface Asked {
   scope: Scope;
   /** For administrators: what customers are changed with. */
   customerContext?: CustomerContext | null;
+  /** The log of who did what, and how something of this person comes into it. */
+  journal?: Journal | null;
+  note?: (deed: Deed, refused?: boolean) => void;
+  /** What the first account is called. */
+  first?: string;
   /** Of the page this service hands out. */
   build?: string;
   /** Who asks, when several people can sign in. */
@@ -398,6 +406,24 @@ function noteless(text: string): string {
 
 /** null = no such path. `body` is the text of a POST, null for a GET. */
 export async function api(
+  asked: Asked,
+  path: string,
+  query: URLSearchParams,
+  body: string | null,
+): Promise<ApiAnswer | null> {
+  const { note, customers } = asked;
+  const doing = body !== null && note ? doingOf(asked, path, body) : null;
+  const r = await answer(asked, path, query, body);
+  if (!doing || !note || !r) return r;
+  // Of what belongs to others they only hear that it is not there; the log knows better.
+  const hidden = r.status === 404 && !asked.scope.admin && !!(doing.projectName || doing.about);
+  const refused = hidden || (r.status === 403 && /"error":"(denied|role)"/.test(String(r.body)));
+  const deed = refused ? said(doing) : doneBy(doing, r);
+  if (deed) note(named(deed, customers), refused);
+  return r;
+}
+
+async function answer(
   asked: Asked,
   path: string,
   query: URLSearchParams,
@@ -485,6 +511,11 @@ export async function api(
       if (path === '/api/security/attacks' && security)
         return json(200, security.attacks(query.getAll('maker').slice(0, 100)));
       if (path === '/api/mail' && mail) return json(200, mail.state());
+      if (path === '/api/journal' && asked.journal && scope.admin) {
+        const days = Math.min(366, Math.max(1, Number(query.get('days')) || 30));
+        const state: JournalState = { ...asked.journal.list(days), first: asked.first ?? '' };
+        return json(200, state);
+      }
       if (id) onlyWith(id);
       if (id && action === 'read' && !day) return { status: 200, body: servers.newest(id) };
       if (id && action === 'history')

@@ -152,7 +152,7 @@ export class Login {
   private readonly sessions = new Map<string, Session>();
   /** Sessions that move to another authenticator, with its secret. */
   private readonly moves = new Map<string, { secret: string; until: number }>();
-  private readonly signIns: SignIns;
+  readonly signIns: SignIns;
   /** Setups under way; `stored` once the password is chosen. */
   private readonly pending = new Map<
     string,
@@ -401,6 +401,11 @@ export class Login {
   private stayUnlocked(token: string) {
     const session = this.sessions.get(key(token));
     if (session) session.unlocked = this.now() + UNLOCK_MS;
+  }
+
+  /** What the first account is called; '' = as it signs in. */
+  get firstName(): string {
+    return this.first()?.shown ?? '';
   }
 
   private unlockedFor(token: string): number {

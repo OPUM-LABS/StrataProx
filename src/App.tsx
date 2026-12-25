@@ -43,6 +43,7 @@ import { TasksView } from './components/operation/TasksView.tsx';
 import { operationPage, topTab } from './lib/places.ts';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
+import { JournalView } from './components/access/JournalView.tsx';
 import { MovesView } from './components/moves/MovesView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { isBuilt } from './engine/changePicture.ts';
@@ -222,6 +223,7 @@ export default function App() {
     route.view === 'import' ||
     route.view === 'deploy' ||
     route.view === 'access' ||
+    route.view === 'log' ||
     (route.view === 'guests' && route.table === true);
 
   // The document needs the room, and Operation has the state of the cluster itself.
@@ -514,6 +516,8 @@ export default function App() {
               <UpsView onBack={() => navigate({ view: 'wizard', step: 'rooms' })} />
             ) : route.view === 'access' ? (
               <AccessView />
+            ) : route.view === 'log' ? (
+              <JournalView />
             ) : route.view === 'open' ? (
               <OpenShared
                 key={route.payload}

@@ -1,3 +1,4 @@
+import type { JournalState } from './journalEvents.ts';
 import type { KnownAttack } from '../engine/handDevices.ts';
 import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
@@ -68,6 +69,9 @@ export const readJson = async <T>(path: string): Promise<T> =>
   (await (await ask(path)).json()) as T;
 export const postJson = async <T = object>(path: string, body: object): Promise<T> =>
   (await (await ask(path, body)).json()) as T;
+
+/** Who did what in the last `days`, for administrators. */
+export const journal = (days: number) => readJson<JournalState>(`journal?days=${days}`);
 
 export const activityNow = async () =>
   ((await (await ask('activity')).json()) as { items: ActivityItem[] }).items;

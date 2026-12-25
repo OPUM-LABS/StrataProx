@@ -11,6 +11,7 @@ import { security as deSecurity } from './de/security.ts';
 import { servers as deServers } from './de/servers.ts';
 import { service as deService } from './de/service.ts';
 import { storage as deStorage } from './de/storage.ts';
+import { journal as deJournal } from './de/journal.ts';
 import { moves as deMoves } from './de/moves.ts';
 import { trouble as deTrouble } from './de/trouble.ts';
 import { ups as deUps } from './de/ups.ts';
@@ -23,6 +24,7 @@ import { health } from './en/health.ts';
 import { engine } from './en/engine/index.ts';
 import { output } from './en/output.ts';
 import { projects } from './en/projects.ts';
+import { journal } from './en/journal.ts';
 import { moves } from './en/moves.ts';
 import { rules } from './en/rules/index.ts';
 import { security } from './en/security.ts';
@@ -46,6 +48,7 @@ export const en = {
   engine,
   projects,
   guests,
+  journal,
   moves,
   security,
   guided,
@@ -67,6 +70,7 @@ export const de: Translation<Messages> = {
   engine: deEngine,
   projects: deProjects,
   guests: deGuests,
+  journal: deJournal,
   moves: deMoves,
   security: deSecurity,
   guided: deGuided,

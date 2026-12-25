@@ -8,7 +8,10 @@ import { indexFor, type BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { RoundRunner } from './rounds.ts';
+import { accessDeed, doingOf, named, refusedAccess, rightsNow, said } from './deeds.ts';
+import type { Journal } from './journal.ts';
 import type { Login, LoginError } from './login.ts';
+import type { Deed } from '../src/lib/journalEvents.ts';
 import {
   joinPage,
   loginPage,
@@ -23,7 +26,7 @@ import type { Customers } from './customers.ts';
 import { Presence } from './presence.ts';
 import { mayAsk } from './roles.ts';
 import { Scope } from './scope.ts';
-import { shownName } from '../src/lib/serviceTypes.ts';
+import { FIRST_USER, shownName } from '../src/lib/serviceTypes.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
 import { browserOf, plainAddress } from './signIns.ts';
@@ -64,6 +67,8 @@ export interface ServiceOptions {
   settings?: ServiceSettings | null;
   /** Whose everything is. */
   customers: Customers;
+  /** Who did what; missing in tests. */
+  journal?: Journal | null;
   log: (line: string) => void;
 }
 
@@ -93,6 +98,15 @@ function sessionOf(req: IncomingMessage): string | undefined {
   return undefined;
 }
 
+/** The fields of a request; none when it cannot be read. */
+function givenOf(body: string | null): Record<string, unknown> {
+  try {
+    return Object(JSON.parse(body || '{}')) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
 /** What was sent, or null when it is too large. */
 async function bodyOf(req: IncomingMessage, max = MAX_BODY): Promise<string | null> {
   const chunks: Buffer[] = [];
@@ -119,6 +133,7 @@ export function createListener({
   certificates = null,
   settings = null,
   customers,
+  journal = null,
   log,
 }: ServiceOptions): RequestListener {
   const send = (
@@ -144,6 +159,20 @@ export function createListener({
   // Set here, so that no way to start the service can forget it.
   projects.belongs = (project, server) =>
     customers.ofProject(project) === customers.ofServer(server);
+  login.signIns.onAdd = (event, who, user, about) => {
+    const rights = event === 'userAdded' || event === 'userRole';
+    // The first account has no name yet when it is set up.
+    journal?.add(user || (event === 'setup' ? FIRST_USER : ''), who, {
+      event,
+      ...(about && { about }),
+      ...(rights &&
+        rightsNow(
+          login.users().find((u) => u.name === about),
+          customers,
+          projects,
+        )),
+    });
+  };
   /** Requests per address and minute to the installer's addresses, which need no login. */
   const asked = new Map<string, { minute: number; count: number }>();
   const tooMany = (address: string) => {
@@ -215,9 +244,16 @@ export function createListener({
     const host = (req.headers.host ?? '').replace(/:\d+$/, '');
     const user = login.user(session);
     if (session && user) {
+      const note = (deed: Deed, refused = false) => journal?.add(user.name, who, deed, refused);
+      const parts = {
+        ...{ servers, deployments, projects, guests, rounds, mail, security, activity },
+        ...{ customers, presence, build: app.build },
+        scope: new Scope(user, customers, projects),
+      };
       if (path === '/api/session' && read) return send(res, 204);
       if (path === '/api/logout' && !read) {
         login.end(session);
+        note({ event: 'out' });
         log(`Signed out: ${address}`);
         return send(res, 204, '', cookie('', '; Max-Age=0'));
       }
@@ -227,6 +263,9 @@ export function createListener({
         !mayAsk(user.role, read, path)
       ) {
         log(`Not allowed (${user.role}): ${address}`);
+        // What was sent is not read, so only what the address itself tells.
+        const wanted = read ? null : doingOf(parts, path, null);
+        if (wanted) note(named(said(wanted), customers), true);
         return send(res, 403, JSON.stringify({ error: 'role' }), {
           'Content-Type': 'application/json',
           // What was sent is not read.
@@ -238,6 +277,8 @@ export function createListener({
         // The Proxmox VE ISO itself, about 1.6 GB: streamed to disk, never held in memory.
         try {
           await deployments.of(iso[1]!).iso.upload(req, Number(req.headers['content-length'] ?? 0));
+          const deed = doingOf(parts, path, null);
+          if (deed) note(named(said(deed), customers));
           return send(res, 200, '{}', { 'Content-Type': 'application/json' });
         } catch (e) {
           const code = e instanceof ServiceError ? e.code : 'input';
@@ -272,7 +313,14 @@ export function createListener({
         const what = access[1] ?? '';
         const context = { login, certificates, settings, session, who, host };
         const r = await accessApi(context, what, body);
-        if (r && !read) log(`Access, ${what} (${r.status}): ${address}`);
+        if (r && !read) {
+          log(`Access, ${what} (${r.status}): ${address}`);
+          const given = givenOf(body);
+          const deed = r.status < 300 ? accessDeed(what, given) : null;
+          if (deed) note(said(deed));
+          const refused = r.status === 403 ? refusedAccess(what, given) : null;
+          if (refused) note(refused, true);
+        }
         return r
           ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
           : send(res, 404);
@@ -282,25 +330,12 @@ export function createListener({
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const r = await api(
           {
-            ...{
-              servers,
-              deployments,
-              projects,
-              guests,
-              rounds,
-              mail,
-              security,
-              activity,
-              customers,
-              presence,
-              build: app.build,
-            },
-            scope: new Scope(user, customers, projects),
+            ...{ ...parts, journal, note, first: login.firstName },
             customerContext:
               user.role === 'admin'
                 ? {
                     ...{ customers, projects, servers, security, deployments },
-                    login,
+                    ...{ login, journal },
                     session,
                     who,
                   }

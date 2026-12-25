@@ -38,6 +38,8 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return t.ups.title;
     case 'access':
       return t.service.access.title;
+    case 'log':
+      return t.journal.title;
     case 'deploy':
       return t.service.deploy.title;
     case 'operation':

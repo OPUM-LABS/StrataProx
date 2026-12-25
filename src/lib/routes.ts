@@ -46,7 +46,7 @@ export type StartWith = (typeof START_WITH)[number];
 /** Pages whose address is only their name. */
 const PLAIN_VIEWS = [
   ...(['health', 'projects', 'docs', 'operation', 'tasks', 'status', 'loss', 'check'] as const),
-  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'deploy', 'moves'] as const), // prettier-ignore
+  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'deploy', 'moves'] as const), // prettier-ignore
 ] as const;
 
 export type Route =
@@ -66,6 +66,8 @@ export type Route =
   | { view: 'ups' }
   /** Password, authenticator and sign-ins, self-hosted only. */
   | { view: 'access' }
+  /** Who did what, for administrators, self-hosted only. */
+  | { view: 'log' }
   /** Sets up new servers over SSH, self-hosted only (v2.0 item 5). */
   | { view: 'deploy' }
   /** The documents: overview, technical design, complete plan. */

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { accessState, endSessions } from '../../lib/accessApi.ts';
 import { goToSection } from '../../lib/sections.ts';
-import { hasService } from '../../lib/service.ts';
+import { toHash } from '../../lib/routes.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
 import { FIRST_USER, type AccessState } from '../../lib/serviceTypes.ts';
 import { failedLately, MANY_FAILED, phoneLost } from '../../lib/signIns.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -218,12 +219,21 @@ function Sessions({
 }
 
 function Records({ records, several }: { records: AccessState['records']; several: boolean }) {
-  const t = useT().service.access;
+  const T = useT();
+  const t = T.service.access;
   const when = useWhen();
   const [all, setAll] = useState(false);
   const shown = all ? records : records.slice(0, SHOWN);
   return (
     <FormSection id="access-records" title={t.records.title} description={t.records.text}>
+      <p className="text-sm">
+        {T.journal.told}{' '}
+        {isAdmin && (
+          <a className="font-medium underline" href={toHash({ view: 'log' })}>
+            {T.journal.open}
+          </a>
+        )}
+      </p>
       {records.length === 0 ? (
         <p className={muted}>{t.records.none}</p>
       ) : (

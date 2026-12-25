@@ -56,6 +56,26 @@ Two people can work in one project at the same time. See [Projects](projects.md#
 > As soon as somebody has limited rights, the data folder is marked for this version. An older StrataProx
 > then does not start with it, as it would show everybody everything.
 
+## Who did what
+
+Administrators find the **Log** in the menu behind the gear, or with the search. It says who did what, when,
+for which customer, and from which address. You can choose by person, customer and kind, search it, and save
+it as a table for a spreadsheet.
+
+| It says                                                     | It does not say                             |
+| ----------------------------------------------------------- | ------------------------------------------- |
+| Changes of projects, with the names of the settings         | The values. The versions of a project do    |
+| Servers connected and removed, scripts started, VMs created | How a script ended. The page it ran on does |
+| People, rights, customers, settings, sign-ins               | What somebody only looked at or exported    |
+| What somebody tried and may not do                          | Passwords, keys and answers to scripts      |
+
+- **It is kept for a year,** in the folder `journal` of the data folder, and is part of a backup of it.
+- **It begins with this version.** What was done before is not in it.
+- **When a customer leaves,** who did something and when stays, without what it was about.
+- **Nobody can change it in StrataProx.** Whoever may write in the data folder can.
+- **Tell your colleagues.** StrataProx says it to everybody under Settings. In some places the law asks for
+  more when a log names people.
+
 ## Password or phone lost
 
 - **The phone is lost, but you have a recovery code:** use it at the login in place of the code, then set

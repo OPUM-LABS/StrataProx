@@ -47,6 +47,8 @@ export class SignIns {
   private readonly path: string;
   private readonly now: () => number;
   private records: SignInRecord[] = [];
+  /** Goes into the log of who did what as well (journal.ts). */
+  onAdd: (event: AccessEvent, who: Who, user: string, about: string) => void = () => {};
 
   constructor(dataDir: string, now: () => number = Date.now) {
     this.path = join(dataDir, 'sign-ins.json');
@@ -67,6 +69,7 @@ export class SignIns {
   /** `user` = who did it, `about` = whose account it was about. */
   add(event: AccessEvent, { address, browser }: Who, user = '', about = ''): void {
     const at = new Date(this.now()).toISOString();
+    this.onAdd(event, { address, browser }, user, about);
     // Attempts in a row are one line with a number.
     const last = this.records.at(-1);
     if (

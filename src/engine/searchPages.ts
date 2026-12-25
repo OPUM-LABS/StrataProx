@@ -281,6 +281,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'settings access zugang einstellungen strataprox login options optionen',
   },
   {
+    ...{ id: 'log', title: (t) => t.journal.title, place: settings, route: { view: 'log' } },
+    ...{ at: ['journal'], needs: 'admin' },
+    words:
+      'audit log journal activity history who did what user actions protokoll verlauf wer hat was gemacht aktivität benutzer',
+  },
+  {
     ...{ id: 'access-users', title: (t) => t.service.access.users.title, place: settings },
     ...{ route: { view: 'access' }, at: ['access-users'], needs: 'admin' },
     words:
@@ -314,6 +320,6 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   {
     ...{ id: 'access-records', title: (t) => t.service.access.records.title, place: settings },
     ...{ route: { view: 'access' }, at: ['access-records'], needs: 'service' },
-    words: 'audit log login failed attempts anmeldungen protokoll fehlgeschlagen versuche',
+    words: 'login failed attempts anmeldungen protokoll fehlgeschlagen versuche',
   },
 ];

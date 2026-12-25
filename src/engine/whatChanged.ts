@@ -63,6 +63,23 @@ export function pathLabel(path: Path, t: Messages): { label: string; field?: str
   return { label: area };
 }
 
+/** Read from the servers, not changed by anybody. */
+const READ = new Set(['servers', 'backupServer', 'asRuns']);
+
+/** What somebody changed, as the names of settings (`config.storage.primary`) and parts. */
+export function changedKeys(before: ProjectData, after: ProjectData): string[] {
+  const all: { path: Path; a: unknown; b: unknown }[] = [];
+  leaves(before, after, [], all);
+  const keys = all
+    .filter(({ path }) => !READ.has(String(path[0])) && !QUIET.has(String(path.at(-1))))
+    .map(({ path: [part, ...rest] }) =>
+      part === 'config' ? `config.${settingAt(rest)?.field ?? String(rest[0])}` : String(part),
+    );
+  return [...new Set(keys)];
+}
+/** What such a name is called. */
+export const keyLabel = (key: string, t: Messages): string => pathLabel(key.split('.'), t).label;
+
 export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
   const all: { path: Path; a: unknown; b: unknown }[] = [];
   leaves(before, after, [], all);

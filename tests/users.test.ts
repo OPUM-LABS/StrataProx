@@ -1,4 +1,6 @@
 /// <reference types="node" />
+import { Journal } from '../service/journal.ts';
+import type { JournalState } from '../src/lib/journalEvents.ts';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -301,6 +303,7 @@ describe('the service itself', { timeout: 60_000 }, () => {
   let server: Server;
   let port = 0;
   let projects: Projects;
+  let journal: Journal;
   const ask = (session: string, method: string, path: string, json?: unknown) =>
     new Promise<{ status: number; body: string }>((resolve, reject) => {
       const host = `127.0.0.1:${port}`;
@@ -320,10 +323,11 @@ describe('the service itself', { timeout: 60_000 }, () => {
     mkdirSync(app);
     writeFileSync(join(app, 'index.html'), '<!doctype html><html><head></head><body>the app</body></html>'); // prettier-ignore
     projects = new Projects(dir);
+    journal = new Journal(dir, () => now);
     server = createServer(
       createListener({
         ...{ login, projects, app: readApp(app, 'deploy'), servers: new Servers(dir, () => {}) },
-        ...{ deployments: null, customers: new Customers(dir), log: () => undefined },
+        ...{ deployments: null, customers: new Customers(dir), journal, log: () => undefined },
       }),
     );
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -365,6 +369,35 @@ describe('the service itself', { timeout: 60_000 }, () => {
     const own = { ...proof('Eva'), next: 'x', repeat: 'x' };
     expect((await ask(eva, 'POST', '/api/access/password', own)).body).toContain('short');
     expect(login.users().map((u) => u.name)).toEqual(['admin', 'Eva', 'Vic']);
+  });
+
+  it('writes down who did what, also what was not allowed', async () => {
+    const admin = await enterUnlocked();
+    const eva = await add(admin, 'Eva', 'editor');
+    const vic = await add(admin, 'Vic', 'viewer');
+    const project = createDefaultProject(new Date(now));
+    project.config.meta.name = 'Lab';
+    const save = { base: null, text: serializeProject(project), tag: '' };
+    await ask(eva, 'POST', `/api/projects/${ID}`, save);
+    await ask(vic, 'POST', '/api/mail/off', {});
+    await ask(vic, 'POST', '/api/access/users/remove', { name: 'Eva' });
+    await ask(eva, 'POST', '/api/logout', {});
+    expect((await ask(vic, 'GET', '/api/journal')).status).toBe(403);
+    expect((await ask('', 'GET', '/api/journal')).status).not.toBe(200);
+    const { entries } = JSON.parse((await ask(admin, 'GET', '/api/journal')).body) as JournalState;
+    const lines = entries.map((e) => [e.user, e.event, e.about ?? e.projectName, e.refused]);
+    for (const line of [
+      ['Eva', 'projectAdded', 'Lab', undefined],
+      ['Vic', 'mailOff', undefined, true],
+      ['Vic', 'userRemoved', 'Eva', true],
+      ['Eva', 'out', undefined, undefined],
+      ['admin', 'unlocked', undefined, undefined],
+      ['Eva', 'setup', undefined, undefined],
+    ])
+      expect(lines).toContainEqual(line);
+    const eve = entries.find((e) => e.event === 'userAdded' && e.about === 'Eva')!;
+    expect(eve).toMatchObject({ user: 'admin', role: 'member', rights: [{ name: '', right: 'edit' }] }); // prettier-ignore
+    expect(JSON.stringify(entries)).not.toContain(proof('Eva').password);
   });
 
   it('tells the page who looks at it, and offers a viewer no setup of servers', async () => {
