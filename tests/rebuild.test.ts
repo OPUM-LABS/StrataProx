@@ -186,6 +186,7 @@ describe('a project in the store', () => {
       history: [],
       follows: '0123456789abcdef',
       rebuild: { of: 'prod', at: AT },
+      deployed: { at: AT, complete: true },
       ready: {},
       followsBackup: '0123456789abcdef',
       devices: [

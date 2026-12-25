@@ -34,6 +34,8 @@ export interface PlanNextInput {
   fromApp: boolean;
   /** Of the deployment from the app: null = none; whether every server is through. */
   deployment: { allDone: boolean } | null;
+  /** One has ended with everything done. */
+  deployed?: boolean;
   /** Step keys the last read shows as not done. */
   failing: string[];
   /** Keys of the tests that did not pass: the others come first. */
@@ -47,6 +49,7 @@ export function planNext({
   ticks,
   fromApp,
   deployment,
+  deployed = false,
   failing,
   failedTests = [],
   due = [],
@@ -62,7 +65,7 @@ export function planNext({
   const setUp = fromApp
     ? deployment
       ? deployment.allDone
-      : node.every(ticked) && formed
+      : deployed || (node.every(ticked) && formed)
     : node.every(ticked);
   const steps: Record<GuidedStage, PlanStep[]> = {
     prepare: plan.prepare,

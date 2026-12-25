@@ -396,6 +396,51 @@ export const service = {
   deploy: {
     title: 'Set up servers',
     running: 'This project describes a running cluster. Only new servers can be set up.',
+    /** Before the first server is touched. */
+    begin: {
+      title: 'Before you begin',
+      time: (minutes: number) =>
+        `Allow about ${minutes >= 120 ? `${minutes / 60} hours` : minutes === 60 ? 'an hour' : minutes === 90 ? 'an hour and a half' : `${minutes} minutes`}.`,
+      rack: (servers: number, minutes: number) =>
+        `About ${minutes} minutes of it are at the ${servers === 1 ? 'server' : `${servers} servers`} or their remote consoles: boot from the ISO, and take it out again. The rest runs from your desk.`,
+      need: 'Have at hand:',
+      needs: {
+        rack: 'access to the servers: screen and keyboard, or their remote maintenance',
+        stick: 'a USB stick from 4 GB, or a way to attach an ISO over the remote maintenance',
+        dhcp: 'a network that gives the servers an address during the installation; StrataProx can do that too',
+        switches: 'the switch ports, set as in the plan, or someone who does it',
+        keys: 'a subscription key for each server',
+        mail: 'the name and login of your mail server',
+        backup: 'the backup server, with Proxmox Backup Server installed',
+        qdevice: 'the machine for the QDevice, with Debian and SSH',
+        passphrase: 'a passphrase for this deployment, which you choose below',
+      },
+      prepare: (steps: string) => `Still open under Prepare: ${steps}.`,
+      toPrepare: 'To Prepare',
+      erased: 'Nothing is erased until you assign a machine and choose its boot disks.',
+      erasedHave: 'No disk is erased without a question that names it.',
+    },
+    /** After the end; it stays. */
+    finished: {
+      title: (name: string) => `The cluster ${name} is set up`,
+      titleAlone: 'The server is set up',
+      early: 'The deployment has ended before everything was done',
+      at: (at: string) => `Ended ${at}.`,
+      ready: 'You can put VMs on it now.',
+      noStorage: 'There is no storage for VMs yet: that is what comes next.',
+      earlyText: 'What it did stays. The rest is done by hand, with the steps below.',
+      firstVm: 'Create the first VM',
+      toOperation: 'To Operation',
+      open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
+      openText: 'By hand, each with its commands:',
+      nothingOpen: 'Nothing is open',
+      later: (n: number) => (n === 1 ? '1 check can wait' : `${n} checks can wait`),
+      laterText: 'Best within the first days, before people rely on it:',
+      more: (n: number) => `and ${n} more`,
+      again: 'Set servers up again …',
+      againText:
+        'Only for servers that are to be installed anew, or for a server that was left out. What runs is not touched before you choose it.',
+    },
     start: {
       title: 'Start a deployment',
       notKept:
@@ -691,6 +736,18 @@ export const service = {
         'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',
       machines: 'Machines that asked',
       none: 'No machine has asked yet. Boot one from the ISO; it shows up here within a minute.',
+      serial: 'Serial number',
+      serialWhere: 'Compare it with the tag on the front of the server.',
+      portPlanned: (port: string) =>
+        `In the plan: ${port}. The installer lists the ports in the same order.`,
+      disksPlanned: (boot: string, data: string) =>
+        `In the plan: ${boot}${data && ` Not the data disks (${data}).`}`,
+      urlWrong: {
+        empty: 'Enter the address first.',
+        http: 'It must begin with https://.',
+        here: 'This address means the machine itself: a new server would look for StrataProx on itself. Enter the address of this machine in your network.',
+        invalid: 'This is not an address, e.g. https://192.0.2.20:8443.',
+      },
       unknownSerial: 'no serial number',
       server: 'Becomes',
       choose: 'Choose a server …',
@@ -793,8 +850,13 @@ export const service = {
         'Dry run of the storage script, then run it.',
         'Compare the result with the plan. The page reads the servers by itself after every script.',
       ],
-      backup:
-        'The backup server is not part of this deployment, so its script runs by hand: it is a VM of the cluster, the plan has no address for it, or this deployment was started before the app could set it up.',
+      backupVm:
+        'The backup server is a VM of the cluster, so its script runs by hand once the cluster stands.',
+      backupNoAddress:
+        'The backup server has no address in the plan, so it is not part of this deployment. Enter it, then its script runs by hand, or in the next deployment.',
+      backupLater:
+        'The backup server got its address after this deployment had begun, so its script runs by hand.',
+      backupGo: 'Enter the address',
       check: 'Compare with the plan',
     },
     servers: {
@@ -956,6 +1018,7 @@ export const service = {
       confirm: 'End the deployment? Its key and the output of all runs are deleted.',
       running: (hosts: string) =>
         `A script is still marked as running on ${hosts}. If that server was reinstalled or is gone, it never answers again: ending the deployment stops waiting for it.`,
+      confirmOpen: (steps: string) => `Still open, and by hand from then on:\n${steps}`,
       confirmRunning: (hosts: string) =>
         `End the deployment? A script is still marked as running on ${hosts}; StrataProx stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,
       left: (hosts: string) =>

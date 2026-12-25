@@ -68,7 +68,9 @@ describe('deployment plan', () => {
       const install = steps.find((x) => x.id === 'install.nodes')!;
       expect(install.title).toContain(n.hostname);
       expect(install.commands).toContain(n.fqdn);
-      expect(install.commands?.split('\n')).toHaveLength(1);
+      // Only its own values: nobody types the address of another server.
+      for (const other of deployment.nodes.filter((o) => o !== n))
+        expect(install.commands).not.toContain(other.fqdn);
     });
   });
 

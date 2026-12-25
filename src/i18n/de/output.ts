@@ -49,6 +49,8 @@ export const output: Translation<typeof en> = {
     notConnected: 'Noch ist kein Server verbunden.',
     unreachable: (hosts) => `Liess sich gerade nicht lesen: ${hosts}.`,
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
+    weights: { stops: 'So geht es nicht', fix: 'Richtigstellen', note: 'Einfach anders' },
+    toStep: 'Auf dem Server berichtigen',
     stateWas: 'beim letzten Lesen bestanden',
     backupServer: (host) => `${host}: Was der Backup-Server über sich sagt, ist jetzt hier`,
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),

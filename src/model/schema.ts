@@ -1929,6 +1929,8 @@ export const ProjectDataSchema = z.preprocess(
      * Made to set a lost cluster up again (engine/rebuild.ts): the project it comes from, and the
      * read it follows. `server` and `day` find that read again in the self-hosted service.
      */
+    /** The deployment from the app ended: when, and whether every script ran to its end. */
+    deployed: z.object({ at: isoDate, complete: z.boolean() }).optional(),
     rebuild: z
       .object({
         of: z.string().max(80),

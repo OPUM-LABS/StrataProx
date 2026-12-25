@@ -1,13 +1,21 @@
 import { useMemo, type ReactNode } from 'react';
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import type { VerifyReport } from '../../engine/verifyServers.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { goToField } from '../../lib/focusField.ts';
+import { goToElement, goToField } from '../../lib/focusField.ts';
+import { toHash, type OutputTab } from '../../lib/routes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CheckLines } from './CheckLines.tsx';
-import { checkSummary, type Told } from './checkSummary.ts';
+import { checkSummary, weightOf, type Told, type Weight } from './checkSummary.ts';
+
+const WEIGHT: Record<Weight, string> = {
+  stops: 'bg-red-500/15 text-red-800 dark:text-red-300',
+  fix: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  note: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+};
 
 /**
  * What came out of the check, in three groups: what differs, what is not known, and what fits.
@@ -27,6 +35,22 @@ export function CheckResult({
   const dates = useDateLocale();
   const now = useNow();
   const takeOver = useProject((s) => s.takeFromServers);
+  const plan = useDeploymentPlan();
+  const running = useProject((s) => s.config.meta.running === true);
+  /** The page of the plan with this step; none for a cluster in use, where nobody may run it. */
+  const tabOf = (key: string | undefined): OutputTab | null =>
+    !key || running
+      ? null
+      : plan.perNode.some((l) => l.some((s) => s.key === key))
+        ? 'node'
+        : plan.cluster.some((s) => s.key === key)
+          ? 'cluster'
+          : null;
+  const toStep = (key: string) =>
+    goToElement(toHash({ view: 'output', tab: tabOf(key)! }), [
+      `[data-section="plan-${key}"]`,
+      `[data-plan-step="${key}"]`,
+    ]);
   const sum = useMemo(() => checkSummary(report, now), [report, now]);
   if (!sum.read) return null;
   const { differs, unknown, unread, old, fits } = sum;
@@ -65,8 +89,20 @@ export function CheckResult({
                 key={`${l.hosts.join()} ${l.text}`}
                 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 text-sm"
               >
-                <span className="min-w-0 flex-1 basis-64 break-words">{line(l)}</span>
+                <span className="min-w-0 flex-1 basis-64 break-words">
+                  <span
+                    className={`mr-2 rounded px-1.5 py-0.5 text-xs font-medium ${WEIGHT[weightOf(l)]}`}
+                  >
+                    {c.weights[weightOf(l)]}
+                  </span>
+                  {line(l)}
+                </span>
                 <span className="flex flex-wrap items-center gap-3">
+                  {tabOf(l.step) && (
+                    <button type="button" className={link} onClick={() => toStep(l.step!)}>
+                      {c.toStep}
+                    </button>
+                  )}
                   {l.go && (
                     <button
                       type="button"

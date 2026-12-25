@@ -2,6 +2,16 @@ import type { CheckLine, VerifyReport } from '../../engine/verifyServers.ts';
 
 const DAY = 86_400_000;
 
+/**
+ * How much a difference matters: `stops` = the cluster does not work as planned without it, `fix` =
+ * should be put right, `note` = the servers are simply other than the design says.
+ */
+export type Weight = 'stops' | 'fix' | 'note';
+const STOPS = /^(network\.deploy|network\.bonds|cluster\.|storage\.|backup\.)/;
+export const weightOf = (l: CheckLine): Weight =>
+  l.take ? 'note' : l.step && STOPS.test(l.step) ? 'stops' : 'fix';
+const ORDER: Record<Weight, number> = { stops: 0, fix: 1, note: 2 };
+
 /** The same finding on several servers is told once. */
 export interface Told extends CheckLine {
   /** Servers, or none for the cluster as a whole. */
@@ -41,7 +51,7 @@ export function checkSummary(report: VerifyReport, now: number): CheckSummary {
       }
       out.set(key, known);
     }
-    return [...out.values()];
+    return [...out.values()].sort((a, b) => ORDER[weightOf(a)] - ORDER[weightOf(b)]);
   };
   const [differs, unknown] = [told('fail'), told('unknown')];
   const unread = report.servers.filter((s) => !s.collectedAt).map((s) => s.node.hostname);

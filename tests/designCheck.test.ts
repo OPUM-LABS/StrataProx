@@ -123,15 +123,16 @@ describe('an imported cluster beside its own design', () => {
       [2],
     );
     servers['1']!.cephCluster!.osds.find((o) => o.host === 'pve2')!.up = false;
+    // What does not work comes first, what is simply other than planned last.
     expect(differs(servers)).toEqual([
-      'pve2: Proxmox VE 8.4.1, planned 9',
-      'pve2: 16 CPU cores, planned 32',
-      'pve2: 128 GB RAM, planned 256 GB',
-      expect.stringMatching(/^pve2: Boot disks: .+, planned /),
-      'pve2: Repository: planned pve-enterprise, the server pve-no-subscription',
       'pve2: Storage ceph_vms is not available',
       'pve2: Storage NAS_iso is not set up',
       'pve2: 2 Ceph disks in use, planned 3',
+      'pve2: Proxmox VE 8.4.1, planned 9',
+      expect.stringMatching(/^pve2: Boot disks: .+, planned /),
+      'pve2: Repository: planned pve-enterprise, the server pve-no-subscription',
+      'pve2: 16 CPU cores, planned 32',
+      'pve2: 128 GB RAM, planned 256 GB',
     ]);
   });
 

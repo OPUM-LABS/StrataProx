@@ -1,3 +1,4 @@
+import { isoUrlProblem } from '../../lib/isoUrl.ts';
 import { Download, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -89,6 +90,7 @@ export function IsoPanel({
   const source = stored.find((s) => s.name === picked) ?? stored[0] ?? null;
   const missing = (state.offered ?? []).filter((o) => !stored.some((s) => s.name === o.name));
   const toDownload = missing.find((o) => o.name === offer)?.name ?? missing[0]?.name ?? '';
+  const urlWrong = isoUrlProblem(url);
   const vlanBad = vlan !== '' && !(/^\d{1,4}$/.test(vlan) && +vlan >= 1 && +vlan <= 4094);
   const vlanOld = vlan !== '' && !!source && !vlanReady(source.name);
   const built = state.built;
@@ -264,12 +266,21 @@ export function IsoPanel({
               type="submit"
               variant="primary"
               busy={building}
-              disabled={building || !source || !/^https:\/\/./.test(url) || vlanBad || vlanOld}
+              disabled={building || !source || urlWrong !== null || vlanBad || vlanOld}
             >
               {t.build}
             </Button>
           </div>
-          {!source && <p className={muted}>{t.chooseFirst}</p>}
+          {/* Never a grey button without its reason. */}
+          {!source ? (
+            <p className={muted}>{t.chooseFirst}</p>
+          ) : (
+            urlWrong && (
+              <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+                {t.urlWrong[urlWrong]}
+              </p>
+            )
+          )}
           {building && state.building && (
             <p className="text-sm" role="status">
               {t.building(state.building.from)}

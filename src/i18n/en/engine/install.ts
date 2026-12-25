@@ -24,4 +24,35 @@ export const install = {
   hash: '# Creates the hash of the root password for the answer files:',
   build: '# In the folder with the ISO and the completed answer files (use the real ISO name):',
   diskFilter: '# Or by property (see: proxmox-auto-install-assistant device-info -t disk):',
+  /** The installer's screens, for one server (installSheet.ts). */
+  sheet: {
+    title: (host: string) => `At ${host}: what to enter in the installer`,
+    port: (name: string, place: string, speed: string, of: number) =>
+      of === 1 ? `${name}: the ${speed} port` : `${name}: the ${place} ${speed} port (of ${of})`,
+    boot: {
+      'zfs-mirror': (size: string) =>
+        `Options → ZFS (RAID1), then the 2 boot disks${size && ` of ${size}`} and no other.`,
+      'hw-raid': (size: string) => `The volume of the RAID controller${size && `, ${size}`}.`,
+      single: (size: string) => `The boot disk${size && `, ${size}`}.`,
+    },
+    leave: (disks: string) => `Leave the data disks alone: ${disks}.`,
+    start: 'Start',
+    startText: 'Boot from the stick (often F11 or F12), then “Install Proxmox VE (Graphical)”.',
+    disk: 'Target Harddisk',
+    country: 'Country, time zone, keyboard',
+    password: 'Password, email',
+    passwordText: 'Your root password and an address that somebody reads.',
+    interface: 'Management Interface',
+    anyPort: 'the port with the cable to the management network',
+    vlan: 'VLAN',
+    vlanText: (id: number) =>
+      `The management network is VLAN ${id}: set it here, or have the switch port carry it untagged for now.`,
+    hostname: 'Hostname (FQDN)',
+    address: 'IP Address (CIDR)',
+    gateway: 'Gateway',
+    dns: 'DNS Server',
+    end: 'Finished when',
+    endText: (ip: string) =>
+      `it has restarted without the stick and https://${ip}:8006 opens (with a warning about the certificate, which is normal now).`,
+  },
 };

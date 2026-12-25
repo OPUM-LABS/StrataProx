@@ -55,6 +55,8 @@ export const output = {
     notConnected: 'No server is connected yet.',
     unreachable: (hosts: string) => `Could not be read just now: ${hosts}.`,
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
+    weights: { stops: 'Does not work like this', fix: 'Put it right', note: 'Simply different' },
+    toStep: 'Correct it on the server',
     stateWas: 'passed at the last read',
     backupServer: (host: string) => `${host}: what the backup server says about itself is here now`,
     loaded: (host: string, node: string) =>

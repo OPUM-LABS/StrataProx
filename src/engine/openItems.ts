@@ -13,7 +13,8 @@ export type OpenItem =
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
   | { kind: 'confirm'; step: WizardStep; id: 'addresses' | 'dns'; field: string };
-export type MissingId = 'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription';
+export type MissingId =
+  'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription' | 'backupAddress';
 
 const EXAMPLE = createDefaultConfig(new Date(0)).network.addressing;
 
@@ -57,6 +58,13 @@ export function openItems(
     out.push({
       ...{ kind: 'missing', step: 'cluster', id: 'subscription' },
       field: 'backup.repository',
+    });
+  // Without it nobody can set it up along with the cluster, and one learns it too late.
+  const { solution, pbsPlacement, pbsAddress } = config.backup;
+  if (!meta.running && solution.includes('pbs') && pbsPlacement !== 'vm' && !pbsAddress)
+    out.push({
+      ...{ kind: 'missing', step: 'network', id: 'backupAddress' },
+      field: 'network.addressing.devices',
     });
   if (channels.includes('smtp') && !notifications.mailto)
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });

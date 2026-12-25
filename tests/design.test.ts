@@ -35,6 +35,7 @@ const answered = (): ProjectConfig => {
   c.meta.confirmed = ['subscription'];
   Object.assign(c.cluster.compute, { coresPerSocket: 32, ramPerNodeGb: 256 });
   c.notifications.mailto = 'it@example.com';
+  c.backup.pbsAddress = '192.0.2.60';
   Object.assign(c.network.addressing, { gateway: '192.0.2.1', dnsServer: '192.0.2.1' });
   c.network.addressing.vlans.management.subnet = '192.0.2.0/24';
   return c;

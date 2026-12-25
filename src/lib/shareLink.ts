@@ -129,6 +129,7 @@ export function sharedProject(
   // A server of this service means nothing elsewhere.
   delete data.follows;
   delete data.rebuild;
+  delete data.deployed;
   delete data.ready;
   delete data.followsBackup;
   delete data.devices;

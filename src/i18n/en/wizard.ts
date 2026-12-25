@@ -572,6 +572,10 @@ export const wizard = {
           title: 'Decide on the Proxmox subscription',
           text: 'It brings the tested packages and support. “None” is an answer too.',
         },
+        backupAddress: {
+          title: 'Enter the address of the backup server',
+          text: 'Then StrataProx sets it up together with the cluster. Without it, the backups are connected by hand afterwards.',
+        },
         mailto: {
           title: 'Enter who gets the notifications',
           text: 'Without an address nobody hears about a failure.',

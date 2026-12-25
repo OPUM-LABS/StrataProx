@@ -1,7 +1,7 @@
 import { DesignUnfinished, LookAheadBar } from './DesignFirst.tsx';
 import { OrderView } from './OrderView.tsx';
 import { ArrowRight, CircleCheck } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { disksToRead } from '../../engine/clusterScript.ts';
 import {
   isDone,
@@ -35,6 +35,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { InventoryButton } from '../wizard/InventoryDialog.tsx';
 import { Banner } from '../ui/Banner.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
@@ -345,52 +346,52 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
                 problems={problems}
                 onCheck={() => go('verify', 'plan-check')}
               />
-              <div className="mt-4">
-                <h2 className="text-lg font-semibold">{m.byHand}</h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{m.byHandText}</p>
-              </div>
             </>
           )}
           {!fromApp && <ServerProgress plan={plan} selected={nodeIndex} onSelect={setSelected} />}
-          {fromApp && plan.nodes.length > 1 && (
-            <NodePicker
-              nodes={plan.nodes.map((n, i) => ({
-                index: n.index,
-                hostname: n.hostname,
-                progress: stepsProgress(plan.perNode[i]!, state),
-              }))}
-              selected={nodeIndex}
-              onSelect={setSelected}
+          <ByHand folded={fromApp} title={m.byHand} text={m.byHandText}>
+            {fromApp && plan.nodes.length > 1 && (
+              <NodePicker
+                nodes={plan.nodes.map((n, i) => ({
+                  index: n.index,
+                  hostname: n.hostname,
+                  progress: stepsProgress(plan.perNode[i]!, state),
+                }))}
+                selected={nodeIndex}
+                onSelect={setSelected}
+              />
+            )}
+            <AlreadyDone
+              steps={plan.alreadyDone
+                .filter((d) => d.id === 'install.nodes' || d.id === 'repos.configure')
+                .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
+                .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
             />
-          )}
-          <AlreadyDone
-            steps={plan.alreadyDone
-              .filter((d) => d.id === 'install.nodes' || d.id === 'repos.configure')
-              .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
-              .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
-          />
-          {installStep.length > 0 && <PlanSteps key={`install-${nodeIndex}`} steps={installStep} />}
-          {!fromApp && plan.scripts[nodeIndex - 1] && (
-            <ScriptCard
-              key={`script-${nodeIndex}`}
-              kind="server"
+            {installStep.length > 0 && (
+              <PlanSteps key={`install-${nodeIndex}`} steps={installStep} />
+            )}
+            {!fromApp && plan.scripts[nodeIndex - 1] && (
+              <ScriptCard
+                key={`script-${nodeIndex}`}
+                kind="server"
+                steps={plan.perNode[nodeIndex - 1] ?? []}
+                script={plan.scripts[nodeIndex - 1]!}
+                host={plan.nodes[nodeIndex - 1]!.hostname}
+                address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
+              />
+            )}
+            {fromApp && (
+              <AppSteps key={`app-${nodeIndex}`} steps={plan.perNode[nodeIndex - 1] ?? []} />
+            )}
+            <HandSteps
+              key={nodeIndex}
+              steps={(plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id !== INSTALL)}
+            />
+            <CheckedSteps
               steps={plan.perNode[nodeIndex - 1] ?? []}
-              script={plan.scripts[nodeIndex - 1]!}
-              host={plan.nodes[nodeIndex - 1]!.hostname}
-              address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
+              onCheck={() => onTabChange('verify')}
             />
-          )}
-          {fromApp && (
-            <AppSteps key={`app-${nodeIndex}`} steps={plan.perNode[nodeIndex - 1] ?? []} />
-          )}
-          <HandSteps
-            key={nodeIndex}
-            steps={(plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id !== INSTALL)}
-          />
-          <CheckedSteps
-            steps={plan.perNode[nodeIndex - 1] ?? []}
-            onCheck={() => onTabChange('verify')}
-          />
+          </ByHand>
         </>
       )}
       {tab === 'cluster' && !closed && (
@@ -623,5 +624,26 @@ export function AlreadyDone({ steps }: { steps: DoneStep[] }) {
         </ul>
       </div>
     </section>
+  );
+}
+
+/** The steps of each server: the way itself by hand, and only to look up when the app does them. */
+function ByHand({
+  folded,
+  title,
+  text,
+  children,
+}: {
+  folded: boolean;
+  title: string;
+  text: string;
+  children: ReactNode;
+}) {
+  return folded ? (
+    <Fold title={title} text={text}>
+      <div className="flex flex-col gap-5">{children}</div>
+    </Fold>
+  ) : (
+    children
   );
 }

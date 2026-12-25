@@ -1,3 +1,8 @@
+import { BeforeYouBegin } from './BeforeYouBegin.tsx';
+import { Finished } from './Finished.tsx';
+import { isDone } from '../../engine/deploymentPlan.ts';
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { canRestore } from '../../engine/restoreScript.ts';
 import { Play, Plug, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -108,10 +113,18 @@ export function DeployView({
   onCheck: () => void;
 }) {
   const { state, act, busy, error } = link;
+  const deployed = useProject((s) => s.deployed);
   return (
     <>
       {error && <Banner tone="error" title={error} onDismiss={link.dismiss} />}
-      {state === null && <Start act={act} />}
+      {state === null &&
+        (deployed ? (
+          <Finished>
+            <Start act={act} />
+          </Finished>
+        ) : (
+          <Start act={act} />
+        ))}
       {state && (
         <Started
           state={state}
@@ -157,6 +170,9 @@ function Secret({
 function Start({ act }: { act: Act }) {
   const said = useT().service.failures;
   const t = useT().service.deploy;
+  const setDeployed = useProject((s) => s.setDeployed);
+  /** Only a lost cluster has guests to bring back. */
+  const restore = useProject((s) => canRestore(s));
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const [passphrase, setPassphrase] = useState('');
@@ -191,12 +207,13 @@ function Start({ act }: { act: Act }) {
   return (
     <>
       <DeployGuide
-        steps={GUIDE_STEPS.filter((id) => id !== 'cluster' || allNodes(config).length > 1).map(
-          (id) => ({ id, state: id === 'start' ? 'now' : 'later' }),
-        )}
+        steps={GUIDE_STEPS.filter((id) =>
+          id === 'cluster' ? allNodes(config).length > 1 : id !== 'guests' || restore,
+        ).map((id) => ({ id, state: id === 'start' ? 'now' : 'later' }))}
         action="start"
         target={{ section: 'deploy-start' }}
       />
+      <BeforeYouBegin />
       <FormSection id="deploy-start" title={`1. ${t.start.title}`} description={t.start.text}>
         <div>
           <p className="text-sm font-medium">{t.start.servers}</p>
@@ -235,6 +252,7 @@ function Start({ act }: { act: Act }) {
               await sent();
               try {
                 await startDeployment(projectNow(), passphrase);
+                setDeployed(undefined);
               } catch (e) {
                 const said =
                   e instanceof ServiceFailure && e.code === 'overlap' && (await clashOf());
@@ -305,6 +323,7 @@ function Started({
 }) {
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
+  const locale = useLocale();
   const config = useProject((s) => s.config);
   const pbs = config.backup.solution.startsWith('pbs');
   const { checked } = install;
@@ -446,7 +465,24 @@ function Started({
           {state.witness && <p className="mt-2">{t.order.witnessStep}</p>}
           <p className="mt-2">{t.order.hint}</p>
         </details>
-        {pbs && !backup && <p className="text-sm">{t.order.backup}</p>}
+        {pbs && !backup && (
+          <p className="text-sm">
+            {config.backup.pbsPlacement === 'vm'
+              ? t.order.backupVm
+              : !config.backup.pbsAddress
+                ? t.order.backupNoAddress
+                : t.order.backupLater}{' '}
+            {config.backup.pbsPlacement !== 'vm' && !config.backup.pbsAddress && (
+              <button
+                type="button"
+                onClick={() => goToField('network', 'network.addressing.devices')}
+                className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+              >
+                {t.order.backupGo}
+              </button>
+            )}
+          </p>
+        )}
         {!state.open && (
           <Banner tone="warning" title={closed}>
             <Button className="mt-1" onClick={() => goToSection('deploy-locked')}>
@@ -530,7 +566,21 @@ function Started({
           {guide.steps.some((x) => x.state === 'open') ? t.order.allRan : t.order.allDone}
         </p>
         <div>
-          <Button variant="primary" onClick={onCheck}>
+          <Button
+            variant="primary"
+            busy={busy}
+            onClick={() => {
+              // As they are now: what is there can be of before the installation.
+              void act(async () => {
+                await sent();
+                let last: unknown;
+                for (const s of state.servers)
+                  last = await runStep(s.index, 'read', projectNow(), locale, false);
+                return last;
+              });
+              onCheck();
+            }}
+          >
             {t.order.check}
           </Button>
         </div>
@@ -704,6 +754,30 @@ function ServerCard({
       )}
     </>
   );
+  // Back from its restart, the script looks whether anything is left: it changes nothing, so nobody
+  // has to know that this run is the last one.
+  const lastSetup = runs.find((r) => r.step === 'setup');
+  const back =
+    connected &&
+    open &&
+    !running &&
+    !toBeRead &&
+    p.stage === 'setup' &&
+    lastSetup?.apply === true &&
+    lastSetup.reboot === true &&
+    lastSetup.result === 'ok' &&
+    runs.some((r) => r.step === 'read' && r.n > lastSetup.n && r.result === 'ok')
+      ? lastSetup.n
+      : null;
+  const checkedAfter = useRef<number | null>(null);
+  useEffect(() => {
+    if (back === null || checkedAfter.current === back) return;
+    checkedAfter.current = back;
+    void act(async () => {
+      await sent();
+      return runStep(s.index, 'setup', projectNow(), locale, false);
+    });
+  }, [back, act, s.index, locale]);
   const old = backup ? [] : oldDisks(runs, s.index);
   const names = t.servers.apply;
   // While the others still join, a script that is just being read back was the one that created.
@@ -1307,9 +1381,24 @@ function End({ act, state, ready }: { act: Act; state: Deployment; ready: boolea
   const running = [
     ...new Set(state.runs.filter((r) => !r.end).map((r) => hosts.get(r.server) ?? '?')),
   ];
-  const confirm = running.length ? t.confirmRunning(running.join(', ')) : t.confirm;
+  const plan = useDeploymentPlan();
+  const ticks = useProject((x) => x.checklistState);
+  const setDeployed = useProject((x) => x.setDeployed);
+  /** What would be left for the hand: the output that names it goes with the deployment. */
+  const undone = plan.cluster.filter((x) => x.kind === 'script' && !isDone(ticks, x.key));
+  const confirm = [
+    running.length ? t.confirmRunning(running.join(', ')) : t.confirm,
+    undone.length > 0 && t.confirmOpen(undone.map((x) => `– ${x.title}`).join('\n')),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const end = (force: boolean) =>
-    window.confirm(confirm) && void act(async () => setLeft(await endDeployment(force)));
+    window.confirm(confirm) &&
+    void act(async () => {
+      const still = await endDeployment(force);
+      setLeft(still);
+      if (still.length === 0) setDeployed({ at: new Date().toISOString(), complete: ready });
+    });
   return (
     <FormSection id="deploy-end" title={t.title} description={t.text} startsFolded={!ready}>
       {running.length > 0 && <p className="text-sm">{t.running(running.join(', '))}</p>}

@@ -55,12 +55,13 @@ function Guide({
       useProject((s) => s.config.meta.mode),
     ) === null;
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
+  const deployed = useProject((s) => s.deployed?.complete === true);
   const routinesDone = useProject((s) => s.routinesDone);
   const log = useProject((s) => s.taskLog);
   const due = dueNow(routinesOf(plan.operate, routinesDone, localDay(), log)).map(
     (r) => r.step.key,
   );
-  const next = planNext({ plan, ticks, fromApp, deployment, failing, failedTests, due });
+  const next = planNext({ deployed, plan, ticks, fromApp, deployment, failing, failedTests, due });
   const stage = (id: GuidedStage) => stageText(t, id, isCluster, fromApp).title;
   const s = t.output.view.script;
 

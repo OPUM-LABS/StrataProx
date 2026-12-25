@@ -304,6 +304,8 @@ export interface ProjectState extends ProjectData {
   /** The cards of a server have new names now: the design follows, which is no edit of it. */
   cardsRenamed: (node: number, renames: readonly Rename[]) => void;
   setRestoreTests: (tests: RestoreTests | undefined) => void;
+  /** The deployment from the app has ended; undefined = one begins again. */
+  setDeployed: (deployed: ProjectData['deployed']) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
 }
@@ -353,6 +355,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.history ? { history: state.history } : {}),
     ...(state.follows ? { follows: state.follows } : {}),
     ...(state.rebuild ? { rebuild: state.rebuild } : {}),
+    ...(state.deployed ? { deployed: state.deployed } : {}),
     ...(state.ready ? { ready: state.ready } : {}),
     ...(state.followsBackup ? { followsBackup: state.followsBackup } : {}),
     ...(state.devices ? { devices: state.devices } : {}),
@@ -1080,6 +1083,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               asRuns: undefined,
               follows: undefined,
               rebuild: undefined,
+              deployed: undefined,
               ready: undefined,
               followsBackup: undefined,
               devices: undefined,
@@ -1133,6 +1137,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               history: undefined,
               follows: undefined,
               rebuild: undefined,
+              deployed: undefined,
               ready: undefined,
               followsBackup: undefined,
               devices: undefined,
@@ -1158,6 +1163,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               history: undefined,
               follows: undefined,
               rebuild: undefined,
+              deployed: undefined,
               ready: undefined,
               followsBackup: undefined,
               devices: undefined,
@@ -1196,6 +1202,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...(asRuns ? { asRuns: withCardNames(asRuns, node, renames) } : {}),
             });
           },
+          setDeployed: (deployed) => set({ deployed }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           storeBackupServer: (backupServer) => set({ backupServer }),
           takeServerSettings: (settings) => setConfig((c) => withServerSettings(c, settings), true),

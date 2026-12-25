@@ -567,6 +567,10 @@ export const wizard: Translation<typeof en> = {
           title: 'Entscheide dich für eine Proxmox-Subscription',
           text: 'Sie bringt die getesteten Pakete und Support. „Keine“ ist auch eine Antwort.',
         },
+        backupAddress: {
+          title: 'Trag die Adresse des Backup-Servers ein',
+          text: 'Dann richtet StrataProx ihn zusammen mit dem Cluster ein. Ohne sie werden die Backups nachher von Hand verbunden.',
+        },
         mailto: {
           title: 'Gib an, wer die Meldungen bekommt',
           text: 'Ohne Adresse erfährt niemand von einem Ausfall.',

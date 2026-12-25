@@ -1,6 +1,13 @@
+import {
+  bootDisksInWords,
+  dataDisksInWords,
+  managementInWords,
+} from '../../engine/installSheet.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { IsoDownload } from './IsoDownload.tsx';
 import { LoaderCircle } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useDateLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useT, useLocale } from '../../i18n/index.ts';
 import { assignMachine, releaseMachine, setInstallPassword } from '../../lib/serviceApi.ts';
 import { ANSWER_MINUTES, type Deployment, type InstallMachine } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
@@ -120,6 +127,7 @@ export function AutoInstallSection({
             <IsoPanel installAddress={installAddress} onBuilt={onIso} />
           </GuidePart>
           <GuidePart {...part('machines', 4)}>
+            <IsoDownload key={parts.iso} />
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
               {g.machineSteps.map((x) => (
                 <li key={x}>{x}</li>
@@ -276,7 +284,15 @@ function Machine({
             {a ? `${hostname(a.server)} · ` : ''}
             {[m.vendor, m.model].filter(Boolean).join(' ') || '–'}
           </p>
-          <p className={`${muted} font-mono break-all`}>{m.serial || t.unknownSerial}</p>
+          <p className={`${muted} break-all`}>
+            {m.serial ? (
+              <>
+                {t.serial}: <span className="font-mono">{m.serial}</span>. {t.serialWhere}
+              </>
+            ) : (
+              t.unknownSerial
+            )}
+          </p>
           <p className={`${muted} font-mono`}>
             {m.nics.map((n) => (n.name ? `${n.name} ${n.mac}` : n.mac)).join(' · ')}
           </p>
@@ -386,7 +402,10 @@ function AssignForm({
   act: (work: () => Promise<unknown>) => Promise<void>;
 }) {
   const t = useT().service.deploy.auto;
-  const mirror = useProject((s) => s.config.storage.bootDisk === 'zfs-mirror');
+  const config = useProject((s) => s.config);
+  const mirror = config.storage.bootDisk === 'zfs-mirror';
+  const plan = useNetworkPlan();
+  const locale = useLocale();
   const [server, setServer] = useState('');
   // The installer does not say which card has a cable: only one card is a sure choice.
   const [mac, setMac] = useState(m.nics.length === 1 ? m.nics[0]!.mac : '');
@@ -397,6 +416,8 @@ function AssignForm({
   const qemu = isQemu(m);
   const examples = diskExamples(property, qemu, mirror);
   const hintOf = qemu ? t.disksHintVm : t.disksHint;
+  /** Which hole at the back it is; the plan and the installer call it differently. */
+  const planned = server ? managementInWords(config, plan, Number(server), locale) : null;
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -432,10 +453,15 @@ function AssignForm({
           </select>
         )}
       </Field>
-      <Field label={t.port}>
-        {(id) => (
+      <Field
+        label={t.port}
+        {...(planned ? { hint: t.portPlanned(planned) } : {})}
+        className="max-w-72"
+      >
+        {(id, hint) => (
           <select
             id={id}
+            aria-describedby={hint}
             className={`${inputClass} w-64! font-mono`}
             value={mac}
             onChange={(e) => setMac(e.target.value)}
@@ -451,7 +477,7 @@ function AssignForm({
       </Field>
       <Field
         label={t.disks}
-        hint={`${hintOf[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
+        hint={`${t.disksPlanned(bootDisksInWords(config, locale), server ? dataDisksInWords(config, Number(server), locale) : '')} ${hintOf[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
         className="min-w-72 flex-1"
       >
         {(id, hint) => (

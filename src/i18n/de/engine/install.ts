@@ -28,4 +28,36 @@ export const install: Translation<typeof en> = {
     '# Im Ordner mit dem ISO und den ausgefüllten Antwortdateien (echten ISO-Namen einsetzen):',
   diskFilter:
     '# Oder über Eigenschaften (siehe: proxmox-auto-install-assistant device-info -t disk):',
+  sheet: {
+    title: (host) => `Bei ${host}: was du im Installationsprogramm eingibst`,
+    port: (name, place, speed, of) =>
+      of === 1
+        ? `${name}: der Port mit ${speed}`
+        : `${name}: der ${place} Port mit ${speed} (von ${of})`,
+    boot: {
+      'zfs-mirror': (size) =>
+        `Options → ZFS (RAID1), dann die 2 Bootdisks${size && ` mit ${size}`} und keine andere.`,
+      'hw-raid': (size) => `Das Volume des RAID-Controllers${size && `, ${size}`}.`,
+      single: (size) => `Die Bootdisk${size && `, ${size}`}.`,
+    },
+    leave: (disks) => `Lass die Datendisks in Ruhe: ${disks}.`,
+    start: 'Start',
+    startText: 'Vom Stick booten (oft F11 oder F12), dann „Install Proxmox VE (Graphical)“.',
+    disk: 'Target Harddisk',
+    country: 'Land, Zeitzone, Tastatur',
+    password: 'Passwort, E-Mail',
+    passwordText: 'Dein root-Passwort und eine Adresse, die jemand liest.',
+    interface: 'Management Interface',
+    anyPort: 'der Port mit dem Kabel zum Management-Netz',
+    vlan: 'VLAN',
+    vlanText: (id) =>
+      `Das Management-Netz ist VLAN ${id}: Setz es hier, oder lass es den Switch-Port vorerst ohne Tag führen.`,
+    hostname: 'Hostname (FQDN)',
+    address: 'IP Address (CIDR)',
+    gateway: 'Gateway',
+    dns: 'DNS Server',
+    end: 'Fertig, wenn',
+    endText: (ip) =>
+      `er ohne Stick neu gestartet ist und sich https://${ip}:8006 öffnet (mit einer Warnung zum Zertifikat, die ist jetzt normal).`,
+  },
 };

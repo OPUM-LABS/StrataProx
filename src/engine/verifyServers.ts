@@ -42,6 +42,8 @@ export interface CheckLine {
   help?: HelpId;
   /** Where the design says how it should be. */
   go?: { step: WizardStep; field?: string };
+  /** The step of the plan that sets it up, by its key. */
+  step?: string;
   /** What the design can take over from the server. */
   take?: Taken;
 }
@@ -115,7 +117,12 @@ export function verifyServers(
     take?: Taken,
   ) => {
     const differs = state === 'fail';
-    lines.push({ state, text, ...(differs && go && { go }), ...(differs && take && { take }) });
+    lines.push({
+      ...{ state, text },
+      ...(differs && go && { go }),
+      ...(differs && take && { take }),
+      ...(differs && key && { step: key }),
+    });
     if (key) groups.set(key, [...(groups.get(key) ?? []), state]);
   };
 

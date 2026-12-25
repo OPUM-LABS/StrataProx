@@ -1,3 +1,4 @@
+import { installSheet } from './installSheet.ts';
 import { cephRelease } from './cephCapacity.ts';
 import { adjustedSteps } from './tasks.ts';
 import { prepareIsoCommands, renderAnswerFile } from './answerFile.ts';
@@ -220,10 +221,14 @@ export function buildDeploymentPlan(
         case 'install.nodes': {
           step.title = ct['install.nodes'].title(n.hostname);
           step.detail = per.installDetail(config.storage.bootDisk);
-          const line = s.commands
-            ?.split('\n')
-            .find((l) => l.startsWith(`# ${n.fqdn} `) || l === `# ${n.fqdn}`);
-          step.commands = line;
+          // To take along: the screens of the installer with the values of this server.
+          step.commands = installSheet(config, plan, n.index, locale)
+            .map(([screen, value]) => `${screen}\n    ${value}`)
+            .join('\n');
+          step.listing = {
+            title: MESSAGES[locale].engine.install.sheet.title(n.hostname),
+            download: `strataprox-install-${n.hostname}.txt`,
+          };
           break;
         }
         case 'repos.configure':

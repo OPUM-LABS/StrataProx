@@ -397,6 +397,49 @@ export const service: Translation<typeof en> = {
     title: 'Server einrichten',
     running:
       'Dieses Projekt beschreibt einen laufenden Cluster. Nur neue Server lassen sich einrichten.',
+    begin: {
+      title: 'Bevor du beginnst',
+      time: (minutes) =>
+        `Rechne mit etwa ${minutes >= 120 ? `${String(minutes / 60).replace('.', ',')} Stunden` : minutes === 60 ? 'einer Stunde' : minutes === 90 ? 'anderthalb Stunden' : `${minutes} Minuten`}.`,
+      rack: (servers, minutes) =>
+        `Davon etwa ${minutes} Minuten ${servers === 1 ? 'am Server' : `an den ${servers} Servern`} oder an der Fernkonsole: vom ISO starten und es wieder entfernen. Der Rest geht vom Schreibtisch aus.`,
+      need: 'Halte bereit:',
+      needs: {
+        rack: 'Zugang zu den Servern: Bildschirm und Tastatur, oder ihre Fernwartung',
+        stick: 'einen USB-Stick ab 4 GB, oder einen Weg, ein ISO über die Fernwartung einzuhängen',
+        dhcp: 'ein Netz, das den Servern während der Installation eine Adresse gibt; auch das kann StrataProx',
+        switches: 'die Switch-Ports, eingestellt wie im Plan, oder jemanden, der das macht',
+        keys: 'einen Subscription-Schlüssel für jeden Server',
+        mail: 'Name und Login deines Mailservers',
+        backup: 'den Backup-Server, mit installiertem Proxmox Backup Server',
+        qdevice: 'die Maschine für das QDevice, mit Debian und SSH',
+        passphrase: 'eine Passphrase für diese Bereitstellung, die du unten wählst',
+      },
+      prepare: (steps) => `Unter Vorbereiten noch offen: ${steps}.`,
+      toPrepare: 'Zum Vorbereiten',
+      erased: 'Gelöscht wird nichts, bis du eine Maschine zuweist und ihre Bootdisks wählst.',
+      erasedHave: 'Keine Disk wird gelöscht ohne eine Frage, die sie nennt.',
+    },
+    finished: {
+      title: (name) => `Der Cluster ${name} ist eingerichtet`,
+      titleAlone: 'Der Server ist eingerichtet',
+      early: 'Die Bereitstellung wurde beendet, bevor alles getan war',
+      at: (at) => `Beendet am ${at}.`,
+      ready: 'Du kannst jetzt VMs darauf anlegen.',
+      noStorage: 'Es gibt noch keinen Speicher für VMs: Das kommt als Nächstes.',
+      earlyText: 'Was sie getan hat, bleibt. Der Rest geht von Hand, mit den Schritten unten.',
+      firstVm: 'Die erste VM erstellen',
+      toOperation: 'Zum Betrieb',
+      open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
+      openText: 'Von Hand, je mit ihren Befehlen:',
+      nothingOpen: 'Nichts ist offen',
+      later: (n) => (n === 1 ? '1 Prüfung kann warten' : `${n} Prüfungen können warten`),
+      laterText: 'Am besten in den ersten Tagen, bevor sich andere darauf verlassen:',
+      more: (n) => `und ${n} weitere`,
+      again: 'Server noch einmal einrichten …',
+      againText:
+        'Nur für Server, die neu installiert werden sollen, oder für einen, der ausgelassen wurde. Was läuft, wird nicht angefasst, bevor du es wählst.',
+    },
     start: {
       title: 'Bereitstellung starten',
       notKept:
@@ -693,6 +736,17 @@ export const service: Translation<typeof en> = {
         'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib StrataProx auf so einer Maschine, um selbst zu installieren.',
       machines: 'Maschinen, die gefragt haben',
       none: 'Noch hat keine Maschine gefragt. Starte eine vom ISO; sie erscheint hier innert einer Minute.',
+      serial: 'Seriennummer',
+      serialWhere: 'Vergleich sie mit dem Schild vorne am Server.',
+      portPlanned: (port) =>
+        `Im Plan: ${port}. Das Installationsprogramm listet die Ports in derselben Reihenfolge.`,
+      disksPlanned: (boot, data) => `Im Plan: ${boot}${data && ` Nicht die Datendisks (${data}).`}`,
+      urlWrong: {
+        empty: 'Gib zuerst die Adresse ein.',
+        http: 'Sie muss mit https:// beginnen.',
+        here: 'Diese Adresse meint die Maschine selbst: Ein neuer Server würde StrataProx bei sich selbst suchen. Gib die Adresse dieser Maschine in deinem Netz ein.',
+        invalid: 'Das ist keine Adresse, z. B. https://192.0.2.20:8443.',
+      },
       unknownSerial: 'keine Seriennummer',
       server: 'Wird zu',
       choose: 'Server wählen …',
@@ -798,8 +852,13 @@ export const service: Translation<typeof en> = {
         'Probelauf des Speicher-Skripts, dann ausführen.',
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
       ],
-      backup:
-        'Der Backup-Server gehört nicht zu dieser Bereitstellung, sein Skript läuft also von Hand: Er ist eine VM des Clusters, der Plan hat keine Adresse für ihn, oder diese Bereitstellung begann, bevor die App ihn einrichten konnte.',
+      backupVm:
+        'Der Backup-Server ist eine VM des Clusters; sein Skript läuft also von Hand, sobald der Cluster steht.',
+      backupNoAddress:
+        'Der Backup-Server hat im Plan keine Adresse und gehört darum nicht zu dieser Bereitstellung. Trag sie ein; sein Skript läuft dann von Hand oder in der nächsten Bereitstellung.',
+      backupLater:
+        'Der Backup-Server bekam seine Adresse erst, nachdem diese Bereitstellung begonnen hatte; sein Skript läuft also von Hand.',
+      backupGo: 'Die Adresse eintragen',
       check: 'Mit dem Plan vergleichen',
     },
     servers: {
@@ -971,6 +1030,7 @@ export const service: Translation<typeof en> = {
       confirm: 'Bereitstellung beenden? Ihr Schlüssel und die Ausgabe aller Läufe werden gelöscht.',
       running: (hosts) =>
         `Auf ${hosts} gilt noch ein Skript als laufend. Wurde der Server neu installiert oder gibt es ihn nicht mehr, antwortet er nie mehr: Das Beenden der Bereitstellung hört auf, auf ihn zu warten.`,
+      confirmOpen: (steps) => `Noch offen, und von da an von Hand:\n${steps}`,
       confirmRunning: (hosts) =>
         `Bereitstellung beenden? Auf ${hosts} gilt noch ein Skript als laufend; StrataProx verfolgt es nicht mehr, und läuft es dort noch, kann es abbrechen, wenn der Schlüssel entfernt wird. Der Schlüssel und die Ausgabe aller Läufe werden gelöscht.`,
       left: (hosts) =>
