@@ -782,7 +782,7 @@ export const guests: Translation<typeof en> = {
         : `Leer, weil die Server noch nicht gelesen wurden: ${columns}.`,
     emptyRenew: 'Die Verbindung neu einrichten',
     emptyRead: 'Die Server lesen',
-    open: 'In Tabelle vergleichen',
+    open: 'Alle Angaben als Tabelle',
     title: 'Gäste vergleichen',
     intro:
       'Alles, was über jeden Gast bekannt ist, nebeneinander. Klick auf eine Spalte, um danach zu sortieren, und auf einen Namen, um den Gast zu öffnen: Dort änderst du ihn und siehst, was das für den Server heisst.',

@@ -775,7 +775,7 @@ export const guests = {
         : `Empty, because the servers were not read yet: ${columns}.`,
     emptyRenew: 'Set the connection up again',
     emptyRead: 'Read the servers',
-    open: 'Compare in a table',
+    open: 'All details in a table',
     title: 'Compare the guests',
     intro:
       'Everything known about each guest, side by side. Click a column to sort by it, and a name to open the guest: there you change it, and see what that means for the server.',

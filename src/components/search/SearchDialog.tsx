@@ -4,6 +4,7 @@ import {
   FileText,
   ListChecks,
   Search,
+  Server,
   SlidersHorizontal,
   Zap,
   type LucideIcon,
@@ -22,6 +23,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { goToElement, showField } from '../../lib/focusField.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useServerViews } from '../operation/useServerViews.ts';
 
 export interface SearchAction {
   id: string;
@@ -32,6 +34,7 @@ export interface SearchAction {
 
 const ICONS: Record<SearchGroup, LucideIcon> = {
   action: Zap,
+  server: Server,
   guest: Box,
   setting: SlidersHorizontal,
   page: FileText,
@@ -67,6 +70,20 @@ export function SearchDialog({
     if (!el.open) el.showModal();
   }, []);
 
+  const views = useServerViews();
+  const hosts = useMemo(
+    () =>
+      views.map((v) => ({
+        ...{ node: v.node, host: v.host },
+        words: [
+          ...[v.label, v.address, v.facts?.hardware.serial, v.facts?.hardware.vendor],
+          v.facts?.hardware.product,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    [views],
+  );
   const entries = useMemo(
     () => [
       ...actions.map((a): SearchEntry => ({
@@ -77,11 +94,18 @@ export function SearchDialog({
         words: a.words,
         target: { kind: 'run', run: a.run },
       })),
-      ...searchEntries(config, guests, plan, locale, {
-        ...{ service: hasService, deploy: canDeploy, admin: hasService && isAdmin, built },
-      }),
+      ...searchEntries(
+        config,
+        guests,
+        plan,
+        locale,
+        {
+          ...{ service: hasService, deploy: canDeploy, admin: hasService && isAdmin, built },
+        },
+        built ? hosts : [],
+      ),
     ],
-    [actions, config, guests, plan, locale, built],
+    [actions, config, guests, plan, locale, built, hosts],
   );
   const groups = useMemo(() => grouped(search(entries, query)), [entries, query]);
   const shown = groups.flatMap(([, items]) => items);

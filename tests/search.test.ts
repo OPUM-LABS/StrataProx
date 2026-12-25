@@ -90,6 +90,34 @@ describe('the search', () => {
       expect(search(list, 'iso').map((e) => e.id)).toContain('deploy-auto');
     });
 
+    it('answer everyday words, those of VMware and whole questions', () => {
+      const running = structuredClone(config);
+      running.meta.running = true;
+      const hosts = [{ node: 3, host: 'pve3', words: '192.0.2.13 PowerEdge R660 SER123' }];
+      const list = (l: Locale) => searchEntries(running, [guest], plan, l, all, hosts);
+      const words: Record<string, string> = {
+        'free space': 'guests-usage', 'storage full': 'guests-usage', 'failed disk': 'repair-disk', 'replace server': 'repair-server',
+        'maintenance mode': 'maintenance', 'migrate vm': 'maintenance', vmotion: 'maintenance', 'delete file': 'bring-back', 'restore vm': 'bring-back',
+        'power failure': 'trouble-off-on', 'shut down': 'trouble-off-on', offline: 'trouble', emergency: 'trouble', slow: 'trouble',
+        'last backup': 'guest-backups', 'more memory': 'more-hardware', 'port group': 'section-vm-networks', vcenter: 'trouble-addresses',
+        'how do I replace a disk': 'repair-disk', 'mail does not work': 'trouble', pve3: 'server-3', '192.0.2.13': 'server-3', ser123: 'server-3',
+      }; // prettier-ignore
+      const e = list('en');
+      for (const [q, id] of Object.entries(words)) expect(first(e, q), q).toBe(id);
+      const german = { stromausfall: 'trouble-off-on', 'gelöschte datei': 'bring-back', wartungsmodus: 'maintenance', 'kaputte disk': 'repair-disk', notfall: 'trouble', 'freier platz': 'guests-usage' }; // prettier-ignore
+      const d = list('de');
+      for (const [q, id] of Object.entries(german)) expect(first(d, q), q).toBe(id);
+    });
+
+    it('leave out the steps that nobody may run on a running cluster', () => {
+      const running = structuredClone(config);
+      running.meta.running = true;
+      const steps = (c: typeof config) =>
+        searchEntries(c, [], plan, 'en', all).filter((e) => e.group === 'step' && !e.id.startsWith('plan-operate.')); // prettier-ignore
+      expect(steps(config).length).toBeGreaterThan(20);
+      expect(steps(running)).toEqual([]);
+    });
+
     it('are left out where they are not there, and named as later before there is a cluster', () => {
       const ids = (has: Partial<typeof all>) => of(has).map((e) => e.id);
       const demo = ids({ service: false, deploy: false, admin: false });

@@ -26,6 +26,8 @@ export interface SearchPage {
   route: Route;
   /** Its sections, the first there is. */
   at?: string[];
+  /** Elements inside of them, before the sections. */
+  pick?: string[];
   /** More words, in both languages. */
   words?: string;
   needs?: 'service' | 'deploy' | 'admin';
@@ -122,6 +124,95 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ id: 'connected-devices', title: (t) => t.security.devices.title, place: (t) => t.service.reads.connections }, // prettier-ignore
     ...{ route: { view: 'connections' }, at: ['connected-devices'], needs: 'service' },
     words: 'connect add device nas synology qnap truenas firewall opnsense pfsense ipfire unifi switch router ups firmware linux raspberry gerät geräte hinzufügen verbinden', // prettier-ignore
+  },
+  // When something breaks
+  {
+    ...{ id: 'trouble', title: (t) => `${t.trouble.rail}: ${t.trouble.title}`, place: operation, cluster: true },
+    route: { view: 'trouble' },
+    words: 'emergency help down offline broken broke work working problem crash crashes crashed hangs slow stops unreachable reach respond troubleshoot error failure outage server guest vm network storage notfall hilfe ausgefallen kaputt geht defekt problem absturz hängt langsam erreichbar störung fehler', // prettier-ignore
+  },
+  {
+    ...{ id: 'trouble-off-on', title: (t) => t.trouble.offOn, place: (t) => t.trouble.title },
+    ...{ route: { view: 'trouble' }, at: ['trouble-off-on'], cluster: true },
+    words: 'shutdown shut down power off on failure outage start order reboot all stromausfall herunterfahren ausschalten einschalten abschalten strom', // prettier-ignore
+  },
+  {
+    ...{ id: 'trouble-sheet', title: (t) => t.trouble.sheet, place: (t) => t.trouble.title },
+    ...{ route: { view: 'trouble' }, at: ['trouble-sheet'], cluster: true },
+    words: 'emergency sheet paper print pdf hang up notfallblatt papier aushang',
+  },
+  {
+    ...{
+      id: 'trouble-addresses',
+      title: (t) => t.trouble.addresses,
+      place: (t) => t.trouble.title,
+    },
+    ...{ route: { view: 'trouble' }, at: ['trouble-addresses'], cluster: true },
+    words:
+      'login log in web interface gui url address realm root anmelden weboberfläche adresse vcenter',
+  },
+  {
+    ...{ id: 'bring-back', title: (t) => t.trouble.back.title, place: (t) => t.output.operation.loss }, // prettier-ignore
+    ...{ route: { view: 'bring-back' }, cluster: true },
+    words: 'restore recover undelete delete deleted file files folder single vm guest older version previous snapshot rollback backup datei dateien ordner gelöscht gelöschte wiederherstellen zurückholen einzelne', // prettier-ignore
+  },
+  {
+    ...{ id: 'guest-backups', title: (t) => t.wizard.backup.stored.title, place: (t) => t.output.operation.loss }, // prettier-ignore
+    ...{ route: { view: 'loss' }, at: ['guest-backups'], cluster: true },
+    words:
+      'last newest backup when date of a vm guest damaged verified sound letztes neustes backup wann',
+  },
+  // The common changes, by what people call them
+  {
+    ...{ id: 'maintenance', title: (t) => t.guided.maintenance.card, place: (t) => t.app.topBar.change }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-quick'], cluster: true },
+    pick: ['[data-change-card="maintenance"]'],
+    words: 'maintenance mode evacuate empty drain server host migrate move vm vms live migration vmotion wartung wartungsmodus leeren räumen verschieben', // prettier-ignore
+  },
+  {
+    ...{ id: 'repair-disk', title: (t) => t.projects.change.kinds.osd, place: (t) => t.projects.change.failedTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-failed'], cluster: true },
+    pick: ['[data-change-card="osd"]', '[data-change-card="boot-disk"]'],
+    words:
+      'failed dead broken disk drive ssd osd replace swap defekte kaputte tote disk festplatte ersetzen tauschen',
+  },
+  {
+    ...{ id: 'repair-server', title: (t) => t.projects.change.kinds.server, place: (t) => t.projects.change.failedTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-failed'], cluster: true },
+    pick: ['[data-change-card="server"]'],
+    words: 'dead failed broken replace server host toter defekter kaputter server ersetzen',
+  },
+  {
+    ...{ id: 'add-server', title: (t) => t.projects.change.quick['add-server'], place: (t) => t.projects.change.quickTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-quick'], cluster: true },
+    pick: ['[data-change-card="add-server"]'],
+    words:
+      'new add another fourth server node host extend neuer weiterer server hinzufügen erweitern',
+  },
+  {
+    ...{ id: 'remove-server', title: (t) => t.projects.change.quick['remove-server'], place: (t) => t.projects.change.quickTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-quick'], cluster: true },
+    pick: ['[data-change-card="remove-server"]'],
+    words: 'remove delete server node host decommission entfernen ausbauen',
+  },
+  {
+    ...{ id: 'add-storage', title: (t) => t.projects.change.quick.storage, place: (t) => t.projects.change.quickTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-quick'], cluster: true },
+    pick: ['[data-change-card="storage"]'],
+    words:
+      'new add storage datastore lun nfs iscsi nas san more space neuer speicher hinzufügen platz',
+  },
+  {
+    ...{ id: 'more-hardware', title: (t) => t.projects.change.quick.hardware, place: (t) => t.projects.change.quickTitle }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-quick'], cluster: true },
+    pick: ['[data-change-card="hardware"]'],
+    words:
+      'more add memory ram cpu network card nic upgrade hardware mehr arbeitsspeicher einbauen',
+  },
+  {
+    ...{ id: 'servers', title: (t) => t.servers.title, place: operation, cluster: true },
+    route: { view: 'servers' },
+    words: 'nodes hosts ip address version serial load alle server adressen auslastung',
   },
   // Change and projects
   {

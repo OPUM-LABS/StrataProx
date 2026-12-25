@@ -52,7 +52,7 @@ export function useSearchActions({
     action(
       'create-vm',
       (m) => m.guests.list.createVm,
-      'new guest add create neu anlegen erstellen',
+      'new guest vm virtual machine add create plan neu neue vm anlegen erstellen',
       () => create('linux'),
     ),
     action(

@@ -21,6 +21,7 @@ export const common: Translation<typeof en> = {
     portUse: 'Wofür jeder Port da ist',
     groups: {
       action: 'Aktionen',
+      server: 'Server',
       guest: 'VMs und Container',
       setting: 'Einstellungen',
       page: 'Seiten und Abschnitte',

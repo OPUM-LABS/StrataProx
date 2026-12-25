@@ -21,7 +21,7 @@ import type { ProjectConfig } from '../model/schema.ts';
  * Titles are in the language shown, but the other language and related words match too. Pure.
  */
 
-export type SearchGroup = 'action' | 'guest' | 'setting' | 'page' | 'step' | 'guide';
+export type SearchGroup = 'action' | 'server' | 'guest' | 'setting' | 'page' | 'step' | 'guide';
 
 export type SearchTarget =
   | { kind: 'field'; step: WizardStep; field: string; via: string[] }
@@ -46,12 +46,33 @@ export interface SearchEntry {
   later?: boolean;
 }
 
+/** A server as somebody looks for it: by name, address, model or serial number. */
+export interface SearchHost {
+  node: number;
+  host: string;
+  words: string;
+}
+
+/** Words that say nothing about what is looked for: “how do I replace a disk”. */
+const FILLERS = new Set(
+  'how do does did i to a an the my is are of for in on it not can wie kann ich ein eine einen der die das den dem mein meine zu im am ist sind auf nicht man'.split(
+    ' ',
+  ),
+);
+
 /** Words that mean the same; a query with one finds entries with another. */
 const SAME: readonly string[][] = [
   ['vm', 'virtual machine', 'virtuelle maschine', 'qemu'],
   ['lxc', 'container', 'ct'],
   ['guest', 'gast', 'gaste', 'vm', 'container'],
-  ['server', 'node', 'host', 'knoten'],
+  ['server', 'node', 'host', 'knoten', 'esxi', 'hypervisor'],
+  // What people know from VMware.
+  ['vmotion', 'migrate', 'migration', 'migrieren', 'verschieben'],
+  ['portgroup', 'vswitch', 'bridge', 'vnet', 'vlan'],
+  ['vsan', 'ceph'],
+  ['vcenter', 'vsphere', 'web interface', 'weboberflache'],
+  ['vmfs', 'datastore', 'storage', 'speicher'],
+  ['drs', 'balance', 'migrate', 'ha'],
   ['nic', 'port', 'netzwerkkarte', 'network card', 'interface', 'schnittstelle'],
   ['ram', 'memory', 'arbeitsspeicher'],
   ['storage', 'speicher', 'datastore'],
@@ -128,7 +149,9 @@ function scoreOf(title: string, words: string, token: string, loose: boolean): n
 /** The entries that match every word of the query, best first; `[]` without a query. */
 export function search(entries: readonly SearchEntry[], query: string, limit = 40): SearchEntry[] {
   const folded = fold(query).trim();
-  const tokens = folded.split(/\s+/).filter(Boolean);
+  const all = folded.split(/\s+/).filter(Boolean);
+  const telling = all.filter((w) => !FILLERS.has(w));
+  const tokens = telling.length > 0 ? telling : all;
   if (tokens.length === 0) return [];
   const find = (loose: boolean) =>
     entries
@@ -208,7 +231,12 @@ function wizardSections(config: ProjectConfig): Section[] {
       'switch port patch cable plugged front kabel stecker belegung patchplan',
     ],
     ['network', 'networks', g('networks'), 'ip plan ip-plan subnet subnetz layout'],
-    ['network', 'vm-networks', g('vmNetworks'), 'network stack netzwerk-stack sdn vnet zone'],
+    [
+      'network',
+      'vm-networks',
+      g('vmNetworks'),
+      'network stack netzwerk-stack sdn vnet zone new add vlan port group portgroup neues vlan',
+    ],
     ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
     ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     ['backup', 'backup', g('backup')],
@@ -251,6 +279,7 @@ export function searchEntries(
   plan: DeploymentPlan,
   locale: Locale,
   has: AppHas = { service: false, deploy: false, admin: false, built: true },
+  hosts: readonly SearchHost[] = [],
 ): SearchEntry[] {
   const t = MESSAGES[locale];
   const alt = MESSAGES[other(locale)];
@@ -272,6 +301,20 @@ export function searchEntries(
       place,
       target: { kind: 'page', hash, selectors },
     });
+
+  const serverPage = t.servers.title;
+  for (const h of hosts) {
+    page(
+      `server-${h.node}`,
+      'server',
+      [h.host, `${h.words} ip address adresse version serial number seriennummer cpu ram`],
+      `${t.output.operation.title} · ${serverPage}`,
+      toHash({ view: 'servers', node: h.node }),
+      [],
+      'server node host knoten',
+    );
+    entries.at(-1)!.first = true;
+  }
 
   for (const g of guests)
     page(
@@ -345,7 +388,16 @@ export function searchEntries(
     '',
     toHash({ view: 'guests' }),
     [],
-    'list liste',
+    'list liste vms machines maschinen',
+  );
+  page(
+    'guests-usage',
+    'page',
+    [t.guests.usage.title, alt.guests.usage.title],
+    t.guests.title,
+    toHash({ view: 'guests' }),
+    [section('guests-usage')],
+    'free space left full storage capacity room for more guests vms memory cpu freier platz speicher voll frei kapazität auslastung load',
   );
   for (const tab of OUTPUT_TABS)
     page(
@@ -405,11 +457,14 @@ export function searchEntries(
       [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
       firstWords(s.commands),
     );
-  plan.prepare.forEach((s) => step('prepare', s));
-  // The same for every server; the page shows the first one.
-  plan.perNode[0]?.forEach((s) => step('node', s));
-  plan.cluster.forEach((s) => step('cluster', s));
-  plan.verify.forEach((s) => step('verify', s));
+  // Nobody may run them on a cluster that is in use, so they are no answer there.
+  if (!config.meta.running) {
+    plan.prepare.forEach((s) => step('prepare', s));
+    // The same for every server; the page shows the first one.
+    plan.perNode[0]?.forEach((s) => step('node', s));
+    plan.cluster.forEach((s) => step('cluster', s));
+    plan.verify.forEach((s) => step('verify', s));
+  }
   plan.operate.forEach((s) =>
     page(
       `plan-${s.key}`,
@@ -429,7 +484,11 @@ export function searchEntries(
       title: p.title(t),
       words: `${p.title(alt)} ${p.words ?? ''}`,
       place: p.place?.(t) ?? '',
-      target: { kind: 'page', hash: toHash(p.route), selectors: (p.at ?? []).map(section) },
+      target: {
+        kind: 'page',
+        hash: toHash(p.route),
+        selectors: [...(p.pick ?? []), ...(p.at ?? []).map(section)],
+      },
       ...(p.cluster && (has.built ? { first: true } : { later: true })),
     });
   }

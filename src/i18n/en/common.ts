@@ -31,6 +31,7 @@ export const common = {
     portUse: 'What each port is used for',
     groups: {
       action: 'Actions',
+      server: 'Servers',
       guest: 'VMs and containers',
       setting: 'Settings',
       page: 'Pages and sections',
