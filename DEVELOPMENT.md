@@ -24,10 +24,13 @@ src/
   store/       Zustand store with persistence
   engine/      rules, network, scripts, documents
   components/  pages and UI kit
+  lib/         addresses, rights, calls to the service
   i18n/        typed English and German texts (src/i18n/README.md)
 service/       the self-hosted edition: login, HTTPS, installer (service/README.md)
 tests/         Vitest; the scripts run in pretend servers
-docs/images/   the pictures of the README
+public/        the logo, made of src/lib/logo.ts
+lab/           three virtual servers to try the scripts (lab/README.md)
+docs/images/   the pictures of the README, and the one for links to the repository
 ```
 
 ## Publish it
@@ -54,7 +57,7 @@ It also packs the self-hosted edition for a Debian container, installs it once i
 A licence lets a company put its [own logo on the documents](service/docs/own-logo.md). It is a small file, signed with a private
 key; the service carries only the public half and checks the file itself.
 
-Once, on the computer of whoever issues them:
+Once, on the computer of whoever issues them (with Node.js 22.18 or newer):
 
 ```bash
 npm run licence -- setup

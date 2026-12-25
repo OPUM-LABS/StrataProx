@@ -11,11 +11,18 @@ hand the documents to customers or to their management, and it pays for the furt
 | First page           | no logo                        | your logo at the top                           |
 | Titles and lines     | black and grey                 | your colour                                    |
 | Last line            | mark and name of StrataProx    | only if you want it                            |
-| Note on the warranty | stays                          | stays                                          |
+| Note on the warranty | stays until somebody approves  | stays until somebody approves                  |
 | Emergency sheet      | no logo: it is read in a hurry | no logo, and no name of StrataProx if you want |
 
 It counts for the preview, PDF, Word, the handover package and the order list in Word. In Excel, Markdown and copied text only the last
 line changes. **Everything else in StrataProx is the same with and without a licence.**
+
+## Checked and approved
+
+Whoever has checked a plan can stand for it, with and without a licence: **Documentation → Checked and approved**. With name,
+company and date, the documents then say “Checked and approved by …” instead of “This plan comes without warranty”. As soon as the
+design changes, the approval ends by itself and the old sentence is back. The order list keeps its note that counts may be incomplete. The complete plan, which has the commands, keeps its
+warning to check every one of them.
 
 ## Get a licence
 

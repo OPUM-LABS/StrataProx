@@ -50,6 +50,7 @@ import {
 } from '../deploymentPlan.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
+import { approvedBy, validApproval } from '../approval.ts';
 import { planNetwork, roleLabel, vlanLabel, type NetworkPlan } from '../networkGenerator.ts';
 import { addressRange } from '../networkRenderer.ts';
 import {
@@ -221,6 +222,10 @@ export function buildReport(
     if (ctx.on(id)) chapters.push({ id, title: chapterTitle(id, running, locale), blocks });
   }
   const footer = M.app.footer;
+  const approval = validApproval(project);
+  const on = (at: Date) =>
+    new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long' }).format(at);
+  const approved = approval && ([approvedBy(approval), on(new Date(approval.at))] as const);
   return {
     available,
     report: {
@@ -233,7 +238,8 @@ export function buildReport(
         [
           [t.customer, customer.trim()],
           [t.company, company.trim()],
-          [t.date, new Intl.DateTimeFormat(TEXT_DATES[locale], { dateStyle: 'long' }).format(now)],
+          [t.date, on(now)],
+          [t.approved.label, approved ? approved.join(', ') : ''],
           // As old as its oldest part.
           [t.running.readAt, serversRun(config, reads) ? readOn(config, reads, locale) : ''],
         ] as [string, string][]
@@ -260,9 +266,16 @@ export function buildReport(
           author: APP_AUTHOR,
           org: APP_ORG,
           orgUrl: APP_ORG_URL,
-          // The app's own one is about commands, and speaks to whoever runs them.
-          disclaimer:
-            level === 'full' ? footer.disclaimer : running ? t.running.disclaimer : t.disclaimer,
+          // Whoever approved it stands for the plan. The app's own sentence is about commands and
+          // speaks to whoever runs them, so it stays in the plan that has them.
+          disclaimer: [
+            approved && t.approved.by(...approved),
+            level === 'full'
+              ? footer.disclaimer
+              : !approved && (running ? t.running.disclaimer : t.disclaimer),
+          ]
+            .filter(Boolean)
+            .join(' '),
         },
         brand,
       ),

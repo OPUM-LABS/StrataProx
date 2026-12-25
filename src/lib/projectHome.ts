@@ -1,4 +1,5 @@
 import type { Finding } from '../engine/rulesEngine.ts';
+import { approvedBy } from '../engine/approval.ts';
 import type { OpenItem } from '../engine/openItems.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -131,6 +132,7 @@ export type HomeEvent = {
   who: string;
 } & (
   | { kind: 'created' | 'deployed' }
+  | { kind: 'approved' }
   | { kind: 'changeBegun' | 'changeDone'; name: string }
   | { kind: 'task'; title: string; ok: boolean }
   | { kind: 'restore'; name: string; ok: boolean }
@@ -151,6 +153,9 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
   const out: HomeEvent[] = [
     { kind: 'created', at: meta.createdAt, who: '' },
     ...(p.deployed?.complete ? [{ kind: 'deployed', at: p.deployed.at, who: '' } as const] : []),
+    ...(p.approval
+      ? [{ kind: 'approved', at: p.approval.at, who: approvedBy(p.approval) } as const]
+      : []),
     ...(p.change
       ? [{ kind: 'changeBegun', at: p.change.startedAt, name: p.change.name, who: '' } as const]
       : []),
@@ -223,7 +228,7 @@ export function editDays(all: readonly Version[]): EditDay[] {
 }
 
 /** Told by an event of its own, or kept by the page itself. */
-const TOLD = new Set(['history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'config.meta']); // prettier-ignore
+const TOLD = new Set(['history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'approval', 'config.meta']); // prettier-ignore
 export const editedKeys = (keys: readonly string[]): string[] => keys.filter((k) => !TOLD.has(k));
 
 // ------------------------------------------------------------------ the cluster as read

@@ -20,6 +20,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { Button } from '../ui/Button.tsx';
+import { Logo } from '../ui/Logo.tsx';
 import { SearchButton } from '../search/SearchButton.tsx';
 import { useSearchActions } from '../search/useSearchActions.ts';
 import type { TopTab } from '../../lib/places.ts';
@@ -107,8 +108,8 @@ export function TopBar({
     onShowProject,
   });
 
-  /** All tabs at once, right after the cluster was set up: only their names fit in one row then. */
-  const every = !running && !preparing && built && mayEdit;
+  /** So many tabs that beside the customer and the bell only their names fit in one row. */
+  const every = !preparing && built && mayEdit;
   const tab = (
     v: 'home' | 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,
@@ -150,7 +151,7 @@ export function TopBar({
     >
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 max-sm:gap-x-2 max-sm:py-2 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <img src="./favicon.svg" alt="" className="h-7 w-7" />
+          <Logo />
           <span className="text-base font-semibold tracking-tight max-sm:sr-only">{APP_NAME}</span>
         </div>
 

@@ -1,3 +1,4 @@
+import { validApproval } from '../engine/approval.ts';
 import type { ProjectData } from '../model/schema.ts';
 
 /** Who did something, and what colleagues wrote down for each other. */
@@ -21,6 +22,8 @@ function blank(value: unknown): unknown {
  */
 export function withoutNotes(project: ProjectData): ProjectData {
   const p = blank(project) as ProjectData;
-  for (const c of [p.config, p.asRuns, p.change?.before]) if (c) delete c.order;
+  // Without the order nobody could see that it ended because of one.
+  if (!validApproval(project)) delete p.approval;
+  for (const c of [p.config, p.asRuns, p.change?.before, p.approval?.config]) if (c) delete c.order;
   return p;
 }

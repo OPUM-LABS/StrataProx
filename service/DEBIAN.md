@@ -32,7 +32,10 @@ certificate are in it. To go back, restore the container.
 
 ## Allow it to set up new servers
 
-Only in a container of its own in a staging network, never in the one that reads a live cluster:
+StrataProx only reads until you allow more. After this it can set up new servers, and on a running cluster it can create VMs and
+containers, install updates and do the other work it has a button for. For that it asks for the root password of the server, which it does not store.
+
+Set up new servers from a container of its own in a staging network, not from the one that reads your live cluster.
 
 ```bash
 bash /root/strataprox-service/install.sh --deploy

@@ -5,6 +5,7 @@ import type { Locale } from '../src/i18n/types.ts';
 import { PASSWORD_MIN, type LoginError } from './login.ts';
 import { qrSvg } from './qr.ts';
 import { otpauthUri } from './totp.ts';
+import { logoShapes } from '../src/lib/logo.ts';
 
 /**
  * The pages before the login. Plain forms without a script, so nothing can run in them. No form
@@ -48,10 +49,14 @@ summary{cursor:pointer}
 details p{margin:8px 0}
 .instead{margin:0 0 14px}
 .instead label{margin:8px 0 0;font-size:15px}
+.layers{fill:light-dark(#2d3a4b,#c9d2de)}
+.centre{fill:light-dark(#d96500,#f58a29)}
 .hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}`;
 
-const LOGO =
-  '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b1220"/><path d="M7 10h18M7 16h18M7 22h18" stroke="#f97316" stroke-width="3" stroke-linecap="round"/><path d="M7 10h6M13 16h6M19 22h6" stroke="#fdba74" stroke-width="3" stroke-linecap="round"/></svg>';
+const SHAPES = logoShapes(false);
+const polygons = (points: readonly string[]) =>
+  points.map((p) => `<polygon points="${p}"/>`).join('');
+const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><g class="layers">${polygons(SHAPES.layers)}</g><g class="centre">${polygons(SHAPES.centre)}</g></svg>`;
 
 /** Nothing but this style and the forms. */
 export const PAGE_CSP = `default-src 'none'; style-src 'sha256-${createHash('sha256').update(STYLE).digest('base64')}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;

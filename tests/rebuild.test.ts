@@ -180,6 +180,7 @@ describe('a project in the store', () => {
       testResults: {},
       routinesDone: {},
       recordSigned: '2026-12-01',
+      approval: { name: 'Kim', company: '', at: AT, config: lost.config, guests: [] },
       taskLog: [],
       change: { name: 'More disks', startedAt: AT, before: lost.config } as never,
       prepared: [

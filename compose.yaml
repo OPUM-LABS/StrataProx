@@ -14,7 +14,7 @@ services:
     environment:
       # Names and addresses the browser uses, separated by commas, for StrataProx's own certificate.
       STRATAPROX_NAMES: ${STRATAPROX_NAMES:-}
-      # deploy = may also set up new servers; only in a staging network.
+      # deploy = may also change servers: set up new ones, create VMs, install updates.
       STRATAPROX_MODE: ${STRATAPROX_MODE:-read}
       # Time zone of the nightly read, such as Europe/Zurich. One chosen in StrataProx counts more.
       TZ: ${TZ:-UTC}

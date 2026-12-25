@@ -1878,6 +1878,9 @@ const upgradeProject = (data: unknown): unknown => {
     config: upgradeConfig(data.config),
     ...(isObject(change) && { change: { ...change, before: upgradeConfig(change.before) } }),
     ...(isObject(data.asRuns) && { asRuns: upgradeBootDisk(data.asRuns) }),
+    ...(isObject(data.approval) && {
+      approval: { ...data.approval, config: upgradeConfig(data.approval.config) },
+    }),
   };
 };
 
@@ -2010,6 +2013,16 @@ export const DeviceSchema = z
   .refine((d) => (d.connection === undefined) !== (d.hand === undefined));
 export type Device = z.infer<typeof DeviceSchema>;
 
+/** Who has checked the plan and stands for it, with the design as it was (engine/approval.ts). */
+export const ApprovalSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  company: z.string().trim().max(120).default(''),
+  at: isoDate,
+  config: ProjectConfigSchema,
+  guests: GuestsSchema.default(() => []),
+});
+export type Approval = z.infer<typeof ApprovalSchema>;
+
 export const ProjectDataSchema = z.preprocess(
   upgradeProject,
   z.object({
@@ -2022,6 +2035,8 @@ export const ProjectDataSchema = z.preprocess(
     routinesDone: z.record(z.string(), z.iso.date()).optional(),
     /** The day the handover record was signed. */
     recordSigned: z.iso.date().optional(),
+    /** Without one that cannot be read, the documents say again that there is no warranty. */
+    approval: ApprovalSchema.optional().catch(undefined),
     /** What was done on the Operation page, in the order it was recorded. */
     taskLog: z.array(TaskLogSchema).max(MAX_TASK_LOG).optional(),
     /** Collector facts per server, keyed by node number (v1.4; defaults on load). */

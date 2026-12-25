@@ -47,7 +47,7 @@ export const branding = {
     saveColor: 'Save the colour',
     credit: 'Say “Created with StrataProx”',
     creditHint:
-      'One small line at the end. It helps others to find StrataProx. The note on the warranty always stays.',
+      'One small line at the end. It helps others to find StrataProx. The note on the warranty stays until somebody has checked and approved the plan.',
     preview: 'How it looks',
     sampleTitle: 'Technical design',
     sampleText: 'Virtual machines and containers',

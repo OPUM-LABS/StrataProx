@@ -8,7 +8,7 @@ of yours. What you get on top:
 - **It looks for known vulnerabilities** in servers, guests, NAS and firewalls, without telling anybody what you run.
 - **It tells you when something needs you,** by email, Gotify, ntfy, Slack and others, and with a bell on every page.
 - **Several people and customers:** each sees only their own projects, and a log says who did what.
-- **It can set up new servers** and create VMs, if you allow it.
+- **It can set up new servers,** create VMs and install updates, if you allow it.
 
 > [!IMPORTANT]
 > StrataProx belongs in your own network. Do not make it reachable from the internet.
@@ -54,6 +54,8 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | give those machines addresses, as there is no DHCP server        | [DHCP for the installer](docs/dhcp.md)                               |
 | create a VM or container from the app                            | [Create VMs and containers](docs/guests.md)                          |
 | move my VMs here from VMware or Hyper-V                          | [Move VMs](docs/move-vms.md)                                         |
+| approve a plan with my name                                      | [Checked and approved](docs/own-logo.md#checked-and-approved)        |
+| show the logo of a customer                                      | [Customers](docs/projects.md#customers)                              |
 | put my own logo on the documents                                 | [Your own logo](docs/own-logo.md)                                    |
 | say which VMs belong together, and whom to call                  | [Services](docs/services.md)                                         |
 | know which vulnerabilities my servers and containers have        | [Known vulnerabilities](docs/security.md)                            |

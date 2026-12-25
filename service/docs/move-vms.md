@@ -10,9 +10,10 @@ the top you always see where you are and what comes next.
 ## Steps
 
 1. **Get the list.** StrataProx fetches it, or you run one command and load the file. See [below](#how-strataprox-gets-the-list).
-2. **Open the way,** once: Proxmox VE has to reach the old platform. The page shows it click by click.
-3. **Match the networks:** which old one is which new one.
-4. **Plan the evenings.** StrataProx suggests them: small VMs first, those that depend on each other together, databases last.
+2. **Match the networks:** which old one is which new one.
+3. **Plan the evenings.** StrataProx suggests them: small VMs first, those that depend on each other together, databases last.
+   Until here you need no server.
+4. **Open the way,** once: Proxmox VE has to reach the old platform. The page shows it click by click.
 5. **Move one VM as a test,** then the others. Each VM has the same steps, one after the other: prepare it, shut the old one
    down, bring it here, look whether it is well, finish it. For every command the page says what you should see.
 6. **Switch the old platform off,** after two weeks and a tested restore.

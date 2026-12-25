@@ -51,6 +51,7 @@ export function DocsRail({ current }: { current: 'docs' | 'output' }) {
             ? [{ id: 'docs-set-security', title: d.security }]
             : []),
           { id: 'docs-set-title', title: d.titlePage },
+          { id: 'docs-approval', title: d.approval.title },
           { id: 'docs-export', title: d.exportTitle },
           { id: 'docs-preview', title: d.preview },
         ]}

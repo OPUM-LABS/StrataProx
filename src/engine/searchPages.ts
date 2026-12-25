@@ -284,6 +284,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
       'last week yesterday earlier restore letzte woche gestern früher all list versions undo older deleted alle liste ältere gelöscht versionen',
   },
   {
+    ...{ id: 'approval', title: (t) => t.output.docs.approval.title, place: (t) => t.output.docs.title }, // prettier-ignore
+    ...{ route: { view: 'docs' }, at: ['docs-approval'] },
+    words: 'approve approval sign release warranty responsibility liability freigabe freigeben gewähr garantie verantwortung haftung unterschrift geprüft', // prettier-ignore
+  },
+  {
     ...{ id: 'customers', title: (t) => t.customers.title, route: { view: 'customers' } },
     needs: 'service',
     words:

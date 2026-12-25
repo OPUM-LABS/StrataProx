@@ -23,6 +23,7 @@ function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): Re
     project.guests,
     project.history,
     project.taskLog,
+    project.approval,
     locale,
     brand,
   ];

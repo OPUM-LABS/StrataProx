@@ -48,6 +48,7 @@ import { without, withLog } from '../lib/taskLog.ts';
 import { withServerSettings, type ServerSettings } from '../engine/backupServerView.ts';
 import { readGuests, withGuestLoad } from '../engine/guestLoad.ts';
 import { countMoves } from '../engine/moves.ts';
+import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
@@ -268,6 +269,8 @@ export interface ProjectState extends ProjectData {
   ) => void;
   /** The day the handover record was signed; null = it is not. */
   setRecordSigned: (day: string | null) => void;
+  /** Whoever has checked the plan stands for it; null takes that back. */
+  approvePlan: (who: { name: string; company: string } | null) => void;
   /** Confirms something for the case of a loss, or takes it back with null. */
   setReady: (what: ReadyDate, at: string | null) => void;
   /** After a read of the servers: completes the tasks that are due and that it proves. */
@@ -386,6 +389,7 @@ export function pickProjectData(
     ...(state.testResults ? { testResults: state.testResults } : {}),
     ...(state.routinesDone ? { routinesDone: state.routinesDone } : {}),
     ...(state.recordSigned ? { recordSigned: state.recordSigned } : {}),
+    ...(state.approval ? { approval: state.approval } : {}),
     ...(state.taskLog ? { taskLog: state.taskLog } : {}),
     servers: state.servers,
     guests: state.guests,
@@ -1361,6 +1365,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
+              approval: undefined,
               taskLog: undefined,
               ...project,
               ...(again ?? {}),
@@ -1393,6 +1398,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
+              approval: undefined,
               taskLog: undefined,
               ...newProject(now()),
               restoreError: null,
@@ -1400,6 +1406,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             });
           },
           setRecordSigned: (day) => set({ recordSigned: day ?? undefined }),
+          approvePlan: (who) =>
+            set((s) => ({ approval: who ? approvalNow(s, who, now().toISOString()) : undefined })),
           setReady: (what, at) =>
             set((s) => {
               const ready = { ...s.ready, [what]: at ?? undefined };

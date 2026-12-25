@@ -167,6 +167,8 @@ export function sharedProject(
   delete data.testResults;
   delete data.routinesDone;
   delete data.recordSigned;
+  // It was given for these documents, not for what somebody makes of the link.
+  delete data.approval;
   delete data.taskLog;
   delete data.history;
   return names ? data : projectWithoutNames(data);

@@ -64,6 +64,7 @@ export const home = {
     yesterday: 'Yesterday',
     created: 'The project was created',
     deployed: 'StrataProx set the servers up',
+    approved: 'The plan was checked and approved',
     changeBegun: (name: string) => `Change begun: ${name}`,
     changeDone: (name: string) => `Change finished: ${name}`,
     task: (title: string, ok: boolean) => (ok ? `Done: ${title}` : `Went wrong: ${title}`),

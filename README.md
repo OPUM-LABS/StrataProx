@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="public/favicon.svg" width="72" alt="">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="public/logo.svg">
+  <img src="public/logo-dark.svg" width="88" alt="">
+</picture>
 
 # StrataProx
 
@@ -43,7 +46,7 @@ There are two editions with the same design tools:
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Home**         | Every project opens with the one next step, what is still open, what there is at a glance, and what happened last.                                                  |
 | **Design**       | Seven steps from the servers to the backup, for one server or many: Ceph, ZFS replication, SAN or NAS, networks, VLANs and SDN.                                     |
-| **Check**        | More than 140 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
+| **Check**        | More than 150 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
 | **Build**        | Ready network files and scripts for every server. They show each change before they make it.                                                                        |
 | **Order**        | Every server, disk, cable and rack part as Excel or Word, for people without StrataProx.                                                                            |
 | **Document**     | The plan as Word or PDF: an overview for a customer, a technical design, or an emergency sheet.                                                                     |
@@ -53,8 +56,8 @@ There are two editions with the same design tools:
 | **Services**     | Says which VMs are “the ERP”: what stands still when a server is off, what starts first, and whom to call.                                                          |
 | **Troubleshoot** | Finds out why something went wrong, for example which process filled the memory of a container and when, and says what helps.                                       |
 
-In English and German. After the first visit it also opens without a network, for example in the server
-room.
+In English and German. After the first visit, the edition in the browser also opens without a network, for
+example in the server room.
 
 ## Why I made this
 
@@ -72,15 +75,17 @@ writes the documentation a company needs.
 
 ## See it
 
-| Seven steps, checked as you go                                                                                                            | Scripts for every server                                                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [![The step “Storage” with the kinds of storage and what is ready to use](docs/images/design.webp)](docs/images/design.webp)              | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                               |
-| **What to order**                                                                                                                         | **Documents for others**                                                                                                            |
-| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                            | [![The preview of the document](docs/images/documents.webp)](docs/images/documents.webp)                                            |
-| **What needs you today**                                                                                                                  | **Known vulnerabilities**                                                                                                           |
-| [![The page “Today” of a running cluster: updates to install and two tasks that are due](docs/images/today.webp)](docs/images/today.webp) | [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp) |
-| **Move VMs from VMware or Hyper-V**                                                                                                       | **Several customers, each with their own people**                                                                                   |
-| [![The guide for moving VMs: what is done and what comes next](docs/images/move.webp)](docs/images/move.webp)                             | [![The page “Projects” with a project of our own and one of a customer](docs/images/customers.webp)](docs/images/customers.webp)    |
+| Seven steps, checked as you go                                                                                                                    | Scripts for every server                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [![The step “Storage” with the kinds of storage and what is ready to use](docs/images/design.webp)](docs/images/design.webp)                      | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                                    |
+| **What to order**                                                                                                                                 | **Documents for others**                                                                                                                 |
+| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                                    | [![The preview of a document, checked and approved by name](docs/images/documents.webp)](docs/images/documents.webp)                     |
+| **Where a project stands**                                                                                                                        | **What needs you today**                                                                                                                 |
+| [![The home of a project: the next step, what is still open, what there is and what happened last](docs/images/home.webp)](docs/images/home.webp) | [![The page “Today” of a running cluster: what is wrong and two tasks that are due](docs/images/today.webp)](docs/images/today.webp)     |
+| **Known vulnerabilities**                                                                                                                         | **Move VMs from VMware or Hyper-V**                                                                                                      |
+| [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp)               | [![The guide for moving VMs: what is done and what comes next](docs/images/move.webp)](docs/images/move.webp)                            |
+| **Several customers, each with their own people**                                                                                                 | **Everything about one customer**                                                                                                        |
+| [![The page “Customers” with their logos and who needs you](docs/images/customers.webp)](docs/images/customers.webp)                              | [![The page of a customer: what needs you, their projects and what happened last](docs/images/customer.webp)](docs/images/customer.webp) |
 
 ## Get started
 
@@ -117,6 +122,7 @@ docker compose logs strataprox              # shows the setup code
 <details>
 <summary>Show the whole list</summary>
 
+- **Home:** every project opens with the next step, what is still open, the cluster at a glance, and what happened last.
 - **Design in seven steps:** servers, cluster & compute, storage, networking, backup, rooms & power,
   administration. A **live topology diagram** highlights what the current step changes.
 - **Search** (⌘K or Ctrl+K) over every page, setting, guest, plan step and action, in German and English
@@ -133,7 +139,7 @@ docker compose logs strataprox              # shows the setup code
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
   pool size, per server if they differ, accounting for the nearfull ratio and for recovery
   after a disk or server failure.
-- **Design check** with a page of its own: more than 140 Proxmox best-practice rules (quorum, Corosync, Ceph, single
+- **Design check** with a page of its own: more than 150 Proxmox best-practice rules (quorum, Corosync, Ceph, single
   points of failure, backups) with a score. Risky but workable designs can be **accepted with a
   written reason**; the acceptance is voided when the relevant inputs change. It can carry who decided and a day to
   look at it again. What no server tells is asked in a few questions, and recommendations that do
@@ -141,12 +147,14 @@ docker compose logs strataprox              # shows the setup code
 - **Deployment plan:** summary with HA readiness, network/VLAN matrix, `/etc/network/interfaces` for each server, FRR configs for switchless full-mesh Ceph (OpenFabric/OSPF) or PVE 9 SDN
   Fabrics, scripts for the servers, the cluster and the backup server that show every change before
   they make it, the steps left to do by hand, and a **guide for HA with two servers and a QDevice**.
-- **Documentation:** the plan in three levels (overview for a customer, technical design, complete
+- **Documentation:** the plan in four levels (summary on one page, overview for a customer, technical design, complete
   plan) as Word, PDF or Markdown, or copied with its formatting for OneNote. An optional security
   concept lists what is planned, what is open and what the organisation must settle, with references
   to ISO 27001, BSI IT-Grundschutz, NIS2 or the Swiss data protection law (no proof of compliance).
   For a running cluster they hold an inventory of the hardware and say what nobody confirmed. An
-  emergency sheet on two pages tells what to do when something fails.
+  emergency sheet on two pages tells what to do when something fails. Whoever has checked the plan can approve it with
+  their name; the documents then say so, until the design changes.
+- **Your own logo on the documents, self-hosted only:** with a [licence](service/docs/own-logo.md).
 - **Windows Server licences:** core licences for every server a VM can move to, OEM/ROK, CALs and the
   activation by Active Directory, KMS or MAK.
 - **What to order, for people without StrataProx:** every server as a whole configuration, disks, switches, each cable
@@ -168,6 +176,8 @@ docker compose logs strataprox              # shows the setup code
 - **Look after the cluster:** what is wrong and what is due today, how old the newest backup of each guest is and whether
   it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
   who may do what, and the firewall rules
+- **Services:** say which VMs are “the ERP”. StrataProx then says what stands still when a server is off, in which order
+  everything starts, and whom to call.
 - **Activity, self-hosted only:** a bell on every page rings when something needs you. Behind it you see what is running,
   what waits for your answer and what has finished, and you can have the servers read again from there.
 - **A report every night, self-hosted only:** what is wrong or due, by email or to Gotify, ntfy, Apprise, Slack, Mattermost,

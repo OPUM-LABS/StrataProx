@@ -27,6 +27,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { ApprovalSection } from './ApprovalSection.tsx';
 import { OwnLogo } from './OwnLogo.tsx';
 import { OpenQuestions } from './OpenQuestions.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
@@ -239,6 +240,8 @@ export function DocsView() {
               />
             </PanelRow>
           </FormSection>
+
+          <ApprovalSection />
 
           <FormSection id="docs-export" title={d.exportTitle}>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">

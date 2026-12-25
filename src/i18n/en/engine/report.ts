@@ -61,6 +61,11 @@ export const report = {
   date: 'Date',
   createdWith: (app: string) => `Created with ${app} by`,
   disclaimer: 'This plan comes without warranty.',
+  /** Instead of it, once somebody stands for the plan. */
+  approved: {
+    label: 'Checked and approved',
+    by: (who: string, on: string) => `Checked and approved by ${who}, on ${on}.`,
+  },
   yes: 'Yes',
   no: 'No',
 

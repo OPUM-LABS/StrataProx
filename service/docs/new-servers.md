@@ -4,7 +4,8 @@ StrataProx runs its scripts on new servers, one after the other, instead of you 
 every step, and each script runs as a dry run first.
 
 > [!WARNING]
-> Only with a StrataProx of its own in a staging network, never with the one that reads a live cluster.
+> Set up new servers from a StrataProx of its own in a staging network, not from the one that reads your live cluster. A server that
+> already has guests is refused.
 
 **You need**
 
@@ -16,8 +17,7 @@ every step, and each script runs as a dry run first.
 
 ## Steps
 
-In the deployment plan, choose **“From the app”** instead of “By hand” on the Overview, then open the stage **“Set up the
-servers”**. “Step by step” at the top always shows the one thing to do now, with a button that goes
+In the deployment plan, open the stage **“Set up the servers”**. If it is not there, choose **“From the app”** on the Overview. “Step by step” at the top always shows the one thing to do now, with a button that goes
 there. What cannot be done yet is locked and says why.
 
 1. **Start** and choose a passphrase. It protects the key made for this deployment.

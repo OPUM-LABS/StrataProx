@@ -86,6 +86,7 @@ does not read them: when the bell says that it is too old, set the connection up
 | The key of the backups on paper         | You. Without it, encrypted backups cannot be read.                              |
 | A rescue file                           | You download it there. After a month or a change of the design, take a new one. |
 | Passwords, certificates, second factors | You. StrataProx never has them, nor the values of API tokens.                   |
+| The emergency sheet on paper            | You. Print it again once a year, or when servers or addresses change.           |
 | A rehearsal                             | You, once a year.                                                               |
 
 - **The nightly report** tells the open points too, if you have set up the email or

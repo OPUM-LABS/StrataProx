@@ -195,6 +195,7 @@ export const projects: Translation<typeof en> = {
       ...{ riskAcceptances: 'Akzeptierte Risiken', checklistState: 'Haken im Plan' },
       ...{ testResults: 'Ergebnisse der Tests', routinesDone: 'Erledigte Aufgaben' },
       ...{ recordSigned: 'Übergabeprotokoll', taskLog: 'Protokoll der Aufgaben' },
+      approval: 'Freigabe der Dokumente',
       ...{ servers: 'Was auf den Servern gelesen wurde', guests: 'VMs und Container' },
       ...{
         change: 'Die offene Änderung',

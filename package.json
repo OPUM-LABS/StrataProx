@@ -2,7 +2,7 @@
   "name": "strataprox",
   "private": true,
   "version": "0.1.0",
-  "description": "Proxmox VE Infrastructure Planner & Deployment Assistant",
+  "description": "Plan a Proxmox VE cluster, build it, look after it and find out what is wrong with it.",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

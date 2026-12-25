@@ -5,13 +5,13 @@ others within a few seconds.
 
 The **Projects** page shows what each project is and how it stands.
 
-StrataProx opens on the page “Customers” if you see several of them, else on “Projects”, or on the only project there
-is. A bookmark of another page opens that page.
+StrataProx opens on the page “Customers” if you see several of them. With one project it opens that one, on its page
+“Home”, and with more the page “Projects”. A new StrataProx asks how your first project starts. A bookmark of another
+page opens that page.
 
 ## Customers
 
-Every project and every connection belongs to a customer. Without any, everything is your own, and you see
-nothing of this.
+Every project and every connection belongs to a customer. Without any, everything is your own.
 
 **Projects → New customer** adds one. The page **Customers** then shows all of them at a glance, and which of them
 need you. A click opens the page of one: what is wrong or due, their projects, what happened last, and for
@@ -26,7 +26,7 @@ administrators the settings.
 | send them a report every night     | **Settings** on their page. It says nothing about anybody else.     |
 | end it, as they leave              | **Settings** on their page → **This customer leaves**               |
 
-The logo can be a PNG, JPG, WebP or SVG of any size. The browser makes a small WebP of it, usually below 10 KB. It is
+The logo can be a PNG, JPG, WebP or SVG of any size. The browser makes a small picture of it. It is
 shown in StrataProx only; the documents carry [your own logo](own-logo.md) or the mark of StrataProx.
 
 When a customer leaves, everything of theirs is deleted for good: projects with all versions, connections and
@@ -137,19 +137,26 @@ The data are plain files on purpose, not a database: one StrataProx writes them,
 file in one step (a power failure leaves the old version or the new one, never half of one), and a copy
 of the folder is a backup.
 
-| In the data folder           | What it is                                                                              |
-| ---------------------------- | --------------------------------------------------------------------------------------- |
-| `projects/`                  | Each project; a deployment makes its scripts from it                                    |
-| `projects/history/`          | Older versions                                                                          |
-| `projects/deleted/`          | Deleted projects                                                                        |
-| `reads/<server>/`            | One read a day of each server                                                           |
-| `customers.json`             | The customers, and what belongs to them                                                 |
-| `customer-logos/`            | Their logos, made small                                                                 |
-| `login.json`, `users.json`   | Who can sign in, and what they may do                                                   |
-| `journal/`                   | [Who did what](login.md#who-did-what), a file for each month                            |
-| `mail.json`, `channels.json` | Where the nightly report goes, with password and tokens                                 |
-| `security/`                  | The lists of [known vulnerabilities](security.md), and what was found                   |
-| `format`                     | How the folder is written, so an older StrataProx does not start on data of a newer one |
+| In the data folder              | What it is                                                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `projects/`                     | Each project; a deployment makes its scripts from it                                    |
+| `projects/history/`             | Older versions                                                                          |
+| `projects/deleted/`             | Deleted projects                                                                        |
+| `reads/<server>/`               | One read a day of each server                                                           |
+| `customers.json`                | The customers, and what belongs to them                                                 |
+| `branding.json`                 | [Your own logo](own-logo.md) and colour, and the licence                                |
+| `servers.json`, `reads.json`    | The connected servers, and when they are read                                           |
+| `settings.json`                 | The time zone, and which first steps are done                                           |
+| `sign-ins.json`                 | Who signed in, and who tried                                                            |
+| `deploy/`, `guests/`, `rounds/` | Work on servers                                                                         |
+| `isos/`                         | Proxmox VE ISOs; with Docker a volume of its own                                        |
+| `tls.crt`, `tls.key`            | The certificate                                                                         |
+| `customer-logos/`               | Their logos, made small                                                                 |
+| `login.json`, `users.json`      | Who can sign in, and what they may do                                                   |
+| `journal/`                      | [Who did what](login.md#who-did-what), a file for each month                            |
+| `mail.json`, `channels.json`    | Where the nightly report goes, with password and tokens                                 |
+| `security/`                     | The lists of [known vulnerabilities](security.md), and what was found                   |
+| `format`                        | How the folder is written, so an older StrataProx does not start on data of a newer one |
 
 - **A file that cannot be read** is set aside (`….damaged-<time>`) and named in the log. A project then
   comes back from its newest older version.
@@ -157,6 +164,7 @@ of the folder is a backup.
   A browser that meets a StrataProx with other data (replaced, or another one at the same address)
   deletes none of its copies: it lists them to move in.
 - **The certificate of the mail server** has to be valid. For one signed by your own authority, name its
-  file in `NODE_EXTRA_CA_CERTS` in `/etc/default/strataprox`.
+  file in `NODE_EXTRA_CA_CERTS` in `/etc/default/strataprox`. With Docker, `.env` is not enough: add the variable and the
+  file to the service in a compose file of your own.
 
 </details>

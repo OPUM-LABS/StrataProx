@@ -52,7 +52,7 @@ export const branding: Translation<typeof en> = {
     saveColor: 'Farbe speichern',
     credit: '„Erstellt mit StrataProx“ schreiben',
     creditHint:
-      'Eine kleine Zeile am Ende. Sie hilft anderen, StrataProx zu finden. Der Hinweis zur Gewährleistung bleibt immer.',
+      'Eine kleine Zeile am Ende. Sie hilft anderen, StrataProx zu finden. Der Hinweis zur Gewährleistung bleibt, bis jemand den Plan geprüft und freigegeben hat.',
     preview: 'So sieht es aus',
     sampleTitle: 'Technisches Design',
     sampleText: 'Virtuelle Maschinen und Container',

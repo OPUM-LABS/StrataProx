@@ -65,6 +65,7 @@ export const home: Translation<typeof en> = {
     yesterday: 'Gestern',
     created: 'Das Projekt wurde angelegt',
     deployed: 'StrataProx hat die Server eingerichtet',
+    approved: 'Der Plan wurde geprüft und freigegeben',
     changeBegun: (name) => `Änderung begonnen: ${name}`,
     changeDone: (name) => `Änderung abgeschlossen: ${name}`,
     task: (title, ok) => (ok ? `Erledigt: ${title}` : `Ging schief: ${title}`),

@@ -102,7 +102,7 @@ function named(): ProjectConfig {
   };
   network.naming.types.sw = 'zebrasw';
   network.addressing.nodeNamePrefix = 'zebra';
-  network.addressing.domain = 'zebra.ch';
+  network.addressing.domain = 'zebra.example';
   storage.mainName = { primary: storage.primary, id: 'zebra-vms' };
   c.network.bridge = 'zebra';
   c.network.guestVlans = [{ vlan: 230, name: 'Zebra desk', subnet: '192.0.2.0/24' }];
@@ -120,7 +120,7 @@ function named(): ProjectConfig {
     { ...job, storage: 'zebra-nas', pool: 'zebra', node: 'zebra-two' },
     { ...job, storage: 'zebra-other', pool: '', node: '' },
   ];
-  c.install.mailto = 'root@zebra.ch';
+  c.install.mailto = 'root@zebra.example';
   c.operations = {
     ...c.operations,
     adjusted: { 'operate.updates': { who: 'Zebra', note: 'Zebra' } },
@@ -130,8 +130,8 @@ function named(): ProjectConfig {
   };
   Object.assign(c.security, { admins: ['zebra.one', 'zebra.two'], realm: 'zebra' });
   Object.assign(c.notifications, {
-    ...{ channel: 'smtp', mailto: 'it@zebra.ch' },
-    ...{ smtpServer: 'mail.zebra.ch', gotifyUrl: 'https://gotify.zebra.ch' },
+    ...{ channel: 'smtp', mailto: 'it@zebra.example' },
+    ...{ smtpServer: 'mail.zebra.example', gotifyUrl: 'https://gotify.zebra.example' },
   });
   c.rooms.names = ['Zebra 1', 'Zebra 2', 'Zebra 3', 'Zebra 4'];
   Object.assign(c.report, { customer: 'Zebra AG', company: 'Zebra IT', intro: 'For Zebra.' });
@@ -239,9 +239,12 @@ describe('a link with names', () => {
     expect(contents).toEqual([
       { id: 'design', count: 3 },
       ...[
-        { id: 'called', names: ['Zebra AG', 'zebra-cluster', 'zebra.ch', 'zebra-pve-01', 'zebra-two', 'zebra-pve-03'] }, // prettier-ignore
+        { id: 'called', names: ['Zebra AG', 'zebra-cluster', 'zebra.example', 'zebra-pve-01', 'zebra-two', 'zebra-pve-03'] }, // prettier-ignore
         { id: 'parties', names: ['Zebra AG', 'Zebra IT'] },
-        { id: 'people', names: ['zebra.one', 'zebra.two', 'it@zebra.ch', 'root@zebra.ch'] },
+        {
+          id: 'people',
+          names: ['zebra.one', 'zebra.two', 'it@zebra.example', 'root@zebra.example'],
+        },
       ],
       { id: 'intro' },
       { id: 'change', names: ['Zebra grows'] },

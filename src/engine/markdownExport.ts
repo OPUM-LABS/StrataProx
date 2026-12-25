@@ -51,6 +51,8 @@ export type ExportProject = Pick<
       | 'backupServer'
       | 'restoreTests'
       | 'services'
+      | 'approval'
+      | 'change'
     >
   >;
 

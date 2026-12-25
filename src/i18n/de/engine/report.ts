@@ -58,6 +58,10 @@ export const report: Translation<typeof en> = {
   date: 'Datum',
   createdWith: (app) => `Erstellt mit ${app} von`,
   disclaimer: 'Dieser Plan ist ohne Gewähr.',
+  approved: {
+    label: 'Geprüft und freigegeben',
+    by: (who, on) => `Geprüft und freigegeben von ${who}, am ${on}.`,
+  },
   yes: 'Ja',
   no: 'Nein',
 

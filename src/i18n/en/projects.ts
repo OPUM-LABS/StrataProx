@@ -198,6 +198,7 @@ export const projects = {
       ...{ riskAcceptances: 'Accepted risks', checklistState: 'Ticks in the plan' },
       ...{ testResults: 'Results of the tests', routinesDone: 'Tasks that are done' },
       ...{ recordSigned: 'Handover record', taskLog: 'Log of the tasks' },
+      approval: 'Approval of the documents',
       ...{ servers: 'What was read from the servers', guests: 'VMs and containers' },
       ...{
         change: 'The open change',

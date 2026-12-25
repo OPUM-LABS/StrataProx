@@ -59,12 +59,12 @@ it. [Put a backup back](docs/docker-reference.md#put-a-backup-back)
 
 Settings are lines in the file `.env`. After a change, run `docker compose up -d`.
 
-| I want to …                                                                 | Line in `.env`               |
-| --------------------------------------------------------------------------- | ---------------------------- |
-| use another port                                                            | `STRATAPROX_PORT=9443`       |
-| let it [set up new servers](docs/new-servers.md), only in a staging network | `STRATAPROX_MODE=deploy`     |
-| set the time zone of the nightly read; one chosen in StrataProx counts more | `TZ=Europe/Zurich`           |
-| stay on one version                                                         | `STRATAPROX_TAG=sha-1a2b3c4` |
+| I want to …                                                                                                  | Line in `.env`               |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| use another port                                                                                             | `STRATAPROX_PORT=9443`       |
+| let it change servers: [set up new ones](docs/new-servers.md), [create VMs](docs/guests.md), install updates | `STRATAPROX_MODE=deploy`     |
+| set the time zone of the nightly read; one chosen in StrataProx counts more                                  | `TZ=Europe/Zurich`           |
+| stay on one version                                                                                          | `STRATAPROX_TAG=sha-1a2b3c4` |
 
 [All settings](docs/docker-reference.md#settings)
 

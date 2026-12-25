@@ -70,7 +70,7 @@ it as a table for a spreadsheet.
 | What somebody tried and may not do                          | Passwords, keys and answers to scripts      |
 
 - **It is kept for a year,** in the folder `journal` of the data folder, and is part of a backup of it.
-- **It begins with this version.** What was done before is not in it.
+- **It begins with the version that brought it.** What was done before is not in it.
 - **When a customer leaves,** who did something and when stays, without what it was about.
 - **Nobody can change it in StrataProx.** Whoever may write in the data folder can.
 - **Tell your colleagues.** StrataProx says it to everybody under Settings. In some places the law asks for
@@ -118,6 +118,6 @@ Or put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox`, with
 - StrataProx itself checks the rights with every request; the page only hides what would be refused. Whoever
   asks for something of another customer gets the same answer as for something that does not exist.
 - A login lasts 12 hours and ends when StrataProx restarts.
-- Without a login there is only the login page and, before the first login, the setup with its code. Where
+- Without a login there is only the login page, the page for an invitation and, before the first login, the setup with its code. Where
   StrataProx sets up servers, also [three addresses for the installer](install-proxmox-ve.md#technical-details).
 - It runs as a user of its own and connects only to servers you read or set up.

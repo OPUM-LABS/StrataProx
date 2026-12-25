@@ -36,6 +36,8 @@ export function EventList({
         return e.created;
       case 'deployed':
         return e.deployed;
+      case 'approved':
+        return e.approved;
       case 'changeBegun':
         return e.changeBegun(x.name);
       case 'changeDone':

@@ -283,14 +283,15 @@
     font-size: 1.15em;
   }
   dl {
+    display: grid;
+    grid-template-columns: minmax(7em, max-content) 1fr;
+    gap: 0 0.5em;
     margin-bottom: 1.4em;
   }
   dl div {
-    display: flex;
-    gap: 0.5em;
+    display: contents;
   }
   dt {
-    min-width: 7em;
     color: #4d4d47;
   }
   dd {
@@ -401,6 +402,10 @@
     flex-wrap: wrap;
     gap: 0 2em;
     margin-bottom: 0.6em;
+  }
+  dl div {
+    display: flex;
+    gap: 0.5em;
   }
   dt {
     min-width: 0;
