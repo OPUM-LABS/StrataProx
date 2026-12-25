@@ -39,7 +39,8 @@ export function guestStatus(
   const check = live && checkGuest(guest, live.guests, locale);
   const status = (): GuestStatus => {
     if (check?.live)
-      return check.state === 'different' ? 'different' : guest.adopted ? 'incomplete' : 'matches';
+      // It runs as it is; what the project does not know of it is needed only to make it anew.
+      return check.state === 'different' ? 'different' : 'matches';
     if (guest.draft) return 'draft';
     if (wasThere(guest)) return live?.complete ? 'gone' : 'unread';
     return guest.adopted ? 'incomplete' : 'planned';

@@ -72,6 +72,16 @@ export const TABLE_VIEWS = {
 } as const satisfies Record<string, readonly TableColumn[]>;
 export type TableView = keyof typeof TABLE_VIEWS;
 
+/** Columns that only a read of the servers can fill, and that every guest has. */
+export const FROM_READS: ReadonlySet<string> = new Set([
+  'node',
+  'power',
+  'cpuPeak',
+  'ramPeak',
+  'backup',
+  'onboot',
+]);
+
 /** Set to the right, as numbers are compared by their ends. */
 export const NUMBERS: ReadonlySet<TableSort> = new Set<TableSort>([
   ...(['cores', 'cpuPeak', 'memory', 'ramPeak', 'swap', 'swapUsed', 'killed', 'disk'] as const),

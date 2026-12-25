@@ -56,7 +56,11 @@ export function backupLines(
   const uncovered = list.filter((g) => g.check?.backup === false);
   const untold = list.filter((g) => (g.check?.backup ?? null) === null);
   if (uncovered.length > 0)
-    lines.push({ state: 'fail', text: t.uncovered(uncovered.map(name).join(', ')) });
+    lines.push({
+      state: 'fail',
+      help: 'uncovered',
+      text: t.uncovered(uncovered.map(name).join(', ')),
+    });
   else if (untold.length > 0) lines.push({ state: 'unknown', text: t.coverageUnknown });
   else lines.push({ state: 'pass', text: t.covered(list.length) });
 
@@ -64,7 +68,7 @@ export function backupLines(
   for (const f of [...all].sort((a, b) => a.host.localeCompare(b.host))) {
     if (!list.some((g) => g.node === f.host && g.check?.backup)) continue;
     if (!f.backups) {
-      lines.push({ state: 'unknown', text: t.backupsUnread(f.host) });
+      lines.push({ state: 'unknown', help: 'oldKey', text: t.backupsUnread(f.host) });
       continue;
     }
     const last = f.backups[0];
@@ -76,7 +80,12 @@ export function backupLines(
     const recent = now - last.end * 1000 <= RECENT_BACKUP_MS;
     const age = hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24));
     if (last.result === 'failed')
-      lines.push({ state: 'fail', key: `backup:${f.host}`, text: t.backupFailed(f.host, age) });
+      lines.push({
+        state: 'fail',
+        help: 'backupFailed',
+        key: `backup:${f.host}`,
+        text: t.backupFailed(f.host, age),
+      });
     else if (last.result === 'warnings')
       lines.push({ state: 'unknown', text: t.backupWarnings(f.host, age) });
     else
@@ -119,17 +128,22 @@ export function healthLines(
 
   if (nodes.length > 1) {
     const quorum = all.map((f) => f.live.quorate);
-    if (quorum.some((q) => q === false)) lines.push({ state: 'fail', text: t.notQuorate });
+    if (quorum.some((q) => q === false))
+      lines.push({ state: 'fail', help: 'notQuorate', text: t.notQuorate });
     else if (quorum.includes(null)) lines.push({ state: 'unknown', text: t.quorumUnknown });
     else lines.push({ state: 'pass', text: t.quorate });
     const online = all.map((f) => f.live.online).find((o) => o !== null);
     const off = online ? expected.filter((n) => !online.includes(n.hostname)) : [];
     if (off.length > 0)
-      lines.push({ state: 'fail', text: t.offline(off.map((n) => n.hostname).join(', ')) });
+      lines.push({
+        state: 'fail',
+        help: 'offline',
+        text: t.offline(off.map((n) => n.hostname).join(', ')),
+      });
     else if (online) lines.push({ state: 'pass', text: t.online(expected.length) });
     const broken = brokenLinks(all);
     // Every link to a dead server is down.
-    if (broken && !dead) lines.push({ state: 'fail', text: t.linksDown });
+    if (broken && !dead) lines.push({ state: 'fail', help: 'linksDown', text: t.linksDown });
     else if (broken === null) lines.push({ state: 'unknown', text: t.linksUnknown });
     else if (!dead) lines.push({ state: 'pass', text: t.linksOk });
   }
@@ -144,15 +158,19 @@ export function healthLines(
       lines.push({ state: 'unknown', text: t.cephExpected(`${health}${what}`) });
     else if (during && health === 'HEALTH_WARN')
       lines.push({ state: 'unknown', text: t.cephDuring(`${health}${what}`) });
-    else lines.push({ state: 'fail', text: t.cephBad(`${health}${what}`) });
+    else lines.push({ state: 'fail', help: 'ceph', text: t.cephBad(`${health}${what}`) });
   }
   const ha = all.find((f) => f.haProblems)?.haProblems;
-  if (ha && ha.length > 0) lines.push({ state: 'fail', text: t.haBad(ha.join(', ')) });
+  if (ha && ha.length > 0) lines.push({ state: 'fail', help: 'ha', text: t.haBad(ha.join(', ')) });
   else if (ha) lines.push({ state: 'pass', text: t.haOk });
   for (const f of all) {
     const inactive = (f.live.storageStatus ?? []).filter((s) => !s.active).map((s) => s.id);
     if (inactive.length > 0)
-      lines.push({ state: 'fail', text: t.storageOff(f.host, inactive.join(', ')) });
+      lines.push({
+        state: 'fail',
+        help: 'storageOff',
+        text: t.storageOff(f.host, inactive.join(', ')),
+      });
   }
   return lines;
 }

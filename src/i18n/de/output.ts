@@ -577,7 +577,43 @@ export const output: Translation<typeof en> = {
     lossText: 'Ob alles zurückkäme: getestet, vorbereitet, und der Weg zurück.',
     statusText: 'Wie es den Servern geht, wie sie sich verändert haben und wer dort was darf.',
     lastRead: 'Was das letzte Lesen zeigt',
+    verdict: {
+      says: {
+        unknown: (alone) =>
+          `Wie es ${alone ? 'dem Server' : 'dem Cluster'} jetzt geht, ist nicht bekannt`,
+        stands: (alone) =>
+          alone
+            ? 'Der Server lässt sich nicht steuern'
+            : 'Der Cluster hat keine Mehrheit: Nichts lässt sich starten oder ändern',
+        now: (alone) =>
+          `Der ${alone ? 'Server' : 'Cluster'} hat einen Fehler, der nicht warten kann`,
+        today: (alone) =>
+          `Der ${alone ? 'Server' : 'Cluster'} läuft, aber etwas braucht dich heute`,
+        week: (alone) => `Der ${alone ? 'Server' : 'Cluster'} läuft. Nichts ist dringend`,
+        mostly: (alone) =>
+          `Der ${alone ? 'Server' : 'Cluster'} läuft. Was gelesen werden konnte, ist in Ordnung`,
+        good: (alone) => `Der ${alone ? 'Server' : 'Cluster'} läuft, und alles ist in Ordnung`,
+      },
+      counts: {
+        now: (n) => `${n} jetzt`,
+        today: (n) => `${n} heute`,
+        week: (n) => `${n} diese Woche`,
+      },
+      due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
+    },
     glance: {
+      online: (n, all) => `${n} von ${all} Servern online`,
+      ready: (open, all) =>
+        open === 0
+          ? 'bereit für einen Verlust'
+          : `${open} von ${all} Punkten für einen Verlust offen`,
+      wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
+      levels: {
+        good: 'in Ordnung',
+        warn: 'etwas zu tun',
+        bad: 'dringend',
+        unknown: 'nicht bekannt',
+      },
       read: (at) => `gelesen am ${at}`,
       neverRead: 'noch nicht gelesen',
       unknown: 'noch nicht bekannt',
@@ -614,10 +650,7 @@ export const output: Translation<typeof en> = {
     notBuiltText:
       'Was hier steht, beginnt, sobald er läuft. Bis dahin führt der Bereitstellungsplan Schritt für Schritt.',
     today: 'Heute',
-    allWell: 'Nichts ist fällig, und beim letzten Lesen war alles in Ordnung.',
     nothingDue: 'Keine Aufgabe ist fällig.',
-    nothingWrong: 'Keine Aufgabe ist fällig, und beim letzten Lesen war nichts falsch.',
-    nothingUrgent: 'Keine Aufgabe ist fällig, und was gelesen werden konnte, ist in Ordnung.',
     open: {
       title: 'Noch offen',
       unknown: (n) =>

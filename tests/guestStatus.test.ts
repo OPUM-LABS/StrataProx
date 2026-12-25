@@ -84,10 +84,11 @@ describe('where a guest stands', () => {
     expect(status(guest(100, { cores: 4 }), read(true, real(100)))).toBe('different');
   });
 
-  it('asks for the details of a guest that was taken over', () => {
+  it('asks for the details of a guest that was taken over only when it is made anew', () => {
     const g = adoptGuest(real(100));
-    expect(status(g, read(true, real(100)))).toBe('incomplete');
-    expect(status({ ...g, adopted: false }, read(true, real(100)))).toBe('matches');
+    // It runs as it is: nothing about it is missing.
+    expect(status(g, read(true, real(100)))).toBe('matches');
+    expect(status(copyGuest(g, [], [100]), read(true, real(100)))).toBe('incomplete');
   });
 
   it('tells a deleted guest from a planned one, once all servers were read', () => {

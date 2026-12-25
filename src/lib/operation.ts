@@ -51,7 +51,7 @@ function moreLines(
   const bad = pools.filter((f) => f.zfs!.some((p) => !p.well));
   for (const f of bad) {
     const names = f.zfs!.filter((p) => !p.well).map((p) => p.name);
-    lines.push({ state: 'fail', text: t.zfsBad(f.host, names.join(', ')) });
+    lines.push({ state: 'fail', help: 'zfs', text: t.zfsBad(f.host, names.join(', ')) });
   }
   if (pools.length > 0 && bad.length === 0) lines.push({ state: 'pass', text: t.zfsOk });
   const told = all.filter((f) => f.firewall);
@@ -63,8 +63,10 @@ function moreLines(
     lines.push({
       state: switchedOn || off.length < told.length ? 'fail' : 'unknown',
       text: t.firewallOff(hosts(off)),
+      help: 'firewallOff',
     });
-  if (stopped.length > 0) lines.push({ state: 'fail', text: t.firewallStopped(hosts(stopped)) });
+  if (stopped.length > 0)
+    lines.push({ state: 'fail', help: 'firewallStopped', text: t.firewallStopped(hosts(stopped)) });
   if (told.length > 0 && told.length === all.length && off.length + stopped.length === 0)
     lines.push({ state: 'pass', text: t.firewallOn });
   return lines;

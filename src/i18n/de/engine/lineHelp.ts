@@ -1,0 +1,119 @@
+import type { lineHelp as en } from '../../en/engine/lineHelp.ts';
+import type { Translation } from '../../types.ts';
+
+/** Deutsche Texte — Namensraum "engine.lineHelp" (src/engine/lineHelp.ts). */
+export const lineHelp: Translation<typeof en> = {
+  urgency: { now: 'Jetzt', today: 'Heute', week: 'Diese Woche' },
+  means: 'Was es bedeutet',
+  todo: 'Was zu tun ist',
+  go: 'Dorthin',
+  lines: {
+    notQuorate: {
+      means:
+        'Mehr als die Hälfte der Stimmen fehlt. Gäste, die laufen, laufen weiter, aber nichts lässt sich starten, stoppen oder ändern. Mit HA starten sich Server selbst neu.',
+      todo: 'Bring die fehlenden Server zurück: zuerst den Strom, dann die Netzwerkkabel und Switches von Corosync. Erzwing keine Mehrheit mit `pvecm expected 1`, solange ein anderer Server vielleicht noch läuft.',
+    },
+    offline: {
+      means:
+        'Die anderen sehen diesen Server nicht. Seine Gäste stehen still, ausser HA hat sie anderswo gestartet.',
+      todo: 'Schau auf seinen Bildschirm oder in seine Fernwartung, dann nach Strom und Netzwerkkabeln. Falls er hängt, schalte ihn einmal aus und wieder ein.',
+    },
+    linksDown: {
+      means:
+        'Die Server sprechen über weniger Wege miteinander als geplant. Der Cluster läuft, aber der nächste Fehler im Netzwerk kann ihn teilen.',
+      todo: 'Auf jedem Server: `corosync-cfgtool -s` zeigt, welcher Weg nicht verbunden ist. Prüf dieses Kabel, den Switch-Port und das VLAN.',
+    },
+    ceph: {
+      means:
+        'Ceph hat weniger Kopien als geplant, oder etwas anderes stimmt nicht. Bei HEALTH_WARN laufen die Gäste weiter. Bei HEALTH_ERR können einige stillstehen.',
+      todo: 'Starte jetzt keinen Server neu. In Proxmox VE nennt Datacenter → Ceph den Grund; `ceph osd tree down` listet ausgefallene Disks. Ist eine Disk tot, ersetz sie. Ist ein Server aus, bring ihn zuerst zurück.',
+    },
+    ha: {
+      means:
+        'HA konnte einen Gast nicht starten oder verschieben und versucht es nicht von selbst noch einmal.',
+      todo: 'Schau in Datacenter → HA nach dem Gast im Zustand „error“. Behebe den Grund (oft eine fehlende Disk oder zu wenig RAM), setz ihn auf „disabled“ und dann auf „started“.',
+    },
+    storageOff: {
+      means: 'Dieser Server erreicht den Speicher nicht. Gäste mit Disks darauf stehen dort still.',
+      todo: 'Ist das Gerät dahinter an, und antwortet es diesem Server auf einen Ping? Danach zeigt `pvesm status`, ob er zurück ist.',
+    },
+    zfs: {
+      means:
+        'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Die nächste könnte den Pool mitnehmen.',
+      todo: '`zpool status -x` nennt die Disk. Bestell dieselbe Grösse und ersetz sie. Prüf vorher, ob die Backups frisch sind.',
+    },
+    firewallOff: {
+      means: 'Die Regeln sind da, filtern aber nichts.',
+      todo: 'Halt eine Konsole auf einem Server offen und schalte sie in Datacenter → Firewall → Options ein.',
+    },
+    firewallStopped: {
+      means: 'Die Firewall ist eingeschaltet, aber ihr Dienst läuft nicht: Nichts wird gefiltert.',
+      todo: '`pve-firewall status` sagt warum; `pve-firewall compile` findet eine fehlerhafte Regel. Danach `systemctl restart pve-firewall`.',
+    },
+    uncovered: {
+      means: 'Wird einer davon gelöscht, verschlüsselt oder beschädigt, ist er weg.',
+      todo: 'Nimm ihn in Datacenter → Backup in einen Job auf, oder wähl dort „All“. Er kann auch mit Absicht fehlen; dann akzeptier das Risiko in der Prüfung der Planung.',
+    },
+    backupFailed: {
+      means:
+        'Der letzte Lauf hat von mindestens einem Gast kein Backup gemacht. Die Backups davor sind da.',
+      todo: 'Das Protokoll der Aufgabe in Proxmox VE (Datacenter → Tasks, vzdump) sagt warum. Oft ist der Backup-Speicher voll oder war nicht erreichbar. Starte den Job danach mit „Run now“ noch einmal.',
+    },
+    storedNone: {
+      means: 'Ein Job nennt diese Gäste, aber kein Speicher hat ein Backup von ihnen.',
+      todo: 'Starte den Job einmal mit „Run now“ und schau ins Protokoll. Bei einem neuen Gast reicht es, den nächsten Lauf abzuwarten.',
+    },
+    storedOld: {
+      means: 'Mindestens ein Lauf ist ausgefallen. Was sich seither geändert hat, wäre verloren.',
+      todo: 'Ist der Gast noch im Job, und läuft der Job noch? Dann starte ihn mit „Run now“.',
+    },
+    storedDamaged: {
+      means: 'Dem neusten Backup ist nicht zu trauen. Ein älteres kann noch in Ordnung sein.',
+      todo: 'Mach jetzt ein neues Backup des Gastes und lass es vom Backup-Server prüfen. Ist auch das neue beschädigt, schau nach den Disks des Backup-Servers.',
+    },
+    storeGone: {
+      means: 'Dort lassen sich Backups weder machen noch zurückholen.',
+      todo: 'Auf dem Backup-Server: Ist die Disk da und eingehängt (`lsblk`, `zpool status`)? Danach Datastore → Summary.',
+    },
+    storeFull: {
+      means: 'Ist er voll, wird kein Backup mehr gemacht. Auch das Aufräumen braucht etwas Platz.',
+      todo: 'Lass die Garbage Collection auf dem Backup-Server einmal laufen und prüf, ob sie geplant ist. Bringt das wenig, behalte weniger Backups oder bau Disks dazu.',
+    },
+    filling: {
+      means: 'Er wächst weiter wie in den letzten Wochen. Noch ist nichts kaputt.',
+      todo: 'Lösch, was niemand braucht, behalte weniger Backups oder plane rechtzeitig mehr Disks.',
+    },
+    noGc: {
+      means:
+        'Alte Backups verschwinden aus der Liste, aber ihren Platz gibt erst die Garbage Collection frei. Ohne sie füllt sich der Datastore. Das kann ein paar Tage warten.',
+      todo: 'Auf dem Backup-Server: Datastore → Prune & GC Jobs → Edit, täglich zum Beispiel um 03:00.',
+    },
+    jobSync: {
+      means:
+        'Die Kopie zum oder vom anderen Backup-Server ist nicht aktuell. Die Backups hier sind nicht betroffen.',
+      todo: 'Auf dem Backup-Server: Datastore → Sync Jobs → Show Log. Oft ist der andere Server aus, sein Name oder Fingerabdruck hat geändert, oder eine USB-Disk steckt nicht.',
+    },
+    jobVerify: {
+      means:
+        'Die Prüfung der gespeicherten Backups endete nicht gut: Sie hat vielleicht Schäden gefunden.',
+      todo: 'Auf dem Backup-Server: Datastore → Verify Jobs → Show Log nennt die Backups. Mach von diesen Gästen neue.',
+    },
+    jobPrune: {
+      means: 'Alte Backups werden nicht entfernt, der Datastore wächst also.',
+      todo: 'Auf dem Backup-Server: Datastore → Prune & GC Jobs → Show Log, dann „Run now“.',
+    },
+    jobGc: {
+      means: 'Der Platz entfernter Backups wird nicht frei, der Datastore wächst also.',
+      todo: 'Auf dem Backup-Server: Datastore → Content → Garbage Collect, und schau ins Protokoll. Sie braucht selbst etwas freien Platz.',
+    },
+    oldKey: {
+      means:
+        'StrataProx liest mit einem kleinen Skript auf dem Server. Das dortige ist älter als dieses StrataProx und sagt das nicht.',
+      todo: 'Richte die Verbindung neu ein: unter Verbindungen beim Server „Neu einrichten“. Das dauert eine Minute und ändert sonst nichts.',
+    },
+    noVerify: {
+      means: 'Ein Backup, das auf der Disk beschädigt wurde, fiele erst auf, wenn du es brauchst.',
+      todo: 'Auf dem Backup-Server: Datastore → Verify Jobs → Add, wöchentlich, und Backups nach 30 Tagen erneut prüfen.',
+    },
+  },
+};

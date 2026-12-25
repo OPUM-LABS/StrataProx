@@ -1,6 +1,11 @@
-import { Check, CircleHelp, X } from 'lucide-react';
+import { Check, ChevronRight, CircleHelp, X } from 'lucide-react';
 import type { CheckLine } from '../../engine/verifyServers.ts';
+import { LINE_HELP, type HelpId } from '../../engine/lineHelp.ts';
 import { useT } from '../../i18n/index.ts';
+import { LINE_GO } from '../../lib/lineHelpGo.ts';
+import { goToPart } from '../../lib/places.ts';
+import { toHash } from '../../lib/routes.ts';
+import { InlineCode } from '../ui/InlineCode.tsx';
 
 const ICON = {
   pass: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },
@@ -30,10 +35,73 @@ export function CheckLines({
               aria-hidden
             />
             <span className="sr-only">{was ? c.stateWas : c.state[l.state]}: </span>
-            <span className="break-words">{l.text}</span>
+            {l.help ? (
+              <Explained line={l} help={l.help} />
+            ) : (
+              <span className="break-words">{l.text}</span>
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+const URGENCY = {
+  now: 'bg-red-500/15 text-red-800 dark:text-red-300',
+  today: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  week: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+} as const;
+
+/** A line that opens: how urgent it is, what it means, what to do and where. */
+function Explained({ line, help }: { line: CheckLine; help: HelpId }) {
+  const t = useT().engine.lineHelp;
+  const go = LINE_GO[help];
+  const { means, todo } = t.lines[help];
+  const urgency = LINE_HELP[help];
+  const link =
+    'cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+  return (
+    <details className="group/line min-w-0 flex-1">
+      <summary className="flex cursor-pointer list-none flex-wrap items-start gap-x-2 gap-y-0.5 focus-visible:outline-2 focus-visible:outline-accent-500">
+        <span className="min-w-0 break-words">{line.text}</span>
+        {line.state === 'fail' && (
+          <span className={`rounded px-1.5 text-xs leading-5 font-medium ${URGENCY[urgency]}`}>
+            {t.urgency[urgency]}
+          </span>
+        )}
+        <ChevronRight
+          className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-open/line:rotate-90"
+          aria-hidden
+        />
+      </summary>
+      <dl className="mt-1 mb-2 flex max-w-prose flex-col gap-1.5 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
+        <div>
+          <dt className="text-xs font-medium text-slate-600 dark:text-slate-400">{t.means}</dt>
+          <dd>
+            <InlineCode text={means} />
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium text-slate-600 dark:text-slate-400">{t.todo}</dt>
+          <dd>
+            <InlineCode text={todo} />
+          </dd>
+        </div>
+        {go && (
+          <div>
+            {'part' in go ? (
+              <button type="button" className={link} onClick={() => goToPart(go.part)}>
+                {t.go}
+              </button>
+            ) : (
+              <a className={link} href={toHash(go.route)}>
+                {t.go}
+              </a>
+            )}
+          </div>
+        )}
+      </dl>
+    </details>
   );
 }

@@ -1,0 +1,357 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  ExternalLink,
+} from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import { serverViews, type ServerView } from '../../engine/serverView.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { runningState } from '../../lib/operation.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { ReadLine } from '../service/ReadLine.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { OperationPage } from './OperationPage.tsx';
+
+const link =
+  'font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+const muted = 'text-slate-600 dark:text-slate-400';
+const th = 'py-1.5 pr-4 text-left text-xs font-medium text-slate-600 dark:text-slate-400';
+const td = 'py-2 pr-4 align-top';
+const row = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
+
+/** The cluster as it runs, server by server. */
+function useServerViews(): ServerView[] {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const change = useProject((s) => s.change);
+  const asRuns = useProject((s) => s.asRuns);
+  const locale = useLocale();
+  return useMemo(() => {
+    const now = runningState({ config, servers, change, asRuns });
+    return serverViews(now.config, now.servers, locale);
+  }, [config, servers, change, asRuns, locale]);
+}
+
+const STATE = {
+  online: { icon: CircleCheck, className: 'text-emerald-700 dark:text-emerald-400' },
+  offline: { icon: CircleX, className: 'text-red-700 dark:text-red-400' },
+  unknown: { icon: CircleHelp, className: muted },
+} as const;
+
+function State({ s }: { s: ServerView }) {
+  const t = useT().servers;
+  const id = s.online === null ? 'unknown' : s.online ? 'online' : 'offline';
+  const { icon: Icon, className } = STATE[id];
+  return (
+    <span className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${className}`}>
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      {t.states[id]}
+    </span>
+  );
+}
+
+/** The RAM its running guests may take, as a bar and in words. */
+function Load({ s }: { s: ServerView }) {
+  const t = useT();
+  const all = s.facts?.memGib ?? null;
+  if (all === null || s.guestGb === null)
+    return <span className={muted}>{t.servers.notKnown}</span>;
+  const num = (n: number) => t.common.num(String(Math.round(n * 10) / 10));
+  const share = Math.min(1, s.guestGb / all);
+  return (
+    <span className="flex min-w-32 flex-col gap-1">
+      <span className="tabular-nums">{t.servers.loadOf(num(s.guestGb), num(all))}</span>
+      <span aria-hidden className="block h-1.5 rounded-full bg-slate-200 dark:bg-slate-800">
+        <span
+          className={`block h-full rounded-full ${share > 0.9 ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-500'}`}
+          style={{ width: `${share * 100}%` }}
+        />
+      </span>
+    </span>
+  );
+}
+
+function Updates({ s }: { s: ServerView }) {
+  const t = useT().servers;
+  if (!s.updates) return <span className={muted}>{t.notKnown}</span>;
+  const { total, restart } = s.updates;
+  const open = [total > 0 && t.packages(total), restart && t.restart].filter(Boolean);
+  return open.length === 0 ? (
+    <>{t.noUpdates}</>
+  ) : (
+    <span className="font-medium text-amber-800 dark:text-amber-300">{open.join(' · ')}</span>
+  );
+}
+
+const version = (s: ServerView) => s.facts?.pveVersion.replace(/^pve-manager\//, '').split('/')[0];
+
+/** All servers, or everything about one: address, load, guests, updates, disks and ports. */
+export function ServersView({ node }: { node?: number | undefined }) {
+  const t = useT().servers;
+  const list = useServerViews();
+  const one = list.find((s) => s.node === node);
+  return one ? (
+    <One s={one} />
+  ) : (
+    <OperationPage title={t.title} intro={t.intro}>
+      <FormSection id="op-servers" title={t.title}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-slate-800">
+                {[t.server, t.state, t.address, t.version, t.load, t.guests, t.updates].map((h) => (
+                  <th key={h} scope="col" className={th}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((s) => (
+                <tr key={s.node} className={row}>
+                  <th scope="row" className={`${td} text-left`}>
+                    <a href={toHash({ view: 'servers', node: s.node })} className={link}>
+                      {s.host}
+                    </a>
+                    {s.label && (
+                      <span className={`block text-xs font-normal ${muted}`}>{s.label}</span>
+                    )}
+                  </th>
+                  <td className={td}>
+                    <State s={s} />
+                  </td>
+                  <td className={`${td} font-mono text-xs leading-5`}>
+                    {s.address ?? '–'}
+                    {!s.addressRead && (
+                      <span className={`block font-sans ${muted}`}>{t.planned}</span>
+                    )}
+                  </td>
+                  <td className={td}>
+                    {version(s) ?? <span className={muted}>{t.notKnown}</span>}
+                  </td>
+                  <td className={td}>
+                    <Load s={s} />
+                  </td>
+                  <td className={`${td} tabular-nums`}>
+                    {s.guests?.length ?? <span className={muted}>{t.notKnown}</span>}
+                  </td>
+                  <td className={td}>
+                    <Updates s={s} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ReadLine />
+      </FormSection>
+    </OperationPage>
+  );
+}
+
+function One({ s }: { s: ServerView }) {
+  const T = useT();
+  const t = T.servers;
+  const dates = useDateLocale();
+  const f = s.facts;
+  const num = (n: number) => T.common.num(String(Math.round(n * 10) / 10));
+  const bytes = (n: number) =>
+    n >= 1e12
+      ? `${T.common.num(String(Math.round(n / 1e10) / 100))} TB`
+      : `${Math.round(n / 1e9)} GB`;
+  const gbps = (mbps: number | null) => (mbps ? num(mbps / 1000) : null);
+  const facts: [string, ReactNode][] = [
+    [
+      t.address,
+      s.address && (
+        <span className="font-mono">
+          {s.address}
+          {!s.addressRead && <span className={`font-sans ${muted}`}> ({t.planned})</span>}
+        </span>
+      ),
+    ],
+    [t.bmc, s.bmc && t.bmcPlanned(s.bmc)],
+    [t.version, version(s)],
+    [t.model, f && [f.hardware.vendor, f.hardware.product].filter(Boolean).join(' ')],
+    [t.serial, f?.hardware.serial && <span className="font-mono">{f.hardware.serial}</span>],
+    [
+      t.rack,
+      s.rack ? (
+        t.rackAt(s.rack.name, s.rack.from, s.rack.to)
+      ) : (
+        <a href={toHash({ view: 'wizard', step: 'rooms' })} className={link}>
+          {t.toRack}
+        </a>
+      ),
+    ],
+    [t.cpu, f?.cpu && t.cpuText(f.cpu.model, f.cpu.sockets, f.cpu.sockets * f.cpu.coresPerSocket)],
+    [t.ram, f?.memGib && t.gb(num(f.memGib))],
+    [t.bios, f?.hardware.bios],
+    [
+      t.readAt,
+      f &&
+        new Date(f.collectedAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+    ],
+  ];
+  const least = f?.memoryPeaks?.month?.ram ?? f?.memoryPeaks?.day?.ram;
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <a
+            href={toHash({ view: 'servers' })}
+            className={`inline-flex items-center gap-1 text-sm ${link}`}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {t.back}
+          </a>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight wrap-anywhere">{s.host}</h1>
+          <p className="mt-1 text-sm">
+            <State s={s} />
+            {s.label && <span className={muted}> · {s.label}</span>}
+          </p>
+        </div>
+        {s.address && (
+          <a
+            href={`https://${s.address}:8006`}
+            target="_blank"
+            rel="noreferrer"
+            title={t.webTitle(s.host)}
+            className="inline-flex items-center gap-2 rounded-sm border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:hover:bg-slate-900"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden />
+            {t.web}
+          </a>
+        )}
+      </header>
+      <FormSection id="server-facts" title={t.facts} {...(f ? {} : { description: t.notRead })}>
+        <dl className="grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
+          {facts.map(([k, v]) => (
+            <div
+              key={k}
+              className="flex justify-between gap-4 border-b border-slate-200 py-2 dark:border-slate-800"
+            >
+              <dt className={muted}>{k}</dt>
+              <dd className="text-right wrap-anywhere">
+                {v || <span className={muted}>{t.notKnown}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </FormSection>
+      <FormSection id="server-guests" title={s.guests ? t.guestsOn(s.guests.length) : t.guests}>
+        <div className="max-w-md text-sm">
+          <p className="mb-1 font-medium">{t.load}</p>
+          <Load s={s} />
+          <p className={`mt-1 text-xs ${muted}`}>{t.loadText}</p>
+          {least && (
+            <p className={`mt-1 text-xs ${muted}`}>
+              {t.leastRam(num(least.freeGb), new Date(least.at).toLocaleDateString(dates))}
+            </p>
+          )}
+        </div>
+        {!s.guests ? (
+          <p className="text-sm">{t.guestsUnknown}</p>
+        ) : s.guests.length === 0 ? (
+          <p className="text-sm">{t.noGuests}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-slate-200 text-sm dark:divide-slate-800">
+            {s.guests.map((g) => (
+              <li key={g.id} className="flex flex-wrap justify-between gap-x-4 py-1.5">
+                <a href={toHash({ view: 'guests', guest: g.id })} className={link}>
+                  {g.name || g.id} <span className="font-normal">({g.id})</span>
+                </a>
+                <span className={`tabular-nums ${muted}`}>
+                  {[
+                    g.running ? t.running : t.stopped,
+                    `${g.cores} vCPU`,
+                    t.gb(num(g.memoryGb)),
+                    g.check?.ha && t.ha,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </FormSection>
+      <FormSection id="server-updates" title={t.updates}>
+        <p className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <Updates s={s} />
+          <a
+            href={toHash({ view: 'updates' })}
+            className={`inline-flex items-center gap-1 ${link}`}
+          >
+            {t.toUpdates}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </a>
+        </p>
+      </FormSection>
+      {f && f.disks.length > 0 && (
+        <FormSection id="server-disks" title={t.disks(f.disks.length)}>
+          <Table
+            head={[t.disk, t.size, t.model, t.serial, t.wear, '']}
+            rows={f.disks.map((d) => [
+              <span className="font-mono">{d.name}</span>,
+              bytes(d.sizeBytes),
+              d.model || '–',
+              <span className="font-mono text-xs">{d.serial || '–'}</span>,
+              typeof d.wear?.used === 'number' ? `${Math.round(d.wear.used)} %` : '–',
+              d.used ? t.used : t.free,
+            ])}
+          />
+        </FormSection>
+      )}
+      {f && f.nics.length > 0 && (
+        <FormSection id="server-ports" title={t.ports(f.nics.length)}>
+          <Table
+            head={[t.port, t.speed, t.goesTo, t.mac]}
+            rows={f.nics.map((n) => {
+              const to = f.live.neighbours?.find((x) => x.nic === n.name);
+              return [
+                <span className="font-mono">{n.name}</span>,
+                t.speedText(gbps(n.speedMbps), gbps(n.maxMbps)),
+                to ? [to.name, to.port].filter(Boolean).join(' · ') : '–',
+                <span className="font-mono text-xs">{n.mac || '–'}</span>,
+              ];
+            })}
+          />
+        </FormSection>
+      )}
+    </div>
+  );
+}
+
+function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[520px] text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 dark:border-slate-800">
+            {head.map((h, i) => (
+              <th key={i} scope="col" className={th}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((cells, i) => (
+            <tr key={i} className={row}>
+              {cells.map((c, j) => (
+                <td key={j} className="py-1.5 pr-4 align-top">
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

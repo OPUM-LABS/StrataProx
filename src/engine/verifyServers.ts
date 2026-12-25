@@ -1,3 +1,4 @@
+import type { HelpId } from './lineHelp.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { nodeCompute } from '../model/derive.ts';
 import {
@@ -37,6 +38,8 @@ export interface CheckLine {
   text: string;
   /** Names the matter when the text also counts, e.g. hours. */
   key?: string;
+  /** What it means and what to do, for a red line of a running cluster. */
+  help?: HelpId;
   /** Where the design says how it should be. */
   go?: { step: WizardStep; field?: string };
   /** What the design can take over from the server. */

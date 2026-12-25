@@ -75,10 +75,16 @@ export function GuestUsage() {
     space && {
       name: u.disk,
       used: num(formatTb(dataTb)),
-      of: num(formatTb(space.usableTb)),
-      share: dataTb / space.usableTb,
-      tight: space.recommendedTb / space.usableTb,
-      note: u.diskNote,
+      // One number to go by: what it should be filled to, not all there is.
+      of: num(formatTb(space.recommendedTb)),
+      share: dataTb / space.recommendedTb,
+      tight: 0.9,
+      note: [
+        dataTb < space.recommendedTb && u.diskFree(num(formatTb(space.recommendedTb - dataTb))),
+        u.diskOf(num(formatTb(space.usableTb))),
+      ]
+        .filter(Boolean)
+        .join(' · '),
     },
   ].filter((b) => b !== null && b !== false);
   return (

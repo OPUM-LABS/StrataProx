@@ -1,0 +1,24 @@
+import type { HelpId } from '../engine/lineHelp.ts';
+import type { Part } from './places.ts';
+import type { Route } from './routes.ts';
+
+/** Where a red line leads: to a part of Operation, or to a page. Nothing where only a server helps. */
+export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>> = {
+  offline: { route: { view: 'servers' } },
+  ceph: { route: { view: 'change' } },
+  zfs: { route: { view: 'change' } },
+  uncovered: { part: 'guest-backups' },
+  backupFailed: { part: 'guest-backups' },
+  storedNone: { part: 'guest-backups' },
+  storedOld: { part: 'guest-backups' },
+  storedDamaged: { part: 'guest-backups' },
+  storeGone: { part: 'backup-server' },
+  storeFull: { part: 'backup-server' },
+  jobSync: { part: 'backup-server' },
+  jobVerify: { part: 'backup-server' },
+  jobPrune: { part: 'backup-server' },
+  jobGc: { part: 'backup-server' },
+  noGc: { part: 'backup-server' },
+  noVerify: { part: 'backup-server' },
+  oldKey: { part: 'connected-servers' },
+};

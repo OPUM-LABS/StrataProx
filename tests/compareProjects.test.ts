@@ -11,7 +11,7 @@ describe('variant comparison', () => {
   it('shows no difference between a project and its copy', () => {
     const a = sample('ceph-3-node');
     const groups = compareProjects(a, structuredClone(a));
-    expect(groups[0]!.title).toBe('Health');
+    expect(groups[0]!.title).toBe('Design check');
     expect(groups.flatMap((g) => g.rows).some((r) => r.differs)).toBe(false);
   });
 

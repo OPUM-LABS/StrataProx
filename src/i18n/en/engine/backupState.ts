@@ -3,8 +3,11 @@ export const backupState = {
   withDays: (guest: string, days: number) => `${guest}: ${days} days`,
   none: (guests: string) => `In a backup job, but no backup is there: ${guests}`,
   old: (guests: string) => `The newest backup is too old: ${guests}`,
-  fresh: (n: number, days: number) =>
-    `The newest backup of ${n === 1 ? 'the guest' : `all ${n} guests`} is younger than ${days} days.`,
+  /** `others`: guests in no job, as far as anybody knows. */
+  fresh: (n: number, days: number, others: number) =>
+    others === 0
+      ? `The newest backup of ${n === 1 ? 'the guest' : `all ${n} guests`} is younger than ${days} days.`
+      : `The newest backup of the ${n === 1 ? 'guest' : `${n} guests`} known to be in a job is younger than ${days} days. Of ${others} more, no job is known.`,
   damaged: (guests: string) =>
     `The backup server found damage in the newest backup of: ${guests}. Make a new one now.`,
   checked: (n: number) =>
@@ -21,7 +24,7 @@ export const backupState = {
   noGc: (host: string, store: string) =>
     `${host}: no garbage collection is scheduled for ${store}, so deleted backups go on taking space.`,
   jobs: {
-    sync: (store: string) => `the copy of ${store}`,
+    sync: (store: string) => `the copy job of the datastore ${store}`,
     verify: (store: string) => `the check of the backups in ${store}`,
     prune: (store: string) => `clearing out old backups in ${store}`,
     gc: (store: string) => `freeing the space in ${store}`,

@@ -34,8 +34,7 @@ export const health: Translation<typeof en> = {
     toPending: 'Zur Seite „Ändern“',
     planText:
       'Der Cluster läuft, das ist also Arbeit an ihm. StrataProx beginnt eine Änderung mit jedem Schritt; auf den Servern passiert nichts von selbst.',
-    score: (from, to) =>
-      from === to ? `Gesundheit bleibt bei ${to}` : `Gesundheit ${from} → ${to}`,
+    score: (from, to) => (from === to ? `Die Planung bleibt bei ${to}` : `Planung ${from} → ${to}`),
     left: {
       warning: 'Eine Warnung dazu bleibt.',
       info: 'Eine Empfehlung dazu bleibt.',
@@ -137,7 +136,7 @@ export const health: Translation<typeof en> = {
       'Du hast entschieden, damit zu leben. Sie kommen zurück, wenn sich die Einstellungen dahinter ändern. An dem Tag, an dem du sie wieder ansehen willst, sind sie eine Aufgabe auf der Seite Betrieb.',
     unknown: 'Fragen',
     unknownText:
-      'Das sagt kein Server, darum zählt es noch nicht bei der Gesundheit. Beantworte, was du weisst; auch die Dokumente nutzen die Antworten.',
+      'Das sagt kein Server, darum zählt es noch nicht bei der Note. Beantworte, was du weisst; auch die Dokumente nutzen die Antworten.',
     recommendations: 'Empfehlungen',
     recommendationsText: 'Gut zu wissen. Sie kosten keine Punkte.',
     hidden: 'Ausgeblendete Empfehlungen',
@@ -202,8 +201,8 @@ export const health: Translation<typeof en> = {
     change: 'Ändern',
     open: (n) =>
       n === 1
-        ? '1 Frage bleibt offen. Sie zählt nicht bei der Gesundheit.'
-        : `${n} Fragen bleiben offen. Sie zählen nicht bei der Gesundheit.`,
+        ? '1 Frage bleibt offen. Sie zählt nicht bei der Note.'
+        : `${n} Fragen bleiben offen. Sie zählen nicht bei der Note.`,
     askAgain: 'Nochmals fragen',
     done: 'Alle Fragen sind beantwortet.',
     go: 'Fragen beantworten',
@@ -247,9 +246,9 @@ export const health: Translation<typeof en> = {
   },
   score: {
     notYet: 'Noch nicht bewertet: Beantworte die ersten Fragen der Planung.',
-    ariaLabel: (score, verdict) => `Gesundheit ${score} von 100: ${verdict}`,
-    caption: 'Gesundheit',
-    of: (score) => `Gesundheit ${score} von 100`,
+    ariaLabel: (score, verdict) => `Planung ${score} von 100: ${verdict}`,
+    caption: 'Planung',
+    of: (score) => `${score} von 100`,
     how: 'So kommt die Zahl zustande',
     start: 'Am Anfang',
     critical: (n, each) => (n === 1 ? '1 kritischer Befund' : `${n} kritische Befunde, je ${each}`),

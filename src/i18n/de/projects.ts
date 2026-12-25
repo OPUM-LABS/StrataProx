@@ -68,7 +68,7 @@ export const projects: Translation<typeof en> = {
     duplicate: (name) => `${name} als Variante duplizieren`,
     export: (name) => `${name} als Datei exportieren`,
     reset: (name) => `${name} auf die Vorgaben zurücksetzen`,
-    score: (score) => `Gesundheit ${score} von 100`,
+    score: (score) => `Planung ${score} von 100`,
     steps: (done, total) => `${done} von ${total} Schritten erledigt`,
     problems: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Sachen stimmen nicht`),
     due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
@@ -490,7 +490,7 @@ export const projects: Translation<typeof en> = {
       'Gelbes Dreieck: Dein Cluster ist anders, als der Plan es zeigen kann. Fragezeichen: Die Server sagen es nicht.',
     gaps: 'Mögliche Lücken',
     gapsHint: (score) =>
-      `Was die Prüfung an diesem Cluster findet. Gesundheit: ${score} von 100; nicht Bekanntes zählt nicht.`,
+      `Was die Prüfung an diesem Cluster findet. Die Planung: ${score} von 100; nicht Bekanntes zählt nicht.`,
     gapsCreated: 'Die Prüfung im Projekt zeigt dasselbe, mit Links.',
     noGaps: 'Nichts gefunden.',
     found: 'Erkannt',

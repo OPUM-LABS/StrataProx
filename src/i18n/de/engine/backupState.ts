@@ -5,8 +5,10 @@ export const backupState: Translation<typeof en> = {
   withDays: (guest, days) => `${guest}: ${days} Tage`,
   none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
   old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,
-  fresh: (n, days) =>
-    `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`,
+  fresh: (n, days, others) =>
+    others === 0
+      ? `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`
+      : `Das neuste Backup ${n === 1 ? 'des Gastes' : `der ${n} Gäste`}, von denen ein Job bekannt ist, ist jünger als ${days} Tage. Von ${others} weiteren ist kein Job bekannt.`,
   damaged: (guests) =>
     `Der Backup-Server fand Schäden im neusten Backup von: ${guests}. Mach jetzt ein neues.`,
   checked: (n) =>
@@ -22,7 +24,7 @@ export const backupState: Translation<typeof en> = {
   noGc: (host, store) =>
     `${host}: Für ${store} ist keine Garbage Collection eingeplant, gelöschte Backups brauchen also weiter Platz.`,
   jobs: {
-    sync: (store) => `die Kopie von ${store}`,
+    sync: (store) => `der Kopier-Job des Datastores ${store}`,
     verify: (store) => `die Prüfung der Backups in ${store}`,
     prune: (store) => `das Ausmisten alter Backups in ${store}`,
     gc: (store) => `das Freigeben von Platz in ${store}`,

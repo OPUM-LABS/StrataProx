@@ -8,6 +8,7 @@ import { output as deOutput } from './de/output.ts';
 import { projects as deProjects } from './de/projects.ts';
 import { rules as deRules } from './de/rules/index.ts';
 import { security as deSecurity } from './de/security.ts';
+import { servers as deServers } from './de/servers.ts';
 import { service as deService } from './de/service.ts';
 import { storage as deStorage } from './de/storage.ts';
 import { ups as deUps } from './de/ups.ts';
@@ -22,6 +23,7 @@ import { output } from './en/output.ts';
 import { projects } from './en/projects.ts';
 import { rules } from './en/rules/index.ts';
 import { security } from './en/security.ts';
+import { servers } from './en/servers.ts';
 import { service } from './en/service.ts';
 import { storage } from './en/storage.ts';
 import { ups } from './en/ups.ts';
@@ -42,6 +44,7 @@ export const en = {
   guests,
   security,
   guided,
+  servers,
   ups,
   service,
 };
@@ -60,6 +63,7 @@ export const de: Translation<Messages> = {
   guests: deGuests,
   security: deSecurity,
   guided: deGuided,
+  servers: deServers,
   ups: deUps,
   service: deService,
 };

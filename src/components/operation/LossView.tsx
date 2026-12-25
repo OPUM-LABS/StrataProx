@@ -1,8 +1,12 @@
 import { ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { derive } from '../../model/derive.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { BackupServerSection } from '../wizard/BackupServerSection.tsx';
+import { GuestBackupsSection } from '../wizard/GuestBackupsSection.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { ReadyPanel } from './ReadyPanel.tsx';
 import { RestoreTestPanel } from './RestoreTestPanel.tsx';
@@ -11,12 +15,15 @@ import { RestoreTestPanel } from './RestoreTestPanel.tsx';
 export function LossView() {
   const t = useT();
   const o = t.output.operation;
+  const pbs = useProject((s) => derive(s.config).usesPbs);
   return (
     <OperationPage title={o.loss} intro={o.lossText}>
       <RestoreTestPanel />
       <FormSection id="op-ready" title={t.projects.ready.title} description={t.projects.ready.text}>
         <ReadyPanel />
       </FormSection>
+      <GuestBackupsSection />
+      {pbs && <BackupServerSection />}
       <AfterLoss />
     </OperationPage>
   );

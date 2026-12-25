@@ -123,7 +123,9 @@ describe('the state of the cluster before a change', () => {
     const uncovered = of((s) => {
       s.cluster.jobs = 'vzdump: a\n\tschedule 22:30\n\tvmid 100\n\tenabled 1\n\tstorage backup1';
     });
-    expect(uncovered[0]).toEqual({ state: 'fail', text: 'No backup job covers: gpu (101), dns (200)' }); // prettier-ignore
+    expect(uncovered[0]).toMatchObject({
+      ...{ state: 'fail', text: 'No backup job covers: gpu (101), dns (200)', help: 'uncovered' },
+    });
     const veeam = { ...base, backup: { ...base.backup, solution: 'veeam' as const } };
     expect(of(() => {}, veeam).map((l) => l.state)).toEqual(['unknown']);
   });

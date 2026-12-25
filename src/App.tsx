@@ -35,6 +35,7 @@ import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
 import { LossView } from './components/operation/LossView.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
+import { ServersView } from './components/operation/ServersView.tsx';
 import { StatusView } from './components/operation/StatusView.tsx';
 import { TasksView } from './components/operation/TasksView.tsx';
 import { operationPage, topTab } from './lib/places.ts';
@@ -420,6 +421,8 @@ export default function App() {
               <DocsView />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
+            ) : route.view === 'servers' ? (
+              <ServersView key={activeId} node={route.node} />
             ) : route.view === 'tasks' ? (
               <TasksView key={activeId} />
             ) : route.view === 'status' ? (

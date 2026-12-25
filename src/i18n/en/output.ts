@@ -566,7 +566,35 @@ export const output = {
     lossText: 'Whether everything would come back: tested, prepared, and the way back.',
     statusText: 'How the servers are, how they changed, and who may do what on them.',
     lastRead: 'What the last read tells',
+    verdict: {
+      says: {
+        unknown: (alone: boolean) => `How the ${alone ? 'server' : 'cluster'} is now is not known`,
+        stands: (alone: boolean): string =>
+          alone
+            ? 'The server cannot be controlled'
+            : 'The cluster has no majority: nothing can be started or changed',
+        now: (alone: boolean) => `The ${alone ? 'server' : 'cluster'} has a fault that cannot wait`,
+        today: (alone: boolean) =>
+          `The ${alone ? 'server' : 'cluster'} runs, but something needs you today`,
+        week: (alone: boolean) => `The ${alone ? 'server' : 'cluster'} runs. Nothing is urgent`,
+        mostly: (alone: boolean) =>
+          `The ${alone ? 'server' : 'cluster'} runs. What could be read is in order`,
+        good: (alone: boolean) =>
+          `The ${alone ? 'server' : 'cluster'} runs, and everything is in order`,
+      },
+      counts: {
+        now: (n: number) => `${n} now`,
+        today: (n: number) => `${n} today`,
+        week: (n: number) => `${n} this week`,
+      },
+      due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
+    },
     glance: {
+      online: (n: number, all: number) => `${n} of ${all} servers online`,
+      ready: (open: number, all: number) =>
+        open === 0 ? 'ready for a loss' : `${open} of ${all} points open for a loss`,
+      wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+      levels: { good: 'in order', warn: 'something to do', bad: 'urgent', unknown: 'not known' },
       read: (at: string) => `read on ${at}`,
       neverRead: 'not read yet',
       unknown: 'not known yet',
@@ -599,10 +627,7 @@ export const output = {
     notBuiltText:
       'What is here begins once it runs. Until then the deployment plan leads from step to step.',
     today: 'Today',
-    allWell: 'Nothing is due, and the last read found nothing wrong.',
     nothingDue: 'No task is due.',
-    nothingWrong: 'No task is due, and the last read found nothing wrong.',
-    nothingUrgent: 'No task is due, and what could be read is fine.',
     open: {
       title: 'Still open',
       unknown: (n: number) =>

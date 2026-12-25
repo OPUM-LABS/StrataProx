@@ -16,6 +16,7 @@ import { guestCreate } from './guestCreate.ts';
 import { inventory } from './inventory.ts';
 import { markdown } from './markdown.ts';
 import { backupState } from './backupState.ts';
+import { lineHelp } from './lineHelp.ts';
 import { forecast } from './forecast.ts';
 import { verify } from './verify.ts';
 import { network } from './network.ts';
@@ -53,6 +54,7 @@ export const engine = {
   summary,
   topology,
   backupState,
+  lineHelp,
   forecast,
   verify,
 };

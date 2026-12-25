@@ -1,0 +1,37 @@
+/**
+ * What a red line of the last read means: how urgent it is, and where to go for it. The words are
+ * in the texts (`engine.lineHelp`), so that every page says the same about one matter.
+ */
+
+/** `now`: something stands still, or is about to. `today`: the next fault would hurt. */
+export type Urgency = 'now' | 'today' | 'week';
+
+export const LINE_HELP = {
+  notQuorate: 'now',
+  offline: 'now',
+  linksDown: 'today',
+  ceph: 'now',
+  ha: 'today',
+  storageOff: 'now',
+  zfs: 'today',
+  firewallOff: 'week',
+  firewallStopped: 'today',
+  uncovered: 'today',
+  backupFailed: 'today',
+  storedNone: 'today',
+  storedOld: 'today',
+  storedDamaged: 'today',
+  storeGone: 'now',
+  storeFull: 'today',
+  filling: 'week',
+  noGc: 'week',
+  jobSync: 'week',
+  jobVerify: 'week',
+  jobPrune: 'week',
+  jobGc: 'week',
+  noVerify: 'week',
+  oldKey: 'week',
+} as const satisfies Record<string, Urgency>;
+export type HelpId = keyof typeof LINE_HELP;
+
+export const URGENCIES: readonly Urgency[] = ['now', 'today', 'week'];

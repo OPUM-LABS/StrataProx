@@ -123,7 +123,7 @@ describe('the backup server', () => {
     expect(about((b) => (b.usage[0].error = 'gone')).join()).toContain('does not answer');
     expect(about((b) => (b.jobs.verify = [])).join()).toContain('fail: bkp1: no job checks the stored backups'); // prettier-ignore
     const failed = about((b) => (b.jobs.sync[0]['last-run-state'] = 'connection refused'));
-    expect(failed.join()).toContain('fail: bkp1: the copy of store1 failed the last time');
+    expect(failed.join()).toContain('fail: bkp1: the copy job of the datastore store1 failed the last time');
     const never = about((b) => {
       delete b.jobs.verify[0]['last-run-state'];
       delete b.jobs.verify[0]['last-run-endtime'];

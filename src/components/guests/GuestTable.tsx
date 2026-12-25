@@ -4,6 +4,7 @@ import { guestNotices, guestTotals } from '../../engine/guestList.ts';
 import { GUEST_VIEW, guestRows } from '../../engine/guestStatus.ts';
 import {
   guestTable,
+  FROM_READS,
   NUMBERS,
   sortTable,
   TABLE_VIEWS,
@@ -16,7 +17,9 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { csvFile } from '../../lib/csv.ts';
 import { downloadText } from '../../lib/download.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { goToPart } from '../../lib/places.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { openReadWindow } from '../../store/readWindow.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -104,6 +107,11 @@ export function GuestTable() {
     disk: num(total.diskGb),
   };
   const nameOf = (c: TableSort) => t.col[c];
+  /** Columns with nothing in them because no read tells it: a dash alone says nothing. */
+  const read = Object.keys(servers).length > 0;
+  const empty = columns.filter(
+    (c) => FROM_READS.has(c) && table.length > 0 && table.every((r) => r.cells[c].sort === null),
+  );
 
   const save = () =>
     downloadText(
@@ -163,6 +171,18 @@ export function GuestTable() {
         <p className="text-sm">{l.empty}</p>
       ) : (
         <>
+          {empty.length > 0 && (
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span>{t.emptyWhy(empty.map(nameOf).join(', '), read)}</span>
+              <button
+                type="button"
+                onClick={() => (read ? goToPart('connected-servers') : openReadWindow('state'))}
+                className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+              >
+                {read ? t.emptyRenew : t.emptyRead}
+              </button>
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Segmented
               label={t.show}

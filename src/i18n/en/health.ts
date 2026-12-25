@@ -37,7 +37,7 @@ export const health = {
     planText:
       'The cluster runs, so this is work on it. StrataProx starts a change with every step; nothing happens on the servers by itself.',
     score: (from: number, to: number) =>
-      from === to ? `Health stays at ${to}` : `Health ${from} → ${to}`,
+      from === to ? `The design stays at ${to}` : `Design ${from} → ${to}`,
     left: {
       warning: 'A warning about it stays.',
       info: 'A recommendation about it stays.',
@@ -250,9 +250,9 @@ export const health = {
   },
   score: {
     notYet: 'Not rated yet: answer the first questions of the design.',
-    ariaLabel: (score: number, verdict: string) => `Health ${score} of 100: ${verdict}`,
-    caption: 'Health',
-    of: (score: number) => `Health ${score} of 100`,
+    ariaLabel: (score: number, verdict: string) => `Design ${score} of 100: ${verdict}`,
+    caption: 'Design',
+    of: (score: number) => `${score} of 100`,
     how: 'How the number comes about',
     start: 'To begin with',
     critical: (n: number, each: number) =>

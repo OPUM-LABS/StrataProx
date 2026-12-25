@@ -70,6 +70,7 @@ export function forecastLines(days: DaySummary[], locale: Locale): CheckLine[] {
     .sort((a, b) => a.left - b.left)
     .map(({ trend, left }) => ({
       state: 'fail' as const,
+      help: 'filling' as const,
       key: `forecast:${trend.key}`,
       text: t.full([trend.host, trend.name].filter(Boolean).join(' '), Math.round(trend.points.at(-1)!.value), inDays(left, locale)), // prettier-ignore
     }));

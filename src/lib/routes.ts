@@ -76,6 +76,8 @@ export type Route =
   | { view: 'tasks' }
   /** How the servers are by their last read, and how they changed. */
   | { view: 'status' }
+  /** The servers, or everything about the one with this number. */
+  | { view: 'servers'; node?: number }
   /** Whether everything would come back after a loss. */
   | { view: 'loss' }
   /** A running cluster beside its design. */
@@ -126,6 +128,8 @@ export function parseHash(hash: string): Route {
   if (view === 'guests' && sub === 'table') return { view, table: true };
   if (view === 'guests')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
+  if (view === 'servers')
+    return /^[1-9]\d?$/.test(sub ?? '') ? { view, node: Number(sub) } : { view };
   if (isOneOf(PLAIN_VIEWS, view)) return { view };
   // Once the last stage of the plan.
   if (view === 'output' && sub === 'operate') return { view: 'operation' };
@@ -146,6 +150,7 @@ export function toHash(route: Route): string {
   if (route.view === 'guests' && route.guide) return '#/guests/guide';
   if (route.view === 'guests' && route.table) return '#/guests/table';
   if (route.view === 'guests') return route.guest ? `#/guests/${route.guest}` : '#/guests';
+  if (route.view === 'servers') return route.node ? `#/servers/${route.node}` : '#/servers';
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
   if (route.view === 'compare')

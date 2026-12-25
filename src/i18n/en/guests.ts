@@ -408,6 +408,7 @@ export const guests = {
       draft: 'Draft',
       draftHint:
         'Only an idea or planned for later: not in the totals, the documentation or the comparison. Its ID, name and IP address stay reserved.',
+      untold: 'The server did not say how it is set there.',
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
     },
@@ -676,7 +677,8 @@ export const guests = {
     disk: 'Main storage',
     of: (used: string, total: string) => `${used} of ${total}`,
     oneDown: 'with one server down',
-    diskNote: 'size of the disks, the most they can fill',
+    diskFree: (tb: string) => `${tb} left`,
+    diskOf: (tb: string) => `${tb} in all; the rest is the reserve for failures and growth`,
     vcpus: (n: number) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
     good: 'Fits',
     tight: 'Tight',
@@ -743,7 +745,36 @@ export const guests = {
     },
   },
   /** All guests side by side. */
+  now: {
+    title: 'How it is now',
+    runsOn: 'Runs on',
+    running: 'is on',
+    off: 'is off',
+    cpu: 'CPU',
+    cores: (n: number) => (n === 1 ? '1 core' : `${n} cores`),
+    ram: 'RAM',
+    gb: (n: string) => `${n} GB`,
+    peak: (percent: number) => `at most ${percent} % in a month`,
+    peakUnknown: 'load not read',
+    backup: 'Last backup',
+    sound: 'checked, sound',
+    unchecked: 'not checked yet',
+    damaged: 'damaged',
+    none: 'There is no backup',
+    inJob: 'in a job; its backups were not read',
+    onboot: 'Starts with its server',
+    ha: 'Restarts elsewhere (HA)',
+    yes: 'yes',
+    no: 'no',
+    unknown: 'not known',
+  },
   table: {
+    emptyWhy: (columns: string, read: boolean) =>
+      read
+        ? `Empty, because the servers did not tell it: ${columns}. The connection still reads with an older script.`
+        : `Empty, because the servers were not read yet: ${columns}.`,
+    emptyRenew: 'Set the connection up again',
+    emptyRead: 'Read the servers',
     open: 'Compare in a table',
     title: 'Compare the guests',
     intro:

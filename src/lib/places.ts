@@ -5,6 +5,7 @@ import { goToSection } from './sections.ts';
 /** The pages under Operation; the left column shows them all, whichever is open. */
 export const OPERATION_VIEWS = [
   'operation',
+  'servers',
   'tasks',
   'updates',
   'security',
@@ -37,6 +38,8 @@ export const PARTS = {
   'op-restore': 'loss',
   'op-ready': 'loss',
   'op-loss': 'loss',
+  'guest-backups': 'loss',
+  'backup-server': 'loss',
   'connected-servers': 'connections',
   'connected-devices': 'connections',
 } as const satisfies Record<string, OperationView>;

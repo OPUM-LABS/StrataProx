@@ -45,6 +45,7 @@ import { RealDevices } from './RealDevices.tsx';
 import { ImagePicker } from './ImagePicker.tsx';
 import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
 import { GuestKeyField } from './GuestKeyField.tsx';
+import { GuestNow } from './GuestNow.tsx';
 import { GuestNext } from './GuestNext.tsx';
 import { IsoPicker } from './IsoPicker.tsx';
 import { GuestNotes } from './GuestNotes.tsx';
@@ -101,6 +102,8 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const { status, check } = guestStatus(guest, live, locale);
   const onServers = !!check?.live && sameKind(guest, check.live);
+  /** It exists, but the read does not say how these are set there. */
+  const untold = onServers && !check?.live?.check;
   const shown = withRealGraphics(guest, onServers ? check.live : null, servers);
   const number = (
     key: 'cores' | 'memoryGb' | 'diskGb',
@@ -156,6 +159,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
           </Button>
         </div>
       </header>
+      {onServers && check?.live && <GuestNow live={check.live} />}
       <GuestNext
         guest={guest}
         status={status}
@@ -317,9 +321,19 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
             checked={guest.draft}
             onChange={(draft) => set({ draft })}
           />
-          <Toggle label={f.onboot} checked={guest.onboot} onChange={(onboot) => set({ onboot })} />
+          <Toggle
+            label={f.onboot}
+            {...(untold ? { description: f.untold } : {})}
+            checked={guest.onboot}
+            onChange={(onboot) => set({ onboot })}
+          />
           {config.cluster.deployment === 'cluster' && (
-            <Toggle label={f.ha} checked={guest.ha} onChange={(ha) => set({ ha })} />
+            <Toggle
+              label={f.ha}
+              {...(untold ? { description: f.untold } : {})}
+              checked={guest.ha}
+              onChange={(ha) => set({ ha })}
+            />
           )}
         </FormSection>
 

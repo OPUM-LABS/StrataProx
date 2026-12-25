@@ -6,6 +6,7 @@ import {
   LifeBuoy,
   ListTodo,
   Plug,
+  Server,
   ShieldCheck,
 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
@@ -29,6 +30,7 @@ export function OperationRail({ current }: { current: OperationView }) {
           ...{ route: { view: 'operation' }, title: o.today, icon: CalendarCheck },
           ...{ count: n.today, countLabel: o.waiting(n.today) },
         },
+        { route: { view: 'servers' }, title: t.servers.title, icon: Server },
         { route: { view: 'tasks' }, title: t.output.view.routines.title, icon: ListTodo },
         {
           ...{ route: { view: 'updates' }, title: t.guided.updates.section, icon: DownloadCloud },

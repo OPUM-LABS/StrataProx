@@ -17,6 +17,7 @@ const OLD_DAYS = 8;
 const CHECKED_DAYS = 40;
 /** From here on a datastore has to be looked at; garbage collection needs room itself. */
 const FULL = 0.85;
+const JOB_HELP = { sync: 'jobSync', verify: 'jobVerify', prune: 'jobPrune', gc: 'jobGc' } as const;
 /** Names in a line. */
 const NAMED = 8;
 
@@ -85,7 +86,12 @@ export function storedLines(
   // Also of a guest in no job: it may be the only copy there is.
   const damaged = guests.filter((g) => newestBackup(stored, g.id)?.verified === false).map(nameOf);
   if (damaged.length > 0)
-    lines.push({ state: 'fail', key: 'stored:damaged', text: t.damaged(list(damaged)) });
+    lines.push({
+      state: 'fail',
+      help: 'storedDamaged',
+      key: 'stored:damaged',
+      text: t.damaged(list(damaged)),
+    });
   const covered = guests.filter((g) => g.check?.backup);
   if (covered.length === 0) return lines;
   const seconds = now / 1000;
@@ -94,10 +100,15 @@ export function storedLines(
   const old = of
     .filter((x) => x.b && seconds - x.b.newest > OLD_DAYS * DAY)
     .map((x) => t.withDays(nameOf(x.g), Math.floor((seconds - x.b!.newest) / DAY)));
-  if (none.length > 0) lines.push({ state: 'fail', key: 'stored:none', text: t.none(list(none)) });
-  if (old.length > 0) lines.push({ state: 'fail', key: 'stored:old', text: t.old(list(old)) });
+  if (none.length > 0)
+    lines.push({ state: 'fail', help: 'storedNone', key: 'stored:none', text: t.none(list(none)) });
+  if (old.length > 0)
+    lines.push({ state: 'fail', help: 'storedOld', key: 'stored:old', text: t.old(list(old)) });
   if (none.length + old.length === 0)
-    lines.push({ state: 'pass', text: t.fresh(covered.length, OLD_DAYS) });
+    lines.push({
+      state: 'pass',
+      text: t.fresh(covered.length, OLD_DAYS, guests.length - covered.length),
+    });
   // Only a Proxmox Backup Server checks what it holds.
   const checkable = of.filter((x) => x.b?.type === 'pbs');
   if (checkable.length > 0 && damaged.length === 0) {
@@ -128,32 +139,47 @@ export function backupServerLines(
     const used = d.totalBytes > 0 ? d.usedBytes / d.totalBytes : 0;
     const percent = Math.round(used * 100);
     if (d.failed)
-      lines.push({ state: 'fail', key: `store:${d.name}`, text: t.storeGone(b.host, d.name) });
+      lines.push({
+        state: 'fail',
+        help: 'storeGone',
+        key: `store:${d.name}`,
+        text: t.storeGone(b.host, d.name),
+      });
     else if (d.totalBytes > 0)
       lines.push(
         used >= FULL
-          ? { state: 'fail', key: `full:${d.name}`, text: t.storeFull(b.host, d.name, num(String(percent))) } // prettier-ignore
+          ? { state: 'fail', help: 'storeFull', key: `full:${d.name}`, text: t.storeFull(b.host, d.name, num(String(percent))) } // prettier-ignore
           : { state: 'pass', text: t.storeRoom(b.host, d.name, num(String(percent))) },
       );
     // The date is the server's own, from the last month; one in the past means that it stays.
     const left = d.fullAt === undefined ? null : Math.floor((d.fullAt - seconds) / DAY);
     if (!d.failed && used < FULL && left !== null && left > 0 && left <= WARN_DAYS)
-      lines.push({ state: 'fail', key: `filling:${d.name}`, text: t.storeSoonFull(b.host, d.name, inDays(left, locale)) }); // prettier-ignore
+      lines.push({ state: 'fail', help: 'filling', key: `filling:${d.name}`, text: t.storeSoonFull(b.host, d.name, inDays(left, locale)) }); // prettier-ignore
     // Without it, deleted backups go on taking space.
     if (!d.failed && b.jobs.some((j) => j.kind === 'gc' && j.store === d.name && j.schedule === ''))
-      lines.push({ state: 'fail', key: `nogc:${d.name}`, text: t.noGc(b.host, d.name) });
+      lines.push({
+        state: 'fail',
+        help: 'noGc',
+        key: `nogc:${d.name}`,
+        text: t.noGc(b.host, d.name),
+      });
   }
   const jobs = b.jobs.filter((j) => j.schedule !== '' || j.end !== null);
   for (const j of jobs) {
     const what = t.jobs[j.kind](j.store);
     if (j.ok === false)
-      lines.push({ state: 'fail', key: `job:${j.kind}:${j.id}`, text: t.jobFailed(b.host, what) });
+      lines.push({
+        state: 'fail',
+        help: JOB_HELP[j.kind],
+        key: `job:${j.kind}:${j.id}`,
+        text: t.jobFailed(b.host, what),
+      });
     else if (j.end === null) lines.push({ state: 'unknown', text: t.jobNever(b.host, what) });
   }
   if (jobs.length > 0 && jobs.every((j) => j.ok === true))
     lines.push({ state: 'pass', text: t.jobsWell(b.host, jobs.length) });
   if (b.datastores.length > 0 && !jobs.some((j) => j.kind === 'verify'))
-    lines.push({ state: 'fail', key: 'noverify', text: t.noVerify(b.host) });
+    lines.push({ state: 'fail', help: 'noVerify', key: 'noverify', text: t.noVerify(b.host) });
   if (offsiteCopy(b, seconds) === 'ok') lines.push({ state: 'pass', text: t.offsite(b.host) });
   return lines;
 }
