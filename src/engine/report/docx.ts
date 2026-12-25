@@ -1,5 +1,6 @@
 import { XML, escapeXml as escape } from '../../lib/xml.ts';
 import { createZip } from '../../lib/zip.ts';
+import { creditOf, inkOf, MARK_ALT, within, type Logo } from './brand.ts';
 import { richText, type Block, type Chapter, type Report, type Rich } from './model.ts';
 
 /**
@@ -21,6 +22,10 @@ const TEXT_WIDTH = PAGE.w - 2 * PAGE.margin;
 /** English Metric Units per twentieth of a point. */
 const EMU = 635;
 const MAX_PICTURE = { w: TEXT_WIDTH * EMU, h: 11900 * EMU };
+
+/** The largest the company's logo gets, in millimetres. */
+const LOGO_MM = { width: 60, height: 22 };
+const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
 const NS =
   'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -136,11 +141,23 @@ export function reportDocx(
     const scale = Math.min(MAX_PICTURE.w / picture.width, MAX_PICTURE.h / picture.height);
     const cx = Math.round(picture.width * scale);
     const cy = Math.round(picture.height * scale);
+    return para(picturePart(alt, picture, cx, cy));
+  };
+  const picturePart = (alt: string, picture: DocxPicture, cx: number, cy: number): string => {
     const id = ++pictures;
     const name = `id="${id}" name="Diagram ${id}" descr="${escape(alt)}"`;
-    return para(
-      `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr ${name}/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr ${name}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdPicture${media.indexOf(picture) + 1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
-    );
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr ${name}/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr ${name}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdPicture${media.indexOf(picture) + 1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  };
+
+  /** The company's logo, or the small mark beside the last line; without a paragraph of its own. */
+  const small = (logo: Logo | undefined, alt: string, mm: { width: number; height: number }) => {
+    if (!logo) return '';
+    const picture = { png: bytesOf(logo.png), width: logo.width, height: logo.height };
+    // Three pixels a millimetre: a small logo is not blown up.
+    const box = { width: mm.width * 3, height: mm.height * 3 };
+    const size = within(logo, mm.height < 10 ? { width: 1e9, height: box.height } : box);
+    media.push(picture);
+    return picturePart(alt, picture, Math.round(size.width * 12_000), Math.round(size.height * 12_000)); // prettier-ignore
   };
 
   const block = (b: Block): string => {
@@ -192,6 +209,9 @@ export function reportDocx(
     .join('');
   const f = report.footer;
   const body =
+    (report.logo
+      ? para(small(report.logo, report.company, LOGO_MM), undefined, '<w:spacing w:after="240"/>')
+      : '') +
     para(run(report.title), 'Title') +
     (report.subtitle ? para(run(report.subtitle), 'Subtitle') : '') +
     report.facts.map(([k, v]) => para(run(`${k}: `) + run(v, '<w:b/>'), 'Facts')).join('') +
@@ -202,7 +222,11 @@ export function reportDocx(
     // The overview, the emergency sheet and an order are short: they need no table of contents.
     (report.level === 'design' || report.level === 'full' ? toc(contents) : '') +
     chapters +
-    para(run(`${f.madeBy} ${f.author} ${f.org}. ${f.disclaimer}`), 'Disclaimer') +
+    para(
+      (report.mark ? `${small(report.mark, MARK_ALT, { width: 4, height: 4 })}${run('  ')}` : '') +
+        run(`${creditOf(f)}${f.disclaimer}`),
+      'Disclaimer',
+    ) +
     `<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="${PAGE.w}" w:h="${PAGE.h}"/><w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
 
   const part = (name: string, type: string) =>
@@ -251,7 +275,10 @@ export function reportDocx(
             links.map((href, i) => rel(`rIdLink${i + 1}`, `${REL}/hyperlink`, href, true)).join(''),
         ),
       },
-      { path: 'word/styles.xml', data: styles(report.locale, report.level === 'emergency') },
+      {
+        path: 'word/styles.xml',
+        data: styles(report.locale, report.level === 'emergency', report.color),
+      },
       { path: 'word/numbering.xml', data: NUMBERING },
       { path: 'word/footer1.xml', data: footer(report.title) },
       ...media.map((p, i) => ({ path: `word/media/picture${i + 1}.png`, data: p.png })),
@@ -307,7 +334,8 @@ const footer = (title: string) =>
 const NUMBERING = `${XML}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="357" w:hanging="357"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 
 /** `compact`: the emergency sheet, small enough for two pages. */
-function styles(locale: string, compact: boolean): string {
+function styles(locale: string, compact: boolean, color = ''): string {
+  const ink = inkOf(color) && `<w:color w:val="${color.slice(1).toUpperCase()}"/>`;
   const style = (
     id: string,
     name: string,
@@ -327,12 +355,12 @@ function styles(locale: string, compact: boolean): string {
     style(`Heading${level}`, `heading ${level}`, {
       next: 'Normal',
       p: `<w:keepNext/><w:keepLines/>${space(before, 100)}<w:outlineLvl w:val="${level - 1}"/>`,
-      r: `<w:b/>${size(pt)}`,
+      r: `<w:b/>${level === 3 ? '' : ink}${size(pt)}`,
     });
   const border = (side: string) =>
     `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`;
   return `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${size(11)}<w:lang w:val="${locale === 'de' ? 'de-DE' : 'en-US'}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${compact ? 50 : 120}" w:line="${compact ? 240 : 264}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders></w:tblPr></w:style>${[
-    style('Title', 'Title', { next: 'Subtitle', p: space(0, 60), r: `<w:b/>${size(26)}` }),
+    style('Title', 'Title', { next: 'Subtitle', p: space(0, 60), r: `<w:b/>${ink}${size(26)}` }),
     style('Subtitle', 'Subtitle', {
       next: 'Normal',
       p: space(0, 240),

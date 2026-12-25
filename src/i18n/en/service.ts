@@ -465,6 +465,10 @@ export const service = {
     busy: 'Something is running on this server already.',
     input: 'StrataProx does not accept this.',
     mailPassword: 'Enter the password of the mail account.',
+    licence:
+      'This is no licence of StrataProx, or something in it was changed. Take the file exactly as you got it.',
+    licenceEnded: 'This licence has expired. Ask for a new one.',
+    logo: 'This picture cannot be used. Take a PNG, JPG or SVG that is not too large.',
     denied: 'You do not have the right to do that. An administrator can give it to you.',
     signedOut: 'You are signed out. Reload the page to sign in again.',
     offline: 'StrataProx does not answer.',

@@ -27,6 +27,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { OwnLogo } from './OwnLogo.tsx';
 import { OpenQuestions } from './OpenQuestions.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
 import { documentName, saveWord } from './saveWord.ts';
@@ -214,6 +215,7 @@ export function DocsView() {
               </Field>
             </PanelRow>
             <PanelRow bare cols={1}>
+              <OwnLogo />
               <Field label={d.introduction} hint={d.introductionHint}>
                 {(id, describedBy) => (
                   <textarea

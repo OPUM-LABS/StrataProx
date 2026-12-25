@@ -245,12 +245,14 @@
     line-height: 1.25;
   }
   [data-level='0'] {
+    color: var(--report-ink, inherit);
     font-size: 1.9em;
   }
   [data-level='1'] {
     margin: 2.2em 0 0.6em;
     padding-bottom: 0.3em;
-    border-bottom: 1px solid var(--report-line);
+    border-bottom: 1px solid var(--report-accent, var(--report-line));
+    color: var(--report-ink, inherit);
     font-size: 1.4em;
   }
   [data-level='2'] {
@@ -259,6 +261,21 @@
   }
   [data-level='3'] {
     margin: 1.3em 0 0.4em;
+  }
+  /* As large as in Word (engine/report/docx.ts), and never larger than it is. */
+  .report-logo {
+    width: auto;
+    max-width: min(100%, 60mm);
+    max-height: 22mm;
+    margin: 0 0 1.4em;
+  }
+  .report-mark {
+    display: inline-block;
+    width: 1.5em;
+    height: 1.5em;
+    max-height: none;
+    margin: 0 0.5em 0 0;
+    vertical-align: middle;
   }
   .report-subtitle {
     margin: 0.2em 0 1.2em;

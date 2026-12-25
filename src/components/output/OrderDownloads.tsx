@@ -6,6 +6,7 @@ import { orderDocument, orderDocx, orderXlsx } from '../../engine/orderDocument.
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { downloadBytes } from '../../lib/download.ts';
+import { useBrand } from '../../store/branding.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 
@@ -24,6 +25,7 @@ export function OrderDownloads({
 }) {
   const config = useProject((s) => s.config);
   const ui = useLocale();
+  const brand = useBrand();
   const o = useT().output.order;
   const locale = config.report.language ?? ui;
   const document = () => orderDocument(config, lines(locale), locale);
@@ -35,7 +37,11 @@ export function OrderDownloads({
         icon={<FileSpreadsheet className="h-4 w-4" aria-hidden />}
         disabled={disabled}
         onClick={() =>
-          downloadBytes(name('xlsx'), orderXlsx(document()), `${OFFICE}.spreadsheetml.sheet`)
+          downloadBytes(
+            name('xlsx'),
+            orderXlsx(document(), new Date(), brand),
+            `${OFFICE}.spreadsheetml.sheet`,
+          )
         }
       >
         {o.excel}
@@ -44,7 +50,11 @@ export function OrderDownloads({
         icon={<FileType className="h-4 w-4" aria-hidden />}
         disabled={disabled}
         onClick={() =>
-          downloadBytes(name('docx'), orderDocx(document()), `${OFFICE}.wordprocessingml.document`)
+          downloadBytes(
+            name('docx'),
+            orderDocx(document(), new Date(), brand),
+            `${OFFICE}.wordprocessingml.document`,
+          )
         }
       >
         {o.word}

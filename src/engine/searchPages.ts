@@ -316,6 +316,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'settings access zugang einstellungen strataprox login options optionen',
   },
   {
+    ...{ id: 'access-branding', title: (t) => t.branding.title, place: settings },
+    ...{ route: { view: 'access' }, at: ['access-branding'], needs: 'admin' },
+    words: 'own logo licence license branding brand corporate colour color company report documents support lizenz firmenlogo eigenes farbe briefkopf unterstützen', // prettier-ignore
+  },
+  {
     ...{ id: 'log', title: (t) => t.journal.title, place: settings, route: { view: 'log' } },
     ...{ at: ['journal'], needs: 'admin' },
     words:

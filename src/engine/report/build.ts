@@ -77,6 +77,7 @@ import { budget, money } from '../budget.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
 import { code, heading, list, note, readOn, someHa, table, text, type Context } from './context.ts';
+import { footerOf, lookOf, type Brand } from './brand.ts';
 import * as emergency from './emergency.ts';
 import { serviceTable } from './services.ts';
 import { logLines } from '../changeLog.ts';
@@ -172,7 +173,11 @@ export interface ReportResult {
 
 export function buildReport(
   project: ExportProject,
-  { locale = 'en', now = new Date() }: { locale?: Locale; now?: Date } = {},
+  {
+    locale = 'en',
+    now = new Date(),
+    brand = null,
+  }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ReportResult {
   const { config } = project;
   const { level, customer, company, intro } = config.report;
@@ -248,15 +253,19 @@ export function buildReport(
             })
           : exportTopologySvg(config, plan, locale, project.servers),
       diagramFile: level === 'overview' || level === 'page' ? 'overview.svg' : 'topology.svg',
-      footer: {
-        madeBy: t.createdWith(APP_NAME),
-        author: APP_AUTHOR,
-        org: APP_ORG,
-        orgUrl: APP_ORG_URL,
-        // The app's own one is about commands, and speaks to whoever runs them.
-        disclaimer:
-          level === 'full' ? footer.disclaimer : running ? t.running.disclaimer : t.disclaimer,
-      },
+      ...lookOf(brand, level),
+      footer: footerOf(
+        {
+          madeBy: t.createdWith(APP_NAME),
+          author: APP_AUTHOR,
+          org: APP_ORG,
+          orgUrl: APP_ORG_URL,
+          // The app's own one is about commands, and speaks to whoever runs them.
+          disclaimer:
+            level === 'full' ? footer.disclaimer : running ? t.running.disclaimer : t.disclaimer,
+        },
+        brand,
+      ),
     },
   };
 }

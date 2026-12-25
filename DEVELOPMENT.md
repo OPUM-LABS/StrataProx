@@ -48,3 +48,27 @@ it as `ghcr.io/<owner>/<repo>` with the tags `latest` and `sha-<commit>`; a push
 
 It also packs the self-hosted edition for a Debian container, installs it once in a fresh Debian 13
 (`service/try-package.sh`), and puts it beside the page as `strataprox-service.tar.gz`.
+
+## Issue a licence
+
+A licence lets a company put its [own logo on the documents](service/docs/own-logo.md). It is a small file, signed with a private
+key; the service carries only the public half and checks the file itself.
+
+Once, on the computer of whoever issues them:
+
+```bash
+npm run licence -- setup
+```
+
+It makes the key in `~/.strataprox-licence/`, outside the project, and writes its public half to `service/licenceKeys.ts`. Commit that file
+and build the package again: older packages take no licence of this key. **Keep a copy of the private key in a password manager.** Without
+it no more licences can be issued, and whoever has it can issue them.
+
+For each company:
+
+```bash
+npm run licence -- issue "Company Ltd" --months 12
+```
+
+The file to send lies in `~/.strataprox-licence/issued/`, and `issued.csv` beside it lists who has one until when. A licence cannot be
+called back; it ends with its last day.

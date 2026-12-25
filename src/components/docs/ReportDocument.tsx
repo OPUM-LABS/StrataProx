@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { creditOf, inkOf, type Logo } from '../../engine/report/brand.ts';
 import type { Block, Report, Rich } from '../../engine/report/model.ts';
 
 interface ReportDocumentProps {
@@ -8,6 +9,8 @@ interface ReportDocumentProps {
   /** Prefix for the chapters' ids, for the chapter list. */
   anchor?: string;
 }
+
+const pngOf = (logo: Logo) => `data:image/png;base64,${logo.png}`;
 
 /** A document on paper (`.report` in index.css): the preview and the PDF. */
 export function ReportDocument({ report, top, anchor }: ReportDocumentProps) {
@@ -23,8 +26,19 @@ export function ReportDocument({ report, top, anchor }: ReportDocumentProps) {
       className="report"
       lang={report.locale}
       data-compact={report.level === 'emergency' || undefined}
+      style={
+        report.color
+          ? ({
+              '--report-accent': report.color,
+              '--report-ink': inkOf(report.color) || undefined,
+            } as React.CSSProperties)
+          : undefined
+      }
     >
       <header>
+        {report.logo && (
+          <img className="report-logo" src={pngOf(report.logo)} alt={report.company} />
+        )}
         {H({ level: 0, children: report.title })}
         <p className="report-subtitle">{report.subtitle}</p>
         <dl>
@@ -46,7 +60,9 @@ export function ReportDocument({ report, top, anchor }: ReportDocumentProps) {
         </section>
       ))}
       <footer>
-        {f.madeBy} {f.author} {f.org}. {f.disclaimer}
+        {report.mark && <img className="report-mark" src={pngOf(report.mark)} alt="" />}
+        {creditOf(f)}
+        {f.disclaimer}
       </footer>
     </article>
   );

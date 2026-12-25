@@ -20,6 +20,7 @@ import {
   secondFactorPage,
   setupPage,
 } from './pages.ts';
+import type { Branding } from './branding.ts';
 import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
 import type { OldVms } from './oldVms.ts';
@@ -63,6 +64,7 @@ export interface ServiceOptions {
   rounds?: RoundRunner | null;
   mail?: NightMail | null;
   channels?: Channels | null;
+  branding?: Branding | null;
   oldVms?: OldVms | null;
   security?: Security | null;
   activity?: Activity | null;
@@ -133,6 +135,7 @@ export function createListener({
   rounds = null,
   mail = null,
   channels = null,
+  branding = null,
   oldVms = null,
   security = null,
   activity = null,
@@ -260,6 +263,7 @@ export function createListener({
           rounds,
           mail,
           channels,
+          branding,
           oldVms,
           security,
           activity,

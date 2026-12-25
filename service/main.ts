@@ -14,6 +14,7 @@ import { Journal } from './journal.ts';
 import { GuestCreator } from './guests.ts';
 import { RoundRunner } from './rounds.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
+import { Branding } from './branding.ts';
 import { Channels } from './channels.ts';
 import { NightMail } from './mail.ts';
 import { OldVms } from './oldVms.ts';
@@ -66,6 +67,7 @@ function serve() {
   const customers = new Customers(dataDir, log);
   const mail = new NightMail(dataDir, log);
   const channels = new Channels(dataDir, log);
+  const branding = new Branding(dataDir, log);
   const servers: Servers = new Servers(dataDir, log, {
     onRead: (id, text) => {
       projects.takeRead(id, text);
@@ -131,6 +133,7 @@ function serve() {
         rounds,
         mail,
         channels,
+        branding,
         oldVms,
         security,
         activity,

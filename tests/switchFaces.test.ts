@@ -442,8 +442,10 @@ describe('in the documents', () => {
       const zip = reportDocx(report, { now: NOW, ...(drawnPictures ? { drawn: map } : {}) });
       return new TextDecoder('latin1').decode(zip).match(/word\/media\/picture\d+\.png/g) ?? [];
     };
-    expect(new Set(names(true)).size).toBe(picturesIn(report).length);
-    expect(names(false)).toEqual([]);
+    // And the mark of StrataProx at the end.
+    expect(report.mark).toBeDefined();
+    expect(new Set(names(true)).size).toBe(picturesIn(report).length + 1);
+    expect(new Set(names(false)).size).toBe(1);
   });
 
   it('show names as text, whatever is in them', () => {

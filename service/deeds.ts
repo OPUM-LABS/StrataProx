@@ -1,4 +1,5 @@
 import { changedKeys } from '../src/engine/whatChanged.ts';
+import { readLicence } from '../src/lib/licence.ts';
 import type { Deed, JournalEvent } from '../src/lib/journalEvents.ts';
 import { OWN_CUSTOMER } from '../src/lib/rights.ts';
 import type { UserInfo } from '../src/lib/serviceTypes.ts';
@@ -234,6 +235,12 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
       return { event: text(given, 'id') ? 'channelChanged' : 'channelAdded', about: text(given, 'name') }; // prettier-ignore
     case '/api/channels/test':
       return { event: 'channelTested', about: channels?.nameOf(text(given, 'id')) ?? '' };
+    case '/api/branding':
+      return { event: 'brandChanged' };
+    case '/api/branding/licence':
+      return { event: 'licenceAdded', about: readLicence(text(given, 'text'))?.holder ?? '' };
+    case '/api/branding/remove':
+      return { event: 'licenceRemoved' };
     case '/api/channels/remove':
       return { event: 'channelRemoved', about: channels?.nameOf(text(given, 'id')) ?? '' };
     default:

@@ -1,3 +1,4 @@
+import { creditOf } from './brand.ts';
 import type { Block, Report, Rich } from './model.ts';
 
 /**
@@ -79,6 +80,6 @@ export function reportHtml(report: Report): string {
     `<p>${report.facts.map(([k, v]) => `${escape(k)}: ${escape(v)}`).join('<br>')}</p>`,
     ...report.intro.map((p) => `<p>${escape(p)}</p>`),
     ...chapters,
-    `<p><small>${escape(`${f.madeBy} ${f.author} ${f.org}. ${f.disclaimer}`)}</small></p>`,
+    `<p><small>${escape(`${creditOf(f)}${f.disclaimer}`)}</small></p>`,
   ].join('\n');
 }

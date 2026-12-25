@@ -1,4 +1,5 @@
 import type { Locale } from '../../i18n/types.ts';
+import type { Logo } from './brand.ts';
 import type { ReportChapter, ReportLevel } from '../../model/schema.ts';
 
 /**
@@ -65,6 +66,10 @@ export interface Report {
   /** The picture as SVG in light colours, for every `diagram` block, and its name in the ZIP. */
   diagram: string;
   diagramFile: 'overview.svg' | 'topology.svg';
+  /** The company's own at the top, or the mark of StrataProx at the end (brand.ts). */
+  logo?: Logo;
+  mark?: Logo;
+  color?: string;
   footer: { madeBy: string; author: string; org: string; orgUrl: string; disclaimer: string };
 }
 

@@ -1,3 +1,4 @@
+import type { Brand } from './report/brand.ts';
 import { asMarkdown } from '../lib/textBlocks.ts';
 import { localDay } from '../lib/routines.ts';
 import { hostName } from '../model/naming.ts';
@@ -54,6 +55,8 @@ export type ExportProject = Pick<
   >;
 
 export interface MarkdownOptions {
+  /** Whose documents it belongs to (report/brand.ts). */
+  brand?: Brand | null;
   now?: Date;
   /** Include files and scripts (long for big clusters). Default true. */
   includeFiles?: boolean;
@@ -345,7 +348,8 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
 
   // ---------------------------------------------------------------- footer
   const f = M.app.footer;
-  p('---', '', `${f.madeBy} ${APP_AUTHOR} [${APP_ORG}](${APP_ORG_URL})`, '', `_${f.disclaimer}_`);
+  const credit = options.brand && !options.brand.credit ? [] : [`${f.madeBy} ${APP_AUTHOR} [${APP_ORG}](${APP_ORG_URL})`, '']; // prettier-ignore
+  p('---', '', ...credit, `_${f.disclaimer}_`);
 
   return (
     out

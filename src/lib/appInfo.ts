@@ -5,6 +5,9 @@ export const APP_ORG = '@OPUM-Labs';
 export const APP_ORG_URL = 'https://github.com/OPUM-LABS';
 /** A thank you, for those who want to. Only a link: their button would be an outside request. */
 export const COFFEE_URL = 'https://buymeacoffee.com/opum_labs';
+/** What a licence is for, and how to get one. */
+export const LICENCE_GUIDE =
+  'https://github.com/OPUM-LABS/StrataProx/blob/main/service/docs/own-logo.md';
 /** The public website: the same app, without a service behind it. */
 export const APP_SITE = { origin: 'https://opum-labs.github.io', pathname: '/StrataProx/' };
 /** How the installer gets addresses from StrataProx in Docker. */

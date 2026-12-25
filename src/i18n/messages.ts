@@ -1,4 +1,5 @@
 import { app as deApp } from './de/app.ts';
+import { branding as deBranding } from './de/branding.ts';
 import { common as deCommon } from './de/common.ts';
 import { guests as deGuests } from './de/guests.ts';
 import { guided as deGuided } from './de/guided.ts';
@@ -18,6 +19,7 @@ import { trouble as deTrouble } from './de/trouble.ts';
 import { ups as deUps } from './de/ups.ts';
 import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
+import { branding } from './en/branding.ts';
 import { common } from './en/common.ts';
 import { guests } from './en/guests.ts';
 import { guided } from './en/guided.ts';
@@ -40,6 +42,7 @@ import type { Locale, Translation } from './types.ts';
 
 /** English catalog: the source of all keys. */
 export const en = {
+  branding,
   common,
   app,
   health,
@@ -63,6 +66,7 @@ export const en = {
 export type Messages = typeof en;
 
 export const de: Translation<Messages> = {
+  branding: deBranding,
   common: deCommon,
   app: deApp,
   health: deHealth,

@@ -1,3 +1,5 @@
+import type { Brand } from '../engine/report/brand.ts';
+import type { Licence, LicenceState } from './licence.ts';
 import type { AcceptedHole, SecurityReport } from '../model/securityFacts.ts';
 import type { Customer, Right, Rights } from './rights.ts';
 /** What the self-hosted service and the app tell each other (PLAN.md v2.0 item 3). */
@@ -126,8 +128,19 @@ export type ServiceErrorCode =
   | 'noVsphere'
   /** A connection that another project still needs. */
   | 'inUse'
+  /** No licence, or none that StrataProx has issued; it is over; the picture is none. */
+  | 'licence'
+  | 'licenceEnded'
+  | 'logo'
   /** The rights of whoever asks do not go that far. */
   | 'denied';
+
+/** The own logo on the documents, for administrators. */
+export interface BrandingState {
+  licence: (Licence & { state: LicenceState }) | null;
+  /** As it was set, whether it counts or not. */
+  brand: Brand;
+}
 
 /** Where VMs move here from. */
 export type OldPlatform = 'vmware' | 'hyperv';

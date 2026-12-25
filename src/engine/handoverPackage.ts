@@ -11,24 +11,25 @@ import { fileSlug } from './markdownExport.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { buildReport, chaptersOf, chapterTitle } from './report/build.ts';
 import { documentProject } from './report/documentProject.ts';
+import type { Brand } from './report/brand.ts';
 import { reportDocx, type DocxPicture } from './report/docx.ts';
 import { picturesIn } from './report/model.ts';
 import type { Report } from './report/model.ts';
 
-type Options = { locale: Locale; now?: Date };
+type Options = { locale: Locale; now?: Date; brand?: Brand | null };
 
 /** A document of the project; `chapters` over what is chosen on the Documentation page. */
 function documentOf(
   project: ProjectData,
   level: ReportLevel,
   chapters: Partial<Record<ReportChapter, boolean>>,
-  { locale, now = new Date() }: Options,
+  { locale, now = new Date(), brand = null }: Options,
 ): Report {
   const p = documentProject(project);
   const { report } = p.config;
   const chosen = { ...report.chapters, [level]: { ...report.chapters[level], ...chapters } };
   const config = { ...p.config, report: { ...report, level, chapters: chosen } };
-  return buildReport({ ...p, config }, { locale, now }).report;
+  return buildReport({ ...p, config }, { locale, now, brand }).report;
 }
 
 /** The handover record as a document of its own, to print and sign. */
@@ -50,6 +51,7 @@ export async function handoverPackage(
   {
     locale,
     now = new Date(),
+    brand = null,
     picture,
   }: Options & {
     /** Draws a picture for Word; the browser does that. */
@@ -66,11 +68,14 @@ export async function handoverPackage(
 
   // The record is a document of its own here; the scripts of the setup have done their work.
   const documents: [keyof typeof t.files, Report][] = [
-    ['overview', documentOf(project, 'overview', { handover: false }, { locale, now })],
-    ['design', documentOf(project, 'design', { handover: false }, { locale, now })],
-    ['full', documentOf(project, 'full', { handover: false, files: false }, { locale, now })],
-    ['emergency', documentOf(project, 'emergency', {}, { locale, now })],
-    ['record', handoverRecord(project, { locale, now })],
+    ['overview', documentOf(project, 'overview', { handover: false }, { locale, now, brand })],
+    ['design', documentOf(project, 'design', { handover: false }, { locale, now, brand })],
+    [
+      'full',
+      documentOf(project, 'full', { handover: false, files: false }, { locale, now, brand }),
+    ],
+    ['emergency', documentOf(project, 'emergency', {}, { locale, now, brand })],
+    ['record', handoverRecord(project, { locale, now, brand })],
   ];
   const plan = planNetwork(config, undefined, locale);
   const dp = buildDeploymentPlan(config, plan, locale, servers);

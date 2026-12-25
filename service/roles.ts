@@ -16,6 +16,8 @@ const LOOK = [
   // Of what only an administrator does, the others get nothing in there.
   /^\/api\/activity$/,
   /^\/api\/servers$/,
+  // The own logo is on every document.
+  /^\/api\/branding$/,
   new RegExp(`^/api/servers/${SERVER}/(read|history(/\\d{4}-\\d{2}-\\d{2})?)$`),
   new RegExp(`^/api/security/${SERVER}$`),
   /^\/api\/security\/(attacks|count)$/,

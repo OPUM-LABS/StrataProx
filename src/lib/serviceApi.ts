@@ -2,7 +2,9 @@ import type { JournalState } from './journalEvents.ts';
 import type { KnownAttack } from '../engine/handDevices.ts';
 import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
+import type { Brand } from '../engine/report/brand.ts';
 import type {
+  BrandingState,
   Unsent,
   OldPlatform,
   Channel,
@@ -188,6 +190,12 @@ export const saveChannel = async (draft: ChannelDraft) =>
   (await postJson<{ id: string }>('channels', draft)).id;
 export const testChannel = (id: string) => postJson<ChannelResult>('channels/test', { id });
 export const removeChannel = (id: string) => postJson('channels/remove', { id });
+/** The own logo on the documents; `all` only for administrators. */
+export const branding = () => readJson<{ brand: Brand | null; all?: BrandingState }>('branding');
+export const saveBranding = (change: { logo?: string | null; color?: string; credit?: boolean }) =>
+  postJson('branding', change);
+export const addLicence = (text: string) => postJson('branding/licence', { text });
+export const removeLicence = () => postJson('branding/remove', {});
 export const mailOff = () => ask('mail/off', {});
 
 /** Creating a guest of the open project on a server; the password is kept nowhere. */

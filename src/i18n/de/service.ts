@@ -465,6 +465,10 @@ export const service: Translation<typeof en> = {
     busy: 'Auf diesem Server läuft schon etwas.',
     input: 'StrataProx nimmt das nicht an.',
     mailPassword: 'Gib das Passwort des Mailkontos ein.',
+    licence:
+      'Das ist keine Lizenz von StrataProx, oder etwas darin wurde geändert. Nimm die Datei genau so, wie du sie bekommen hast.',
+    licenceEnded: 'Diese Lizenz ist abgelaufen. Frag nach einer neuen.',
+    logo: 'Dieses Bild lässt sich nicht verwenden. Nimm ein PNG, JPG oder SVG, das nicht zu gross ist.',
     denied: 'Dazu fehlt dir das Recht. Die Administration kann es dir geben.',
     signedOut: 'Du bist abgemeldet. Seite neu laden, um dich wieder anzumelden.',
     offline: 'StrataProx antwortet nicht.',

@@ -13,6 +13,7 @@ import { RECIPIENTS, type Recipient } from '../../lib/passOn.ts';
 import { createZip } from '../../lib/zip.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import type { ProjectData, ReportLevel } from '../../model/schema.ts';
+import { useBrand } from '../../store/branding.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { documentName, saveWord } from '../docs/saveWord.ts';
 import { Button } from '../ui/Button.tsx';
@@ -148,11 +149,12 @@ function DocumentFor({
   const p = t.output.export.passOn;
   const update = useProject((s) => s.updateReport);
   const [failed, setFailed] = useState(false);
+  const brand = useBrand();
   const report = useMemo(() => {
     const d = documentProject(project);
     const config = { ...d.config, report: { ...d.config.report, level } };
-    return buildReport({ ...d, config }, { locale }).report;
-  }, [project, level, locale]);
+    return buildReport({ ...d, config }, { locale, brand }).report;
+  }, [project, level, locale, brand]);
   return (
     <>
       <Part
@@ -202,7 +204,8 @@ function ZipFiles({
   primary?: boolean;
 }) {
   const p = useT().output.export.passOn;
-  const files = useMemo(() => exportFiles(project, { locale }), [project, locale]);
+  const brand = useBrand();
+  const files = useMemo(() => exportFiles(project, { locale, brand }), [project, locale, brand]);
   return (
     <Part
       text={

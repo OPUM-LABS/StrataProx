@@ -6,6 +6,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { BOM_GROUPS, toOrder, type BomLine } from './billOfMaterials.ts';
+import { footerOf, lookOf, type Brand } from './report/brand.ts';
 import { reportDocx, type WordDocument } from './report/docx.ts';
 import { plain, type Block, type Rich } from './report/model.ts';
 
@@ -137,7 +138,11 @@ const linesOf = (text: string, width: number) =>
 const LINE_PT = 15;
 
 /** One sheet, ready to print; the totals follow the prices that are filled in. */
-export function orderXlsx(doc: OrderDocument, now: Date = new Date()): Uint8Array {
+export function orderXlsx(
+  doc: OrderDocument,
+  now: Date = new Date(),
+  brand: Brand | null = null,
+): Uint8Array {
   const t = MESSAGES[doc.locale].engine.bom.document;
   const c = t.columns;
   const columns = [6, 8, 10, 40, 26, 44, 24, 18, 13, 14];
@@ -212,7 +217,10 @@ export function orderXlsx(doc: OrderDocument, now: Date = new Date()): Uint8Arra
       height: 21,
     });
   rows.push({ cells: [] });
-  paragraph(`${t.disclaimer} ${madeBy(doc.locale)}`, 'small');
+  paragraph(
+    brand && !brand.credit ? t.disclaimer : `${t.disclaimer} ${madeBy(doc.locale)}`,
+    'small',
+  );
   return xlsx(
     {
       ...{ name: doc.title, columns, rows, merges, repeat: head },
@@ -227,7 +235,7 @@ const madeBy = (locale: Locale) => {
 };
 
 /** The same as a Word file, a table for each block. */
-export function orderWord(doc: OrderDocument): WordDocument {
+export function orderWord(doc: OrderDocument, brand: Brand | null = null): WordDocument {
   const M = MESSAGES[doc.locale];
   const t = M.engine.bom.document;
   const c = t.columns;
@@ -264,12 +272,19 @@ export function orderWord(doc: OrderDocument): WordDocument {
         },
       ],
     })),
-    footer: {
-      madeBy: M.engine.report.createdWith(APP_NAME),
-      ...{ author: APP_AUTHOR, org: APP_ORG, orgUrl: APP_ORG_URL, disclaimer: t.disclaimer },
-    },
+    ...lookOf(brand),
+    footer: footerOf(
+      {
+        madeBy: M.engine.report.createdWith(APP_NAME),
+        ...{ author: APP_AUTHOR, org: APP_ORG, orgUrl: APP_ORG_URL, disclaimer: t.disclaimer },
+      },
+      brand,
+    ),
   };
 }
 
-export const orderDocx = (doc: OrderDocument, now: Date = new Date()): Uint8Array =>
-  reportDocx(orderWord(doc), { now });
+export const orderDocx = (
+  doc: OrderDocument,
+  now: Date = new Date(),
+  brand: Brand | null = null,
+): Uint8Array => reportDocx(orderWord(doc, brand), { now });

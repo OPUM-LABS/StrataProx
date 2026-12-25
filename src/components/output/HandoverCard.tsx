@@ -14,6 +14,7 @@ import { localDay } from '../../lib/routines.ts';
 import { toHash } from '../../lib/routes.ts';
 import { canDeploy } from '../../lib/service.ts';
 import { createZip } from '../../lib/zip.ts';
+import { useBrand } from '../../store/branding.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { saveWord, wordPicture } from '../docs/saveWord.ts';
 import { useDeployment } from '../service/useDeployment.ts';
@@ -54,6 +55,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   });
   const left = list.filter((i) => !i.done).length;
   const next = list.find((i) => !i.done && !i.after)?.id;
+  const brand = useBrand();
   const [working, setWorking] = useState<'record' | 'package' | null>(null);
   const [failed, setFailed] = useState(false);
   const save = (what: 'record' | 'package', work: () => Promise<void>) => {
@@ -68,11 +70,11 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const saveRecord = async () => {
     const project = pickProjectData(projectStore.getState());
     const name = `${fileSlug(project.config.meta.name)}-${t.recordFile}.docx`;
-    await saveWord(name, handoverRecord(project, { locale }));
+    await saveWord(name, handoverRecord(project, { locale, brand }));
   };
   const savePackage = async () => {
     const project = pickProjectData(projectStore.getState());
-    const files = await handoverPackage(project, { locale, picture: wordPicture });
+    const files = await handoverPackage(project, { locale, brand, picture: wordPicture });
     downloadBytes(packageName(project.config.meta.name, locale), createZip(files), 'application/zip'); // prettier-ignore
   };
   const go: Record<HandoverId, () => void> = {

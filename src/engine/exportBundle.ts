@@ -2,6 +2,7 @@ import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
 import { documentProject } from './report/documentProject.ts';
 import { buildReport } from './report/build.ts';
+import type { Brand } from './report/brand.ts';
 import { reportMarkdown } from './report/markdown.ts';
 import { picturesIn } from './report/model.ts';
 import { exportTopologySvg } from './topologySvg.ts';
@@ -42,7 +43,11 @@ import { planNetwork } from './networkGenerator.ts';
  */
 export function exportFiles(
   project: ProjectData,
-  { locale = 'en', now = new Date() }: { locale?: Locale; now?: Date } = {},
+  {
+    locale = 'en',
+    now = new Date(),
+    brand = null,
+  }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ZipEntry[] {
   const documented = documentProject(project);
   // What is described: the design, or the cluster as it runs while a change is open.
@@ -64,12 +69,12 @@ export function exportFiles(
   const documentOf = (level: ReportLevel, chapters = config.report.chapters) =>
     buildReport(
       { ...documented, config: { ...config, report: { ...config.report, level, chapters } } },
-      { locale, now },
+      { locale, now, brand },
     ).report;
   const inUse = isInUse(project);
 
   if (inUse) add('README.md', readme(project, locale, now));
-  else add('README.md', exportMarkdown(documented, { now, locale, includeFiles: true }));
+  else add('README.md', exportMarkdown(documented, { now, locale, brand, includeFiles: true }));
   add(projectFileName(config.meta.name), serializeProject(project, now));
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
   // Needed when something is broken, also without the app.

@@ -8,6 +8,7 @@ import type { Deed, JournalState } from '../src/lib/journalEvents.ts';
 import type { Projects } from './projects.ts';
 import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
+import type { Branding } from './branding.ts';
 import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
 import type { OldVms } from './oldVms.ts';
@@ -77,6 +78,9 @@ const STATUS: Record<ServiceError['code'], number> = {
   denied: 403,
   inUse: 409,
   noVsphere: 409,
+  licence: 400,
+  licenceEnded: 400,
+  logo: 400,
 };
 
 type Given = Record<string, unknown>;
@@ -386,6 +390,7 @@ export interface Asked {
   oldVms?: OldVms | null;
   /** Other ways for the same report. */
   channels?: Channels | null;
+  branding?: Branding | null;
   security?: Security | null;
   activity?: Activity | null;
   scope: Scope;
@@ -437,7 +442,7 @@ async function answer(
   body: string | null,
 ): Promise<ApiAnswer | null> {
   const { servers, deployments, guests, rounds, mail, channels, security, activity } = asked;
-  const { scope, customers, by } = asked;
+  const { scope, customers, by, branding } = asked;
   /** A project names its connections itself, so only those of the same customer count. */
   const usersOf = (server: string) =>
     asked.projects
@@ -534,6 +539,12 @@ async function answer(
         return json(200, security.attacks(query.getAll('maker').slice(0, 100)));
       if (path === '/api/mail' && mail) return json(200, mail.state());
       if (path === '/api/channels' && channels) return json(200, { channels: channels.list() });
+      // On every document, so everybody who can make one gets it; the licence is for administrators.
+      if (path === '/api/branding' && branding)
+        return json(200, {
+          brand: branding.brand(),
+          ...(scope.admin && { all: branding.all() }),
+        });
       if (path === '/api/journal' && asked.journal && scope.admin) {
         const days = Math.min(366, Math.max(1, Number(query.get('days')) || 30));
         const state: JournalState = { ...asked.journal.list(days), first: asked.first ?? '' };
@@ -592,6 +603,18 @@ async function answer(
       return json(200, await channels.test(text('id')));
     if (path === '/api/channels/remove' && channels) {
       channels.remove(text('id'));
+      return json(200, {});
+    }
+    if (path === '/api/branding' && branding) {
+      branding.change(given);
+      return json(200, {});
+    }
+    if (path === '/api/branding/licence' && branding) {
+      branding.setLicence(text('text'));
+      return json(200, {});
+    }
+    if (path === '/api/branding/remove' && branding) {
+      branding.removeLicence();
       return json(200, {});
     }
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));

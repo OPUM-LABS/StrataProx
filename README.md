@@ -220,6 +220,9 @@ General Public License, version 3, as published by the Free Software Foundation.
 the plans, documents, configurations, commands and scripts that StrataProx generates for you may be
 used, changed and shared under any terms, even where they contain text from StrataProx.
 
+**Every function is free and stays free.** The documents carry a small mark of StrataProx at their end. Companies that want
+their own logo and colour there can get a [licence](service/docs/own-logo.md), which pays for the further development.
+
 The bundled fonts (IBM Plex Sans, JetBrains Mono) are under the SIL Open Font License 1.1; the
 packages keep their own licenses (MIT, ISC).
 

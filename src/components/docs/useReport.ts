@@ -2,6 +2,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { buildReport, type ReportResult } from '../../engine/report/build.ts';
 import { documentConfig, documentProject } from '../../engine/report/documentProject.ts';
 import { useLocale, type Locale } from '../../i18n/index.ts';
+import type { Brand } from '../../engine/report/brand.ts';
+import { useBrand } from '../../store/branding.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 
@@ -10,7 +12,7 @@ type Inputs = readonly unknown[];
 /** The last document: the page, its chapter list and the print version show the same one. */
 let last: { inputs: Inputs; result: ReportResult } | null = null;
 
-function reportOf(project: ProjectData, locale: Locale): ReportResult {
+function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): ReportResult {
   const inputs = [
     project.config,
     project.change,
@@ -22,9 +24,10 @@ function reportOf(project: ProjectData, locale: Locale): ReportResult {
     project.history,
     project.taskLog,
     locale,
+    brand,
   ];
   if (!last || inputs.some((x, i) => x !== last!.inputs[i]))
-    last = { inputs, result: buildReport(documentProject(project), { locale }) };
+    last = { inputs, result: buildReport(documentProject(project), { locale, brand }) };
   return last.result;
 }
 
@@ -39,7 +42,8 @@ export function useDocumentConfig(): ProjectConfig {
 export function useReport(): ReportResult {
   const ui = useLocale();
   const locale = useProject((s) => s.config.report.language) ?? ui;
+  const brand = useBrand();
   return useSyncExternalStore(projectStore.subscribe, () =>
-    reportOf(projectStore.getState(), locale),
+    reportOf(projectStore.getState(), locale, brand),
   );
 }
