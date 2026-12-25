@@ -34,6 +34,7 @@ const RISK_STYLE: Record<NetworkRisk, string> = {
 export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Change }) {
   const setMinutes = useProject((s) => s.setSafetyMinutes);
   const config = useProject((s) => s.config);
+  const preparing = useProject((s) => s.preparing !== undefined);
   const locale = useLocale();
   const t = useT();
   const c = t.projects.change;
@@ -149,7 +150,8 @@ export function ChangeDetails({ plan, change }: { plan: ChangePlan; change: Chan
           </ul>
           <div className="mt-2 flex flex-col gap-1.5">
             <OrderDownloads lines={(l) => changeOrder(change.before, config, l, true)} />
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            {/* That page is about the cluster, not about what is only prepared. */}
+            <p className="text-xs text-slate-600 dark:text-slate-400" hidden={preparing}>
               {t.output.order.changeNote}{' '}
               <a
                 href={toHash({ view: 'output', tab: 'order' })}

@@ -379,6 +379,7 @@ export const service: Translation<typeof en> = {
       },
       unread: 'Heute Nacht nicht gelesen:',
       problems: 'Nicht in Ordnung:',
+      stalled: 'Begonnen und nicht fertig:',
       due: 'Fällig:',
       ready: 'Noch nicht bereit für einen Verlust:',
       done: 'Vom Lesen erledigt:',

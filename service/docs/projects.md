@@ -31,6 +31,21 @@ At the name of the project you see who else has it open. What two people change 
 together, setting by setting, and each hears what the other changed. If both changed the same setting, what
 came first counts; the other one sees both and can choose their own.
 
+## Prepare the next change
+
+Only one change runs on the servers at a time. While it does, you or somebody else can think the next ones through:
+**Change → Prepare the next change**. A blue bar at the top then says that you are not looking at the cluster. Nothing you
+do there touches the cluster, its design or the change that runs.
+
+- **It builds on the cluster as it will be** after the change that runs. There are no commands yet, only which steps there
+  will be and what to order.
+- **When its turn comes,** choose **Start it now**. If the same setting was changed in the cluster meanwhile, StrataProx asks
+  which value is to count. If the other change was cancelled, only what you prepared is left.
+- **Several can wait,** up to 20, and you start them in any order.
+
+**Does the open change wait for something,** such as a delivery? Enter it at the change under **It waits for something**. Then
+the nightly report does not remind you of it until that day.
+
 ## Get something back
 
 | What happened                            | Where it is                                                                                                                                    |
@@ -58,6 +73,9 @@ set the time, and how many days are kept, under **Operation → Cluster status �
 - **An email** tells what is wrong, due, completed and [open for a loss](after-a-loss.md#be-prepared), if you set it up
   under **Settings → Email after the nightly read**. It is for your own team and names every customer.
   [Each customer](#customers) can get a report of their own.
+- **What was begun and does not go on** gets a line in this report, never a message of its own. Every step sets the clock
+  back. A round of updates is told the next morning, as a server may still be empty; a change with steps done after 3 days;
+  one without any after 2 weeks; a VM that moved and that nobody confirmed after a week.
 - **Without a mail server** the same report goes to Gotify, ntfy, Apprise, Slack, Discord or a webhook of your own. See
   [Messages by another way](#messages-by-another-way).
 - **The bell** at the top turns yellow and rings when something needs you: a server that could not be read, a collector

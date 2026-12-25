@@ -31,6 +31,7 @@ export function ChangeRail({
   const running = useProject((s) => s.config.meta.running === true);
   const t = useT();
   const naming = useProject((s) => s.nicRound !== undefined);
+  const preparing = useProject((s) => s.preparing !== undefined);
   if (!running && !nics) return <Parts />;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
@@ -43,7 +44,7 @@ export function ChangeRail({
           ...(nics || naming
             ? [{ route: { view: 'nic-names' as const }, title: t.guided.nics.title, icon: Network }]
             : []),
-          ...(running
+          ...(running && !preparing
             ? [
                 {
                   ...{ route: { view: 'output' as const, tab: 'overview' as const } },
@@ -64,6 +65,9 @@ function Parts() {
   const history = useProject((s) => (s.history?.length ?? 0) > 0);
   const running = useProject((s) => s.config.meta.running === true);
   const c = useT().projects.change;
+  const preparing = useProject((s) => s.preparing !== undefined);
+  // It has no steps to tick until it is started.
+  if (preparing) return null;
   if (change) return <Stages change={change} />;
   return (
     <JumpRail
@@ -72,6 +76,7 @@ function Parts() {
       items={[
         { id: 'change-failed', title: c.failedTitle },
         { id: 'change-quick', title: c.quickTitle },
+        { id: 'change-prepared', title: c.prepared.title },
         { id: 'change-own', title: c.ownTitle },
         ...(history ? [{ id: 'change-history', title: c.history.title }] : []),
       ]}

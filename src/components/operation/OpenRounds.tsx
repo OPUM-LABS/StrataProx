@@ -6,6 +6,7 @@ import type { OpenRound } from '../../lib/openRounds.ts';
 /** What was begun and is not finished: before everything else, as a server may be empty for it. */
 export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
   const t = useT().output.operation.rounds;
+  const { wait } = useT().projects.change;
   const dates = useDateLocale();
   if (rounds.length === 0) return null;
   return (
@@ -34,6 +35,16 @@ export function OpenRounds({ rounds }: { rounds: readonly OpenRound[] }) {
                 </span>
               )}
               {r.name && <span className="block">{t.at[r.kind](r.name)}</span>}
+              {r.waits && (
+                <span className="block">
+                  {wait.until(
+                    new Date(`${r.waits.until}T12:00:00`).toLocaleDateString(dates, {
+                      dateStyle: 'medium',
+                    }),
+                    r.waits.what,
+                  )}
+                </span>
+              )}
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-700 dark:text-accent-400">
               {t.go}

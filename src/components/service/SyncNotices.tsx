@@ -21,7 +21,7 @@ export function SyncNotices({ notices }: { notices: readonly SyncNotice[] }) {
   if (notices.length === 0) return null;
   const old = notices.filter((n) => n.kind !== 'theirs' && n.kind !== 'merged');
   return (
-    <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-[17] flex flex-col gap-2 print:hidden">
+    <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-[17] flex flex-col gap-2 rounded-md bg-slate-50 print:hidden dark:bg-slate-950">
       {old.length > 0 && (
         <Banner
           tone="info"

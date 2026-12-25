@@ -250,7 +250,15 @@ describe('after the nightly read', () => {
     last: { at: '', name: 'prod', servers: 3, failed: 0 },
   });
   const night = (more: Partial<Night> = {}): Night => ({
-    ...{ id: 'p1', project: 'Büro', problems: [], due: [], ready: [], done: ['Check Ceph'] },
+    ...{
+      id: 'p1',
+      project: 'Büro',
+      problems: [],
+      due: [],
+      stalled: [],
+      ready: [],
+      done: ['Check Ceph'],
+    },
     ...more,
   });
   const bad = { key: 'backup:pve1', text: 'pve1: the last backup failed (5 hours ago)' };

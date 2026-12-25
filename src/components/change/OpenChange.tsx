@@ -1,6 +1,6 @@
 import { GuestsInChange } from './GuestsInChange.tsx';
 import { useGuestRows } from '../guests/useGuestRows.ts';
-import { CircleCheck, Pencil, Undo2 } from 'lucide-react';
+import { CircleCheck, ListPlus, Pencil, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestsBack } from '../../engine/changeGuests.ts';
 import { FRESH_MS } from '../../engine/changeChecks.ts';
@@ -21,6 +21,7 @@ import { StepCircle, StepGuide } from '../ui/StepGuide.tsx';
 import { BeforeAfter } from './BeforeAfter.tsx';
 import { Blocker } from './Blocker.tsx';
 import { ChangeDetails } from './ChangeDetails.tsx';
+import { WaitUntil } from './WaitUntil.tsx';
 import { ServerCheck } from './ServerCheck.tsx';
 
 /** So many guests are named before a change is cancelled. */
@@ -49,6 +50,7 @@ export function OpenChange({
   const t = useT();
   const c = t.projects.change;
   const servers = useProject((s) => s.servers);
+  const prepared = useProject((s) => s.prepared?.length ?? 0);
   const backupServer = useProject((s) => s.backupServer);
   const plan = useMemo(
     () => buildChangePlan(config, change, locale, servers, backupServer),
@@ -149,6 +151,17 @@ export function OpenChange({
           }}
         >
           {c.cancel}
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <WaitUntil change={change} />
+        <Button
+          variant="ghost"
+          icon={<ListPlus className="h-4 w-4" aria-hidden />}
+          onClick={() => goToSection('change-prepared')}
+        >
+          {prepared > 0 ? c.prepared.titleCount(prepared) : c.prepared.title}
         </Button>
       </div>
 

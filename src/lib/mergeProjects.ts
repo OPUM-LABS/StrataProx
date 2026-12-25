@@ -92,6 +92,25 @@ function value(base: Json, mine: Json, theirs: Json, path: Clash['path'], out: C
   return theirs;
 }
 
+/** Any two values that both began as `base`; where both changed the same, `theirs` stays. */
+export function mergeValues<T>(base: T, mine: T, theirs: T): { value: T; clashes: Clash[] } {
+  const clashes: Clash[] = [];
+  const merged = value(base, mine, theirs, [], clashes) as T;
+  return { value: merged, clashes };
+}
+
+/** Without the prepared changes and the time of the last edit. */
+const withoutDrafts = (p: ProjectData) =>
+  stable({
+    ...p,
+    prepared: undefined,
+    config: { ...p.config, meta: { ...p.config.meta, updatedAt: '' } },
+  });
+
+/** Nothing differs but what is prepared: that is in nobody's way, and no news to anybody. */
+export const onlyPrepared = (a: ProjectData, b: ProjectData): boolean =>
+  withoutDrafts(a) === withoutDrafts(b);
+
 /** null = they cannot be put together: one of them is another project now, or nothing valid. */
 export function mergeProjects(
   base: ProjectData,
@@ -101,6 +120,20 @@ export function mergeProjects(
   const made = new Set([base, mine, theirs].map((p) => p.config.meta.createdAt));
   // Reset, imported anew, or a change was finished: its state is one whole.
   if (made.size > 1) return null;
+  // Whoever only prepared a change is in nobody's way, whatever happened to the project meanwhile.
+  const plain = withoutDrafts(base);
+  const mineOnly = withoutDrafts(mine) === plain;
+  if (mineOnly || withoutDrafts(theirs) === plain) {
+    const { value: prepared, clashes } = mergeValues(base.prepared ?? [], mine.prepared ?? [], theirs.prepared ?? []); // prettier-ignore
+    const rest = { ...(mineOnly ? theirs : mine) };
+    delete rest.prepared;
+    const read = parseProjectFile(
+      serializeProject({ ...rest, ...(prepared.length > 0 ? { prepared } : {}) }, new Date()),
+    );
+    return read.ok
+      ? { project: read.project, clashes: clashes.filter((c) => c.path.at(-1) !== 'updatedAt').map((c) => ({ ...c, path: ['prepared', ...c.path] })) } // prettier-ignore
+      : null;
+  }
   const count = (p: ProjectData) =>
     `${p.history?.length ?? 0} ${p.change ? p.change.startedAt : ''}`;
   if (new Set([base, mine, theirs].map(count)).size > 1) return null;
@@ -113,7 +146,10 @@ export function mergeProjects(
   merged.config.meta.updatedAt = at;
   const read = parseProjectFile(serializeProject(merged, new Date(at)));
   return read.ok
-    ? { project: read.project, clashes: clashes.filter((c) => c.path.at(-1) !== 'updatedAt') }
+    ? {
+        project: read.project,
+        clashes: clashes.filter((c) => !['updatedAt', 'touched'].includes(String(c.path.at(-1)))),
+      }
     : null;
 }
 

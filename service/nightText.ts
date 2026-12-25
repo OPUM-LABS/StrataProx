@@ -44,6 +44,7 @@ export function nightReport(
     const inside = [
       ...list(t.problems, texts(p.problems)),
       ...list(t.due, texts(p.due)),
+      ...list(t.stalled, texts(p.stalled)),
       ...list(t.ready, texts(p.ready)),
       ...list(t.done, p.done),
     ];
@@ -56,7 +57,7 @@ export function nightReport(
     keys: [
       ...failed.map((f) => f.key),
       ...projects.flatMap((p) =>
-        [...p.problems, ...p.due, ...p.ready].map((i) => `${p.id}:${i.key}`),
+        [...p.problems, ...p.due, ...p.stalled, ...p.ready].map((i) => `${p.id}:${i.key}`),
       ),
     ],
     subject: t.subject(counts.problems, counts.due, counts.ready),

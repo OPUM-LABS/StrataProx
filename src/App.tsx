@@ -136,6 +136,13 @@ export default function App() {
     return r;
   };
   const making = makesProject(route, imports, activeId);
+  // Only the design and the change have a prepared one; every other page is about the cluster.
+  const preparing = live.preparing !== undefined;
+  const { leavePrepared } = live;
+  const ownPage = ['wizard', 'health', 'change', 'ups', 'access', 'projects'].includes(route.view);
+  useEffect(() => {
+    if (preparing && !ownPage && !making) leavePrepared();
+  }, [preparing, ownPage, making, leavePrepared]);
   /** The page of the open project that fits how far it is. */
   const showOpenProject = () => {
     const data = pickProjectData(projectStore.getState());

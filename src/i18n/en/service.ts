@@ -382,6 +382,7 @@ export const service = {
       },
       unread: 'Not read tonight:',
       problems: 'Wrong:',
+      stalled: 'Begun and not finished:',
       due: 'Due:',
       ready: 'Not ready for a loss yet:',
       done: 'Completed by the read:',

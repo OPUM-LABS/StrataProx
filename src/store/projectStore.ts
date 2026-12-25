@@ -48,6 +48,8 @@ import { without, withLog } from '../lib/taskLog.ts';
 import { withServerSettings, type ServerSettings } from '../engine/backupServerView.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
 import { countMoves } from '../engine/moves.ts';
+import { localDay } from '../lib/routines.ts';
+import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
@@ -75,6 +77,7 @@ import {
   MAX_NIC_GROUPS,
   MAX_VNETS,
   MAX_NODES,
+  MAX_PREPARED,
   MAX_OWN_TASKS,
   ProjectConfigSchema,
   ProjectDataSchema,
@@ -292,6 +295,22 @@ export interface ProjectState extends ProjectData {
   setSafetyMinutes: (minutes: number) => void;
   /** Drops the change and puts the project back as it was before it, with its guests. */
   cancelChange: () => void;
+  /** No reminder of the open change until that day; '' = it does not wait. */
+  setWait: (until: string, what: string) => void;
+  /** Set while the page shows a prepared change instead of the project itself. */
+  preparing?: Preparing | undefined;
+  /** Prepares a further change and shows it; null = edits have to be explained first, or too many. */
+  prepareChange: (name: string, by?: string) => string | null;
+  /** Shows one; false = it does not go with the design any more without an answer. */
+  openPrepared: (id: string) => boolean;
+  /** Back to the project itself; what was prepared is kept. */
+  leavePrepared: () => void;
+  /** The answers where both it and the project changed the same: its design from now on. */
+  settlePrepared: (id: string, config: Config) => void;
+  namePrepared: (id: string, name: string) => void;
+  removePrepared: (id: string) => void;
+  /** Makes it the open change; false = another one runs, or it needs an answer. */
+  startPrepared: (id: string) => boolean;
   /**
    * Ends the change: the target stays the project. Returns the project as it was before
    * (to keep as a variant), or null when no change is open.
@@ -351,7 +370,11 @@ export function normalizeCluster(cluster: Config['cluster'], patch: Partial<Conf
   return next;
 }
 
-export function pickProjectData(state: ProjectData): ProjectData {
+/** The project as it is saved; while a prepared change is shown, with what was edited in it. */
+export function pickProjectData(
+  state: ProjectData & { preparing?: Preparing | undefined },
+): ProjectData {
+  if (state.preparing) return mainOf(pickProjectData({ ...state, preparing: undefined }), state.preparing); // prettier-ignore
   return {
     config: state.config,
     riskAcceptances: state.riskAcceptances,
@@ -363,6 +386,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     servers: state.servers,
     guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
+    ...(state.prepared?.length ? { prepared: state.prepared } : {}),
     ...(state.asRuns ? { asRuns: state.asRuns } : {}),
     ...(state.history ? { history: state.history } : {}),
     ...(state.follows ? { follows: state.follows } : {}),
@@ -417,6 +441,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           if (!opening && guard.blocked()) return guard.refused();
           put(next);
         };
+        /** Somebody goes on with the open change: the reminder starts to count anew. */
+        const touched = (s: ProjectState): Partial<ProjectState> => {
+          const day = localDay(now());
+          return s.change && !s.preparing && s.change.touched !== day
+            ? { change: { ...s.change, touched: day } }
+            : {};
+        };
         /**
          * Applies a config change and bumps `meta.updatedAt`. In a running cluster without an
          * open change the first edit keeps the design before it, so that StrataProx can ask what
@@ -435,7 +466,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ...(s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}),
               };
             const first = s.config.meta.running && !s.change && !s.asRuns;
-            return { config, ...(first ? { asRuns: s.config } : {}) };
+            return { config, ...(first ? { asRuns: s.config } : {}), ...touched(s) };
           });
         /**
          * Tasks are about looking after the cluster, not about how it is built: they are no part
@@ -464,8 +495,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           restoreError: null,
           restoredFrom: null,
 
-          updateMeta: (patch) =>
-            setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } }), !('pveVersion' in patch)),
+          updateMeta: (patch) => {
+            const { name } = patch;
+            // The project is called so, whatever is prepared in it.
+            if (name)
+              set(({ preparing: p }) => {
+                if (!p) return {};
+                const { config } = p.main;
+                const main = { ...p.main, config: { ...config, meta: { ...config.meta, name } } };
+                return { preparing: { ...p, main } };
+              });
+            setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } }), !('pveVersion' in patch));
+          },
           updateCluster: (patch) =>
             setConfig((c) => {
               const count = (x: Config) => (x.cluster.deployment === 'cluster' ? x.cluster.nodeCount : 1); // prettier-ignore
@@ -845,7 +886,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             ),
 
           setChecklistStep: (stepId, done) =>
-            set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),
+            set((s) => ({
+              checklistState: { ...s.checklistState, [stepId]: done },
+              ...(stepId.startsWith('change.') ? touched(s) : {}),
+            })),
           tickSteps: (stepIds) => {
             const { checklistState } = get();
             const fresh = stepIds.filter((id) => checklistState[id] === undefined);
@@ -919,6 +963,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return withLog(s, stepId, [...log, next]);
             }),
           completeByRead: () => {
+            if (get().preparing) return;
             const next = completeTasks(pickProjectData(get()), now());
             if (!next) return;
             const { taskLog, routinesDone, checklistState } = next;
@@ -1036,7 +1081,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           },
           startChange: (name, { repair, fromEdits = false, then } = {}) =>
             set((s) =>
-              s.change
+              s.change || s.preparing
                 ? {}
                 : {
                     change: {
@@ -1054,7 +1099,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           startRemoval: (name, node) => {
             const { change, config } = get();
             const { deployment, nodeCount } = config.cluster;
-            if (change || deployment !== 'cluster' || node < 1 || node > nodeCount) return;
+            if (
+              change ||
+              get().preparing ||
+              deployment !== 'cluster' ||
+              node < 1 ||
+              node > nodeCount
+            )
+              return;
             set((s) => {
               const turned = inOrder(s, movedLast(nodeCount, node));
               return {
@@ -1084,6 +1136,97 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             );
             followGuests();
           },
+          setWait: (waitUntil, waitFor) =>
+            set((s) => {
+              if (!s.change || s.preparing) return {};
+              const change = { ...s.change };
+              delete change.waitUntil;
+              delete change.waitFor;
+              return {
+                change: {
+                  ...change,
+                  ...(waitUntil
+                    ? { waitUntil, ...(waitFor.trim() && { waitFor: waitFor.trim() }) }
+                    : {}),
+                },
+              };
+            }),
+          prepareChange: (name, by = '') => {
+            get().leavePrepared();
+            const main = pickProjectData(get());
+            if (main.asRuns || (main.prepared?.length ?? 0) >= MAX_PREPARED) return null;
+            const at = now().toISOString();
+            const id = `p${Date.parse(at).toString(36)}${(main.prepared?.length ?? 0).toString(36)}`;
+            const config = structuredClone(main.config);
+            const prepared = [...(main.prepared ?? []), { id, name: name.trim(), at, by, base: config, config }]; // prettier-ignore
+            set({ ...shownWith({ ...main, prepared }, id)! });
+            return id;
+          },
+          openPrepared: (id) => {
+            get().leavePrepared();
+            const main = pickProjectData(get());
+            const p = main.prepared?.find((x) => x.id === id);
+            if (!p) return false;
+            const { config, clashes, moved } = fitOf(p, main.config);
+            // Somebody has to say first which of two values counts.
+            if (!config || clashes.length > 0) return false;
+            const own = moved ? { ...p, base: structuredClone(main.config), config } : p;
+            const prepared = main.prepared!.map((x) => (x.id === id ? own : x));
+            set({ ...shownWith({ ...main, prepared }, id)! });
+            return get().preparing?.id === id;
+          },
+          leavePrepared: () => {
+            if (!get().preparing) return;
+            const main = pickProjectData(get());
+            set({ change: undefined, asRuns: undefined, history: undefined, preparing: undefined, ...main }); // prettier-ignore
+            followGuests();
+          },
+          settlePrepared: (id, config) =>
+            set((s) =>
+              s.preparing
+                ? {}
+                : {
+                    prepared: s.prepared?.map((p) =>
+                      p.id === id ? { ...p, base: structuredClone(s.config), config } : p,
+                    ),
+                    config: {
+                      ...s.config,
+                      meta: { ...s.config.meta, updatedAt: now().toISOString() },
+                    },
+                  },
+            ),
+          namePrepared: (id, name) =>
+            set((s) => ({
+              prepared: s.prepared?.map((p) => (p.id === id ? { ...p, name: name.trim() } : p)),
+              ...(s.preparing?.id === id && s.change
+                ? { change: { ...s.change, name: name.trim() } }
+                : {}),
+            })),
+          removePrepared: (id) => {
+            if (get().preparing?.id === id) get().leavePrepared();
+            set((s) => {
+              const prepared = s.prepared?.filter((p) => p.id !== id);
+              return { prepared: prepared?.length ? prepared : undefined };
+            });
+          },
+          startPrepared: (id) => {
+            get().leavePrepared();
+            const { prepared, config, change, asRuns, startChange } = get();
+            const p = prepared?.find((x) => x.id === id);
+            if (!p || change || asRuns) return false;
+            const fit = fitOf(p, config);
+            if (!fit.config || fit.clashes.length > 0) return false;
+            startChange(p.name);
+            set((s) => ({
+              config: sameCeph(
+                { ...fit.config!, meta: { ...fit.config!.meta, updatedAt: now().toISOString() } },
+                s.change!.before,
+              ),
+            }));
+            get().removePrepared(id);
+            followGuests();
+            return true;
+          },
           setSafetyMinutes: (minutes) =>
             set((s) =>
               s.change && Number.isInteger(minutes) && minutes >= 1 && minutes <= 60
@@ -1092,7 +1235,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             ),
           cancelChange: () => {
             set((s) => {
-              if (!s.change) return {};
+              if (!s.change || s.preparing) return {};
               // The documents' settings are not part of the change.
               const config = { ...s.change.before, report: s.config.report };
               return {
@@ -1111,7 +1254,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             })),
           finishChange: (beforeName, open = 0, facts = []) => {
             const s = get();
-            if (!s.change) return null;
+            if (!s.change || s.preparing) return null;
             const at = now().toISOString();
             const { config, ...rest } = asBefore(
               structuredClone({ ...pickProjectData(s), config: s.change.before }),
@@ -1130,6 +1273,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               backupServer: undefined,
               updateRound: undefined,
               nicRound: undefined,
+              prepared: undefined,
+              preparing: undefined,
               restoreTests: undefined,
               moves: undefined,
             });
@@ -1173,6 +1318,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             // A simulated failure names servers and links of the project it was made for.
             useFailure.getState().setScenario(null);
             opening = true;
+            // The same project, saved by somebody else: what is being prepared here goes on.
+            const { preparing, config } = get();
+            const again =
+              preparing && config.meta.createdAt === project.config.meta.createdAt
+                ? shownWith(project, preparing.id)
+                : null;
             set({
               change: undefined,
               asRuns: undefined,
@@ -1186,6 +1337,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               backupServer: undefined,
               updateRound: undefined,
               nicRound: undefined,
+              prepared: undefined,
+              preparing: undefined,
               restoreTests: undefined,
               moves: undefined,
               testResults: undefined,
@@ -1193,6 +1346,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               recordSigned: undefined,
               taskLog: undefined,
               ...project,
+              ...(again ?? {}),
               restoreError: null,
               restoredFrom: null,
             });
@@ -1214,6 +1368,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               backupServer: undefined,
               updateRound: undefined,
               nicRound: undefined,
+              prepared: undefined,
+              preparing: undefined,
               restoreTests: undefined,
               moves: undefined,
               testResults: undefined,
@@ -1294,7 +1450,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           if (persisted === undefined || persisted === null) return current;
           const failed = isRecord(persisted) && MIGRATION_FAILED in persisted;
           const result = failed ? null : ProjectDataSchema.safeParse(persisted);
-          if (result?.success) return { ...current, ...result.data };
+          if (result?.success) {
+            // What another tab saved; a prepared change that is shown here stays so.
+            const id = current.preparing?.id;
+            const shown = id ? shownWith(result.data, id) : null;
+            return { ...current, preparing: undefined, ...(shown ?? result.data) };
+          }
 
           const reason = failed
             ? String((persisted as Record<string, unknown>)[MIGRATION_FAILED])

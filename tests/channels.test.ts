@@ -197,7 +197,7 @@ describe('the settings', () => {
 
 describe('after the nightly read', () => {
   const night = (project: string, problems: string[]): Night => ({
-    ...{ id: project, project, due: [], ready: [], done: [] },
+    ...{ id: project, project, due: [], stalled: [], ready: [], done: [] },
     problems: problems.map((text) => ({ key: text, text })),
   });
   const failing: ServiceServer = {

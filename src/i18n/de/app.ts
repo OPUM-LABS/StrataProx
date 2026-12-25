@@ -13,6 +13,7 @@ export const app: Translation<typeof en> = {
     changes: (n) => `Was sich änderte (${n})`,
     changesHint:
       'Zeigt, was deine Bearbeitungen aus der Planung gemacht haben. Dort kannst du sie auch alle verwerfen.',
+    opened: 'Beim Öffnen',
     changesText:
       'Die Planung, als du sie geöffnet hast, und jetzt. Nur was anders ist, steht hier.',
     order: 'Zu bestellen',

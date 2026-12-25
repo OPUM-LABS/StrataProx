@@ -182,6 +182,9 @@ describe('a project in the store', () => {
       recordSigned: '2026-12-01',
       taskLog: [],
       change: { name: 'More disks', startedAt: AT, before: lost.config } as never,
+      prepared: [
+        { id: 'p1', name: 'Later', at: AT, by: '', base: lost.config, config: lost.config },
+      ],
       asRuns: lost.config,
       history: [],
       follows: '0123456789abcdef',

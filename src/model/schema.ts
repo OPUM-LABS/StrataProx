@@ -1712,10 +1712,29 @@ export const ChangeSchema = z.object({
    * target. Cancelling puts it back in its place.
    */
   moved: z.int().min(1).max(MAX_NODES).optional(),
+  /** Day of the last step or edit, for the reminder; missing = none since it was started. */
+  touched: z.iso.date().optional(),
+  /** It waits for something, such as a delivery: no reminder until that day. */
+  waitUntil: z.iso.date().optional(),
+  waitFor: z.string().trim().max(200).optional(),
   /** Minutes until the network safety net puts the old file back (v1.9; default 5). */
   safetyMinutes: z.int().min(1).max(60).optional(),
 });
 export type Change = z.infer<typeof ChangeSchema>;
+
+/** A change that is thought through while another one runs (lib/prepared.ts). */
+export const PreparedSchema = z.object({
+  id: z.string().regex(/^[\w-]{1,64}$/),
+  name: ChangeSchema.shape.name,
+  at: isoDate,
+  /** Who prepared it; '' = not known. */
+  by: z.string().max(120).default(''),
+  /** The design it began with, and the one it wants. */
+  base: ProjectConfigSchema,
+  config: ProjectConfigSchema,
+});
+export type Prepared = z.infer<typeof PreparedSchema>;
+export const MAX_PREPARED = 20;
 
 /** A task that was done: when, by whom and what came of it. */
 export const TaskLogSchema = z.object({
@@ -1984,6 +2003,8 @@ export const ProjectDataSchema = z.preprocess(
     guests: GuestsSchema.default(() => []),
     /** An open change to the running cluster (v1.8; absent = none). */
     change: ChangeSchema.optional(),
+    /** The next changes, in no order: whoever starts one chooses. */
+    prepared: z.array(PreparedSchema).max(MAX_PREPARED).optional(),
     /**
      * A running cluster whose design was edited without a change: the design before the first
      * edit. Absent = not edited, or the edits are how it runs already.

@@ -9,6 +9,8 @@ export interface OpenRound {
   since?: string;
   /** Whose turn it is, or what it is called. */
   name: string;
+  /** The day it waits for, and what for. */
+  waits?: { until: string; what: string };
   route: Route;
 }
 
@@ -49,6 +51,7 @@ export function openRounds(p: Rounds): OpenRound[] {
   if (change)
     out.push({
       ...{ kind: 'change', since: change.startedAt, name: change.name },
+      ...(change.waitUntil && { waits: { until: change.waitUntil, what: change.waitFor ?? '' } }),
       route: { view: 'change' },
     });
   return out;

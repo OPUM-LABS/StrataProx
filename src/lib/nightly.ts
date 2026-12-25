@@ -11,6 +11,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectData, TaskLog } from '../model/schema.ts';
 import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
 import { riskRoutines } from './risks.ts';
+import { stalled } from './stalled.ts';
 import { dueNow, localDay, routinesOf } from './routines.ts';
 import { entryTexts, withLog } from './taskLog.ts';
 
@@ -63,6 +64,8 @@ export interface NightReport {
   due: NightItem[];
   /** What would be missing if the cluster were lost (engine/readiness.ts). */
   ready: NightItem[];
+  /** Begun and not going on (lib/stalled.ts). */
+  stalled: NightItem[];
   /** What the read completed today. */
   done: string[];
 }
@@ -142,6 +145,7 @@ export function nightReport(
       new Set(findings.filter((f) => f.status === 'accepted').map((f) => f.ruleId)),
       locale,
     ),
+    stalled: stalled(project, now, locale, dayText),
     done: (project.taskLog ?? [])
       .filter((e) => e.by === 'read' && e.day === today)
       .map((e) => entryTexts(e, locale).title),

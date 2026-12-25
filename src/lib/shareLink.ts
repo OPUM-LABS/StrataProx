@@ -104,7 +104,14 @@ export function sharedProject(
     config: forOthers(project.config),
     // They hold a design each, with the same in it.
     ...(change
-      ? { change: { ...change, before: forOthers(change.before), guests: undefined } }
+      ? {
+          change: {
+            ...change,
+            before: forOthers(change.before),
+            guests: undefined,
+            waitFor: undefined,
+          },
+        }
       : {}),
     ...(asRuns ? { asRuns: forOthers(asRuns) } : {}),
     servers:
@@ -149,6 +156,8 @@ export function sharedProject(
   delete data.backupServer;
   delete data.updateRound;
   delete data.nicRound;
+  // What comes next is for those who work on it.
+  delete data.prepared;
   delete data.restoreTests;
   // The old servers, with their addresses.
   delete data.moves;

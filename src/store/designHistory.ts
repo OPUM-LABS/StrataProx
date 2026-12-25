@@ -20,6 +20,9 @@ type Store = {
   subscribe: (listener: (now: ProjectData, was: ProjectData) => void) => () => void;
 };
 
+/** The page shows a prepared change instead: its design is another one. */
+type Shown = { preparing?: { id: string } };
+
 interface Part {
   before: unknown;
   after: unknown;
@@ -127,6 +130,7 @@ export function createDesignHistory(
       to.servers !== from.servers ||
       to.history !== from.history ||
       !to.change !== !from.change ||
+      (to as Shown).preparing?.id !== (from as Shown).preparing?.id ||
       to.config.meta.createdAt !== from.config.meta.createdAt ||
       (from.asRuns && !to.asRuns)
     )

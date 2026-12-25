@@ -185,6 +185,8 @@ docker compose logs strataprox              # shows the setup code
   commands for a change. The self-hosted edition can also create a planned guest on a server: it
   checks, shows what it would run, and never touches a guest that is there.
 - **Export:** all files as a ZIP, JSON project files and links.
+- **One change after the other:** while one runs, the next ones can be prepared, by you or somebody else. What does not go on
+  gets a line in the nightly report.
 - **Several customers and people, self-hosted only:** projects belong to customers, and each person sees and changes only
   the customers and projects you choose. The rights of a colleague can be copied. Two people can work in one project at the
   same time, and a customer can get a report by email of their own.

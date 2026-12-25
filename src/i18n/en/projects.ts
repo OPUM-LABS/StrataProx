@@ -206,7 +206,11 @@ export const projects = {
       },
       ...{ follows: 'Connection to the cluster', followsBackup: 'Connection to the backup server' },
       ...{ devices: 'Devices beside the cluster', backupServer: 'What the backup server says' },
-      ...{ updateRound: 'Round of updates', nicRound: 'Names of the network cards' },
+      ...{
+        prepared: 'Prepared changes',
+        updateRound: 'Round of updates',
+        nicRound: 'Names of the network cards',
+      },
       ...{ restoreTests: 'Tests of the backups', ready: 'Ready for a loss' },
       ...{ deployed: 'End of the deployment', rebuild: 'Set up again after a loss' },
       moves: 'VMs that move here',
@@ -759,7 +763,75 @@ export const projects = {
     stepsDone: (done: number, total: number) => `${done} of ${total} done`,
     none: '—',
   },
+  /** In the nightly report (lib/stalled.ts). */
+  stalled: {
+    round: (what: string, server: string, days: number) =>
+      `${what}${server ? ` (${server})` : ''}: not going on for ${days === 1 ? 'a day' : `${days} days`}. A server may be empty, and Ceph told not to repair itself.`,
+    change: (name: string, since: string, done: number, days: number) =>
+      `Change “${name}”, begun on ${since}: ${done === 0 ? 'no step done yet' : done === 1 ? '1 step done' : `${done} steps done`}, nothing for ${days} days.`,
+    waited: (name: string, what: string) =>
+      `Change “${name}” waited until today${what ? `: ${what}` : ''}. Can it go on?`,
+    moves: (names: string, days: number) =>
+      `Moved ${days} days ago, and nobody has confirmed yet that they work: ${names}`,
+  },
   change: {
+    prepared: {
+      after: (running: string) => `After “${running}”`,
+      title: 'Prepare the next change',
+      titleCount: (n: number) => (n === 1 ? 'Prepared: 1 change' : `Prepared: ${n} changes`),
+      text: 'Think a change through before its time. Nothing happens to the cluster until you start it.',
+      textWhile: (running: string) =>
+        `Only one change runs on the servers at a time, now “${running}”. The next ones can be thought through meanwhile, also by somebody else. Each builds on the cluster as it will be afterwards.`,
+      made: (day: string, by: string) =>
+        by ? `Prepared on ${day} by ${by}` : `Prepared on ${day}`,
+      empty: 'Nothing in it yet.',
+      small: 'Only details differ.',
+      more: 'more than a word',
+      start: 'Start it now',
+      open: 'Look at it and edit',
+      remove: 'Delete it',
+      removeConfirm: (name: string) =>
+        `Delete the prepared change “${name}”? Nothing happens to the cluster.`,
+      answerFirst: 'Answer the question below first.',
+      clash: 'Meanwhile the same settings were changed in the cluster. Which value is to count?',
+      asPrepared: (value: string) => `As prepared: ${value}`,
+      asNow: (value: string) => `As it is now: ${value}`,
+      settle: 'Take these values',
+      broken:
+        'It no longer goes together with the cluster as it is now. Delete it and prepare it once more.',
+      fewer: 'A server has left since then. Check which servers are meant in it.',
+      name: 'What do you want to do?',
+      add: 'Prepare a change',
+      back: 'Back to the cluster',
+      one: 'Prepared change',
+      basedOn: (running: string) =>
+        `Builds on the cluster as it will be after “${running}”. Everything is saved by itself.`,
+      basedOnNow: 'Builds on the cluster as it is now. Everything is saved by itself.',
+      begin:
+        'Edit the design to what the cluster should look like. Here you then see what it means.',
+      steps: (n: number) =>
+        n === 1 ? 'What there will be to do: 1 step' : `What there will be to do: ${n} steps`,
+      stepsText: 'The commands come when it is started: only then is it certain what they are for.',
+      bar: (name: string) => `You are preparing “${name}”`,
+      barText: 'The cluster and its design stay as they are.',
+      barWhile: (running: string) => `“${running}” is running; nothing here changes it.`,
+      barShow: 'What it means',
+      quickTitle: 'Prepare a common change',
+      quickText: (running: string) => `They are only prepared, as “${running}” is running.`,
+    },
+    /** What an open change waits for. */
+    wait: {
+      add: 'It waits for something',
+      change: 'Change this',
+      stop: 'It no longer waits',
+      until: (day: string, what: string) => `Waits until ${day}${what ? `: ${what}` : ''}`,
+      day: 'Until when?',
+      hint: 'No reminder in the nightly report until then.',
+      what: 'What for?',
+      example: 'for example the delivery of the server',
+      save: 'Save',
+      cancel: 'Cancel',
+    },
     page: 'Change the cluster',
     onPage: 'On this page',
     banner: (name: string) => `Change “${name}” is open`,
@@ -900,8 +972,6 @@ export const projects = {
     beforeName: (project: string, change: string) => `${project} (before ${change})`,
     finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
     finishAll: 'All of this then counts as done:',
-    oneAtATime: (name: string) =>
-      `One after the other: finish or cancel “${name}” first. What you edit in the design now becomes part of it.`,
     finishEarly: 'It runs like that already',
     differs: 'Before and after',
     nothing:

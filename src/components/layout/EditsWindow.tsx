@@ -52,7 +52,7 @@ export function EditsWindow({
   return (
     <FormWindow title={s.changes(count)} onClose={onClose}>
       <p className="text-sm">{s.changesText}</p>
-      <BeforeAfter picture={picture} />
+      <BeforeAfter picture={picture} from={s.opened} />
       {order.length > 0 && (
         <section className="text-sm">
           <h3 className="mb-1 font-semibold">{s.order}</h3>

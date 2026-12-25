@@ -36,6 +36,8 @@ import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
 import { ChangeSchema, type Repair } from '../../model/schema.ts';
+import { useProjectSync } from '../../store/serviceProjects.ts';
+import { PreparedList } from './PreparedList.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -111,6 +113,7 @@ export function StartChange({
       )}
       <Repairs initial={initial} locked={locked} folded={!built && !initial} />
       <CommonChanges locked={locked} folded={!built} />
+      <PreparedList locked={locked} />
       <Moving />
       <OwnChange locked={locked} folded={!built} />
       <ChangeHistory />
@@ -120,10 +123,10 @@ export function StartChange({
 
 /** While one is open: what else there is, why it has to wait, and what was finished before. */
 export function MeanwhileChanges({ name }: { name: string }) {
-  const locked = useT().projects.change.oneAtATime(name);
   return (
     <>
-      <CommonChanges locked={locked} folded />
+      <PreparedList />
+      <CommonChanges prepares={name} folded />
       <ChangeHistory />
     </>
   );
@@ -340,9 +343,21 @@ function begin(start: () => void) {
   window.scrollTo({ top: 0 });
 }
 
-function CommonChanges({ locked, folded }: SectionProps) {
+function CommonChanges({
+  locked,
+  folded,
+  prepares,
+}: Partial<SectionProps> & {
+  folded?: boolean;
+  /** The change that runs: these are only prepared then. */
+  prepares?: string;
+}) {
   const config = useProject((s) => s.config);
-  const start = useProject((s) => s.startChange);
+  const begins = useProject((s) => s.startChange);
+  const prepare = useProject((s) => s.prepareChange);
+  const { me } = useProjectSync();
+  const start = (name: string, more?: Parameters<typeof begins>[1]) =>
+    prepares ? void prepare(name, me) : begins(name, more);
   const remove = useProject((s) => s.startRemoval);
   const updateCluster = useProject((s) => s.updateCluster);
   const updateMeta = useProject((s) => s.updateMeta);
@@ -401,33 +416,36 @@ function CommonChanges({ locked, folded }: SectionProps) {
   return (
     <FormSection
       id="change-quick"
-      title={c.quickTitle}
-      question={c.quickHint}
+      title={prepares ? c.prepared.quickTitle : c.quickTitle}
+      question={prepares ? c.prepared.quickText(prepares) : c.quickHint}
       locked={locked}
       startsFolded={folded}
     >
       <Cards>
-        {quickChanges(config).map((q) => (
-          <Card
-            key={q}
-            id={q}
-            icon={QUICK_ICON[q]}
-            title={c.quick[q]}
-            text={c.quickText[q]}
-            action={
-              q === 'swap-server' && old === null ? c.chooseServer : c.quickName[q](hostOf(q))
-            }
-            ready={q !== 'swap-server' || old !== null}
-            blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
-            onStart={() => run(q)}
-          >
-            {q === 'swap-server' && <ServerSelect value={old} onChange={setOld} />}
-            {q === 'remove-server' && can.length > 1 && (
-              <ServerSelect value={leaving} only={can} onChange={setLeaving} />
-            )}
-          </Card>
-        ))}
-        {n > 1 && config.cluster.deployment === 'cluster' && (
+        {quickChanges(config)
+          // These two put the servers in another order, which only works on the cluster as it is.
+          .filter((q) => !prepares || (q !== 'remove-server' && q !== 'swap-server'))
+          .map((q) => (
+            <Card
+              key={q}
+              id={q}
+              icon={QUICK_ICON[q]}
+              title={c.quick[q]}
+              text={c.quickText[q]}
+              action={
+                q === 'swap-server' && old === null ? c.chooseServer : c.quickName[q](hostOf(q))
+              }
+              ready={q !== 'swap-server' || old !== null}
+              blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
+              onStart={() => run(q)}
+            >
+              {q === 'swap-server' && <ServerSelect value={old} onChange={setOld} />}
+              {q === 'remove-server' && can.length > 1 && (
+                <ServerSelect value={leaving} only={can} onChange={setLeaving} />
+              )}
+            </Card>
+          ))}
+        {!prepares && n > 1 && config.cluster.deployment === 'cluster' && (
           <Card
             id="maintenance"
             icon={Wrench}
@@ -440,7 +458,7 @@ function CommonChanges({ locked, folded }: SectionProps) {
             <ServerSelect value={away} onChange={setAway} />
           </Card>
         )}
-        {(naming || cards > 0) && (
+        {!prepares && (naming || cards > 0) && (
           <Card
             id="nic-names"
             icon={Network}

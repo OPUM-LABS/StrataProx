@@ -1,7 +1,7 @@
 import { isEmptyProject } from './newProject.ts';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
-import { mergeProjects, type Clash } from '../lib/mergeProjects.ts';
+import { mergeProjects, onlyPrepared, type Clash } from '../lib/mergeProjects.ts';
 import type { ProjectInfo, StoredProject, User } from '../lib/serviceTypes.ts';
 import type { Access } from './access.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
@@ -307,7 +307,8 @@ export function createProjectSync({
     }
     const { name } = other.project.config.meta;
     const open = library.getIndex().activeId === theirs.id;
-    if (open || r.clashes.length > 0)
+    const news = open && !onlyPrepared(base.project, other.project);
+    if (news || r.clashes.length > 0)
       notice({
         ...{ kind: 'merged', name, variant: '', id: theirs.id, by: theirs.by ?? '' },
         ...{ before: base.project, after: other.project, clashes: r.clashes },
@@ -527,7 +528,7 @@ export function createProjectSync({
       const open = library.getIndex().activeId === p.id;
       const before = open && k && stored.by && stored.by !== view.me ? library.read(p.id) : null;
       if (!take(s, stored)) whole = false;
-      else if (before)
+      else if (before && !onlyPrepared(before, library.read(p.id)!))
         notice({
           ...{ kind: 'theirs', name: p.name, variant: '', id: p.id, by: stored.by! },
           ...{ before, after: library.read(p.id)! },

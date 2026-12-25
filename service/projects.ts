@@ -308,7 +308,7 @@ export class Projects {
         // Without the servers nothing else is known of it.
         const project = parsed.project.config.meta.name;
         if (found.length + look.length > 0)
-          out.push({ id, project, problems: found, due: look, ready: [], done: [] });
+          out.push({ id, project, problems: found, due: look, stalled: [], ready: [], done: [] });
         continue;
       }
       const kept = (() => {

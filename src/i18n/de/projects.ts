@@ -203,7 +203,11 @@ export const projects: Translation<typeof en> = {
       },
       ...{ follows: 'Verbindung zum Cluster', followsBackup: 'Verbindung zum Backup-Server' },
       ...{ devices: 'Geräte neben dem Cluster', backupServer: 'Was der Backup-Server sagt' },
-      ...{ updateRound: 'Update-Runde', nicRound: 'Namen der Netzwerkkarten' },
+      ...{
+        prepared: 'Vorbereitete Änderungen',
+        updateRound: 'Update-Runde',
+        nicRound: 'Namen der Netzwerkkarten',
+      },
       ...{ restoreTests: 'Tests der Backups', ready: 'Bereit für einen Verlust' },
       ...{ deployed: 'Ende der Bereitstellung', rebuild: 'Nach einem Verlust neu aufgesetzt' },
       moves: 'VMs, die hierher umziehen',
@@ -758,7 +762,74 @@ export const projects: Translation<typeof en> = {
     stepsDone: (done, total) => `${done} von ${total} erledigt`,
     none: '—',
   },
+  stalled: {
+    round: (what, server, days) =>
+      `${what}${server ? ` (${server})` : ''}: geht seit ${days === 1 ? 'einem Tag' : `${days} Tagen`} nicht weiter. Vielleicht ist ein Server leer, und Ceph soll sich nicht reparieren.`,
+    change: (name, since, done, days) =>
+      `Änderung „${name}“, begonnen am ${since}: ${done === 0 ? 'noch kein Schritt erledigt' : done === 1 ? '1 Schritt erledigt' : `${done} Schritte erledigt`}, seit ${days} Tagen nichts mehr.`,
+    waited: (name, what) =>
+      `Die Änderung „${name}“ hat bis heute gewartet${what ? `: ${what}` : ''}. Kann es weitergehen?`,
+    moves: (names, days) =>
+      `Vor ${days} Tagen umgezogen, und niemand hat bestätigt, dass sie funktionieren: ${names}`,
+  },
   change: {
+    prepared: {
+      after: (running) => `Nach „${running}“`,
+      title: 'Die nächste Änderung vorbereiten',
+      titleCount: (n) => (n === 1 ? 'Vorbereitet: 1 Änderung' : `Vorbereitet: ${n} Änderungen`),
+      text: 'Denk eine Änderung vor ihrer Zeit durch. Am Cluster passiert nichts, bis du sie startest.',
+      textWhile: (running) =>
+        `Auf den Servern läuft immer nur eine Änderung, jetzt „${running}“. Die nächsten lassen sich unterdessen durchdenken, auch von jemand anderem. Jede baut auf dem Cluster auf, wie er danach sein wird.`,
+      made: (day, by) => (by ? `Vorbereitet am ${day} von ${by}` : `Vorbereitet am ${day}`),
+      empty: 'Noch nichts darin.',
+      small: 'Nur Einzelheiten sind anders.',
+      more: 'mehr als ein Wort',
+      start: 'Jetzt starten',
+      open: 'Ansehen und bearbeiten',
+      remove: 'Löschen',
+      removeConfirm: (name) =>
+        `Die vorbereitete Änderung „${name}“ löschen? Am Cluster passiert nichts.`,
+      answerFirst: 'Beantworte zuerst die Frage darunter.',
+      clash:
+        'Unterdessen wurden dieselben Einstellungen im Cluster geändert. Welcher Wert soll gelten?',
+      asPrepared: (value) => `Wie vorbereitet: ${value}`,
+      asNow: (value) => `Wie es jetzt ist: ${value}`,
+      settle: 'Diese Werte nehmen',
+      broken:
+        'Sie passt nicht mehr zum Cluster, wie er jetzt ist. Lösche sie und bereite sie noch einmal vor.',
+      fewer: 'Seither ist ein Server weggegangen. Prüfe, welche Server darin gemeint sind.',
+      name: 'Was hast du vor?',
+      add: 'Änderung vorbereiten',
+      back: 'Zurück zum Cluster',
+      one: 'Vorbereitete Änderung',
+      basedOn: (running) =>
+        `Baut auf dem Cluster auf, wie er nach „${running}“ sein wird. Alles wird von selbst gespeichert.`,
+      basedOnNow: 'Baut auf dem Cluster auf, wie er jetzt ist. Alles wird von selbst gespeichert.',
+      begin:
+        'Bearbeite die Planung so, wie der Cluster aussehen soll. Hier siehst du dann, was das heisst.',
+      steps: (n) =>
+        n === 1 ? 'Was zu tun sein wird: 1 Schritt' : `Was zu tun sein wird: ${n} Schritte`,
+      stepsText:
+        'Die Befehle kommen, wenn sie gestartet ist: Erst dann ist sicher, wofür sie sind.',
+      bar: (name) => `Du bereitest „${name}“ vor`,
+      barText: 'Der Cluster und seine Planung bleiben, wie sie sind.',
+      barWhile: (running) => `„${running}“ läuft; hier ändert nichts daran.`,
+      barShow: 'Was sie bedeutet',
+      quickTitle: 'Eine häufige Änderung vorbereiten',
+      quickText: (running) => `Sie werden nur vorbereitet, weil „${running}“ läuft.`,
+    },
+    wait: {
+      add: 'Sie wartet auf etwas',
+      change: 'Das ändern',
+      stop: 'Sie wartet nicht mehr',
+      until: (day, what) => `Wartet bis ${day}${what ? `: ${what}` : ''}`,
+      day: 'Bis wann?',
+      hint: 'Bis dahin keine Erinnerung im nächtlichen Bericht.',
+      what: 'Worauf?',
+      example: 'zum Beispiel die Lieferung des Servers',
+      save: 'Speichern',
+      cancel: 'Abbrechen',
+    },
     page: 'Den Cluster ändern',
     onPage: 'Auf dieser Seite',
     banner: (name) => `Änderung „${name}“ ist offen`,
@@ -901,8 +972,6 @@ export const projects: Translation<typeof en> = {
     finished: (name) =>
       `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,
     finishAll: 'Das alles gilt dann als erledigt:',
-    oneAtATime: (name) =>
-      `Eine nach der anderen: Schliess zuerst „${name}“ ab oder brich sie ab. Was du jetzt in der Planung bearbeitest, wird Teil davon.`,
     finishEarly: 'Er läuft schon so',
     differs: 'Vorher und nachher',
     nothing:

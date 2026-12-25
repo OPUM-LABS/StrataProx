@@ -193,6 +193,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words:
       'new vm create make virtual machine container lxc guest plan neue neuer vm erstellen anlegen gast',
   },
+  {
+    ...{ id: 'prepared', title: (t) => t.projects.change.prepared.title, place: (t) => t.app.topBar.change }, // prettier-ignore
+    ...{ route: { view: 'change' }, at: ['change-prepared'], cluster: true },
+    words:
+      'prepare next change queue draft stage later second parallel vorbereiten nächste entwurf warteschlange später',
+  },
   // The common changes, by what people call them
   {
     ...{ id: 'maintenance', title: (t) => t.guided.maintenance.card, place: (t) => t.app.topBar.change }, // prettier-ignore

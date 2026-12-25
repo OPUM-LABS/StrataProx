@@ -8,6 +8,7 @@ import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { OpenChange } from './OpenChange.tsx';
+import { PreparedView } from './PreparedView.tsx';
 import { MeanwhileChanges, StartChange } from './StartChange.tsx';
 
 interface ChangeViewProps {
@@ -32,6 +33,8 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
   const next = useProject((s) => s.history?.at(-1)?.then);
   const at = useProject((s) => s.config.meta.updatedAt);
   const load = useProject((s) => s.loadProject);
+  const preparing = useProject((s) => s.preparing?.id);
+  if (preparing) return <PreparedView key={preparing} onEditTarget={onEditTarget} />;
 
   return (
     <div className="flex w-full flex-col gap-5">
