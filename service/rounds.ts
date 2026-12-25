@@ -6,7 +6,7 @@ import { allNodes } from '../src/engine/networkRenderer.ts';
 import { backAgainScript, ROUND_BLOCKED, ROUND_GONE, roundScript, type RoundTask } from '../src/engine/roundScript.ts'; // prettier-ignore
 import { checkPeers } from '../src/engine/verifyServers.ts';
 import type { Locale } from '../src/i18n/types.ts';
-import { splitAddress, type RoundJob } from '../src/lib/serviceTypes.ts';
+import { ROUND_STEPS, splitAddress, type RoundJob } from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import type { Activity } from './activity.ts';
 import type { KnownHosts } from './knownHosts.ts';
@@ -98,7 +98,7 @@ export class RoundRunner {
     const parsed = parseProjectFile(given.project);
     if (!parsed.ok) throw new ServiceError('input');
     const { kind, step, server, guest } = given;
-    const made = Object.hasOwn({ updates: 1, nics: 1, restore: 1 }, kind) && roundScript(parsed.project, { kind, step, server, ...(guest === undefined ? {} : { guest }) }, given.locale); // prettier-ignore
+    const made = Object.hasOwn(ROUND_STEPS, kind) && roundScript(parsed.project, { kind, step, server, ...(guest === undefined ? {} : { guest }) }, given.locale); // prettier-ignore
     if (!made) throw new ServiceError('input');
     const { host, script } = made;
     const clock = this.options.now ?? Date.now;

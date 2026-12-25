@@ -30,6 +30,7 @@ export const report = {
     migration: 'Moving the existing VMs',
     windows: 'Windows Server licences',
     guests: 'Virtual machines and containers',
+    services: 'Services',
     facts: 'Technical data',
     inventory: 'Inventory',
     network: 'Network',
@@ -49,6 +50,7 @@ export const report = {
     files: 'Files and scripts',
     emFirst: 'First: get an overview',
     emContacts: 'Who helps',
+    emServices: 'Services and whom to call',
     emAddresses: 'Where to sign in',
     emCases: 'What to do when …',
     emOff: 'Switching everything off',
@@ -72,6 +74,12 @@ export const report = {
     head: ['Finished', 'Change', 'What'],
   },
 
+  services: {
+    intro:
+      'What belongs together and starts one after the other, from top to bottom. Within a service the VMs start from left to right.',
+    head: ['', 'Service', 'VMs in the order they start', 'Needs first'],
+    headPeople: ['', 'Service', 'VMs in the order they start', 'Needs first', 'Whom to call'],
+  },
   emergency: {
     first: {
       intro:
@@ -159,6 +167,8 @@ export const report = {
       passwords: 'After an attack, change every password before the guests go back to the network.',
     },
     off: {
+      services: (names: string) =>
+        `Shut down the services first, one after the other, each from its last VM to its first: ${names}. The table of the services has the VMs.`,
       intro: 'For works on the power supply or a move. Take the time: 20 to 30 minutes.',
       guests: (ha: boolean) =>
         `Shut down all guests: for each server, Bulk Actions → Bulk Shutdown. The backup server last, if it is a guest.${ha ? ' High availability then leaves them off.' : ''}`,
@@ -175,6 +185,8 @@ export const report = {
       rest: 'Last the backup server, other devices such as a NAS, the switches and the UPS.',
     },
     on: {
+      services: (names: string) =>
+        `Then the services, one after the other: ${names}. The table of the services has the VMs in their order. Go on once the login shows; what is there already needs nothing.`,
       title: 'Switching everything on',
       network: 'Switch on the UPS and the switches, and wait a few minutes.',
       networkStorage:

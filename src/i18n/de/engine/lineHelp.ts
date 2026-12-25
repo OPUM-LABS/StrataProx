@@ -92,6 +92,11 @@ export const lineHelp: Translation<typeof en> = {
       means: 'Er wächst weiter wie in den letzten Wochen. Noch ist nichts kaputt.',
       todo: 'Lösch, was niemand braucht, behalte weniger Backups oder plane rechtzeitig mehr Disks.',
     },
+    serviceOff: {
+      means:
+        'VMs dieses Dienstes waren aus, als die Server zuletzt gelesen wurden. Wer damit arbeitet, ruft wohl bald an.',
+      todo: 'Unter Notfall → Ein Dienst geht nicht: seine VMs in der Reihenfolge, in der sie starten, und wen man anruft. Ist er mit Absicht aus? Dann sag es auf der Seite Dienste.',
+    },
     noGc: {
       means:
         'Alte Backups verschwinden aus der Liste, aber ihren Platz gibt erst die Garbage Collection frei. Ohne sie füllt sich der Datastore. Das kann ein paar Tage warten.',

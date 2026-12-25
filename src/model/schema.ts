@@ -1363,6 +1363,31 @@ export const MoveSchema = z.object({
 });
 export type Move = z.infer<typeof MoveSchema>;
 export const MAX_MOVES = 1000;
+
+/**
+ * What people call by one name, often several VMs: the ERP, mail (engine/services.ts). Its guests
+ * stand in the order in which they start.
+ */
+export const MAX_SERVICES = 200;
+const ServiceId = z.string().regex(/^s[0-9a-z]{1,20}$/);
+const once = <T>(list: T[]): T[] => [...new Set(list)];
+export const ServiceSchema = z.object({
+  id: ServiceId,
+  name: z.string().trim().min(1).max(80),
+  guests: z.array(z.int().min(100).max(999_999_999)).max(500).transform(once),
+  /** Services that have to run before this one can, such as the domain controllers. */
+  needs: z
+    .array(ServiceId)
+    .max(MAX_SERVICES)
+    .default(() => [])
+    .transform(once),
+  /** Who has to know when it stands still, and how to reach them. */
+  contact: z.string().max(300).default(''),
+  note: z.string().max(1000).default(''),
+  /** Nobody misses it when it is off, such as a test system. */
+  mayBeOff: z.literal(true).optional(),
+});
+export type Service = z.infer<typeof ServiceSchema>;
 export const DEFAULT_MIGRATION: MigrationConfig = {
   source: 'none',
   vms: 0,
@@ -1549,6 +1574,7 @@ export const REPORT_CHAPTERS = [
   'network',
   'addresses',
   'guests',
+  'services',
   'migration',
   'windows',
   'backup',
@@ -1566,6 +1592,7 @@ export const REPORT_CHAPTERS = [
   'files',
   'emFirst',
   'emContacts',
+  'emServices',
   'emAddresses',
   'emCases',
   'emOff',
@@ -2034,6 +2061,8 @@ export const ProjectDataSchema = z.preprocess(
     restoreTests: RestoreTestsSchema.optional(),
     /** VMs that move here from another platform. */
     moves: z.array(MoveSchema).max(MAX_MOVES).optional(),
+    /** VMs and containers that are one thing for those who work with them. */
+    services: z.array(ServiceSchema).max(MAX_SERVICES).optional(),
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z
       .object({

@@ -14,7 +14,7 @@ import { RunStep } from './RunStep.tsx';
 /** What every round through the servers has: updates, and new names for the network cards. */
 
 export interface PartProps {
-  kind: Exclude<RoundKind, 'restore'>;
+  kind: Exclude<RoundKind, 'restore' | 'services'>;
   /** Its number. */
   node: number;
   round: UpdateRound;

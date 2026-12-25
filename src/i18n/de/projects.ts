@@ -210,7 +210,7 @@ export const projects: Translation<typeof en> = {
       },
       ...{ restoreTests: 'Tests der Backups', ready: 'Bereit für einen Verlust' },
       ...{ deployed: 'Ende der Bereitstellung', rebuild: 'Nach einem Verlust neu aufgesetzt' },
-      moves: 'VMs, die hierher umziehen',
+      ...{ moves: 'VMs, die hierher umziehen', services: 'Dienste' },
     },
     areas: {
       ...{ meta: 'Über das Projekt', cluster: 'Server und Cluster', network: 'Netzwerk' },

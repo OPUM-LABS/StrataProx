@@ -5,6 +5,7 @@ import type { Route } from './routes.ts';
 /** Where a red line leads: to a part of Operation, or to a page. Nothing where only a server helps. */
 export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>> = {
   offline: { route: { view: 'trouble' } },
+  serviceOff: { route: { view: 'trouble' } },
   notQuorate: { route: { view: 'trouble' } },
   storageOff: { route: { view: 'trouble' } },
   ceph: { route: { view: 'change' } },

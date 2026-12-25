@@ -43,7 +43,13 @@ export type ExportProject = Pick<
   Partial<
     Pick<
       ProjectData,
-      'guests' | 'testResults' | 'history' | 'taskLog' | 'backupServer' | 'restoreTests'
+      | 'guests'
+      | 'testResults'
+      | 'history'
+      | 'taskLog'
+      | 'backupServer'
+      | 'restoreTests'
+      | 'services'
     >
   >;
 

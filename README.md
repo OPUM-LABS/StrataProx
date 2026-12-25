@@ -49,6 +49,7 @@ There are two editions with the same design tools:
 | **Operate**      | Import a running cluster, see what is wrong or due today, compare it with the design, install updates server by server, plan changes.                               |
 | **Protect**      | Known vulnerabilities in servers, guests, Docker images, NAS and firewalls, and whether everything would come back after a loss.                                    |
 | **Move**         | Bring VMs over from VMware or Hyper-V, evening by evening, with every step explained and a way back.                                                                |
+| **Services**     | Says which VMs are “the ERP”: what stands still when a server is off, what starts first, and whom to call.                                                          |
 | **Troubleshoot** | Finds out why something went wrong, for example which process filled the memory of a container and when, and says what helps.                                       |
 
 In English and German. After the first visit it also opens without a network, for example in the server

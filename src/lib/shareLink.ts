@@ -161,6 +161,8 @@ export function sharedProject(
   delete data.restoreTests;
   // The old servers, with their addresses.
   delete data.moves;
+  // Whom to call.
+  delete data.services;
   // Their notes may say more than the plan does.
   delete data.testResults;
   delete data.routinesDone;

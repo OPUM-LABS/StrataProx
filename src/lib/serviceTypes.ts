@@ -483,6 +483,8 @@ export const ROUND_STEPS = {
   updates: ['noout', 'empty', 'update', 'restart', 'back', 'noout-off'],
   nics: ['noout', 'empty', 'update', 'prepare', 'restart', 'undo', 'back', 'done', 'noout-off'],
   restore: ['list', 'restore', 'start', 'ask', 'remove'],
+  // In which order Proxmox VE starts the guests of the services.
+  services: ['order'],
 } as const;
 export type RoundKind = keyof typeof ROUND_STEPS;
 export type RoundStep = (typeof ROUND_STEPS)[RoundKind][number];

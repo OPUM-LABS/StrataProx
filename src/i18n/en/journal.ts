@@ -48,6 +48,7 @@ export const journal = {
   noRights: 'nothing',
   /** Of a round through the servers. */
   steps: {
+    order: 'set the order in which the guests start',
     noout: 'tell Ceph that a server will be missing',
     'noout-off': 'tell Ceph that all are back',
     empty: 'move the guests away',

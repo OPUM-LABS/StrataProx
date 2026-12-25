@@ -46,8 +46,9 @@ import { completeTasks } from '../lib/nightly.ts';
 import { newestEntries } from '../lib/routines.ts';
 import { without, withLog } from '../lib/taskLog.ts';
 import { withServerSettings, type ServerSettings } from '../engine/backupServerView.ts';
-import { withGuestLoad } from '../engine/guestLoad.ts';
+import { readGuests, withGuestLoad } from '../engine/guestLoad.ts';
 import { countMoves } from '../engine/moves.ts';
+import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
@@ -91,6 +92,7 @@ import {
   type ProjectData,
   type Repair,
   type RiskAcceptance,
+  type Service,
   type TestResult,
   type TrafficRole,
   type Vlan,
@@ -139,6 +141,8 @@ export interface ProjectState extends ProjectData {
   /** The VMs that move here (engine/moves.ts). */
   /** `whole`: these are all of them, as when a list was read. */
   setMoves: (fn: (moves: Move[]) => Move[], whole?: boolean) => void;
+  /** VMs that belong together (engine/services.ts). */
+  setServices: (fn: (services: Service[]) => Service[]) => void;
   updatePower: (patch: Partial<Config['power']>) => void;
   updateWindows: (patch: Partial<Config['windows']>) => void;
   updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
@@ -399,6 +403,7 @@ export function pickProjectData(
     ...(state.updateRound ? { updateRound: state.updateRound } : {}),
     ...(state.nicRound ? { nicRound: state.nicRound } : {}),
     ...(state.moves ? { moves: state.moves } : {}),
+    ...(state.services?.length ? { services: state.services } : {}),
     ...(state.restoreTests ? { restoreTests: state.restoreTests } : {}),
   };
 }
@@ -1066,6 +1071,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ...s.guests.filter((g) => g.id !== guest.id && g.id !== replaces),
                 guest,
               ].sort((a, b) => a.id - b.id),
+              // It has another number now, and still belongs where it did.
+              ...(replaces !== undefined && replaces !== guest.id && s.services
+                ? { services: renumbered(s.services, replaces, guest.id) }
+                : {}),
             }));
             // Nobody gave a load yet: from the first guest on it is the sum of the guests.
             setConfig((c) => {
@@ -1076,7 +1085,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             });
           },
           removeGuest: (id) => {
-            set((s) => ({ guests: s.guests.filter((g) => g.id !== id) }));
+            set((s) => ({
+              guests: s.guests.filter((g) => g.id !== id),
+              // What is on the servers stays part of its service, whatever the design says.
+              ...(s.services && !readGuests(s.config, s.servers)?.guests.some((g) => g.id === id)
+                ? { services: withoutGuest(s.services, id) }
+                : {}),
+            }));
             setConfig((c) => c);
           },
           startChange: (name, { repair, fromEdits = false, then } = {}) =>
@@ -1277,6 +1292,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               preparing: undefined,
               restoreTests: undefined,
               moves: undefined,
+              services: undefined,
             });
             const before: ProjectData = {
               ...structuredClone(kept),
@@ -1341,6 +1357,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               preparing: undefined,
               restoreTests: undefined,
               moves: undefined,
+              services: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1372,6 +1389,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               preparing: undefined,
               restoreTests: undefined,
               moves: undefined,
+              services: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1405,6 +1423,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           },
           setDeployed: (deployed) => set({ deployed }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
+          setServices: (fn) => set((s) => ({ services: fn(s.services ?? []) })),
           // They are about the way here, not about how the cluster is built.
           setMoves: (fn, whole = false) =>
             set((s) => {

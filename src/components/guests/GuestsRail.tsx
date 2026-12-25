@@ -2,6 +2,7 @@ import {
   ArrowRightLeft,
   BookOpen,
   Box,
+  Boxes,
   ChevronDown,
   EqualNot,
   Info,
@@ -43,7 +44,7 @@ const look = (active: boolean) =>
 /** The left column of “VMs & containers”: every guest as in Proxmox VE, then the guide. */
 export function GuestsRail() {
   const canEdit = useMayEdit();
-  const { guests: t, moves: m } = useT();
+  const { guests: t, moves: m, services } = useT();
   const r = t.rail;
   const guests = useProject((s) => s.guests);
   const config = useProject((s) => s.config);
@@ -53,17 +54,19 @@ export function GuestsRail() {
   const [route, navigate] = useRoute();
   const guide = route.view === 'guests' && route.guide === true;
   const moving = route.view === 'moves';
+  const serving = route.view === 'services';
+  const elsewhere = guide || moving || serving;
   const { open, create } = useGuestActions();
   const id = route.view === 'guests' ? route.guest : undefined;
   const current = guests.some((g) => g.id === id) ? id : undefined;
   const link = (guest: number | undefined) => ({
     href: guest ? `#/guests/${guest}` : '#/guests',
-    'aria-current': guest === current && !guide && !moving ? ('page' as const) : undefined,
+    'aria-current': guest === current && !elsewhere ? ('page' as const) : undefined,
     onClick: (e: MouseEvent) => {
       e.preventDefault();
       open(guest);
     },
-    className: `${entry} ${look(guest === current && !guide && !moving)}`,
+    className: `${entry} ${look(guest === current && !elsewhere)}`,
   });
   const all = useGuestRows();
   // What was searched belongs to its project.
@@ -265,6 +268,14 @@ export function GuestsRail() {
         )}
       </nav>
       <div className="flex flex-col gap-1">
+        <a
+          href={toHash({ view: 'services' })}
+          aria-current={serving ? 'page' : undefined}
+          className={`${entry} ${look(serving)}`}
+        >
+          <Boxes className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {services.rail}
+        </a>
         <a
           href={toHash({ view: 'guests', guide: true })}
           aria-current={guide ? 'page' : undefined}

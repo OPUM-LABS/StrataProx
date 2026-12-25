@@ -11,7 +11,7 @@ import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 
 /** Beside the design itself, what an edit of it can change along with it. */
 const ALONG = [
-  ...['asRuns', 'change', 'guests', 'riskAcceptances', 'checklistState', 'testResults'],
+  ...['asRuns', 'change', 'guests', 'riskAcceptances', 'checklistState', 'testResults', 'services'],
 ] as (keyof ProjectData)[];
 
 type Store = {

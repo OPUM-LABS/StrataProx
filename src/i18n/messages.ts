@@ -10,6 +10,7 @@ import { rules as deRules } from './de/rules/index.ts';
 import { security as deSecurity } from './de/security.ts';
 import { servers as deServers } from './de/servers.ts';
 import { service as deService } from './de/service.ts';
+import { services as deServices } from './de/services.ts';
 import { storage as deStorage } from './de/storage.ts';
 import { journal as deJournal } from './de/journal.ts';
 import { moves as deMoves } from './de/moves.ts';
@@ -30,6 +31,7 @@ import { rules } from './en/rules/index.ts';
 import { security } from './en/security.ts';
 import { servers } from './en/servers.ts';
 import { service } from './en/service.ts';
+import { services } from './en/services.ts';
 import { storage } from './en/storage.ts';
 import { trouble } from './en/trouble.ts';
 import { ups } from './en/ups.ts';
@@ -56,6 +58,7 @@ export const en = {
   trouble,
   ups,
   service,
+  services,
 };
 export type Messages = typeof en;
 
@@ -78,6 +81,7 @@ export const de: Translation<Messages> = {
   trouble: deTrouble,
   ups: deUps,
   service: deService,
+  services: deServices,
 };
 
 export const MESSAGES: Record<Locale, Messages> = { en, de: de as Messages };

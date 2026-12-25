@@ -6,6 +6,8 @@ import { allNodes, roleIp } from '../networkRenderer.ts';
 import { oobPlan } from '../oobPlan.ts';
 import { heading, list, someHa, steps, table, text, type Context } from './context.ts';
 import type { Block, Rich } from './model.ts';
+import { guestOrder, startOrder } from '../services.ts';
+import { serviceTable } from './services.ts';
 
 /**
  * The emergency sheet: one or two pages to print and hang up next to the servers. It is read by
@@ -84,6 +86,8 @@ export function contacts(c: Context): Block[] {
     ),
   ];
 }
+
+export const services = (c: Context): Block[] => serviceTable(c, true);
 
 export function addresses(c: Context): Block[] {
   const t = texts(c).addresses;
@@ -182,15 +186,24 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
 }
 
 /** Guests by what starts them; null = not known. */
-function starts(c: Context): Record<'auto' | 'hand' | 'ha', string[]> | null {
+function starts(
+  c: Context,
+  not: ReadonlySet<number>,
+): Record<'auto' | 'hand' | 'ha', string[]> | null {
   const real = c.live?.guests.filter((g) => g.running);
   const list = real?.length
-    ? real.map((g) => ({ name: g.name, onboot: g.check?.onboot, ha: g.check?.ha ?? false }))
+    ? real.map((g) => ({
+        id: g.id,
+        name: g.name,
+        onboot: g.check?.onboot,
+        ha: g.check?.ha ?? false,
+      }))
     : (c.project.guests ?? [])
         .filter((g) => !g.draft && !g.adopted)
-        .map((g) => ({ name: g.name, onboot: g.onboot, ha: g.ha }));
+        .map((g) => ({ id: g.id, name: g.name, onboot: g.onboot, ha: g.ha }));
   if (!list.length || list.some((g) => g.onboot === undefined)) return null;
-  const of = (want: (g: (typeof list)[number]) => boolean) => list.filter(want).map((g) => g.name);
+  const of = (want: (g: (typeof list)[number]) => boolean) =>
+    list.filter((g) => !not.has(g.id) && want(g)).map((g) => g.name);
   return {
     auto: of((g) => !g.ha && g.onboot === true),
     hand: of((g) => !g.ha && !g.onboot),
@@ -204,6 +217,12 @@ const central = ({ config }: Context) =>
     (p) => holdsDisks(p) && (p.kind === 'shared-block' || p.kind === 'shared-file'),
   );
 
+/** The services with their guests, as they start. */
+const served = ({ project }: Context): string[] =>
+  startOrder(project.services ?? [])
+    .filter((s) => s.guests.length > 0)
+    .map((s) => s.name);
+
 export function off(c: Context): Block[] {
   const t = texts(c).off;
   const cluster = isCluster(c);
@@ -212,6 +231,7 @@ export function off(c: Context): Block[] {
   return [
     text(t.intro),
     steps([
+      ...(served(c).length > 0 ? [t.services([...served(c)].reverse().join(', '))] : []),
       t.guests(withHa(c)),
       t.check,
       ...(ceph ? [t.cephFlag] : []),
@@ -233,7 +253,7 @@ export function on(c: Context): Block[] {
   const cluster = isCluster(c);
   const ceph = hasCeph(c.config);
   const { quorum, expectedVotes } = c.plan.derived;
-  const guests = starts(c);
+  const guests = starts(c, new Set(guestOrder(c.project.services ?? [])));
   const router = routerOf(c.config);
   const items: string[] = [
     central(c) ? t.networkStorage : t.network,
@@ -242,6 +262,7 @@ export function on(c: Context): Block[] {
     ...(cluster ? [t.majority(quorum, expectedVotes)] : []),
     ...(ceph ? [t.ceph, t.cephFlag] : []),
     ...(router && !isRouterDevice(router) ? [t.firewallVm] : []),
+    ...(served(c).length > 0 ? [t.services(served(c).join(', '))] : []),
     guests === null
       ? t.guests
       : [

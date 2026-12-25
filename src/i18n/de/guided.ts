@@ -21,6 +21,7 @@ export const guided: Translation<typeof en> = {
     goOn: 'Du kannst die Seite verlassen: Es läuft weiter.',
     again: 'Nochmals versuchen',
     do: {
+      order: (host) => `Reihenfolge auf ${host} jetzt setzen`,
       noout: () => 'Ceph jetzt Bescheid geben',
       'noout-off': () => 'Jetzt zurücknehmen',
       empty: (host) => `Gäste jetzt von ${host} wegbringen`,
@@ -37,6 +38,7 @@ export const guided: Translation<typeof en> = {
       remove: () => 'Kopie jetzt löschen',
     },
     doing: {
+      order: (host) => `Die Reihenfolge auf ${host} wird gesetzt …`,
       noout: () => 'Ceph erhält Bescheid …',
       'noout-off': () => 'Ceph erhält Bescheid …',
       empty: (host) => `Die Gäste verlassen ${host} …`,
@@ -56,6 +58,7 @@ export const guided: Translation<typeof en> = {
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
     reads: 'Er ist wieder da. Jetzt werden die Server eingelesen …',
     ok: {
+      order: 'Die Reihenfolge ist gesetzt.',
       noout: 'Ceph lässt die Daten, wo sie sind.',
       'noout-off': 'Ceph darf wieder Daten verschieben.',
       empty: 'Auf ihm läuft nichts mehr.',
@@ -87,6 +90,11 @@ export const guided: Translation<typeof en> = {
       'Zurückgehen ändert nichts auf den Servern. Jeder Schritt lässt sich nochmals ausführen.',
     takeIn: 'Doch noch mitnehmen',
     script: {
+      orderSet: '%s: startet als Nummer %s.',
+      orderSame: '%s: startet schon als Nummer %s.',
+      orderFailed: 'Die Reihenfolge von %s liess sich nicht setzen.',
+      noOnboot:
+        '  %s startet nicht von selbst: „Start at boot“ ist aus. Die Reihenfolge gilt, sobald es an ist.',
       otherHost: 'Das ist %s, nicht %s. Es wurde nichts gemacht.',
       root: 'Dafür braucht es root.',
       busy: 'Auf diesem Server läuft noch ein anderer Schritt von StrataProx.',

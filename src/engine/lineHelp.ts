@@ -9,6 +9,7 @@ export type Urgency = 'now' | 'today' | 'week';
 export const LINE_HELP = {
   notQuorate: 'now',
   offline: 'now',
+  serviceOff: 'now',
   linksDown: 'today',
   ceph: 'now',
   ha: 'today',

@@ -8,6 +8,8 @@ import { toHash, type Route, openPage } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { MovedHere } from '../moves/MovedHere.tsx';
+import { ServiceTrouble } from '../services/ServiceTrouble.tsx';
+import { notWell, useServices } from '../services/useServices.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
@@ -50,12 +52,13 @@ function byHeading(blocks: readonly Block[]): { title: string; blocks: Block[] }
  */
 export function TroubleView({ guest }: { guest?: number | undefined }) {
   const t = useT();
-  const s = t.trouble;
+  const { trouble: s, services } = t;
   const moved = t.moves.help.title;
   const dates = useDateLocale();
   const { readAt } = useClusterState();
   const servers = useServerViews().filter((x) => x.address);
   const sheet = useSheet();
+  const ill = useServices().some(notWell) && guest === undefined;
   const updateReport = useProject((x) => x.updateReport);
   const print = () => {
     updateReport({ level: 'emergency' });
@@ -93,6 +96,9 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
         {servers.length > 1 && <p className="mt-2">{s.notLive.any}</p>}
       </Banner>
       <FormSection id="trouble-what" title={s.what}>
+        <Fold title={services.trouble.title} startsOpen={ill}>
+          <ServiceTrouble />
+        </Fold>
         <Fold title={s.guest.title} startsOpen={guest !== undefined}>
           <GuestTrouble guest={guest} />
         </Fold>
@@ -111,6 +117,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
         {part('emFirst')}
       </FormSection>
       <FormSection id="trouble-off-on" terms={['quorum', 'qdevice', 'osd']} title={s.offOn}>
+        {part('emServices')}
         <Fold title={sheet.get('emOff')?.title ?? ''}>{part('emOff')}</Fold>
         <Fold title={sheet.get('emOn')?.title ?? ''}>{part('emOn')}</Fold>
       </FormSection>

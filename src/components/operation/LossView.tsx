@@ -4,6 +4,7 @@ import { openPage } from '../../lib/hashNav.ts';
 import { derive } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { ServicesBack } from '../services/ServicesBack.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { BackupServerSection } from '../wizard/BackupServerSection.tsx';
 import { GuestBackupsSection } from '../wizard/GuestBackupsSection.tsx';
@@ -23,6 +24,7 @@ export function LossView() {
       <FormSection id="op-ready" title={t.projects.ready.title} description={t.projects.ready.text}>
         <ReadyPanel />
       </FormSection>
+      <ServicesBack />
       <GuestBackupsSection />
       {pbs && <BackupServerSection />}
       <AfterLoss />

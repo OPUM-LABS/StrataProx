@@ -18,6 +18,8 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return guests.find((g) => g.id === route.guest)?.name || t.guests.title;
     case 'moves':
       return t.moves.title;
+    case 'services':
+      return t.services.title;
     case 'health':
       return t.health.title;
     case 'projects':

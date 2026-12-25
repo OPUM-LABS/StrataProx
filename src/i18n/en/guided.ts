@@ -20,6 +20,7 @@ export const guided = {
     goOn: 'You can leave this page: it goes on.',
     again: 'Try again',
     do: {
+      order: (host: string) => `Set the order on ${host} now`,
       noout: () => 'Tell Ceph now',
       'noout-off': () => 'Take it back now',
       empty: (host: string) => `Move the guests off ${host} now`,
@@ -36,6 +37,7 @@ export const guided = {
       remove: () => 'Delete the copy now',
     },
     doing: {
+      order: (host: string) => `Setting the order on ${host} …`,
       noout: () => 'Telling Ceph …',
       'noout-off': () => 'Telling Ceph …',
       empty: (host: string) => `The guests leave ${host} …`,
@@ -55,6 +57,7 @@ export const guided = {
       `${host} restarts. StrataProx waits until it is back, 20 minutes at most.`,
     reads: 'It is back. Now the servers are read …',
     ok: {
+      order: 'The order is set.',
       noout: 'Ceph leaves the data where it is.',
       'noout-off': 'Ceph may move data again.',
       empty: 'Nothing runs on it any more.',
@@ -86,6 +89,11 @@ export const guided = {
     takeIn: 'Take it in after all',
     /** Lines of the scripts; %s is filled in there. */
     script: {
+      orderSet: '%s: starts as number %s.',
+      orderSame: '%s: starts as number %s already.',
+      orderFailed: 'The order of %s could not be set.',
+      noOnboot:
+        '  %s does not start by itself: “Start at boot” is off. The order counts once it is on.',
       otherHost: 'This is %s, not %s. Nothing was done.',
       root: 'This needs root.',
       busy: 'Another step of StrataProx still runs on this server.',

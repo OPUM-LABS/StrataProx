@@ -195,6 +195,8 @@ export function rebuildFrom(
       checklistState: {},
       servers: {},
       guests: [...guests, ...added.map(asThen)].sort((a, b) => a.id - b.id),
+      // In which order they have to come back matters now more than ever.
+      ...(lost.services?.length ? { services: structuredClone(lost.services) } : {}),
       rebuild: {
         of: lost.config.meta.name,
         at: source.at,

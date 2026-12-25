@@ -9,6 +9,7 @@ import { allNodes, roleIp } from './networkRenderer.ts';
 import { peersOf } from './nicRename.ts';
 import { NIC_SCRIPT, nicRenameScript } from './nicRenameScript.ts';
 import { candidates, listCommand, restoreCommands, startCommands } from './restoreTest.ts';
+import { START_WAIT, startupLines, type StartupLine } from './services.ts';
 import { sq } from './setupScript.ts';
 import { partsOf, serverUpdates, setNoout, sharesDisks, usesHa, type RoundGuest } from './updateRound.ts'; // prettier-ignore
 
@@ -39,7 +40,15 @@ export interface RoundTask {
 }
 type Project = Pick<
   ProjectData,
-  'config' | 'servers' | 'change' | 'asRuns' | 'updateRound' | 'nicRound' | 'restoreTests'
+  | 'config'
+  | 'servers'
+  | 'change'
+  | 'asRuns'
+  | 'updateRound'
+  | 'nicRound'
+  | 'restoreTests'
+  | 'services'
+  | 'guests'
 >;
 
 /** Where a server is reached: as it was read, else as it was planned. */
@@ -93,6 +102,10 @@ function bodyOf(
   if (step === 'noout')
     return setNoout(config) ? `${setNoout(config)} && ${s.say(s.m.noout)}` : null;
   if (step === 'noout-off') return setNoout(config) ? 'ceph osd unset noout && ceph -s' : null;
+  if (kind === 'services') {
+    const lines = startupLines({ ...project, config }).filter((l) => l.node === host && !l.ha);
+    return lines.length > 0 ? order(lines, s) : null;
+  }
   if (kind === 'restore') return restoreBody(project, config, step, host, guest, s);
   const round: UpdateRound | undefined = kind === 'nics' ? project.nicRound : project.updateRound;
   if (!round) return null;
@@ -280,6 +293,25 @@ home() {
 ${[...(ha ? [`ha-manager crm-command node-maintenance disable "$HOST" || ${bad(m.noMaintenance)}`] : []), ...starts, ...moves].join('\n')}
 [ "$BAD" -eq 0 ] || exit 1
 ${say(m.allBack)}`;
+}
+
+/** The place of each guest at the start; what somebody set as its waiting times stays. */
+function order(lines: StartupLine[], { m, say, bad }: Say): string {
+  return `place() {
+  local at f old wait
+  if ! at=$(node_of "$2") || [ "$at" != "$HOST" ]; then ${say(m.gone, '"$2"')}; return 0; fi
+  f=$(conf "$2")
+  # What stands below the first [ belongs to a snapshot.
+  old=$(sed -nE '/^\\[/q; s/^startup:[[:space:]]*//p' "$f" | head -n 1)
+  wait=$(tr ',' '\\n' <<< "$old" | grep -E '^(up|down)=[0-9]+$' | paste -sd, -)
+  case "$wait" in *up=*) ;; *) wait="up=${START_WAIT}\${wait:+,$wait}" ;; esac
+  if [ "$old" = "order=$3,$wait" ]; then ${say(m.orderSame, '"$(named "$2")"', '"$3"')}
+  elif "$1" set "$2" --startup "order=$3,$wait" > /dev/null; then ${say(m.orderSet, '"$(named "$2")"', '"$3"')}
+  else ${bad(m.orderFailed, '"$2"')}; return 0; fi
+  sed '/^\\[/q' "$f" | grep -q '^onboot: 1' || ${say(m.noOnboot, '"$2"')}
+}
+${lines.map((l) => `place ${l.tool} ${l.id} ${l.order}`).join('\n')}
+[ "$BAD" -eq 0 ] || exit 1`;
 }
 
 // ------------------------------------------------------------------ the work itself

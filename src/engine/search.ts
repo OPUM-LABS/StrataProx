@@ -14,7 +14,7 @@ import {
 } from '../lib/routes.ts';
 import { readsServers } from '../lib/serverState.ts';
 import type { Guest } from '../model/guests.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ProjectConfig, Service } from '../model/schema.ts';
 
 /**
  * The search over the whole app (PLAN.md v1.37): what can be found, and how well it matches.
@@ -282,6 +282,7 @@ export function searchEntries(
   locale: Locale,
   has: AppHas = { service: false, deploy: false, admin: false, built: true },
   hosts: readonly SearchHost[] = [],
+  services: readonly Service[] = [],
 ): SearchEntry[] {
   const t = MESSAGES[locale];
   const alt = MESSAGES[other(locale)];
@@ -314,6 +315,19 @@ export function searchEntries(
       toHash({ view: 'servers', node: h.node }),
       [],
       'server node host knoten',
+    );
+    entries.at(-1)!.first = true;
+  }
+
+  for (const s of services) {
+    page(
+      `service-${s.id}`,
+      'guest',
+      [s.name, `${s.contact} ${s.note}`],
+      t.services.title,
+      toHash({ view: 'services' }),
+      [section(`service-${s.id}`)],
+      `${t.services.title} ${alt.services.title} service dienst`,
     );
     entries.at(-1)!.first = true;
   }

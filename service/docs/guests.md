@@ -3,8 +3,9 @@
 VMs that already run on VMware or Hyper-V: [Move VMs here](move-vms.md).
 
 **“Plan a VM”** and **“Plan a container”** add a guest to the project only. From there, StrataProx can create it on
-a running server, also in a cluster it did not set up but imported. It creates; it never changes or removes a guest
-that is there: for those the page shows the commands, and you run them.
+a running server, also in a cluster it did not set up but imported. It never removes a guest that is there, and changes
+none: for those the page shows the commands, and you run them. The only exception is the [order in which they
+start](services.md#let-proxmox-ve-start-them-in-this-order), when you press the button for it.
 
 **You need:** StrataProx in deploy mode ([Docker](../DOCKER.md#change-a-setting),
 [Debian container](../DEBIAN.md#allow-it-to-set-up-new-servers)) and the root password of the server. If

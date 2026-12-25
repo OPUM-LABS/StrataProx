@@ -45,6 +45,7 @@ import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
 import { JournalView } from './components/access/JournalView.tsx';
 import { MovesView } from './components/moves/MovesView.tsx';
+import { ServicesView } from './components/services/ServicesView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { isBuilt } from './engine/changePicture.ts';
 import { useDateLocale, useDocumentLang, useT } from './i18n/index.ts';
@@ -320,7 +321,7 @@ export default function App() {
                 />
               ) : route.view === 'docs' || handsOver ? (
                 <DocsRail current={handsOver ? 'output' : 'docs'} />
-              ) : route.view === 'guests' || route.view === 'moves' ? (
+              ) : route.view === 'guests' || route.view === 'moves' || route.view === 'services' ? (
                 <GuestsRail />
               ) : route.view === 'output' && !runs ? (
                 <PlanRail
@@ -469,6 +470,8 @@ export default function App() {
               <GuestsView />
             ) : route.view === 'moves' ? (
               <MovesView key={activeId} />
+            ) : route.view === 'services' ? (
+              <ServicesView key={activeId} />
             ) : route.view === 'change' ? (
               <ChangeView
                 key={activeId}

@@ -93,6 +93,11 @@ export const lineHelp = {
       means: 'It goes on growing as in the last weeks. Nothing is broken yet.',
       todo: 'Delete what nobody needs, keep fewer backups, or plan more disks while there is time.',
     },
+    serviceOff: {
+      means:
+        'VMs of this service were off when the servers were last read, so the people who work with it are likely to call.',
+      todo: 'Under Emergency → A service does not work: its VMs in the order they start, and whom to call. Is it off on purpose? Then say so on the page Services.',
+    },
     noGc: {
       means:
         'Old backups are removed from the list, but their space is only freed by the garbage collection. Without it the datastore fills up. It can wait a few days.',

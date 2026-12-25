@@ -11,6 +11,7 @@ import type { ServerView } from '../../engine/serverView.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { ServiceHits } from '../services/ServiceHits.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { useDoubt } from './useOperation.ts';
@@ -154,6 +155,7 @@ export function ServersView({ node }: { node?: number | undefined }) {
 
 function One({ s, alone }: { s: ServerView; alone: boolean }) {
   const T = useT();
+  const running = (s.guests ?? []).filter((g) => g.running);
   const t = T.servers;
   const dates = useDateLocale();
   const f = s.facts;
@@ -301,6 +303,20 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
           </ul>
         )}
       </FormSection>
+      {s.guests !== null && !alone && (
+        <FormSection id="server-services" title={T.services.hits.onServer}>
+          <ServiceHits
+            guests={running.map((g) => g.id)}
+            names={new Map(running.map((g) => [g.id, g.name]))}
+            fine={T.services.hits.onServerNone}
+            after={(h) =>
+              h.guests.every((id) => running.find((g) => g.id === id)?.check?.ha)
+                ? T.services.hits.again
+                : T.services.hits.byHand
+            }
+          />
+        </FormSection>
+      )}
       <FormSection id="server-updates" title={t.updates}>
         <p className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <Updates s={s} />

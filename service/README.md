@@ -54,6 +54,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | give those machines addresses, as there is no DHCP server        | [DHCP for the installer](docs/dhcp.md)                               |
 | create a VM or container from the app                            | [Create VMs and containers](docs/guests.md)                          |
 | move my VMs here from VMware or Hyper-V                          | [Move VMs](docs/move-vms.md)                                         |
+| say which VMs belong together, and whom to call                  | [Services](docs/services.md)                                         |
 | know which vulnerabilities my servers and containers have        | [Known vulnerabilities](docs/security.md)                            |
 | back up, restore or update StrataProx                            | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
 | let colleagues or customers in, each only to their own projects  | [Several people](docs/login.md#several-people)                       |

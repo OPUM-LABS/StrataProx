@@ -57,6 +57,7 @@ export function SearchDialog({
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
+  const services = useProject((s) => s.services);
   const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
   const plan = useDeploymentPlan();
   const [query, setQuery] = useState('');
@@ -103,9 +104,10 @@ export function SearchDialog({
           ...{ service: hasService, deploy: canDeploy, admin: hasService && isAdmin, built },
         },
         built ? hosts : [],
+        services,
       ),
     ],
-    [actions, config, guests, plan, locale, built, hosts],
+    [actions, config, guests, plan, locale, built, hosts, services],
   );
   const groups = useMemo(() => grouped(search(entries, query)), [entries, query]);
   const shown = groups.flatMap(([, items]) => items);

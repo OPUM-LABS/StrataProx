@@ -78,6 +78,7 @@ import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
 import { code, heading, list, note, readOn, someHa, table, text, type Context } from './context.ts';
 import * as emergency from './emergency.ts';
+import { serviceTable } from './services.ts';
 import { logLines } from '../changeLog.ts';
 import { inventory } from './inventory.ts';
 import { overviewSvg } from './overviewPicture.ts';
@@ -95,6 +96,7 @@ const OVERVIEW: ReportChapter[] = [
   'failures',
   'capacity',
   'guests',
+  'services',
   'migration',
   'windows',
   'backup',
@@ -112,6 +114,7 @@ const FULL_ONLY: ReportChapter[] = ['qdevice', 'setup', 'operate', 'files'];
 const EMERGENCY: ReportChapter[] = [
   'emFirst',
   'emContacts',
+  'emServices',
   'emAddresses',
   'emCases',
   'emOff',
@@ -362,8 +365,11 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
       ...(sorted.length > LOG_ROWS ? [text(t.more(sorted.length - LOG_ROWS))] : []),
     ];
   },
+  // Whom to call is on the emergency sheet: this document can go to anybody.
+  services: (c) => serviceTable(c, false),
   emFirst: emergency.first,
   emContacts: emergency.contacts,
+  emServices: emergency.services,
   emAddresses: emergency.addresses,
   emCases: (c) => emergency.cases(c, new Map(failureRows(c).map(([what, , text]) => [what, text]))),
   emOff: emergency.off,

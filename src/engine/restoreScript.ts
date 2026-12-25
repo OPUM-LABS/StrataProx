@@ -3,10 +3,11 @@ import type { Locale } from '../i18n/types.ts';
 import { derive } from '../model/derive.ts';
 import { mainStorageId } from '../model/extraStorage.ts';
 import type { Guest } from '../model/guests.ts';
-import type { ProjectData } from '../model/schema.ts';
+import type { ProjectData, Service } from '../model/schema.ts';
 import { accessSection } from './accessRestore.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
+import { guestOrder } from './services.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
 
 /**
@@ -34,8 +35,12 @@ export const canRestore = (project: ProjectData): boolean =>
 
 /** What others wait for comes first: under HA, then what starts with the server. */
 const rank = (g: Guest) => (g.ha ? 0 : g.onboot ? 1 : 2);
-export const restoreOrder = (guests: readonly Guest[]): Guest[] =>
-  [...guests].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+/** The services come first, in the order they start; then the rest. */
+export function restoreOrder(guests: readonly Guest[], services: readonly Service[] = []): Guest[] {
+  const place = new Map(guestOrder(services).map((id, i) => [id, i]));
+  const at = (g: Guest) => place.get(g.id) ?? place.size;
+  return [...guests].sort((a, b) => at(a) - at(b) || rank(a) - rank(b) || a.id - b.id);
+}
 
 // Bash's own ${…}, apart from those of the templates below.
 const ROOT = '${STRATAPROX_ROOT:-}';
@@ -91,7 +96,7 @@ export function renderRestoreScript(
   const nodes = allNodes(config);
   const first = nodes[0]!;
   const hosts = nodes.map((n) => n.hostname);
-  const guests = restoreOrder(toRestore(project));
+  const guests = restoreOrder(toRestore(project), project.services);
   const section = (title: string) => ['', `# --- ${title}`, `section ${sq(title)}`];
   const before = rebuild!.at ? Math.floor(Date.parse(rebuild!.at) / 1000) : 0;
   const line = (g: Guest, i: number) => {

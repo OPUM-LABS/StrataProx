@@ -201,6 +201,7 @@ describe('a project in the store', () => {
       nicRound: startNicRound(lost.config, lost.servers, {}, NOW),
       restoreTests: { done: [] },
       moves: [],
+      services: [{ id: 's1', name: 'ERP', guests: [101], needs: [], contact: '', note: '' }],
     };
     // A new part of a project belongs in here, and in `pickProjectData`.
     const parts = Object.keys(

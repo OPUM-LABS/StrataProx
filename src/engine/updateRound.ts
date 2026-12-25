@@ -113,7 +113,8 @@ export function beforeRound(
   project: Pick<
     ProjectData,
     'config' | 'servers' | 'change' | 'asRuns' | 'checklistState' | 'backupServer'
-  >,
+  > &
+    Partial<Pick<ProjectData, 'services' | 'guests'>>,
   now: number,
   locale: Locale,
   /** Also what matters only for installing updates. */

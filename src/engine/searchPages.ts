@@ -136,6 +136,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'connect add device nas synology qnap truenas firewall opnsense pfsense ipfire unifi switch router ups firmware linux raspberry gerät geräte hinzufügen verbinden', // prettier-ignore
   },
   {
+    ...{ id: 'services', title: (t) => t.services.title, place: (t) => t.guests.title },
+    route: { view: 'services' },
+    words: 'service application app erp mail group vms belong together dependency dependencies start order boot order startup shutdown who to call contact owner responsible vapp dienst dienste anwendung zusammen abhängigkeit startreihenfolge reihenfolge anrufen zuständig kontakt', // prettier-ignore
+  },
+  {
     ...{ id: 'moves', title: (t) => t.moves.title, place: (t) => t.guests.title },
     route: { view: 'moves' },
     words: 'exchange sql appliance dongle usb licence move migration vmware esxi vcenter vsphere broadcom rvtools hyper-v hyperv import p2v v2v ova ovf vmdk vhdx domain controller dc active directory bitlocker tpm mac address checkpoint snapshot generation failover cluster replica dongle usb exchange evening wave umzug umziehen migrieren domänencontroller mac-adresse prüfpunkt wiederherstellungsschlüssel abend welle', // prettier-ignore

@@ -18,6 +18,7 @@ import {
   UPDATE_COMMANDS,
   type RoundPart,
   type ServerUpdates,
+  type RoundGuest,
 } from '../../engine/updateRound.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { openPage } from '../../lib/hashNav.ts';
@@ -30,6 +31,8 @@ import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { ServiceHits } from '../services/ServiceHits.tsx';
+import { affected } from '../../engine/services.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
@@ -272,6 +275,11 @@ function Before({
       <p className={muted}>{only === undefined ? t.beforeText : m.beforeText}</p>
       <CheckLines lines={lines} />
       <ReadLine primary={bad && !started} />
+      {!started && (
+        <RoundServices
+          guests={planned.guests.filter((g) => planned.order.some((n) => hosts.get(n) === g.node))}
+        />
+      )}
       {first !== undefined && (
         <Noout kind="updates" config={config} node={first} host={hosts.get(first) ?? ''} />
       )}
@@ -293,6 +301,32 @@ function Before({
         </>
       )}
     </>
+  );
+}
+
+/** Which services stand still during the round, and whom to tell before it begins. */
+function RoundServices({ guests }: { guests: readonly RoundGuest[] }) {
+  const t = useT().services.hits;
+  const services = useProject((s) => s.services);
+  const stops = guests.filter((g) => g.how === 'stop').map((g) => g.id);
+  const still = affected(services ?? [], stops);
+  // A container cannot move while it runs.
+  const moving = guests.filter((g) => g.how !== 'stop' && g.type === 'container').map((g) => g.id);
+  const moment = (services ?? []).filter(
+    (s) => s.guests.some((g) => moving.includes(g)) && !still.some((h) => h.service.id === s.id),
+  );
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="text-sm font-medium">{t.title}</h3>
+      <ServiceHits
+        guests={stops}
+        names={new Map(guests.map((g) => [g.id, g.name]))}
+        fine={moment.length > 0 ? '' : t.fine}
+      />
+      {moment.length > 0 && (
+        <p className="text-sm">{t.moment(moment.map((s) => s.name).join(', '))}</p>
+      )}
+    </div>
   );
 }
 

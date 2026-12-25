@@ -27,6 +27,7 @@ export const report: Translation<typeof en> = {
     migration: 'Umzug der bestehenden VMs',
     windows: 'Windows-Server-Lizenzen',
     guests: 'Virtuelle Maschinen und Container',
+    services: 'Dienste',
     facts: 'Technische Daten',
     inventory: 'Inventar',
     network: 'Netzwerk',
@@ -46,6 +47,7 @@ export const report: Translation<typeof en> = {
     files: 'Dateien und Skripte',
     emFirst: 'Zuerst: Überblick verschaffen',
     emContacts: 'Wer hilft',
+    emServices: 'Dienste und wen man anruft',
     emAddresses: 'Wo anmelden',
     emCases: 'Was tun, wenn …',
     emOff: 'Alles ausschalten',
@@ -69,6 +71,18 @@ export const report: Translation<typeof en> = {
     head: ['Abgeschlossen', 'Änderung', 'Was'],
   },
 
+  services: {
+    intro:
+      'Was zusammengehört und nacheinander startet, von oben nach unten. Innerhalb eines Dienstes starten die VMs von links nach rechts.',
+    head: ['', 'Dienst', 'VMs in der Reihenfolge, in der sie starten', 'Braucht zuerst'],
+    headPeople: [
+      '',
+      'Dienst',
+      'VMs in der Reihenfolge, in der sie starten',
+      'Braucht zuerst',
+      'Wen anrufen',
+    ],
+  },
   emergency: {
     first: {
       intro:
@@ -167,6 +181,8 @@ export const report: Translation<typeof en> = {
         'Nach einem Angriff alle Passwörter ändern, bevor die Gäste wieder ins Netzwerk gehen.',
     },
     off: {
+      services: (names) =>
+        `Fahre zuerst die Dienste herunter, einen nach dem anderen, jeden von seiner letzten VM bis zur ersten: ${names}. Die VMs stehen in der Tabelle der Dienste.`,
       intro:
         'Für Arbeiten an der Stromversorgung oder einen Umzug. Genug Zeit nehmen: 20 bis 30 Minuten.',
       guests: (ha) =>
@@ -184,6 +200,8 @@ export const report: Translation<typeof en> = {
       rest: 'Zuletzt den Backup-Server, weitere Geräte wie ein NAS, die Switches und die USV.',
     },
     on: {
+      services: (names) =>
+        `Dann die Dienste, einer nach dem anderen: ${names}. Die Tabelle der Dienste hat die VMs in ihrer Reihenfolge. Geh weiter, sobald die Anmeldung erscheint; was schon läuft, braucht nichts.`,
       title: 'Alles einschalten',
       network: 'Die USV und die Switches einschalten und ein paar Minuten warten.',
       networkStorage:

@@ -1,7 +1,7 @@
 import type { ProjectData } from '../model/schema.ts';
 
 /** Who did something, and what colleagues wrote down for each other. */
-const PERSONAL = new Set(['who', 'by', 'note']);
+const PERSONAL = new Set(['who', 'by', 'note', 'contact']);
 
 function blank(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(blank);

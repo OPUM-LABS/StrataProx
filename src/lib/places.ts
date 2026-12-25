@@ -65,7 +65,7 @@ export function topTab(route: Route, running: boolean, built = true): TopTab | n
   if (operationPage(route.view)) return 'operation';
   if (route.view === 'health' || route.view === 'ups') return 'wizard';
   if (route.view === 'nic-names') return 'change';
-  if (route.view === 'moves') return 'guests';
+  if (route.view === 'moves' || route.view === 'services') return 'guests';
   if (route.view === 'output' && running) return route.tab === 'export' ? 'docs' : 'change';
   return isTab(route.view) ? route.view : null;
 }

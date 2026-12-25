@@ -46,6 +46,7 @@ export const journal: Translation<typeof en> = {
   all: 'alle Kunden',
   noRights: 'nichts',
   steps: {
+    order: 'die Reihenfolge setzen, in der die Gäste starten',
     noout: 'Ceph sagen, dass ein Server fehlen wird',
     'noout-off': 'Ceph sagen, dass alle zurück sind',
     empty: 'die Gäste weg verschieben',

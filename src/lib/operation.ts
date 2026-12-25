@@ -3,10 +3,11 @@ import { backupServerLines } from '../engine/backupState.ts';
 import { backupLines, healthLines } from '../engine/changeChecks.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
+import { serviceViews } from '../engine/services.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { Change, ProjectConfig } from '../model/schema.ts';
+import type { Change, ProjectConfig, ProjectData, Service } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 
 /** A read older than this says little about today. */
@@ -27,6 +28,8 @@ interface Running {
   asRuns?: ProjectConfig | undefined;
   checklistState?: Record<string, boolean>;
   backupServer?: BackupServerFacts | undefined;
+  services?: Service[] | undefined;
+  guests?: ProjectData['guests'];
 }
 
 /**
@@ -72,6 +75,27 @@ function moreLines(
   return lines;
 }
 
+/** Services that stand still or lack a part. One that is off as a whole counts, unless it may be. */
+function serviceLines(state: Running, now: number, locale: Locale): CheckLine[] {
+  const t = MESSAGES[locale].services.line;
+  const { config, servers, services, guests = [] } = state;
+  return serviceViews({ config, servers, services, guests }, now).flatMap((v): CheckLine[] => {
+    const { name, mayBeOff } = v.service;
+    const names = (state: string) =>
+      v.parts
+        .filter((p) => p.state === state)
+        .map((p) => p.name)
+        .join(', ');
+    const line = (text: string): CheckLine => ({
+      ...{ state: 'fail', help: 'serviceOff', text },
+      key: `service:${v.service.id}`,
+    });
+    if (v.state === 'off') return mayBeOff ? [] : [line(t.off(name))];
+    if (v.state === 'part' && !mayBeOff) return [line(t.part(name, names('off')))];
+    return names('gone') ? [line(t.gone(name, names('gone')))] : [];
+  });
+}
+
 /** How the cluster is, from the last read of its servers. Pure. */
 export function operationOf(project: Running, now: number, locale: Locale): Operation {
   const state = runningState(project);
@@ -94,6 +118,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
     health: readAt
       ? [
           ...healthLines(state.config, reads, locale),
+          ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),
         ]
       : [],

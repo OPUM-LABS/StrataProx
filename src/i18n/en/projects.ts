@@ -213,7 +213,7 @@ export const projects = {
       },
       ...{ restoreTests: 'Tests of the backups', ready: 'Ready for a loss' },
       ...{ deployed: 'End of the deployment', rebuild: 'Set up again after a loss' },
-      moves: 'VMs that move here',
+      ...{ moves: 'VMs that move here', services: 'Services' },
     },
     areas: {
       ...{ meta: 'About the project', cluster: 'Servers and cluster', network: 'Network' },
