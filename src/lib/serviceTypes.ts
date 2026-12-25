@@ -39,6 +39,10 @@ export interface ServiceServer {
   signIn?: string;
   /** Whose it is. */
   customer?: string;
+  /** The projects that use it, of those whoever asks may see. */
+  usedBy?: { id: string; name: string }[];
+  /** Others use it as well, which they may not see. */
+  usedElsewhere?: true;
   /** What whoever asks may do with it. */
   right?: Right;
 }
@@ -120,6 +124,8 @@ export type ServiceErrorCode =
   | 'mailPassword'
   /** What answers there is no vCenter and no ESXi host. */
   | 'noVsphere'
+  /** A connection that another project still needs. */
+  | 'inUse'
   /** The rights of whoever asks do not go that far. */
   | 'denied';
 

@@ -140,11 +140,21 @@ export const connectMachine = async (
 /** The same for a server that is in the list, to repair it; `user` only of a machine. */
 export const reconnectServer = async (id: string, password: string, user = '') =>
   (await (await ask(`servers/${id}/connect`, { password, user })).json()) as Connected;
+const openId = () => projectLibrary().getIndex().activeId;
+
 /** Takes the key off the server too. */
-export const disconnectServer = async (id: string, password: string, user = '') =>
-  (await (await ask(`servers/${id}/disconnect`, { password, user })).json()) as
+export const disconnectServer = async (
+  id: string,
+  password: string,
+  user = '',
+  others: readonly string[] = [],
+) =>
+  // prettier-ignore
+  (await (await ask(`servers/${id}/disconnect`, { password, user, others, project: openId() })).json()) as
     { ok: true } | { output: string };
-export const removeServer = (id: string) => ask(`servers/${id}/remove`, {});
+/** `others`: the projects that use it as well, as the page has named them. */
+export const removeServer = (id: string, others: readonly string[] = []) =>
+  ask(`servers/${id}/remove`, { others, project: openId() });
 export const startRead = (id: string, peers: string[]) => ask(`servers/${id}/read`, { peers });
 export const newestRead = async (id: string) => (await ask(`servers/${id}/read`)).text();
 /** The summary of every kept day of a server, oldest first (v2.0 item 4). */

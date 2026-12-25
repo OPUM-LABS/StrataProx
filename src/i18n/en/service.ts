@@ -168,6 +168,9 @@ export const service = {
     others: (n: number) => `Connected for other projects (${n})`,
     othersText:
       'StrataProx reads these servers too, but they do not seem to belong to this project. Take one over only if it is a server of this cluster.',
+    usedMore: 'also by projects you may not see',
+    alsoUsed: (projects: string) =>
+      `${projects} uses this connection too. It would no longer be read there either.`,
     usedBy: (projects: string) => `Used by: ${projects}`,
     unused: 'Used by no project',
     take: 'Use for this project',
@@ -451,6 +454,7 @@ export const service = {
     unreadable: 'The read of that day could not be opened.',
   },
   failures: {
+    inUse: 'Another project still uses this connection. Reload the page to see which one.',
     address: 'This is not a name or an IPv4 address.',
     noAnswer: 'No SSH server answers there.',
     otherHostKey:

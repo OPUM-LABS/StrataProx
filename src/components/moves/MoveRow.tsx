@@ -1,10 +1,11 @@
-import { Check, CheckCheck, ChevronRight, Undo2 } from 'lucide-react';
-import { useState } from 'react';
+import { Check, CheckCheck, ChevronRight, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { guestNetworks } from '../../engine/guestGuide.ts';
 import { downtime, moveHints, sizeGb, stepsDone, stepsOf } from '../../engine/moves.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { integerParser, zodParser, type ParseResult } from '../../lib/parsers.ts';
+import { scrollBehavior } from '../../lib/scroll.ts';
 import { localDay } from '../../lib/routines.ts';
 import { MoveSchema, type Move } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -45,19 +46,28 @@ export function MoveRow({
   onChange,
   onRemove,
   first = false,
+  fresh = false,
 }: {
   move: Move;
   onChange: (patch: Partial<Move>) => void;
   onRemove: () => void;
   /** It is its turn. */
   first?: boolean;
+  /** Just added by hand: it opens, as its details have to be filled in. */
+  fresh?: boolean;
 }) {
   const t = useT();
   const m = t.moves;
   const span = useSpan();
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(fresh);
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    row.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+    row.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
+  }, [fresh]);
   const [asking, setAsking] = useState(false);
   const [returning, setReturning] = useState(false);
   /** Confirmed is not finished: it may not start by itself yet. */
@@ -70,7 +80,7 @@ export function MoveRow({
   const gb = sizeGb(v);
   const today = localDay(new Date());
   return (
-    <li className="flex flex-col gap-3 py-2.5" data-move={v.name}>
+    <li ref={row} className="flex scroll-mt-24 flex-col gap-3 py-2.5" data-move={v.name}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
@@ -159,6 +169,18 @@ export function MoveRow({
               {m.actions.back}
               <span className="sr-only">: {v.name}</span>
             </Button>
+          )}
+          {/* One that has moved is part of what happened: it only goes from its details. */}
+          {(v.state === 'planned' || v.state === 'back') && (
+            <Button
+              variant="ghost"
+              aria-label={`${m.actions.remove}: ${v.name}`}
+              title={m.actions.remove}
+              icon={<Trash2 className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                if (window.confirm(m.actions.removeConfirm(v.name))) onRemove();
+              }}
+            />
           )}
         </span>
       </div>

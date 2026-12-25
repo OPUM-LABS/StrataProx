@@ -1,5 +1,5 @@
 import { Download, Plug, RefreshCw } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import {
@@ -21,6 +21,7 @@ import { refreshConnections, useConnections } from '../../store/connections.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { takeIn } from '../../store/takeReads.ts';
+import { isUnused, otherUsers, usersText } from '../../lib/connectionUsers.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { FormWindow } from '../ui/FormWindow.tsx';
@@ -74,7 +75,13 @@ export function ReadServers({ into }: { into: Into }) {
   const readNow = (id: string) => attempt(() => startReads([id], into));
   const forget = (s: ServiceServer) =>
     attempt(async () => {
-      await removeServer(s.id);
+      const others = otherUsers(s);
+      const names = others.map((p) => p.name).join(', ');
+      if (others.length > 0 && !window.confirm(t.alsoUsed(names))) return;
+      await removeServer(
+        s.id,
+        others.map((p) => p.id),
+      );
       await refreshConnections();
     });
   const remove = (s: ServiceServer) => {
@@ -180,23 +187,12 @@ function OtherServers({
 }) {
   const t = useT().service.reading;
   const dates = useDateLocale();
-  // Which project each one belongs to; read only once somebody opens the list.
-  const [open, setOpen] = useState(false);
-  const users = useMemo(() => {
-    if (!open) return [];
-    const library = projectLibrary();
-    return library.getIndex().projects.map((p) => ({
-      name: p.name,
-      follows: library.read(p.id)?.follows,
-    }));
-  }, [open]);
   return (
-    <details className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="text-sm">
       <summary className="cursor-pointer font-medium">{t.others(servers.length)}</summary>
       <p className="mt-2 text-slate-600 dark:text-slate-400">{t.othersText}</p>
       <ul className="mt-2 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
         {servers.map((s) => {
-          const by = users.filter((u) => u.follows === s.id).map((u) => u.name);
           return (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="min-w-0">
@@ -206,12 +202,12 @@ function OtherServers({
                     ? t.last(new Date(s.last.at).toLocaleString(dates), s.last.name, s.last.servers)
                     : t.never}
                 </p>
-                <p className={muted}>{by.length > 0 ? t.usedBy(by.join(', ')) : t.unused}</p>
+                <p className={muted}>{usersText(s, t)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={() => onTake(s)}>{t.take}</Button>
                 {/* One that is in use is removed in its own project. */}
-                {by.length === 0 && (
+                {isAdmin && isUnused(s) && (
                   <Button variant="danger" onClick={() => onRemove(s)}>
                     {t.remove}
                   </Button>
@@ -245,6 +241,7 @@ function ServerRow({
   const canEdit = useMayEdit();
   const t = useT().service.reading;
   const [removing, setRemoving] = useState(false);
+  const others = otherUsers(s);
   // What the block puts right: the key, or the collector it starts.
   const broken = s.outdated || s.error?.kind === 'denied' || s.error?.kind === 'failed';
   const dates = useDateLocale();
@@ -329,7 +326,12 @@ function ServerRow({
           <PasswordForm
             action={t.removeBoth}
             onSubmit={async (password) => {
-              const r = await disconnectServer(s.id, password);
+              const r = await disconnectServer(
+                s.id,
+                password,
+                '',
+                others.map((p) => p.id),
+              );
               if ('output' in r) return r.output;
               onRemoved();
               return null;
@@ -344,6 +346,11 @@ function ServerRow({
             }
           >
             <p className="text-sm">{t.removeText(s.address)}</p>
+            {others.length > 0 && (
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                {t.alsoUsed(others.map((p) => p.name).join(', '))}
+              </p>
+            )}
           </PasswordForm>
         </div>
       )}

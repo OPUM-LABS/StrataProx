@@ -1,4 +1,4 @@
-import { Check, Download, Plus, Undo2, Upload } from 'lucide-react';
+import { Check, Download, Eraser, Plus, Undo2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
 import {
@@ -92,6 +92,20 @@ export function MovesView() {
         used ? [...onServers, used] : onServers,
       );
     });
+  /** The one just added by hand. */
+  const [fresh, setFresh] = useState<string | null>(null);
+  /** The list as it was before it was emptied. */
+  const [emptied, setEmptied] = useState<{ moves: Move[]; migration: typeof config.migration } | null>(null); // prettier-ignore
+  const startOver = () => {
+    const done = moves.filter((x) => x.state === 'moved' || x.state === 'confirmed').length;
+    const ask = [m.list.startOverConfirm(moves.length), done > 0 && m.list.startOverDone(done)];
+    if (!window.confirm(ask.filter(Boolean).join('\n\n'))) return;
+    setEmptied({ moves, migration: config.migration });
+    setTold(null);
+    setBefore(null);
+    setMoves(() => []);
+    updateMigration({ days: undefined });
+  };
   const p = moveProgress(moves);
   /** Evenings as they were before they were suggested anew. */
   const [before, setBefore] = useState<ReadonlyMap<string, number> | null>(null);
@@ -196,6 +210,21 @@ export function MovesView() {
             told &&
             <Banner tone={told.ok ? 'success' : 'error'} title={told.text} onDismiss={() => setTold(null)} /> // prettier-ignore
           }
+          {emptied && moves.length === 0 && (
+            <Banner tone="info" title={m.list.emptied} onDismiss={() => setEmptied(null)}>
+              <Button
+                className="mt-1"
+                icon={<Undo2 className="h-4 w-4" aria-hidden />}
+                onClick={() => {
+                  setMoves(() => emptied.moves);
+                  updateMigration(emptied.migration);
+                  setEmptied(null);
+                }}
+              >
+                {m.list.emptiedUndo}
+              </Button>
+            </Banner>
+          )}
           {moves.length > 0 && config.migration.vms > moves.length && (
             <div className="flex flex-wrap items-center gap-3 border-l-4 border-amber-500 pl-3 text-sm">
               <p className="min-w-0 flex-1 basis-72">
@@ -269,6 +298,7 @@ export function MovesView() {
                 onClick={() => {
                   const n = Math.max(0, ...moves.map((x) => Number(x.id.slice(1)))) + 1;
                   keep([...moves, emptyMove(`m${n}`, `VM ${n}`)]);
+                  setFresh(`m${n}`);
                 }}
               >
                 {m.list.add}
@@ -287,6 +317,15 @@ export function MovesView() {
               >
                 {moves.length === 0 ? m.list.empty : m.list.save}
               </Button>
+              {moves.length > 0 && (
+                <Button
+                  variant="ghost"
+                  icon={<Eraser className="h-4 w-4" aria-hidden />}
+                  onClick={startOver}
+                >
+                  {m.list.startOver}
+                </Button>
+              )}
             </div>
           </FormSection>
 
@@ -397,6 +436,7 @@ export function MovesView() {
                           <MoveRow
                             key={x.id}
                             move={x}
+                            fresh={x.id === fresh}
                             first={x.id === next && (stage === 'test' || stage === 'rest')}
                             onChange={(patch) => change(x.id, patch)}
                             onRemove={() => keep(moves.filter((y) => y.id !== x.id))}

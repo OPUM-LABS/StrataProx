@@ -234,6 +234,51 @@ describe('somebody of one customer', () => {
   });
 });
 
+describe('a connection that several projects use', () => {
+  const SHARED = '44444444-4444-4444-8444-444444444444';
+  beforeEach(() => {
+    // The second one uses it as its backup server only: that counts as well.
+    const p = project('Nord backup');
+    p.followsBackup = NORD_PVE;
+    projects.save(SHARED, null, serializeProject(p));
+    customers.giveProject(SHARED, nord);
+  });
+  const listed = async (rights: Rights | 'admin') =>
+    ((await ask(rights, '/api/servers')).json.servers as { id: string; usedBy: { name: string }[]; usedElsewhere?: true }[]).find((x) => x.id === NORD_PVE); // prettier-ignore
+
+  it('names only the projects one may see, and says that there are others', async () => {
+    const all = await listed('admin');
+    expect(all!.usedBy.map((p) => p.name).sort()).toEqual(['Nord', 'Nord backup']);
+    expect(all!.usedElsewhere).toBeUndefined();
+    const one = await listed({ projects: { [NORD]: 'edit' } });
+    expect(one!.usedBy.map((p) => p.name)).toEqual(['Nord']);
+    expect(one!.usedElsewhere).toBe(true);
+    expect(JSON.stringify(one)).not.toContain('Nord backup');
+    // Of neither: not even that it is there.
+    expect(await listed({ projects: { [SUED]: 'edit' } })).toBeUndefined();
+  });
+
+  it('is not removed while another project needs it, unless that was said', async () => {
+    const remove = (body: object) => ask('admin', `/api/servers/${NORD_PVE}/remove`, body);
+    const r = await remove({ project: NORD });
+    expect(r.status).toBe(409);
+    expect(r.json.error).toBe('inUse');
+    expect((await ask('admin', `/api/servers/${NORD_PVE}/disconnect`, { project: NORD, password: 'x' })).json.error).toBe('inUse'); // prettier-ignore
+    // Somebody else took it into a project after the page was loaded.
+    expect((await remove({ project: NORD, others: ['another'] })).status).toBe(409);
+    expect(await listed('admin')).toBeDefined();
+    expect((await remove({ project: NORD, others: [SHARED] })).status).toBe(200);
+    expect(await listed('admin')).toBeUndefined();
+  });
+
+  it('is not held by a project of another customer that only names it', async () => {
+    const thief = project('Süd');
+    thief.devices = [{ connection: NORD_PVE }];
+    projects.save(SUED, 1, serializeProject(thief));
+    expect((await listed('admin'))!.usedBy).toHaveLength(2);
+  });
+});
+
 describe('somebody who only looks', () => {
   it('changes nothing, not even with a request of their own', async () => {
     const look: Rights = { customers: { [nord]: 'view' } };

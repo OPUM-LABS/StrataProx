@@ -137,6 +137,13 @@ export const moves: Translation<typeof en> = {
     empty: 'Von Hand ausfüllen',
     emptyText: 'Eine leere Tabelle für Excel; lade sie danach hier.',
     add: 'Eine VM hinzufügen',
+    startOver: 'Neu beginnen',
+    startOverConfirm: (n) =>
+      `Die Liste leeren? ${n === 1 ? '1 VM verschwindet' : `${n} VMs verschwinden`}, mit Abenden, Notizen und Häkchen. Mit den VMs selbst passiert nichts.`,
+    startOverDone: (n) =>
+      `${n === 1 ? '1 davon ist' : `${n} davon sind`} schon umgezogen: StrataProx weiss das dann nicht mehr und kennt auch den Weg zurück nicht mehr.`,
+    emptied: 'Die Liste ist leer.',
+    emptiedUndo: 'Zurückholen',
     partOf: (n, all) =>
       `Die Planung nennt ${all} VMs, diese Liste hat ${n}. Die Planung rechnet weiter mit ihrer eigenen Zahl und ihrer eigenen Datenmenge.`,
     whole: 'Die Liste ist vollständig',
@@ -196,7 +203,7 @@ export const moves: Translation<typeof en> = {
     confirmed: 'Sie funktioniert',
     back: 'Sie muss zurück',
     again: 'Noch einmal versuchen',
-    remove: 'Gehört nicht zum Umzug',
+    remove: 'Von der Liste nehmen',
     removeConfirm: (name) => `${name} von der Liste nehmen? Mit der VM passiert nichts.`,
   },
   stepsLeft: (n) => (n === 1 ? '1 Schritt ist noch offen' : `${n} Schritte sind noch offen`),
@@ -269,11 +276,11 @@ export const moves: Translation<typeof en> = {
     },
     network: {
       short: 'Netz noch nicht gewählt',
-      text: 'Wähle oben unter „Welches Netz ist welches?“ oder unten nur für diese VM.',
+      text: 'Wähle oben unter „Welches Netz ist welches?“ oder oben in den Angaben nur für diese VM.',
     },
     system: {
       short: 'System nicht bekannt',
-      text: 'Trag unten ein, welches System darin läuft: Windows braucht mehr Schritte als Linux.',
+      text: 'Trag oben in den Angaben ein, welches System darin läuft: Windows braucht mehr Schritte als Linux.',
     },
     size: { short: 'Grösse nicht bekannt', text: 'Ohne ihre Grösse gibt es keine Zeit.' },
   },

@@ -17,10 +17,10 @@ import {
 } from '../../lib/serviceApi.ts';
 import type { ServiceServer } from '../../lib/serviceTypes.ts';
 import { refreshConnections, useConnections } from '../../store/connections.ts';
-import { projectLibrary } from '../../store/projectLibrary.ts';
 import { useSameCustomer } from '../../store/useSameCustomer.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { PasswordForm } from '../service/PasswordForm.tsx';
+import { isUnused, otherUsers, usersText } from '../../lib/connectionUsers.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -100,9 +100,15 @@ export function Devices({
           : s.nas
             ? t.nas.removeConfirm
             : t.removeConfirm;
-    if (!window.confirm(ask(name))) return;
+    const others = otherUsers(s);
+    const names = others.map((p) => p.name).join(', ');
+    const all = [ask(name), others.length > 0 && T.service.reading.alsoUsed(names)];
+    if (!window.confirm(all.filter(Boolean).join('\n\n'))) return;
     void attempt(async () => {
-      await removeServer(s.id);
+      await removeServer(
+        s.id,
+        others.map((p) => p.id),
+      );
       then();
     });
   };
@@ -387,7 +393,12 @@ function Device({
             {...form}
             action={t.removeBoth}
             onSubmit={async (password) => {
-              const gone = await disconnectServer(s.id, password, user);
+              const gone = await disconnectServer(
+                s.id,
+                password,
+                user,
+                otherUsers(s).map((p) => p.id),
+              );
               if ('output' in gone) return gone.output;
               onRemoved();
               return null;
@@ -423,32 +434,22 @@ function Others({
   const T = useT();
   const t = T.security.devices;
   const r = T.service.reading;
-  const [open, setOpen] = useState(false);
-  const library = projectLibrary();
-  const users = !open
-    ? []
-    : library.getIndex().projects.map((p) => ({ name: p.name, devices: library.read(p.id)?.devices ?? [] })); // prettier-ignore
   return (
-    <details className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="text-sm">
       <summary className="cursor-pointer font-medium">{t.others(servers.length)}</summary>
       <p className="mt-2 text-slate-600 dark:text-slate-400">{t.othersText}</p>
       <ul className="mt-2 flex flex-col gap-2">
         {servers.map((s) => {
-          const by = users
-            .filter((u) => u.devices.some((d) => d.connection === s.id))
-            .map((u) => u.name);
           return (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 break-words">
                 {s.last?.name || s.address} <span className={muted}>{s.address}</span>
-                <span className={`block ${muted}`}>
-                  {by.length > 0 ? r.usedBy(by.join(', ')) : r.unused}
-                </span>
+                <span className={`block ${muted}`}>{usersText(s, r)}</span>
               </span>
               <span className="flex flex-wrap gap-2">
                 <Button onClick={() => onTake(s.id)}>{r.take}</Button>
                 {/* One that is in use is removed in its own project. */}
-                {by.length === 0 && (
+                {isUnused(s) && (
                   <Button variant="danger" onClick={() => onRemove(s)}>
                     {r.remove}
                   </Button>

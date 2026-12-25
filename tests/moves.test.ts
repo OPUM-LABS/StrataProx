@@ -365,6 +365,22 @@ describe('how far it is', () => {
     expect(migrationTb(now())).toBe(4);
   });
 
+  it('starts over: an empty list counts for nothing, and comes back as it was', () => {
+    const store = createProjectStore(undefined);
+    const { updateMigration, setMoves } = store.getState();
+    updateMigration({ source: 'vmware' });
+    setMoves(() => [move({ cores: 4, memoryGb: 16, disks: [100] })], true);
+    const { moves, config: before } = store.getState();
+    setMoves(() => []);
+    expect(store.getState().config.migration).toMatchObject({ vms: 0 });
+    expect(store.getState().config.migration.gb).toBeUndefined();
+    expect(store.getState().config.cluster.compute.plannedVcpu).toBe(0);
+    setMoves(() => moves!);
+    updateMigration(before.migration);
+    expect(store.getState().config.migration).toEqual(before.migration);
+    expect(store.getState().config.cluster.compute).toEqual(before.cluster.compute);
+  });
+
   it('counts in the load of the design until the VMs are there themselves', () => {
     const store = createProjectStore(undefined);
     store.getState().setMoves(() => [move({ cores: 4, memoryGb: 16, vmid: 100 }), move({ id: 'm2', name: 'b', cores: 2, memoryGb: 8, vmid: 101 })]); // prettier-ignore

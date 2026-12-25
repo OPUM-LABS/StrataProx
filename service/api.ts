@@ -75,6 +75,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   dhcpTaken: 409,
   dhcpRights: 403,
   denied: 403,
+  inUse: 409,
   noVsphere: 409,
 };
 
@@ -437,6 +438,11 @@ async function answer(
 ): Promise<ApiAnswer | null> {
   const { servers, deployments, guests, rounds, mail, channels, security, activity } = asked;
   const { scope, customers, by } = asked;
+  /** A project names its connections itself, so only those of the same customer count. */
+  const usersOf = (server: string) =>
+    asked.projects
+      .using(server)
+      .filter((p) => customers.ofProject(p) === customers.ofServer(server));
   /** Of one that is not theirs they hear no more than of one that is not there. */
   const onlyWith = (server: string, needed: Right = 'view') => {
     const right = scope.server(server);
@@ -500,7 +506,16 @@ async function answer(
         const { servers: list, key, ...state } = servers.state();
         const mine = list.flatMap((s) => {
           const right = scope.server(s.id);
-          return right ? [{ ...s, right, customer: customers.ofServer(s.id) }] : [];
+          if (!right) return [];
+          const users = usersOf(s.id);
+          const seen = users.filter((p) => scope.project(p));
+          return [
+            {
+              ...{ ...s, right, customer: customers.ofServer(s.id) },
+              usedBy: seen.map((p) => ({ id: p, name: asked.projects.nameOf(p) })),
+              ...(seen.length < users.length ? { usedElsewhere: true as const } : {}),
+            },
+          ];
         });
         // The key is for whoever connects servers.
         return json(200, { ...state, key: scope.admin ? key : '', servers: mine });
@@ -617,6 +632,11 @@ async function answer(
     }
     if (id && action === 'connect')
       return json(200, await servers.reconnect(id, text('password'), text('user')));
+    if (id && (action === 'disconnect' || action === 'remove')) {
+      // The page may not know yet that somebody uses it: only those it has named were agreed to.
+      const named = [given.project, ...(Array.isArray(given.others) ? given.others : [])];
+      if (usersOf(id).some((p) => !named.includes(p))) throw new ServiceError('inUse');
+    }
     if (id && action === 'disconnect') {
       const gone = await servers.disconnect(id, text('password'), text('user'));
       if ('ok' in gone) security?.forget(id);

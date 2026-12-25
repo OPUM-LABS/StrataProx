@@ -139,6 +139,13 @@ export const moves = {
     empty: 'Fill it in by hand',
     emptyText: 'An empty table for Excel; load it here afterwards.',
     add: 'Add one VM',
+    startOver: 'Start over',
+    startOverConfirm: (n: number) =>
+      `Empty the list? ${n === 1 ? '1 VM goes' : `${n} VMs go`}, with evenings, notes and ticks. Nothing happens to the VMs themselves.`,
+    startOverDone: (n: number) =>
+      `${n === 1 ? '1 of them has' : `${n} of them have`} moved already: StrataProx then no longer knows that, nor the way back.`,
+    emptied: 'The list is empty.',
+    emptiedUndo: 'Bring it back',
     partOf: (n: number, all: number) =>
       `The design says ${all} VMs, this list has ${n}. The design goes on counting with its own number and its own amount of data.`,
     whole: 'The list is complete',
@@ -198,7 +205,7 @@ export const moves = {
     confirmed: 'It works',
     back: 'It has to go back',
     again: 'Try it again',
-    remove: 'Not part of the move',
+    remove: 'Remove from the list',
     removeConfirm: (name: string) => `Take ${name} off the list? Nothing happens to the VM.`,
   },
   stepsLeft: (n: number) => (n === 1 ? '1 step is still open' : `${n} steps are still open`),
@@ -271,11 +278,11 @@ export const moves = {
     },
     network: {
       short: 'network not chosen',
-      text: 'Choose above, under “Which network is which?”, or below for this VM alone.',
+      text: 'Choose above, under “Which network is which?”, or above, in the details of this VM, for it alone.',
     },
     system: {
       short: 'system not known',
-      text: 'Enter below which system runs in it: Windows needs more steps than Linux.',
+      text: 'Enter above, in its details, which system runs in it: Windows needs more steps than Linux.',
     },
     size: { short: 'size not known', text: 'Without its size there is no time.' },
   },

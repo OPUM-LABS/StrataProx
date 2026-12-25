@@ -166,6 +166,9 @@ export const service: Translation<typeof en> = {
     others: (n) => `Für andere Projekte verbunden (${n})`,
     othersText:
       'StrataProx liest auch diese Server aus, aber sie gehören anscheinend nicht zu diesem Projekt. Übernimm einen nur, wenn er ein Server dieses Clusters ist.',
+    usedMore: 'auch von Projekten, die du nicht sehen darfst',
+    alsoUsed: (projects) =>
+      `Auch ${projects} nutzt diese Verbindung. Dort würde dann ebenfalls nichts mehr gelesen.`,
     usedBy: (projects) => `Verwendet von: ${projects}`,
     unused: 'Von keinem Projekt verwendet',
     take: 'Für dieses Projekt verwenden',
@@ -450,6 +453,8 @@ export const service: Translation<typeof en> = {
     unreadable: 'Der Stand dieses Tages liess sich nicht öffnen.',
   },
   failures: {
+    inUse:
+      'Ein anderes Projekt nutzt diese Verbindung noch. Lade die Seite neu, um zu sehen, welches.',
     address: 'Das ist kein Name und keine IPv4-Adresse.',
     otherHostKey:
       'Der Server zeigt einen anderen Fingerabdruck als den bestätigten. Wurde er neu installiert, verbinde ihn über „Server verbinden“ noch einmal.',
