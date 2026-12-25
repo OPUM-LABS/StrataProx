@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, get } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Locale } from '../src/i18n/types.ts';
 import { Activity } from './activity.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
@@ -13,6 +14,7 @@ import { Journal } from './journal.ts';
 import { GuestCreator } from './guests.ts';
 import { RoundRunner } from './rounds.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
+import { Channels } from './channels.ts';
 import { NightMail } from './mail.ts';
 import { createListener } from './server.ts';
 import { Security } from './security.ts';
@@ -62,6 +64,7 @@ function serve() {
   const projects = new Projects(dataDir, log);
   const customers = new Customers(dataDir, log);
   const mail = new NightMail(dataDir, log);
+  const channels = new Channels(dataDir, log);
   const servers: Servers = new Servers(dataDir, log, {
     onRead: (id, text) => {
       projects.takeRead(id, text);
@@ -70,22 +73,23 @@ function serve() {
     },
     onNight: async () => {
       await security.night();
-      await mail.night(
-        servers.state().servers,
-        (locale) =>
-          projects.nightReports(
-            locale,
-            (id) => servers.days(id),
-            (ids, byHand) => security.urgent(ids, locale, byHand),
-          ),
-        {
-          list: customers
-            .list()
-            .flatMap(({ id, name, mail: to }) => (to ? [{ id, name, mail: to }] : [])),
-          ofProject: customers.ofProject,
-          nameOf: customers.nameOf,
-        },
-      );
+      const reports = (locale: Locale) =>
+        projects.nightReports(
+          locale,
+          (id) => servers.days(id),
+          (ids, byHand) => security.urgent(ids, locale, byHand),
+        );
+      // One that goes wrong does not keep the other from being sent.
+      await channels
+        .night(servers.state().servers, reports, (p) => customers.nameOf(customers.ofProject(p)))
+        .catch((e: unknown) => log(`Messages after the nightly read: ${String(e)}`));
+      await mail.night(servers.state().servers, reports, {
+        list: customers
+          .list()
+          .flatMap(({ id, name, mail: to }) => (to ? [{ id, name, mail: to }] : [])),
+        ofProject: customers.ofProject,
+        nameOf: customers.nameOf,
+      });
     },
   });
   const security: Security = new Security(dataDir, log, servers);
@@ -114,7 +118,19 @@ function serve() {
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
     createListener({
-      ...{ login, app, servers, projects, deployments, guests, rounds, mail, security, activity },
+      ...{
+        login,
+        app,
+        servers,
+        projects,
+        deployments,
+        guests,
+        rounds,
+        mail,
+        channels,
+        security,
+        activity,
+      },
       ...{ certificates, settings, customers, journal, log },
     }),
   );

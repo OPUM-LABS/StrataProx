@@ -1,4 +1,4 @@
-import type { MailErrorKind } from '../../lib/serviceTypes.ts';
+import type { ChannelErrorKind, ChannelKind, MailErrorKind } from '../../lib/serviceTypes.ts';
 
 /** English texts — namespace "service": the self-hosted edition, its login page and log. */
 export const service = {
@@ -13,13 +13,28 @@ export const service = {
     title: 'Activity',
     close: 'Close',
     waits: (n: number) => (n === 1 ? '1 question' : `${n} questions`),
+    needs: (n: number) => (n === 1 ? '1 needs you' : `${n} need you`),
+    news: (n: number) => (n === 1 ? '1 new, nothing to do' : `${n} new, nothing to do`),
+    markRead: 'Mark as read',
+    markOne: (what: string) => `Mark as read: ${what}`,
+    markAll: 'Mark all as read',
+    isNew: 'New',
+    notices: {
+      outdated: (name: string) => `${name}: the collector is too old`,
+      outdatedText:
+        'Set the connection up again, then you can read it here again. The nightly read goes on.',
+      unread: (name: string) => `${name} could not be read`,
+      unsent: (name: string) => `The last message did not get through: ${name}`,
+      email: 'email',
+      unsentText: 'StrataProx tries again after the next nightly read.',
+      toSettings: 'To the settings',
+    },
     runs: (n: number) => `${n} running`,
-    failed: (n: number) => `${n} failed`,
-    ended: (n: number) => `${n} finished`,
     none: 'Nothing is running.',
     noneText:
       'What takes a while is shown here, whichever page you start it on. You can open another page meanwhile.',
     groups: {
+      notices: 'Needs you',
       waiting: 'Waits for you',
       running: 'Running',
       finished: 'Finished in the last 24 hours',
@@ -207,6 +222,93 @@ export const service = {
       data: 'the answer is not a file of the collector.',
     },
   },
+  /** The same report by other ways (service/channels.ts). */
+  channels: {
+    title: 'Messages by another way',
+    intro:
+      'The same report after the nightly read, without a mail server: to Gotify, ntfy, Apprise, Slack, Discord or an address of your own. For your own team, as it is about every customer.',
+    add: 'Add a way',
+    first: 'Where to?',
+    kinds: {
+      gotify: 'Gotify',
+      ntfy: 'ntfy',
+      apprise: 'Apprise',
+      slack: 'Slack, Mattermost',
+      discord: 'Discord',
+      webhook: 'Webhook',
+    } satisfies Record<ChannelKind, string>,
+    about: {
+      gotify: 'Your own server, with an app for the phone.',
+      ntfy: 'The public ntfy.sh or your own server, with an app for the phone.',
+      apprise:
+        'Your own Apprise API passes it on to over a hundred services, such as Telegram, Teams or Matrix.',
+      slack: 'An “incoming webhook” of Slack, Mattermost or anything that takes the same.',
+      discord: 'A webhook of a Discord channel.',
+      webhook: 'Any address of yours that takes JSON, such as Home Assistant, n8n or Node-RED.',
+    } satisfies Record<ChannelKind, string>,
+    name: 'Name',
+    nameHint: 'So that you know it again.',
+    url: {
+      gotify: 'Address of the Gotify server',
+      ntfy: 'Address of the ntfy server',
+      apprise: 'Address of the configuration',
+      slack: 'Address of the webhook',
+      discord: 'Address of the webhook',
+      webhook: 'Address',
+    } satisfies Record<ChannelKind, string>,
+    example: {
+      gotify: 'https://gotify.example.lan',
+      ntfy: 'https://ntfy.sh',
+      apprise: 'https://apprise.example.lan/notify/strataprox',
+      slack: 'https://hooks.slack.com/services/…',
+      discord: 'https://discord.com/api/webhooks/…',
+      webhook: 'https://ha.example.lan/api/webhook/…',
+    } satisfies Record<ChannelKind, string>,
+    plain:
+      'Without https everybody on the way can read the message and the token. Only in your own network.',
+    secretUrl: 'Whoever has this address can write there, so it is not shown again.',
+    topic: 'Topic',
+    topicHint:
+      'Letters, digits, - and _. On ntfy.sh everybody who guesses it can read along: take a long one.',
+    token: {
+      gotify: 'Token of the application',
+      other: 'Token, if it wants one',
+    },
+    tokenHint:
+      'StrataProx needs it at night without you, so it keeps it readable in its data folder. Take one that can only send.',
+    kept: 'stored, leave empty to keep it',
+    says: 'What it says',
+    counts: 'Only how much',
+    all: 'Everything',
+    countsHint:
+      'Such as “2 problems, 1 task due”. No names of servers or customers leave your network.',
+    allHint: 'With the names of servers, guests and customers. Best for a service of your own.',
+    save: 'Save',
+    saved: 'Saved. Send a test message now.',
+    cancel: 'Cancel',
+    change: 'Change',
+    remove: 'Remove',
+    removeConfirm: (name: string) =>
+      `Send no more messages to “${name}”? StrataProx forgets the address and the token.`,
+    test: 'Send a test message',
+    sent: (name: string) => `${name} took the test message. Look whether it arrives.`,
+    lastOk: (at: string) => `Last message: ${at}`,
+    lastBad: (at: string) => `The message of ${at} did not get through:`,
+    never: 'Nothing sent yet',
+    errors: {
+      connect: 'No connection.',
+      certificate: 'Its certificate is not valid for its name.',
+      denied: 'It does not let StrataProx in: the token is missing or wrong.',
+      notFound: 'This address is not there. Is it complete?',
+      refused: 'It did not take the message.',
+    } satisfies Record<ChannelErrorKind, string>,
+    needsToken: 'It needs a token. After another address it has to be entered again.',
+    invalid: 'Please check the address, the name and the topic.',
+    text: {
+      testTitle: 'StrataProx: test message',
+      test: 'This is the test message of StrataProx. It arrives, so the settings are right.',
+    },
+  },
   mail: {
     title: 'Email after the nightly read',
     intro:
@@ -227,7 +329,13 @@ export const service = {
     kept: 'stored, leave empty to keep it',
     from: 'Sender',
     to: 'Recipients',
-    toHint: 'Several with a comma between them.',
+    addTo: 'Add a recipient',
+    toOf: (n: number) => `Recipient ${n}`,
+    removeTo: (to: string) => (to ? `Remove ${to}` : 'Remove this field'),
+    toBad: 'This is not an email address.',
+    refusedTo: (who: string) =>
+      `The mail server took the email, but not for: ${who}. The others get it.`,
+    noMailServer: 'No mail server? Use “Messages by another way” below.',
     when: 'When',
     whenNew: 'When something is new',
     whenAlways: 'Every night',

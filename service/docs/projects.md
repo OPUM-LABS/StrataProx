@@ -58,10 +58,48 @@ set the time, and how many days are kept, on the **History** panel in the Operat
 - **An email** tells what is wrong, due, completed and [open for a loss](after-a-loss.md#be-prepared), if you set it up
   under **Settings → Email after the nightly read**. It is for your own team and names every customer.
   [Each customer](#customers) can get a report of their own.
+- **Without a mail server** the same report goes to Gotify, ntfy, Apprise, Slack, Discord or a webhook of your own. See
+  [Messages by another way](#messages-by-another-way).
+- **The bell** at the top turns yellow and rings when something needs you: a server that could not be read, a collector
+  that is too old, a script with a question, a message that did not get through. **Mark as read** makes it quiet; the entry
+  stays until it is put right. A small dot means something has ended well. What is read is kept in each browser.
 
 > [!NOTE]
 > Use an account that can only send email. Its password is in `mail.json` in the data folder: only
 > StrataProx can read it, but so can whoever has the folder or its backup.
+
+## Messages by another way
+
+**Settings → Messages by another way → Add a way.** Then send a test message.
+
+| Where to          | What you enter                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| Gotify            | Address of the server, and the token of an application                                           |
+| ntfy              | Address of the server, a topic, and a token if the topic is protected                            |
+| Apprise           | The address of a stored configuration of your Apprise API, such as `https://…/notify/strataprox` |
+| Slack, Mattermost | The address of an incoming webhook                                                               |
+| Discord           | The address of a webhook                                                                         |
+| Webhook           | Any address that takes JSON by POST. With a token it sends `Authorization: Bearer …`             |
+
+A webhook gets this:
+
+```json
+{
+  "source": "strataprox",
+  "title": "StrataProx: 2 problems, 1 task due",
+  "message": "More about it in StrataProx, on the page Operation.",
+  "wrong": true,
+  "counts": { "problems": 2, "due": 1, "ready": 0 }
+}
+```
+
+- **Only how much, or everything:** “Only how much” names no server and no customer. It is the choice for services outside
+  your network, and set from the start for ntfy, Slack and Discord.
+- **Addresses and tokens** are in `channels.json` in the data folder. The page does not show them again, except the address
+  of Gotify and ntfy.
+- **It did not get through?** Then the bell says so, and the same news is sent after the next nightly read.
+- **It comes once a night,** not at the moment something breaks. For that, use the notifications of Proxmox VE or a
+  monitoring tool.
 
 ## How the data are kept
 

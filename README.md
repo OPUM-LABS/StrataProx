@@ -27,15 +27,15 @@ self-hosted edition reads your servers every night and tells you what needs your
 
 There are two editions with the same design tools:
 
-|                                                | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)         |
-| ---------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
-| Made for                                       | trying it, and simple planning                             | real use                                 |
-| Design, check, scripts, order, documents       | yes                                                        | yes                                      |
-| Reads your servers                             | with a script you run yourself                             | over SSH, also every night               |
-| Known vulnerabilities, emails, activity        | no                                                         | yes                                      |
-| Sets up servers, creates VMs, installs updates | with scripts and commands you run yourself                 | from the app, if you allow it            |
-| Your projects                                  | stay in this browser                                       | in one place, for several people         |
-| You need                                       | nothing                                                    | Docker, or a Debian container on Proxmox |
+|                                                      | [In your browser](https://opum-labs.github.io/StrataProx/) | [Self-hosted](service/README.md)         |
+| ---------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
+| Made for                                             | trying it, and simple planning                             | real use                                 |
+| Design, check, scripts, order, documents             | yes                                                        | yes                                      |
+| Reads your servers                                   | with a script you run yourself                             | over SSH, also every night               |
+| Known vulnerabilities, emails and messages, activity | no                                                         | yes                                      |
+| Sets up servers, creates VMs, installs updates       | with scripts and commands you run yourself                 | from the app, if you allow it            |
+| Your projects                                        | stay in this browser                                       | in one place, for several people         |
+| You need                                             | nothing                                                    | Docker, or a Debian container on Proxmox |
 
 ## What it does for you
 

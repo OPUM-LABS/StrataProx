@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { createSecureContext, createServer as createTlsServer, TLSSocket } from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api } from '../service/api.ts';
-import { NightMail, type Night } from '../service/mail.ts';
+import { NightMail } from '../service/mail.ts';
+import type { Night } from '../service/nightText.ts';
 import { headerText } from '../service/smtp.ts';
 import { certificate } from '../service/tls.ts';
 import type { ServiceServer } from '../src/lib/serviceTypes.ts';
@@ -175,6 +176,11 @@ describe('sending', () => {
     offers = { ...offers, starttls: true, refuse: 'gone@' };
     expect(clear.some((l) => l.startsWith('AUTH'))).toBe(false);
     expect(await kind({ to: ['gone@example.com'] })).toBe('refused');
+    // The others get it all the same, and it is said who does not.
+    const some = mailer({ to: ['admin@example.com', 'gone@example.com', 'team@example.com'] });
+    expect(await some.test()).toEqual({ ok: true, refused: ['gone@example.com'] });
+    expect(got.at(-1)!.to).toEqual(['admin@example.com', 'team@example.com']);
+    expect([some.state().last?.ok, some.unsent()]).toEqual([true, []]);
     offers = { ...offers, refuse: '' };
     expect(await kind({ port: portOf(odd) })).toBe('answer');
     expect(await kind({ port: 1 })).toBe('connect');

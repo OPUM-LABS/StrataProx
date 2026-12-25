@@ -17,7 +17,7 @@ import { applyRead, dayOf, same, type DaySummary } from '../src/engine/readHisto
 import type { HandDevice } from '../src/model/schema.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { setAside, writePrivate } from './privateFile.ts';
-import type { Night } from './mail.ts';
+import type { Night } from './nightText.ts';
 import { ServiceError } from './servers.ts';
 
 /**

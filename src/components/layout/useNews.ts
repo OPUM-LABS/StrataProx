@@ -1,0 +1,32 @@
+import { useEffect, useMemo } from 'react';
+import { newsOf, noticesOf } from '../../lib/notices.ts';
+import { useActivity, forgetMarks } from '../../store/activity.ts';
+import { useConnections } from '../../store/connections.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
+import { useActivityGroups } from './useActivityGroups.ts';
+
+/** What the bell says: the groups of the panel, what needs somebody, and what of it is news. */
+export function useNews(making: boolean) {
+  const groups = useActivityGroups(making);
+  const { seen, read, unsent, known } = useActivity();
+  const { state } = useConnections();
+  const canEdit = useMayEdit();
+  const follows = useProject((s) => s.follows);
+  const backup = useProject((s) => s.followsBackup);
+  const devices = useProject((s) => s.devices);
+  const all = useMemo(
+    () => (state && known ? noticesOf(state.servers, unsent) : null),
+    [state, known, unsent],
+  );
+  const notices = useMemo(() => {
+    const own = new Set([follows, backup, ...(devices ?? []).map((d) => d.connection)]);
+    // Of the open project, and of StrataProx itself. Whoever only looks can do nothing about it.
+    return (all ?? []).filter((n) => n.server === undefined || (!making && canEdit && own.has(n.server))); // prettier-ignore
+  }, [all, follows, backup, devices, making, canEdit]);
+  useEffect(() => {
+    if (all) forgetMarks(all);
+  }, [all]);
+  const news = useMemo(() => newsOf(groups, notices, { seen, read }), [groups, notices, seen, read]); // prettier-ignore
+  return { ...groups, notices, news };
+}

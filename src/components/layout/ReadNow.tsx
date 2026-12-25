@@ -41,7 +41,7 @@ export function ReadNow({ view }: { view: Route['view'] }) {
     <div className="mt-3 flex flex-col gap-3 rounded-md bg-slate-100 p-3 text-sm dark:bg-slate-800/60">
       <div>
         <h3 className="mb-1 font-semibold">{t.servers}</h3>
-        <ReadLine into={into} />
+        <ReadLine into={into} told />
       </div>
       {machines.length > 0 && (
         <div>

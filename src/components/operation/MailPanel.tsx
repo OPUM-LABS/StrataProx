@@ -6,6 +6,7 @@ import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { Recipients } from './Recipients.tsx';
 
 const PORT = { starttls: '587', tls: '465', none: '25' } as const;
 
@@ -30,8 +31,9 @@ export function MailPanel() {
         </p>
       )}
       {state && !state.settings && !setup && (
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => setSetup(true)}>{t.setUp}</Button>
+          <span className="text-sm text-slate-600 dark:text-slate-400">{t.noMailServer}</span>
         </div>
       )}
       {state && (state.settings || setup) && (
@@ -59,7 +61,7 @@ function MailForm({ state, onState }: { state: MailState; onState: (s: MailState
   const [user, setUser] = useState(s?.user ?? '');
   const [password, setPassword] = useState('');
   const [from, setFrom] = useState(s?.from ?? '');
-  const [to, setTo] = useState(s?.to.join(', ') ?? '');
+  const [to, setTo] = useState<string[]>(s?.to ?? ['']);
   const [when, setWhen] = useState<MailSettings['when']>(s?.when ?? 'new');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -109,7 +111,7 @@ function MailForm({ state, onState }: { state: MailState; onState: (s: MailState
           await saveMail({
             ...{ host: host.trim(), port: Number(port), security, from: from.trim(), when, locale },
             user: security === 'none' ? '' : user.trim(),
-            to: to.split(/[,;\s]+/).filter(Boolean),
+            to: to.filter(Boolean),
             password: password === '' ? null : password,
           });
           setPassword('');
@@ -155,7 +157,14 @@ function MailForm({ state, onState }: { state: MailState; onState: (s: MailState
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {input(t.from, from, setFrom, { type: 'email' })}
-        {input(t.to, to, setTo, {}, t.toHint)}
+        <Recipients
+          label={t.to}
+          value={to}
+          onChange={(next) => {
+            setTo(next);
+            setNote(null);
+          }}
+        />
       </div>
       <Segmented
         label={t.when}
@@ -180,7 +189,10 @@ function MailForm({ state, onState }: { state: MailState; onState: (s: MailState
                   const r = await testMail();
                   onState(await mailState());
                   return r.ok
-                    ? { ok: true, text: t.sent }
+                    ? {
+                        ok: !r.refused,
+                        text: r.refused ? t.refusedTo(r.refused.join(', ')) : t.sent,
+                      }
                     : { ok: false, text: `${t.kinds[r.kind]} ${r.detail}`.trim() };
                 })
               }
@@ -215,13 +227,18 @@ function MailForm({ state, onState }: { state: MailState; onState: (s: MailState
         {last && !note && (
           <p
             className={
-              last.ok
+              last.ok && !last.refused
                 ? 'text-slate-600 dark:text-slate-400'
                 : 'wrap-anywhere text-red-700 dark:text-red-400'
             }
           >
             {last.ok
-              ? t.lastOk(new Date(last.at).toLocaleString(dates))
+              ? [
+                  t.lastOk(new Date(last.at).toLocaleString(dates)),
+                  last.refused && t.refusedTo(last.refused.join(', ')),
+                ]
+                  .filter(Boolean)
+                  .join(' ')
               : `${t.lastBad(new Date(last.at).toLocaleString(dates))} ${t.kinds[last.kind]} ${last.detail}`}
           </p>
         )}

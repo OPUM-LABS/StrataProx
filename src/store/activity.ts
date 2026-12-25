@@ -2,12 +2,14 @@ import { useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { hasService } from '../lib/service.ts';
 import { activityNow, ASKED } from '../lib/serviceApi.ts';
-import type { ActivityItem } from '../lib/serviceTypes.ts';
+import { stillRead, type Notice } from '../lib/notices.ts';
+import type { ActivityItem, Unsent } from '../lib/serviceTypes.ts';
 
 /** What StrataProx does and has done, asked for on every page; and the panel that shows it. */
 
 const SEEN = `${STORAGE_PREFIX}:activity-seen`;
 const HIDDEN = `${STORAGE_PREFIX}:activity-hidden`;
+const READ = `${STORAGE_PREFIX}:activity-read`;
 const BUSY_MS = 2000;
 const QUIET_MS = 20_000;
 /** In a tab nobody looks at; its title still says when something waits. */
@@ -15,33 +17,46 @@ const HIDDEN_MS = 10_000;
 
 export interface ActivityView {
   items: readonly ActivityItem[];
+  /** Messages that did not get through. */
+  unsent: readonly Unsent[];
+  /** The service has answered. */
+  known: boolean;
   open: boolean;
   /** What ended after it is news. */
   seen: string;
   /** What has ended and was put away, by ID; only in this browser. */
   hidden: ReadonlySet<string>;
+  /** Marked as read, by ID; it stays in the list. */
+  read: ReadonlySet<string>;
 }
 
 const readSeen = (): string => {
   try {
     const kept = localStorage.getItem(SEEN);
     if (kept) return kept;
+    // The first time here: what was before is no news.
+    const now = new Date().toISOString();
+    localStorage.setItem(SEEN, now);
+    return now;
   } catch {
     // Storage blocked: then it is news again after a reload.
   }
   return new Date().toISOString();
 };
 
-const readHidden = (): ReadonlySet<string> => {
+const readIds = (where: string): ReadonlySet<string> => {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(HIDDEN) ?? '[]');
+    const kept: unknown = JSON.parse(localStorage.getItem(where) ?? '[]');
     return new Set(Array.isArray(kept) ? kept.filter((x) => typeof x === 'string') : []);
   } catch {
     return new Set();
   }
 };
 
-let view: ActivityView = { items: [], open: false, seen: readSeen(), hidden: readHidden() };
+let view: ActivityView = {
+  ...{ items: [], unsent: [], known: false, open: false },
+  ...{ seen: readSeen(), hidden: readIds(HIDDEN), read: readIds(READ) },
+};
 const listeners = new Set<() => void>();
 const set = (patch: Partial<ActivityView>) => {
   view = { ...view, ...patch };
@@ -56,8 +71,10 @@ let timer = 0;
 async function look() {
   window.clearTimeout(timer);
   try {
-    const items = await activityNow();
-    if (JSON.stringify(items) !== JSON.stringify(view.items)) set({ items });
+    const { items, unsent = [] } = await activityNow();
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    if (!view.known || !same(items, view.items) || !same(unsent, view.unsent))
+      set({ items, unsent, known: true });
   } catch {
     // Not reachable for a moment: what is known stays.
   }
@@ -78,10 +95,32 @@ function start() {
   // Something was just asked for, or has just been answered.
   window.addEventListener(ASKED, soon);
   document.addEventListener('visibilitychange', soon);
-  // Put away in another tab.
+  // Put away or read in another tab.
   window.addEventListener('storage', (e) => {
-    if (e.key === HIDDEN) set({ hidden: readHidden() });
+    if (e.key === HIDDEN) set({ hidden: readIds(HIDDEN) });
+    if (e.key === READ) set({ read: readIds(READ) });
+    if (e.key === SEEN) set({ seen: readSeen() });
   });
+}
+
+function keepRead(ids: readonly string[]) {
+  try {
+    localStorage.setItem(READ, JSON.stringify(ids));
+  } catch {
+    // Only for this page then.
+  }
+  set({ read: new Set(ids) });
+}
+
+/** It is no news any more, and stays in the list. */
+export function markRead(ids: readonly string[]): void {
+  if (ids.some((id) => !view.read.has(id))) keepRead([...new Set([...readIds(READ), ...ids])]);
+}
+
+/** Marks of what is no longer there go. `notices` = all there are now. */
+export function forgetMarks(notices: readonly Notice[]): void {
+  const left = stillRead(view.read, view.items, notices);
+  if (left.length < view.read.size) keepRead(left);
 }
 
 function see() {
@@ -98,7 +137,7 @@ function see() {
 export function hideActivity(ids: readonly string[]): void {
   // Those the service has forgotten need not be remembered here either.
   const there = new Set(view.items.map((i) => i.id));
-  const hidden = new Set([...readHidden(), ...ids].filter((id) => there.has(id)));
+  const hidden = new Set([...readIds(HIDDEN), ...ids].filter((id) => there.has(id)));
   try {
     localStorage.setItem(HIDDEN, JSON.stringify([...hidden]));
   } catch {
@@ -107,8 +146,15 @@ export function hideActivity(ids: readonly string[]): void {
   set({ hidden });
 }
 
-export function showActivity(open: boolean): void {
+/** Everything there is now. */
+export function markAllRead(ids: readonly string[]): void {
   see();
+  markRead(ids);
+}
+
+export function showActivity(open: boolean): void {
+  // What ended well is read once somebody had it before their eyes. The rest needs more.
+  if (!open && view.open) markRead(view.items.filter((i) => i.state === 'done').map((i) => i.id));
   set({ open });
   if (open) soon();
 }

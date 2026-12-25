@@ -11,7 +11,7 @@ export const JOURNAL = {
   servers: ['script', 'scriptAnswered', 'scriptStopped', 'guestCreated', 'guestTried', 'roundStep'],
   staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady'], // prettier-ignore
   security: ['holesOn', 'holesOff', 'holeAccepted', 'holeTakenBack'],
-  settings: ['mailChanged', 'mailOff', 'mailTested', 'schedule', 'zone', 'certificate', 'certificateOwn'], // prettier-ignore
+  settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'schedule', 'zone', 'certificate', 'certificateOwn'], // prettier-ignore
 } as const;
 
 export type JournalKind = keyof typeof JOURNAL;

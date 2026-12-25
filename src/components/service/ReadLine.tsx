@@ -22,12 +22,15 @@ export function ReadLine({
   into = 'state',
   primary = false,
   stale = false,
+  told = false,
 }: {
   into?: Into;
   /** Reading is what comes next here. */
   primary?: boolean;
   /** The last read is too old to say how the servers are now. */
   stale?: boolean;
+  /** Why it cannot be read stands beside it already. */
+  told?: boolean;
 }) {
   const canEdit = useMayEdit();
   const T = useT();
@@ -79,12 +82,12 @@ export function ReadLine({
           </Button>
         )}
       </div>
-      {canEdit && reading.outdated && (
+      {canEdit && reading.outdated && !told && (
         <p className="text-amber-800 dark:text-amber-300">
           {t.outdated} <ToConnection />
         </p>
       )}
-      {failed?.error && !reading.outdated && (
+      {failed?.error && !reading.outdated && !told && (
         <p role="alert" className="break-words text-red-700 dark:text-red-400">
           {r.failedAt(time(failed.error.at))} {r.kinds[failed.error.kind]} <ToConnection />
         </p>

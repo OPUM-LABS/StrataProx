@@ -8,6 +8,7 @@ import type { Deed, JournalState } from '../src/lib/journalEvents.ts';
 import type { Projects } from './projects.ts';
 import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
+import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
 import type { Security } from './security.ts';
 import { withoutNotes } from '../src/lib/withoutNotes.ts';
@@ -379,6 +380,8 @@ export interface Asked {
   guests?: GuestCreator | null;
   rounds?: RoundRunner | null;
   mail?: NightMail | null;
+  /** Other ways for the same report. */
+  channels?: Channels | null;
   security?: Security | null;
   activity?: Activity | null;
   scope: Scope;
@@ -429,7 +432,7 @@ async function answer(
   query: URLSearchParams,
   body: string | null,
 ): Promise<ApiAnswer | null> {
-  const { servers, deployments, guests, rounds, mail, security, activity } = asked;
+  const { servers, deployments, guests, rounds, mail, channels, security, activity } = asked;
   const { scope, customers, by } = asked;
   /** Of one that is not theirs they hear no more than of one that is not there. */
   const onlyWith = (server: string, needed: Right = 'view') => {
@@ -488,6 +491,7 @@ async function answer(
               (i) =>
                 (!i.server || scope.server(i.server)) && (!i.project || scope.project(i.project)),
             ),
+          unsent: scope.admin ? [...(mail?.unsent() ?? []), ...(channels?.unsent() ?? [])] : [],
         });
       if (path === '/api/servers') {
         const { servers: list, key, ...state } = servers.state();
@@ -511,6 +515,7 @@ async function answer(
       if (path === '/api/security/attacks' && security)
         return json(200, security.attacks(query.getAll('maker').slice(0, 100)));
       if (path === '/api/mail' && mail) return json(200, mail.state());
+      if (path === '/api/channels' && channels) return json(200, { channels: channels.list() });
       if (path === '/api/journal' && asked.journal && scope.admin) {
         const days = Math.min(366, Math.max(1, Number(query.get('days')) || 30));
         const state: JournalState = { ...asked.journal.list(days), first: asked.first ?? '' };
@@ -556,6 +561,13 @@ async function answer(
     if (path === '/api/mail/test' && mail) return json(200, await mail.test());
     if (path === '/api/mail/off' && mail) {
       mail.off();
+      return json(200, {});
+    }
+    if (path === '/api/channels' && channels) return json(200, { id: channels.save(given) });
+    if (path === '/api/channels/test' && channels)
+      return json(200, await channels.test(text('id')));
+    if (path === '/api/channels/remove' && channels) {
+      channels.remove(text('id'));
       return json(200, {});
     }
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));

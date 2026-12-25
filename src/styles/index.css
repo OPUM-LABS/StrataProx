@@ -457,3 +457,28 @@
     transform: translateX(300%);
   }
 }
+
+/* Something new needs somebody: the bell rings once, for two seconds, and then only stands out. */
+@keyframes bell-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(18deg);
+  }
+  40%,
+  80% {
+    transform: rotate(-18deg);
+  }
+}
+.bell-ring {
+  transform-origin: 50% 10%;
+  animation: bell-ring 0.65s ease-in-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-ring {
+    animation: none;
+  }
+}

@@ -56,6 +56,16 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'who did what when wer wann protokoll logbuch',
   },
   {
+    ...{
+      id: 'op-channels',
+      title: (t) => t.service.channels.title,
+      place: (t) => t.service.access.title,
+    },
+    ...{ route: { view: 'access' }, at: ['op-channels'], needs: 'admin' },
+    words:
+      'webhook gotify ntfy apprise slack mattermost discord teams telegram matrix push notification message phone nachricht benachrichtigung telefon handy meldung',
+  },
+  {
     ...{ id: 'op-mail', title: (t) => t.service.mail.title, place: (t) => t.service.access.title },
     ...{ route: { view: 'access' }, at: ['op-mail'], needs: 'admin' },
     words: 'nightly email mail e-mail night report notification smtp notify nächtlich nacht bericht benachrichtigung', // prettier-ignore

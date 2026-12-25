@@ -1,15 +1,16 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { MESSAGES } from '../src/i18n/messages.ts';
-import type { NightReport } from '../src/lib/nightly.ts';
 import type {
   CustomerMail,
   MailResult,
   MailSettings,
   MailState,
   ServiceServer,
+  Unsent,
 } from '../src/lib/serviceTypes.ts';
-import { ADDRESS } from './mailAddress.ts';
+import { ADDRESS } from '../src/lib/mailAddress.ts';
+import { hasNews, nightReport, type Night } from './nightText.ts';
 import { writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 import { MailError, sendMail } from './smtp.ts';
@@ -32,8 +33,6 @@ interface Memory {
 }
 
 const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
-
-export type Night = NightReport & { id: string };
 
 export class NightMail {
   private readonly file: string;
@@ -77,6 +76,12 @@ export class NightMail {
     if (!s) return { settings: null, hasPassword: false, last: null };
     const { password, ...settings } = s;
     return { settings, hasPassword: password !== '', last: this.memory.last };
+  }
+
+  /** Whether the last one did not get through. */
+  unsent(): Unsent[] {
+    const last = this.stored && this.memory.last;
+    return last && !last.ok ? [{ id: 'mail', name: '', at: last.at }] : [];
   }
 
   /** `password` null keeps the one that is there, as long as it goes to the same account. */
@@ -132,8 +137,9 @@ export class NightMail {
     const at = new Date(this.now());
     let result: MailResult = { ok: true };
     try {
-      await sendMail(s, subject, body, { now: at, ...(this.ca ? { ca: this.ca } : {}) });
-      this.log('Mail sent');
+      const refused = await sendMail(s, subject, body, { now: at, ...(this.ca && { ca: this.ca }) }); // prettier-ignore
+      if (refused.length > 0) result = { ok: true, refused };
+      this.log(refused.length > 0 ? `Mail sent, but not to ${refused.length} of ${s.to.length}` : 'Mail sent'); // prettier-ignore
     } catch (e) {
       const { kind, detail } = e instanceof MailError ? e : new MailError('connect', String(e));
       result = { ok: false, kind, detail };
@@ -184,65 +190,12 @@ export class NightMail {
     about: string,
     whose: (p: Night) => string = () => '',
   ): Promise<string[] | null> {
-    const M = MESSAGES[s.locale].service;
-    const t = M.mail.text;
-    const failed = servers.flatMap((x) => {
-      const name = x.last?.name || x.address;
-      if (x.error)
-        return [{ key: `read:${x.id}:${x.error.kind}`, text: `${name}: ${M.reading.kinds[x.error.kind]}` }]; // prettier-ignore
-      return x.last?.failed
-        ? [{ key: `part:${x.id}`, text: `${name}: ${M.reading.someFailed(x.last.failed)}` }]
-        : [];
-    });
-    const keys = [
-      ...failed.map((f) => f.key),
-      ...projects.flatMap((p) =>
-        [...p.problems, ...p.due, ...p.ready].map((i) => `${p.id}:${i.key}`),
-      ),
-    ];
-    if (s.when === 'new' && keys.every((k) => seen.has(k))) return keys;
+    const report = nightReport(s.locale, servers, projects, whose);
+    const { keys, body } = report;
+    if (!hasNews(report, s.when, seen)) return keys;
     // A customer without a project has nothing to hear about.
     if (about && projects.length === 0) return keys;
-    const list = (title: string, items: string[]) =>
-      items.length > 0
-        ? [
-            `${title}\n${items
-              .filter(Boolean)
-              .map((i) => `- ${i}`)
-              .join('\n')}`,
-          ]
-        : [];
-    const parts = projects.flatMap((p) => {
-      const inside = [
-        ...list(
-          t.problems,
-          p.problems.map((i) => i.text),
-        ),
-        ...list(
-          t.due,
-          p.due.map((i) => i.text),
-        ),
-        ...list(
-          t.ready,
-          p.ready.map((i) => i.text),
-        ),
-        ...list(t.done, p.done),
-      ];
-      const name = [whose(p), p.project].filter(Boolean).join(' · ');
-      return [`== ${name} ==`, ...(inside.length > 0 ? inside : [t.well])];
-    });
-    const wrong = failed.length + projects.reduce((n, p) => n + p.problems.length, 0);
-    const due = projects.reduce((n, p) => n + p.due.length, 0);
-    const ready = projects.reduce((n, p) => n + p.ready.length, 0);
-    const subject = [t.subject(wrong, due, ready), about].filter(Boolean).join(' · ');
-    const body = [
-      ...list(
-        t.unread,
-        failed.map((f) => f.text),
-      ),
-      ...parts,
-      t.end,
-    ].join('\n\n');
-    return (await this.send(s, subject, `${body}\n`)).ok ? keys : null;
+    const subject = [report.subject, about].filter(Boolean).join(' · ');
+    return (await this.send(s, subject, body)).ok ? keys : null;
   }
 }

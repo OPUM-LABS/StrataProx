@@ -151,7 +151,7 @@ function serverName(servers: Asked['servers'], id: string): string {
 
 /** `path` = that of a POST under `/api`. */
 export function deedOf(asked: Asked, path: string, given: Given): Said {
-  const { servers, customers, guests, rounds, projects, security } = asked;
+  const { servers, customers, guests, rounds, projects, security, channels } = asked;
   const [, project] = /^\/api\/projects\/(.+)$/.exec(path) ?? [];
   if (project) return projectDeed(asked, project, given);
   const deploy = /^\/api\/deploy\/([0-9a-f-]{36}|legacy)(?:\/(.*))?$/.exec(path);
@@ -225,6 +225,13 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
       return { event: 'mailTested' };
     case '/api/mail/off':
       return { event: 'mailOff' };
+    // Never the address: whoever has it can write there.
+    case '/api/channels':
+      return { event: text(given, 'id') ? 'channelChanged' : 'channelAdded', about: text(given, 'name') }; // prettier-ignore
+    case '/api/channels/test':
+      return { event: 'channelTested', about: channels?.nameOf(text(given, 'id')) ?? '' };
+    case '/api/channels/remove':
+      return { event: 'channelRemoved', about: channels?.nameOf(text(given, 'id')) ?? '' };
     default:
       return undefined;
   }

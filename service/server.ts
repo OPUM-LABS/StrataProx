@@ -20,6 +20,7 @@ import {
   secondFactorPage,
   setupPage,
 } from './pages.ts';
+import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
 import type { Security } from './security.ts';
 import type { Customers } from './customers.ts';
@@ -60,6 +61,7 @@ export interface ServiceOptions {
   guests?: GuestCreator | null;
   rounds?: RoundRunner | null;
   mail?: NightMail | null;
+  channels?: Channels | null;
   security?: Security | null;
   activity?: Activity | null;
   /** What the page “Settings” also shows; missing in tests. */
@@ -128,6 +130,7 @@ export function createListener({
   guests = null,
   rounds = null,
   mail = null,
+  channels = null,
   security = null,
   activity = null,
   certificates = null,
@@ -246,7 +249,7 @@ export function createListener({
     if (session && user) {
       const note = (deed: Deed, refused = false) => journal?.add(user.name, who, deed, refused);
       const parts = {
-        ...{ servers, deployments, projects, guests, rounds, mail, security, activity },
+        ...{ servers, deployments, projects, guests, rounds, mail, channels, security, activity },
         ...{ customers, presence, build: app.build },
         scope: new Scope(user, customers, projects),
       };

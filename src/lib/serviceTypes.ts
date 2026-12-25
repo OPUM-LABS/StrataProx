@@ -135,11 +135,52 @@ export interface MailSettings {
   locale: 'en' | 'de';
 }
 export type MailErrorKind = 'connect' | 'certificate' | 'noTls' | 'login' | 'refused' | 'answer';
-export type MailResult = { ok: true } | { ok: false; kind: MailErrorKind; detail: string };
+/** `refused`: it went to the others, but the mail server did not take these. */
+export type MailResult =
+  { ok: true; refused?: string[] } | { ok: false; kind: MailErrorKind; detail: string };
 export interface MailState {
   settings: MailSettings | null;
   hasPassword: boolean;
   last: (MailResult & { at: string }) | null;
+}
+
+/** Ways besides email, for the same report (service/channels.ts). */
+export const CHANNEL_KINDS = ['gotify', 'ntfy', 'apprise', 'slack', 'discord', 'webhook'] as const;
+export type ChannelKind = (typeof CHANNEL_KINDS)[number];
+export interface Channel {
+  id: string;
+  kind: ChannelKind;
+  name: string;
+  /** Only the host where the address itself opens the door, such as for Slack. */
+  where: string;
+  /** For ntfy. */
+  topic: string;
+  hasToken: boolean;
+  when: 'new' | 'always';
+  /** Everything, or only how much is wrong and due, without a name. */
+  says: 'all' | 'counts';
+  locale: 'en' | 'de';
+  last: (ChannelResult & { at: string }) | null;
+}
+export type ChannelErrorKind = 'connect' | 'certificate' | 'denied' | 'notFound' | 'refused';
+export type ChannelResult = { ok: true } | { ok: false; kind: ChannelErrorKind; detail: string };
+/** What the page sends; `url` and `token` null = the one that is there. */
+export interface ChannelDraft extends Pick<
+  Channel,
+  'kind' | 'name' | 'topic' | 'when' | 'says' | 'locale'
+> {
+  id: string | null;
+  url: string | null;
+  token: string | null;
+}
+
+/** Where the last message of StrataProx did not get through, for administrators. */
+export interface Unsent {
+  /** `mail`, or that of another way (`Channel`). */
+  id: string;
+  /** '' = the email. */
+  name: string;
+  at: string;
 }
 
 /** A project kept by the service (decision (a)): what the list shows of it. */

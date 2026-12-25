@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { OWN_CUSTOMER, type Customer } from '../src/lib/rights.ts';
 import type { CustomerMail } from '../src/lib/serviceTypes.ts';
-import { ADDRESS } from './mailAddress.ts';
+import { ADDRESS } from '../src/lib/mailAddress.ts';
 import { readPrivate, writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 

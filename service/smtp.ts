@@ -151,13 +151,16 @@ const opened = (socket: Socket, event: 'connect' | 'secureConnect') =>
     });
   });
 
-/** `ca` only in the tests: the certificate of their server. */
+/**
+ * Returns whom the server refused: one wrong address does not keep the mail from the others.
+ * `ca` only in the tests: the certificate of their server.
+ */
 export async function sendMail(
   s: MailSettings & { password: string },
   subject: string,
   text: string,
   { now = new Date(), ca }: { now?: Date; ca?: string } = {},
-): Promise<void> {
+): Promise<string[]> {
   const secure = (socket?: Socket) =>
     connectTls({
       ...{ host: s.host, port: s.port, minVersion: 'TLSv1.2' },
@@ -192,10 +195,19 @@ export async function sendMail(
       } else await talk.say(`AUTH PLAIN ${b64(`\0${s.user}\0${s.password}`)}`, [235], 'login');
     }
     await talk.say(`MAIL FROM:<${s.from}>`, [250], 'refused');
-    for (const to of s.to) await talk.say(`RCPT TO:<${to}>`, [250, 251], 'refused');
+    const refused: { to: string; why: unknown }[] = [];
+    for (const to of s.to)
+      try {
+        await talk.say(`RCPT TO:<${to}>`, [250, 251], 'refused');
+      } catch (why) {
+        if (!(why instanceof MailError) || why.kind !== 'refused') throw why;
+        refused.push({ to, why });
+      }
+    if (refused.length === s.to.length) throw refused[0]!.why;
     await talk.say('DATA', [354], 'refused');
     await talk.say(`${message(s, subject, text, now)}\r\n.`, [250], 'refused');
     socket.write('QUIT\r\n');
+    return refused.map((r) => r.to);
   } finally {
     // The mail is with the server, or it is not: nothing later matters.
     socket.on('error', () => undefined);

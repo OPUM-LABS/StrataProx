@@ -1,3 +1,5 @@
+import { ADDRESS } from '../../lib/mailAddress.ts';
+import { Recipients } from '../operation/Recipients.tsx';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -22,7 +24,6 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
-const ADDRESS = /^[^\s@,;]+@[^\s@,;]+$/;
 
 /** What belongs to one customer besides the projects; for administrators. */
 export function CustomerPanel({
@@ -201,10 +202,10 @@ function Report({
   const m = t.projects.customers.mail;
   const w = t.service.mail;
   const locale = useLocale();
-  const [to, setTo] = useState(mail?.to.join(', ') ?? '');
+  const [to, setTo] = useState<string[]>(mail?.to ?? []);
   const [when, setWhen] = useState(mail?.when ?? 'new');
   const [lang, setLang] = useState(mail?.locale ?? locale);
-  const list = to.split(/[,;\s]+/).filter(Boolean);
+  const list = to.filter(Boolean);
   const wrong = !list.every((a) => ADDRESS.test(a));
   return (
     <Part title={m.title}>
@@ -231,19 +232,9 @@ function Report({
             if (!wrong) onSave(list.length > 0 ? { to: list, when, locale: lang } : null);
           }}
         >
-          <Field label={m.to} hint={wrong ? m.invalid : m.toHint} className="max-w-xl">
-            {(id, hint) => (
-              <input
-                id={id}
-                aria-describedby={hint}
-                aria-invalid={wrong || undefined}
-                value={to}
-                spellCheck={false}
-                onChange={(e) => setTo(e.target.value)}
-                className={inputClass}
-              />
-            )}
-          </Field>
+          <div className="max-w-xl">
+            <Recipients label={m.to} value={to} none={m.nobody} onChange={setTo} />
+          </div>
           <div className="flex flex-wrap gap-6">
             <Segmented
               label={w.when}

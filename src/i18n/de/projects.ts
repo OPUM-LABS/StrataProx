@@ -159,11 +159,10 @@ export const projects: Translation<typeof en> = {
       title: 'Bericht für diesen Kunden',
       text: 'Nach dem nächtlichen Auslesen: was in seinen Projekten nicht stimmt und was fällig ist, und nichts über andere. Er geht zusätzlich zur E-Mail für dein eigenes Team hinaus.',
       to: 'Geht an',
-      toHint: 'Mehrere Adressen mit Komma dazwischen; leer = an niemanden.',
+      nobody: 'Noch niemand.',
       language: 'Sprache',
       noServer: 'Richte zuerst unter Einstellungen → E-Mail den Mailserver ein.',
       toServer: 'Zum Mailserver',
-      invalid: 'Das ist keine E-Mail-Adresse.',
     },
     leave: {
       title: 'Dieser Kunde geht',

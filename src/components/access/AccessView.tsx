@@ -11,6 +11,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { AuthenticatorSection } from './AuthenticatorSection.tsx';
+import { ChannelsPanel } from '../operation/ChannelsPanel.tsx';
 import { MailPanel } from '../operation/MailPanel.tsx';
 import { CertificateSection } from './CertificateSection.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
@@ -135,6 +136,7 @@ export function AccessView() {
             />
           )}
           {state.me.role === 'admin' && <MailPanel />}
+          {state.me.role === 'admin' && <ChannelsPanel />}
           {state.certificate && (
             <CertificateSection
               certificate={state.certificate}

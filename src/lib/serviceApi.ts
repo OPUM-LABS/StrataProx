@@ -3,6 +3,10 @@ import type { KnownAttack } from '../engine/handDevices.ts';
 import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import type {
+  Unsent,
+  Channel,
+  ChannelDraft,
+  ChannelResult,
   ActivityItem,
   Deployment,
   DeploymentSummary,
@@ -74,7 +78,7 @@ export const postJson = async <T = object>(path: string, body: object): Promise<
 export const journal = (days: number) => readJson<JournalState>(`journal?days=${days}`);
 
 export const activityNow = async () =>
-  ((await (await ask('activity')).json()) as { items: ActivityItem[] }).items;
+  (await (await ask('activity')).json()) as { items: ActivityItem[]; unsent?: Unsent[] };
 export const serviceState = async () => (await (await ask('servers')).json()) as ServiceState;
 export const scanServer = async (address: string) =>
   (await (await ask('servers/scan', { address })).json()) as {
@@ -153,6 +157,11 @@ export const mailState = async () => (await (await ask('mail')).json()) as MailS
 export const saveMail = (settings: MailSettings & { password: string | null }) =>
   ask('mail', settings);
 export const testMail = async () => (await (await ask('mail/test', {})).json()) as MailResult;
+export const channels = async () => (await readJson<{ channels: Channel[] }>('channels')).channels;
+export const saveChannel = async (draft: ChannelDraft) =>
+  (await postJson<{ id: string }>('channels', draft)).id;
+export const testChannel = (id: string) => postJson<ChannelResult>('channels/test', { id });
+export const removeChannel = (id: string) => postJson('channels/remove', { id });
 export const mailOff = () => ask('mail/off', {});
 
 /** Creating a guest of the open project on a server; the password is kept nowhere. */

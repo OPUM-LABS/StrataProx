@@ -161,11 +161,10 @@ export const projects = {
       title: 'Report for this customer',
       text: 'After the nightly read: what is wrong and what is due in their projects, and nothing about anybody else. It goes out besides the email for your own team.',
       to: 'Goes to',
-      toHint: 'Several addresses with commas between them; empty = nobody.',
+      nobody: 'Nobody yet.',
       language: 'Language',
       noServer: 'First set up the mail server under Settings → Email.',
       toServer: 'To the mail server',
-      invalid: 'This is not an email address.',
     },
     leave: {
       title: 'This customer leaves',

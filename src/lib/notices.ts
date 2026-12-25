@@ -1,0 +1,89 @@
+import type { ActivityItem, ReadErrorKind, ServiceServer, Unsent } from './serviceTypes.ts';
+
+/**
+ * What needs somebody and does not go away by itself: the bell says it until it is put right or
+ * marked as read. What has only ended is minor and needs no more than a look. Pure.
+ */
+export interface Notice {
+  /** Without a time: the same trouble of the next night is not news again. */
+  id: string;
+  kind: 'outdated' | 'unread' | 'unsent';
+  /** A server, or where a message should have gone. */
+  name: string;
+  at?: string;
+  /** Why a server was not read. */
+  error?: ReadErrorKind;
+  server?: string;
+  /** Not of the cluster: it is in another list. */
+  device?: true;
+}
+
+export function noticesOf(
+  servers: readonly ServiceServer[],
+  unsent: readonly Unsent[] = [],
+): Notice[] {
+  return [
+    ...servers.flatMap((s): Notice[] => {
+      const of = {
+        ...{ name: s.last?.name || s.address, server: s.id },
+        ...((s.machine || s.nas || s.firewall) && { device: true as const }),
+      };
+      // An old collector is why a read fails as well: one thing to do, said once.
+      if (s.outdated) return [{ id: `n:outdated:${s.id}`, kind: 'outdated', ...of }];
+      if (s.error)
+        return [{ id: `n:unread:${s.id}:${s.error.kind}`, kind: 'unread', ...of, error: s.error.kind, at: s.error.at }]; // prettier-ignore
+      return [];
+    }),
+    ...unsent.map(({ id, name, at }): Notice => ({ id: `n:unsent:${id}`, kind: 'unsent', name, at })), // prettier-ignore
+  ];
+}
+
+export interface ReadMarks {
+  /** What ended before it has been seen. */
+  seen: string;
+  /** What was marked as read on its own. */
+  read: ReadonlySet<string>;
+}
+
+export interface News {
+  /** Needs somebody: questions, notices and what failed, as far as they are not read. */
+  major: string[];
+  /** Ended well since somebody looked. */
+  minor: string[];
+}
+
+/** Whether something that has ended is news. */
+export const isNew = (i: ActivityItem, { seen, read }: ReadMarks): boolean =>
+  i.end !== undefined && i.end > seen && !read.has(i.id);
+
+export function newsOf(
+  { waiting, finished }: { waiting: readonly ActivityItem[]; finished: readonly ActivityItem[] },
+  notices: readonly Notice[],
+  marks: ReadMarks,
+): News {
+  const told = new Set(notices.map((n) => n.server));
+  const news = finished.filter((i) => isNew(i, marks));
+  return {
+    major: [
+      // A question stays until it is answered: something stands still because of it.
+      ...waiting.map((i) => i.id),
+      ...notices.filter((n) => !marks.read.has(n.id)).map((n) => n.id),
+      // A read that failed is a notice already.
+      ...news
+        .filter((i) => i.state === 'failed' && !(i.kind === 'read' && told.has(i.server)))
+        .map((i) => i.id),
+    ],
+    minor: news.filter((i) => i.state === 'done').map((i) => i.id),
+  };
+}
+
+/** Which marks are still about something; what is put right and comes back is news again. */
+export const stillRead = (
+  read: ReadonlySet<string>,
+  items: readonly { id: string }[],
+  /** All there are, of other projects too; null = not known at the moment. */
+  notices: readonly Notice[] | null,
+): string[] => {
+  const there = new Set([...items, ...(notices ?? [])].map((x) => x.id));
+  return [...read].filter((id) => there.has(id) || (notices === null && id.startsWith('n:')));
+};
