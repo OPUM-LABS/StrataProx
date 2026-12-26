@@ -8,6 +8,7 @@ export type HandoverId =
   | 'once'
   | 'tests'
   | 'findings'
+  | 'ready'
   | 'routines'
   | 'record'
   | 'filed';
@@ -52,6 +53,12 @@ export function openSteps(
   return all.filter((o) => !isDone(ticks, o.step.key));
 }
 
+/** What is left in the Verify stage: its tests, and filing the documents. */
+export const openVerify = (plan: DeploymentPlan, ticks: Record<string, boolean>): OpenStep[] =>
+  plan.verify
+    .filter((step) => !isDone(ticks, step.key))
+    .map((step) => ({ stage: 'verify', step, host: '' }));
+
 /** Done once after the deployment, on the page “Operation”: no steps of the plan. */
 export const onceSteps = (plan: Pick<DeploymentPlan, 'operate'>): PlanStep[] =>
   plan.operate.filter((s) => !s.every && !s.own);
@@ -75,6 +82,7 @@ export function handoverList({
   routinesDone,
   findings,
   deployment,
+  ready,
   signed,
   running,
   change,
@@ -86,6 +94,8 @@ export function handoverList({
   findings: number;
   /** A deployment from the app is still open; null where there can be none. */
   deployment: boolean | null;
+  /** Kept outside the cluster for the day it is lost: done, of all; none = not asked for. */
+  ready: [number, number];
   /** The handover record is signed. */
   signed: boolean;
   /** Imported from servers in use: the steps that set them up do not count. */
@@ -117,6 +127,7 @@ export function handoverList({
     ...(running || once.length === 0 ? [] : [all('once', of(once, ticked))]),
     ...(running || tests.length === 0 ? [] : [all('tests', of(tests, ticked))]),
     { id: 'findings', done: findings === 0, count: [findings, findings] },
+    ...(ready[1] === 0 ? [] : [all('ready', ready)]),
     // Known to someone: done once, or ticked as one was before it kept a date.
     all(
       'routines',

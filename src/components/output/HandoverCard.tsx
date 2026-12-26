@@ -1,6 +1,7 @@
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { handoverPackage, handoverRecord, packageName } from '../../engine/handoverPackage.ts';
+import { readiness, readyToHandOver } from '../../engine/readiness.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -19,13 +20,15 @@ import {
 } from '../../lib/handover.ts';
 import { localDay, routinesOf } from '../../lib/routines.ts';
 import { toHash } from '../../lib/routes.ts';
-import { canDeploy } from '../../lib/service.ts';
+import { goToPart } from '../../lib/places.ts';
+import { canDeploy, hasService } from '../../lib/service.ts';
 import { rememberTrip } from '../../lib/wayBack.ts';
 import { createZip } from '../../lib/zip.ts';
 import { useBrand } from '../../store/branding.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { saveWord, wordPicture } from '../docs/saveWord.ts';
 import { TaskList } from '../operation/TaskList.tsx';
+import { useNow } from '../operation/useOperation.ts';
 import { useDeployment } from '../service/useDeployment.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -60,8 +63,19 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const { state } = useDeployment(canDeploy && !running);
   const deployment = state ? true : state === null && canDeploy && fromApp ? false : null;
   const installed = isInstalled(plan, ticks, running);
+  const purpose = useProject((s) => s.config.meta.purpose);
+  const project = useProject((s) => s);
+  const now = useNow();
+  // A lab that is thrown away needs no paper on the wall; the page Operation offers it all the same.
+  const ready = useMemo<[number, number]>(
+    () =>
+      (purpose ?? 'production') === 'production'
+        ? readyToHandOver(readiness(pickProjectData(project), { now, service: hasService }))
+        : [0, 0],
+    [purpose, project, now],
+  );
   const list = handoverList({
-    ...{ plan, ticks, routinesDone, running, change, deployment },
+    ...{ plan, ticks, routinesDone, running, change, deployment, ready },
     signed: signed !== undefined,
     findings: counts.critical + counts.warning,
   });
@@ -123,6 +137,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     tests: () => onGo('verify', 'plan-tests'),
     // There each has its solution.
     findings: () => goToElement(toHash({ view: 'health' }), []),
+    ready: () => goToPart('op-ready'),
     routines: () => onGo('operate', 'plan-routines'),
     deployment: () => {
       // It is ended where the servers are set up from the app.

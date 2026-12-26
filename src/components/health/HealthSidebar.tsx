@@ -11,7 +11,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { FixedNote } from './FixedNote.tsx';
 import { HealthCounts } from './HealthCounts.tsx';
 import { ScoreRing } from './ScoreRing.tsx';
-import { scoreVerdict, SEVERITY_STYLE } from './severity.ts';
+import { scoreVerdict, settled, SEVERITY_STYLE } from './severity.ts';
 import { useRisks } from './useRisks.tsx';
 
 const open = (findings: readonly Finding[]) =>
@@ -45,7 +45,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
           {fresh ? (
             <p className="text-sm">{notYet}</p>
           ) : expert ? null : (
-            <ScoreRing score={score} hasCritical={counts.critical > 0} />
+            <ScoreRing score={score} counts={counts} />
           )}
           <HealthCounts evaluation={evaluation} />
           <AllFindings />
@@ -98,7 +98,7 @@ export function HealthLine({ route }: { route: Route }) {
   const t = useT().health;
   const evaluation = useEvaluation();
   const { counts, score, findings } = evaluation;
-  const { text: byScore, verdict } = scoreVerdict(score, counts.critical > 0);
+  const { text: byScore, verdict } = scoreVerdict(score, counts.critical > 0, settled(counts));
   const { card, dialog } = useRisks();
   const fresh = useProject((s) => untouched(s.config));
   const expert = useExpert();

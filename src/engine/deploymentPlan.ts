@@ -375,7 +375,8 @@ export function buildDeploymentPlan(
     return step;
   });
 
-  // HA is set per VM: as long as the servers say that there is none, there is nothing to do.
+  // HA is set per VM, and a restore needs a backup of one: as long as the servers say that there is
+  // none, there is nothing to do.
   const lists = Object.values(currentReads(servers)).flatMap((f) => f.guests.list ?? null);
   const told = Object.values(currentReads(servers)).some((f) => f.guests.list !== null);
   const noGuests = told && lists.every((g) => g === null);
@@ -395,7 +396,10 @@ export function buildDeploymentPlan(
     clusterScript,
     pbsScript,
     cluster,
-    verify: byStage('verify').map((s) => plain(s)),
+    // The routine asks for it once there is something to restore.
+    verify: byStage('verify')
+      .filter((s) => !(noGuests && s.id === 'validate.restore' && !config.meta.running))
+      .map((s) => plain(s)),
     operate: tasks.on,
     switchedOff: tasks.off,
   });

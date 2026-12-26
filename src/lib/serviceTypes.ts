@@ -610,12 +610,17 @@ export function oldDisks(runs: DeployRun[], server: number): string[] {
 export function toRead({ runs, servers }: Pick<Deployment, 'runs' | 'servers'>): number[] {
   const changed = (r: DeployRun) =>
     r.apply && r.end && r.result !== 'refused' && r.result !== 'outdated' && r.result !== 'denied';
+  // A join changes what the members see too. They are read once, after the last one: while the first
+  // server is read, no other one could join.
+  const all = servers.every((s, i) => i === 0 || isMember(runs, s.index) === true);
+  const joined = (r: DeployRun) => all && r.step === 'join' && r.result === 'ok';
   return servers
     .filter((s) => {
       if (runs.some((r) => r.server === s.index && !r.end)) return false;
       const member = s === servers[0] || isMember(runs, s.index) === true;
       const last = runs.find(
-        (r) => changed(r) && (r.server === s.index || (r.step === 'cluster' && member)),
+        (r) =>
+          changed(r) && (r.server === s.index || (member && (r.step === 'cluster' || joined(r)))),
       );
       const read = runs.find((r) => r.server === s.index && r.step === 'read');
       return last !== undefined && (read?.n ?? 0) < last.n && letsIn(s, runs);

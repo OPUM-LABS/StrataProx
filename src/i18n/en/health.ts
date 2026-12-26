@@ -285,6 +285,7 @@ export const health = {
     verdict: {
       critical: 'Critical issues',
       healthy: 'Healthy',
+      accepted: 'Nothing open, risks accepted',
       attention: 'Needs attention',
       atRisk: 'At risk',
     },

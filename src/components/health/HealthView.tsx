@@ -204,7 +204,7 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
         {fresh ? (
           <p className="text-sm">{notYet}</p>
         ) : (
-          !expert && <ScoreRing score={score} hasCritical={counts.critical > 0} />
+          !expert && <ScoreRing score={score} counts={counts} />
         )}
         <HealthCounts evaluation={evaluation} />
       </div>

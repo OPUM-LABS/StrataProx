@@ -1,17 +1,18 @@
 import { useT } from '../../i18n/index.ts';
-import { scoreVerdict } from './severity.ts';
+import type { Evaluation } from '../../engine/rulesEngine.ts';
+import { scoreVerdict, settled } from './severity.ts';
 
 interface ScoreRingProps {
   score: number;
-  hasCritical: boolean;
+  counts: Evaluation['counts'];
 }
 
 /** Circular 0–100 health score. */
-export function ScoreRing({ score, hasCritical }: ScoreRingProps) {
+export function ScoreRing({ score, counts }: ScoreRingProps) {
   const r = 26;
   const c = 2 * Math.PI * r;
   const t = useT();
-  const { color, verdict, text } = scoreVerdict(score, hasCritical);
+  const { color, verdict, text } = scoreVerdict(score, counts.critical > 0, settled(counts));
   const label = t.health.score.verdict[verdict];
   return (
     <div className="flex items-center gap-3">

@@ -6,7 +6,8 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash, openPage } from '../../lib/hashNav.ts';
 import type { OutputTab } from '../../lib/routes.ts';
-import { FILED } from '../../lib/handover.ts';
+import { FILED, onceSteps } from '../../lib/handover.ts';
+import { goToPart } from '../../lib/places.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 
@@ -27,6 +28,7 @@ export function Finished({ children }: { children: ReactNode }) {
   const [again, setAgain] = useState(!deployed.complete);
   const alone = plan.nodes.length === 1;
   const left = plan.cluster.filter((s) => s.kind !== 'check' && !isDone(ticks, s.key));
+  const once = onceSteps(plan).filter((s) => !isDone(ticks, s.key));
   const later = [
     ...[...plan.perNode.flat(), ...plan.cluster].filter((s) => s.kind === 'check'),
     ...plan.verify,
@@ -90,11 +92,11 @@ export function Finished({ children }: { children: ReactNode }) {
       </section>
       <div className="grid gap-4 md:grid-cols-2">
         <Group
-          icon={left.length > 0 ? CircleAlert : Check}
-          title={left.length > 0 ? t.open(left.length) : t.nothingOpen}
-          text={left.length > 0 ? t.openText : ''}
-          steps={left}
-          onGo={(s) => go('cluster', s)}
+          icon={left.length + once.length > 0 ? CircleAlert : Check}
+          title={left.length + once.length > 0 ? t.open(left.length + once.length) : t.nothingOpen}
+          text={left.length + once.length > 0 ? t.openText : ''}
+          steps={[...left, ...once]}
+          onGo={(s) => (once.includes(s) ? goToPart('op-once') : go('cluster', s))}
           more={t.more}
         />
         <Group

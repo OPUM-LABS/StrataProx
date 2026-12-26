@@ -69,6 +69,10 @@ export const verify: Translation<typeof en> = {
       ? `Keine Antwort von ${target} mit ${mtu}-Byte-Paketen (MTU am Switch und auf ${target} prüfen)`
       : `Keine Antwort von ${target}`,
   pingsOk: (n) => (n === 1 ? '1 Adresse antwortet' : `${n} Adressen antworten`),
+  dnsUnknown: 'DNS-Server nicht gelesen',
+  dns: (ip) => `DNS-Server ${ip}`,
+  dnsWrong: (planned, found) =>
+    `DNS-Server: geplant ${planned}, der Server verwendet ${found}. Das Setup-Skript ändert es`,
   timeUnknown: 'Zeitsynchronisation nicht gelesen (chrony fehlt?)',
   timeOk: 'Die Zeit ist synchron (chrony)',
   timeOff: 'Die Zeit ist nicht synchron (chronyc tracking)',

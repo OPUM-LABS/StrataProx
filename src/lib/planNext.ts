@@ -32,8 +32,8 @@ export interface PlanNextInput {
   plan: DeploymentPlan;
   ticks: Record<string, boolean>;
   fromApp: boolean;
-  /** Of the deployment from the app: null = none; whether every server is through. */
-  deployment: { allDone: boolean } | null;
+  /** A deployment from the app is open: its own guide tells what to do, to its end. */
+  deployment: boolean;
   /** One has ended with everything done. */
   deployed?: boolean;
   /** Step keys the last read shows as not done. */
@@ -64,7 +64,8 @@ export function planNext({
   // Ended, the deployment is gone; then the ticks tell that it was there.
   const setUp = fromApp
     ? deployment
-      ? deployment.allDone
+      ? // Its last step is to end it: until then its key is on the servers.
+        false
       : deployed || (node.every(ticked) && formed)
     : node.every(ticked);
   const steps: Record<GuidedStage, PlanStep[]> = {
@@ -79,7 +80,7 @@ export function planNext({
   const broken = failing.filter((k) =>
     [...steps.node, ...steps.cluster, ...steps.verify].some((s) => s.key === k && ticked(s)),
   );
-  const begun = deployment !== null || node.some(ticked);
+  const begun = deployment || node.some(ticked);
   const at: GuidedStage | null = !setUp
     ? begun || done('prepare')
       ? 'node'

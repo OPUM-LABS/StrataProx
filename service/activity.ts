@@ -78,7 +78,7 @@ export class Activity {
         if (!r.end) {
           // After a restart of StrataProx nobody follows it until the key is unlocked.
           const asks = !s.open ? { kind: 'unlock' as const, text: '' } : r.question;
-          return [asks ? { ...item, state: 'waiting', question: { kind: asks.kind, text: asks.text.slice(0, 300) } } : { ...item, state: 'running' }]; // prettier-ignore
+          return [asks ? { ...item, state: 'waiting', question: { kind: 'tag' in asks && asks.tag === 'osd' ? 'erase' : asks.kind, text: asks.text.slice(0, 300) } } : { ...item, state: 'running' }]; // prettier-ignore
         }
         const ok = r.result === 'ok';
         // It does not know StrataProx yet: that is no failure, but it needs its password once.

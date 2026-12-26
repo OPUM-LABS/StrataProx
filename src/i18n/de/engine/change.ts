@@ -325,6 +325,7 @@ export const change: Translation<typeof en> = {
     notQuorate: 'Der Cluster hat keine Mehrheit (nicht quorat).',
     quorumUnknown: 'Das Quorum liess sich nicht lesen.',
     quorate: 'Der Cluster hat eine Mehrheit (quorat).',
+    notJoined: (hosts) => `Noch nicht im Cluster: ${hosts}`,
     offline: (hosts) => `Offline: ${hosts}`,
     online: (n) => (n === 1 ? 'Der Server ist online.' : `Alle ${n} Server sind online.`),
     linksUnknown: 'Die Corosync-Verbindungen liessen sich nicht lesen.',

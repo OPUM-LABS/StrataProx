@@ -40,6 +40,8 @@ export interface CheckLine {
   key?: string;
   /** What it means and what to do, for a red line of a running cluster. */
   help?: HelpId;
+  /** StrataProx cannot look there at all, so nothing failed. */
+  aside?: true;
   /** Where the design says how it should be. */
   go?: { step: WizardStep; field?: string };
   /** The step of the plan that sets it up, by its key. */
@@ -422,6 +424,16 @@ export function verifyServers(
       if (ok.some((p) => p.mtu > 1500))
         groups.set(key('network.mtu'), [...(groups.get(key('network.mtu')) ?? []), 'pass']);
     }
+
+    // The installer sets it once; the setup script brings a change.
+    const { dnsServer } = config.network.addressing;
+    if (f.dns === null) add(lines, null, 'unknown', t.dnsUnknown);
+    else if (f.dns === dnsServer) add(lines, null, 'pass', t.dns(dnsServer));
+    else
+      add(lines, null, 'fail', t.dnsWrong(dnsServer, f.dns), {
+        step: 'network',
+        field: 'network.addressing.dnsServer',
+      });
 
     // Time and repository.
     if (live.timeSynced === null) add(lines, key('repos.time'), 'unknown', t.timeUnknown);

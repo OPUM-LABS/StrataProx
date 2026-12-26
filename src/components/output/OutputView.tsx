@@ -328,7 +328,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           )}
           <Summary
             progress={total}
-            open={!config.meta.running && total.done > 0 && <OpenSteps onGo={go} />}
+            open={!config.meta.running && total.done > 0 && <OpenSteps onGo={go} tests="all" />}
             onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
           />
           <AlreadyDone steps={plan.alreadyDone} />

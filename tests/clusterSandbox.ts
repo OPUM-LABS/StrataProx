@@ -100,7 +100,7 @@ esac`,
     esac
     shift 2; o=; while [ $# -gt 1 ]; do k="\${1#--}"; [ "$k" = subnet ] && k=cidr; o="$o,\\"$k\\":\\"$2\\""; shift 2; done
     echo "$path {\${o#,}}" >> "$S/objects" ;;
-  set) log "$@"; [ "$2" != /cluster/sdn ] || rm -f "$S/unapplied"
+  set) log "$@"; [ "$2" != /cluster/firewall/options ] || sed -i.old "s/^enable: .*/enable: $4/" "$STRATAPROX_ROOT/etc/pve/firewall/cluster.fw"; [ "$2" != /cluster/sdn ] || rm -f "$S/unapplied"
     if [ "$2" = /access/password ]; then mkdir -p "$STRATAPROX_ROOT/etc/pve/priv"; echo "\${4%@*}:hash:" >> "$STRATAPROX_ROOT/etc/pve/priv/shadow.cfg"; fi
     case "\${4:-}" in
       secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
@@ -134,7 +134,10 @@ STRATAPROX_FAKE_HOST=$host exec bash -c "\${@: -1}"`,
     `case "$2" in corosync-*|rsyslog|frr-*) grep -qx "$H $2" "$S/packages" 2>/dev/null ;; *) [ -f "$S/ceph-$H" ] ;; esac`,
   );
   stub('apt-get', 'log "$@"; for a; do p=$a; done; echo "$H $p" >> "$S/packages"');
-  for (const c of ['systemctl', 'rsyslogd', 'logger', 'sshd', 'pvenode']) stub(c, 'log "$@"');
+  // Timers run until something stops them; `no-timer` = it has fired meanwhile.
+  stub('systemctl', '[ "$1" = is-active ] && { [ ! -e "$S/no-timer" ]; exit; }; log "$@"');
+  stub('systemd-run', 'log "$@"');
+  for (const c of ['rsyslogd', 'logger', 'sshd', 'pvenode']) stub(c, 'log "$@"');
   stub(
     'pvesm',
     `log "$@"
@@ -221,7 +224,8 @@ of old-osds 9999-0000`,
       const ask = join(root, 'ask');
       rmSync(ask, { recursive: true, force: true });
       mkdirSync(ask);
-      answers.forEach((a, i) => writeFileSync(join(ask, `answer-${i + 1}`), a));
+      // Whatever it asks after these gets no answer, which is a no.
+      for (let i = 0; i < 40; i++) writeFileSync(join(ask, `answer-${i + 1}`), answers[i] ?? '');
       return run(['--apply'], '', { STRATAPROX_ASK: ask });
     },
     log: () => readFileSync(join(state, 'log'), 'utf8').split('\n').filter(Boolean),

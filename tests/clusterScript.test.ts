@@ -146,12 +146,17 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       'pve3: pveceph osd create /dev/nvme0n1',
       'pve3: pveceph osd create /dev/nvme1n1',
       'pve1: pveceph pool create vm-pool --size 3 --min_size 2 --pg_autoscale_mode on --add_storages',
+      // The way back first, and it goes once somebody still got in.
+      'pve1: systemctl stop strataprox-firewall.timer',
+      'pve1: systemd-run --unit=strataprox-firewall --on-active=5min --collect /bin/sh -c pvesh set /cluster/firewall/options --enable 0',
+      'pve1: pvesh set /cluster/firewall/options --enable 1',
+      'pve1: systemctl stop strataprox-firewall.timer',
     ]);
 
     const again = box.run(['--apply'], YES);
     expect(again.out).toContain('Nothing needed to change.');
     expect(again.out).toContain('= pve2: /dev/nvme1n1 is an OSD');
-    expect(box.log()).toHaveLength(28);
+    expect(box.log()).toHaveLength(32);
   });
 
   it('gives new servers the Ceph release the others run, and each monitor a manager', () => {
@@ -189,7 +194,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     expect(applied()).toBe(1);
   });
 
-  it('writes the day-2 setup: firewall switched off, admins, mail target; secrets left to do', () => {
+  it('writes the day-2 setup: firewall, admins, mail target; secrets left to do', () => {
     const config = sample('ceph-3-node');
     Object.assign(config.notifications, { mailto: 'it@example.com', smtpServer: 'mail.example.com' }); // prettier-ignore
     box = clusterSandbox(script(config));
@@ -208,8 +213,10 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
 
     box.run(['--apply'], YES);
     const fw = box.file('etc/pve/firewall/cluster.fw');
-    expect(fw).toBe(renderClusterFw(config, planNetwork(config)).trimEnd() + '\n');
-    expect(fw).toContain('enable: 0');
+    // Asked about at the end, with a yes.
+    const ours = renderClusterFw(config, planNetwork(config)).trimEnd() + '\n';
+    expect(ours).toContain('enable: 0');
+    expect(fw).toBe(ours.replace(/^enable: 0$/m, 'enable: 1'));
     const cfg = box.file('etc/pve/notifications.cfg');
     expect(cfg).toContain('smtp: strataprox');
     expect(cfg).toContain('matcher: strataprox-errors');
@@ -217,7 +224,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
 
     // Again: nothing changes, and the existing entries are recognised.
     const again = box.run(['--apply'], YES);
-    expect(again.out).toContain('= /etc/pve/firewall/cluster.fw is as planned');
+    expect(again.out).toContain('= The firewall is switched on, and its rules are as planned.');
     expect(again.out).toContain('= smtp: strataprox is in /etc/pve/notifications.cfg');
     expect(again.out).toContain('= User bob@pve exists');
     expect(again.out).toContain('Nothing needed to change.');
@@ -498,6 +505,75 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const osds = box.log().filter((l) => l.includes('osd create'));
     expect(osds).toHaveLength(5);
     expect(osds).not.toContain('pve2: pveceph osd create /dev/nvme1n1');
+  });
+
+  describe('switching the firewall on', () => {
+    const FW = 'etc/pve/firewall/cluster.fw';
+    const m = MESSAGES.en.engine.clusterScript.msg;
+    const ready = () => {
+      const config = silent(sample('mesh-3-node'));
+      config.storage.primary = 'local';
+      config.backup.solution = 'none';
+      config.security.sshKeysOnly = false;
+      const b = (box = clusterSandbox(script(config)));
+      b.run(['--apply']);
+      b.join('pve2', 'pve3');
+      b.run(['--apply']);
+      expect(b.file(FW)).toMatch(/^enable: 0$/m);
+      return b;
+    };
+    const asks = (b: ClusterSandbox) => b.run([]).out.includes(m.firewallAsks);
+
+    it('stays on when somebody still gets in, and is not asked for again', () => {
+      const b = ready();
+      expect(asks(b)).toBe(true);
+      const r = b.run(['--apply'], YES);
+      expect(r.out).toContain(m.firewallKept);
+      expect(b.file(FW)).toMatch(/^enable: 1$/m);
+      expect(b.run([]).out).toContain('Nothing needed to change.');
+      expect(asks(b)).toBe(false);
+    });
+
+    it('goes off again without a yes, or when the answer came too late', () => {
+      const b = ready();
+      // The SDN is asked about first. In the app the question names the address to try.
+      const asked = b.inApp(['y', 'y', 'n']);
+      expect(asked.out).toContain('Does https://10.10.10.11:8006 still open on your computer');
+      expect(asked.out).toContain(m.firewallStaysOff);
+      expect(b.file(FW)).toMatch(/^enable: 0$/m);
+      const last = b.run(['--apply'], 'y\nn\n');
+      expect(last.out).toContain(m.firewallStaysOff);
+      expect(b.file(FW)).toMatch(/^enable: 0$/m);
+      b.write('no-timer', '');
+      expect(b.run(['--apply'], YES).out).toContain(
+        '! Nobody confirmed the firewall within 5 minutes',
+      );
+    });
+
+    it('does not switch on rules that are not those of the plan', () => {
+      const b = ready();
+      b.put(FW, b.file(FW)!.replace(/^IN .*\n/m, ''));
+      expect(b.run(['--apply'], YES).out).toContain(m.firewallNotOurs);
+      expect(b.file(FW)).toMatch(/^enable: 0$/m);
+    });
+  });
+
+  it('asks in the app once per server which disks Ceph gets', () => {
+    const config = silent(sample('ceph-3-node'));
+    config.storage.ceph.osdsPerNode = 2;
+    const b = (box = clusterSandbox(script(config), { pve3: 'nvme0n1' }));
+    b.run(['--apply']);
+    b.join('pve2', 'pve3');
+    // SDN, then the disks of pve1 and pve2; pve3 has one that is empty, which is asked for by itself.
+    const r = b.inApp(['y', 'nvme1n1', '', 'y', 'n']);
+    const made = () => b.log().filter((l) => l.includes('osd create'));
+    expect(made()).toEqual(['pve1: pveceph osd create /dev/nvme1n1', 'pve3: pveceph osd create /dev/nvme1n1']); // prettier-ignore
+    expect(r.out).toContain('  pve1: /dev/nvme0n1 was not chosen');
+    expect(r.out).not.toContain('\t');
+    expect(leftOutIn(r.out)).toBe(3);
+    // The next run asks for what is left.
+    b.inApp(['y', 'nvme0n1 nvme1n1', 'n']);
+    expect(made()).toHaveLength(5);
   });
 
   describe('fewer OSDs than planned', () => {
@@ -986,7 +1062,8 @@ describe('cluster script in the app', SCRIPT_TEST, () => {
     box = clusterSandbox(script(silent(sample('ceph-3-node'))));
     box.run(['--apply']);
     box.join('pve2', 'pve3');
-    const yes = Array.from({ length: 7 }, () => 'y');
+    // The SDN, then a list of disks for each server: “y” is none of them.
+    const yes = Array.from({ length: 4 }, () => 'y');
     const r = box.inApp([...yes, '10.10.10.50', 'AA:BB', 's3cr*t', ...yes]);
     expect(box.log()).toContainEqual(
       expect.stringMatching(/pvesm add pbs pbs1 .*--password s3cr\*t /),

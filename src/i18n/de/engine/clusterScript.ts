@@ -16,8 +16,8 @@ export const clusterScript: Translation<typeof en> = {
     'der Plan nicht weiss; leere Antworten lassen den Teil für später. Es darf beliebig oft laufen.',
     'OSDs kommen nur auf Disks, die beim Einlesen mit dem Collector leer waren und es noch sind;',
     'es fragt vor jeder und löscht nie eine Disk mit Daten.',
-    'Es schreibt auch die Firewall-Datei (ausgeschaltet), die Admin-Benutzer und, bei Mail, das',
-    'Benachrichtigungsziel; Passwörter und das Einschalten der Firewall bleiben bei dir.',
+    'Es schreibt auch die Firewall-Datei, die Admin-Benutzer und, bei Mail, das Benachrichtigungsziel.',
+    'Am Ende fragt es, ob es die Firewall einschalten soll; das kommt mit einem Weg zurück.',
   ],
   options: {
     apply: 'den Cluster anlegen, Ceph einrichten und die Betriebs-Einstellungen schreiben',
@@ -29,7 +29,8 @@ export const clusterScript: Translation<typeof en> = {
     ceph: 'Ceph',
     osds: 'Ceph-OSDs und Pool',
     cephMail: 'Zustand von Ceph per Mail',
-    firewall: 'Firewall (ausgeschaltet geschrieben)',
+    firewall: 'Firewall: die Regeln',
+    firewallOn: 'Firewall: eingeschaltet',
     admins: 'Admin-Benutzer',
     notifications: 'Benachrichtigungen',
     qdevice: 'QDevice',
@@ -154,8 +155,7 @@ export const clusterScript: Translation<typeof en> = {
       '! Noch kein Schlüssel eines Administrators hinterlegt; ohne Passwörter käme niemand mehr hinein.',
     askSsh:
       '%s Administrator-Schlüssel hinterlegt. Ist die Anmeldung mit Schlüssel getestet, und darf die Passwort-Anmeldung auf allen Servern aus?',
-    manualSingle:
-      'Weiterhin von Hand (siehe Plan): der zweite Faktor und das Einschalten der Firewall (Seite „Betrieb“).',
+    manualSingle: 'Weiterhin von Hand (siehe Plan): der zweite Faktor (Seite „Betrieb“).',
     needRoot: 'Als root ausführen: --apply legt den Cluster an.',
     wouldRun: '> würde auf %s ausführen: %s',
     running: '> %s: %s',
@@ -186,6 +186,24 @@ export const clusterScript: Translation<typeof en> = {
       '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu einlesen und dieses Skript neu herunterladen.',
     osdsEnough: '= %s: alle %s geplanten OSDs sind da, darum bleibt jede andere Disk unberührt',
     osdExists: '= %s: /dev/%s ist ein OSD',
+    osdNotPicked: '  %s: /dev/%s wurde nicht gewählt',
+    askFirewall:
+      'Die Firewall jetzt einschalten? Dann erreichen nur noch die Netze des Plans die Weboberfläche und SSH. Sperrst du dich aus, geht sie von selbst wieder aus.',
+    askFirewallKeep:
+      'Die Firewall ist an. Öffnet sich %s auf deinem Computer noch, auch nach dem Neuladen? Dann bleibt sie an; ohne Antwort geht sie wieder aus.',
+    firewallIsOn: '= Die Firewall ist eingeschaltet.',
+    firewallAsks:
+      'i Die Firewall ist noch aus. Das Skript fragt am Ende, ob es sie einschalten soll.',
+    firewallNotOurs:
+      'i Die Firewall ist aus, und ihre Regeln sind nicht die des Plans: Lies sie, bevor du sie einschaltest.',
+    firewallStaysOff:
+      'i Die Firewall ist aus. Um sie einzuschalten, führe dieses Skript erneut aus, oder tu es später unter „Betrieb“.',
+    firewallNoTimer:
+      '! Der Weg zurück liess sich nicht vorbereiten (systemd-run), darum bleibt die Firewall aus. Führe dieses Skript erneut aus.',
+    firewallWayBack: 'i Ohne Antwort geht die Firewall nach %s Minuten wieder aus.',
+    firewallCameBack:
+      '! Niemand hat die Firewall innert %s Minuten bestätigt, darum ging sie wieder aus. Prüfe, aus welchen Netzen du und StrataProx kommen, und führe dieses Skript erneut aus.',
+    firewallKept: '= Die Firewall ist eingeschaltet und bleibt an.',
     osdsFew: '! %s: %s von %s geplanten OSDs (%s).',
     osdsNotEmpty:
       '  Nicht leer, darum nicht angerührt: %s. Um sie zu verwenden, lösche sie zuerst: in der Weboberfläche unter Server → Disks, mit dem Knopf „Wipe Disk“ (so heisst er auf Englisch). Alles darauf geht verloren. Danach dieses Skript erneut ausführen.',
@@ -223,6 +241,6 @@ export const clusterScript: Translation<typeof en> = {
     later: 'Noch von dir zu tun:',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual: (replication, san) =>
-      `Weiterhin von Hand (siehe Plan): HA-Ressourcen${replication ? ' und Replikationsjobs' : ''} für deine VMs, ${san ? 'der gemeinsame Blockspeicher (SAN), ' : ''}der zweite Faktor und das Einschalten der Firewall (Seite „Betrieb“).`,
+      `Weiterhin von Hand (siehe Plan): HA-Ressourcen${replication ? ' und Replikationsjobs' : ''} für deine VMs${san ? ', der gemeinsame Blockspeicher (SAN)' : ''} und der zweite Faktor (Seite „Betrieb“).`,
   },
 };

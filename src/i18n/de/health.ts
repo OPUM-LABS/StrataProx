@@ -278,6 +278,7 @@ export const health: Translation<typeof en> = {
     verdict: {
       critical: 'Kritische Probleme',
       healthy: 'Gesund',
+      accepted: 'Nichts offen, Risiken akzeptiert',
       attention: 'Handlungsbedarf',
       atRisk: 'Gefährdet',
     },

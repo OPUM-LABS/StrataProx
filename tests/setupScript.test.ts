@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -240,6 +241,30 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     // Asked again; once it runs, nothing is open any more.
     expect(openIn(exec(['--apply', '--yes', '--force']).stdout)).toEqual([]);
     expect(exec(['--force']).stdout).toContain('Nothing needed to change.');
+  });
+
+  it('brings a changed DNS server, and leaves the rest of the file', () => {
+    const config = sample('standalone');
+    config.network.addressing.dnsServer = '192.0.2.53';
+    const { root, exec } = sandbox(config);
+    const file = join(root, 'etc/resolv.conf');
+    writeFileSync(file, 'search example.com\nnameserver 192.0.2.1\nnameserver 192.0.2.54\n');
+    expect(exec(['--force']).stdout).toMatch(/~ \S+\/etc\/resolv\.conf: would change/);
+    exec(['--apply', '--yes', '--force']);
+    const now = 'search example.com\nnameserver 192.0.2.53\nnameserver 192.0.2.54\n';
+    expect(readFileSync(file, 'utf8')).toBe(now);
+    expect(exec(['--force']).stdout).toContain('Nothing needed to change.');
+    // The planned one was the second: it moves up, and is not in it twice.
+    writeFileSync(file, 'nameserver 192.0.2.1\nnameserver 192.0.2.53\n');
+    exec(['--apply', '--yes', '--force']);
+    expect(readFileSync(file, 'utf8')).toBe('nameserver 192.0.2.53\n');
+    // Written by another program: only said.
+    rmSync(file);
+    writeFileSync(join(root, 'stub'), 'nameserver 127.0.0.53\n');
+    symlinkSync(join(root, 'stub'), file);
+    const managed = exec(['--apply', '--yes', '--force']).stdout;
+    expect(managed).toContain('! The DNS server is not 192.0.2.53.');
+    expect(readFileSync(file, 'utf8')).toBe('nameserver 127.0.0.53\n');
   });
 
   it('keeps refused updates open, also in the next dry run', () => {

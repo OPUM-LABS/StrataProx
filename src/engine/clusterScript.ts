@@ -24,6 +24,7 @@ import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
 import { encryptionKeyLines, jobWaitsLines } from './oldKey.ts';
 import { osdLayout, cephRelease } from './cephCapacity.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
+import { DEFAULT_SAFETY_MINUTES } from './netback.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import {
   allNodes,
@@ -156,6 +157,9 @@ export function disksToRead(
     .filter((n) => !servers[String(n.index)])
     .map((n) => n.hostname);
 }
+
+/** The unit that switches the firewall off again when nobody confirms it. */
+const FIREWALL_BACK = 'strataprox-firewall';
 
 const SECRET = /PASS|SECRET/i;
 
@@ -656,8 +660,8 @@ export function renderClusterScript(
     renderClusterFw(config, plan, locale).replace(/\n+$/, ''),
     'STRATAPROX_FW',
     `FW_FILE="\${STRATAPROX_ROOT:-}${CLUSTER_FW_PATH}"`,
-    `if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then`,
-    `  ${msg(m.firewallOn)}`,
+    'if [ -e "$FW_FILE" ] && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then',
+    `  if grep -qE '^enable: *1' "$FW_FILE"; then ${msg(m.firewallOn)}; else ${msg(m.fileSame, sq(CLUSTER_FW_PATH))}; fi`,
     'else',
     `  put ${CLUSTER_FW_PATH} <<< "$FW"`,
     'fi',
@@ -850,6 +854,39 @@ export function renderClusterScript(
       'disk_of() {',
       `  on "$1" lsblk -dn -o NAME,SERIAL | awk -v s="$2" -v n="$3" '!f && ((s != "" && $2 == s) || (s == "" && $1 == n)) { print $1; f = 1 }' || true`,
       '}',
+      '# empty NODE DEVICE: no partition, no volume and no file system on it.',
+      'empty() {',
+      '  [ "$(on "$1" lsblk -n -o NAME "/dev/$2" | wc -l)" -le 1 ] &&',
+      '    [ -z "$(on "$1" lsblk -dn -o FSTYPE "/dev/$2" | tr -d "[:space:]")" ]',
+      '}',
+      '# pick_osds NODE PLANNED [SERIAL NAME BYTES MODEL]...: the app asks once for all disks of a server.',
+      '# Their names are in PICKED then; "-" = not asked, so each disk is asked for by itself.',
+      'PICKED=-',
+      'pick_osds() {',
+      '  PICKED=-',
+      '  if [ "$APPLY" -eq 0 ] || [ -z "${STRATAPROX_ASK:-}" ]; then return 0; fi',
+      '  local node="$1" room dev list= n=0',
+      '  room=$(($2 - $(count_osds "$node")))',
+      '  shift 2',
+      '  while [ $# -ge 4 ] && [ "$n" -lt "$room" ]; do',
+      '    dev="$(disk_of "$node" "$1" "$2")"',
+      '    if [ -n "$dev" ] && empty "$node" "$dev"; then',
+      `      list="$list$dev"$'\\t'"$3"$'\\t'"$4"$'\\t'"$1"$'\\n'`,
+      '      n=$((n + 1))',
+      '    fi',
+      '    shift 4',
+      '  done',
+      '  if [ "$n" -gt 1 ]; then question "disks:$node@osd" "$list" || true; PICKED="$REPLY"; fi',
+      '}',
+      '# take_osd NODE DEVICE SIZE SERIAL: may this disk become an OSD?',
+      'take_osd() {',
+      '  if [ "$PICKED" != - ]; then',
+      '    if [[ " $PICKED " == *" $2 "* ]]; then return 0; fi',
+      `    ${msg(m.osdNotPicked, '"$1"', '"$2"')}`,
+      '    return 1',
+      '  fi',
+      `  KIND="erase:$1" confirm ${sq(m.askOsd)} "$1" "$2" "$3\${4:+, $4}"`,
+      '}',
       'osd() {',
       '  local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs',
       '  dev="$(disk_of "$node" "$serial" "$name")"',
@@ -873,7 +910,7 @@ export function renderClusterScript(
       `    ${msg(m.diskHasData, '"$node"', '"$dev"')}`,
       '    return 0',
       '  fi',
-      `  if [ "$APPLY" -eq 1 ] && ! KIND="erase:$node" confirm ${sq(m.askOsd)} "$node" "$dev" "$size${'${serial:+, $serial}'}"; then`,
+      `  if [ "$APPLY" -eq 1 ] && ! take_osd "$node" "$dev" "$size" "$serial"; then`,
       `    ${msg(m.osdSkipped)}`,
       '    LEFT_OUT=$((LEFT_OUT + 1))',
       '    return 0',
@@ -885,15 +922,22 @@ export function renderClusterScript(
       'osd_gap() {',
       '  local node="$1" planned="$2" kind="$3" others="$4" dev full=',
       '  shift 4',
+      '  PICKED=-',
       '  if [ "$HAVE" -ge "$planned" ]; then return 0; fi',
       '  while [ $# -ge 3 ]; do',
       '    dev="$(disk_of "$node" "$1" "$2")"',
       '    if [ -n "$dev" ] && ! grep -qE "^$dev(p?[0-9]+)?$" <<< "$(our_osds "$node")" &&',
       '      ! grep -qE \'/|rpool|SWAP\' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then',
-      '      full="${full:+$full; }$dev ($3)"',
+      '      # Read as used, but cleared since: then it can be taken after all.',
+      '      if empty "$node" "$dev"; then',
+      '        if [ "$HAVE" -lt "$planned" ]; then osd "$node" "$planned" "$1" "$2" "$3"; fi',
+      '      else',
+      '        full="${full:+$full; }$dev ($3)"',
+      '      fi',
       '    fi',
       '    shift 3',
       '  done',
+      '  if [ "$HAVE" -ge "$planned" ]; then return 0; fi',
       `  ${msg(m.osdsFew, '"$node"', '"$HAVE"', '"$planned"', '"$kind"')}`,
       `  if [ -n "$full" ]; then ${msg(m.osdsNotEmpty, '"$full"')}; fi`,
       `  if [ -n "$others" ]; then ${msg(m.osdsOtherKind, '"$others"')}; fi`,
@@ -908,6 +952,12 @@ export function renderClusterScript(
         const others = otherKind.map((d) => `${d.name} (${kinds[media(d)]}, ${diskLabel(d)})`);
         return [
           `HAVE="$(count_osds ${n.hostname})"`,
+          [
+            ...['pick_osds', n.hostname, osdsPerNode],
+            ...osds
+              .filter((o) => o.node === n.index)
+              .flatMap(({ disk: d }) => [sq(d.serial), sq(d.name), d.sizeBytes, sq(d.model)]),
+          ].join(' '),
           ...osds
             .filter((o) => o.node === n.index)
             .map((o) => `osd ${n.hostname} ${osdsPerNode} ${id(o.disk)}`),
@@ -1172,6 +1222,44 @@ export function renderClusterScript(
       'fi',
     );
   }
+
+  // ------------------------------------------------------------------ firewall on
+  // Last, and with a way back: whoever cannot get in any more cannot answer either.
+  const admin = roleIp(plan, 'management', nodes[0]!);
+  out.push(
+    ...section(t.sections.firewallOn),
+    `if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then`,
+    `  ${msg(m.firewallIsOn)}`,
+    `elif [ "$APPLY" -eq 0 ]; then`,
+    `  ${msg(m.firewallAsks)}`,
+    `elif [ "$(fw_says "$FW_FILE" 2>/dev/null)" != "$(fw_says <(printf %s "$FW"))" ]; then`,
+    `  ${msg(m.firewallNotOurs)}`,
+    `elif ! confirm ${sq(m.askFirewall)}; then`,
+    `  ${msg(m.firewallStaysOff)}`,
+    'else',
+    `  systemctl stop ${FIREWALL_BACK}.timer 2>/dev/null || true`,
+    `  if ! run "$FIRST" systemd-run --unit=${FIREWALL_BACK} --on-active=${DEFAULT_SAFETY_MINUTES}min --collect /bin/sh -c 'pvesh set /cluster/firewall/options --enable 0'; then`,
+    `    ${msg(m.firewallNoTimer)}`,
+    '  else',
+    '    run "$FIRST" pvesh set /cluster/firewall/options --enable 1',
+    `    ${msg(m.firewallWayBack, sq(String(DEFAULT_SAFETY_MINUTES)))}`,
+    '    # Its service loads new rules every ten seconds.',
+    '    sleep 12',
+    `    if confirm ${sq(m.askFirewallKeep)} ${sq(`https://${admin ?? nodes[0]!.fqdn}:8006`)}; then KEEP=1; else KEEP=0; fi`,
+    `    if ! systemctl is-active --quiet ${FIREWALL_BACK}.timer; then`,
+    `      ${msg(m.firewallCameBack, sq(String(DEFAULT_SAFETY_MINUTES)))}`,
+    '    else',
+    `      systemctl stop ${FIREWALL_BACK}.timer`,
+    '      if [ "$KEEP" -eq 1 ]; then',
+    `        ${msg(m.firewallKept)}`,
+    '      else',
+    '        run "$FIRST" pvesh set /cluster/firewall/options --enable 0',
+    `        ${msg(m.firewallStaysOff)}`,
+    '      fi',
+    '    fi',
+    '  fi',
+    'fi',
+  );
 
   // ------------------------------------------------------------------ result
   out.push(

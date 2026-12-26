@@ -1578,6 +1578,25 @@ const STEPS: StepDef[] = [
     },
   },
   {
+    // The installer took one password for all of them.
+    id: 'operate.root-password',
+    phase: 'operate',
+    when: (x) => !x.c.meta.running && x.c.install.method === 'auto' && x.c.install.chosen === true,
+    build: (x) => {
+      const t = x.t['operate.root-password'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: x.nodes
+          .map(
+            (n) =>
+              `ssh -t root@${roleIp(x.plan, 'management', n) ?? n.fqdn} passwd   # ${n.hostname}`,
+          )
+          .join('\n'),
+      };
+    },
+  },
+  {
     id: 'operate.windows-activation',
     phase: 'operate',
     when: (x) => x.c.windows.vms > 0,

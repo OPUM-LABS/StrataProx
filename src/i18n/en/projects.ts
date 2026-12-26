@@ -459,6 +459,7 @@ export const projects = {
       setting: 'To the setting',
       key: 'Printed and put away',
       file: 'Download the rescue file',
+      guests: 'Every guest is in a job',
       notes: 'It is written down',
       guide: 'How to rehearse',
       sheet: 'It hangs there',
@@ -487,6 +488,10 @@ export const projects = {
         without: (names: string) => `Without a backup, and gone after a loss: ${names}`,
         failed: (names: string) => `The last backup failed on ${names}.`,
         none: 'This design has no backups. After a loss, all data would be gone.',
+        accepted: (at: string) =>
+          `No backup, on purpose: the risk was accepted on ${at}. After a loss, all data would be gone.`,
+        looked: (at: string) =>
+          `Seen in your backup solution on ${at}. StrataProx asks again after a quarter.`,
         veeam: 'StrataProx cannot see the jobs of Veeam. Look there whether every guest is in one.',
         other:
           'StrataProx cannot see the jobs of your backup solution. Look there whether every guest is in one.',
@@ -505,6 +510,7 @@ export const projects = {
         inCluster:
           'The backup server is a VM of this cluster: it would be lost together with it, and all backups too.',
         none: 'There are no backups to copy.',
+        accepted: (at: string) => `Without, on purpose: the risk was accepted on ${at}.`,
       },
       key: {
         title: 'The key of the backups, on paper',

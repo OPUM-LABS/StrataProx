@@ -83,7 +83,7 @@ export function Summary({ progress: given, onResetProgress, open: left }: Summar
               <HealthCounts evaluation={evaluation} />
             </div>
           ) : (
-            <ScoreRing score={evaluation.score} hasCritical={evaluation.counts.critical > 0} />
+            <ScoreRing score={evaluation.score} counts={evaluation.counts} />
           )}
         </Card>
         <Card>

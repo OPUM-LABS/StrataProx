@@ -79,6 +79,8 @@ export const QUESTIONS = [
   '  until [ -e "$answer" ]; do sleep 0.5; done',
   '  REPLY="$(cat "$answer")"',
   '  rm -f "$answer" "$STRATAPROX_ASK/question"',
+  '  # A list of disks is no line to read; what is done with them is said later.',
+  '  if [[ "$1" == disks* ]]; then return 0; fi',
   `  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi`,
   '}',
   '# shown CMD...: the command without the secrets in it.',
@@ -262,6 +264,21 @@ export function renderSetupScript(
     `  ${msg(m.modeApply)}`,
     'else',
     `  ${msg(m.modeDry)}`,
+    'fi',
+  );
+
+  // ------------------------------------------------------------------ dns
+  // First, as the packages below come over names. The installer wrote the server of that day.
+  const dns = config.network.addressing.dnsServer;
+  out.push(
+    ...section(t.sections.dns),
+    `DNS=${sq(dns)}`,
+    'if [ -L /etc/resolv.conf ]; then',
+    '  # A program such as resolvconf writes it: a file in its place would not last.',
+    `  if grep -qxF "$DNS" <<< "$(awk '$1 == "nameserver" { print $2 }' /etc/resolv.conf)"; then ${msg(m.dnsRight, '"$DNS"')}; else ${msg(m.dnsManaged, '"$DNS"')}; fi`,
+    'else',
+    '  # The first one is replaced; others and the search domain stay.',
+    `  put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')`,
     'fi',
   );
 

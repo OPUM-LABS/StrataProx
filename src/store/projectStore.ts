@@ -440,6 +440,8 @@ function asBefore(p: OfServers, change: Change): OfServers {
 export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
   const backend = () => storage ?? localStorage;
   const saving = savingState();
+  /** Steps that were shown to be done: taken off by hand, their tick stays off. */
+  const proven = new Set<string>();
   /** Somebody may only look at the open project (store/lookOnly.ts): then nothing changes it. */
   const guard = { blocked: () => false, refused: () => undefined as void };
   /** Opening a project is no change of it. */
@@ -892,10 +894,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
 
           setChecklistStep: (stepId, done) =>
             set((s) => ({
-              checklistState: { ...s.checklistState, [stepId]: done },
+              checklistState:
+                done || proven.has(stepId)
+                  ? { ...s.checklistState, [stepId]: done }
+                  : // Ticked by mistake before it was done: as if nobody had touched it.
+                    Object.fromEntries(
+                      Object.entries(s.checklistState).filter(([id]) => id !== stepId),
+                    ),
               ...(stepId.startsWith('change.') ? touched(s) : {}),
             })),
           tickSteps: (stepIds) => {
+            stepIds.forEach((id) => proven.add(id));
             const { checklistState } = get();
             const fresh = stepIds.filter((id) => checklistState[id] === undefined);
             if (fresh.length === 0) return;

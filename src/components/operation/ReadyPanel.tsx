@@ -15,6 +15,7 @@ import { openReadWindow } from '../../store/readWindow.ts';
 import { Button } from '../ui/Button.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { storedBackups } from '../../engine/backupState.ts';
+import { guestBackups } from '../../engine/backupServerView.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useNow } from './useOperation.ts';
 
@@ -47,6 +48,12 @@ export function ReadyPanel() {
   );
   const open = items.filter((i) => i.state !== 'ok');
   const next = open[0]?.id;
+
+  const { config, guests, servers } = project;
+  const listed = useMemo(
+    () => Boolean(guestBackups(config, guests, servers)?.length),
+    [config, guests, servers],
+  );
 
   const day = (at: string) => new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' });
   const download = () => {
@@ -100,7 +107,13 @@ export function ReadyPanel() {
         if (!hasService) return go(t.act.read, () => openReadWindow('state'), i.id);
         return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToPart('history'), i.id);
       case 'guests':
-        return ok ? null : go(t.act.look, () => goToPart('guest-backups'), i.id);
+        if (i.why === 'looked') return takeBack('guests');
+        if (ok) return null;
+        if (i.why === 'none')
+          return go(t.act.setting, () => goToField('backup', 'backup.solution'), i.id);
+        if (i.why === 'other' || i.why === 'veeam') return confirm('guests', t.act.guests);
+        // The list is only on the page when there is one.
+        return listed ? go(t.act.look, () => goToPart('guest-backups'), i.id) : null;
       case 'offsite':
         return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
       case 'file':

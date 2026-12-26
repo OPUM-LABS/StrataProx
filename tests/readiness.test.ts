@@ -98,8 +98,24 @@ describe('ready for a loss', () => {
     expect(check(p, 'guests')).toMatchObject({ state: 'unknown', why: 'veeam' });
     p.config.backup.solution = 'other';
     expect(check(p, 'guests')).toMatchObject({ state: 'unknown', why: 'other' });
+    // Somebody looked there: that counts for a quarter.
+    p.ready = { guests: new Date(NOW - 30 * 86_400_000).toISOString().slice(0, 10) };
+    expect(check(p, 'guests')).toMatchObject({ state: 'ok', why: 'looked' });
+    p.ready = { guests: new Date(NOW - 100 * 86_400_000).toISOString().slice(0, 10) };
+    expect(check(p, 'guests')?.state).toBe('unknown');
     // Its key is not one of Proxmox Backup Server.
     expect(check(p, 'key')).toBeUndefined();
+  });
+
+  it('does not wait for a backup that somebody decided not to have', () => {
+    const p = running();
+    p.config.backup.solution = 'none';
+    expect(check(p, 'guests')).toMatchObject({ state: 'missing', why: 'none' });
+    p.riskAcceptances['backup.none'] = {
+      ...{ reason: 'A lab', acceptedAt: '2026-12-20T10:00:00.000Z', fingerprint: 'x' },
+    };
+    for (const id of ['guests', 'offsite'] as const)
+      expect(check(p, id)).toMatchObject({ state: 'ok', why: 'accepted' });
   });
 
   it('wants the backups to survive the loss of the cluster', () => {

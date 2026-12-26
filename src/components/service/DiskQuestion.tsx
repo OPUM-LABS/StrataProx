@@ -5,8 +5,12 @@ import { usedDisksOf, type DiskContent } from '../../lib/usedDisks.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 
+/** The cluster script asks with it which empty disks become OSDs. */
+export const OSD_TAG = 'osd';
+
 /**
- * Which old data disks to clear. None is chosen to begin with, and it takes the typed name of
+ * Which old data disks to clear, or which empty ones Ceph gets. Of the old ones none is chosen to
+ * begin with, of the empty ones all, as the plan wants them. It takes the typed name of
  * the server; the script on the server looks at each chosen disk again before it clears it.
  */
 export function DiskQuestion({
@@ -21,11 +25,14 @@ export function DiskQuestion({
   const t = useT().service.deploy.disks;
   const shared = useT().service.deploy.question;
   const locale = useLocale();
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const osd = q.tag === OSD_TAG;
+  const disks = usedDisksOf(q.text);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(
+    () => new Set(osd ? disks.map((d) => d.name) : []),
+  );
   const [name, setName] = useState('');
   const [sending, setSending] = useState(false);
   const id = useId();
-  const disks = usedDisksOf(q.text);
   const off = !open || sending;
   const size = (bytes: number) => {
     const [n, unit] = bytes >= 1e12 ? [bytes / 1e12, 'TB'] : [bytes / 1e9, 'GB'];
@@ -63,9 +70,9 @@ export function DiskQuestion({
       }}
     >
       <p id={`${id}-title`} className="text-sm font-semibold">
-        {t.title(q.host)}
+        {osd ? t.osd.title(q.host) : t.title(q.host)}
       </p>
-      <p className="text-sm">{t.intro}</p>
+      <p className="text-sm">{osd ? t.osd.intro : t.intro}</p>
       <ul className="divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
         {disks.map((d) => (
           <li key={d.name}>
@@ -81,7 +88,9 @@ export function DiskQuestion({
                 <span className="block text-sm font-medium">
                   <span className="font-mono">{d.name}</span> · {size(d.bytes)}
                 </span>
-                <span className="block text-sm">{d.holds.map(holds).join(', ')}</span>
+                <span className="block text-sm">
+                  {osd ? t.osd.empty : d.holds.map(holds).join(', ')}
+                </span>
                 <span className="block text-xs break-words text-slate-600 dark:text-slate-400">
                   {[d.model, d.serial ? t.serial(d.serial) : t.noSerial]
                     .filter(Boolean)
@@ -116,10 +125,10 @@ export function DiskQuestion({
           variant="danger"
           disabled={off || chosen.size === 0 || name.trim() !== q.host}
         >
-          {t.erase(chosen.size)}
+          {osd ? t.osd.use(chosen.size) : t.erase(chosen.size)}
         </Button>
         <Button disabled={off} onClick={() => send('')}>
-          {t.none}
+          {osd ? t.osd.none : t.none}
         </Button>
       </div>
     </form>

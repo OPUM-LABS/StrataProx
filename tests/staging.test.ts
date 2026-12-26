@@ -86,7 +86,7 @@ describe('after the end', () => {
   it('goes on behind the servers, and never back to the start', () => {
     const c = sample('ceph-3-node');
     const plan = buildDeploymentPlan(c, planNetwork(c));
-    const base = { plan, ticks: {}, fromApp: true, deployment: null, failing: [] };
+    const base = { plan, ticks: {}, fromApp: true, deployment: false, failing: [] };
     const at = (deployed: boolean) => planNext({ ...base, deployed }).task;
     expect(at(true)).not.toEqual({ kind: 'deploy' });
     const begun = Object.fromEntries(plan.prepare.map((s) => [s.key, true]));

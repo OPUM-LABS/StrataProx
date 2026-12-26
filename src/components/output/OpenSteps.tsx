@@ -1,6 +1,6 @@
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { goToElement } from '../../lib/focusField.ts';
-import { openSteps, type OpenStep } from '../../lib/handover.ts';
+import { openSteps, openVerify, type OpenStep } from '../../lib/handover.ts';
 import { toHash } from '../../lib/routes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import type { GoToPlan } from './usePlanTask.ts';
@@ -11,12 +11,15 @@ export function OpenSteps({
   tests = false,
 }: {
   onGo: GoToPlan;
-  /** Only the tests of the Verify stage, or only what comes before them. */
-  tests?: boolean;
+  /** Only the tests of the Verify stage, only what comes before them (default), or all there is. */
+  tests?: boolean | 'all';
 }) {
   const plan = useDeploymentPlan();
   const ticks = useProject((s) => s.checklistState);
-  const open = openSteps(plan, ticks, tests);
+  const open =
+    tests === 'all'
+      ? [...openSteps(plan, ticks, false), ...openVerify(plan, ticks)]
+      : openSteps(plan, ticks, tests);
   if (open.length === 0) return null;
   const go = ({ stage, step, node }: OpenStep) => {
     // Chooses the server first: only its steps are on the page.

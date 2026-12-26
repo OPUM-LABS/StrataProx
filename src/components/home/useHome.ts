@@ -48,7 +48,7 @@ function useWherePlanStands(deploying: boolean) {
   return usePlanTask({
     ...{ ticks, failing: report.failing, onGo: goToPlan },
     fromApp: canDeploy && !config.meta.running && mode === 'app',
-    deployment: deploying ? { allDone: false } : null,
+    deployment: deploying,
   });
 }
 

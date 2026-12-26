@@ -454,6 +454,7 @@ export const projects: Translation<typeof en> = {
       setting: 'Zur Einstellung',
       key: 'Ausgedruckt und weggelegt',
       file: 'Rettungsdatei herunterladen',
+      guests: 'Jeder Gast ist in einem Job',
       notes: 'Ist aufgeschrieben',
       guide: 'So geht das Üben',
       sheet: 'Es hängt dort',
@@ -481,6 +482,10 @@ export const projects: Translation<typeof en> = {
         without: (names) => `Ohne Backup, und nach einem Verlust weg: ${names}`,
         failed: (names) => `Das letzte Backup schlug fehl auf ${names}.`,
         none: 'Dieser Entwurf hat keine Backups. Nach einem Verlust wären alle Daten weg.',
+        accepted: (at) =>
+          `Bewusst ohne Backup: Das Risiko wurde am ${at} akzeptiert. Nach einem Verlust wären alle Daten weg.`,
+        looked: (at) =>
+          `Am ${at} in deiner Backup-Lösung nachgesehen. StrataProx fragt nach einem Quartal wieder.`,
         veeam: 'StrataProx sieht die Jobs von Veeam nicht. Schau dort, ob jeder Gast in einem ist.',
         other:
           'StrataProx sieht die Jobs deiner Backup-Lösung nicht. Schau dort, ob jeder Gast in einem ist.',
@@ -499,6 +504,7 @@ export const projects: Translation<typeof en> = {
         inCluster:
           'Der Backup-Server ist eine VM dieses Clusters: Er ginge mit ihm verloren, und alle Backups auch.',
         none: 'Es gibt keine Backups zum Kopieren.',
+        accepted: (at) => `Bewusst ohne: Das Risiko wurde am ${at} akzeptiert.`,
       },
       key: {
         title: 'Der Schlüssel der Backups, auf Papier',

@@ -4,7 +4,7 @@ import { factsOf } from '../src/engine/collector.ts';
 import { buildDeploymentPlan, planProgress } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
-import { liveWarnings, operationOf, problemsOf } from '../src/lib/operation.ts';
+import { liveWarnings, operationOf, problemsOf, unknownOf } from '../src/lib/operation.ts';
 import { parseHash, toHash } from '../src/lib/hashNav.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import type { ServerFacts } from '../src/model/serverFacts.ts';
@@ -63,7 +63,10 @@ describe('how the cluster is', () => {
     const servers = read();
     const missing = (p: Parameters<typeof operationOf>[0]) =>
       problemsOf(operationOf(p, NOW, 'en')).map((l) => l.text);
-    expect(missing({ config: target, servers })).toEqual(['Offline: pve4']);
+    // Not in the cluster is not the same as offline.
+    expect(missing({ config: target, servers })).toEqual([]);
+    const unknown = unknownOf(operationOf({ config: target, servers }, NOW, 'en'));
+    expect(unknown.map((l) => l.text)).toContain('Not in the cluster yet: pve4');
     expect(missing({ config: target, servers, change })).toEqual([]);
     expect(missing({ config: target, servers, asRuns: config })).toEqual([]);
   });

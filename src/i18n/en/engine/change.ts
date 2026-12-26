@@ -327,6 +327,7 @@ export const change = {
     notQuorate: 'The cluster has no majority (not quorate).',
     quorumUnknown: 'The quorum could not be read.',
     quorate: 'The cluster has a majority (quorate).',
+    notJoined: (hosts: string) => `Not in the cluster yet: ${hosts}`,
     offline: (hosts: string) => `Offline: ${hosts}`,
     online: (n: number) => (n === 1 ? 'The server is online.' : `All ${n} servers are online.`),
     linksUnknown: 'The Corosync links could not be read.',

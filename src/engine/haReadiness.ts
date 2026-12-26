@@ -40,9 +40,9 @@ export function haReadiness(
   const critical = e.findings.filter(
     (f) => f.status === 'open' && f.severity === 'critical' && f.category !== 'backup',
   ).length;
-  // Someone answers for an accepted critical finding; it is there all the same.
+  // Someone answers for an accepted critical finding: it no longer waits, but is named.
   const answered = e.findings.filter((f) => f.status === 'accepted' && f.severity === 'critical');
-  const warnings = e.counts.warning + answered.length + (e.counts.critical - critical);
+  const warnings = e.counts.warning + (e.counts.critical - critical);
   if (critical > 0) {
     return {
       status: 'blocked',
@@ -60,6 +60,9 @@ export function haReadiness(
   return {
     status: 'ready',
     label: t.ready.label,
-    detail: t.ready.detail(d.survives),
+    detail: [
+      t.ready.detail(d.survives),
+      ...(answered.length > 0 ? [t.ready.accepted(answered.length)] : []),
+    ].join(' '),
   };
 }

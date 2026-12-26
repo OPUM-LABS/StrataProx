@@ -863,13 +863,15 @@ export const service = {
       installAgain: 'Install again',
       againConfirm: (host: string) =>
         `Install ${host} again? The machine is listed as new; assign it and restart it from the ISO. Its boot disks are erased then.`,
+      againMember: (host: string) =>
+        `${host} is in the cluster. Installed again it cannot simply come back: the cluster and Ceph still know the old one. “Change” → “A whole server” takes it out first, then lets the new one in. Install it again all the same?`,
       title: 'Install Proxmox VE by itself (optional)',
       text: 'For servers without Proxmox VE yet: one ISO for all of them asks StrataProx for its answer. A machine that boots it is only listed here until you assign it to a planned server; until then it restarts now and then and asks again. Once assigned, it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so it needs no block by hand.',
       needs:
         'Needs a Proxmox VE ISO 9.2 or newer (9.3 when the management network has a VLAN) and a DHCP server in the network the installer starts in. From there, StrataProx must be reachable at the address given below.',
       password: 'Root password of the installed servers',
       passwordHint:
-        'At least 8 characters. StrataProx keeps only its hash. The handover sets new ones.',
+        'At least 8 characters. StrataProx keeps only its hash. Every server gets the same one; the list for the handover reminds you to set new ones.',
       repeat: 'Repeat it',
       setPassword: 'Set the password',
       changePassword: 'Change the password',
@@ -1047,6 +1049,11 @@ export const service = {
       isoAgain: {
         short:
           'It started from the ISO again: remove the ISO or USB stick, or put the disk first in its boot order. Then it goes on by itself.',
+        replaced: (host: string) =>
+          `Is it another machine in the place of ${host}, or are its disks new? Then it is installed again:`,
+        member: (host: string) =>
+          `Is it another machine in the place of ${host}? The cluster and Ceph still know the old one. “Change” has the steps, in their order: take the old one out, install the new one, let it join.`,
+        toChange: 'Replace the server …',
       },
       reported: (at: string, disks: string) =>
         `Installed ${at}, host key known.${disks ? ` Boot disks: ${disks}.` : ''}`,
@@ -1233,6 +1240,15 @@ export const service = {
       erase: (n: number) =>
         n === 0 ? 'Clear disks' : n === 1 ? 'Clear 1 disk' : `Clear ${n} disks`,
       none: 'Clear nothing',
+      osd: {
+        title: (host: string) => `Which disks of ${host} should Ceph get?`,
+        intro:
+          'All of them are empty. The chosen ones become Ceph disks (OSDs), and everything on them is lost. A disk you leave out stays as it is; the next run asks for it again.',
+        use: (n: number) =>
+          n === 0 ? 'Use disks' : n === 1 ? 'Use 1 disk for Ceph' : `Use ${n} disks for Ceph`,
+        none: 'Use none',
+        empty: 'empty',
+      },
     },
     applied: { setup: 'Setup script', cluster: 'Cluster script', backup: 'Backup server script' },
     steps: {
@@ -1261,7 +1277,8 @@ export const service = {
     noOutput: 'No output yet',
     results: {
       restarting: 'The server restarts. It is read as soon as it answers',
-      waiting: 'No connection at the moment. The script goes on, and StrataProx keeps trying',
+      waiting:
+        'No connection at the moment, StrataProx keeps trying. The script does not need it and goes on, unless the server is off: then it says so here once the server is back',
       reboot: 'Finished. The server restarts now',
       outdated:
         'The server has the block of an older version. Run the block by hand there again (below the servers), then repeat this step.',
@@ -1293,7 +1310,7 @@ export const service = {
       text: 'Removes the key from all connected servers, then deletes it with the output of all runs here.',
       keepReading: 'Keep the servers connected for Operation',
       keepReadingText: (host: string) =>
-        `StrataProx then reads the servers every night and shows how they are, and you need not connect them again. For that a key stays on ${host} that can start only the collector, which only reads. Under Connections you can take it away at any time.`,
+        `StrataProx then reads the servers every night and shows how they are, and you need not connect them again. For that a key stays that can start only the collector on ${host}, which only reads. In a cluster the servers share root’s keys, so it is listed on all of them. Under Connections you can take it away at any time.`,
       notRead: 'The connection for Operation could not be set up',
       notReadText:
         'The deployment has not ended. End it without the connection, and connect the servers later under Connections, with the root password.',

@@ -843,6 +843,11 @@ export const checklist = {
     testComment: '# mails the current health as a test',
   },
 
+  'operate.root-password': {
+    title: 'Give every server a root password of its own',
+    detail:
+      'The installation gave all of them the same one. Set a new one on each server and write it down where the cluster does not take it along. In the web interface: the server → Shell, then `passwd`.',
+  },
   'operate.windows-activation': {
     title: 'Activate the Windows servers',
     ways: {

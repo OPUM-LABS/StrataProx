@@ -840,6 +840,11 @@ export const checklist: Translation<typeof en> = {
     testComment: '# mailt den aktuellen Zustand als Test',
   },
 
+  'operate.root-password': {
+    title: 'Jedem Server ein eigenes Root-Passwort geben',
+    detail:
+      'Die Installation gab allen dasselbe. Setze auf jedem Server ein neues und schreib es dort auf, wo es der Cluster nicht mitnimmt. In der Weboberfläche: der Server → Shell, dann `passwd`.',
+  },
   'operate.windows-activation': {
     title: 'Die Windows-Server aktivieren',
     ways: {

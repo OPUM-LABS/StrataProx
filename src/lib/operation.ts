@@ -118,7 +118,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
     ],
     health: readAt
       ? [
-          ...healthLines(state.config, reads, locale),
+          ...healthLines(state.config, reads, locale, { daily: true }),
           ...fillLines(state.config, reads, locale),
           ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),
@@ -129,7 +129,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
 
 /** What a read could not tell. */
 export const unknownOf = ({ backups, health }: Operation): CheckLine[] =>
-  [...backups, ...health].filter((l) => l.state === 'unknown');
+  [...backups, ...health].filter((l) => l.state === 'unknown' && !l.aside);
 
 /** What a read finds wrong, and nothing is proven by an old one. */
 export const problemsOf = ({ backups, health }: Operation): CheckLine[] =>

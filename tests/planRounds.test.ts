@@ -91,7 +91,7 @@ describe('tests of the Verify stage', () => {
         plan,
         ticks: { ...ticks, ...ticksOf(more) },
         fromApp: false,
-        deployment: null,
+        deployment: false,
         failing: [],
         failedTests,
       }).task;

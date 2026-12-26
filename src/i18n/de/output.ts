@@ -114,6 +114,7 @@ export const output: Translation<typeof en> = {
         'Das Skript hat das ausgelassen. Erledige es von Hand und hake es ab, oder führe das Skript unter „Server einrichten“ nochmals aus.',
       deployStart:
         'StrataProx installiert Proxmox VE, richtet die Server ein und bildet den Cluster. Es beginnt mit einer Passphrase.',
+      deployGoesOn: 'Sie läuft. Auf der Seite steht, was als Nächstes kommt.',
       failing: (n) => (n === 1 ? '1 Schritt nochmals ansehen' : `${n} Schritte nochmals ansehen`),
       failingText: 'Das letzte Lesen zeigt, dass etwas Abgehaktes nicht mehr dem Plan entspricht.',
       checkText: 'Lies die Server; was dem Plan entspricht, wird abgehakt.',
@@ -912,6 +913,12 @@ export const output: Translation<typeof en> = {
           title: 'Schritte des Plans',
           done: 'Alle sind abgehakt.',
           open: (done, total) => `${done} von ${total} sind abgehakt.`,
+        },
+        ready: {
+          title: 'Ausserhalb des Clusters aufbewahrt',
+          done: 'Rettungsdatei, Passwörter und Notfallblatt sind an einem anderen Ort.',
+          open: (done, total) =>
+            `${done} von ${total} sind bestätigt: die Rettungsdatei, die Passwörter, das Notfallblatt auf Papier.`,
         },
         once: {
           title: 'Einmalig, bevor andere damit arbeiten',

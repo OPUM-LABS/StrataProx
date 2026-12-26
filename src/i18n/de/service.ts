@@ -867,13 +867,15 @@ export const service: Translation<typeof en> = {
       installAgain: 'Neu installieren',
       againConfirm: (host) =>
         `${host} neu installieren? Die Maschine ist dann wieder als neu aufgeführt; weise sie zu und starte sie vom ISO. Ihre Boot-Disks werden dabei gelöscht.`,
+      againMember: (host) =>
+        `${host} ist im Cluster. Neu installiert kommt er nicht einfach zurück: Der Cluster und Ceph kennen noch den alten. „Änderung“ → „Ein ganzer Server“ nimmt ihn zuerst heraus und lässt dann den neuen hinein. Trotzdem neu installieren?`,
       title: 'Proxmox VE selbst installieren lassen (optional)',
       text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt StrataProx nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; bis dahin startet sie ab und zu neu und fragt nochmals. Ist sie zugewiesen, installiert sie sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, den Block von Hand braucht es für sie also nicht.',
       needs:
         'Braucht ein Proxmox-VE-ISO 9.2 oder neuer (9.3, wenn das Verwaltungsnetz ein VLAN hat) und einen DHCP-Server im Netz, in dem das Installationsprogramm startet. Von dort muss StrataProx unter der Adresse erreichbar sein, die unten steht.',
       password: 'Root-Passwort der installierten Server',
       passwordHint:
-        'Mindestens 8 Zeichen. StrataProx behält nur seinen Hash. Bei der Übergabe werden neue gesetzt.',
+        'Mindestens 8 Zeichen. StrataProx behält nur seinen Hash. Jeder Server bekommt dasselbe; die Liste für die Übergabe erinnert dich daran, neue zu setzen.',
       repeat: 'Wiederholen',
       setPassword: 'Passwort festlegen',
       changePassword: 'Passwort ändern',
@@ -1053,6 +1055,11 @@ export const service: Translation<typeof en> = {
       isoAgain: {
         short:
           'Er ist wieder vom ISO gestartet: Entferne das ISO oder den USB-Stick, oder stell die Disk in seiner Boot-Reihenfolge an die erste Stelle. Dann geht es von selbst weiter.',
+        replaced: (host) =>
+          `Steht an der Stelle von ${host} eine andere Maschine, oder sind ihre Disks neu? Dann wird sie neu installiert:`,
+        member: (host) =>
+          `Steht an der Stelle von ${host} eine andere Maschine? Der Cluster und Ceph kennen noch die alte. „Änderung“ hat die Schritte in ihrer Reihenfolge: die alte herausnehmen, die neue installieren, sie beitreten lassen.`,
+        toChange: 'Den Server ersetzen …',
       },
       reported: (at, disks) =>
         `${at} installiert, Hostschlüssel bekannt.${disks ? ` Boot-Disks: ${disks}.` : ''}`,
@@ -1241,6 +1248,19 @@ export const service: Translation<typeof en> = {
       },
       erase: (n) => (n === 0 ? 'Disks leeren' : n === 1 ? '1 Disk leeren' : `${n} Disks leeren`),
       none: 'Nichts leeren',
+      osd: {
+        title: (host) => `Welche Disks von ${host} soll Ceph bekommen?`,
+        intro:
+          'Alle sind leer. Die gewählten werden Ceph-Disks (OSDs), und alles darauf geht verloren. Eine Disk, die du auslässt, bleibt, wie sie ist; der nächste Lauf fragt wieder danach.',
+        use: (n) =>
+          n === 0
+            ? 'Disks verwenden'
+            : n === 1
+              ? '1 Disk für Ceph verwenden'
+              : `${n} Disks für Ceph verwenden`,
+        none: 'Keine verwenden',
+        empty: 'leer',
+      },
     },
     applied: {
       setup: 'Setup-Skript',
@@ -1280,7 +1300,7 @@ export const service: Translation<typeof en> = {
     results: {
       restarting: 'Der Server startet neu. Er wird ausgelesen, sobald er antwortet',
       waiting:
-        'Zurzeit keine Verbindung. Das Skript läuft weiter, und StrataProx versucht es weiter',
+        'Zurzeit keine Verbindung, StrataProx versucht es weiter. Das Skript braucht sie nicht und läuft weiter, ausser der Server ist aus: Dann steht das hier, sobald er zurück ist',
       reboot: 'Fertig. Der Server startet jetzt neu',
       outdated:
         'Auf dem Server ist der Block einer älteren Version. Dort den Block von Hand (unter den Servern) nochmals ausführen, dann diesen Schritt wiederholen.',
@@ -1311,7 +1331,7 @@ export const service: Translation<typeof en> = {
       text: 'Entfernt den Schlüssel von allen verbundenen Servern und löscht ihn danach hier, samt der Ausgabe aller Läufe.',
       keepReading: 'Die Server für den Betrieb verbunden lassen',
       keepReadingText: (host) =>
-        `StrataProx liest die Server dann jede Nacht und zeigt, wie es ihnen geht, und du musst sie nicht nochmals verbinden. Dafür bleibt auf ${host} ein Schlüssel, der nur den Collector starten kann, und der liest nur. Unter Verbindungen kannst du ihn jederzeit entfernen.`,
+        `StrataProx liest die Server dann jede Nacht und zeigt, wie es ihnen geht, und du musst sie nicht nochmals verbinden. Dafür bleibt ein Schlüssel, der nur den Collector auf ${host} starten kann, und der liest nur. In einem Cluster teilen sich die Server die Schlüssel von root, darum steht er auf allen. Unter Verbindungen kannst du ihn jederzeit entfernen.`,
       notRead: 'Die Verbindung für den Betrieb liess sich nicht einrichten',
       notReadText:
         'Die Bereitstellung ist nicht beendet. Beende sie ohne die Verbindung und verbinde die Server später unter Verbindungen, mit dem Root-Passwort.',

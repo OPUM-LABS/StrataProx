@@ -13,24 +13,15 @@ interface PlanGuideProps {
 /** Where the whole plan stands, on its first page: the one next thing across all stages. */
 export function PlanGuide({ guide, ...props }: PlanGuideProps & { guide: DeployGuide | null }) {
   const t = useT().service.deploy.guide;
-  if (!guide) return <Guide deployment={null} {...props} />;
+  if (!guide) return <Guide deployment={false} {...props} />;
   // The step of the deployment's own guide, for the stage that sets up the servers.
   const step = guide.steps.findIndex((s) => s.state === 'now');
   const { id } = guide.steps[step]!;
   const what = id === 'install' ? t.steps.install : t.actions[guide.action].title(guide.host);
-  return (
-    <Guide
-      deployment={{ allDone: guide.allDone }}
-      doing={t.stepOf(step + 1, guide.steps.length, what)}
-      {...props}
-    />
-  );
+  return <Guide deployment doing={t.stepOf(step + 1, guide.steps.length, what)} {...props} />;
 }
 
-function Guide({
-  doing,
-  ...input
-}: PlanGuideProps & { deployment: { allDone: boolean } | null; doing?: string }) {
+function Guide({ doing, ...input }: PlanGuideProps & { deployment: boolean; doing?: string }) {
   const t = useT();
   const g = t.output.view.guide;
   const { onGo } = input;

@@ -2085,6 +2085,8 @@ export const ProjectDataSchema = z.preprocess(
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z
       .object({
+        /** Every guest is in a job of the other backup product, as somebody saw there. */
+        guests: z.iso.date().optional(),
         /** The key of the backups is printed and kept outside the cluster. */
         key: z.iso.date().optional(),
         /** The rescue file was downloaded: a time, as the design can change on the same day. */

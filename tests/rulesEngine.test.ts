@@ -93,8 +93,11 @@ describe('risk acceptance', () => {
     expect(e.counts.critical).toBe(0);
     expect(e.counts.accepted).toBe(1);
     expect(e.score - evaluate(twoNodeCeph).score).toBe(12);
-    // Somebody answers for it, but it is no reason to call the cluster ready without a word.
-    expect(haReadiness(twoNodeCeph, derive(twoNodeCeph), e).status).toBe('ready-with-warnings');
+    // Somebody answers for it: it no longer waits, but it is said.
+    expect(haReadiness(twoNodeCeph, derive(twoNodeCeph), e)).toMatchObject({
+      status: 'ready',
+      detail: expect.stringContaining('1 risk about the design is accepted.') as string,
+    });
   });
 
   it('asks again when an accepted warning has become critical', () => {

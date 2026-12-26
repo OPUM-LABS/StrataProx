@@ -103,6 +103,12 @@ describe('which servers to read after a change', () => {
     expect(due([2, 'read', 'ok'], [2, 'setup', 'ok'])).toEqual([]);
     expect(due([2, 'read', 'unreachable'], [2, 'setup', 'ok'])).toEqual([]);
     expect(due([1, 'cluster', 'ok'], [3, 'check', 'ok'], [2, 'join', 'ok'])).toEqual([1, 2]);
+    // The others see a join too, but are read only once nobody else has to join.
+    expect(due([2, 'join', 'ok'])).toEqual([2]);
+    expect(
+      due([3, 'join', 'ok'], [2, 'read', 'ok'], [2, 'join', 'ok'], [1, 'check', 'ok']),
+    ).toEqual([1, 2, 3]);
+    expect(due([3, 'join', 'failed'], [2, 'read', 'ok'], [2, 'join', 'ok'])).toEqual([3]);
     expect(due([2, 'read', null], [1, 'cluster', 'ok'], [2, 'join', 'ok'])).toEqual([1]);
   });
 });

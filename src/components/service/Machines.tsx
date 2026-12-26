@@ -185,10 +185,12 @@ export function MachineOf({ machine: m, now }: { machine: InstallMachine; now: n
 export function MachineFacts({
   machine: m,
   hostname,
+  member,
   act,
 }: {
   machine: InstallMachine;
   hostname: string;
+  member: boolean;
   act: Act;
 }) {
   const t = useT().service.deploy.auto;
@@ -204,7 +206,7 @@ export function MachineFacts({
         </p>
       )}
       <div>
-        <ReleaseButton machine={m} hostname={hostname} act={act} />
+        <ReleaseButton machine={m} hostname={hostname} member={member} act={act} />
       </div>
     </div>
   );
@@ -214,10 +216,13 @@ export function MachineFacts({
 export function ReleaseButton({
   machine: m,
   hostname,
+  member = false,
   act,
 }: {
   machine: InstallMachine;
   hostname: string;
+  /** In the cluster: installed again it cannot simply join once more. */
+  member?: boolean;
   act: Act;
 }) {
   const t = useT().service.deploy.auto;
@@ -225,7 +230,13 @@ export function ReleaseButton({
     <Button
       variant={m.reported ? 'secondary' : 'ghost'}
       onClick={() => {
-        const ask = m.reported ? t.againConfirm : m.answeredAt ? t.tooLateConfirm : null;
+        const ask = m.reported
+          ? member
+            ? t.againMember
+            : t.againConfirm
+          : m.answeredAt
+            ? t.tooLateConfirm
+            : null;
         if (ask && !window.confirm(ask(hostname))) return;
         void act(() => releaseMachine(m.id));
       }}

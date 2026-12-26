@@ -153,6 +153,10 @@ export const summary = {
       label: 'HA ready',
       detail: (failures: number) =>
         `Survives ${failures} server failure${failures === 1 ? '' : 's'} with quorum.`,
+      accepted: (n: number) =>
+        n === 1
+          ? '1 risk about the design is accepted.'
+          : `${n} risks about the design are accepted.`,
     },
   },
 };

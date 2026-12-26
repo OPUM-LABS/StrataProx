@@ -47,8 +47,9 @@ export function backupLines(
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
   const { solution, product = '' } = config.backup;
-  if (solution === 'veeam') return [{ state: 'unknown', text: t.veeam }];
-  if (solution === 'other') return [{ state: 'unknown', text: t.otherBackup(product) }];
+  if (solution === 'veeam') return [{ state: 'unknown', aside: true, text: t.veeam }];
+  if (solution === 'other')
+    return [{ state: 'unknown', aside: true, text: t.otherBackup(product) }];
   const all = newestFirst(reads);
   const list = all.find((f) => f.guests.list !== null)?.guests.list;
   if (!list) return [{ state: 'unknown', text: t.guestsUnknown }];
@@ -107,7 +108,16 @@ export function healthLines(
   config: ProjectConfig,
   reads: Reads,
   locale: Locale,
-  { failed, during }: { failed?: Repair | undefined; during?: Change } = {},
+  {
+    failed,
+    during,
+    daily = false,
+  }: {
+    failed?: Repair | undefined;
+    during?: Change;
+    /** How the cluster is, not whether a change went well: a server may be still to join. */
+    daily?: boolean;
+  } = {},
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
   const nodes = allNodes(config);
@@ -135,14 +145,25 @@ export function healthLines(
     else if (quorum.includes(null)) lines.push({ state: 'unknown', text: t.quorumUnknown });
     else lines.push({ state: 'pass', text: t.quorate });
     const online = all.map((f) => f.live.online).find((o) => o !== null);
-    const off = online ? expected.filter((n) => !online.includes(n.hostname)) : [];
+    // One that never joined is not offline: the cluster is still being built.
+    const inside = new Set(all.flatMap((f) => f.cluster?.nodes ?? []));
+    const outside = daily && inside.size > 0 ? expected.filter((n) => !inside.has(n.hostname)) : [];
+    if (outside.length > 0)
+      lines.push({
+        state: 'unknown',
+        text: t.notJoined(outside.map((n) => n.hostname).join(', ')),
+      });
+    const off = online
+      ? expected.filter((n) => !online.includes(n.hostname) && !outside.includes(n))
+      : [];
     if (off.length > 0)
       lines.push({
         state: 'fail',
         help: 'offline',
         text: t.offline(off.map((n) => n.hostname).join(', ')),
       });
-    else if (online) lines.push({ state: 'pass', text: t.online(expected.length) });
+    else if (online && outside.length < expected.length)
+      lines.push({ state: 'pass', text: t.online(expected.length - outside.length) });
     const broken = brokenLinks(all);
     // Every link to a dead server is down.
     if (broken && !dead) lines.push({ state: 'fail', help: 'linksDown', text: t.linksDown });

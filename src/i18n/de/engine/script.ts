@@ -19,6 +19,7 @@ export const script: Translation<typeof en> = {
   },
   sections: {
     checks: 'Prüfungen',
+    dns: 'DNS-Server',
     repos: 'Paketquellen',
     hosts: 'Hostnamen (/etc/hosts)',
     tools: 'Hilfsprogramme',
@@ -109,6 +110,9 @@ export const script: Translation<typeof en> = {
     upgradeHint: 'Updates nicht installiert. Später: dieses Skript erneut ausführen.',
     changed: 'Geändert: %s',
     nothingChanged: 'Es musste nichts geändert werden.',
+    dnsRight: '= Der DNS-Server %s ist eingetragen',
+    dnsManaged:
+      '! Der DNS-Server ist nicht %s. Ein anderes Programm schreibt /etc/resolv.conf auf diesem Server: Trag ihn dort ein.',
     settled: 'Die Einstellungen sind wie geplant.',
     stillOpen: 'i Noch offen: %s. Zum Nachholen dieses Skript erneut ausführen.',
     open: { updates: 'die Updates', network: 'das neue Netzwerk', restart: 'der Neustart' },

@@ -72,6 +72,10 @@ export const verify = {
       ? `No answer from ${target} with ${mtu}-byte packets (check the MTU on the switch and on ${target})`
       : `No answer from ${target}`,
   pingsOk: (n: number) => (n === 1 ? '1 address answers' : `${n} addresses answer`),
+  dnsUnknown: 'DNS server not read',
+  dns: (ip: string) => `DNS server ${ip}`,
+  dnsWrong: (planned: string, found: string) =>
+    `DNS server: planned ${planned}, the server uses ${found}. The setup script changes it`,
   timeUnknown: 'Time sync not read (chrony missing?)',
   timeOk: 'Time is in sync (chrony)',
   timeOff: 'Time is not in sync (chronyc tracking)',

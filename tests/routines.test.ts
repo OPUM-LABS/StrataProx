@@ -78,7 +78,7 @@ describe('the dates of the routines in the project', () => {
 
   it('are the next thing once everything is set up', () => {
     const next = (ticks: Record<string, boolean>, due: string[]) =>
-      planNext({ plan, ticks, fromApp: false, deployment: null, failing: [], due }).task;
+      planNext({ plan, ticks, fromApp: false, deployment: false, failing: [], due }).task;
     expect(next(ticksOf(all), ['operate.updates'])).toEqual({
       ...{ kind: 'due', keys: ['operate.updates'] },
     });
@@ -89,11 +89,19 @@ describe('the dates of the routines in the project', () => {
 });
 
 describe('the list for the handover', () => {
+  it('asks for what has to be kept outside the cluster', () => {
+    const item = (ready: [number, number]) => list({ ready }).find((x) => x.id === 'ready');
+    expect(item([1, 3])).toMatchObject({ done: false, count: [1, 3] });
+    expect(item([3, 3])).toMatchObject({ done: true });
+    // A lab needs no paper on the wall.
+    expect(item([0, 0])).toBeUndefined();
+  });
+
   type Input = Parameters<typeof handoverList>[0];
   const list = (i: Partial<Input> = {}) =>
     handoverList({
       ...{ plan, ticks: {}, routinesDone: undefined, findings: 0, change: false },
-      ...{ deployment: null, signed: false, running: false, ...i },
+      ...{ deployment: null, ready: [0, 0], signed: false, running: false, ...i },
     });
   const open = (i?: Partial<Input>) =>
     list(i).flatMap((x) => (x.done ? [] : [`${x.id} ${x.count.join('/')}`]));

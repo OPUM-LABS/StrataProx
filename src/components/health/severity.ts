@@ -1,3 +1,4 @@
+import type { Evaluation } from '../../engine/rulesEngine.ts';
 import { AlertOctagon, AlertTriangle, Info, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { Severity } from '../../engine/rulesEngine.ts';
 
@@ -39,17 +40,29 @@ export const SEVERITY_STYLE: Record<
   },
 };
 
-export type ScoreVerdict = 'critical' | 'healthy' | 'attention' | 'atRisk';
+export type ScoreVerdict = 'critical' | 'healthy' | 'accepted' | 'attention' | 'atRisk';
+
+/** Nothing is open, and what the score lacks is accepted. */
+export const settled = ({ critical, warning, accepted }: Evaluation['counts']): boolean =>
+  critical + warning === 0 && accepted > 0;
 
 /** Verdict key (label: `t.health.score.verdict[verdict]`) and colours for a health score. */
 export function scoreVerdict(
   score: number,
   hasCritical: boolean,
+  /** Nothing is open: what the score lacks are risks somebody answers for. */
+  isSettled = false,
 ): { verdict: ScoreVerdict; color: string; text: string } {
   const red = 'text-red-700 dark:text-red-400';
   if (hasCritical) return { verdict: 'critical', color: '#dc2626', text: red };
   if (score >= 85)
     return { verdict: 'healthy', color: '#3f8a5e', text: 'text-emerald-700 dark:text-emerald-400' };
+  if (isSettled)
+    return {
+      verdict: 'accepted',
+      color: '#3f8a5e',
+      text: 'text-emerald-700 dark:text-emerald-400',
+    };
   if (score >= 60)
     return { verdict: 'attention', color: '#d97706', text: 'text-amber-700 dark:text-amber-400' };
   return { verdict: 'atRisk', color: '#dc2626', text: red };

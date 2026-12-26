@@ -39,6 +39,7 @@ import {
   backupProgress,
   deployProgress,
   guestsRestored,
+  isMember,
   letsIn,
   oldDisks,
   type InstallMachine,
@@ -83,6 +84,7 @@ import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoi
 import { serverState } from '../../lib/serverState.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { Countdown } from './Countdown.tsx';
+import { openPage } from '../../lib/hashNav.ts';
 import { useInto } from './useInto.ts';
 import { startReads, useReading } from './useReading.ts';
 import { MachineFacts, MachineOf, NewMachines, ReleaseButton } from './Machines.tsx';
@@ -834,6 +836,12 @@ function ServerCard({
     old.length > 0 && canClear
       ? `${t.servers.confirmOldDisks(s.hostname, old.join(', '))}\n\n${question}`
       : question;
+  /** In the cluster, as far as the runs tell; the first one is once it has created it. */
+  const member =
+    !backup &&
+    (first
+      ? p.stage !== 'create' && p.stage !== 'setup' && cluster !== ''
+      : isMember(runs, s.index) === true);
   /** Servers whose name was typed to erase a disk, by the run that asked. */
   const [named, setNamed] = useState<string[]>([]);
   const setupLeft = nextStep !== 'setup' && Boolean(p.left?.setup);
@@ -948,6 +956,24 @@ function ServerCard({
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               {t.auto.isoAgain.short}
             </p>
+          )}
+          {isoIn && machine && onMachine && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 pl-6 text-sm">
+              <p className="basis-full">
+                {member ? t.auto.isoAgain.member(s.hostname) : t.auto.isoAgain.replaced(s.hostname)}
+              </p>
+              {member ? (
+                <Button
+                  onClick={() =>
+                    openPage({ view: 'change', repair: { kind: 'server', node: s.index } })
+                  }
+                >
+                  {t.auto.isoAgain.toChange}
+                </Button>
+              ) : (
+                <ReleaseButton machine={machine} hostname={s.hostname} act={onMachine} />
+              )}
+            </div>
           )}
           {(running ? [] : missed).map((text) => (
             <p
@@ -1112,7 +1138,12 @@ function ServerCard({
           </div>
           {machine && onMachine && (
             <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
-              <MachineFacts machine={machine} hostname={s.hostname} act={onMachine} />
+              <MachineFacts
+                machine={machine}
+                hostname={s.hostname}
+                member={member}
+                act={onMachine}
+              />
             </div>
           )}
         </details>

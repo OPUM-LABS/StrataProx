@@ -119,6 +119,7 @@ export const output = {
         'The script left this out. Do it by hand and tick it, or run the script again under “Set up the servers”.',
       deployStart:
         'StrataProx installs Proxmox VE, sets the servers up and builds the cluster. It starts with a passphrase.',
+      deployGoesOn: 'It is under way. The page says what comes next.',
       failing: (n: number) => (n === 1 ? 'look at 1 step again' : `look at ${n} steps again`),
       failingText: 'The last read shows that something ticked as done is not as planned any more.',
       checkText: 'Read the servers; what matches the plan is ticked.',
@@ -880,6 +881,12 @@ export const output = {
           title: 'Steps of the plan',
           done: 'All are ticked.',
           open: (done: number, total: number) => `${done} of ${total} are ticked.`,
+        },
+        ready: {
+          title: 'Kept outside the cluster',
+          done: 'Rescue file, passwords and emergency sheet are at another place.',
+          open: (done: number, total: number) =>
+            `${done} of ${total} are confirmed: the rescue file, the passwords, the emergency sheet on paper.`,
         },
         once: {
           title: 'Once, before people work on it',

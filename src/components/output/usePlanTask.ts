@@ -16,7 +16,7 @@ export interface PlanTaskInput {
   /** Steps the last read shows as not done. */
   failing: string[];
   onGo: GoToPlan;
-  deployment: { allDone: boolean } | null;
+  deployment: boolean;
   /** What the deployment is at, from its own guide. */
   doing?: string | undefined;
   /** Instead of those of the project: with what the last read proves. */
@@ -73,7 +73,7 @@ export function usePlanTask({
       case 'deploy':
         return {
           title: stage('node'),
-          text: doing ?? g.deployStart,
+          text: doing ?? (deployment ? g.deployGoesOn : g.deployStart),
           go: () => onGo('node'),
         };
       case 'failing':

@@ -127,6 +127,20 @@ const fails = (r: ReturnType<typeof check>) =>
     .map((l) => l.text);
 
 describe('checking the setup against the plan', SCRIPT_TEST, () => {
+  it('compares the DNS server, which only the installation set before', () => {
+    const { config } = createDefaultProject();
+    const servers = allRead(config);
+    const lines = (dns: string | null) => {
+      servers['1'] = { ...servers['1']!, dns };
+      return verifyServers(config, planNetwork(config), servers).servers[0]!.lines;
+    };
+    const { dnsServer } = config.network.addressing;
+    expect(lines(dnsServer)).toContainEqual({ state: 'pass', text: `DNS server ${dnsServer}` });
+    const wrong = lines('192.0.2.9').find((l) => l.text.startsWith('DNS server'));
+    expect(wrong).toMatchObject({ state: 'fail', go: { field: 'network.addressing.dnsServer' } });
+    expect(lines(null)).toContainEqual({ state: 'unknown', text: 'DNS server not read' });
+  });
+
   for (const s of SAMPLES) {
     it(`${s.id}: a setup as planned passes every check and proves its steps`, () => {
       const config = named(s.id);

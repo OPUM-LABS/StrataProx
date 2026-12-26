@@ -18,8 +18,8 @@ export const clusterScript = {
     'plan does not know; an empty answer leaves that part for later. Run it as often as you like.',
     'OSDs go only on disks that were empty when the collector read them and still are;',
     'it asks before each one and never erases a disk that holds data.',
-    'It also writes the firewall file (switched off), the admin users and, for mail, the',
-    'notification target; passwords and switching the firewall on stay with you.',
+    'It also writes the firewall file, the admin users and, for mail, the notification target.',
+    'At the end it asks whether to switch the firewall on, which comes with a way back.',
   ],
   options: {
     apply: 'create the cluster, set up Ceph and write the day-2 setup',
@@ -31,7 +31,8 @@ export const clusterScript = {
     ceph: 'Ceph',
     osds: 'Ceph OSDs and pool',
     cephMail: 'Ceph health by mail',
-    firewall: 'Firewall (written switched off)',
+    firewall: 'Firewall: the rules',
+    firewallOn: 'Firewall: switched on',
     admins: 'Admin users',
     notifications: 'Notifications',
     qdevice: 'QDevice',
@@ -148,8 +149,7 @@ export const clusterScript = {
       '! No key of an administrator is stored yet; switching passwords off would lock you out.',
     askSsh:
       '%s administrator key(s) are stored. Have you logged in with a key, and may password login be switched off on all servers?',
-    manualSingle:
-      'Still by hand (see the plan): the second factor, and switching the firewall on (page “Operation”).',
+    manualSingle: 'Still by hand (see the plan): the second factor (page “Operation”).',
     needRoot: 'Run as root: --apply creates the cluster.',
     wouldRun: '> would run on %s: %s',
     running: '> %s: %s',
@@ -180,6 +180,24 @@ export const clusterScript = {
       '! %s: disk %s (serial %s) not found. Read the server again and download this script again.',
     osdsEnough: '= %s: all %s planned OSDs exist, so no other disk is used',
     osdExists: '= %s: /dev/%s is an OSD',
+    osdNotPicked: '  %s: /dev/%s was not chosen',
+    askFirewall:
+      'Switch the firewall on now? Only the networks of the plan then reach the web interface and SSH. If you get locked out, it goes off again by itself.',
+    askFirewallKeep:
+      'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.',
+    firewallIsOn: '= The firewall is switched on.',
+    firewallAsks:
+      'i The firewall is still off. The script asks at its end whether to switch it on.',
+    firewallNotOurs:
+      'i The firewall is off, and its rules are not those of the plan: read them before you switch it on.',
+    firewallStaysOff:
+      'i The firewall is off. To switch it on, run this script again, or do it later under “Operation”.',
+    firewallNoTimer:
+      '! The way back could not be prepared (systemd-run), so the firewall stays off. Run this script again.',
+    firewallWayBack: 'i Without an answer the firewall goes off again after %s minutes.',
+    firewallCameBack:
+      '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.',
+    firewallKept: '= The firewall is switched on and stays on.',
     osdsFew: '! %s: %s of the %s planned OSDs (%s).',
     osdsNotEmpty:
       '  Not empty, so left alone: %s. To use them, first clear them: in the web interface under the server → Disks → “Wipe Disk”. Everything on them is lost. Then run this script again.',
@@ -217,6 +235,6 @@ export const clusterScript = {
     later: 'Still to do by you:',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual: (replication: boolean, san: boolean) =>
-      `Still by hand (see the plan): HA resources${replication ? ' and replication jobs' : ''} for your VMs, ${san ? 'the shared block storage (SAN), ' : ''}the second factor, and switching the firewall on (page “Operation”).`,
+      `Still by hand (see the plan): HA resources${replication ? ' and replication jobs' : ''} for your VMs${san ? ', the shared block storage (SAN)' : ''} and the second factor (page “Operation”).`,
   },
 };

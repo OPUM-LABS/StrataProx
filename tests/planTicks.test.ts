@@ -168,8 +168,15 @@ describe('ticks that follow the servers', () => {
       removeItem: () => {},
     });
     const s = store.getState();
+    const shown = ['repos.time@1', 'repos.time@2', 'cluster.join', 'ha.policy'];
+    // Ticked by mistake before anything ran, and taken off: that says nothing about later.
+    s.setChecklistStep('ha.policy', true);
+    s.setChecklistStep('ha.policy', false);
+    expect(store.getState().checklistState).toEqual({});
+    s.tickSteps(shown);
+    // Taken off once it was shown to be done, it stays off.
     s.setChecklistStep('repos.time@1', false);
-    s.tickSteps(['repos.time@1', 'repos.time@2', 'cluster.join', 'ha.policy']);
+    s.tickSteps(shown);
     expect(store.getState().checklistState).toEqual({
       'repos.time@1': false,
       'repos.time@2': true,
@@ -211,7 +218,7 @@ describe('where the whole plan stands', () => {
   const tick = (...lists: DeploymentPlan['prepare'][]) =>
     Object.fromEntries(lists.flat().map((s) => [s.key, true]));
   const at = (i: Partial<PlanNextInput>) =>
-    planNext({ plan, ticks: {}, fromApp: true, deployment: null, failing: [], ...i });
+    planNext({ plan, ticks: {}, fromApp: true, deployment: false, failing: [], ...i });
   const states = (n: ReturnType<typeof planNext>) => n.stages.map((s) => s.state).join(' ');
   const scripted = plan.cluster.filter((s) => s.kind === 'script');
 
@@ -219,20 +226,22 @@ describe('where the whole plan stands', () => {
     expect(at({}).task).toMatchObject({ kind: 'step', step: { id: 'prep.firmware' } });
     expect(at({ ticks: tick(plan.prepare) }).task).toEqual({ kind: 'deploy' });
     // Begun without ticking the preparation: it is named as still open.
-    const begun = at({ deployment: { allDone: false } });
+    const begun = at({ deployment: true });
     expect([begun.at, states(begun)]).toEqual(['node', 'open now later later later']);
   });
 
   it('goes on after the deployment, also once it has ended', () => {
     const ticks = tick(plan.prepare, ...plan.perNode, scripted);
-    const after = at({ ticks, deployment: { allDone: true } });
-    expect([after.at, states(after)]).toEqual(['cluster', 'done done now later later']);
-    expect(at({ ticks }).at).toBe('cluster');
+    const after = at({ ticks, deployment: true });
+    // Its last step is to end it: nobody pulls plugs while its key is on the servers.
+    expect([after.at, after.task]).toEqual(['node', { kind: 'deploy' }]);
+    const ended = at({ ticks });
+    expect([ended.at, states(ended)]).toEqual(['cluster', 'done done now later later']);
     // What a script left out is a step like those by hand.
     const left = { ...ticks, 'alerts.target': false, 'ha.resources': true };
     const ids = plan.cluster.filter((s) => s.kind === 'hand').map((s) => [s.key, true]);
     expect(
-      at({ ticks: { ...left, ...Object.fromEntries(ids) }, deployment: { allDone: true } }).task,
+      at({ ticks: { ...left, ...Object.fromEntries(ids) }, deployed: true }).task,
     ).toMatchObject({ kind: 'step', step: { id: 'alerts.target' } });
   });
 

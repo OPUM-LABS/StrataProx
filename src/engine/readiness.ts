@@ -27,7 +27,10 @@ export const READY_IDS = [
 ] as const;
 export type ReadyId = (typeof READY_IDS)[number];
 /** What someone confirms, or does here, with a date. */
-export type ReadyDate = Extract<ReadyId, 'key' | 'file' | 'notes' | 'sheet' | 'rehearsal'>;
+export type ReadyDate = Extract<
+  ReadyId,
+  'guests' | 'key' | 'file' | 'notes' | 'sheet' | 'rehearsal'
+>;
 
 /** `old`: it was right once. `unknown`: nothing tells, someone has to look. */
 export type ReadyState = 'ok' | 'missing' | 'old' | 'unknown';
@@ -39,7 +42,8 @@ export interface ReadyItem {
   at?: string;
   /**
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
-   * the last backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all.
+   * the last backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all,
+   * `accepted` that risk, `looked` somebody did in the other product.
    */
   why?:
     | 'changed'
@@ -48,6 +52,8 @@ export interface ReadyItem {
     | 'veeam'
     | 'other'
     | 'none'
+    | 'accepted'
+    | 'looked'
     | 'unusable'
     | 'copyFailed'
     | 'notTold'
@@ -62,6 +68,8 @@ const READ_DAYS = { service: 2, file: 30 };
 /** A rescue file older than this may miss guests and disks. */
 const FILE_DAYS = 30;
 const YEAR = 366;
+/** What somebody saw in another backup product counts for a quarter. */
+const LOOKED_DAYS = 92;
 /** The newest backup of a guest is older only when a job was missed, also a weekly one. */
 const BACKUP_DAYS = 8;
 
@@ -79,14 +87,24 @@ function readsItem(project: ProjectData, now: number, service: boolean): ReadyIt
   return { id: 'reads', state: old ? 'old' : 'ok', at };
 }
 
+/** Somebody answers for having no backup, or none elsewhere: then it is decided, and not open. */
+function accepted(project: ProjectData, id: ReadyId, rule: string): ReadyItem | null {
+  const at = project.riskAcceptances[rule]?.acceptedAt;
+  return at ? { id, state: 'ok', why: 'accepted', at } : null;
+}
+
 const nameOf = (g: LiveGuest) => (g.name ? `${g.id} ${g.name}` : String(g.id));
 
 function guestsItem(project: ProjectData, now: number): ReadyItem {
   const { config } = runningState(project);
   const id = 'guests';
-  if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
-  if (!derive(config).usesPbs)
+  if (!derive(config).hasBackup)
+    return accepted(project, id, 'backup.none') ?? { id, state: 'missing', why: 'none' };
+  if (!derive(config).usesPbs) {
+    const at = project.ready?.guests;
+    if (at && !older(at, LOOKED_DAYS, now)) return { id, state: 'ok', why: 'looked', at };
     return { id, state: 'unknown', why: derive(config).usesOther ? 'other' : 'veeam' };
+  }
   const reads = Object.values(currentReads(project.servers)).sort((a, b) =>
     b.collectedAt.localeCompare(a.collectedAt),
   );
@@ -118,7 +136,8 @@ function offsiteItem(project: ProjectData, now: number): ReadyItem {
   const { config } = runningState(project);
   const { backup, meta } = config;
   const id = 'offsite';
-  if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
+  if (!derive(config).hasBackup)
+    return accepted(project, id, 'backup.none') ?? { id, state: 'missing', why: 'none' };
   // What the backup server says counts more than what the design says.
   const copy = offsiteCopy(project.backupServer, now / 1000);
   if (copy === 'ok')
@@ -133,6 +152,8 @@ function offsiteItem(project: ProjectData, now: number): ReadyItem {
     return { id, state: 'ok' };
   // An import cannot tell; until someone answers, the design only says what it starts with.
   if (meta.running && meta.unread?.includes('backup.no-offsite')) return { id, state: 'unknown' };
+  const taken = accepted(project, id, 'backup.no-offsite');
+  if (taken) return taken;
   const inCluster = derive(config).usesPbs && backup.pbsPlacement === 'vm';
   return { id, state: 'missing', ...(inCluster && { why: 'inCluster' as const }) };
 }
@@ -148,6 +169,13 @@ function fileItem(project: ProjectData, now: number): ReadyItem {
   const changed = at !== undefined && Date.parse(project.config.meta.updatedAt) > Date.parse(at);
   return item.state === 'ok' && changed ? { ...item, state: 'old', why: 'changed' } : item;
 }
+
+/** What is handed over with the installation: it exists on paper or on another computer. */
+const TO_HAND_OVER = new Set<ReadyId>(['key', 'file', 'notes', 'sheet']);
+export const readyToHandOver = (items: readonly ReadyItem[]): [done: number, all: number] => {
+  const own = items.filter((i) => TO_HAND_OVER.has(i.id));
+  return [own.filter((i) => i.state === 'ok').length, own.length];
+};
 
 /** Everything that has to be there after a loss, in the order it would be needed. */
 export function readiness(
