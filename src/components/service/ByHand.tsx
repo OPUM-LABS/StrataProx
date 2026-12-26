@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useExpert } from '../../lib/expert.ts';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
@@ -19,8 +20,9 @@ export function ByHand({
   filename: string;
   children?: ReactNode;
 }) {
+  const expert = useExpert();
   return (
-    <details className="text-sm">
+    <details className="text-sm" open={expert || undefined}>
       <summary className="cursor-pointer font-medium">{title}</summary>
       <div className="mt-2 flex flex-col gap-3">
         <p className="text-slate-600 dark:text-slate-400">

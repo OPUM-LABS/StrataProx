@@ -1,10 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { AssumedMark } from './AssumedMark.tsx';
 import { ServerMark } from './ServerMark.tsx';
+import { useExplained } from './short.ts';
 
 interface FieldProps {
   label: string;
   hint?: ReactNode;
+  /** The hint also stays in the expert view: what cannot be undone, or what is wrong. */
+  always?: boolean;
   /** Render prop receiving the input id and the id of the hint (for aria-describedby). */
   children: (id: string, describedBy: string | undefined) => ReactNode;
   className?: string;
@@ -12,8 +15,9 @@ interface FieldProps {
   field?: string;
 }
 
-export function Field({ label, hint, children, className = '', field }: FieldProps) {
+export function Field({ label, hint: given, always, children, className = '', field }: FieldProps) {
   const id = useId();
+  const hint = useExplained(given, always);
   const hintId = hint ? `${id}-hint` : undefined;
   return (
     <div data-field={field} className={`flex flex-col gap-1.5 ${className}`}>

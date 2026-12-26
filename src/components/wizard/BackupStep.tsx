@@ -142,6 +142,7 @@ export function BackupStep() {
                 field="backup.encrypt"
                 label={b.encryptLabel}
                 description={b.encryptDescription}
+                always
                 checked={backup.encrypt}
                 onChange={(encrypt) => update({ encrypt })}
               />

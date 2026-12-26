@@ -9,6 +9,7 @@ import {
   type QuestionId,
 } from '../../engine/confirm.ts';
 import type { Evaluation } from '../../engine/rulesEngine.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -29,6 +30,7 @@ const asked = (ruleId: string): Asked[] => {
 
 /** What no server tells, asked one after the other; each answer shows at once what it means. */
 export function Questions({ evaluation }: { evaluation: Evaluation }) {
+  const expert = useExpert();
   const t = useT();
   const q = t.health.questions;
   const p = t.health.page;
@@ -63,7 +65,7 @@ export function Questions({ evaluation }: { evaluation: Evaluation }) {
     <FormSection
       id="health-unknown"
       title={open.length > 0 ? t.health.withCount(p.unknown, open.length) : p.unknown}
-      description={p.unknownText}
+      description={p.unknownText(!expert)}
     >
       <div aria-live="polite">
         {now ? (
@@ -94,7 +96,7 @@ export function Questions({ evaluation }: { evaluation: Evaluation }) {
           </div>
         ) : open.length > 0 ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <p>{q.open(open.length)}</p>
+            <p>{q.open(open.length, !expert)}</p>
             <Button onClick={() => setSkipped([])}>{q.askAgain}</Button>
           </div>
         ) : (

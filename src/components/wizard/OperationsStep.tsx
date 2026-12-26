@@ -207,6 +207,7 @@ export function OperationsStep() {
         <Field
           label={b.adminSources}
           hint={b.adminSourcesHint(management)}
+          always
           field="security.adminSources"
         >
           {(id, hint) => (

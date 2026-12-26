@@ -50,6 +50,8 @@ interface StoredLogin {
   recovery?: { madeAt: string; codes: string[] };
   /** What the first account wants to be called. */
   shown?: string;
+  /** Knows Proxmox VE, so StrataProx explains less. */
+  expert?: boolean;
   /** The first account, invited again by another administrator. */
   invite?: { code: string; until: number };
 }
@@ -234,6 +236,7 @@ export class Login {
       account && {
         ...{ name: account.name, role: account.role, rights: account.rights },
         ...(account.shown && { shown: account.shown }),
+        ...(account.expert && { expert: true }),
       }
     );
   }
@@ -442,6 +445,14 @@ export class Login {
     const rest = { ...by };
     delete rest.shown;
     this.save({ ...rest, ...(wanted && fold(wanted) !== FIRST_USER && { shown: wanted }) });
+    return { ok: true };
+  }
+
+  /** How whoever is signed in wants to see StrataProx, wherever they sign in. */
+  setExpert(token: string, expert: boolean): { ok: true } | LoginError {
+    const by = this.bySession(token);
+    if (!by) return { error: 'role' };
+    this.save({ ...by, expert });
     return { ok: true };
   }
 

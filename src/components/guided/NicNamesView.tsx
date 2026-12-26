@@ -12,6 +12,7 @@ import {
   type CardRow,
 } from '../../engine/nicRename.ts';
 import { NIC_SCRIPT, nicRenameScript, nicScriptBlock } from '../../engine/nicRenameScript.ts';
+import { useExpert } from '../../lib/expert.ts';
 import {
   beforeRound,
   checkCommands,
@@ -569,6 +570,7 @@ function Undo({ node, host }: { node: number; host: string }) {
 }
 
 function CheckServer({ round, config, node, host, onNext }: NicPartProps) {
+  const expert = useExpert();
   const t = useT().guided.updates;
   const locale = useLocale();
   const servers = useProject((s) => s.servers);
@@ -582,7 +584,7 @@ function CheckServer({ round, config, node, host, onNext }: NicPartProps) {
         <CheckLines lines={lines} />
       </div>
       <ReadLine primary={!read} />
-      <details className="text-sm">
+      <details className="text-sm" open={expert || undefined}>
         <summary className="cursor-pointer font-medium">{t.check.byHand}</summary>
         <Commands text={`ip -br link\nbridge link\n${checkCommands(config)}`} />
       </details>

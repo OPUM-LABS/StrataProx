@@ -48,6 +48,7 @@ export function ServerCountQuestion() {
         <Field
           field="cluster.nodeCount"
           label={c.nodeCount}
+          always={cluster.nodeCount > 16}
           hint={
             !isCluster
               ? undefined
@@ -72,7 +73,7 @@ export function ServerCountQuestion() {
           )}
         </Field>
         {isCluster && (
-          <Field label={c.clusterName} hint={c.clusterNameHint}>
+          <Field label={c.clusterName} hint={c.clusterNameHint} always>
             {(id, hint) => (
               <ValidatedInput
                 id={id}

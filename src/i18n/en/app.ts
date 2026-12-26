@@ -63,6 +63,12 @@ export const app = {
     exportTitle: 'Export project (JSON)',
     lightTheme: 'Switch to light theme',
     darkTheme: 'Switch to dark theme',
+    expert: 'Expert view',
+    expertText:
+      'For whoever knows Proxmox VE: commands are open, explanations and the score are away. Warnings stay.',
+    expertUnsaved: 'It could not be saved, so it only counts until you reload the page.',
+    expertOn: 'Switch on the expert view',
+    expertOff: 'Switch off the expert view',
     menu: 'Language, appearance and settings',
     reset: 'Reset project',
     resetConfirm: 'Reset the project to defaults? Your changes are lost — export first if needed.',

@@ -1,4 +1,5 @@
 import { untouched } from '../../lib/untouched.ts';
+import { useExpert } from '../../lib/expert.ts';
 import {
   Building2,
   ArrowRight,
@@ -305,6 +306,7 @@ function MoveTo({ id, name, onDone }: { id: string; name: string; onDone: () => 
 
 /** Servers and storage, then what matters most in this state. */
 function Facts({ card, kept }: { card: ProjectCard; kept: boolean }) {
+  const expert = useExpert();
   const t = useT();
   const c = t.projects.page;
   const dates = useDateLocale();
@@ -364,13 +366,20 @@ function Facts({ card, kept }: { card: ProjectCard; kept: boolean }) {
           {untouched(card.config)
             ? t.health.score.notYet
             : card.critical + card.warnings === 0
-              ? c.score(card.score)
-              : `${c.score(card.score)} · ${[
-                  card.critical > 0 ? t.app.criticalCount(card.critical) : '',
-                  card.warnings > 0 ? t.app.warningCount(card.warnings) : '',
+              ? expert
+                ? t.health.page.allClear
+                : c.score(card.score)
+              : [
+                  expert ? '' : c.score(card.score),
+                  [
+                    card.critical > 0 ? t.app.criticalCount(card.critical) : '',
+                    card.warnings > 0 ? t.app.warningCount(card.warnings) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
                 ]
                   .filter(Boolean)
-                  .join(', ')}`}
+                  .join(' · ')}
         </p>
       )}
       {!kept && card.state === 'building' && total > 0 && (

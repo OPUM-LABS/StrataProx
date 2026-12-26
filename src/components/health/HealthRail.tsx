@@ -1,5 +1,6 @@
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { problemsOf } from '../../lib/operation.ts';
 import { useClusterState } from '../operation/useOperation.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
@@ -13,6 +14,7 @@ export function HealthRail() {
   const evaluation = useEvaluation();
   const { first, live, areas, recommendations, accepted } = healthParts(evaluation);
   const { unknown, unchecked, hidden, passed } = evaluation;
+  const expert = useExpert();
   const wrong = problemsOf(useClusterState()).length;
   const part = (id: string, title: string, n: number) =>
     n > 0 ? [{ id, title: h.withCount(title, n) }] : [];
@@ -21,7 +23,7 @@ export function HealthRail() {
       label={p.parts}
       items={[
         ...part('health-now', p.now, wrong),
-        { id: 'health-score', title: h.score.caption },
+        ...(expert ? [] : [{ id: 'health-score', title: h.score.caption }]),
         ...(first ? [{ id: 'health-first', title: p.first }] : []),
         ...part('health-unknown', p.unknown, unknown.length),
         ...(live.length > 0 ? [{ id: 'health-live', title: p.live(live.length) }] : []),

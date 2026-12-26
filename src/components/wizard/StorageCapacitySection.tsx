@@ -221,6 +221,7 @@ function ZfsDisks() {
             <Field
               field="storage.zfs.disksPerNode"
               label={c.disks}
+              always={zfs.layout === 'mirror' && zfs.disksPerNode % 2 === 1}
               hint={
                 zfs.layout === 'mirror' && zfs.disksPerNode % 2 === 1 ? c.oddDisks : c.disksHint
               }

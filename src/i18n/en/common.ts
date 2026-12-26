@@ -94,6 +94,8 @@ export const common = {
   /** Opens the explanation of a term. */
   /** Before the glossary tips beside a section title. */
   termsLabel: 'Explained:',
+  /** Button of a section in the expert view. */
+  explain: 'Explain',
   termName: {
     qdevice: 'QDevice',
     quorum: 'Quorum',

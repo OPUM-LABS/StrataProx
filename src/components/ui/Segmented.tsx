@@ -1,6 +1,7 @@
 import { AssumedMark } from './AssumedMark.tsx';
-import { useId, type ReactNode } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
 import { InactiveNote } from './InactiveNote.tsx';
+import { ShortContext, useExplained } from './short.ts';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -26,6 +27,8 @@ interface SegmentedProps<T extends string> {
   variant?: 'pills' | 'cards';
   columns?: 2 | 3 | 4;
   hint?: ReactNode;
+  /** The hint also stays in the expert view. */
+  always?: boolean;
   field?: string;
   /** Keep the label for screen readers only (when a question above already says it). */
   hideLabel?: boolean;
@@ -52,7 +55,8 @@ export function Segmented<T extends string>({
   onChange,
   variant = 'pills',
   columns = 2,
-  hint,
+  hint: given,
+  always,
   field,
   hideLabel,
   size,
@@ -60,6 +64,8 @@ export function Segmented<T extends string>({
   inactive,
 }: SegmentedProps<T>) {
   const name = useId();
+  const hint = useExplained(given, always);
+  const short = useContext(ShortContext);
   const isCards = variant === 'cards';
 
   return (
@@ -122,7 +128,7 @@ export function Segmented<T extends string>({
                       </span>
                     )}
                   </span>
-                  {opt.description && (
+                  {opt.description && !short && (
                     <span className="text-xs text-slate-600 dark:text-slate-400">
                       {opt.description}
                     </span>

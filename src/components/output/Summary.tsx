@@ -20,6 +20,8 @@ import { goToField } from '../../lib/focusField.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { showDay } from '../../lib/days.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useExpert } from '../../lib/expert.ts';
+import { HealthCounts } from '../health/HealthCounts.tsx';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
 import { TopologyDiagram } from '../topology/TopologyDiagram.tsx';
@@ -62,6 +64,7 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
 
   const fresh = useProject((s) => untouched(s.config));
   const { notYet } = t.health.score;
+  const expert = useExpert();
   const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
 
@@ -72,6 +75,11 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
         <Card>
           {fresh ? (
             <p className="text-sm">{notYet}</p>
+          ) : expert ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-semibold">{t.health.title}</p>
+              <HealthCounts evaluation={evaluation} />
+            </div>
           ) : (
             <ScoreRing score={evaluation.score} hasCritical={evaluation.counts.critical > 0} />
           )}

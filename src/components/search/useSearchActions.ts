@@ -1,6 +1,7 @@
 import { useLocale, setLocale, useT, MESSAGES, type Messages } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { hasService, signOut } from '../../lib/service.ts';
+import { setExpert, useExpert } from '../../lib/expert.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { showActivity } from '../../store/activity.ts';
@@ -43,6 +44,7 @@ export function useSearchActions({
   const t = useT();
   const locale = useLocale();
   const [theme, toggleTheme] = useTheme();
+  const expert = useExpert();
   const { create } = useGuestActions();
   const into = useInto();
   const name = useProject((s) => s.config.meta.name);
@@ -124,6 +126,12 @@ export function useSearchActions({
       (m) => (theme === 'dark' ? m.app.topBar.lightTheme : m.app.topBar.darkTheme),
       'dark light mode colour appearance farbe dunkel hell darstellung aussehen',
       toggleTheme,
+    ),
+    action(
+      'expert',
+      (m) => (expert ? m.app.topBar.expertOff : m.app.topBar.expertOn),
+      'expert view i know proxmox hide score explanations hints commands compact expertenansicht experte erklärungen hinweise ausblenden punkte befehle kompakt',
+      () => void setExpert(!expert),
     ),
     action(
       'language',

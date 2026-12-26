@@ -18,7 +18,7 @@ import { createListener } from '../service/server.ts';
 import { Servers } from '../service/servers.ts';
 import type { Who } from '../service/signIns.ts';
 import { codeAt, stepOf } from '../service/totp.ts';
-import { SERVICE_MARK, USER_MARK } from '../src/lib/appInfo.ts';
+import { SERVICE_MARK, USER_MARK, VIEW_MARK } from '../src/lib/appInfo.ts';
 import { OWN_CUSTOMER, type Rights } from '../src/lib/rights.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
@@ -415,6 +415,33 @@ describe('the service itself', { timeout: 60_000 }, () => {
       rights: {},
     });
     expect(odd.toString()).not.toContain('<script>');
+  });
+
+  it('keeps the expert view with the person, wherever they sign in', async () => {
+    const admin = await enterUnlocked();
+    const vic = await add(admin, 'Vic', 'viewer');
+    const page = async (session: string) => (await ask(session, 'GET', '/')).body;
+    const mark = `<meta name="${VIEW_MARK}" content="expert" />`;
+    const want = (session: string, expert: unknown) =>
+      ask(session, 'POST', '/api/access/view', { expert });
+    // Everybody chooses for themselves, also who may only look.
+    expect((await want(vic, true)).status).toBe(200);
+    expect(await page(vic)).toContain(mark);
+    expect(await page(admin)).not.toContain(VIEW_MARK);
+    expect(await page(await enter('Vic'))).toContain(mark);
+    expect((await want(admin, true)).status).toBe(200);
+    expect(await page(admin)).toContain(`name="${SERVICE_MARK}" content="deploy"`);
+    expect(await page(admin)).toContain(mark);
+    expect(await page(admin)).not.toContain(USER_MARK);
+    // It survives a new password, and nothing else of the account changes.
+    const next = 'one more long password';
+    await login.changePassword(HERE, vic, proof('Vic'), next, next);
+    expect(await page(vic)).toContain(mark);
+    expect(login.user(vic)).toMatchObject({ name: 'Vic', role: 'member', rights: { all: 'view' } });
+    expect((await want(vic, 'yes')).status).toBe(400);
+    expect((await want('', true)).status).toBe(401);
+    await want(vic, false);
+    expect(await page(vic)).not.toContain(VIEW_MARK);
   });
 
   it('asks for a name only once there are several, and shows the invitation page', async () => {

@@ -1,6 +1,7 @@
 import { CircleCheck, KeyRound, LoaderCircle, Play } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { serverAddress } from '../../engine/roundScript.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
@@ -39,6 +40,7 @@ export function RunStep({
   /** The commands of this step. */
   children: ReactNode;
 }) {
+  const expert = useExpert();
   const T = useT();
   const t = T.guided.run;
   const c = T.guests.create;
@@ -290,7 +292,7 @@ export function RunStep({
           )}
         </div>
       )}
-      <details className="text-sm">
+      <details className="text-sm" open={expert || undefined}>
         <summary className="cursor-pointer text-slate-600 dark:text-slate-400">{t.byHand}</summary>
         <div className="mt-2 flex flex-col gap-3">{children}</div>
       </details>

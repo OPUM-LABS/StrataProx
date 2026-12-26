@@ -9,9 +9,11 @@ import {
 } from '../../i18n/index.ts';
 import { toHash } from '../../lib/routes.ts';
 import { hasService, isAdmin, signOut } from '../../lib/service.ts';
+import { setExpert, useExpert, useExpertUnsaved } from '../../lib/expert.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
 import { useMenu } from '../ui/useMenu.ts';
 
 const ITEM =
@@ -22,6 +24,8 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
   const t = useT();
   const locale = useLocale();
   const [theme, toggleTheme] = useTheme();
+  const expert = useExpert();
+  const unsaved = useExpertUnsaved();
   const { open, close, panel, panelId, toggle } = useMenu();
   const Look = theme === 'dark' ? Sun : Moon;
   return (
@@ -38,7 +42,7 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
         <div
           ref={panel}
           id={panelId}
-          className="absolute right-0 z-30 mt-1 flex w-60 max-w-[90vw] flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
+          className="absolute right-0 z-30 mt-1 flex w-72 max-w-[90vw] flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="px-2 pt-1 pb-2">
             <Segmented
@@ -53,6 +57,19 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
             <Look className="h-4 w-4" aria-hidden />
             {theme === 'dark' ? t.app.topBar.lightTheme : t.app.topBar.darkTheme}
           </button>
+          <div className="px-2 py-1.5">
+            <Toggle
+              label={t.app.topBar.expert}
+              description={t.app.topBar.expertText}
+              checked={expert}
+              onChange={(on) => void setExpert(on)}
+            />
+            {unsaved && (
+              <p role="alert" className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                {t.app.topBar.expertUnsaved}
+              </p>
+            )}
+          </div>
           {hasService && (
             <>
               <button

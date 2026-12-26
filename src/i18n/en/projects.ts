@@ -626,8 +626,9 @@ export const projects = {
     checkHint:
       'A yellow triangle: your cluster differs from what the plan can show. A question mark: the servers do not tell.',
     gaps: 'Possible gaps',
-    gapsHint: (score: number) =>
-      `What the design check finds on this cluster. The design: ${score} of 100; what is not known does not count.`,
+    /** `null`: without the score, as the expert view has it. */
+    gapsHint: (score: number | null) =>
+      `What the design check finds on this cluster.${score === null ? '' : ` The design: ${score} of 100; what is not known does not count.`}`,
     gapsCreated: 'The design check in the project shows the same, with links.',
     noGaps: 'Nothing found.',
     found: 'Recognised',

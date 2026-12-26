@@ -7,7 +7,9 @@ import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { SectionInfoContext } from '../ui/sectionInfo.ts';
+import { ShortContext } from '../ui/short.ts';
 import { sectionInfos } from './sectionInfos.ts';
 import { DeploymentDrift } from './DeploymentDrift.tsx';
 import { DesignSummary } from './DesignSummary.tsx';
@@ -32,6 +34,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const prev = steps[index - 1];
   const next = steps[index + 1];
   const t = useT();
+  const expert = useExpert();
   const root = useRef<HTMLDivElement>(null);
   useFieldMarks(root);
   const config = useProject((s) => s.config);
@@ -48,9 +51,11 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">
             {t.common.steps[meta.id].title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {t.wizard.guide.intro[meta.id]}
-          </p>
+          {!expert && (
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              {t.wizard.guide.intro[meta.id]}
+            </p>
+          )}
         </div>
         <FoldAll />
       </header>
@@ -60,7 +65,9 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
       <TopologyPanel step={step} />
 
       <div className="flex flex-col gap-4">
-        <SectionInfoContext value={infos}>{children}</SectionInfoContext>
+        <SectionInfoContext value={infos}>
+          <ShortContext value={expert}>{children}</ShortContext>
+        </SectionInfoContext>
         {!next && <DesignSummary infos={infos} />}
       </div>
 

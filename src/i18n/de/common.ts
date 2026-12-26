@@ -81,6 +81,7 @@ export const common: Translation<typeof en> = {
     sdn: 'Software-defined Networking: Gastnetze (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
   },
   termsLabel: 'Erklärt:',
+  explain: 'Erklären',
   termName: {
     qdevice: 'QDevice',
     quorum: 'Quorum',

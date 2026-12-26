@@ -781,6 +781,8 @@ export interface User {
   rights: Rights;
   /** What the first account wants to be called, as its own name says nothing. */
   shown?: string;
+  /** Knows Proxmox VE: no explanations and no score (lib/expert.ts). */
+  expert?: boolean;
 }
 export const shownName = (u: Pick<User, 'name' | 'shown'>): string => u.shown || u.name;
 /** Who gets the report about one customer after the nightly read, and nothing about the others. */

@@ -204,6 +204,8 @@ docker compose logs strataprox              # shows the setup code
   same time. Each customer has a page with their logo, what needs you and what happened last, and can get a report by
   email of their own.
 - **Log, self-hosted only:** who did what and when, for a year, also what somebody tried and may not do.
+- **Expert view:** for whoever knows Proxmox VE well: commands open, no score, and explanations only when
+  asked for
 - **English and German:** follows the browser language, switchable in the menu at the top. Everything is
   translated, including the design checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.

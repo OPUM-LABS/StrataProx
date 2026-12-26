@@ -65,6 +65,8 @@ export const setUserRights = (name: string, role: UserRole, rights: Rights) =>
   ask('/users/role', { name, role, rights });
 /** What the first account is called; '' = as before. */
 export const setOwnName = (name: string) => ask('/name', { name });
+/** How whoever is signed in sees StrataProx (lib/expert.ts). */
+export const setExpertView = (expert: boolean) => ask('/view', { expert });
 export const removeUser = (name: string) => ask('/users/remove', { name });
 export const setZone = (zone: string) => ask('/zone', { zone });
 export const setSteps = (steps: { backup?: boolean; hidden?: boolean }) => ask('/steps', steps);

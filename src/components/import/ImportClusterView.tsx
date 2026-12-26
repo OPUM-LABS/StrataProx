@@ -7,6 +7,7 @@ import {
   type ImportArea,
 } from '../../engine/clusterImport.ts';
 import { collectorRoots, fileKind, readCollectorFile } from '../../engine/collector.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { evaluate } from '../../engine/rulesEngine.ts';
 import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
@@ -280,6 +281,7 @@ function ReadWays({ onLoad }: { onLoad: (items: CollectorText[]) => void }) {
 
 /** What the health check finds on the cluster; the sidebar shows the same in the project. */
 function Gaps({ project, created }: { project: ProjectData; created: boolean }) {
+  const expert = useExpert();
   const t = useT();
   const locale = useLocale();
   const c = t.projects.importCluster;
@@ -292,7 +294,7 @@ function Gaps({ project, created }: { project: ProjectData; created: boolean }) 
       <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
         <h3 className="font-semibold">{c.gaps}</h3>
         <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-          {c.gapsHint(score)} {created && c.gapsCreated}
+          {c.gapsHint(expert ? null : score)} {created && c.gapsCreated}
         </p>
       </header>
       {findings.length === 0 ? (

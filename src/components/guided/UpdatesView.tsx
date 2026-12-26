@@ -21,6 +21,7 @@ import {
   type RoundGuest,
 } from '../../engine/updateRound.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
@@ -465,6 +466,7 @@ function Update({ config, server, onNext }: PartProps) {
 }
 
 function CheckServer({ round, config, server, onNext }: PartProps) {
+  const expert = useExpert();
   const t = useT().guided.updates;
   const locale = useLocale();
   const servers = useProject((s) => s.servers);
@@ -479,7 +481,7 @@ function CheckServer({ round, config, server, onNext }: PartProps) {
         <CheckLines lines={lines} />
       </div>
       <ReadLine primary={!read} />
-      <details className="text-sm">
+      <details className="text-sm" open={expert || undefined}>
         <summary className="cursor-pointer font-medium">{t.check.byHand}</summary>
         <Commands text={checkCommands(config)} />
       </details>

@@ -62,7 +62,7 @@ const subscribe = (l: () => void) => {
 export const currentLocale = (): Locale => current;
 
 export function useLocale(): Locale {
-  return useSyncExternalStore(subscribe, () => current);
+  return useSyncExternalStore(subscribe, currentLocale, currentLocale);
 }
 
 /**

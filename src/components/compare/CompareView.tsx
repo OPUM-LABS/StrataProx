@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { compareProjects } from '../../engine/compareProjects.ts';
 import { compareInWords, guestChanges, type Problem } from '../../engine/compareWords.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { useExpert } from '../../lib/expert.ts';
 import type { CompareRef } from '../../lib/compareRef.ts';
 import { homeOf } from '../../store/newProject.ts';
 import type { Route } from '../../lib/routes.ts';
@@ -175,7 +176,14 @@ function Result({ a, b, sameProject }: { a: ProjectData; b: ProjectData; samePro
   const c = useT().projects.compareView;
   const locale = useLocale();
   const words = useMemo(() => compareInWords(a, b, locale), [a, b, locale]);
-  const groups = useMemo(() => compareProjects(a, b, locale), [a, b, locale]);
+  const expert = useExpert();
+  const groups = useMemo(
+    () =>
+      compareProjects(a, b, locale).map((g) =>
+        expert ? { ...g, rows: g.rows.filter((r) => r.label !== c.score) } : g,
+      ),
+    [a, b, locale, expert, c],
+  );
   const guests = useMemo(() => (sameProject ? guestChanges(a, b) : null), [a, b, sameProject]);
   const [all, setAll] = useState(false);
   const differing = groups.flatMap((g) => g.rows).filter((r) => r.differs).length;

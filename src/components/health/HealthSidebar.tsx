@@ -6,11 +6,12 @@ import { useT } from '../../i18n/index.ts';
 import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
 import { PortStrip } from '../layout/PortStrip.tsx';
 import { FindingCard } from './FindingCard.tsx';
+import { useExpert } from '../../lib/expert.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FixedNote } from './FixedNote.tsx';
 import { HealthCounts } from './HealthCounts.tsx';
 import { ScoreRing } from './ScoreRing.tsx';
-import { scoreVerdict } from './severity.ts';
+import { scoreVerdict, SEVERITY_STYLE } from './severity.ts';
 import { useRisks } from './useRisks.tsx';
 
 const open = (findings: readonly Finding[]) =>
@@ -29,6 +30,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
   const here = open(findings).filter((f) => f.step === step);
   const fresh = useProject((s) => untouched(s.config));
   const { notYet } = t.score;
+  const expert = useExpert();
   const problems = counts.critical + counts.warning;
   return (
     <aside
@@ -42,7 +44,7 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
         <div className="flex flex-col gap-3">
           {fresh ? (
             <p className="text-sm">{notYet}</p>
-          ) : (
+          ) : expert ? null : (
             <ScoreRing score={score} hasCritical={counts.critical > 0} />
           )}
           <HealthCounts evaluation={evaluation} />
@@ -96,23 +98,36 @@ export function HealthLine({ route }: { route: Route }) {
   const t = useT().health;
   const evaluation = useEvaluation();
   const { counts, score, findings } = evaluation;
-  const { text, verdict } = scoreVerdict(score, counts.critical > 0);
+  const { text: byScore, verdict } = scoreVerdict(score, counts.critical > 0);
   const { card, dialog } = useRisks();
   const fresh = useProject((s) => untouched(s.config));
+  const expert = useExpert();
   if (fresh) return null;
   const said = [
     counts.critical > 0 ? t.counts.critical(counts.critical) : '',
     counts.warning > 0 ? t.counts.warning(counts.warning) : '',
   ].filter(Boolean);
+  // Without the number, the colour is that of the worst finding.
+  const text = !expert
+    ? byScore
+    : counts.critical > 0
+      ? SEVERITY_STYLE.critical.text
+      : counts.warning > 0
+        ? SEVERITY_STYLE.warning.text
+        : 'text-emerald-700 dark:text-emerald-400';
   const here = route.view === 'guests' ? open(findings).filter(ofGuests) : [];
+  // Whoever works on a guest wants what concerns guests; the rest stands in the left column.
+  if (expert && route.view === 'guests' && here.length === 0) return <FixedNote />;
   return (
     <div
       className={`flex flex-col gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-800 print:hidden ${route.view === 'wizard' ? 'lg:hidden' : ''}`}
     >
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{t.title}</span>
-        <span className="font-semibold tabular-nums">{t.score.of(score)}</span>
-        <span className={text}>{said.length > 0 ? said.join(', ') : t.score.verdict[verdict]}</span>
+        {!expert && <span className="font-semibold tabular-nums">{t.score.of(score)}</span>}
+        <span className={text}>
+          {said.length > 0 ? said.join(', ') : expert ? t.page.allClear : t.score.verdict[verdict]}
+        </span>
         <AllFindings />
       </p>
       {here.length > 0 && (

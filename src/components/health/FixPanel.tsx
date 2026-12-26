@@ -1,6 +1,7 @@
 import { isCounted, type Fix } from '../../engine/fixes.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useLocale, useT, type Messages } from '../../i18n/index.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { formatEuro } from '../../model/licensing.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -69,6 +70,11 @@ function Effect({ fix }: { fix: Fix }) {
   const f = t.health.fix;
   const locale = useLocale();
   const { from, to } = fix.perYear;
+  const expert = useExpert();
+  const facts = [
+    expert ? '' : f.score(fix.score.from, fix.score.to),
+    from === to ? '' : (to > from ? f.more : f.less)(formatEuro(Math.abs(to - from), locale)),
+  ].filter(Boolean);
   const parts = (list: Fix['buy']) => list.map((p) => `${p.count} × ${p.item}`).join('; ');
   const findings = (list: Finding[]) => (
     <ul className="flex flex-col gap-0.5">
@@ -94,11 +100,7 @@ function Effect({ fix }: { fix: Fix }) {
   ].filter((r) => r.show);
   return (
     <div className="flex flex-col gap-1.5 text-xs">
-      <p className="font-medium tabular-nums">
-        {f.score(fix.score.from, fix.score.to)}
-        {from !== to &&
-          ` · ${(to > from ? f.more : f.less)(formatEuro(Math.abs(to - from), locale))}`}
-      </p>
+      {facts.length > 0 && <p className="font-medium tabular-nums">{facts.join(' · ')}</p>}
       {fix.left && fix.left !== 'critical' && <p>{f.left[fix.left]}</p>}
       {rows.length > 0 && (
         <dl className="flex flex-col gap-1.5">

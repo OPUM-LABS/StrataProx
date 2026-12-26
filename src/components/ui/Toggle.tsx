@@ -1,10 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { AssumedMark } from './AssumedMark.tsx';
 import { InactiveNote } from './InactiveNote.tsx';
+import { useExplained } from './short.ts';
 
 interface ToggleProps {
   label: string;
   description?: ReactNode;
+  /** The description also stays in the expert view. */
+  always?: boolean;
   checked: boolean;
   onChange: (checked: boolean) => void;
   field?: string;
@@ -12,8 +15,17 @@ interface ToggleProps {
   inactive?: string;
 }
 
-export function Toggle({ label, description, checked, onChange, field, inactive }: ToggleProps) {
+export function Toggle({
+  label,
+  description: given,
+  always,
+  checked,
+  onChange,
+  field,
+  inactive,
+}: ToggleProps) {
   const id = useId();
+  const description = useExplained(given, always);
   const described = [description && `${id}-desc`, inactive && `${id}-inactive`]
     .filter(Boolean)
     .join(' ');

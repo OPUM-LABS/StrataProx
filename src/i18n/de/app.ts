@@ -67,6 +67,12 @@ export const app: Translation<typeof en> = {
     exportTitle: 'Projekt exportieren (JSON)',
     lightTheme: 'Zum hellen Design wechseln',
     darkTheme: 'Zum dunklen Design wechseln',
+    expert: 'Expertenansicht',
+    expertText:
+      'Für alle, die Proxmox VE kennen: Befehle sind offen, Erklärungen und Note sind weg. Warnungen bleiben.',
+    expertUnsaved: 'Das liess sich nicht speichern und gilt darum nur, bis du die Seite neu lädst.',
+    expertOn: 'Expertenansicht einschalten',
+    expertOff: 'Expertenansicht ausschalten',
     menu: 'Sprache, Darstellung und Einstellungen',
     reset: 'Projekt zurücksetzen',
     resetConfirm:

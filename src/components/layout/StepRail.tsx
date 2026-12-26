@@ -1,6 +1,7 @@
 import { Check, ClipboardCheck, Plug, type LucideIcon } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { untouched } from '../../lib/untouched.ts';
 import { HealthRail } from '../health/HealthRail.tsx';
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
@@ -185,13 +186,19 @@ function Beside({
 /** What the checks say about the whole design, after its steps; open, its parts are under it. */
 function DesignCheck({ active }: { active: boolean }) {
   const t = useT().health;
-  const { score } = useEvaluation();
+  const { score, counts } = useEvaluation();
+  const expert = useExpert();
+  const found = [
+    counts.critical > 0 ? t.counts.critical(counts.critical) : '',
+    counts.warning > 0 ? t.counts.warning(counts.warning) : '',
+  ].filter(Boolean);
+  const line = expert ? found.join(', ') : `${t.score.caption} ${score}`;
   const fresh = useProject((s) => untouched(s.config));
   return (
     <li className="shrink-0 lg:mt-2 lg:border-t lg:border-slate-200 lg:pt-2 lg:dark:border-slate-800">
       <Beside
         {...{ route: { view: 'health' }, title: t.title, icon: ClipboardCheck, active }}
-        {...(fresh ? {} : { line: `${t.score.caption} ${score}` })}
+        {...(fresh || !line ? {} : { line })}
       >
         <div className="mt-1 hidden lg:ml-6.5 lg:block lg:border-l lg:border-slate-300 lg:dark:border-slate-700">
           <HealthRail />

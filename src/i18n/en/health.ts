@@ -127,8 +127,11 @@ export const health = {
     introChange: (name: string) =>
       `The change “${name}” is open: this is about the cluster as it will be.`,
     now: 'Broken on the cluster right now',
-    nowText: (day: string) =>
-      `As read on ${day}. The score below is about the design and does not count these.`,
+    /** `scored`: with the score, which the expert view leaves away. */
+    nowText: (day: string, scored: boolean) =>
+      scored
+        ? `As read on ${day}. The score below is about the design and does not count these.`
+        : `As read on ${day}. The findings below are about the design.`,
     toOperation: 'To the cluster status',
     first: 'Begin here',
     firstText: 'Of all findings, this one has the worst consequences.',
@@ -140,10 +143,11 @@ export const health = {
     acceptedText:
       'You decided to live with these. They come back when the settings behind them change. On the day to look at them again, they are a task on the Operation page.',
     unknown: 'Questions',
-    unknownText:
-      'No server tells these, so they do not count in the score yet. Answer what you know; the documents use the answers too.',
+    unknownText: (scored: boolean) =>
+      `No server tells these${scored ? ', so they do not count in the score yet' : ''}. Answer what you know; the documents use the answers too.`,
     recommendations: 'Recommendations',
-    recommendationsText: 'Worth knowing. They cost no points.',
+    recommendationsText: (scored: boolean): string =>
+      scored ? 'Worth knowing. They cost no points.' : 'Worth knowing.',
     hidden: 'Hidden recommendations',
     hiddenText:
       'They do not matter to you, so they are not in the documents either. They come back when what is behind them changes.',
@@ -205,10 +209,10 @@ export const health = {
     answered: 'Answered',
     fine: 'in order',
     change: 'Change',
-    open: (n: number) =>
+    open: (n: number, scored: boolean) =>
       n === 1
-        ? '1 question stays open. It does not count in the score.'
-        : `${n} questions stay open. They do not count in the score.`,
+        ? `1 question stays open.${scored ? ' It does not count in the score.' : ''}`
+        : `${n} questions stay open.${scored ? ' They do not count in the score.' : ''}`,
     askAgain: 'Ask again',
     done: 'Every question is answered.',
     go: 'Answer the questions',

@@ -1,6 +1,7 @@
 import { CalendarClock, ChevronRight, ListChecks, TerminalSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
+import { useExpert } from '../../lib/expert.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
 import { EraseCommands } from './EraseCommands.tsx';
 import { useT } from '../../i18n/index.ts';
@@ -155,6 +156,7 @@ export function StepBody({ step }: { step: PlanStep }) {
 
 /** Steps done elsewhere (by a script or the check): one line each, the manual way folded. */
 function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) {
+  const expert = useExpert();
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const t = useT();
@@ -173,7 +175,7 @@ function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) 
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-sm font-medium">{step.title}</p>
-              <details className="group/hand print:hidden">
+              <details className="group/hand print:hidden" open={expert || undefined}>
                 <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-xs font-medium text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400">
                   <ChevronRight
                     className="h-3.5 w-3.5 transition-transform group-open/hand:rotate-90"

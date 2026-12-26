@@ -112,6 +112,12 @@ export async function accessApi(
       return done(login.setRights(who, session, text('name'), text('role'), given.rights));
     case 'name':
       return done(login.setShown(session, text('name')));
+    case 'view': {
+      const expert = flag('expert');
+      return expert === undefined
+        ? json(400, { error: 'input' })
+        : done(login.setExpert(session, expert));
+    }
     case 'users/remove':
       return done(login.removeUser(who, session, text('name')));
     case 'zone':

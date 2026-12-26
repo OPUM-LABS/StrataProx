@@ -1,6 +1,6 @@
 import { ServerMark } from './ServerMark.tsx';
 import { ChevronDown, Info, Lock } from 'lucide-react';
-import { useContext, useEffect, useId, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import {
   isFolded,
@@ -9,7 +9,9 @@ import {
   setFolded,
   useSections,
 } from '../../lib/sections.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { SectionInfoContext } from './sectionInfo.ts';
+import { ShortContext } from './short.ts';
 import { FindingDot } from './FindingDot.tsx';
 import { Term, type GlossaryTerm } from './Term.tsx';
 
@@ -22,7 +24,10 @@ interface FormSectionProps {
   description?: ReactNode;
   children: ReactNode;
   field?: string;
-  /** Technical terms of this section, shown as one-sentence glossary tips beside the title. */
+  /**
+   * Technical terms of this section, shown as one-sentence glossary tips beside the title; not in
+   * the expert view.
+   */
   terms?: GlossaryTerm[];
   /** Before the title: an icon, or the checkbox of a plan step. */
   lead?: ReactNode;
@@ -64,6 +69,10 @@ export function FormSection({
   const sections = useSections();
   const { marks } = sections;
   const info = useContext(SectionInfoContext)[id];
+  const expert = useExpert();
+  const inShort = useContext(ShortContext);
+  const [explained, setExplained] = useState(false);
+  const short = inShort && !explained;
   const startsFolded = given ?? (done || info?.folded === true);
   const open = !locked && !isFolded(sections, id, startsFolded);
   const Heading = `h${level}` as const;
@@ -124,7 +133,19 @@ export function FormSection({
           </span>
         )}
         {field && <ServerMark field={field} />}
-        {terms && terms.length > 0 && (
+        {inShort && open && (
+          <button
+            type="button"
+            aria-pressed={explained}
+            onClick={() => setExplained(!explained)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-xs text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-accent-500 aria-pressed:font-semibold dark:text-slate-300 dark:hover:bg-slate-700 print:hidden"
+          >
+            <Info aria-hidden className="h-3.5 w-3.5" />
+            {t.common.explain}
+            <span className="sr-only">: {title}</span>
+          </button>
+        )}
+        {terms && terms.length > 0 && (!expert || (inShort && explained)) && (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pl-3 text-xs text-slate-700 dark:text-slate-300">
             <span className="flex items-center gap-1">
               <Info aria-hidden className="h-3.5 w-3.5" />
@@ -139,11 +160,15 @@ export function FormSection({
         )}
       </div>
       <div id={bodyId} data-section-body hidden={!open} className="px-4 pt-3 pb-5">
-        {question && <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>}
-        {description && (
+        {question && !short && (
+          <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>
+        )}
+        {description && !short && (
           <div className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</div>
         )}
-        <div className="flex flex-col gap-4">{children}</div>
+        <div className="flex flex-col gap-4">
+          <ShortContext value={short}>{children}</ShortContext>
+        </div>
       </div>
     </section>
   );

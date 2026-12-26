@@ -1,4 +1,5 @@
 import { untouched } from '../../lib/untouched.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { CheckCircle2, ChevronRight, CircleHelp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PENALTY, type Evaluation, type Finding } from '../../engine/rulesEngine.ts';
@@ -28,6 +29,7 @@ const GRID = 'grid items-start gap-3 xl:grid-cols-2';
  * the design by area, recommendations, accepted risks, what nobody knows, and what is fine.
  */
 export function HealthView() {
+  const expert = useExpert();
   const t = useT();
   const h = t.health;
   const p = h.page;
@@ -64,7 +66,7 @@ export function HealthView() {
         <FormSection
           id="health-now"
           title={h.withCount(p.now, wrong.length)}
-          description={p.nowText(new Date(cluster.readAt).toLocaleDateString(dates))}
+          description={p.nowText(new Date(cluster.readAt).toLocaleDateString(dates), !expert)}
         >
           <CheckLines lines={wrong} />
           <a
@@ -132,7 +134,7 @@ export function HealthView() {
         <Fold
           id="health-recommendations"
           title={h.withCount(p.recommendations, recommendations.length)}
-          text={p.recommendationsText}
+          text={p.recommendationsText(!expert)}
         >
           {cards(recommendations)}
         </Fold>
@@ -175,6 +177,7 @@ export function HealthView() {
 function Score({ evaluation }: { evaluation: Evaluation }) {
   const { score: s, questions } = useT().health;
   const { counts, findings, score, unknown } = evaluation;
+  const expert = useExpert();
   const fresh = useProject((p) => untouched(p.config));
   const { notYet } = s;
   const accepted = findings
@@ -196,45 +199,47 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
         {fresh ? (
           <p className="text-sm">{notYet}</p>
         ) : (
-          <ScoreRing score={score} hasCritical={counts.critical > 0} />
+          !expert && <ScoreRing score={score} hasCritical={counts.critical > 0} />
         )}
         <HealthCounts evaluation={evaluation} />
       </div>
-      <div className="min-w-0 flex-1 basis-72 text-sm">
-        <h2 className="font-semibold">{s.how}</h2>
-        <dl className="mt-1.5 grid max-w-md grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
-          <dt>{s.start}</dt>
-          <dd className="text-right tabular-nums">100</dd>
-          {parts.map((p) => (
-            <div key={p.text} className="contents">
-              <dt>{p.text}</dt>
-              <dd className="text-right tabular-nums">−{p.points}</dd>
-            </div>
-          ))}
-          <dt className="border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
-            {s.caption}
-          </dt>
-          <dd className="border-t border-slate-200 pt-1 text-right font-semibold tabular-nums dark:border-slate-800">
-            {score}
-          </dd>
-        </dl>
-        <ul className="mt-2 flex flex-col gap-0.5 text-xs text-slate-600 dark:text-slate-400">
-          {lost > 100 && <li>{s.floor}</li>}
-          {counts.info > 0 && <li>{s.noInfo}</li>}
-          {unknown.length > 0 && (
-            <li>
-              {s.noUnknown(unknown.length)}{' '}
-              <button
-                type="button"
-                onClick={() => goToSection('health-unknown')}
-                className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
-              >
-                {questions.go}
-              </button>
-            </li>
-          )}
-        </ul>
-      </div>
+      {!expert && (
+        <div className="min-w-0 flex-1 basis-72 text-sm">
+          <h2 className="font-semibold">{s.how}</h2>
+          <dl className="mt-1.5 grid max-w-md grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
+            <dt>{s.start}</dt>
+            <dd className="text-right tabular-nums">100</dd>
+            {parts.map((p) => (
+              <div key={p.text} className="contents">
+                <dt>{p.text}</dt>
+                <dd className="text-right tabular-nums">−{p.points}</dd>
+              </div>
+            ))}
+            <dt className="border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
+              {s.caption}
+            </dt>
+            <dd className="border-t border-slate-200 pt-1 text-right font-semibold tabular-nums dark:border-slate-800">
+              {score}
+            </dd>
+          </dl>
+          <ul className="mt-2 flex flex-col gap-0.5 text-xs text-slate-600 dark:text-slate-400">
+            {lost > 100 && <li>{s.floor}</li>}
+            {counts.info > 0 && <li>{s.noInfo}</li>}
+            {unknown.length > 0 && (
+              <li>
+                {s.noUnknown(unknown.length)}{' '}
+                <button
+                  type="button"
+                  onClick={() => goToSection('health-unknown')}
+                  className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+                >
+                  {questions.go}
+                </button>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

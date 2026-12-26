@@ -118,6 +118,7 @@ function ExtraPanel({
           label={x.kind}
           value={entry.kind}
           hint={blocked ? x.blocked[blocked] : undefined}
+          always
           onChange={(kind: ExtraKind) => onChange(changeKind(config, index, kind))}
           options={EXTRA_KINDS.map((k) => ({
             value: k,

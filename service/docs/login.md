@@ -56,6 +56,19 @@ Two people can work in one project at the same time. See [Projects](projects.md#
 > As soon as somebody has limited rights, the data folder is marked for this version. An older StrataProx
 > then does not start with it, as it would show everybody everything.
 
+## Expert view
+
+For whoever knows Proxmox VE well. Switch on **Expert view** in the menu behind the gear, or find it with the
+search.
+
+- **Away:** the score, and the explanations in the design. Each section there has a button **Explain** that
+  brings its own back.
+- **Open from the start:** the commands to do a step by hand.
+- **The same for everybody:** findings, warnings, the order of the steps and the documents.
+
+It belongs to your account, so it is the same in every browser, and nobody else notices it. In the edition in
+the browser it belongs to that browser.
+
 ## Who did what
 
 Administrators find the **Log** in the menu behind the gear, or with the search. It says who did what, when,

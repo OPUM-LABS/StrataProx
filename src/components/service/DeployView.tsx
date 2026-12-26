@@ -1,6 +1,7 @@
 import { BeforeYouBegin } from './BeforeYouBegin.tsx';
 import { Finished } from './Finished.tsx';
 import { isDone } from '../../engine/deploymentPlan.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { canRestore } from '../../engine/restoreScript.ts';
@@ -321,6 +322,7 @@ function Started({
   problems: Record<number, CheckLine[]>;
   onCheck: () => void;
 }) {
+  const expert = useExpert();
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
   const locale = useLocale();
@@ -538,7 +540,11 @@ function Started({
           />
         )}
         {/* Connecting runs this block with the root password; by hand only without one. */}
-        <details id="deploy-allow" className="flex flex-col gap-3 text-sm">
+        <details
+          id="deploy-allow"
+          open={expert || undefined}
+          className="flex flex-col gap-3 text-sm"
+        >
           <summary className="cursor-pointer font-medium">{t.allow.title}</summary>
           <div className="mt-2 flex flex-col gap-3">
             <p>{t.allow.text}</p>

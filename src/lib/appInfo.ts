@@ -23,3 +23,5 @@ export const STORAGE_PREFIX = 'strataprox';
 export const SERVICE_MARK = 'strataprox-service';
 /** Meta element with role and name of who is signed in; missing = the first account. */
 export const USER_MARK = `${SERVICE_MARK}-user`;
+/** The same for how they want to see StrataProx; missing = with everything explained. */
+export const VIEW_MARK = `${SERVICE_MARK}-view`;

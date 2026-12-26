@@ -23,6 +23,7 @@ export function SsdQuestion(props: Props) {
       field={props.field}
       label={boot ? t.boot : t.data}
       hint={value === 'consumer' ? `${t.description} ${t.consumerHint}` : t.description}
+      always={value === 'consumer'}
       value={value ?? 'unknown'}
       onChange={(v) => {
         const kind = v === 'unknown' ? undefined : v;

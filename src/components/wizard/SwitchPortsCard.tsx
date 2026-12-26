@@ -69,6 +69,7 @@ export function SwitchPortsCard({
           <Field
             label={s.itemsName(own.length)}
             hint={own.length > 1 ? s.itemsNumbered : undefined}
+            always
           >
             {(id, hint) => (
               <ValidatedInput

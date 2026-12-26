@@ -273,7 +273,8 @@ export function accessDeed(path: string, given: Given): Said {
     case 'users/role':
     case 'users/remove':
       return null;
-    // Ticks in the list of the first steps.
+    // How they look at StrataProx themselves, and ticks in the list of the first steps.
+    case 'view':
     case 'steps':
       return null;
     default:

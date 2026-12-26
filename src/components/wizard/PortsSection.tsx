@@ -173,6 +173,8 @@ export function PortsSection() {
             field="network.switch.lacp8023ad"
             label={n.lacpLabel}
             description={network.switch.redundantSwitches ? n.lacpTwoSwitches : n.lacpDescription}
+            // With two switches it only works if they act as one, which StrataProx cannot know.
+            always={network.switch.redundantSwitches}
             checked={network.switch.lacp8023ad}
             onChange={(lacp8023ad) => updateSwitch({ lacp8023ad })}
           />

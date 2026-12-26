@@ -38,4 +38,6 @@ export function mayAsk(role: UserRole, read: boolean, path: string): boolean {
 
 /** Of the page “Settings”: the own login is everybody's, StrataProx itself is not. */
 export const ownAccess = (what: string): boolean =>
-  ['', 'password', 'authenticator', 'authenticator/confirm', 'recovery', 'end'].includes(what);
+  ['', 'password', 'authenticator', 'authenticator/confirm', 'recovery', 'end', 'view'].includes(
+    what,
+  );

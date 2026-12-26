@@ -124,8 +124,10 @@ export const health: Translation<typeof en> = {
     introChange: (name) =>
       `Die Änderung „${name}“ ist offen: Hier geht es um den Cluster, wie er sein wird.`,
     now: 'Im Cluster gerade kaputt',
-    nowText: (day) =>
-      `Ausgelesen am ${day}. Die Zahl unten gilt der Planung und zählt das nicht mit.`,
+    nowText: (day, scored) =>
+      scored
+        ? `Ausgelesen am ${day}. Die Zahl unten gilt der Planung und zählt das nicht mit.`
+        : `Ausgelesen am ${day}. Was darunter steht, gilt der Planung.`,
     toOperation: 'Zum Zustand des Clusters',
     first: 'Hier beginnen',
     firstText: 'Von allen Befunden hat dieser die schlimmsten Folgen.',
@@ -137,10 +139,11 @@ export const health: Translation<typeof en> = {
     acceptedText:
       'Du hast entschieden, damit zu leben. Sie kommen zurück, wenn sich die Einstellungen dahinter ändern. An dem Tag, an dem du sie wieder ansehen willst, sind sie eine Aufgabe auf der Seite Betrieb.',
     unknown: 'Fragen',
-    unknownText:
-      'Das sagt kein Server, darum zählt es noch nicht bei der Note. Beantworte, was du weisst; auch die Dokumente nutzen die Antworten.',
+    unknownText: (scored) =>
+      `Das sagt kein Server${scored ? ', darum zählt es noch nicht bei der Note' : ''}. Beantworte, was du weisst; auch die Dokumente nutzen die Antworten.`,
     recommendations: 'Empfehlungen',
-    recommendationsText: 'Gut zu wissen. Sie kosten keine Punkte.',
+    recommendationsText: (scored) =>
+      scored ? 'Gut zu wissen. Sie kosten keine Punkte.' : 'Gut zu wissen.',
     hidden: 'Ausgeblendete Empfehlungen',
     hiddenText:
       'Sie sind für dich nicht wichtig, darum stehen sie auch nicht in den Dokumenten. Sie kommen zurück, wenn sich ändert, was dahintersteht.',
@@ -201,10 +204,10 @@ export const health: Translation<typeof en> = {
     answered: 'Beantwortet',
     fine: 'in Ordnung',
     change: 'Ändern',
-    open: (n) =>
+    open: (n, scored) =>
       n === 1
-        ? '1 Frage bleibt offen. Sie zählt nicht bei der Note.'
-        : `${n} Fragen bleiben offen. Sie zählen nicht bei der Note.`,
+        ? `1 Frage bleibt offen.${scored ? ' Sie zählt nicht bei der Note.' : ''}`
+        : `${n} Fragen bleiben offen.${scored ? ' Sie zählen nicht bei der Note.' : ''}`,
     askAgain: 'Nochmals fragen',
     done: 'Alle Fragen sind beantwortet.',
     go: 'Fragen beantworten',
