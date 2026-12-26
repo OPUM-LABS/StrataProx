@@ -11,12 +11,17 @@ export interface StepCommands {
 }
 
 const LOOKS = [
-  /^ceph (-s|osd (tree|metadata)\b)/,
+  /^ceph (-s|osd (tree|metadata|perf)\b)/,
   /^ha-manager status\b/,
+  /^journalctl\b/,
   /^pct list\b/,
+  /^ps -/,
   /^pvecm status\b/,
+  /^pvenode task list\b/,
+  /^pvesh get\b/,
   /^pvesm (list|path|status)\b/,
   /^qm list\b/,
+  /^vmstat\b/,
   /^zpool status\b/,
 ];
 const ACTS = [/^ceph osd (un)?set noout$/, /^mkdir /, /^mv /, /^shutdown /, /^tar /, /^zpool replace\b/]; // prettier-ignore

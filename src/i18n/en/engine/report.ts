@@ -155,6 +155,30 @@ export const report = {
       storageLook: 'Check its power supply, its network ports and its own web interface.',
       storageGuests:
         'Once it is back, look at every guest: some have to be restarted, as their disk was away.',
+      slow: 'Everything is slow',
+      slowWho:
+        'Is it only one guest? Then look at that one. Is it all on one server, or on every one? That says where to look.',
+      slowTasks: (cluster: boolean) =>
+        `Does something big run just now: a backup, a restore, a move? \`pvenode task list --source active\`${cluster ? ' on every server' : ''} shows it. It ends by itself.`,
+      slowBackups: (times: string) => `The backups start at: ${times}.`,
+      slowServer: (cluster: boolean) =>
+        `Is ${cluster ? 'a' : 'the'} server short of CPU or RAM? \`vmstat 2 5\`; the first line does not count. Good is: \`id\` (idle) above 20, \`si\` and \`so\` (swap) at 0. Leave \`wa\` aside: Proxmox VE can show it far too high while the disks do nothing.`,
+      slowCeph:
+        'Look at Ceph: `ceph -s` says HEALTH_OK, without “recovery” or “slow ops”. While it repairs, all is slower until it is done. In `ceph osd perf` all are about the same: one OSD with many times the milliseconds of the others is often a dying disk.',
+      slowZfs:
+        'Look at ZFS: `zpool status` shows no errors, and no “scrub” or “resilver” in progress.',
+      slowCentral:
+        'Look at the central storage in its own web interface: a failed disk, a full pool, one path instead of two.',
+      slowFull: 'Is a storage almost full? `pvesm status`: good is below 85 %.',
+      slowHangs:
+        "Does something wait for a disk? `ps -eo state,pid,comm | grep '^D'`, a few times. Good is: nothing, or something else each time. What stays there hangs on its storage.",
+      slowLog:
+        'Did a disk or a network card report errors? `journalctl -k -p warning --since "2 hours ago"`. Good is: nothing about disks, and no “Link is Down”.',
+      slowGuest:
+        'Does one guest take everything? `pvesh get /cluster/resources --type vm` shows the CPU of each. Ask whoever looks after it before you stop it.',
+      slowNot: (ceph: boolean) =>
+        `Do not restart servers in the hope that it helps${ceph ? ': Ceph would then have to repair, and all gets slower still' : ': first find out what it is'}.`,
+      slowWeak: (names: string) => `Known weak points of this cluster: ${names}.`,
       majority: 'The cluster has no majority',
       majorityText: (need: number, all: number) =>
         `Fewer than ${need} of ${all} votes are there. Nothing can be started or changed until the majority is back.`,

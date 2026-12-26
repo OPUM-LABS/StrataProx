@@ -166,6 +166,30 @@ export const report: Translation<typeof en> = {
         'Stromversorgung, Netzwerkanschlüsse und die eigene Weboberfläche des Speichers prüfen.',
       storageGuests:
         'Ist er zurück, jeden Gast ansehen: Manche brauchen einen Neustart, weil ihre Disk weg war.',
+      slow: 'Alles ist langsam',
+      slowWho:
+        'Ist es nur ein Gast? Dann diesen ansehen. Sind es alle auf einem Server oder auf jedem? Das sagt, wo man sucht.',
+      slowTasks: (cluster) =>
+        `Läuft gerade etwas Grosses: ein Backup, eine Wiederherstellung, ein Umzug? \`pvenode task list --source active\`${cluster ? ' auf jedem Server' : ''} zeigt es. Es hört von selbst auf.`,
+      slowBackups: (times) => `Die Backups beginnen um: ${times}.`,
+      slowServer: (cluster) =>
+        `Fehlt ${cluster ? 'einem' : 'dem'} Server CPU oder RAM? \`vmstat 2 5\`; die erste Zeile zählt nicht. Gut ist: \`id\` (untätig) über 20, \`si\` und \`so\` (Swap) bei 0. \`wa\` nicht beachten: Proxmox VE kann es viel zu hoch anzeigen, während die Disks nichts tun.`,
+      slowCeph:
+        'Ceph ansehen: `ceph -s` meldet HEALTH_OK, ohne „recovery“ oder „slow ops“. Solange es repariert, ist alles langsamer. In `ceph osd perf` sind alle etwa gleich: Eine OSD mit einem Vielfachen der Millisekunden der anderen ist oft eine sterbende Disk.',
+      slowZfs:
+        'ZFS ansehen: `zpool status` zeigt keine Fehler und weder „scrub“ noch „resilver“ in Arbeit.',
+      slowCentral:
+        'Den zentralen Speicher in seiner eigenen Weboberfläche ansehen: eine defekte Disk, ein voller Pool, ein Pfad statt zwei.',
+      slowFull: 'Ist ein Speicher fast voll? `pvesm status`: Gut ist unter 85 %.',
+      slowHangs:
+        "Wartet etwas auf eine Disk? `ps -eo state,pid,comm | grep '^D'`, ein paar Mal. Gut ist: nichts, oder jedes Mal etwas anderes. Was dort stehen bleibt, hängt an seinem Speicher.",
+      slowLog:
+        'Hat eine Disk oder eine Netzwerkkarte Fehler gemeldet? `journalctl -k -p warning --since "2 hours ago"`. Gut ist: nichts über Disks und kein „Link is Down“.',
+      slowGuest:
+        'Nimmt ein Gast alles für sich? `pvesh get /cluster/resources --type vm` zeigt die CPU von jedem. Vor dem Stoppen fragen, wer für ihn zuständig ist.',
+      slowNot: (ceph) =>
+        `Keine Server neu starten in der Hoffnung, dass es hilft${ceph ? ': Ceph müsste danach reparieren, und alles wird noch langsamer' : ': Zuerst herausfinden, was es ist'}.`,
+      slowWeak: (names) => `Bekannte Schwachstellen dieses Clusters: ${names}.`,
       majority: 'Der Cluster hat keine Mehrheit',
       majorityText: (need, all) =>
         `Weniger als ${need} von ${all} Stimmen sind da. Nichts lässt sich starten oder ändern, bis die Mehrheit zurück ist.`,

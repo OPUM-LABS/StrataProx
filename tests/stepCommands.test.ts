@@ -9,7 +9,7 @@ import { SAMPLES } from '../src/model/samples.ts';
 /** Emergency in the expert view: the commands of the steps as blocks to copy. */
 
 /** Names and addresses in the texts that are written as code and are no command to run. */
-const WORDS = /^(lxc|qemu-server|root|ssh root@<.+>|proxmox-file-restore (list|extract))$/;
+const WORDS = /^(id|si|so|wa|lxc|qemu-server|root|ssh root@<.+>|proxmox-file-restore (list|extract))$/;
 /** Commands that must not be run by somebody who has not read what stands before them. */
 const CHANGES = /\b(mv|shutdown|replace|set|unset|start|stop|reboot|mkdir|tar)\b/;
 

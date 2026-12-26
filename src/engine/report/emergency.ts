@@ -1,11 +1,13 @@
 import { MESSAGES } from '../../i18n/messages.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
 import { planDevices } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
 import { oobPlan } from '../oobPlan.ts';
-import { heading, list, someHa, steps, table, text, type Context } from './context.ts';
+import { heading, list, note, someHa, steps, table, text, type Context } from './context.ts';
 import type { Block, Rich } from './model.ts';
+import { backupTimes, weakPoints } from '../slowness.ts';
 import { guestOrder, startOrder } from '../services.ts';
 import { serviceTable } from './services.ts';
 
@@ -18,6 +20,8 @@ import { serviceTable } from './services.ts';
 
 const BLANK = '\u00a0';
 const NAMES = 12;
+/** So many weak points in a case of the sheet. */
+const WEAK = 5;
 const some = (names: readonly string[]) =>
   names.length > NAMES
     ? `${names.slice(0, NAMES).join(', ')} … (+${names.length - NAMES})`
@@ -37,13 +41,15 @@ function withoutMonitor({ config, running }: Context): string[] | null {
   return running ? null : nodes.slice(3).map((n) => n.hostname);
 }
 
+const hasZfs = (config: ProjectConfig) =>
+  config.storage.bootDisk === 'zfs-mirror' ||
+  planStorages(config).some((p) => p.kind === 'zfs-replication' || p.kind === 'local-zfs');
+
 export function first(c: Context): Block[] {
   const t = texts(c).first;
   const { config, plan } = c;
   const ceph = hasCeph(config);
-  const zfs =
-    config.storage.bootDisk === 'zfs-mirror' ||
-    planStorages(config).some((p) => p.kind === 'zfs-replication' || p.kind === 'local-zfs');
+  const zfs = hasZfs(config);
   const good: [string, string][] = [
     ...(isCluster(c) ? [['pvecm status', t.quorate] as [string, string]] : []),
     ...(withHa(c) ? [['ha-manager status', t.ha] as [string, string]] : []),
@@ -164,6 +170,25 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
       t.broken,
     ]);
   }
+
+  const zfs = hasZfs(config);
+  const weak = weakPoints(c.evaluation).slice(0, WEAK);
+  const backups = backupTimes(config);
+  add(t.slow, [
+    t.slowWho,
+    `${t.slowTasks(cluster)}${backups.length > 0 ? ` ${t.slowBackups(backups.join(', '))}` : ''}`,
+    t.slowServer(cluster),
+    ceph && t.slowCeph,
+    zfs && t.slowZfs,
+    central(c) && t.slowCentral,
+    t.slowFull,
+    t.slowHangs,
+    t.slowLog,
+    t.slowGuest,
+    t.slowNot(cluster && ceph),
+  ]);
+  // The app shows them with what is behind them instead (SlowHere.tsx).
+  if (weak.length > 0) out.push(note(t.slowWeak(weak.map((x) => x.title).join('; '))));
 
   if (happens.has(f.dataDisk))
     add(

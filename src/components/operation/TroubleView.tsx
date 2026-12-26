@@ -21,6 +21,7 @@ import { CommandStep } from './CommandStep.tsx';
 import { GuestSelect } from './GuestSelect.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { SheetBlocks } from './SheetBlocks.tsx';
+import { SlowHere } from './SlowHere.tsx';
 import { useClusterState } from './useOperation.ts';
 import { useLiveGuests } from './useLiveGuests.ts';
 import { useServerViews } from './useServerViews.ts';
@@ -57,6 +58,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
   const t = useT();
   const { trouble: s, services } = t;
   const moved = t.moves.help.title;
+  const slow = t.engine.report.emergency.cases.slow;
   const dates = useDateLocale();
   const { readAt } = useClusterState();
   const servers = useServerViews().filter((x) => x.address);
@@ -113,11 +115,23 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
         <Fold title={s.guest.title} startsOpen={guest !== undefined}>
           <GuestTrouble guest={guest} />
         </Fold>
-        {byHeading(sheet.get('emCases')?.blocks ?? []).map((c) => (
-          <Fold key={c.title} title={c.title}>
-            <SheetBlocks blocks={c.blocks} />
-          </Fold>
-        ))}
+        {byHeading(sheet.get('emCases')?.blocks ?? []).map((c) =>
+          c.title === slow ? (
+            <Fold key={c.title} id="trouble-slow" title={c.title}>
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="flex min-w-0 flex-col gap-4">
+                  {/* On paper its weak points are a note; here they have a place of their own. */}
+                  <SheetBlocks blocks={c.blocks.filter((b) => b.kind !== 'note')} />
+                </div>
+                <SlowHere />
+              </div>
+            </Fold>
+          ) : (
+            <Fold key={c.title} title={c.title}>
+              <SheetBlocks blocks={c.blocks} />
+            </Fold>
+          ),
+        )}
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           <Go route={{ view: 'moves' }} label={moved} />
           <Go route={{ view: 'bring-back' }} label={s.back.title} />

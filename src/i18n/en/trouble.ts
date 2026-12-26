@@ -40,6 +40,14 @@ export const trouble = {
     toPage: 'To its page',
     toBack: 'Bring something back',
   },
+  /** Beside the steps of “Everything is slow”. */
+  slowHere: {
+    title: 'What is known about this cluster',
+    lastRead: 'Wrong at the last read:',
+    none: 'The design check knows no weak point that would explain it.',
+    busy: 'These needed the most CPU in the last month:',
+    cores: (used: string, all: number) => `${used} of ${all} cores`,
+  },
   first: 'Look first',
   addresses: 'Where to sign in',
   offOn: 'Switching everything off and on',

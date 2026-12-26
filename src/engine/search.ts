@@ -189,7 +189,8 @@ export function grouped(results: readonly SearchEntry[]): [SearchGroup, SearchEn
   return [...groups];
 }
 
-const section = (id: string) => `[data-section="${id}"]`;
+/** A section, or something in one that has an ID of its own, such as a fold. */
+const section = (id: string) => `[data-section="${id}"], #${id}`;
 const other = (locale: Locale): Locale => (locale === 'en' ? 'de' : 'en');
 
 /** What is on a stage of the deployment plan, with the scripts' file names. */

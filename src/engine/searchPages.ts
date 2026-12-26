@@ -166,6 +166,15 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'emergency help down offline broken broke work working problem crash crashes crashed hangs slow stops unreachable reach respond troubleshoot error failure outage server guest vm network storage notfall hilfe ausgefallen kaputt geht defekt problem absturz hängt langsam erreichbar störung fehler', // prettier-ignore
   },
   {
+    ...{
+      id: 'trouble-slow',
+      title: (t) => t.engine.report.emergency.cases.slow,
+      place: (t) => t.trouble.title,
+    },
+    ...{ route: { view: 'trouble' }, at: ['trouble-slow'], cluster: true },
+    words: 'slow slowness performance latency lag laggy io delay iowait pressure slow ops bottleneck sluggish cpu load langsam träge lahm ruckelt leistung latenz verzögerung engpass auslastung', // prettier-ignore
+  },
+  {
     ...{ id: 'trouble-off-on', title: (t) => t.trouble.offOn, place: (t) => t.trouble.title },
     ...{ route: { view: 'trouble' }, at: ['trouble-off-on'], cluster: true },
     words: 'shutdown shut down power off on failure outage start order reboot all stromausfall herunterfahren ausschalten einschalten abschalten strom', // prettier-ignore

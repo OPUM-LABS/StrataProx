@@ -42,6 +42,13 @@ export const trouble: Translation<typeof en> = {
     toPage: 'Zu seiner Seite',
     toBack: 'Etwas zurückholen',
   },
+  slowHere: {
+    title: 'Was über diesen Cluster bekannt ist',
+    lastRead: 'Beim letzten Lesen nicht in Ordnung:',
+    none: 'Die Prüfung der Planung kennt keine Schwachstelle, die es erklären würde.',
+    busy: 'Diese brauchten im letzten Monat am meisten CPU:',
+    cores: (used, all) => `${used} von ${all} Kernen`,
+  },
   first: 'Zuerst nachschauen',
   addresses: 'Wo du dich anmeldest',
   offOn: 'Alles aus- und einschalten',

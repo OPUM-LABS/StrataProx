@@ -2,6 +2,8 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface FoldProps {
+  /** To go there from elsewhere. */
+  id?: string;
   title: string;
   /** How it is set now, so that it can stay closed. */
   text?: string;
@@ -14,9 +16,10 @@ interface FoldProps {
  * Settings of a section that few designs need: one line that says how they are set. A dot marks
  * an open finding in it; links to a setting open it (lib/focusField.ts).
  */
-export function Fold({ title, text, startsOpen = false, children }: FoldProps) {
+export function Fold({ id, title, text, startsOpen = false, children }: FoldProps) {
   return (
     <details
+      id={id}
       open={startsOpen || undefined}
       className="group/fold bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800"
     >
