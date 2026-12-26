@@ -6340,6 +6340,15 @@ section 'Ceph OSDs and pool'
 # unless the server has as many OSDs as planned.
 # HAVE counts per server: OSDs that exist, and planned disks this run says something about.
 LEFT_OUT=0 HAVE=0
+# our_osds NODE: its disks with an OSD of this cluster. One of an earlier cluster looks the same,
+# but its volume names the ID of that one.
+FSID="$(sed -n 's/^[[:space:]]*fsid[[:space:]]*=[[:space:]]*//p' "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" 2>/dev/null | tr -d '[:space:]' || true)"
+our_osds() {
+  if [ -z "$FSID" ]; then return 0; fi
+  on "$1" lvs --noheadings -o devices,lv_tags 2>/dev/null | grep -F "ceph.cluster_fsid=$FSID" |
+    grep -E 'ceph\\.type=block(,|$)' | sed 's|^ */dev/||; s|(.*||' || true
+}
+count_osds() { our_osds "$1" | grep -c . || true; }
 # disk_of NODE SERIAL NAME: the name a disk has now, which can change with a restart.
 disk_of() {
   on "$1" lsblk -dn -o NAME,SERIAL | awk -v s="$2" -v n="$3" '!f && ((s != "" && $2 == s) || (s == "" && $1 == n)) { print $1; f = 1 }' || true
@@ -6354,11 +6363,11 @@ osd() {
   fi
   parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true
   fs="$(on "$node" lsblk -dn -o FSTYPE "/dev/$dev")" || true
-  if [[ "$parts" == *ceph* ]]; then
+  if grep -qE "^$dev(p?[0-9]+)?$" <<< "$(our_osds "$node")"; then
     msg '= %s: /dev/%s is an OSD' "$node" "$dev"
     return 0
   fi
-  if [ "$(on "$node" lsblk -n -o NAME | grep -c 'osd--block' || true)" -ge "$planned" ]; then
+  if [ "$(count_osds "$node")" -ge "$planned" ]; then
     msg '= %s: all %s planned OSDs exist, so no other disk is used' "$node" "$planned"
     return 0
   fi
@@ -6382,7 +6391,8 @@ osd_gap() {
   if [ "$HAVE" -ge "$planned" ]; then return 0; fi
   while [ $# -ge 3 ]; do
     dev="$(disk_of "$node" "$1" "$2")"
-    if [ -n "$dev" ] && ! grep -qE 'ceph|/|rpool|SWAP' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then
+    if [ -n "$dev" ] && ! grep -qE "^$dev(p?[0-9]+)?$" <<< "$(our_osds "$node")" &&
+      ! grep -qE '/|rpool|SWAP' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then
       full="\${full:+$full; }$dev ($3)"
     fi
     shift 3
@@ -6399,7 +6409,7 @@ if [ "$LEFT_OUT" -gt 0 ]; then msg 'i Disks left out: %s. Nothing on them was ch
 # How many servers have an OSD: a pool needs two of them to store anything.
 WITH_OSD=0
 for n in "\${NODES[@]}"; do
-  if [ "$(on "$n" lsblk -n -o NAME | grep -c 'osd--block' || true)" -gt 0 ]; then WITH_OSD=$((WITH_OSD + 1)); fi
+  if [ "$(count_osds "$n")" -gt 0 ]; then WITH_OSD=$((WITH_OSD + 1)); fi
 done
 if have ceph && grep -qx vm-pool <<< "$(ceph osd pool ls 2>/dev/null)"; then
   msg '= Pool %s exists' vm-pool
@@ -10397,6 +10407,15 @@ section 'Ceph OSDs and pool'
 # unless the server has as many OSDs as planned.
 # HAVE counts per server: OSDs that exist, and planned disks this run says something about.
 LEFT_OUT=0 HAVE=0
+# our_osds NODE: its disks with an OSD of this cluster. One of an earlier cluster looks the same,
+# but its volume names the ID of that one.
+FSID="$(sed -n 's/^[[:space:]]*fsid[[:space:]]*=[[:space:]]*//p' "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" 2>/dev/null | tr -d '[:space:]' || true)"
+our_osds() {
+  if [ -z "$FSID" ]; then return 0; fi
+  on "$1" lvs --noheadings -o devices,lv_tags 2>/dev/null | grep -F "ceph.cluster_fsid=$FSID" |
+    grep -E 'ceph\\.type=block(,|$)' | sed 's|^ */dev/||; s|(.*||' || true
+}
+count_osds() { our_osds "$1" | grep -c . || true; }
 # disk_of NODE SERIAL NAME: the name a disk has now, which can change with a restart.
 disk_of() {
   on "$1" lsblk -dn -o NAME,SERIAL | awk -v s="$2" -v n="$3" '!f && ((s != "" && $2 == s) || (s == "" && $1 == n)) { print $1; f = 1 }' || true
@@ -10411,11 +10430,11 @@ osd() {
   fi
   parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true
   fs="$(on "$node" lsblk -dn -o FSTYPE "/dev/$dev")" || true
-  if [[ "$parts" == *ceph* ]]; then
+  if grep -qE "^$dev(p?[0-9]+)?$" <<< "$(our_osds "$node")"; then
     msg '= %s: /dev/%s is an OSD' "$node" "$dev"
     return 0
   fi
-  if [ "$(on "$node" lsblk -n -o NAME | grep -c 'osd--block' || true)" -ge "$planned" ]; then
+  if [ "$(count_osds "$node")" -ge "$planned" ]; then
     msg '= %s: all %s planned OSDs exist, so no other disk is used' "$node" "$planned"
     return 0
   fi
@@ -10439,7 +10458,8 @@ osd_gap() {
   if [ "$HAVE" -ge "$planned" ]; then return 0; fi
   while [ $# -ge 3 ]; do
     dev="$(disk_of "$node" "$1" "$2")"
-    if [ -n "$dev" ] && ! grep -qE 'ceph|/|rpool|SWAP' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then
+    if [ -n "$dev" ] && ! grep -qE "^$dev(p?[0-9]+)?$" <<< "$(our_osds "$node")" &&
+      ! grep -qE '/|rpool|SWAP' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then
       full="\${full:+$full; }$dev ($3)"
     fi
     shift 3
@@ -10456,7 +10476,7 @@ if [ "$LEFT_OUT" -gt 0 ]; then msg 'i Disks left out: %s. Nothing on them was ch
 # How many servers have an OSD: a pool needs two of them to store anything.
 WITH_OSD=0
 for n in "\${NODES[@]}"; do
-  if [ "$(on "$n" lsblk -n -o NAME | grep -c 'osd--block' || true)" -gt 0 ]; then WITH_OSD=$((WITH_OSD + 1)); fi
+  if [ "$(count_osds "$n")" -gt 0 ]; then WITH_OSD=$((WITH_OSD + 1)); fi
 done
 if have ceph && grep -qx vm-pool <<< "$(ceph osd pool ls 2>/dev/null)"; then
   msg '= Pool %s exists' vm-pool

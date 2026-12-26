@@ -155,7 +155,7 @@ esac`,
     `log "$@"
 case "$1 \${2:-}" in
   "install "*) touch "$S/ceph-$H" ;;
-  "init "*) touch "${root}/etc/pve/ceph.conf" ;;
+  "init "*) printf '[global]\\n\\tfsid = 1111-2222\\n' > "${root}/etc/pve/ceph.conf" ;;
   "mon create") echo "$H" >> "$S/mons" ;;
   "mgr create") echo "$H" >> "$S/mgrs" ;;
   "osd create") echo "$H \${3#/dev/}" >> "$S/osds" ;;
@@ -183,14 +183,24 @@ esac`,
 case "$*" in
   "-dn -o NAME,SERIAL") echo "nvme0n1 S\${n}0"; echo "nvme1n1 S\${n}1" ;;
   "-n -o NAME /dev/"*) d=\${4#/dev/}; echo "$d"
-    grep -qx "$H $d" "$S/osds" 2>/dev/null && echo "└─ceph--1234--osd--block"
+    cat "$S/osds" "$S/old-osds" 2>/dev/null | grep -qx "$H $d" && echo "└─ceph--1234--osd--block"
     grep -qx "$H $d" "$S/data" && echo "├─\${d}p1"; true ;;
-  "-n -o NAME") grep "^$H " "$S/osds" 2>/dev/null | sed 's/.*/  ceph--1234-osd--block--5678/'; true ;;
   "-dn -o FSTYPE /dev/"*) echo "" ;;
   "-nr -o NAME,MOUNTPOINT,LABEL /dev/"*) d=\${4#/dev/}; echo "$d  "
+    grep -qx "$H $d" "$S/old-osds" 2>/dev/null && echo "ceph--1234--osd--block  "
     grep -qx "$H $d" "$S/system" 2>/dev/null && echo "\${d}p3  rpool"
     grep -qx "$H $d" "$S/data" && echo "\${d}p1  tank"; true ;;
 esac`,
+  );
+
+  // The volumes of Ceph name their cluster in the tags.
+  stub(
+    'lvs',
+    `[ "$*" = "--noheadings -o devices,lv_tags" ] || exit 5
+of() { grep "^$H " "$S/$1" 2>/dev/null | while read -r _ d; do echo "  /dev/$d(0) ceph.block_device=/dev/x,ceph.cluster_fsid=$2,ceph.osd_id=0,ceph.type=block,ceph.vdo=0"; done; }
+echo "  /dev/sda3(0) "
+of osds 1111-2222
+of old-osds 9999-0000`,
   );
 
   const file = join(root, 'strataprox-cluster.sh');

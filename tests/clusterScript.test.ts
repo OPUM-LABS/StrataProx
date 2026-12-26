@@ -537,6 +537,23 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       expect(b.run([]).out).toContain('No other free disk of this kind was there');
     });
 
+    it('does not take a disk of an earlier Ceph cluster for one of this one', () => {
+      const servers = threeRead();
+      servers['1'] = read('pve1', [disk('nvme0n1', 'S10', { used: true }), disk('nvme1n1', 'S11')]);
+      const b = upToOsds(planned(2), servers);
+      // pve2 was read before the old one was seen, so the script meets it as a planned disk.
+      b.write('old-osds', 'pve1 nvme0n1\npve2 nvme1n1\n');
+      for (const out of [b.run([]).out, b.run(['--apply'], YES).out, b.run([]).out]) {
+        expect(out).toContain('! pve1: 1 of the 2 planned OSDs (NVMe SSD).');
+        expect(out).toMatch(/Not empty, so left alone: nvme0n1 \(/);
+        expect(out).toContain('! pve2: /dev/nvme1n1 is not empty');
+      }
+      const made = b.log().filter((l) => l.includes('osd create'));
+      expect(made).toHaveLength(4);
+      expect(made).not.toContain('pve1: pveceph osd create /dev/nvme0n1');
+      expect(made).not.toContain('pve2: pveceph osd create /dev/nvme1n1');
+    });
+
     it('says when the free disks are of another kind than planned', () => {
       const out = upToOsds(planned(2, 'ssd')).run(['--apply'], YES).out;
       expect(out).toContain('! pve1: 0 of the 2 planned OSDs (SATA/SAS SSD).');

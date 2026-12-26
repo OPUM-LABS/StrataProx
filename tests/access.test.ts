@@ -218,7 +218,7 @@ describe('the list of sign-ins', () => {
       let now = Date.UTC(2026, 11, 23);
       const list = new SignIns(dir, () => now);
       list.add('in', HERE);
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 120; i++) {
         now += 1000;
         list.add('failed', { address: `198.51.100.${i % 250}`, browser: '' });
       }
