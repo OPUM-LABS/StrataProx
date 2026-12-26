@@ -49,6 +49,9 @@ export const journal = {
   /** Of a round through the servers. */
   steps: {
     order: 'set the order in which the guests start',
+    'guest-start': 'start a guest',
+    'guest-reboot': 'restart a guest',
+    'guest-force': 'switch a guest off hard and start it again',
     noout: 'tell Ceph that a server will be missing',
     'noout-off': 'tell Ceph that all are back',
     empty: 'move the guests away',
@@ -110,6 +113,7 @@ export const journal = {
     connectionEnded: (a: string) => `Took the key off the server and removed the connection${about(a)}`, // prettier-ignore
     connectionRemoved: (a: string) => `Removed a connection${about(a)}`,
     deviceEntered: (a: string) => `Entered a device by hand${about(a)}`,
+    serverLooked: (a: string) => `Looked how the servers are just now${about(a)}`,
     serverRead: (a: string) => `Had a server read${about(a)}`,
     clusterRead: (a: string) => `Read a cluster once, with its password${about(a)}`,
     oldVmsRead: (a: string) => `Read the list of VMs from the old platform${about(a)}`,

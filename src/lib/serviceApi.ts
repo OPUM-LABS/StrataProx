@@ -4,6 +4,7 @@ import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import type { Brand } from '../engine/report/brand.ts';
 import type {
+  ReadErrorKind,
   BrandingState,
   Unsent,
   OldPlatform,
@@ -264,6 +265,14 @@ export const connectDeployServer = (server: number, hostKey: string) =>
 /** Reads a whole cluster once with the root password of one server, which the service keeps nowhere. */
 export const readClusterWithPassword = async (address: string, hostKey: string, password: string) =>
   (await (await ask('servers/cluster', { address, hostKey, password })).json()) as
+    { text: string } | { output: string };
+/** How the servers of a connection are just now (engine/lookNow.ts); nothing of it is kept. */
+export const lookAt = async (id: string) =>
+  (await (await ask(`servers/${id}/look`, {})).json()) as
+    { text: string } | { failed: ReadErrorKind | 'outdated'; detail: string };
+/** The same over any server of the cluster, with its root password. */
+export const lookWithPassword = async (address: string, hostKey: string, password: string) =>
+  (await (await ask('servers/look', { address, hostKey, password })).json()) as
     { text: string } | { output: string };
 /** Runs the block on the server with its root password, which the service keeps nowhere. */
 export const installDeployBlock = async (server: number, password: string) =>

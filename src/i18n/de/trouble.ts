@@ -14,6 +14,36 @@ export const trouble: Translation<typeof en> = {
     any: 'Antwortet einer nicht, nimm den nächsten: Jeder Server zeigt den ganzen Cluster.',
     open: (host) => `${host} öffnen`,
   },
+  live: {
+    title: 'Wie geht es den Servern gerade?',
+    text: 'StrataProx fragt alle Server gleichzeitig und sagt, was nicht stimmt. Es ändert nichts.',
+    look: 'Jetzt bei den Servern nachschauen',
+    again: 'Nochmals nachschauen',
+    asks: 'Die Server werden gefragt. Das dauert etwa 10 Sekunden …',
+    at: (time) => `Stand ${time}`,
+    found: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Sachen stimmen nicht`),
+    nothing: 'StrataProx hat nichts gefunden, das nicht stimmt.',
+    good: (n) => (n === 1 ? '1 Sache ist in Ordnung' : `${n} Sachen sind in Ordnung`),
+    states: {
+      bad: 'Stimmt nicht',
+      unknown: 'Keine Antwort',
+      now: 'Läuft gerade',
+      good: 'In Ordnung',
+    },
+    notConnected:
+      'StrataProx ist mit keinem Server dieses Clusters verbunden und kann darum nicht selbst nachschauen:',
+    outdated:
+      'Das Skript von StrataProx auf dem Server ist älter und kann das noch nicht. Richte die Verbindung einmal neu ein:',
+    empty: 'Der Server gab keine Antwort, die StrataProx versteht.',
+    unreachable: (address) =>
+      `${address} antwortet nicht. Vielleicht ist genau dieser Server ausgefallen, frag darum einen anderen:`,
+    over: 'Mit dem Root-Passwort irgendeines Servers nachschauen',
+    overText:
+      'Jeder Server, der noch antwortet, weiss über den ganzen Cluster Bescheid. StrataProx braucht das Passwort nur dieses eine Mal und bewahrt es nirgends auf.',
+    address: 'Ein Server, der antwortet',
+    openThem: 'Oder öffne die Weboberfläche eines Servers selbst:',
+    byHand: 'Dasselbe von Hand, mit Befehlen',
+  },
   sheet: 'Das Notfallblatt drucken',
   sheetText:
     'All das auf Papier, für den Tag, an dem StrataProx selbst nicht erreichbar ist. Häng es neben die Server.',
@@ -39,6 +69,12 @@ export const trouble: Translation<typeof en> = {
       `Die Befehle gelten für die Shell von ${host}, wo er beim letzten Lesen war.`,
     commandsAnywhere: 'Die Befehle gelten für die Shell des Servers, auf dem er ist.',
     chooseForCommands: 'Wähle den Gast, dann stehen hier die Befehle für ihn.',
+    justNow: (running, node, percent) =>
+      running
+        ? `Gerade läuft der Gast auf ${node} und braucht ${percent} % seiner CPU.`
+        : `Gerade ist der Gast aus, auf ${node}.`,
+    forceConfirm: (name) =>
+      `${name} hart ausschalten? Was darin nicht gespeichert ist, geht verloren, wie wenn der Strom ausfällt.`,
     toPage: 'Zu seiner Seite',
     toBack: 'Etwas zurückholen',
   },

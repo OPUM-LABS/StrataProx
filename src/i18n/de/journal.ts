@@ -47,6 +47,9 @@ export const journal: Translation<typeof en> = {
   noRights: 'nichts',
   steps: {
     order: 'die Reihenfolge setzen, in der die Gäste starten',
+    'guest-start': 'einen Gast starten',
+    'guest-reboot': 'einen Gast neu starten',
+    'guest-force': 'einen Gast hart ausschalten und wieder starten',
     noout: 'Ceph sagen, dass ein Server fehlen wird',
     'noout-off': 'Ceph sagen, dass alle zurück sind',
     empty: 'die Gäste weg verschieben',
@@ -109,6 +112,7 @@ export const journal: Translation<typeof en> = {
       `Hat den Schlüssel vom Server genommen und die Verbindung entfernt${about(a)}`,
     connectionRemoved: (a) => `Hat eine Verbindung entfernt${about(a)}`,
     deviceEntered: (a) => `Hat ein Gerät von Hand eingetragen${about(a)}`,
+    serverLooked: (a) => `Hat nachgeschaut, wie es den Servern gerade geht${about(a)}`,
     serverRead: (a) => `Hat einen Server auslesen lassen${about(a)}`,
     clusterRead: (a) => `Hat einen Cluster einmal mit dessen Passwort ausgelesen${about(a)}`,
     oldVmsRead: (a) => `Hat die Liste der VMs von der alten Plattform gelesen${about(a)}`,

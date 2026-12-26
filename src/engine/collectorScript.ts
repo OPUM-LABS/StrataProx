@@ -1,3 +1,4 @@
+import { LOOK_PART } from './lookScript.ts';
 /**
  * The collector script (PLAN.md v1.4 item 1): it reads the hardware and the Proxmox VE setup
  * into one JSON file that the app loads. With --hosts or --cluster (v1.5 item 2) it also reads
@@ -23,6 +24,8 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 #                                                (default 1500) and fragmentation off
 #   bash ${COLLECTOR_FILENAME} --stdout          prints the JSON instead
 #   bash ${COLLECTOR_FILENAME} --out FILE        writes FILE
+#   bash ${COLLECTOR_FILENAME} --look-all        only looks how all servers are just now, in seconds:
+#                                                load, disks, tasks, storages; prints JSON
 #
 # Other servers are read over SSH (as root unless user@host is given) with the keys that are
 # there; without a key, ssh asks for the password. Only this script is sent; it runs there
@@ -43,6 +46,7 @@ OUT=
 STDOUT=0
 HOSTS=
 CLUSTER=0
+LOOK=0
 PEERS=
 SELF=\${BASH_SOURCE[0]:-$0}
 while [ $# -gt 0 ]; do
@@ -51,8 +55,10 @@ while [ $# -gt 0 ]; do
     --out) shift; OUT=\${1:-} ;;
     --hosts) shift; HOSTS=\${1:-} ;;
     --cluster) CLUSTER=1 ;;
+    --look) LOOK=1 ;;
+    --look-all) LOOK=2 CLUSTER=1 ;;
     --peers) shift; PEERS=\${1:-} ;;
-    -h|--help) sed -n '2,20p' "$SELF"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$SELF"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -964,7 +970,7 @@ ceph_json() {
 }
 
 HOST=$(hostname 2>/dev/null || echo unknown)
-
+${LOOK_PART}
 # ------------------------------------------------------------ several servers (bundle)
 if [ -n "$HOSTS" ] || [ "$CLUSTER" = 1 ]; then
   [ -r "$SELF" ] || { echo "Run the script from its file (bash ${COLLECTOR_FILENAME} ...) so it can be sent to the other servers." >&2; exit 2; }
@@ -1069,6 +1075,8 @@ trap 'rm -f "$TMP"' EXIT
   printf '"cephVersion":%s,' "$(if [ -r "$ROOT/etc/pve/ceph.conf" ]; then text ceph --version; else echo null; fi)"
   printf '"cephConf":%s,' "$(only '^[[:space:]]*(public|cluster)[ _]network[[:space:]]*=' /etc/pve/ceph.conf)"
   printf '"cephPools":%s,"cephDf":%s' "$(ceph_json osd pool ls detail)" "$(ceph_json df)"
+  # How full and how quick each disk is, for the page with Ceph's numbers.
+  printf ',"cephOsdDf":%s,"cephOsdPerf":%s' "$(ceph_json osd df)" "$(ceph_json osd perf)"
   printf '},'
   printf '"cluster":{'
   printf '"status":%s,' "$(json pvesh get /cluster/status --output-format json)"

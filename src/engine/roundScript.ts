@@ -3,7 +3,8 @@ import type { Locale } from '../i18n/types.ts';
 import { runningState } from '../lib/operation.ts';
 import { ROUND_STEPS, type RoundKind, type RoundStep } from '../lib/serviceTypes.ts';
 import type { ProjectConfig, ProjectData, RestoreTest, UpdateRound } from '../model/schema.ts';
-import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
+import { readGuests } from './guestLoad.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 import { peersOf } from './nicRename.ts';
@@ -35,7 +36,7 @@ export interface RoundTask {
   step: RoundStep;
   /** The number of the server. */
   server: number;
-  /** For the list of its backups, before a test has begun. */
+  /** For the list of its backups, before a test has begun, and for the steps about one guest. */
   guest?: number;
 }
 type Project = Pick<
@@ -106,6 +107,10 @@ function bodyOf(
     const lines = startupLines({ ...project, config }).filter((l) => l.node === host && !l.ha);
     return lines.length > 0 ? order(lines, s) : null;
   }
+  if (kind === 'guest') {
+    const g = readGuests(config, project.servers)?.guests.find((x) => x.id === guest);
+    return g ? guestBody(step, g, s) : null;
+  }
   if (kind === 'restore') return restoreBody(project, config, step, host, guest, s);
   const round: UpdateRound | undefined = kind === 'nics' ? project.nicRound : project.updateRound;
   if (!round) return null;
@@ -128,6 +133,45 @@ function bodyOf(
     case 'done':
       return `[ -f "$ROOT/root/${NIC_SCRIPT}" ] || { ${s.say(s.m.noNicScript)}; exit ${ROUND_BLOCKED}; }
 bash "$ROOT/root/${NIC_SCRIPT}" --${step}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Starts one guest, or restarts it: gently, or by cutting its power when it no longer reacts.
+ * It is told where the guest is now, as it can have moved since the last read.
+ */
+function guestBody(step: RoundStep, g: Pick<LiveGuest, 'id' | 'type'>, { m, say }: Say) {
+  const c = g.type === 'vm' ? 'qm' : 'pct';
+  const id = String(g.id);
+  const until = (wanted: string) =>
+    `for _ in $(seq "$TRIES"); do ${wanted} && break; sleep 2; done`;
+  const start = `${c} start ${id} || { ${say(m.notStarted, id)}; exit 1; }
+${until(`is_on ${c} ${id}`)}
+is_on ${c} ${id} || { ${say(m.notStarted, id)}; exit 1; }
+${say(m.guestRuns, id)}`;
+  const head = `TRIES=\${STRATAPROX_WAIT:-45}
+AT=$(node_of ${id}) || { ${say(m.guestGone, id)}; exit ${ROUND_BLOCKED}; }
+[ "$AT" = "$HOST" ] || { ${say(m.guestElsewhere, id, '"$AT"')}; exit ${ROUND_BLOCKED}; }`;
+  switch (step) {
+    case 'guest-start':
+      return `${head}
+if is_on ${c} ${id}; then ${say(m.guestRuns, id)}; exit 0; fi
+${start}`;
+    case 'guest-reboot':
+      return `${head}
+is_on ${c} ${id} || { ${say(m.guestOff, id)}; exit ${ROUND_BLOCKED}; }
+${c} reboot ${id} --timeout 120 || { ${say(m.noReboot, id)}; exit 1; }
+${say(m.guestRestarts, id)}`;
+    case 'guest-force':
+      return `${head}
+if is_on ${c} ${id}; then
+  ${c} stop ${id} || exit 1
+  ${until(`! is_on ${c} ${id}`)}
+  ! is_on ${c} ${id} || { ${say(m.notStopped, id)}; exit 1; }
+fi
+${start}`;
     default:
       return null;
   }

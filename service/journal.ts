@@ -22,7 +22,7 @@ const MAX_KEYS = 40;
 const MOST = 5000;
 
 /** Comes many times while somebody works; the others each count for themselves. */
-const IN_A_ROW = new Set<JournalEvent>(['projectChanged', 'serverRead', 'failed', 'scriptAnswered', 'mailTested', 'channelTested']); // prettier-ignore
+const IN_A_ROW = new Set<JournalEvent>(['projectChanged', 'serverRead', 'serverLooked', 'failed', 'scriptAnswered', 'mailTested', 'channelTested']); // prettier-ignore
 
 interface Recent {
   entry: JournalEntry;

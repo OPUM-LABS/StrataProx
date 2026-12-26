@@ -28,6 +28,7 @@ export function RunStep({
   host,
   guest,
   primary = false,
+  confirm,
   children,
 }: {
   kind: RoundKind;
@@ -37,6 +38,8 @@ export function RunStep({
   guest?: number;
   /** It is the one thing to do now. */
   primary?: boolean;
+  /** Asked before it begins, when something can be lost. */
+  confirm?: string;
   /** The commands of this step. */
   children: ReactNode;
 }) {
@@ -67,7 +70,7 @@ export function RunStep({
   if (!jobs) return children;
 
   const { job, refresh } = jobs;
-  const mine = job?.kind === kind && job.step === step && job.server === node && (guest === undefined || step !== 'list' || job.guest === guest) ? job : null; // prettier-ignore
+  const mine = job?.kind === kind && job.step === step && job.server === node && (guest === undefined || (step !== 'list' && kind !== 'guest') || job.guest === guest) ? job : null; // prettier-ignore
   const running = job !== null && job.result === null;
   const address = (other ?? known).trim();
   const start = async (hostKey: string, password: string) => {
@@ -111,6 +114,7 @@ export function RunStep({
   // A wrong one is not tried a second time.
   const denied = mine?.result === 'password';
   const press = () => {
+    if (confirm && !window.confirm(confirm)) return;
     if (ready !== null && !denied && address !== '') void go(ready);
     else setAsks(true);
   };

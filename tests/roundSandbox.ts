@@ -38,6 +38,7 @@ case "$1" in
   config) [ -n "$f" ] || exit 2; cat "$f" ;;
   shutdown|stop) ${note(name)}; rm -f '${root}/on/'$2 ;;
   start) ${note(name)}; touch '${root}/on/'$2 ;;
+  reboot) ${note(name)}; [ ! -e '${root}/deaf' ] ;;
   destroy) ${note(name)}; rm -f "$f" ;;
   migrate) ${note(name)}; [ ! -e '${root}/stuck' ] || { echo 'storage is not there'; exit 1; }; mv "$f" '${N}/'$3/${dir}/ ;;
   set) ${note(name)}; shift; id=$1; shift

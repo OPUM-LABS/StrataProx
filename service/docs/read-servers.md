@@ -47,6 +47,15 @@ collector can be too old, as the key cannot replace it: it may only read. **“R
 server is set up again; the nightly read goes on. If you ran the block there yourself, choose **“The block ran there,
 read again”**.
 
+## How the servers are just now
+
+When something is wrong or slow, open **Emergency** and choose **“Look at the servers now”**. StrataProx asks all
+servers at the same time and says after about 10 seconds what is wrong and what to do: a server that is off, a disk that
+is slow or dying, too little RAM, a full storage, a backup that runs. It changes nothing and keeps nothing.
+
+- **The connected server is the one that is down?** Choose **“Look with the root password of any server”**.
+- **An older connection** has to be set up again once, as above.
+
 ## The backup server
 
 Connect the Proxmox Backup Server in the same way. StrataProx then reads every night
@@ -68,7 +77,7 @@ belong to this cluster, take it over with **Use for this project**.
 
 ## Is that safe?
 
-- The key StrataProx gets can start only the collector, which only reads: no shell, no forwarding, no
+- The key StrataProx gets can start only the collector, which only reads, for a full read or for a quick look: no shell, no forwarding, no
   files.
 - StrataProx connects only to a server whose fingerprint you confirmed.
 - The root password is used for one connection. It is kept neither in a file nor in the log.

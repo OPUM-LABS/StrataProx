@@ -27,6 +27,7 @@ import {
 } from '../src/engine/firewallRead.ts';
 import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import {
+  type ReadErrorKind,
   isAccount,
   splitAddress,
   READ_KEEP_DEFAULT,
@@ -41,6 +42,7 @@ import {
   fingerprintOf,
   isHostKey,
   readKey,
+  lookAtServer,
   readServer,
   runWithPassword,
   scanHostKey,
@@ -577,17 +579,19 @@ export class Servers {
     address: string,
     hostKey: string,
     password: string,
+    /** Only how they are just now, which nobody keeps. */
+    look = false,
   ): Promise<{ text: string } | { output: string }> {
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');
     if (!isHostKey(hostKey) || password === '' || password.length > 1024)
       throw new ServiceError('input');
-    const key = `cluster ${at.host}:${at.port}`;
+    const key = `${look ? 'look' : 'cluster'} ${at.host}:${at.port}`;
     if (this.running.has(key)) throw new ServiceError('busy');
     const stop = new AbortController();
     this.running.set(key, stop);
     const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
-    const ended = this.activity?.begin({ kind: 'readOnce', name });
+    const ended = look ? undefined : this.activity?.begin({ kind: 'readOnce', name });
     let ok = false;
     try {
       const target = { id: 'cluster', host: at.host, port: at.port, hostKey, user: this.user };
@@ -597,18 +601,40 @@ export class Servers {
         password,
         COLLECTOR_SCRIPT,
         stop.signal,
-        '--cluster --stdout',
+        look ? '--look-all' : '--cluster --stdout',
       );
       if (r.failure?.kind === 'denied') throw new ServiceError('password');
       if (r.failure?.kind === 'hostKey' || r.failure?.kind === 'unreachable')
         throw new ServiceError('noAnswer');
-      this.log(`Cluster read with password: ${name}${r.code === 0 ? '' : ' (failed)'}`);
+      this.log(
+        `Cluster ${look ? 'looked at' : 'read'} with password: ${name}${r.code === 0 ? '' : ' (failed)'}`,
+      );
       ok = r.code === 0 && r.stdout.trim() !== '';
       return ok ? { text: r.stdout } : { output: r.output };
     } finally {
       ended?.(ok ? 'done' : 'failed');
       this.running.delete(key);
     }
+  }
+
+  /**
+   * How the servers behind a connection are just now (engine/lookNow.ts), within seconds. It keeps
+   * nothing, and may run beside a read. `outdated`: the key there starts an older collector.
+   */
+  async look(
+    id: string,
+  ): Promise<{ text: string } | { failed: ReadErrorKind | 'outdated'; detail: string }> {
+    const server = this.get(id);
+    if (server.machine || server.manual || server.last?.backup) throw new ServiceError('input');
+    const { host, port } = splitAddress(server.address)!;
+    const r = await lookAtServer(this.dataDir, {
+      ...{ id, host, port, hostKey: server.hostKey, user: this.user },
+    });
+    if ('text' in r) return { text: r.text };
+    if (/^A look is running/.test(r.detail)) throw new ServiceError('busy');
+    const old = r.detail === 'This key can only read.';
+    this.log(`Look at ${server.address}: ${old ? 'outdated' : `${r.kind} ${r.detail}`}`.trim());
+    return { failed: old ? 'outdated' : r.kind, detail: old ? '' : r.detail };
   }
 
   /** Starts a read; `state()` tells when it is over. */

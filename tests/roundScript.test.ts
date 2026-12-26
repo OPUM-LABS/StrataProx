@@ -43,6 +43,51 @@ function server(p: ProjectData, locale: 'en' | 'de' = 'en') {
   return { box, run };
 }
 
+describe('the steps for one guest that does not work', SCRIPT_TEST, () => {
+  const step = (name: 'guest-start' | 'guest-reboot' | 'guest-force', id: number) =>
+    ({ kind: 'guest', step: name, guest: id }) as const;
+  it('start it, restart it, and switch it off hard', () => {
+    const { box, run } = server(project());
+    box.put(100, 'pve1', { on: false });
+    let r = run(step('guest-start', 100));
+    expect([r.status, r.err]).toEqual([0, '']);
+    expect(r.out).toContain('100 runs.');
+    // Once more changes nothing.
+    r = run(step('guest-start', 100));
+    expect(r.status).toBe(0);
+    expect(box.log().filter((l) => l === 'qm start 100')).toHaveLength(1);
+    expect(run(step('guest-reboot', 100)).out).toContain('100 was shut down and starts again.');
+    writeFileSync(box.at('deaf'), '');
+    r = run(step('guest-reboot', 100));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('was not restarted');
+    box.clear();
+    r = run(step('guest-force', 100));
+    expect(r.status).toBe(0);
+    expect(box.log().filter((l) => l.startsWith('qm'))).toEqual(['qm stop 100', 'qm start 100']);
+  });
+  it('leave a guest alone that is somewhere else, off or gone', () => {
+    const { box, run } = server(project());
+    box.put(100, 'pve2');
+    let r = run(step('guest-force', 100));
+    expect(r.status).toBe(3);
+    expect(r.out).toContain('100 is on pve2 now');
+    rmSync(box.at('etc/pve/nodes/pve2/qemu-server/100.conf'));
+    r = run(step('guest-start', 100));
+    expect([r.status, r.out.includes('on no server any more')]).toEqual([3, true]);
+    rmSync(box.at('on/100'));
+    box.put(100, 'pve1', { on: false });
+    expect(run(step('guest-reboot', 100)).out).toContain('Start it instead');
+    expect(box.log().filter((l) => /^(qm|pct) (stop|start|reboot)/.test(l))).toEqual([]);
+  });
+  it('are only made for a guest the servers have', () => {
+    const p = project();
+    expect(roundScript(p, { ...step('guest-start', 4711), server: 1 }, 'en')).toBeNull();
+    expect(roundScript(p, { kind: 'guest', step: 'guest-start', server: 1 }, 'en')).toBeNull();
+    expect(roundScript(p, { ...step('guest-start', 200), server: 1 }, 'en')!.script).toContain('pct start 200'); // prettier-ignore
+  });
+});
+
 describe('the steps on a server', SCRIPT_TEST, () => {
   it('move, stop and hand over the guests, until nothing runs there', () => {
     const { box, run } = server(open([guest(100, 'move', 'pve2'), guest(101, 'stop'), guest(102, 'ha'), guest(200, 'move', 'pve3', 'container')], true)); // prettier-ignore

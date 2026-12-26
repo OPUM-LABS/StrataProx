@@ -7,6 +7,8 @@ import type { ReadErrorKind } from '../src/lib/serviceTypes.ts';
 /** SSH with the system's own client: the key that can only read, host keys and the read. */
 
 const READ_MS = 15 * 60_000;
+/** The servers answer within seconds, or are cut off (readerScript.ts). */
+const LOOK_MS = 75_000;
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
 /** The public key that may read; made when there is none yet. */
@@ -108,12 +110,25 @@ export function readServer(
   peers: string[],
   signal?: AbortSignal,
 ): Promise<ReadResult> {
-  const command = peers.length > 0 ? `read --peers ${peers.join(',')}` : 'read';
+  return askReader(dataDir, target, peers.length > 0 ? `read --peers ${peers.join(',')}` : 'read', READ_MS, signal); // prettier-ignore
+}
+
+/** How its servers are just now, with the same key (engine/lookScript.ts). */
+export const lookAtServer = (dataDir: string, target: ReadTarget, signal?: AbortSignal) =>
+  askReader(dataDir, target, 'look', LOOK_MS, signal);
+
+function askReader(
+  dataDir: string,
+  target: ReadTarget,
+  command: string,
+  timeout: number,
+  signal?: AbortSignal,
+): Promise<ReadResult> {
   const call = startSsh(dataDir, target, { file: join(dataDir, 'read_key') }, command);
   return new Promise((resolve) => {
     const ssh = spawn('ssh', call.args, {
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: READ_MS,
+      timeout,
       signal,
     });
     const out: Buffer[] = [];

@@ -34,7 +34,7 @@ export const SLOW_LINES: ReadonlySet<HelpId> = new Set<HelpId>([
 
 /** When the backups of Proxmox VE begin; empty = there are none, or another program makes them. */
 export function backupTimes({ backup }: Pick<ProjectConfig, 'backup'>): string[] {
-  if (backup.jobs?.length) return [...new Set(backup.jobs.map((j) => j.schedule))];
+  if (backup.jobs?.length) return [...new Set(backup.jobs.map((j) => j.schedule))].sort();
   return backup.solution.includes('pbs') ? [backup.schedule] : [];
 }
 

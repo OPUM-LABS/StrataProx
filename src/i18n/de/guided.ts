@@ -36,6 +36,9 @@ export const guided: Translation<typeof en> = {
       start: () => 'Kopie jetzt starten',
       ask: () => 'Kopie jetzt fragen',
       remove: () => 'Kopie jetzt löschen',
+      'guest-start': () => 'Jetzt starten',
+      'guest-reboot': () => 'Jetzt neu starten',
+      'guest-force': () => 'Hart ausschalten und wieder starten',
     },
     doing: {
       order: (host) => `Die Reihenfolge auf ${host} wird gesetzt …`,
@@ -53,6 +56,9 @@ export const guided: Translation<typeof en> = {
       start: () => 'Die Kopie startet …',
       ask: () => 'Die Kopie wird gefragt …',
       remove: () => 'Die Kopie wird gelöscht …',
+      'guest-start': () => 'Er startet …',
+      'guest-reboot': () => 'Er fährt herunter und startet wieder …',
+      'guest-force': () => 'Er wird ausgeschaltet und startet wieder …',
     },
     waits: (host) =>
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
@@ -73,6 +79,9 @@ export const guided: Translation<typeof en> = {
       start: 'Die Kopie startet.',
       ask: 'Sie antwortet.',
       remove: 'Die Kopie ist weg.',
+      'guest-start': 'Er läuft. Schau, ob sein Login erscheint.',
+      'guest-reboot': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
+      'guest-force': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
     },
     result: {
       blocked: 'Es ging nicht durch. Warum, steht in dem, was der Server sagt.',
@@ -112,6 +121,13 @@ export const guided: Translation<typeof en> = {
       haAway:
         'HA hat diese nicht zurückgebracht: %s. Vielleicht halten seine Regeln sie dort, wo sie sind.',
       starting: '%s startet',
+      guestRuns: '%s läuft.',
+      guestOff: '%s ist aus. Starte ihn stattdessen.',
+      guestGone: '%s ist auf keinem Server mehr.',
+      guestElsewhere:
+        '%s ist jetzt auf %s. Lies die Server neu ein und versuch es dann noch einmal.',
+      noReboot: '%s ist nicht heruntergefahren und wurde darum nicht neu gestartet.',
+      guestRestarts: '%s wurde heruntergefahren und startet wieder.',
       notStarted: '%s startete nicht.',
       comesBack: '%s kommt zurück von %s',
       notBack: '%s ist noch auf %s.',

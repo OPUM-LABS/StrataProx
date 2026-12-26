@@ -11,6 +11,32 @@ export const trouble = {
     any: 'If one of them does not answer, try the next: every server shows the whole cluster.',
     open: (host: string) => `Open ${host}`,
   },
+  /** The live look (LookPanel.tsx). */
+  live: {
+    title: 'How are the servers just now?',
+    text: 'StrataProx asks all servers at once and says what is wrong. It changes nothing.',
+    look: 'Look at the servers now',
+    again: 'Look again',
+    asks: 'The servers are asked. This takes about 10 seconds …',
+    at: (time: string) => `As of ${time}`,
+    found: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+    nothing: 'StrataProx found nothing wrong.',
+    good: (n: number) => (n === 1 ? '1 thing is in order' : `${n} things are in order`),
+    states: { bad: 'Wrong', unknown: 'No answer', now: 'Runs just now', good: 'In order' },
+    notConnected:
+      'StrataProx is connected to no server of this cluster, so it cannot look by itself:',
+    outdated:
+      'The script of StrataProx on the server is older and cannot do this yet. Set the connection up again once:',
+    empty: 'The server gave no answer that StrataProx understands.',
+    unreachable: (address: string) =>
+      `${address} does not answer. It may be the very server that is down, so ask another one:`,
+    over: 'Look with the root password of any server',
+    overText:
+      'Any server that still answers tells about the whole cluster. StrataProx uses the password for this once and keeps it nowhere.',
+    address: 'A server that answers',
+    openThem: 'Or open the web interface of a server yourself:',
+    byHand: 'The same by hand, with commands',
+  },
   sheet: 'Print the emergency sheet',
   sheetText:
     'All of this on paper, for the day on which StrataProx itself is not reachable. Hang it up next to the servers.',
@@ -37,6 +63,12 @@ export const trouble = {
       `The commands are for the shell of ${host}, where it was at the last read.`,
     commandsAnywhere: 'The commands are for the shell of the server it is on.',
     chooseForCommands: 'Choose the guest, and the commands for it appear here.',
+    justNow: (running: boolean, node: string, percent: string) =>
+      running
+        ? `Just now it runs on ${node}, with ${percent} % of its CPU in use.`
+        : `Just now it is off, on ${node}.`,
+    forceConfirm: (name: string) =>
+      `Switch ${name} off hard? What was not saved in it is lost, as when its power is cut.`,
     toPage: 'To its page',
     toBack: 'Bring something back',
   },

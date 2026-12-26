@@ -19,6 +19,12 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 asked=\${SSH_ORIGINAL_COMMAND:-}
 peers=
+# How the servers are just now; it may run beside a read, but only once at a time.
+if [ "$asked" = look ]; then
+  exec 9> "$here/look.lock" || exit 1
+  flock -n 9 || { echo "A look is running already." >&2; exit 3; }
+  exec timeout 60 bash "$here/collect.sh" --look-all < /dev/null
+fi
 case "$asked" in
   read) ;;
   'read --peers '*) peers=\${asked#read --peers } ;;

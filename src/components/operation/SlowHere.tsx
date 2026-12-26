@@ -7,6 +7,7 @@ import { goToField } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { problemsOf } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { FindingItems } from '../health/FindingItems.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
@@ -59,6 +60,8 @@ export function SlowHere() {
                   <p className="text-slate-600 dark:text-slate-400">
                     <InlineCode text={f.detail} />
                   </p>
+                  {/* Which servers, disks or guests: the text speaks of this list. */}
+                  <FindingItems items={f.items} links />
                   {!f.live && (
                     <button
                       type="button"

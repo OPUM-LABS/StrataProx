@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { buildReport } from '../src/engine/report/build.ts';
@@ -34,6 +36,13 @@ const shared = () => {
 };
 
 describe('everything is slow', () => {
+  it('shows which servers, disks and guests a weak point means', () => {
+    // Its texts say “The list shows …”.
+    expect(readFileSync('src/components/operation/SlowHere.tsx', 'utf8')).toContain(
+      '<FindingItems items={f.items} links />',
+    );
+  });
+
   it('knows the weak points of the cluster, also accepted ones', () => {
     const config = shared();
     const all = evaluate(config, {});
@@ -90,6 +99,8 @@ describe('everything is slow', () => {
     const job = { storage: '', all: true, guests: [], pool: '', node: '', retention: null };
     c.backup.jobs = ['22:30', 'sat 02:00', '22:30'].map((schedule) => ({ ...job, schedule }));
     expect(backupTimes(c)).toEqual(['22:30', 'sat 02:00']);
+    c.backup.jobs = ['03:00', '02:00'].map((schedule) => ({ ...job, schedule }));
+    expect(backupTimes(c)).toEqual(['02:00', '03:00']);
     delete c.backup.jobs;
     c.backup.solution = 'veeam';
     expect(backupTimes(c)).toEqual([]);

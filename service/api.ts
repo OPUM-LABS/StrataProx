@@ -485,7 +485,7 @@ async function answer(
     if (round && !rounds) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
     const [, id, action, day] =
-      /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
+      /^\/api\/servers\/([0-9a-f]{16})\/(read|look|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
         path,
       ) ?? [];
     const holes = /^\/api\/security(?:\/([0-9a-f]{16})(?:\/(check|accept|take-back))?)?$/.exec(
@@ -634,6 +634,12 @@ async function answer(
         200,
         await servers.readCluster(text('address'), text('hostKey'), text('password')),
       );
+    // The same for how it is just now: any server that answers will do.
+    if (path === '/api/servers/look')
+      return json(
+        200,
+        await servers.readCluster(text('address'), text('hostKey'), text('password'), true),
+      );
     if (path === '/api/servers/connect')
       return json(
         200,
@@ -664,6 +670,7 @@ async function answer(
       void servers.read(id, peers);
       return json(202, {});
     }
+    if (id && action === 'look') return json(200, await servers.look(id));
     if (id && action === 'connect')
       return json(200, await servers.reconnect(id, text('password'), text('user')));
     if (id && (action === 'disconnect' || action === 'remove')) {

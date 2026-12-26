@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Servers } from '../service/servers.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
 import { Activity } from '../service/activity.ts';
+import { judgeLook } from '../src/engine/lookNow.ts';
 import { SSHD, SshServer } from './sshServer.ts';
 
 const PORT = 20_000 + (process.pid % 20_000);
@@ -156,6 +157,8 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
       ['read --peers 1.1.1.1 --out /tmp/x'],
       ['read\nid'],
       ['bash -c id'],
+      ['look; id'],
+      ['look all'],
     ]) {
       const r = tryKey([], command);
       expect([command, r.status, r.stdout]).toEqual([command, 2, '']);
@@ -170,6 +173,21 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
       `${userInfo().username}@127.0.0.1`,
     ]);
     expect(copy.status).not.toBe(0);
+  });
+
+  it('looks how the servers are just now, with the same key', async () => {
+    const r = await servers.look(id);
+    expect('text' in r && judgeLook(r.text, 'en')?.lines.map((l) => l.text)).toContain(
+      'The server answers.',
+    );
+    // Nothing of it is kept.
+    expect(entry().error).toBeNull();
+    // An older script there knows only how to read.
+    const path = join(ssh.root, DIR, 'read.sh');
+    const current = ssh.file(`${DIR}/read.sh`);
+    writeFileSync(path, current.replace('"$asked" = look', '"$asked" = never'));
+    expect(await servers.look(id)).toEqual({ failed: 'outdated', detail: '' });
+    writeFileSync(path, current);
   });
 
   it('says when the collector on the server is another one', async () => {

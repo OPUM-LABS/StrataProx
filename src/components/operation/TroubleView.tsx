@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, Printer } from 'lucide-react';
+import { ArrowRight, ChevronRight, ExternalLink, Printer } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { troubleCommands, type TroubleStep } from '../../engine/guestTrouble.ts';
 import { buildReport } from '../../engine/report/build.ts';
@@ -9,6 +9,11 @@ import { useExpert } from '../../lib/expert.ts';
 import { toHash, type Route, openPage } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
+import { serverUpdates } from '../../engine/updateRound.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
+import { MayRun, RunStep } from '../guided/RunStep.tsx';
+import { RoundJobContext, useRoundJob, useRunning } from '../guided/roundJob.ts';
+import { Commands } from '../ui/Commands.tsx';
 import { MovedHere } from '../moves/MovedHere.tsx';
 import { ServiceTrouble } from '../services/ServiceTrouble.tsx';
 import { notWell, useServices } from '../services/useServices.ts';
@@ -21,8 +26,10 @@ import { CommandStep } from './CommandStep.tsx';
 import { GuestSelect } from './GuestSelect.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { SheetBlocks } from './SheetBlocks.tsx';
+import { LookPanel } from './LookPanel.tsx';
 import { SlowHere } from './SlowHere.tsx';
 import { useClusterState } from './useOperation.ts';
+import { useLookResult, useLookWay } from './useLookResult.ts';
 import { useLiveGuests } from './useLiveGuests.ts';
 import { useServerViews } from './useServerViews.ts';
 
@@ -73,6 +80,26 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
     const c = sheet.get(id as never);
     return c && <SheetBlocks blocks={c.blocks} />;
   };
+  const canEdit = useMayEdit();
+  const looks = useLookWay().service && canEdit;
+  const jobs = useRoundJob(nothing);
+  const open = (
+    <span className="mt-2 flex flex-wrap gap-2">
+      {servers.map((x) => (
+        <a
+          key={x.node}
+          href={`https://${x.address}:8006`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+        >
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          {s.notLive.open(x.host)}
+          <span className="font-mono text-xs font-normal">{x.address}</span>
+        </a>
+      ))}
+    </span>
+  );
   // Whoever works in the shell begins with it, unless it is about one guest.
   const firstUp = useExpert() && guest === undefined;
   const first = (
@@ -82,46 +109,52 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
   );
   return (
     <OperationPage title={s.title} intro={s.intro}>
-      <Banner tone="info" title={s.notLive.title}>
-        <p>
-          {readAt
-            ? s.notLive.read(
-                new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
-              )
-            : s.notLive.never}
-        </p>
-        <span className="mt-2 flex flex-wrap gap-2">
-          {servers.map((x) => (
-            <a
-              key={x.node}
-              href={`https://${x.address}:8006`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              {s.notLive.open(x.host)}
-              <span className="font-mono text-xs font-normal">{x.address}</span>
-            </a>
-          ))}
-        </span>
-        {servers.length > 1 && <p className="mt-2">{s.notLive.any}</p>}
-      </Banner>
+      {looks ? (
+        <FormSection id="trouble-now" title={s.live.title}>
+          <LookPanel />
+          {servers.length > 0 && (
+            <div className="text-sm">
+              <p>{s.live.openThem}</p>
+              {open}
+            </div>
+          )}
+        </FormSection>
+      ) : (
+        <Banner tone="info" title={s.notLive.title}>
+          <p>
+            {readAt
+              ? s.notLive.read(
+                  new Date(readAt).toLocaleString(dates, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }),
+                )
+              : s.notLive.never}
+          </p>
+          {open}
+          {servers.length > 1 && <p className="mt-2">{s.notLive.any}</p>}
+        </Banner>
+      )}
       {firstUp && first}
       <FormSection id="trouble-what" title={s.what}>
         <Fold title={services.trouble.title} startsOpen={ill}>
           <ServiceTrouble />
         </Fold>
         <Fold title={s.guest.title} startsOpen={guest !== undefined}>
-          <GuestTrouble guest={guest} />
+          <RoundJobContext value={jobs}>
+            <GuestTrouble guest={guest} />
+          </RoundJobContext>
         </Fold>
         {byHeading(sheet.get('emCases')?.blocks ?? []).map((c) =>
           c.title === slow ? (
             <Fold key={c.title} id="trouble-slow" title={c.title}>
               <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="flex min-w-0 flex-col gap-4">
-                  {/* On paper its weak points are a note; here they have a place of their own. */}
-                  <SheetBlocks blocks={c.blocks.filter((b) => b.kind !== 'note')} />
+                  <LookPanel />
+                  <ByHand looks={looks}>
+                    {/* On paper its weak points are a note; here they have a place of their own. */}
+                    <SheetBlocks blocks={c.blocks.filter((b) => b.kind !== 'note')} />
+                  </ByHand>
                 </div>
                 <SlowHere />
               </div>
@@ -158,6 +191,25 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
   );
 }
 
+/** The steps with their commands: away where StrataProx looks itself, but never out of reach. */
+function ByHand({ looks, children }: { looks: boolean; children: ReactNode }) {
+  const t = useT().trouble.live;
+  const expert = useExpert();
+  if (!looks) return children;
+  return (
+    <details className="group/hand text-sm" open={expert || undefined}>
+      <summary className="flex cursor-pointer list-none items-center gap-1 font-medium">
+        <ChevronRight
+          className="h-3.5 w-3.5 transition-transform group-open/hand:rotate-90"
+          aria-hidden
+        />
+        {t.byHand}
+      </summary>
+      <div className="mt-3 flex flex-col gap-4">{children}</div>
+    </details>
+  );
+}
+
 function Go({ route, label }: { route: Route; label: string }) {
   return (
     <a href={toHash(route)} className={link}>
@@ -167,6 +219,7 @@ function Go({ route, label }: { route: Route; label: string }) {
   );
 }
 
+const nothing = () => undefined;
 const TROUBLE_STEPS: readonly TroubleStep[] = [
   ...(['look', 'console', 'others', 'hangs', 'again', 'data'] as const),
 ];
@@ -178,15 +231,38 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
   const [chosen, setChosen] = useState<number | null>(guest ?? null);
   const live = list.find((x) => x.id === chosen);
   const name = live ? `${live.name || live.id} (${live.id})` : g.none;
-  const host = live?.node ?? '';
+  // Where it is just now, when somebody looked; else where it was at the last read.
+  const now = useLookResult()?.guests.find((x) => x.id === chosen);
+  const host = now?.node ?? live?.node ?? '';
   const st = g.steps;
   const expert = useExpert();
   const commands = live && troubleCommands(live);
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const node = serverUpdates(config, servers).find((s) => s.host === host)?.node;
+  const runs = useRunning() !== null && live && node !== undefined;
+  const run = (step: 'guest-start' | 'guest-reboot' | 'guest-force', code: string) =>
+    runs && (
+      <div className="my-2">
+        <RunStep
+          {...{ kind: 'guest', step, node, host, guest: live.id }}
+          {...(step === 'guest-force' ? { confirm: g.forceConfirm(name) } : {})}
+        >
+          <Commands text={code} className="" />
+        </RunStep>
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3">
       {list.length > 0 && (
         <GuestSelect label={g.which} empty={g.none} value={chosen} onChange={setChosen} />
       )}
+      {now && (
+        <p className="text-sm font-medium">
+          {g.justNow(now.running, now.node, String(Math.round(now.cpu * 100)))}
+        </p>
+      )}
+      <MayRun />
       {expert && (
         <p className="text-sm font-medium">
           {!live ? g.chooseForCommands : host ? g.commandsOn(host) : g.commandsAnywhere}
@@ -195,11 +271,25 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
       <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
         {TROUBLE_STEPS.map((x) => (
           <li key={x}>
-            <CommandStep commands={commands?.[x]}>
+            <CommandStep
+              // What StrataProx runs itself has its commands under its button.
+              commands={commands && runs ? { ...commands[x], acts: [] } : commands?.[x]}
+            >
               <InlineCode
                 text={x === 'look' ? st.look(name, host) : x === 'others' ? st.others(host) : st[x]}
               />
             </CommandStep>
+            {/* What does not fit how it is just now is left out. */}
+            {runs &&
+              x === 'look' &&
+              now?.running !== true &&
+              run('guest-start', commands!.look.acts[0]!)}
+            {runs && x === 'hangs' && now?.running !== false && (
+              <div className="flex flex-col">
+                {run('guest-reboot', commands!.hangs.acts[0]!)}
+                {run('guest-force', commands!.hangs.acts.slice(1).join('\n'))}
+              </div>
+            )}
           </li>
         ))}
       </ol>
