@@ -736,11 +736,11 @@ export const service = {
       },
       ownDhcp: 'The install network has a DHCP server already.',
       machineSteps: [
-        'Write the ISO to a USB stick, or attach it to the VM, and boot the machine from it.',
+        'Write the ISO to a USB stick, or attach it over the remote maintenance (iDRAC, iLO, IPMI), and boot the machine from it.',
         'It appears below and stops with a message. That is expected.',
         'Assign it below to a planned server.',
         'Restart it from the ISO. It installs by itself and restarts.',
-        'Remove the ISO, so it starts from its disk. If it stands at “Installation aborted”, type exit there.',
+        'Remove the stick or the ISO, so it starts from its disk. If it stands at “Installation aborted”, type exit there.',
       ],
       locked: {
         servers: 'Opens as soon as one server has Proxmox VE; the others can follow later.',
@@ -829,7 +829,7 @@ export const service = {
       },
       iso: 'The installer ISO',
       isoText:
-        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick or upload it to the hypervisor of your VMs. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
+        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick, or attach it over the remote maintenance of the servers. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
       stored: 'Proxmox VE ISOs in StrataProx',
       storedHint:
         'Kept for every project, also when a deployment ends. Choose the one to build from.',

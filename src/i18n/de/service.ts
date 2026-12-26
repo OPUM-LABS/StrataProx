@@ -736,11 +736,11 @@ export const service: Translation<typeof en> = {
       },
       ownDhcp: 'Das Installationsnetz hat schon einen DHCP-Server.',
       machineSteps: [
-        'Schreib das ISO auf einen USB-Stick oder häng es an die VM, und starte die Maschine davon.',
+        'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI), und starte die Maschine davon.',
         'Sie erscheint unten und hält mit einer Meldung an. Das ist normal.',
         'Weise sie unten einem geplanten Server zu.',
         'Starte sie neu vom ISO. Sie installiert sich selbst und startet neu.',
-        'Entferne das ISO, damit sie von ihrer Disk startet. Steht sie bei „Installation aborted“, tippe dort exit.',
+        'Entferne den Stick oder das ISO, damit sie von ihrer Disk startet. Steht sie bei „Installation aborted“, tippe dort exit.',
       ],
       locked: {
         servers: 'Öffnet sich, sobald ein Server Proxmox VE hat; die anderen können später folgen.',
@@ -830,7 +830,7 @@ export const service: Translation<typeof en> = {
       },
       iso: 'Das Installations-ISO',
       isoText:
-        'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder lade es in den Hypervisor deiner VMs. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Eine neue Bereitstellung braucht ein neues ISO.',
+        'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder häng es über die Fernwartung der Server ein. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Eine neue Bereitstellung braucht ein neues ISO.',
       stored: 'ISOs von Proxmox VE in StrataProx',
       storedHint:
         'Für alle Projekte behalten, auch wenn eine Bereitstellung endet. Wähle das, aus dem gebaut wird.',
