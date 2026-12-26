@@ -100,7 +100,7 @@ export function Finished({ children }: { children: ReactNode }) {
         <Group
           icon={Clock}
           title={t.later(later.length)}
-          text={t.laterText}
+          text={later.length > 0 ? t.laterText : ''}
           steps={later}
           onGo={(s) => go('verify', s)}
           more={t.more}

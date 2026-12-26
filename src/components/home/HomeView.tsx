@@ -192,7 +192,12 @@ function Next({ data }: { data: HomeData }) {
   const item = home.next;
   const planned = card.state === 'planned' && item?.kind === 'plan';
   const { title, text, go, label } = !item
-    ? { title: h.done[card.state], text: h.doneText, go: null, label: '' }
+    ? {
+        title: h.done[card.state],
+        text: home.open.length > 0 ? h.restText : h.doneText,
+        go: null,
+        label: '',
+      }
     : planned
       ? // Nothing of the plan yet: its first page comes first.
         {
@@ -339,7 +344,8 @@ function Facts({ data }: { data: HomeData }) {
         read &&
           (wrong > 0
             ? f.backupWrong(wrong)
-            : day.state.backups.some((l) => l.state === 'pass') &&
+            : config.backup.solution !== 'none' &&
+              day.state.backups.some((l) => l.state === 'pass') &&
               day.state.backups.every((l) => l.state === 'pass') &&
               f.backupWell),
       ],

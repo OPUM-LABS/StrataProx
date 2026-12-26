@@ -68,6 +68,14 @@ describe('one port per server and one switch', () => {
     c.backup.solution = 'none';
     expect(severity(c, 'quorum.two-node-no-qdevice')).toBe('critical');
     expect(severity(c, 'backup.none')).toBe('critical');
+    // Guests start on another server without a backup too: HA is not at risk by it alone.
+    const none = createDefaultConfig(new Date(0));
+    none.backup.solution = 'none';
+    const e = evaluate(none);
+    expect(e.findings.some((f) => f.ruleId === 'backup.none' && f.status === 'open')).toBe(true);
+    const others = e.findings.filter((f) => f.severity === 'critical' && f.category !== 'backup');
+    expect(others).toEqual([]);
+    expect(haReadiness(none, planNetwork(none).derived, e).status).toBe('ready-with-warnings');
     // Whoever runs it can take the responsibility, there and in production.
     for (const id of ['quorum.two-node-no-qdevice', 'backup.none'])
       expect(evaluate(c).findings.find((f) => f.ruleId === id)?.overridable, id).toBe(true);

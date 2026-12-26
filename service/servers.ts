@@ -421,22 +421,30 @@ export class Servers {
     const r = await this.block({ address: name, hostKey }, password, script, user, nas || ipfire);
     if ('output' in r) return r;
     this.log(`Allowed to read ${name}, with its password`);
+    const kind = user === undefined ? '' : ipfire ? 'ipfire' : nas ? 'nas' : 'machine';
+    const known = this.letIn(name, hostKey, kind);
+    if (user !== undefined) {
+      known.signIn = user;
+      this.save();
+    }
+    return { id: known.id };
+  }
+
+  /** The block that lets StrataProx read a Proxmox server. */
+  readerBlock = (): string => readerScript(readKey(this.dataDir));
+
+  /** Notes a server that has the key now, with the host key it was reached with. */
+  letIn(address: string, hostKey: string, kind: Parameters<Servers['add']>[2] = ''): Stored {
+    const at = splitAddress(address);
+    const name = at && at.port !== 22 ? `${at.host}:${at.port}` : (at?.host ?? address);
     const known =
-      this.list.find((s) => s.address === name) ??
-      this.get(
-        this.add(
-          name,
-          hostKey,
-          user === undefined ? '' : ipfire ? 'ipfire' : nas ? 'nas' : 'machine',
-        ),
-      );
-    if (user !== undefined) known.signIn = user;
+      this.list.find((s) => s.address === name) ?? this.get(this.add(name, hostKey, kind));
     known.hostKey = hostKey;
     known.error = null;
     // Unknown until the next read, and no longer the old one.
     known.collector = '';
     this.save();
-    return { id: known.id };
+    return known;
   }
 
   /** The same for a server that is connected, with the host key confirmed before. */

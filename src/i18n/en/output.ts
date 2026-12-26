@@ -209,6 +209,10 @@ export const output = {
           ? 'The design is not finished: 1 thing is open'
           : `The design is not finished: ${n} things are open`,
       text: 'Finish it before you install anything. What you set up now would have to be changed on the servers later, and some of it cannot be changed.',
+      late: (n: number) =>
+        n === 1 ? '1 thing in the design is open' : `${n} things in the design are open`,
+      lateText:
+        'Parts of the plan are set up already. What you change in the design now may have to be changed on the servers too.',
       more: (n: number) => `and ${n} more`,
       go: 'Go on with the design',
     },
@@ -614,7 +618,7 @@ export const output = {
         mostly: (alone: boolean) =>
           `The ${alone ? 'server' : 'cluster'} runs. What could be read is in order`,
         good: (alone: boolean) =>
-          `The ${alone ? 'server' : 'cluster'} runs, and everything is in order`,
+          `The ${alone ? 'server' : 'cluster'} runs, and no fault was found on it`,
       },
       counts: {
         now: (n: number) => `${n} now`,

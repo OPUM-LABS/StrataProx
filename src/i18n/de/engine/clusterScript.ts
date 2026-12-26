@@ -186,6 +186,14 @@ export const clusterScript: Translation<typeof en> = {
       '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu einlesen und dieses Skript neu herunterladen.',
     osdsEnough: '= %s: alle %s geplanten OSDs sind da, darum bleibt jede andere Disk unberührt',
     osdExists: '= %s: /dev/%s ist ein OSD',
+    osdsFew: '! %s: %s von %s geplanten OSDs (%s).',
+    osdsNotEmpty:
+      '  Nicht leer, darum nicht angerührt: %s. Um sie zu verwenden, lösche sie zuerst: in der Weboberfläche unter Server → Disks, mit dem Knopf „Wipe Disk“ (so heisst er auf Englisch). Alles darauf geht verloren. Danach dieses Skript erneut ausführen.',
+    osdsOtherKind:
+      '  Frei, aber von einer anderen Art als geplant: %s. Um sie zu verwenden, ändere die Disk-Art in der Planung (Schritt Speicher) und führe dieses Skript erneut aus.',
+    osdsNoDisk:
+      '  Beim Auslesen des Servers war keine andere freie Disk dieser Art da. Baue die Disks ein, lies den Server neu aus und führe dieses Skript erneut aus, oder plane weniger.',
+    firewallOn: '= Die Firewall ist eingeschaltet, und ihre Regeln sind wie geplant.',
     diskHasData:
       '! %s: /dev/%s ist nicht leer (Partitionen oder Dateisystem). Übersprungen: Dieses Skript löscht nie eine Disk.',
     askOsd: 'Auf %s /dev/%s (%s) ein OSD anlegen? Alles auf der Disk geht verloren.',

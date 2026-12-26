@@ -102,10 +102,15 @@ export const script = {
     upgradeGuests:
       'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.',
     askReload: 'Apply the new network configuration now (ifreload -a)?',
-    reloadLater: 'Not applied. Later, from the console: ifreload -a',
+    reloadLater: 'Not applied. Later: run this script again, it asks once more.',
     upgradeHint: 'Updates not installed. Later: run this script again.',
     changed: 'Changed: %s',
     nothingChanged: 'Nothing needed to change.',
+    settled: 'The settings are as planned.',
+    stillOpen: 'i Still open: %s. To make up for it, run this script again.',
+    open: { updates: 'the updates', network: 'the new network', restart: 'the restart' },
+    networkNeedsNames:
+      'i Network configuration not written: it needs the names of the cards above.',
     tick: 'Tick the matching steps in the StrataProx plan.',
   },
 };

@@ -33,8 +33,12 @@ export function OpenDesignList() {
 /** Above the plan while the design is not finished: what is set up now would have to change. */
 export function DesignUnfinished({
   short = false,
+  late = false,
 }: {
-  /** The Overview has all of it. */ short?: boolean;
+  /** The Overview has all of it. */
+  short?: boolean;
+  /** Something is set up already: too late to say that the design comes first. */
+  late?: boolean;
 }) {
   const t = useT();
   const u = t.output.view.unfinished;
@@ -56,8 +60,8 @@ export function DesignUnfinished({
       </p>
     );
   return (
-    <Banner tone="warning" title={u.title(open.length)}>
-      <p>{u.text}</p>
+    <Banner tone="warning" title={late ? u.late(open.length) : u.title(open.length)}>
+      <p>{late ? u.lateText : u.text}</p>
       <div className="mt-1">
         <OpenDesignList />
       </div>

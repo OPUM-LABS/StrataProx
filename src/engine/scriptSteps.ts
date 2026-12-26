@@ -1,6 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Messages } from '../i18n/index.ts';
 import { isMember, type Deployment, type DeployRun } from '../lib/serviceTypes.ts';
+import { leftOutLines, openIn, type OpenPart } from '../lib/scriptOutput.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 
 /**
@@ -54,14 +55,13 @@ const parts = (e: Engine): Record<ScriptStep, [title: string, steps: string[]][]
   };
 };
 
-/** Lines without a `!` that still say a part was left out. */
-const leftOut = (e: Engine): string[] => [
-  e.clusterScript.msg.osdSkipped,
-  e.clusterScript.msg.pbsLater,
-  e.script.msg.upgradeHint,
-  e.script.msg.reloadLater,
-  e.script.msg.subscription,
-];
+/** The steps that wait for what the setup script says is still open. */
+const WAITS_FOR: Record<OpenPart, string[]> = {
+  updates: ['repos.upgrade'],
+  network: ['network.pinning', 'network.deploy'],
+  // “Install all updates and reboot”.
+  restart: ['repos.upgrade'],
+};
 
 /** The steps a line of “Still to do by you” belongs to. */
 function laterSteps(e: Engine, line: string): string[] {
@@ -96,7 +96,7 @@ export function stepsDoneIn(step: ScriptStep, output: string): string[] {
   const open = new Set<string>();
   for (const { engine: e } of Object.values(MESSAGES)) {
     const titles = new Map(parts(e)[step]);
-    const left = new Set(leftOut(e));
+    const left = new Set(leftOutLines(e));
     let now: string[] = [];
     let later = false;
     for (const line of lines) {
@@ -109,6 +109,7 @@ export function stepsDoneIn(step: ScriptStep, output: string): string[] {
       else if (line.startsWith('! ') || left.has(line)) now.forEach((id) => open.add(id));
     }
   }
+  for (const part of openIn(output)) WAITS_FOR[part].forEach((id) => open.add(id));
   return [...done].filter((id) => !open.has(id));
 }
 

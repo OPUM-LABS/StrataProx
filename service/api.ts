@@ -102,6 +102,7 @@ async function deployApi(
   path: string,
   query: URLSearchParams,
   given: Given | null,
+  { servers, customers }: Pick<Asked, 'servers' | 'customers'>,
 ): Promise<ApiAnswer | null> {
   const n = Number(/^log\/(\d{1,9})$/.exec(path)?.[1]);
   if (path === '' && !given) return json(200, { deployment: all.get(id)?.state() ?? null });
@@ -178,6 +179,14 @@ async function deployApi(
     case 'iso/remove':
       d.iso.remove(textIn(given, 'name'));
       return json(200, {});
+    case 'keep-reading': {
+      const r = await d.letRead(servers.readerBlock());
+      if ('output' in r) return json(200, r);
+      const known = servers.hostKeyOf(r.address) !== undefined;
+      const made = servers.letIn(r.address, r.hostKey).id;
+      if (!known) customers.giveServer(made, customers.ofProject(id));
+      return json(200, { id: made });
+    }
     case 'witness/block':
       return json(200, { block: await d.witnessBlock() });
     case 'witness/prepare':
@@ -499,7 +508,8 @@ async function answer(
         return json(200, security!.state(holes[1]));
       }
       if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
-      if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
+      if (deploy)
+        return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null, asked);
       if (project) {
         // The page says with it which one it has open.
         const open = query.get('open') ?? '';
@@ -590,7 +600,8 @@ async function answer(
       return json(202, {});
     }
     if (deploy && !deploy[1]) return null;
-    if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
+    if (deploy)
+      return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given, asked);
     if (project) return projectApi(asked, project[1] ?? '', given);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
     if (round) return roundApi(rounds!, round[1]!, round[2] ?? '', given);

@@ -75,6 +75,21 @@ describe('steps the output of a script shows as done', () => {
       expect(stepsDoneIn('cluster', later)).toEqual(['security.firewall']);
     });
 
+  for (const [locale, { engine: e }] of Object.entries(MESSAGES))
+    it(`leaves the steps open that a refusal is about (${locale})`, () => {
+      const { sections, msg } = e.script;
+      const ran = (...parts: string[]) =>
+        [
+          ...[sections.repos, sections.upgrade, sections.nics, sections.network].map((s) => `== ${s} ==`), // prettier-ignore
+          msg.settled,
+          msg.stillOpen.replace('%s', parts.join(', ')),
+        ].join('\n');
+      const { updates, network, restart } = msg.open;
+      expect(stepsDoneIn('setup', ran(updates))).toEqual(['repos.configure', 'network.pinning', 'network.deploy']); // prettier-ignore
+      expect(stepsDoneIn('setup', ran(updates, network))).toEqual(['repos.configure']);
+      expect(stepsDoneIn('setup', ran(restart))).not.toContain('repos.upgrade');
+    });
+
   it('knows the section of every step a script carries out', () => {
     // Joining and the second backup server are not told by the output of these scripts.
     const untold = new Set(['cluster.join', 'backup.offsite']);

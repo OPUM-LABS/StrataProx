@@ -23,6 +23,8 @@ export interface OutputSection {
   lines: OutputLine[];
   problems: number;
   changes: number;
+  /** Something in it was refused or waits, which is no problem but not done either. */
+  open: boolean;
 }
 
 const MARKS: Record<string, OutputMark> = {
@@ -43,6 +45,51 @@ export const leftOutIn = (output: string): number => {
   return output.split('\n').filter((l) => says.has(l.trimEnd())).length;
 };
 
+/** Lines without a `!` that still say a part was left out. */
+export const leftOutLines = (e: (typeof MESSAGES)['en']['engine']): string[] => [
+  e.clusterScript.msg.osdSkipped,
+  e.clusterScript.msg.pbsLater,
+  e.script.msg.upgradeHint,
+  e.script.msg.reloadLater,
+  e.script.msg.subscription,
+];
+const saysLeftOut = (() => {
+  let lines: Set<string> | null = null;
+  return (line: string) =>
+    (lines ??= new Set(Object.values(MESSAGES).flatMap((m) => leftOutLines(m.engine)))).has(line) ||
+    openIn(line).length > 0;
+})();
+
+/** What the setup script names as refused or still waiting, in its last line. */
+export type OpenPart = 'updates' | 'network' | 'restart';
+
+export function openIn(output: string): OpenPart[] {
+  const found = new Set<OpenPart>();
+  for (const { engine } of Object.values(MESSAGES)) {
+    const { stillOpen, open } = engine.script.msg;
+    const [before, after] = stillOpen.split('%s') as [string, string];
+    for (const raw of output.split('\n')) {
+      const line = raw.trimEnd();
+      if (!line.startsWith(before) || !line.endsWith(after)) continue;
+      const named = line.slice(before.length, line.length - after.length).split(', ');
+      for (const [part, name] of Object.entries(open) as [OpenPart, string][])
+        if (named.includes(name)) found.add(part);
+    }
+  }
+  return [...found];
+}
+
+/** Did a dry run find every setting as planned? Something refused before may still be open. */
+export function nothingIn(output: string): boolean {
+  const says = new Set(
+    Object.values(MESSAGES).flatMap(({ engine: { script } }) => [
+      script.msg.nothingChanged,
+      script.msg.settled,
+    ]),
+  );
+  return output.split('\n').some((l) => says.has(l.trimEnd()));
+}
+
 /**
  * Without what only somebody who runs the scripts by hand has to do: in the app the steps are
  * ticked by themselves. The scripts stay as they are, or every server would count as set up by
@@ -61,7 +108,7 @@ export function summarizeOutput(text: string): OutputSection[] {
   let inDiff = false;
   let indent = 0;
   const open = (title: string) => {
-    section = { title, lines: [], problems: 0, changes: 0 };
+    section = { title, lines: [], problems: 0, changes: 0, open: false };
     sections.push(section);
     last = null;
     inCommand = false;
@@ -90,6 +137,7 @@ export function summarizeOutput(text: string): OutputSection[] {
       open(title[1]!);
       continue;
     }
+    if (section && saysLeftOut(line)) (section as OutputSection).open = true;
     const mark = MARKS[line[0]!];
     if (mark && line[1] === ' ') {
       if (!section) open('');

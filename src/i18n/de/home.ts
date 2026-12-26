@@ -35,6 +35,7 @@ export const home: Translation<typeof en> = {
       building: 'Nichts ist offen',
       running: 'Im Moment braucht dich nichts',
     },
+    restText: 'Was sonst offen ist, steht unten.',
     doneText: 'StrataProx sagt es hier, wenn sich das ändert.',
   },
   open: {

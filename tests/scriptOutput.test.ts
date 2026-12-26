@@ -52,6 +52,21 @@ describe('the summary of a script output', () => {
     ]);
   });
 
+  it('does not call a part right that was refused', () => {
+    for (const { engine } of Object.values(MESSAGES)) {
+      const { msg, sections } = engine.script;
+      const out = [
+        `== ${sections.upgrade} ==`,
+        msg.upgradeHint,
+        `== ${sections.hosts} ==`,
+        '= /etc/hosts: unchanged',
+        `== ${sections.done} ==`,
+        msg.stillOpen.replace('%s', msg.open.updates),
+      ].join('\n');
+      expect(summarizeOutput(out).map((x) => x.open)).toEqual([true, false, true]);
+    }
+  });
+
   it('leaves out what a command prints, and keeps the details of a line', () => {
     expect(s[0]!.lines.map((l) => [l.mark, l.text])).toEqual([
       ['text', 'Reading package lists...'],

@@ -36,10 +36,13 @@ export function haReadiness(
         : t.impossible.detailStandalone,
     };
   }
-  const critical = e.counts.critical;
+  // Without a backup guests still start on another server: that is no matter of HA.
+  const critical = e.findings.filter(
+    (f) => f.status === 'open' && f.severity === 'critical' && f.category !== 'backup',
+  ).length;
   // Someone answers for an accepted critical finding; it is there all the same.
   const answered = e.findings.filter((f) => f.status === 'accepted' && f.severity === 'critical');
-  const warnings = e.counts.warning + answered.length;
+  const warnings = e.counts.warning + answered.length + (e.counts.critical - critical);
   if (critical > 0) {
     return {
       status: 'blocked',

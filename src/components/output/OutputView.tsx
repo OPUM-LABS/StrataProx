@@ -275,7 +275,12 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
             // There the start of the deployment names it.
             !(tab === 'node' && fromApp) &&
             !deployment &&
-            total.done === 0)) && <DesignUnfinished short={tab !== 'overview'} />}
+            total.done === 0)) && (
+          <DesignUnfinished
+            short={tab !== 'overview'}
+            late={Boolean(deployment) || total.done > 0 || Boolean(config.meta.running)}
+          />
+        )}
 
       {canDeploy && !config.meta.running && modeMatters && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

@@ -574,7 +574,7 @@ export const service: Translation<typeof en> = {
       early: 'Die Bereitstellung wurde beendet, bevor alles getan war',
       at: (at) => `Beendet am ${at}.`,
       ready: 'Du kannst jetzt VMs darauf anlegen.',
-      noStorage: 'Es gibt noch keinen Speicher für VMs: Das kommt als Nächstes.',
+      noStorage: 'Der Speicher für VMs ist noch nicht vollständig: Das kommt als Nächstes.',
       earlyText: 'Was sie getan hat, bleibt. Der Rest geht von Hand, mit den Schritten unten.',
       goOn: 'Weiter mit dem, was offen ist',
       goVerify: 'Weiter mit den Tests',
@@ -584,7 +584,12 @@ export const service: Translation<typeof en> = {
       open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
       openText: 'Von Hand, je mit ihren Befehlen:',
       nothingOpen: 'Nichts ist offen',
-      later: (n) => (n === 1 ? '1 Prüfung kann warten' : `${n} Prüfungen können warten`),
+      later: (n) =>
+        n === 0
+          ? 'Alle Prüfungen sind gemacht'
+          : n === 1
+            ? '1 Prüfung kann warten'
+            : `${n} Prüfungen können warten`,
       laterText: 'Am besten in den ersten Tagen, bevor sich andere darauf verlassen:',
       more: (n) => `und ${n} weitere`,
       again: 'Server noch einmal einrichten …',
@@ -752,8 +757,8 @@ export const service: Translation<typeof en> = {
           text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Sie stehen rot bei diesem Server. Löse sie und führe das Skript noch einmal aus.',
         },
         leftOut: {
-          title: (host) => `über die ausgelassenen Disks auf ${host} entscheiden`,
-          text: 'An ihnen wurde nichts geändert. Um sie zu verwenden, führe das Skript erneut aus: Es fragt noch einmal. Sollen sie draussen bleiben, plane in der Planung weniger Disks pro Server.',
+          title: (host) => `über das Ausgelassene auf ${host} entscheiden`,
+          text: 'Du hast Nein gesagt, als das Skript fragte; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führe das Skript erneut aus: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
         },
         finish: {
           title: () => 'das Ergebnis ansehen und die Bereitstellung beenden',
@@ -853,6 +858,12 @@ export const service: Translation<typeof en> = {
         `Seit ${at} hat sie sich nicht gemeldet. Schau auf ihren Bildschirm oder in ihre Fernwartung. Eine Anmeldung: Sie ist von ihrer Disk mit einer älteren Installation gestartet; stell das ISO in der Boot-Reihenfolge an die erste Stelle und starte sie neu. „Installation aborted“: Tippe dort exit.`,
       askedInVain: (at) =>
         `Sie hat am ${at} nochmals gefragt, aber StrataProx konnte ihr die Antwort nicht geben. Nimm sie zurück und weise sie neu zu.`,
+      goesOn: (host) =>
+        `Du hast sie zurückgenommen, während sie sich${host ? ` als ${host}` : ''} installierte: Das geht weiter, denn StrataProx kann es von hier aus nicht anhalten. Um es anzuhalten, schalte die Maschine aus. Zuweisen kannst du sie schon; starte sie danach nochmals vom ISO.`,
+      goesOnAssigned:
+        'Ihre frühere Installation läuft vielleicht noch. Starte die Maschine nochmals vom ISO: Dann bekommt sie die neue Antwort.',
+      tooLateConfirm: (host) =>
+        `Diese Maschine hat ihre Antwort schon und installiert sich als ${host}. Das Zurücknehmen hält das nicht an, und ihre Boot-Disks werden gelöscht. Um es anzuhalten, schalte die Maschine aus. Trotzdem zurücknehmen?`,
       installAgain: 'Neu installieren',
       againConfirm: (host) =>
         `${host} neu installieren? Die Maschine ist dann wieder als neu aufgeführt; weise sie zu und starte sie vom ISO. Ihre Boot-Disks werden dabei gelöscht.`,
@@ -1092,6 +1103,9 @@ export const service: Translation<typeof en> = {
         n === 1
           ? 'Du hast 1 Disk ausgelassen. Um sie doch zu verwenden, das Skript erneut ausführen'
           : `Du hast ${n} Disks ausgelassen. Um sie doch zu verwenden, das Skript erneut ausführen`,
+      open: (parts) =>
+        `Noch offen: ${parts.join(', ')}. Führe das Einrichtungsskript erneut aus: Es fragt noch einmal`,
+      parts: { updates: 'die Updates', network: 'das neue Netzwerk', restart: 'der Neustart' },
       waits: {
         setup:
           'Fürs Erste fertig. Der Cluster folgt, wenn auch die anderen Server eingerichtet sind',
@@ -1132,6 +1146,8 @@ export const service: Translation<typeof en> = {
       confirm: (script, host) =>
         `${script} auf ${host}? Das ändert den Server. Bevor das Skript das Netzwerk neu lädt, Disks löscht oder neu startet, fragt es hier.`,
       confirmJoin: (host, cluster) => `${host} dem Cluster ${cluster} beitreten lassen?`,
+      confirmOldDisks: (host, disks) =>
+        `${host} hat noch Disks mit alten Daten: ${disks}. Das Cluster-Skript lässt sie aus, und sobald der Server im Cluster ist, löscht StrataProx sie nicht mehr. Um sie zu verwenden, brich ab und lösche sie zuerst.`,
       confirmStop: (host) =>
         `Skript auf ${host} stoppen? Was es gerade tat, bleibt halb fertig. Später erneut ausführen, um weiterzumachen.`,
       title: 'Verbinden und einrichten',
@@ -1250,6 +1266,7 @@ export const service: Translation<typeof en> = {
       problems: (n) => (n === 1 ? '1 Problem' : `${n} Probleme`),
       changes: (n) => (n === 1 ? '1 Änderung' : `${n} Änderungen`),
       allRight: 'alles richtig',
+      stillOpen: 'noch offen',
       diff: 'Änderung zeigen',
       marks: {
         ok: 'Richtig',
@@ -1292,6 +1309,12 @@ export const service: Translation<typeof en> = {
     end: {
       title: 'Bereitstellung beenden',
       text: 'Entfernt den Schlüssel von allen verbundenen Servern und löscht ihn danach hier, samt der Ausgabe aller Läufe.',
+      keepReading: 'Die Server für den Betrieb verbunden lassen',
+      keepReadingText: (host) =>
+        `StrataProx liest die Server dann jede Nacht und zeigt, wie es ihnen geht, und du musst sie nicht nochmals verbinden. Dafür bleibt auf ${host} ein Schlüssel, der nur den Collector starten kann, und der liest nur. Unter Verbindungen kannst du ihn jederzeit entfernen.`,
+      notRead: 'Die Verbindung für den Betrieb liess sich nicht einrichten',
+      notReadText:
+        'Die Bereitstellung ist nicht beendet. Beende sie ohne die Verbindung und verbinde die Server später unter Verbindungen, mit dem Root-Passwort.',
       button: 'Beenden und Schlüssel entfernen',
       confirm: 'Bereitstellung beenden? Ihr Schlüssel und die Ausgabe aller Läufe werden gelöscht.',
       running: (hosts) =>

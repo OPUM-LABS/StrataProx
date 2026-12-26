@@ -250,6 +250,30 @@ describe('a run that reports problems', () => {
     expect(deployProgress(both)[0]!.chosen).toBeUndefined();
   });
 
+  it('does not forget what somebody refused in the setup script', () => {
+    const before = [run(1, 'check')];
+    const refused = (open: DeployRun['open'], dry = false): DeployRun => ({
+      ...run(2, 'setup'),
+      ...(dry ? { apply: false, nothing: true } : {}),
+      open,
+    });
+    for (const dry of [false, true]) {
+      // Without the planned network it is not set up; the updates are a choice.
+      const net = deployment([refused(['updates', 'network'], dry), ...before]);
+      expect(deployProgress(net)[0]).toMatchObject({ stage: 'setup', open: ['updates', 'network'] }); // prettier-ignore
+      const updates = deployment([refused(['updates'], dry), ...before]);
+      expect(deployProgress(updates)[0]).toMatchObject({
+        stage: 'services',
+        left: { setup: 1 },
+        chosen: 1,
+        open: ['updates'],
+      });
+    }
+    // It restarts now: the next run tells.
+    const restarts = deployment([{ ...refused(['updates']), reboot: true }, ...before]);
+    expect(deployProgress(restarts)[0]).toEqual({ stage: 'setup', next: true, waits: null });
+  });
+
   it('knows whether servers are still being set up, when reading them would be too early', () => {
     const through = [run(3, 'cluster'), run(2, 'setup'), run(1, 'check')];
     expect(stillSettingUp(deployment(through))).toBe(false);

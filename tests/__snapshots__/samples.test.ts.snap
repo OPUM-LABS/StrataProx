@@ -372,6 +372,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -549,8 +551,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -558,6 +562,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -639,6 +644,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -706,9 +713,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -769,7 +779,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -794,14 +806,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -818,7 +833,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -993,6 +1020,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -1170,8 +1199,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -1179,6 +1210,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -1260,6 +1292,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -1327,9 +1361,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -1390,7 +1427,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -1415,14 +1454,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -1439,7 +1481,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -2268,7 +2322,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -2309,6 +2372,12 @@ IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -3316,6 +3385,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -3493,8 +3564,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -3502,6 +3575,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -3584,6 +3658,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -3651,9 +3727,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -3738,7 +3817,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -3763,14 +3844,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -3787,7 +3871,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -3982,6 +4078,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -4159,8 +4257,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -4168,6 +4268,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -4250,6 +4351,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -4317,9 +4420,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -4404,7 +4510,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -4429,14 +4537,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -4453,7 +4564,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -4648,6 +4771,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -4825,8 +4950,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -4834,6 +4961,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -4916,6 +5044,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -4983,9 +5113,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -5070,7 +5203,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -5095,14 +5230,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -5119,7 +5257,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -5943,7 +6093,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -5993,6 +6152,12 @@ IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -6173,12 +6338,18 @@ done
 section 'Ceph OSDs and pool'
 # osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,
 # unless the server has as many OSDs as planned.
-LEFT_OUT=0
+# HAVE counts per server: OSDs that exist, and planned disks this run says something about.
+LEFT_OUT=0 HAVE=0
+# disk_of NODE SERIAL NAME: the name a disk has now, which can change with a restart.
+disk_of() {
+  on "$1" lsblk -dn -o NAME,SERIAL | awk -v s="$2" -v n="$3" '!f && ((s != "" && $2 == s) || (s == "" && $1 == n)) { print $1; f = 1 }' || true
+}
 osd() {
   local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs
-  dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true
+  dev="$(disk_of "$node" "$serial" "$name")"
   if [ -z "$dev" ]; then
     msg '! %s: disk %s (serial %s) not found. Read the server again and download this script again.' "$node" "$name" "$serial"
+    HAVE=$((HAVE + 1))
     return 0
   fi
   parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true
@@ -6191,6 +6362,7 @@ osd() {
     msg '= %s: all %s planned OSDs exist, so no other disk is used' "$node" "$planned"
     return 0
   fi
+  HAVE=$((HAVE + 1))
   if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then
     msg '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.' "$node" "$dev"
     return 0
@@ -6201,6 +6373,24 @@ osd() {
     return 0
   fi
   run "$node" pveceph osd create "/dev/$dev"
+}
+# osd_gap NODE PLANNED KIND OTHERS [SERIAL NAME SIZE]...: say why a server has fewer OSDs than
+# planned. The disks given were not empty when it was read; those of the system are left out.
+osd_gap() {
+  local node="$1" planned="$2" kind="$3" others="$4" dev full=
+  shift 4
+  if [ "$HAVE" -ge "$planned" ]; then return 0; fi
+  while [ $# -ge 3 ]; do
+    dev="$(disk_of "$node" "$1" "$2")"
+    if [ -n "$dev" ] && ! grep -qE 'ceph|/|rpool|SWAP' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then
+      full="\${full:+$full; }$dev ($3)"
+    fi
+    shift 3
+  done
+  msg '! %s: %s of the %s planned OSDs (%s).' "$node" "$HAVE" "$planned" "$kind"
+  if [ -n "$full" ]; then msg '  Not empty, so left alone: %s. To use them, first clear them: in the web interface under the server → Disks → “Wipe Disk”. Everything on them is lost. Then run this script again.' "$full"; fi
+  if [ -n "$others" ]; then msg '  Free, but of another kind than planned: %s. To use them, change the disk type in the design (Storage step) and run this script again.' "$others"; fi
+  if [ -z "$full$others" ]; then msg '  No other free disk of this kind was there when the server was read. Add the disks, read the server again and run this script again, or plan fewer.'; fi
 }
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
@@ -7153,6 +7343,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -7338,8 +7530,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -7347,6 +7541,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -7429,6 +7624,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -7496,9 +7693,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -7576,7 +7776,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -7601,14 +7803,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -7625,7 +7830,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -7834,6 +8051,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -8019,8 +8238,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -8028,6 +8249,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -8110,6 +8332,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -8177,9 +8401,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -8257,7 +8484,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -8282,14 +8511,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -8306,7 +8538,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -8515,6 +8759,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -8700,8 +8946,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -8709,6 +8957,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -8791,6 +9040,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -8858,9 +9109,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -8938,7 +9192,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -8963,14 +9219,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -8987,7 +9246,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -9878,7 +10149,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -9928,6 +10208,12 @@ IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -10109,12 +10395,18 @@ done
 section 'Ceph OSDs and pool'
 # osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,
 # unless the server has as many OSDs as planned.
-LEFT_OUT=0
+# HAVE counts per server: OSDs that exist, and planned disks this run says something about.
+LEFT_OUT=0 HAVE=0
+# disk_of NODE SERIAL NAME: the name a disk has now, which can change with a restart.
+disk_of() {
+  on "$1" lsblk -dn -o NAME,SERIAL | awk -v s="$2" -v n="$3" '!f && ((s != "" && $2 == s) || (s == "" && $1 == n)) { print $1; f = 1 }' || true
+}
 osd() {
   local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs
-  dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true
+  dev="$(disk_of "$node" "$serial" "$name")"
   if [ -z "$dev" ]; then
     msg '! %s: disk %s (serial %s) not found. Read the server again and download this script again.' "$node" "$name" "$serial"
+    HAVE=$((HAVE + 1))
     return 0
   fi
   parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true
@@ -10127,6 +10419,7 @@ osd() {
     msg '= %s: all %s planned OSDs exist, so no other disk is used' "$node" "$planned"
     return 0
   fi
+  HAVE=$((HAVE + 1))
   if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then
     msg '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.' "$node" "$dev"
     return 0
@@ -10137,6 +10430,24 @@ osd() {
     return 0
   fi
   run "$node" pveceph osd create "/dev/$dev"
+}
+# osd_gap NODE PLANNED KIND OTHERS [SERIAL NAME SIZE]...: say why a server has fewer OSDs than
+# planned. The disks given were not empty when it was read; those of the system are left out.
+osd_gap() {
+  local node="$1" planned="$2" kind="$3" others="$4" dev full=
+  shift 4
+  if [ "$HAVE" -ge "$planned" ]; then return 0; fi
+  while [ $# -ge 3 ]; do
+    dev="$(disk_of "$node" "$1" "$2")"
+    if [ -n "$dev" ] && ! grep -qE 'ceph|/|rpool|SWAP' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then
+      full="\${full:+$full; }$dev ($3)"
+    fi
+    shift 3
+  done
+  msg '! %s: %s of the %s planned OSDs (%s).' "$node" "$HAVE" "$planned" "$kind"
+  if [ -n "$full" ]; then msg '  Not empty, so left alone: %s. To use them, first clear them: in the web interface under the server → Disks → “Wipe Disk”. Everything on them is lost. Then run this script again.' "$full"; fi
+  if [ -n "$others" ]; then msg '  Free, but of another kind than planned: %s. To use them, change the disk type in the design (Storage step) and run this script again.' "$others"; fi
+  if [ -z "$full$others" ]; then msg '  No other free disk of this kind was there when the server was read. Add the disks, read the server again and run this script again, or plan fewer.'; fi
 }
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
@@ -11128,6 +11439,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -11305,8 +11618,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -11314,6 +11629,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -11396,6 +11712,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -11463,9 +11781,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -11550,7 +11871,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -11575,14 +11898,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -11599,7 +11925,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -11794,6 +12132,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -11971,8 +12311,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -11980,6 +12322,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -12062,6 +12405,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -12129,9 +12474,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -12216,7 +12564,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -12241,14 +12591,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -12265,7 +12618,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -12460,6 +12825,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -12637,8 +13004,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -12646,6 +13015,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -12728,6 +13098,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -12795,9 +13167,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -12882,7 +13257,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -12907,14 +13284,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -12931,7 +13311,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -13755,7 +14147,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -13802,6 +14203,12 @@ IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -14735,6 +15142,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -14912,8 +15321,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -14921,6 +15332,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -15003,6 +15415,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -15070,9 +15484,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -15146,7 +15563,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -15171,14 +15590,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -15195,7 +15617,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -15379,6 +15813,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -15556,8 +15992,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -15565,6 +16003,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -15647,6 +16086,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -15714,9 +16155,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -15790,7 +16234,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -15815,14 +16261,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -15839,7 +16288,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -16023,6 +16484,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -16200,8 +16663,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -16209,6 +16674,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -16291,6 +16757,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -16358,9 +16826,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -16434,7 +16905,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -16459,14 +16932,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -16483,7 +16959,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -17296,7 +17784,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -17338,6 +17835,12 @@ IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -18523,6 +19026,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -18700,8 +19205,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -18709,6 +19216,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -18792,6 +19300,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -18859,9 +19369,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -18946,7 +19459,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -18971,14 +19486,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -18995,7 +19513,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -19191,6 +19721,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -19368,8 +19900,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -19377,6 +19911,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -19460,6 +19995,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -19527,9 +20064,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -19614,7 +20154,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -19639,14 +20181,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -19663,7 +20208,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -19859,6 +20416,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -20036,8 +20595,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -20045,6 +20606,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -20128,6 +20690,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -20195,9 +20759,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -20282,7 +20849,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -20307,14 +20876,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -20331,7 +20903,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -20527,6 +21111,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -20704,8 +21290,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -20713,6 +21301,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -20796,6 +21385,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -20863,9 +21454,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -20950,7 +21544,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -20975,14 +21571,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -20999,7 +21598,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -21845,7 +22456,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -21893,6 +22513,12 @@ IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -23100,6 +23726,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -23277,8 +23905,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -23286,6 +23916,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -23369,6 +24000,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -23436,9 +24069,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -23523,7 +24159,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -23548,14 +24186,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -23572,7 +24213,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -23768,6 +24421,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -23945,8 +24600,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -23954,6 +24611,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -24037,6 +24695,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -24104,9 +24764,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -24191,7 +24854,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -24216,14 +24881,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -24240,7 +24908,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -24436,6 +25116,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -24613,8 +25295,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -24622,6 +25306,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -24705,6 +25390,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -24772,9 +25459,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -24859,7 +25549,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -24884,14 +25576,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -24908,7 +25603,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -25104,6 +25811,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -25281,8 +25990,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -25290,6 +26001,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -25373,6 +26085,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -25440,9 +26154,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -25527,7 +26244,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -25552,14 +26271,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -25576,7 +26298,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -26422,7 +27156,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -26470,6 +27213,12 @@ IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'
@@ -27356,6 +28105,8 @@ APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0
 SYSNET="\${STRATAPROX_SYSNET:-/sys/class/net}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PENDING=()
+# What was refused or still waits, so the next run does not take the server for done.
+OPEN_UPDATES=0 OPEN_NETWORK=0 OPEN_RESTART=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -27533,8 +28284,10 @@ fi
 if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
+  OPEN_UPDATES=1
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
+  OPEN_UPDATES=1
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -27542,6 +28295,7 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
     run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
+  OPEN_UPDATES=1
   msg 'Updates not installed. Later: run this script again.'
 fi
 
@@ -27617,6 +28371,8 @@ else
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
+    else
+      OPEN_NETWORK=1
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -27684,9 +28440,12 @@ if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "\${#MGMT[@]}" -gt 0 ] && [ -
   fi
 fi
 if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then
+  OPEN_NETWORK=1
   msg '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.'
 elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then
-  if [ "$PINNED" -eq 1 ]; then msg 'The network configuration follows after the reboot, once the cards have their names.'; else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
+  if [ "$PINNED" -eq 1 ]; then OPEN_NETWORK=1; msg 'The network configuration follows after the reboot, once the cards have their names.'
+  elif [ "$OPEN_NETWORK" -eq 1 ]; then msg 'i Network configuration not written: it needs the names of the cards above.'
+  else msg '! Network configuration not written: it would name cards that do not exist and cut this server off.'; fi
 else
   # What runs now, until it is reloaded: gone after a restart, which loads the new file anyway.
   if [ "$APPLY" -eq 1 ] && [ ! -e "$NETOLD" ] && [ -f /etc/network/interfaces ]; then cp /etc/network/interfaces "$NETOLD"; fi
@@ -27728,7 +28487,9 @@ source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NETOLD"; fi
-if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
+# Written before but never loaded: refused then, and the server has not restarted since.
+if [ "$APPLY" -eq 0 ] && { pending /etc/network/interfaces || [ -e "$NETOLD" ]; }; then
+  OPEN_NETWORK=1
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
   # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
@@ -27753,14 +28514,17 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if confirm 'Apply the new network configuration now (ifreload -a)?'; then
       reload_network
     else
-      msg 'Not applied. Later, from the console: ifreload -a'
+      OPEN_NETWORK=1
+      msg 'Not applied. Later: run this script again, it asks once more.'
     fi
   fi
 fi
 
 # --- Result
 section 'Result'
-if [ "\${#PENDING[@]}" -eq 0 ]; then
+if [ "\${#PENDING[@]}" -eq 0 ] && [ "$OPEN_UPDATES$OPEN_NETWORK" != 00 ]; then
+  msg 'The settings are as planned.'
+elif [ "\${#PENDING[@]}" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Changed: %s' "\${PENDING[*]}"
@@ -27777,7 +28541,19 @@ if [ "$REBOOT" -eq 1 ]; then
   if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+    # Restarting loads the network, or the next run writes it.
+    OPEN_NETWORK=0
+  else
+    OPEN_RESTART=1
   fi
+fi
+# With changes to come, a dry run has said enough.
+if [ "$APPLY" -eq 1 ] || [ "\${#PENDING[@]}" -eq 0 ]; then
+  OPEN=
+  if [ "$OPEN_UPDATES" -eq 1 ]; then OPEN='the updates'; fi
+  if [ "$OPEN_NETWORK" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the new network'; fi
+  if [ "$OPEN_RESTART" -eq 1 ]; then OPEN="\${OPEN:+$OPEN, }"'the restart'; fi
+  if [ -n "$OPEN" ]; then msg 'i Still open: %s. To make up for it, run this script again.' "$OPEN"; fi
 fi
 \`\`\`
 
@@ -28381,7 +29157,16 @@ fi
 
 # --- Firewall (written switched off)
 section 'Firewall (written switched off)'
-put /etc/pve/firewall/cluster.fw <<'STRATAPROX_FW'
+# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the
+# file anew when it is switched on. That switch is not compared.
+fw_says() {
+  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }
+    $0 == "" || /^enable:/ { next }
+    /^\\[/ { part = tolower($0); n = 0; next }
+    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }
+    { print part, $0 }' "$1" | sort
+}
+IFS= read -r -d '' FW <<'STRATAPROX_FW' || true
 # Proxmox VE firewall, generated by StrataProx.
 # Written switched off (enable: 0): switch it on in the Operate stage, with a console open.
 
@@ -28400,6 +29185,12 @@ policy_out: ACCEPT
 IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
 IN ACCEPT -source +management -p tcp -dport 22 # SSH from the admin sources
 STRATAPROX_FW
+FW_FILE="\${STRATAPROX_ROOT:-}/etc/pve/firewall/cluster.fw"
+if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then
+  msg '= The firewall is switched on, and its rules are as planned.'
+else
+  put /etc/pve/firewall/cluster.fw <<< "$FW"
+fi
 
 # --- Admin users
 section 'Admin users'

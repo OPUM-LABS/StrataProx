@@ -575,7 +575,7 @@ export const service = {
       early: 'The deployment has ended before everything was done',
       at: (at: string) => `Ended ${at}.`,
       ready: 'You can put VMs on it now.',
-      noStorage: 'There is no storage for VMs yet: that is what comes next.',
+      noStorage: 'The storage for VMs is not complete yet: that is what comes next.',
       earlyText: 'What it did stays. The rest is done by hand, with the steps below.',
       goOn: 'Go on with what is open',
       goVerify: 'Go on with the tests',
@@ -585,7 +585,8 @@ export const service = {
       open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
       openText: 'By hand, each with its commands:',
       nothingOpen: 'Nothing is open',
-      later: (n: number) => (n === 1 ? '1 check can wait' : `${n} checks can wait`),
+      later: (n: number) =>
+        n === 0 ? 'All checks are done' : n === 1 ? '1 check can wait' : `${n} checks can wait`,
       laterText: 'Best within the first days, before people rely on it:',
       more: (n: number) => `and ${n} more`,
       again: 'Set servers up again …',
@@ -752,8 +753,8 @@ export const service = {
           text: 'Its last script ran to its end, but reported problems: something of the plan is missing. They are in red at that server. Solve them, then run the script again.',
         },
         leftOut: {
-          title: (host: string) => `decide about the disks you left out, on ${host}`,
-          text: 'Nothing on them was changed. To use them, run the script again: it asks once more. If they are to stay out, plan fewer disks per server in the design.',
+          title: (host: string) => `decide about what you left out, on ${host}`,
+          text: 'You said no when the script asked; the box of that server names what it was. To make up for it, run the script again: it asks once more. If disks are to stay out, plan fewer per server in the design.',
         },
         finish: {
           title: () => 'look at the result and end the deployment',
@@ -853,6 +854,12 @@ export const service = {
         `Nothing heard from it since ${at}. Look at its screen or its remote maintenance. A login screen: it started from its disk with an older installation, so put the ISO first in the boot order and restart it. “Installation aborted”: type exit there.`,
       askedInVain: (at: string) =>
         `It asked again at ${at}, but StrataProx could not give it its answer. Take it back and assign it again.`,
+      goesOn: (host: string) =>
+        `You took it back while it was installing${host ? ` as ${host}` : ''}: that goes on, as StrataProx cannot stop it from here. To stop it, switch the machine off. You can assign it already; then start it from the ISO again.`,
+      goesOnAssigned:
+        'Its earlier installation may still be running. Start the machine from the ISO again: then it gets the new answer.',
+      tooLateConfirm: (host: string) =>
+        `This machine already has its answer and is installing as ${host}. Taking it back does not stop that, and its boot disks are erased. To stop it, switch the machine off. Take it back all the same?`,
       installAgain: 'Install again',
       againConfirm: (host: string) =>
         `Install ${host} again? The machine is listed as new; assign it and restart it from the ISO. Its boot disks are erased then.`,
@@ -1090,6 +1097,9 @@ export const service = {
         n === 1
           ? 'You left out 1 disk. Run the script again to use it after all'
           : `You left out ${n} disks. Run the script again to use them after all`,
+      open: (parts: string[]) =>
+        `Still open: ${parts.join(', ')}. Run the setup script again: it asks once more`,
+      parts: { updates: 'the updates', network: 'the new network', restart: 'the restart' },
       waits: {
         setup: 'Done for now. The cluster follows when the other servers are set up, too',
         create: (host: string) => `Waits until ${host} has created the cluster`,
@@ -1129,6 +1139,8 @@ export const service = {
       confirm: (script: string, host: string) =>
         `${script} on ${host}? It changes the server. It asks here before it restarts the network, erases disks or reboots.`,
       confirmJoin: (host: string, cluster: string) => `Let ${host} join the cluster ${cluster}?`,
+      confirmOldDisks: (host: string, disks: string) =>
+        `${host} still has disks with old data: ${disks}. The cluster script leaves them out, and once the server is in the cluster, StrataProx no longer clears them. To use them, cancel and clear them first.`,
       confirmStop: (host: string) =>
         `Stop the script on ${host}? What it was doing stays half done. Run it again later to go on.`,
       title: 'Connect and set up',
@@ -1242,6 +1254,7 @@ export const service = {
       problems: (n: number) => (n === 1 ? '1 problem' : `${n} problems`),
       changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
       allRight: 'all right',
+      stillOpen: 'still open',
       diff: 'Show the change',
       marks: { ok: 'Right', change: 'Change', command: 'Runs', problem: 'Problem', note: 'Note' },
     },
@@ -1278,6 +1291,12 @@ export const service = {
     end: {
       title: 'End the deployment',
       text: 'Removes the key from all connected servers, then deletes it with the output of all runs here.',
+      keepReading: 'Keep the servers connected for Operation',
+      keepReadingText: (host: string) =>
+        `StrataProx then reads the servers every night and shows how they are, and you need not connect them again. For that a key stays on ${host} that can start only the collector, which only reads. Under Connections you can take it away at any time.`,
+      notRead: 'The connection for Operation could not be set up',
+      notReadText:
+        'The deployment has not ended. End it without the connection, and connect the servers later under Connections, with the root password.',
       button: 'End and remove the key',
       confirm: 'End the deployment? Its key and the output of all runs are deleted.',
       running: (hosts: string) =>

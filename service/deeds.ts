@@ -108,6 +108,8 @@ function deployDeed(asked: Asked, id: string, path: string, given: Given): Said 
       const one = of('script', host(given.server), text(given, 'step'));
       return given.apply === true ? one : { ...one, dry: true };
     }
+    case 'keep-reading':
+      return { ...of('connectionAdded', state?.servers[0]?.address), after: only('id') };
     // Never what was answered: it can be a password.
     case 'answer':
       return of('scriptAnswered', host(given.server));

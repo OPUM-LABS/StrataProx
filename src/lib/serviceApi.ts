@@ -341,6 +341,9 @@ export const runStep = (
 export const answerQuestion = (server: number, question: number, answer: string) =>
   ask('deploy/answer', { server, question, answer });
 export const stopStep = (server: number) => ask('deploy/stop', { server });
+/** Lets StrataProx read the servers from now on, with the key of the deployment, before it ends. */
+export const keepReading = async () =>
+  (await (await ask('deploy/keep-reading', {})).json()) as { id: string } | { output: string };
 /** Servers where the key could not be removed; with any, the deployment is kept unless forced. */
 export const endDeployment = async (force: boolean) =>
   ((await (await ask('deploy/end', { force })).json()) as { left: string[] }).left;

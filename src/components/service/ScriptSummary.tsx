@@ -78,20 +78,31 @@ export function ScriptSummary({
           </ul>
         );
         if (!s.title) return <div key={i}>{lines}</div>;
-        const marked = s.lines.some((l) => l.mark !== 'text');
+        // A command alone tells only that something runs or would run.
+        const right = s.lines.some((l) => l.mark === 'ok' || l.mark === 'note');
+        const quiet = s.lines.every((l) => l.mark !== 'command');
         const counts =
-          [s.problems > 0 && t.problems(s.problems), s.changes > 0 && t.changes(s.changes)]
+          [
+            s.problems > 0 && t.problems(s.problems),
+            s.changes > 0 && t.changes(s.changes),
+            s.open && t.stillOpen,
+          ]
             .filter(Boolean)
-            .join(', ') || (marked ? t.allRight : '');
+            .join(', ') || (right && quiet ? t.allRight : '');
         return (
-          <details key={i} open={s.problems > 0 || s.changes > 0 || i === sections.length - 1}>
+          <details
+            key={i}
+            open={s.problems > 0 || s.changes > 0 || s.open || i === sections.length - 1}
+          >
             <summary className="cursor-pointer">
               <span className="font-medium">{s.title}</span>
               <span
                 className={
                   s.problems > 0
                     ? 'text-red-700 dark:text-red-400'
-                    : 'text-slate-600 dark:text-slate-400'
+                    : s.open
+                      ? 'text-amber-800 dark:text-amber-300'
+                      : 'text-slate-600 dark:text-slate-400'
                 }
               >
                 {counts && ` · ${counts}`}

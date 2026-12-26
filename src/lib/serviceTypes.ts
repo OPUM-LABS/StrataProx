@@ -2,6 +2,7 @@ import type { Brand } from '../engine/report/brand.ts';
 import type { Licence, LicenceState } from './licence.ts';
 import type { AcceptedHole, SecurityReport } from '../model/securityFacts.ts';
 import type { Customer, Right, Rights } from './rights.ts';
+import type { OpenPart } from './scriptOutput.ts';
 /** What the self-hosted service and the app tell each other (PLAN.md v2.0 item 3). */
 
 export type ReadErrorKind = 'hostKey' | 'denied' | 'unreachable' | 'failed' | 'data';
@@ -309,6 +310,8 @@ export interface DeployRun {
   problems?: number;
   /** Disks somebody said no to when it asked whether it may use them. */
   leftOut?: number;
+  /** What the setup script left open: refused when it asked, or still waiting. */
+  open?: OpenPart[];
   /** SHA-256 of the setup script it ran, to tell whether the design has changed since. */
   scriptHash?: string;
   at: string;
@@ -367,6 +370,11 @@ export interface InstallMachine {
    * its answer: most likely it started from its disk, with an older installation.
    */
   occupied?: boolean;
+  /**
+   * Taken back after it had its answer: it installs as this server all the same, as nothing here
+   * can stop it. Until it asks again.
+   */
+  goesOn?: number;
 }
 
 /** Installing by itself: what the ISO needs and who asked (v2.0 item 6). */
@@ -628,8 +636,11 @@ export interface ServerProgress {
   next: boolean;
   /** Problems the last run of a finished stage reported: something of the plan is missing. */
   left?: Partial<Record<DeployStage, number>>;
-  /** Of these, disks that were left out on purpose; without any real problem. */
+  /** Of these, what somebody said no to; without any real problem. */
   chosen?: number;
+  /** Disks that were left out, and what the setup script left open. */
+  disks?: number;
+  open?: OpenPart[];
   /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
   waits: null | {
     for: 'setup' | 'create' | 'join' | 'members' | 'backup' | 'qdevice';
@@ -641,6 +652,8 @@ export interface ServerProgress {
 function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after = 0): boolean {
   const r = runs.find((x) => x.server === server && x.step === step && x.n > after);
   if (!r?.end || r.result !== 'ok') return false;
+  // The cluster runs over the planned network, so without it the others need not even start.
+  if (r.open?.includes('network')) return false;
   return r.apply ? !r.reboot : r.nothing === true;
 }
 
@@ -669,16 +682,26 @@ const SCRIPT_OF: Partial<Record<DeployStage, DeployStep>> = {
 function withLeft(p: ServerProgress, runs: DeployRun[], server: number): ServerProgress {
   const left: ServerProgress['left'] = {};
   let problems = 0;
+  let disks = 0;
+  // While it restarts, the next run says what is still open.
+  const setup = runs.find((x) => x.server === server && x.step === 'setup' && x.result === 'ok');
+  const open = p.stage === 'connect' || setup?.reboot ? undefined : setup?.open;
   for (const [stage, step] of Object.entries(SCRIPT_OF) as [DeployStage, DeployStep][]) {
     if (p.stage === stage || p.stage === 'connect' || (stage !== 'setup' && p.stage !== 'done'))
       continue;
     const r = runs.find((x) => x.server === server && x.step === step && x.result === 'ok');
-    const n = (r?.problems ?? 0) + (r?.leftOut ?? 0);
+    const n = (r?.problems ?? 0) + (r?.leftOut ?? 0) + (r?.open?.length ?? 0);
     if (n) left[stage] = n;
     problems += r?.problems ?? 0;
+    disks += r?.leftOut ?? 0;
   }
   const all = Object.values(left).reduce((sum, n) => sum + n, 0);
-  return all > 0 ? { ...p, left, ...(problems === 0 ? { chosen: all } : {}) } : p;
+  return {
+    ...p,
+    ...(all > 0 ? { left, ...(problems === 0 ? { chosen: all } : {}) } : {}),
+    ...(disks > 0 ? { disks } : {}),
+    ...(open?.length ? { open } : {}),
+  };
 }
 
 function stagesOf({ runs, servers, cluster, backup, witness }: Deployment): ServerProgress[] {

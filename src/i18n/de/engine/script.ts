@@ -105,10 +105,15 @@ export const script: Translation<typeof en> = {
     upgradeGuests:
       'i Auf diesem Server laufen Gäste, darum installiert --yes allein keine Updates. Mit Updates: --upgrade.',
     askReload: 'Neue Netzwerkkonfiguration jetzt anwenden (ifreload -a)?',
-    reloadLater: 'Nicht angewendet. Später über die Konsole: ifreload -a',
+    reloadLater: 'Nicht angewendet. Später: dieses Skript erneut ausführen, es fragt noch einmal.',
     upgradeHint: 'Updates nicht installiert. Später: dieses Skript erneut ausführen.',
     changed: 'Geändert: %s',
     nothingChanged: 'Es musste nichts geändert werden.',
+    settled: 'Die Einstellungen sind wie geplant.',
+    stillOpen: 'i Noch offen: %s. Zum Nachholen dieses Skript erneut ausführen.',
+    open: { updates: 'die Updates', network: 'das neue Netzwerk', restart: 'der Neustart' },
+    networkNeedsNames:
+      'i Netzwerkkonfiguration nicht geschrieben: Sie braucht die Namen der Karten oben.',
     tick: 'Die passenden Schritte im StrataProx-Plan abhaken.',
   },
 };

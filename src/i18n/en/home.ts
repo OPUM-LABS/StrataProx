@@ -34,6 +34,7 @@ export const home = {
       building: 'Nothing is open',
       running: 'Nothing needs you now',
     } satisfies Record<ProjectState, string>,
+    restText: 'What is open besides is listed below.',
     doneText: 'StrataProx says here when something does.',
   },
   open: {

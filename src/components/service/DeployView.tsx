@@ -20,6 +20,7 @@ import {
   closeDeployment,
   connectDeployServer,
   endDeployment,
+  keepReading,
   installDeployBlock,
   openDeployment,
   prepareWitness,
@@ -82,6 +83,8 @@ import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoi
 import { serverState } from '../../lib/serverState.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { Countdown } from './Countdown.tsx';
+import { useInto } from './useInto.ts';
+import { startReads, useReading } from './useReading.ts';
 import { MachineFacts, MachineOf, NewMachines, ReleaseButton } from './Machines.tsx';
 import { AlreadyInstalled, InstallLeftovers } from './AlreadyInstalled.tsx';
 import { DeployGuide } from './DeployGuide.tsx';
@@ -761,7 +764,17 @@ function ServerCard({
               : null;
   /** Its installation goes on only when somebody does something. */
   const needsYou = missing === 'next' || missing === 'silent' || missing === 'occupied';
-  const left = Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0);
+  /** What the scripts reported, besides what somebody said no to. */
+  const reported = p.chosen
+    ? 0
+    : Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0) -
+      (p.disks ?? 0) -
+      (p.left?.setup ? (p.open?.length ?? 0) : 0);
+  const missed = [
+    ...(reported > 0 ? [order.left(reported)] : []),
+    ...(p.open ? [order.open(p.open.map((o) => order.parts[o]))] : []),
+    ...(p.disks ? [order.leftOut(p.disks)] : []),
+  ];
   const status = !installed
     ? missing
       ? t.guide.missing[missing]
@@ -815,6 +828,15 @@ function ServerCard({
     </Button>
   );
   /** The dry run, and next to it the real one once the dry run has worked. */
+  const old = backup ? [] : oldDisks(runs, s.index);
+  // In the cluster they cannot be cleared here any more, so this is the last moment to say so.
+  const withOld = (question: string) =>
+    old.length > 0 && canClear
+      ? `${t.servers.confirmOldDisks(s.hostname, old.join(', '))}\n\n${question}`
+      : question;
+  /** Servers whose name was typed to erase a disk, by the run that asked. */
+  const [named, setNamed] = useState<string[]>([]);
+  const setupLeft = nextStep !== 'setup' && Boolean(p.left?.setup);
   const script = (
     id: 'setup' | 'cluster' | 'backup' | 'restore',
     label: string,
@@ -836,8 +858,9 @@ function ServerCard({
           busy={spins(id, true)}
           disabled={!open || running}
           onClick={() =>
-            window.confirm(t.servers.confirm(applyLabel, s.hostname)) &&
-            void act(() => start(id, true))
+            window.confirm(
+              (id === 'cluster' ? withOld : String)(t.servers.confirm(applyLabel, s.hostname)),
+            ) && void act(() => start(id, true))
           }
         >
           {applyLabel}
@@ -869,7 +892,6 @@ function ServerCard({
       return runStep(s.index, 'setup', projectNow(), locale, false);
     });
   }, [back, act, s.index, locale]);
-  const old = backup ? [] : oldDisks(runs, s.index);
   const names = t.servers.apply;
   // While the others still join, a script that is just being read back was the one that created.
   const services = p.stage === 'done' || (p.stage === 'services' && p.next);
@@ -927,12 +949,15 @@ function ServerCard({
               {t.auto.isoAgain.short}
             </p>
           )}
-          {left > 0 && !running && (
-            <p className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
+          {(running ? [] : missed).map((text) => (
+            <p
+              key={text}
+              className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300"
+            >
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              {p.chosen ? order.leftOut(left) : order.left(left)}
+              {text}
             </p>
-          )}
+          ))}
         </div>
         {missing === 'next' && (
           <Button
@@ -1031,6 +1056,8 @@ function ServerCard({
             p.left &&
             script('backup', t.servers.backup, names.backup)}
           {connected && !nextStep && first && p.left?.services && clusterScript()}
+          {/* What was refused is made up for here, whatever its next step is. */}
+          {connected && setupLeft && script('setup', t.servers.setup, names.setup)}
           {connected && nextStep === 'setup' && script('setup', t.servers.setup, names.setup)}
           {connected && first && nextStep === 'cluster' && (p.next || active) && clusterScript()}
           {connected && nextStep === 'join' && (p.next || spins('join', true)) && (
@@ -1039,7 +1066,7 @@ function ServerCard({
               busy={spins('join', true)}
               disabled={!open || running}
               onClick={() =>
-                window.confirm(t.servers.confirmJoin(s.hostname, cluster)) &&
+                window.confirm(withOld(t.servers.confirmJoin(s.hostname, cluster))) &&
                 void act(() => start('join', true))
               }
             >
@@ -1072,7 +1099,10 @@ function ServerCard({
               p.stage === 'done' &&
               !p.left &&
               script('backup', t.servers.backup, names.backup)}
-            {!backup && nextStep !== 'setup' && script('setup', t.servers.setup, names.setup)}
+            {!backup &&
+              nextStep !== 'setup' &&
+              !setupLeft &&
+              script('setup', t.servers.setup, names.setup)}
             {first && p.stage === 'done' && !p.left?.services && clusterScript()}
             {restore &&
               first &&
@@ -1116,6 +1146,8 @@ function ServerCard({
           key={`${last.n}-${last.question.id}`}
           question={last.question}
           open={open}
+          named={named.includes(`${last.n} ${last.question.host}`)}
+          onNamed={(host) => setNamed((all) => [...all, `${last.n} ${host}`])}
           onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
         />
       )}
@@ -1350,22 +1382,34 @@ function PasswordInstall({
 function Question({
   question: q,
   open,
+  named = false,
+  onNamed,
   onAnswer,
 }: {
   question: DeployQuestion;
   open: boolean;
+  /** The server's name was typed for another disk of this run: then a click is enough. */
+  named?: boolean;
+  onNamed?: (host: string) => void;
   onAnswer: (id: number, text: string) => Promise<void>;
 }) {
   const t = useT().service.deploy.question;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  // Its button stands where that of the last question was: a double click must not answer both.
+  const [early, setEarly] = useState(named);
+  useEffect(() => {
+    if (!early) return;
+    const timer = window.setTimeout(() => setEarly(false), 800);
+    return () => window.clearTimeout(timer);
+  }, [early]);
   const id = useId();
-  const off = !open || sending;
+  const off = !open || sending || early;
   const send = (answer: string) => {
     setSending(true);
     void onAnswer(q.id, answer).finally(() => setSending(false));
   };
-  const typed = q.kind !== 'confirm';
+  const typed = q.kind !== 'confirm' && !(q.kind === 'erase' && named);
   return (
     <form
       role="group"
@@ -1373,7 +1417,9 @@ function Question({
       className="flex flex-col gap-3 rounded-md border-2 border-amber-500 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!off) send(q.kind === 'erase' || q.kind === 'confirm' ? 'y' : text.trim());
+        if (off) return;
+        if (q.kind === 'erase') onNamed?.(q.host);
+        send(q.kind === 'erase' || q.kind === 'confirm' ? 'y' : text.trim());
       }}
     >
       <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{t.title}</p>
@@ -1382,7 +1428,7 @@ function Question({
         {q.kind === 'erase' && (
           <>
             <span className="mt-2 block font-normal">{t.keep}</span>
-            <span className="mt-2 block font-normal">{t.erase(q.host)}</span>
+            {!named && <span className="mt-2 block font-normal">{t.erase(q.host)}</span>}
           </>
         )}
         {q.tag === PBS_SECRET_TAG && <span className="mt-2 block font-normal">{t.pbsSecret}</span>}
@@ -1406,7 +1452,7 @@ function Question({
           variant={q.kind === 'erase' ? 'danger' : 'primary'}
           disabled={
             off ||
-            (q.kind === 'erase' && text.trim() !== q.host) ||
+            (q.kind === 'erase' && !named && text.trim() !== q.host) ||
             (q.kind === 'secret' && text.trim() === '')
           }
         >
@@ -1584,6 +1630,12 @@ function End({
   const t = useT().service.deploy.end;
   const { open } = state;
   const [left, setLeft] = useState<string[]>([]);
+  const into = useInto();
+  const { known, cluster: connection } = useReading(into);
+  /** Not when it is read already, and with its key locked nothing can be set up any more. */
+  const canRead = known && !connection && open && Boolean(state.servers[0]?.fingerprint);
+  const [keep, setKeep] = useState(true);
+  const [notRead, setNotRead] = useState<string | null>(null);
   const hosts = new Map(
     [...state.servers, ...(state.backup ? [state.backup] : [])].map((s) => [s.index, s.hostname]),
   );
@@ -1604,13 +1656,46 @@ function End({
   const end = (force: boolean) =>
     window.confirm(confirm) &&
     void act(async () => {
+      let made: string | null = null;
+      if (canRead && keep && !force) {
+        const r = await keepReading();
+        if ('output' in r) {
+          setNotRead(r.output);
+          setKeep(false);
+          return;
+        }
+        made = r.id;
+      }
       const still = await endDeployment(force);
       setLeft(still);
+      if (made) void startReads([made], into).catch(() => undefined);
       if (still.length === 0) setDeployed({ at: new Date().toISOString(), complete: ready });
     });
   const body = (
     <>
       {running.length > 0 && <p className="text-sm">{t.running(running.join(', '))}</p>}
+      {canRead && (
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 accent-accent-500"
+            checked={keep}
+            onChange={(e) => setKeep(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium">{t.keepReading}</span>
+            <span className="block text-slate-600 dark:text-slate-400">
+              {t.keepReadingText(state.servers[0]!.hostname)}
+            </span>
+          </span>
+        </label>
+      )}
+      {notRead !== null && (
+        <Banner tone="warning" title={t.notRead}>
+          <p>{t.notReadText}</p>
+          {notRead && <p className="mt-1 font-mono text-xs break-all">{notRead}</p>}
+        </Banner>
+      )}
       {(left.length > 0 || !open) && (
         <div role="status">
           {open && <p className={bad}>{t.left(left.join(', '))}</p>}

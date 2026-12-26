@@ -508,6 +508,24 @@ describe('a machine that asks before it is assigned', { timeout: 30_000 }, () =>
     s.stop();
   });
 
+  it('says that taking a machine back does not stop what it installs', async () => {
+    const s = await setup(20_000);
+    const { answer } = s.ask();
+    await s.listed();
+    s.assign();
+    await answer;
+    const id = s.auto.state().machines[0]!.id;
+    const server = s.auto.state().machines[0]!.assigned!.server;
+    s.auto.release(id);
+    expect(s.auto.state().machines[0]).toMatchObject({ assigned: null, goesOn: server });
+    // Assigned again, but only the machine itself knows when it is through: when it asks.
+    s.assign();
+    expect(s.auto.state().machines[0]!.goesOn).toBe(server);
+    await s.ask().answer;
+    expect(s.auto.state().machines[0]!.goesOn).toBeUndefined();
+    s.stop();
+  });
+
   it('keeps the answer for the next time when it is gone', async () => {
     const s = await setup(20_000);
     const { req, answer } = s.ask();

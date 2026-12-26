@@ -31,7 +31,6 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { checkPeers } from '../src/engine/verifyServers.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
-import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import {
   BACKUP_SERVER,
@@ -53,7 +52,7 @@ import { AutoInstall } from './autoInstall.ts';
 import { IsoBuilder } from './isoBuild.ts';
 import { IsoStore } from './isoStore.ts';
 import type { InstallDhcp } from './dhcp.ts';
-import { leftOutIn, problemsIn } from '../src/lib/scriptOutput.ts';
+import { leftOutIn, nothingIn, openIn, problemsIn } from '../src/lib/scriptOutput.ts';
 import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
@@ -736,8 +735,7 @@ export class ProjectDeployment {
         known === 'read' ? peersIn(project) : '',
       );
       if (hasDryRun(known) && r?.code === 0) {
-        const nothing = MESSAGES[locale].engine.script.msg.nothingChanged;
-        run.nothing = this.output(run.n, 0).toString('utf8').split('\n').includes(nothing);
+        run.nothing = nothingIn(this.output(run.n, 0).toString('utf8'));
       }
       return r;
     });
@@ -772,6 +770,7 @@ export class ProjectDeployment {
           const said = this.output(run.n, 0).toString('utf8');
           run.problems = problemsIn(said);
           if (run.apply && leftOutIn(said) > 0) run.leftOut = leftOutIn(said);
+          if (run.step === 'setup' && openIn(said).length > 0) run.open = openIn(said);
         }
         if (run.step === 'check')
           run.inCluster = !/ is in no cluster\.$/m.test(this.output(run.n, 0).toString('utf8'));
@@ -1041,6 +1040,29 @@ export class ProjectDeployment {
       closeSync(fd);
     }
     return out;
+  }
+
+  /**
+   * Runs the block that lets StrataProx read the servers from now on, on the first one: in a
+   * cluster one is enough. With the key of the deployment, so before that is taken away.
+   */
+  async letRead(block: string): Promise<{ address: string; hostKey: string } | { output: string }> {
+    const first = this.current.servers[0]!;
+    if (!this.agent) throw new ServiceError('closed');
+    if (!first.hostKey) throw new ServiceError('input');
+    if (this.running.has(first.index)) throw new ServiceError('busy');
+    const signal = AbortSignal.timeout(60_000);
+    await this.refresh(first, signal);
+    let output = '';
+    // What that verb runs is up to the script it gets: this one changes only its own files.
+    const r = await this.step(first, `dry-run ${first.hostname}`, block, signal, (c) => {
+      output += c.toString('utf8');
+    });
+    if (r.code === 0) return { address: first.address, hostKey: first.hostKey };
+    this.log(`Deployment: reading not set up on ${first.hostname}`);
+    return {
+      output: (output || (r.failure?.detail ?? '') || (r.refused?.code ?? '')).slice(-2000),
+    };
   }
 
   /**

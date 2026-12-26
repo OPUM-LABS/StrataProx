@@ -82,7 +82,11 @@ export function NewMachines({
             </Button>
           </div>
           <p className="text-sm">
-            {silent(m, now) ? t.silent(new Date(m.lastSeen).toLocaleString(dates)) : t.asksAgain}
+            {m.goesOn !== undefined
+              ? t.goesOn(servers.find((s) => s.index === m.goesOn)?.hostname ?? '')
+              : silent(m, now)
+                ? t.silent(new Date(m.lastSeen).toLocaleString(dates))
+                : t.asksAgain}
           </p>
           <AssignForm
             machine={m}
@@ -166,9 +170,11 @@ export function MachineOf({ machine: m, now }: { machine: InstallMachine; now: n
     <div className="flex flex-col gap-1">
       <Countdown left={until - now} total={ANSWER_MINUTES * 60_000} />
       <p className={muted}>{t.timer}</p>
+      {m.goesOn !== undefined && <p className="mt-1 text-sm">{t.goesOnAssigned}</p>}
       {Date.parse(m.lastSeen) > Date.parse(m.assigned.at) ? (
         <p className="mt-1 text-sm">{t.askedInVain(time(m.lastSeen))}</p>
       ) : (
+        m.goesOn === undefined &&
         silent(m, now) && <p className="mt-1 text-sm">{t.silent(time(m.lastSeen))}</p>
       )}
     </div>
@@ -219,7 +225,8 @@ export function ReleaseButton({
     <Button
       variant={m.reported ? 'secondary' : 'ghost'}
       onClick={() => {
-        if (m.reported && !window.confirm(t.againConfirm(hostname))) return;
+        const ask = m.reported ? t.againConfirm : m.answeredAt ? t.tooLateConfirm : null;
+        if (ask && !window.confirm(ask(hostname))) return;
         void act(() => releaseMachine(m.id));
       }}
     >
@@ -271,17 +278,19 @@ function AssignForm({
   const mirror = config.storage.bootDisk === 'zfs-mirror';
   const plan = useNetworkPlan();
   const locale = useLocale();
+  // null = not touched: then it follows the machines that are assigned while this one waits.
+  const [picked, setServer] = useState<string | null>(null);
+  const [pickedMac, setMac] = useState<string | null>(null);
+  const [pickedDisks, setDisks] = useState<BootDisks | null>(null);
   // The next one the guide names; which machine it is, only the person knows.
-  const [server, setServer] = useState(() => {
-    const next = servers.find((s) => missing.get(s.index) === 'next');
-    return next ? String(next.index) : '';
-  });
+  const next = servers.find((s) => missing.get(s.index) === 'next');
+  const server = picked ?? (next ? String(next.index) : '');
   /** As the last machine of the same make was assigned; everything can be changed. */
-  const [before] = useState(() => likeBefore(m, machines));
+  const before = likeBefore(m, machines);
   // The installer does not say which card has a cable: only one card is a sure choice.
-  const [mac, setMac] = useState(before?.mac ?? (m.nics.length === 1 ? m.nics[0]!.mac : ''));
-  const [property, setProperty] = useState<BootDisks['property']>(before?.disks.property ?? 'list');
-  const [pattern, setPattern] = useState(before?.disks.pattern ?? '');
+  const mac = pickedMac ?? before?.mac ?? (m.nics.length === 1 ? m.nics[0]!.mac : '');
+  const { property, pattern } = pickedDisks ??
+    before?.disks ?? { property: 'list' as const, pattern: '' };
   // Taken meanwhile by another machine: the choice must not stay on it.
   const chosen = servers.some((s) => String(s.index) === server) ? server : '';
   const disks = { property, pattern: pattern.trim() };
@@ -364,8 +373,7 @@ function AssignForm({
                 className={`${inputClass} w-40! shrink-0`}
                 value={property}
                 onChange={(e) => {
-                  setProperty(e.target.value as BootDisks['property']);
-                  setPattern('');
+                  setDisks({ property: e.target.value as BootDisks['property'], pattern: '' });
                 }}
               >
                 <option value="list">{t.byName}</option>
@@ -378,7 +386,7 @@ function AssignForm({
                 placeholder={examples[0]}
                 className={`${inputClass} min-w-0 flex-1 font-mono`}
                 value={pattern}
-                onChange={(e) => setPattern(e.target.value)}
+                onChange={(e) => setDisks({ property, pattern: e.target.value })}
               />
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -388,7 +396,7 @@ function AssignForm({
                   key={x}
                   type="button"
                   className="rounded border border-slate-300 px-1.5 py-0.5 font-mono hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-                  onClick={() => setPattern(x)}
+                  onClick={() => setDisks({ property, pattern: x })}
                 >
                   {x}
                 </button>

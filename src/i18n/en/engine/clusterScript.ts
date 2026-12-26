@@ -180,6 +180,14 @@ export const clusterScript = {
       '! %s: disk %s (serial %s) not found. Read the server again and download this script again.',
     osdsEnough: '= %s: all %s planned OSDs exist, so no other disk is used',
     osdExists: '= %s: /dev/%s is an OSD',
+    osdsFew: '! %s: %s of the %s planned OSDs (%s).',
+    osdsNotEmpty:
+      '  Not empty, so left alone: %s. To use them, first clear them: in the web interface under the server → Disks → “Wipe Disk”. Everything on them is lost. Then run this script again.',
+    osdsOtherKind:
+      '  Free, but of another kind than planned: %s. To use them, change the disk type in the design (Storage step) and run this script again.',
+    osdsNoDisk:
+      '  No other free disk of this kind was there when the server was read. Add the disks, read the server again and run this script again, or plan fewer.',
+    firewallOn: '= The firewall is switched on, and its rules are as planned.',
     diskHasData:
       '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.',
     askOsd: 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.',

@@ -255,6 +255,7 @@ export class AutoInstall {
         reported: m.reported,
         firstBootAt: startedAt(m),
         ...(m.keyMissing ? { keyMissing: true } : {}),
+        ...(m.goesOn === undefined ? {} : { goesOn: m.goesOn }),
         ...(this.occupied.get(m.id) === m.lastSeen && !m.answeredAt ? { occupied: true } : {}),
       })),
     };
@@ -328,6 +329,7 @@ export class AutoInstall {
     // Also an installed one, to install it again: nothing of the last time counts any more.
     if (machine.assigned)
       Object.assign(machine, {
+        goesOn: machine.answeredAt && !machine.reported ? machine.assigned.server : undefined,
         assigned: null,
         project: undefined,
         answeredAt: null,
@@ -483,6 +485,8 @@ export class AutoInstall {
     const silent = this.now() - Date.parse(machine.lastSeen);
     if (!machine.asksSince || silent > ASK_GAP) machine.asksSince = at;
     machine.lastSeen = at;
+    // The installer asks, so nothing is being installed.
+    machine.goesOn = undefined;
     const a = machine.assigned;
     const due = a && !machine.answeredAt && this.now() - Date.parse(a.at) < ANSWER_FOR;
     if (!a || !due || !machine.project || !s.passwordHash) {

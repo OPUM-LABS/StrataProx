@@ -19,6 +19,7 @@ import { MESSAGES } from '../src/i18n/messages.ts';
 import { summarizeOutput } from '../src/lib/scriptOutput.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
+import { nothingIn, openIn } from '../src/lib/scriptOutput.ts';
 import { SCRIPT_TEST } from './helpers.ts';
 
 const NOW = new Date('2026-12-17T12:00:00Z');
@@ -227,8 +228,36 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     const { log, exec } = sandbox(sample('standalone'));
     const r = exec(['--apply', '--force']);
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('Not applied. Later, from the console: ifreload -a');
+    expect(r.stdout).toContain('Not applied. Later: run this script again');
     expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toMatch(/ifreload -a$/m);
+    expect(openIn(r.stdout)).toEqual(['network']);
+    // The file is as planned now, but the network that runs is not.
+    const dry = exec(['--force']);
+    expect(dry.stdout).toContain('> would run: ifreload -a');
+    expect(dry.stdout).not.toContain('Nothing needed to change.');
+    expect(nothingIn(dry.stdout)).toBe(true);
+    expect(openIn(dry.stdout)).toEqual(['network']);
+    // Asked again; once it runs, nothing is open any more.
+    expect(openIn(exec(['--apply', '--yes', '--force']).stdout)).toEqual([]);
+    expect(exec(['--force']).stdout).toContain('Nothing needed to change.');
+  });
+
+  it('keeps refused updates open, also in the next dry run', () => {
+    const { root, exec } = sandbox(sample('standalone'));
+    const updates = '#!/bin/sh\n[ "$1" = -s ] && echo "Inst one [1] (2)" && echo "Inst two [1] (2)"\nexit 0\n'; // prettier-ignore
+    writeFileSync(join(root, 'bin/apt-get'), updates, { mode: 0o755 });
+    const first = exec(['--apply', '--force']);
+    expect(first.stdout).toContain('Updates not installed.');
+    expect(openIn(first.stdout)).toEqual(['updates', 'network']);
+    // --yes loads the network; as no guests run, it would install the updates too.
+    writeFileSync(join(root, 'bin/qm'), '#!/bin/sh\necho "100 vm running 1"\n', { mode: 0o755 });
+    expect(openIn(exec(['--apply', '--yes', '--force']).stdout)).toEqual(['updates']);
+    const dry = exec(['--force']);
+    expect(dry.stdout).toContain('The settings are as planned.');
+    expect(openIn(dry.stdout)).toEqual(['updates']);
+    // A dry run with changes to come names those, not what is open.
+    writeFileSync(join(root, 'etc/network/interfaces'), 'auto lo\n');
+    expect(openIn(exec(['--force']).stdout)).toEqual([]);
   });
 
   it('puts the old network back when the gateway does not answer', () => {

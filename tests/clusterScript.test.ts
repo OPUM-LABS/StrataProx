@@ -500,8 +500,89 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     expect(osds).not.toContain('pve2: pveceph osd create /dev/nvme1n1');
   });
 
+  describe('fewer OSDs than planned', () => {
+    const planned = (osdsPerNode: number, media: 'nvme' | 'ssd' = 'nvme') => {
+      const config = silent(sample('ceph-3-node'));
+      Object.assign(config.storage.ceph, { osdsPerNode, media });
+      return config;
+    };
+    const upToOsds = (config: ProjectConfig, servers?: Record<string, ServerFacts>) => {
+      box = clusterSandbox(script(config, servers));
+      box.run(['--apply']);
+      box.join('pve2', 'pve3');
+      return box;
+    };
+
+    it('names the disk that was not empty, and leaves the step open', () => {
+      const servers = threeRead();
+      servers['1'] = read('pve1', [disk('nvme0n1', 'S10', { used: true }), disk('nvme1n1', 'S11')]);
+      servers['2'] = read('pve2', [disk('nvme0n1', 'S20', { used: true }), disk('nvme1n1', 'S21')]);
+      const b = upToOsds(planned(2), servers);
+      b.write('data', 'pve1 nvme0n1\n');
+      // The disk of the system is no candidate: then there is simply none.
+      b.write('system', 'pve2 nvme0n1\n');
+      const dry = b.run([]).out;
+      const r = b.run(['--apply'], YES).out;
+      for (const out of [dry, r]) {
+        expect(out).toContain('! pve1: 1 of the 2 planned OSDs (NVMe SSD).');
+        expect(out).toMatch(/Not empty, so left alone: nvme0n1 \(KCD6XLUL3T84, 3\.84 TB\)\./);
+        expect(out).toMatch(
+          /! pve2: 1 of the 2 planned OSDs.*\n {2}No other free disk of this kind/,
+        );
+        expect(out).not.toContain('! pve3');
+      }
+      expect(stepsDoneIn('cluster', r)).not.toContain('storage.ceph-osd');
+      // Cleared and read again.
+      b.write('data', '');
+      expect(b.run([]).out).toContain('No other free disk of this kind was there');
+    });
+
+    it('says when the free disks are of another kind than planned', () => {
+      const out = upToOsds(planned(2, 'ssd')).run(['--apply'], YES).out;
+      expect(out).toContain('! pve1: 0 of the 2 planned OSDs (SATA/SAS SSD).');
+      expect(out).toContain('another kind than planned: nvme0n1 (NVMe SSD, KCD6XLUL3T84, 3.84 TB)');
+      expect(out).not.toContain('No other free disk');
+    });
+
+    it('does not count a disk twice that somebody left out, nor complain once all exist', () => {
+      const b = upToOsds(planned(2));
+      const none = b.run(['--apply']).out;
+      expect(leftOutIn(none)).toBe(6);
+      expect(none).not.toContain('planned OSDs (');
+      b.run(['--apply'], YES);
+      expect(b.run([]).out).not.toContain('planned OSDs (');
+    });
+  });
+
+  it('takes a firewall that was switched on for right, whatever Proxmox VE made of the file', () => {
+    const b = (box = clusterSandbox(script(silent(sample('ceph-3-node')))));
+    b.run(['--apply']);
+    b.join('pve2', 'pve3');
+    b.run(['--apply']);
+    const path = 'etc/pve/firewall/cluster.fw';
+    const ours = b.file(path)!;
+    // Proxmox VE writes it anew: no comments of the file, other order of the options.
+    const on = ours
+      .replace(/^# .*\n/gm, '')
+      .replace('enable: 0\npolicy_in: DROP\npolicy_out: ACCEPT', 'policy_out: ACCEPT\npolicy_in: DROP\nenable: 1'); // prettier-ignore
+    expect(on).not.toBe(ours);
+    b.put(path, on);
+    const r = b.run(['--apply']).out;
+    expect(r).toContain('= The firewall is switched on, and its rules are as planned.');
+    expect(r).not.toContain('cluster.fw exists and differs');
+    expect(b.file(path)).toBe(on);
+    // Another rule is still a difference, and so is another order of the rules.
+    b.put(path, on.replace(/^IN .*\n/m, ''));
+    expect(b.run([]).out).toContain('cluster.fw exists and differs');
+    const rules = on.trimEnd().split('\n');
+    b.put(path, [...rules.slice(0, -2), rules.at(-1), rules.at(-2)].join('\n'));
+    expect(b.run([]).out).toContain('cluster.fw exists and differs');
+  });
+
   it('shows which steps of the plan are done, and none that was left out', () => {
-    box = clusterSandbox(script(silent(sample('ceph-3-node'))));
+    const config = silent(sample('ceph-3-node'));
+    config.storage.ceph.osdsPerNode = 2;
+    box = clusterSandbox(script(config));
     const done = (out: string) => stepsDoneIn('cluster', out);
     expect(done(box.run(['--apply']).out)).toEqual([
       'cluster.create',

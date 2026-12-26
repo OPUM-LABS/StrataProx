@@ -187,6 +187,9 @@ case "$*" in
     grep -qx "$H $d" "$S/data" && echo "├─\${d}p1"; true ;;
   "-n -o NAME") grep "^$H " "$S/osds" 2>/dev/null | sed 's/.*/  ceph--1234-osd--block--5678/'; true ;;
   "-dn -o FSTYPE /dev/"*) echo "" ;;
+  "-nr -o NAME,MOUNTPOINT,LABEL /dev/"*) d=\${4#/dev/}; echo "$d  "
+    grep -qx "$H $d" "$S/system" 2>/dev/null && echo "\${d}p3  rpool"
+    grep -qx "$H $d" "$S/data" && echo "\${d}p1  tank"; true ;;
 esac`,
   );
 

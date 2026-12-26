@@ -1,3 +1,4 @@
+import { Servers } from '../service/servers.ts';
 /// <reference types="node" />
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import {
 } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
-import { readerScript } from '../src/engine/readerScript.ts';
+import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import {
   BACKUP_SERVER,
@@ -894,6 +895,31 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     d = make();
     await d.open(PASS);
     await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+  });
+
+  it('leaves the key that only reads, when asked to, and no other', async () => {
+    // Real ones again: a test above replaced them.
+    const tools = ['install', 'mkdir', 'cp'].filter((c) => existsSync(join(bin, c)));
+    const stubs = tools.map((c) => readFileSync(join(bin, c)));
+    for (const c of tools) rmSync(join(bin, c));
+    const servers = new Servers(data, () => undefined);
+    const r = await d.letRead(servers.readerBlock());
+    if ('output' in r) throw new Error(r.output);
+    expect(r.address).toBe(d.state()!.servers[0]!.address);
+    const lines = ssh.file(KEYS).split('\n');
+    expect(lines.filter((l) => l.endsWith('strataprox-read'))).toHaveLength(1);
+    expect(lines.filter((l) => l.endsWith('strataprox-deploy'))).toHaveLength(1);
+    const made = servers.letIn(r.address, r.hostKey);
+    const { fingerprint } = d.state()!.servers[0]!;
+    expect(servers.state().servers).toMatchObject([{ id: made.id, fingerprint }]);
+    // Set up once more it is the same connection.
+    expect(servers.letIn(r.address, r.hostKey).id).toBe(made.id);
+    expect(await d.letRead('echo no; exit 1')).toEqual({ output: 'no\n' });
+    // As it was, for the test below.
+    const removal = readerRemoval();
+    spawnSync('bash', { input: removal, env: env() });
+    expect(ssh.file(KEYS)).not.toContain('strataprox-read');
+    tools.forEach((c, i) => writeFileSync(join(bin, c), stubs[i]!, { mode: 0o755 }));
   });
 
   it('keeps the deployment when the key cannot be removed, then removes it', async () => {

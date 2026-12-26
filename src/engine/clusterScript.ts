@@ -92,6 +92,8 @@ const media = (d: ServerDisk): 'nvme' | 'ssd' | 'hdd' =>
 const diskSize = (bytes: number) =>
   bytes >= 1e12 ? `${(bytes / 1e12).toFixed(2)} TB` : `${Math.round(bytes / 1e9)} GB`;
 
+const diskLabel = (d: ServerDisk) => `${d.model ? `${d.model}, ` : ''}${diskSize(d.sizeBytes)}`;
+
 export function plannedOsds(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
@@ -106,6 +108,22 @@ export function plannedOsds(
       .slice(0, layout.osdsPerNode)
       .map((disk) => ({ node: n.index, hostname: n.hostname, disk }));
   });
+}
+
+/**
+ * What a server has besides the disks for its OSDs: some of the planned kind that were not empty
+ * when it was read, and free ones of another kind. The script names them when OSDs are missing.
+ */
+export function otherOsdDisks(
+  config: ProjectConfig,
+  facts: ServerFacts,
+  node: number,
+): { notEmpty: ServerDisk[]; otherKind: ServerDisk[] } {
+  const layout = osdLayout(config, node);
+  return {
+    notEmpty: facts.disks.filter((d) => d.used && media(d) === layout.media),
+    otherKind: facts.disks.filter((d) => !d.used && media(d) !== layout.media),
+  };
 }
 
 /** Disks of each server's ZFS pool: free ones of the planned type; only if there are enough. */
@@ -625,9 +643,24 @@ export function renderClusterScript(
   covers.push('security.firewall');
   out.push(
     ...section(t.sections.firewall),
-    `put ${CLUSTER_FW_PATH} <<'STRATAPROX_FW'`,
+    '# What a firewall file says, without comments and order of no meaning: Proxmox VE writes the',
+    '# file anew when it is switched on. That switch is not compared.',
+    'fw_says() {',
+    `  awk '{ sub(/[ \\t]*#.*$/, ""); gsub(/[ \\t]+/, " "); sub(/ $/, "") }`,
+    '    $0 == "" || /^enable:/ { next }',
+    '    /^\\[/ { part = tolower($0); n = 0; next }',
+    '    part == "[rules]" { printf "%s %05d %s\\n", part, ++n, $0; next }',
+    `    { print part, $0 }' "$1" | sort`,
+    '}',
+    `IFS= read -r -d '' FW <<'STRATAPROX_FW' || true`,
     renderClusterFw(config, plan, locale).replace(/\n+$/, ''),
     'STRATAPROX_FW',
+    `FW_FILE="\${STRATAPROX_ROOT:-}${CLUSTER_FW_PATH}"`,
+    `if [ -e "$FW_FILE" ] && grep -qE '^enable: *1' "$FW_FILE" && [ "$(fw_says "$FW_FILE")" = "$(fw_says <(printf %s "$FW"))" ]; then`,
+    `  ${msg(m.firewallOn)}`,
+    'else',
+    `  put ${CLUSTER_FW_PATH} <<< "$FW"`,
+    'fi',
   );
 
   // Without names in the design nobody gets an account: then it stays a decision by hand.
@@ -796,17 +829,24 @@ export function renderClusterScript(
 
     // ---------------------------------------------------------------- osds
     const osds = plannedOsds(config, servers);
+    const kinds = MESSAGES[locale].engine.bom.media;
     const unread = nodes.filter((n) => !servers[String(n.index)]).map((n) => n.hostname);
     out.push(
       ...section(t.sections.osds),
       '# osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,',
       '# unless the server has as many OSDs as planned.',
-      'LEFT_OUT=0',
+      '# HAVE counts per server: OSDs that exist, and planned disks this run says something about.',
+      'LEFT_OUT=0 HAVE=0',
+      '# disk_of NODE SERIAL NAME: the name a disk has now, which can change with a restart.',
+      'disk_of() {',
+      `  on "$1" lsblk -dn -o NAME,SERIAL | awk -v s="$2" -v n="$3" '!f && ((s != "" && $2 == s) || (s == "" && $1 == n)) { print $1; f = 1 }' || true`,
+      '}',
       'osd() {',
       '  local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs',
-      `  dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true`,
+      '  dev="$(disk_of "$node" "$serial" "$name")"',
       '  if [ -z "$dev" ]; then',
       `    ${msg(m.diskGone, '"$node"', '"$name"', '"$serial"')}`,
+      '    HAVE=$((HAVE + 1))',
       '    return 0',
       '  fi',
       '  parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true',
@@ -819,6 +859,7 @@ export function renderClusterScript(
       `    ${msg(m.osdsEnough, '"$node"', '"$planned"')}`,
       '    return 0',
       '  fi',
+      '  HAVE=$((HAVE + 1))',
       '  if [ -n "$parts" ] || [ -n "${fs// /}" ]; then',
       `    ${msg(m.diskHasData, '"$node"', '"$dev"')}`,
       '    return 0',
@@ -830,16 +871,39 @@ export function renderClusterScript(
       '  fi',
       `  run "$node" pveceph osd create "/dev/$dev"${osdFlags(config)}`,
       '}',
-      ...osds.map((o) =>
-        [
-          'osd',
-          o.hostname,
-          osdLayout(config, o.node).osdsPerNode,
-          sq(o.disk.serial),
-          sq(o.disk.name),
-          sq(`${o.disk.model ? `${o.disk.model}, ` : ''}${diskSize(o.disk.sizeBytes)}`),
-        ].join(' '),
-      ),
+      '# osd_gap NODE PLANNED KIND OTHERS [SERIAL NAME SIZE]...: say why a server has fewer OSDs than',
+      '# planned. The disks given were not empty when it was read; those of the system are left out.',
+      'osd_gap() {',
+      '  local node="$1" planned="$2" kind="$3" others="$4" dev full=',
+      '  shift 4',
+      '  if [ "$HAVE" -ge "$planned" ]; then return 0; fi',
+      '  while [ $# -ge 3 ]; do',
+      '    dev="$(disk_of "$node" "$1" "$2")"',
+      '    if [ -n "$dev" ] && ! grep -qE \'ceph|/|rpool|SWAP\' <<< "$(on "$node" lsblk -nr -o NAME,MOUNTPOINT,LABEL "/dev/$dev" || true)"; then',
+      '      full="${full:+$full; }$dev ($3)"',
+      '    fi',
+      '    shift 3',
+      '  done',
+      `  ${msg(m.osdsFew, '"$node"', '"$HAVE"', '"$planned"', '"$kind"')}`,
+      `  if [ -n "$full" ]; then ${msg(m.osdsNotEmpty, '"$full"')}; fi`,
+      `  if [ -n "$others" ]; then ${msg(m.osdsOtherKind, '"$others"')}; fi`,
+      `  if [ -z "$full$others" ]; then ${msg(m.osdsNoDisk)}; fi`,
+      '}',
+      ...nodes.flatMap((n) => {
+        const facts = servers[String(n.index)];
+        if (!facts) return [];
+        const { osdsPerNode, media: kind } = osdLayout(config, n.index);
+        const { notEmpty, otherKind } = otherOsdDisks(config, facts, n.index);
+        const id = (d: ServerDisk) => [sq(d.serial), sq(d.name), sq(diskLabel(d))].join(' ');
+        const others = otherKind.map((d) => `${d.name} (${kinds[media(d)]}, ${diskLabel(d)})`);
+        return [
+          `HAVE="$(on ${n.hostname} lsblk -n -o NAME | grep -c 'osd--block' || true)"`,
+          ...osds
+            .filter((o) => o.node === n.index)
+            .map((o) => `osd ${n.hostname} ${osdsPerNode} ${id(o.disk)}`),
+          ['osd_gap', n.hostname, osdsPerNode, sq(kinds[kind]), sq(others.join('; ')), ...notEmpty.map(id)].join(' '), // prettier-ignore
+        ];
+      }),
       ...unread.map((h) => msg(m.noRead, h)),
       `if [ "$LEFT_OUT" -gt 0 ]; then ${msg(m.leftOut, '"$LEFT_OUT"')}; fi`,
       '# How many servers have an OSD: a pool needs two of them to store anything.',

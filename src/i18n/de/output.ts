@@ -210,6 +210,10 @@ export const output: Translation<typeof en> = {
           ? 'Die Planung ist nicht fertig: 1 Punkt ist offen'
           : `Die Planung ist nicht fertig: ${n} Punkte sind offen`,
       text: 'Schliess sie ab, bevor du etwas installierst. Was du jetzt einrichtest, müsste später auf den Servern geändert werden, und manches lässt sich nicht mehr ändern.',
+      late: (n) =>
+        n === 1 ? '1 Punkt in der Planung ist offen' : `${n} Punkte in der Planung sind offen`,
+      lateText:
+        'Teile des Plans sind schon eingerichtet. Was du jetzt in der Planung änderst, muss vielleicht auch auf den Servern geändert werden.',
       more: (n) => `und ${n} weitere`,
       go: 'Weiter mit der Planung',
     },
@@ -626,7 +630,8 @@ export const output: Translation<typeof en> = {
         week: (alone) => `Der ${alone ? 'Server' : 'Cluster'} läuft. Nichts ist dringend`,
         mostly: (alone) =>
           `Der ${alone ? 'Server' : 'Cluster'} läuft. Was gelesen werden konnte, ist in Ordnung`,
-        good: (alone) => `Der ${alone ? 'Server' : 'Cluster'} läuft, und alles ist in Ordnung`,
+        good: (alone) =>
+          `Der ${alone ? 'Server' : 'Cluster'} läuft, und an ihm wurde kein Fehler gefunden`,
       },
       counts: {
         now: (n) => `${n} jetzt`,
