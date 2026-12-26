@@ -130,6 +130,23 @@ describe('what the service says it does', () => {
     expect(list[2]).toMatchObject({ project: 'p1', projectName: 'prod', question: { kind: 'confirm', text: 'Go on?' } }); // prettier-ignore
   });
 
+  it('a server that does not know StrataProx yet is no failure: it waits for its password', () => {
+    const denied = { result: 'denied', step: 'check', apply: false } as const;
+    const list = activity.list(true, deployments([
+      run(3, { ...denied, end: '2026-12-24T11:30:00Z' }),
+      run(2, { ...denied, end: '2026-12-24T11:20:00Z' }),
+      run(1, { end: '2026-12-24T11:10:00Z', result: 'unreachable' }),
+    ])); // prettier-ignore
+    const own = list.filter((i) => i.kind === 'deploy');
+    expect(short(own)).toEqual(['deploy pve1 waiting', 'deploy pve1 failed']);
+    expect(own[0]).toMatchObject({ question: { kind: 'password' } });
+    // What went wrong is said, not only that something did.
+    expect(own[1]).toMatchObject({ result: 'unreachable' });
+    // Connected since: nothing is left of it.
+    const after = [run(4, { end: '2026-12-24T11:40:00Z', result: 'ok', apply: false }), run(3, { ...denied, end: '2026-12-24T11:30:00Z' })]; // prettier-ignore
+    expect(activity.list(true, deployments(after)).filter((i) => i.kind === 'deploy')).toEqual([]);
+  });
+
   it('with a locked key nobody follows a script, and a machine that is gone asks no more', () => {
     const list = activity.list(true, deployments([run(1, {})], false, NOW - HOUR));
     expect(short(list)).toEqual(['deploy pve1 waiting', 'dhcp eth0 running']);

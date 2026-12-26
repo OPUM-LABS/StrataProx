@@ -4,11 +4,11 @@ import { createServer, request, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readApp } from '../service/app.ts';
-import { ANSWER_FOR, AutoInstall, sizeOf, waitingText } from '../service/autoInstall.ts';
+import { againText, ANSWER_FOR, AutoInstall, sizeOf, waitingText } from '../service/autoInstall.ts';
 import { diskExamples, isQemu } from '../src/lib/diskExamples.ts';
-import { bootDisksOk, diskNames, fetchedAnswer } from '../src/engine/answerFile.ts';
+import { bootDisksOk, diskNames, fetchedAnswer, waitAnswer } from '../src/engine/answerFile.ts';
 import { sha512Crypt } from '../service/crypt.ts';
 import type { Deployments } from '../service/deployments.ts';
 import { Customers } from '../service/customers.ts';
@@ -17,6 +17,7 @@ import { Projects } from '../service/projects.ts';
 import { createListener } from '../service/server.ts';
 import { Servers } from '../service/servers.ts';
 import { certificate } from '../service/tls.ts';
+import { INSTALL_COUNTRIES, INSTALL_ZONES } from '../src/engine/installRegions.ts';
 import { allNodes } from '../src/engine/networkRenderer.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
@@ -47,6 +48,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
   let deployment: string | null = '2027-01-04T08:00:00.000Z';
   const pinned: [number, string][] = [];
   let up = false;
+  let lets: boolean | null = false;
   const auto = new AutoInstall(
     data,
     {
@@ -56,6 +58,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
       project: (given) => given,
       pin: (index, key) => pinned.push([index, key]),
       up: async () => up,
+      letIn: async () => lets,
       block: (index) => `echo block for ${index}`,
     },
     (l) => logs.push(l),
@@ -115,6 +118,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
           firstBoot: (t: string) => auto.firstBoot(t),
         } as unknown as Deployments,
         log: (l) => logs.push(l),
+        installWait: 60,
       }),
     );
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -131,11 +135,10 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect((await installer(info(MACS), '')).status).toBe(401);
     expect(auto.state().machines).toEqual([]);
     expect((await installer('{"no":"interfaces"}')).status).toBe(400);
-    // The installer prints the body: it says this 404 is the first step, not a failure.
-    const first = await installer();
-    expect(first.status).toBe(404);
-    expect(first.body).toContain('Nothing is wrong: this is the first step.');
-    expect(first.body).toContain('within 120 minutes');
+    // It installs nothing and lets the machine restart and ask again.
+    const asked = await installer();
+    expect(asked.status).toBe(200);
+    expect(asked.body).toBe(waitAnswer(againText({})));
     expect(auto.state().machines).toEqual([
       expect.objectContaining({
         serial: 'SN-4711',
@@ -152,6 +155,22 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     await installer();
     await installer(info(['52:54:00:aa:bb:cc'], 'To be filled by O.E.M.'));
     expect(auto.state().machines.map((m) => m.serial)).toEqual(['SN-4711', '']);
+  });
+
+  it('stops at a prompt when nobody assigns a machine for 2 hours, and begins anew', async () => {
+    const began = now;
+    for (const minutes of [50, 100]) {
+      now = began + minutes * 60_000;
+      expect((await installer()).status).toBe(200);
+    }
+    now = began + 121 * 60_000;
+    const over = await installer();
+    // The installer prints the body of this 404.
+    expect(over.status).toBe(404);
+    expect(over.body).toContain('nobody assigned this machine within 120 minutes');
+    // Silent for long, it was started anew.
+    now += 61 * 60_000;
+    expect((await installer()).status).toBe(200);
   });
 
   it('assigns only with a password, a known port and boot disks someone chose', () => {
@@ -203,6 +222,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect(answer).toContain('cert-fingerprint = "AB:CD"');
     expect(answer).not.toContain('TODO');
     // Once.
+    now += 1000;
     const again = await installer();
     expect(again.status).toBe(404);
     expect(again.body).toContain('got its answer already');
@@ -247,7 +267,10 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     // Fetching the script is no start: the installer does that. It has started once it answers.
     const script = await ask('GET', bootUrl);
     expect(script.status).toBe(200);
-    expect((await installer()).body).toContain('Remove the ISO or USB stick, then type "exit"');
+    // Started from the ISO again: it restarts by itself until that is gone, and is not held up.
+    const once = await installer();
+    expect([once.status, once.body]).toEqual([200, waitAnswer(againText({ reported: true }))]);
+    expect(once.body).toContain('Remove the ISO or USB stick now');
     const started = async () => {
       now += 11_000;
       auto.state();
@@ -255,9 +278,17 @@ describe('installing by itself', { timeout: 30_000 }, () => {
       return auto.state().machines[0]!.firstBootAt;
     };
     expect(await started()).toBeNull();
+    // It answers, but Proxmox VE is still starting there: that is only waited for.
     up = true;
+    expect(await started()).toBeNull();
+    // The key is locked, or something runs there: not known.
+    lets = null;
+    expect(await started()).toBeNull();
+    lets = true;
     expect(await started()).not.toBeNull();
+    expect(auto.state().machines[0]!.keyMissing).toBeUndefined();
     expect(script.body).toMatch(/^#!\/bin\/bash\n/);
+    expect(answer).toContain('ordering = "fully-up"');
     expect(script.body).toContain(`echo block for ${first!.index}`);
     // A day later the tokens are no good any more.
     now += 25 * 3600_000;
@@ -303,6 +334,180 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect((await ask('GET', '/install/answer')).status).toBe(404);
     expect((await ask('GET', '/install/../index.html')).status).not.toBe(200);
     expect(logs.join('\n')).not.toContain('a long root password');
+  });
+});
+
+describe('a server that does not take the key by itself', () => {
+  it('is said to need its password only after some minutes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'spx-key-'));
+    const project = createDefaultProject();
+    const [node] = allNodes(project.config);
+    let now = Date.UTC(2027, 0, 4, 9);
+    const auto = new AutoInstall(
+      dir,
+      {
+        createdAt: () => '2027-01-04T08:00:00.000Z',
+        servers: () => [{ index: node!.index, hostname: node!.hostname }],
+        project: (given) => given,
+        pin: () => undefined,
+        up: async () => true,
+        letIn: async () => false,
+        block: () => '',
+      },
+      () => undefined,
+      { now: () => now },
+    );
+    auto.setPassword('a long root password');
+    const mac = '52:54:00:12:34:56';
+    const body = JSON.stringify({ network_interfaces: [{ link: 'ens18', mac }] });
+    const ask = () => auto.answer(`Bearer ${auto.state().token}`, body, 'https://192.0.2.5:8443');
+    ask();
+    const { id } = auto.state().machines[0]!;
+    const disks = { property: 'list', pattern: 'sda sdb' };
+    auto.assign(id, node!.index, mac, disks, serializeProject(project));
+    const answer = (ask() as { text: string }).text;
+    const token = /^auth-token = "(.+)"$/m.exec(answer)![1]!;
+    const key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVnTHZxbnB0c0RwZ3l3eE9qSmJ3cUJ6bVZ0dGx3eUo';
+    expect(auto.report(JSON.stringify({ token, 'ssh-public-host-keys': { ed25519: key } }))).toBe(true); // prettier-ignore
+    const look = async (minutes: number) => {
+      now += minutes * 60_000;
+      auto.state();
+      await new Promise((r) => setTimeout(r, 0));
+      return auto.state().machines[0]!;
+    };
+    expect(await look(2)).toMatchObject({ firstBootAt: null });
+    expect(await look(3)).toMatchObject({ firstBootAt: null });
+    const given = await look(4);
+    expect(given.firstBootAt).not.toBeNull();
+    expect(given.keyMissing).toBe(true);
+    auto.release(id);
+    expect(auto.state().machines[0]!.keyMissing).toBeUndefined();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('a machine that asks before it is assigned', { timeout: 30_000 }, () => {
+  const setup = async (installWait: number) => {
+    const dir = mkdtempSync(join(tmpdir(), 'spx-wait-'));
+    const data = join(dir, 'data');
+    mkdirSync(data);
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><html><body>app</body></html>');
+    const project = createDefaultProject();
+    const auto = new AutoInstall(
+      data,
+      {
+        createdAt: () => '2027-01-04T08:00:00.000Z',
+        servers: () => allNodes(project.config),
+        project: (given) => given,
+        pin: () => undefined,
+        up: async () => false,
+        letIn: async () => null,
+        block: () => '',
+      },
+      () => undefined,
+      {},
+    );
+    auto.setPassword('a long root password');
+    const cert = certificate(data);
+    const server = createServer(
+      { cert: cert.cert, key: cert.key },
+      createListener({
+        login: new Login(data),
+        app: readApp(dir),
+        servers: new Servers(data, () => {}),
+        customers: new Customers(data),
+        projects: new Projects(data, () => {}),
+        deployments: {
+          answer: (a: string, b: string, base: string) => auto.answer(a, b, base),
+        } as unknown as Deployments,
+        log: () => undefined,
+        installWait,
+      }),
+    );
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const mac = '52:54:00:12:34:56';
+    const ask = () => {
+      const req = request(
+        `https://127.0.0.1:${(server.address() as AddressInfo).port}/install/answer`,
+        {
+          method: 'POST',
+          ca: cert.cert,
+          headers: { authorization: `Bearer ${auto.state().token}` },
+        },
+      );
+      const answer = new Promise<string>((resolve, reject) => {
+        req.on('error', reject);
+        req.on('response', (res) => {
+          let body = '';
+          res.on('data', (c: Buffer) => (body += c.toString()));
+          res.on('end', () => resolve(body));
+        });
+      });
+      req.end(JSON.stringify({ network_interfaces: [{ link: 'ens18', mac }] }));
+      return { req, answer };
+    };
+    const listed = () => vi.waitFor(() => expect(auto.state().machines).toHaveLength(1), 4000);
+    const assign = () =>
+      auto.assign(
+        auto.state().machines[0]!.id,
+        allNodes(project.config)[0]!.index,
+        mac,
+        { property: 'list', pattern: 'sda sdb' },
+        serializeProject(project),
+      );
+    const stop = () => {
+      server.closeAllConnections();
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    };
+    return { auto, ask, listed, assign, stop };
+  };
+
+  it('gets its answer in the same request when someone assigns it meanwhile', async () => {
+    const s = await setup(20_000);
+    const { answer } = s.ask();
+    await s.listed();
+    s.assign();
+    expect(await answer).toContain('disk-list = ["sda", "sdb"]');
+    expect(s.auto.state().machines[0]!.answeredAt).not.toBeNull();
+    s.stop();
+  });
+
+  it('keeps the answer for the next time when it is gone', async () => {
+    const s = await setup(20_000);
+    const { req, answer } = s.ask();
+    await s.listed();
+    req.destroy();
+    await expect(answer).rejects.toThrow();
+    // The service hears of it; only then somebody assigns the machine.
+    await new Promise((r) => setTimeout(r, 200));
+    s.assign();
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(s.auto.state().machines[0]!.answeredAt).toBeNull();
+    expect(await s.ask().answer).toContain('disk-list = ["sda", "sdb"]');
+    s.stop();
+  });
+
+  it('can never install anything with the answer to wait', () => {
+    const text = waitAnswer(againText({}));
+    // Restarting is only noted when the file can be read: every line that is required is there.
+    for (const line of [
+      'reboot-on-error = true',
+      'keyboard = "en-us"',
+      'fqdn = "waits.home.arpa"',
+      'mailto = "root@home.arpa"',
+      'source = "from-dhcp"',
+      'filesystem = "ext4"',
+    ])
+      expect(text.split('\n')).toContain(line);
+    // Four things of which each one stops it before a disk is touched.
+    const country = /^country = (".*")$/m.exec(text)![1]!;
+    expect(INSTALL_COUNTRIES).not.toContain(JSON.parse(country));
+    expect(INSTALL_ZONES).not.toContain(/^timezone = "(.*)"$/m.exec(text)![1]);
+    expect(text).not.toMatch(/password/);
+    expect(text).toContain('disk-list = ["strataprox-waits"]');
+    expect(text).not.toMatch(/filter|zfs|webhook|first-boot/);
+    expect(text).toMatch(/^[\x20-\x7e\n]+$/);
   });
 });
 

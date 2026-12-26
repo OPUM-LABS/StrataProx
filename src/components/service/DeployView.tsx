@@ -62,6 +62,7 @@ import {
   INSTALL_PARTS,
   canConnect,
   chosenPath,
+  firstStart,
   installChoice,
   installPath,
   serverWay,
@@ -523,6 +524,9 @@ function Started({
             cluster={state.cluster}
             progress={progress[i]!}
             installed={usable(s.index)}
+            starting={firstStart(s.index, machines, checked)}
+            fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
+            keyMissing={machines.some((m) => m.assigned?.server === s.index && m.keyMissing)}
             dim={anyNext && !progress[i]!.next}
             reading={reading.includes(s.index)}
             problems={problems[s.index] ?? []}
@@ -649,6 +653,9 @@ function ServerCard({
   cluster,
   progress: p,
   installed,
+  starting = false,
+  fromIso = false,
+  keyMissing = false,
   dim,
   reading: toBeRead,
   problems,
@@ -669,6 +676,12 @@ function ServerCard({
   progress: ServerProgress;
   /** It has Proxmox VE; before that there is nothing to connect to. */
   installed: boolean;
+  /** On its first start after the ISO; it lets StrataProx in by itself. */
+  starting?: boolean;
+  /** StrataProx installed it. */
+  fromIso?: boolean;
+  /** Its first start is over, and it did not let StrataProx in. */
+  keyMissing?: boolean;
   /** Another server's turn: shown faded, still usable. */
   dim: boolean;
   /** A script changed it, and the read that follows has not started yet. */
@@ -688,6 +701,8 @@ function ServerCard({
   const last = runs[0];
   // Reads follow every change by themselves, so they do not take the place of its output.
   const shown = runs.find((r) => r.step !== 'read');
+  /** Expected the first time, and nobody's mistake: it only has to get to know StrataProx. */
+  const unknown = last?.result === 'denied' || (keyMissing && !last);
   const read = runs.find((r) => r.step === 'read');
   const running = last !== undefined && !last.end;
   const connected = installed && letsIn(s, runs);
@@ -716,13 +731,17 @@ function ServerCard({
   const left = Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0);
   const status = !installed
     ? t.guide.notInstalled
-    : bringBack
-      ? order.next.restore
-      : p.waits
-        ? p.waits.for === 'setup' || p.waits.for === 'members'
-          ? order.waits[p.waits.for]
-          : order.waits[p.waits.for](p.waits.host)
-        : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
+    : starting && !connected
+      ? t.guide.starting
+      : unknown && !connected
+        ? t.guide.needsPassword
+        : bringBack
+          ? order.next.restore
+          : p.waits
+            ? p.waits.for === 'setup' || p.waits.for === 'members'
+              ? order.waits[p.waits.for]
+              : order.waits[p.waits.for](p.waits.host)
+            : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
   const start = async (id: DeployStep, apply = false) => {
     await sent();
     return runStep(s.index, id, projectNow(), locale, apply);
@@ -858,9 +877,9 @@ function ServerCard({
             </p>
           )}
         </div>
-        {installed && !connected && (
+        {installed && !connected && !starting && (
           <Button
-            variant={p.next ? 'primary' : undefined}
+            variant={p.next && !unknown ? 'primary' : undefined}
             busy={scanning || (running && last.step === 'check')}
             disabled={!open || scanning || running || found !== null}
             icon={<Plug className="h-4 w-4" aria-hidden />}
@@ -898,8 +917,11 @@ function ServerCard({
         )}
       </div>
       {/* Only once it did not let the key in: the ISO brings the block with it. */}
-      {installed && last && s.fingerprint && !connected && !running && found === null && (
+      {installed && unknown && !starting && s.fingerprint && !running && found === null && (
         <PasswordInstall
+          title={t.servers.password.title(s.hostname || s.address)}
+          why={fromIso ? t.servers.password.fromIso : t.servers.password.first}
+          without={t.servers.password.without}
           open={open}
           onRun={async (password) => {
             const r = await installDeployBlock(s.index, password);
@@ -1012,7 +1034,7 @@ function ServerCard({
           <CheckLines lines={problems} />
         </div>
       )}
-      {shown && <Run key={shown.n} run={shown} />}
+      {shown && !(shown === last && unknown && !shown.apply) && <Run key={shown.n} run={shown} />}
     </article>
   );
 }
@@ -1136,7 +1158,13 @@ function WitnessCard({
               </>
             )}
           </div>
-          <PasswordInstall open={open} onRun={prepareWitness} act={act} />
+          <PasswordInstall
+            title={t.servers.password.title(w.hostname || w.address)}
+            why={t.servers.password.witness}
+            open={open}
+            onRun={prepareWitness}
+            act={act}
+          />
           <p className={muted}>{t.witness.rootLogin}</p>
         </>
       )}
@@ -1146,10 +1174,18 @@ function WitnessCard({
 
 /** Runs the block with the root password, for a server whose fingerprint is confirmed. */
 function PasswordInstall({
+  title,
+  why,
+  without,
   open,
   onRun,
   act,
 }: {
+  title: string;
+  /** Why it is needed, so nobody takes it for a mistake. */
+  why: string;
+  /** The way without the password. */
+  without?: string;
   open: boolean;
   onRun: (password: string) => Promise<{ ok: boolean; output: string }>;
   act: Act;
@@ -1175,8 +1211,11 @@ function PasswordInstall({
         });
       }}
     >
-      <p className="text-sm font-medium">{t.title}</p>
-      <p className={muted}>{t.text}</p>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="max-w-prose text-sm">{why}</p>
+      <p className={muted}>
+        {t.text} {without}
+      </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <label htmlFor={id} className="text-sm">
@@ -1191,7 +1230,12 @@ function PasswordInstall({
             className={`${inputClass} max-w-xs`}
           />
         </div>
-        <Button type="submit" busy={working} disabled={!open || working || password === ''}>
+        <Button
+          type="submit"
+          variant="primary"
+          busy={working}
+          disabled={!open || working || password === ''}
+        >
           {t.button}
         </Button>
       </div>

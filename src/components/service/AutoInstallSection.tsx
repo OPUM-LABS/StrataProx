@@ -14,7 +14,7 @@ import { serializeProject } from '../../model/projectFile.ts';
 import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
 import { regionProblems } from '../../engine/installRegions.ts';
 import type { Guide, InstallPart, InstallPath } from '../../lib/deployGuide.ts';
-import { ranOut } from '../../lib/deployGuide.ts';
+import { ranOut, silent } from '../../lib/deployGuide.ts';
 import { diskExamples, isQemu } from '../../lib/diskExamples.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
@@ -334,13 +334,14 @@ function Machine({
         <div className="flex flex-col gap-1">
           <Countdown left={until.getTime() - now} total={ANSWER_MINUTES * 60_000} />
           <p className={muted}>{t.timer}</p>
-          <p className="mt-1 text-sm">
-            {(Date.parse(m.lastSeen) > Date.parse(a!.at) ? t.askedInVain : t.notAskedSince)(
-              time(m.lastSeen),
-            )}
-          </p>
+          {Date.parse(m.lastSeen) > Date.parse(a!.at) ? (
+            <p className="mt-1 text-sm">{t.askedInVain(time(m.lastSeen))}</p>
+          ) : (
+            silent(m, now) && <p className="mt-1 text-sm">{t.silent(time(m.lastSeen))}</p>
+          )}
         </div>
       )}
+      {!a && <p className="text-sm">{silent(m, now) ? t.silent(time(m.lastSeen)) : t.asksAgain}</p>}
       {!a && <AssignForm machine={m} servers={servers} act={act} />}
     </div>
   );
@@ -424,7 +425,7 @@ function AssignForm({
   const planned = server ? managementInWords(config, plan, Number(server), locale) : null;
   return (
     <form
-      className="flex flex-wrap items-end gap-3"
+      className="flex flex-wrap items-start gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         const host = servers.find((s) => String(s.index) === server)?.hostname ?? '';
@@ -527,15 +528,15 @@ function AssignForm({
           </div>
         )}
       </Field>
-      <Button type="submit" variant="primary" disabled={!ready}>
-        {t.assign}
-      </Button>
       {!regionOk && <p className="basis-full text-sm text-red-700 dark:text-red-400">{t.region}</p>}
       <div className="basis-full">
         <Fold title={t.disksHow.title}>
           <StepText text={t.disksHow.text} className="text-sm" />
         </Fold>
       </div>
+      <Button type="submit" variant="primary" disabled={!ready}>
+        {t.assign}
+      </Button>
     </form>
   );
 }

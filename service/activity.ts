@@ -80,13 +80,33 @@ export class Activity {
           return [asks ? { ...item, state: 'waiting', question: { kind: asks.kind, text: asks.text.slice(0, 300) } } : { ...item, state: 'running' }]; // prettier-ignore
         }
         const ok = r.result === 'ok';
+        // It does not know StrataProx yet: that is no failure, but it needs its password once.
+        if (r.result === 'denied' && !r.apply) {
+          const last = s.runs.find((x) => x.server === r.server) === r;
+          return last ? [{ ...item, state: 'waiting', since: r.end, question: { kind: 'password', text: '' } }] : []; // prettier-ignore
+        }
         // Looks and reads that went well are only on the way to something.
         if (this.now() - Date.parse(r.end) > DAY || r.result === 'stopped' || (ok && !r.apply)) return []; // prettier-ignore
-        return [{ ...item, state: ok ? 'done' : 'failed', end: r.end, detail: r.detail }];
+        return [
+          {
+            ...item,
+            state: ok ? 'done' : 'failed',
+            end: r.end,
+            detail: r.detail,
+            ...(ok || !r.result ? {} : { result: r.result }),
+          },
+        ];
       });
-      const machines = deployment.auto
-        .state()
-        .machines.filter((m) => !m.assigned && this.now() - Date.parse(m.lastSeen) < ASKS)
+      const installed = deployment.auto.state().machines;
+      const closed = installed
+        .filter((m) => m.keyMissing && !s.runs.some((r) => r.server === m.assigned?.server))
+        .map((m): ActivityItem => ({
+          ...{ ...own, id: `${project}-${m.id}-key`, kind: 'deploy', state: 'waiting' },
+          ...{ name: nameOf(m.assigned!.server), number: m.assigned!.server, step: 'check' },
+          ...{ since: m.firstBootAt ?? m.lastSeen, question: { kind: 'password', text: '' } },
+        }));
+      const machines = installed
+        .filter((m) => !m.assigned && this.now() - Date.parse(m.lastSeen) < ASKS)
         .map((m): ActivityItem => ({
           ...{ ...own, id: `${project}-${m.id}`, kind: 'machine', state: 'waiting' },
           ...{ name: [m.vendor, m.model, m.serial].filter(Boolean).join(' '), since: m.firstSeen },
@@ -94,6 +114,7 @@ export class Activity {
       const dhcp = deployment.dhcpSince();
       return [
         ...scripts,
+        ...closed,
         ...machines,
         ...(dhcp ? [{ ...own, id: `${project}-dhcp-${dhcp.at}`, kind: 'dhcp' as const, state: 'running' as const, name: dhcp.card, since: dhcp.at }] : []), // prettier-ignore
       ];

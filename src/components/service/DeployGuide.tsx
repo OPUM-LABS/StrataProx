@@ -34,7 +34,7 @@ export function DeployGuide({
         note: s.count && s.state !== 'later' ? t.count(...s.count) : undefined,
       }))}
       now={{ title: t.now(t.actions[action].title(host)), text: t.actions[action].text }}
-      busy={action === 'installing' || action === 'firstBoot' || action === 'running'}
+      busy={['asks', 'installing', 'firstBoot', 'running'].includes(action)}
       go={() => goTo(target.section, target.part)}
     />
   );

@@ -52,7 +52,8 @@ export type GuideAction =
   | InstallPart
   | 'assign'
   | 'expired'
-  | 'restart'
+  | 'asks'
+  | 'silent'
   | 'installing'
   | 'firstBoot'
   | 'connect'
@@ -146,6 +147,18 @@ export function installPath(
   return deployment.servers.some((s) => s.fingerprint) ? 'have' : null;
 }
 
+/** A first start takes minutes; then something is wrong, and connecting by hand is offered. */
+const FIRST_START = 15 * 60_000;
+/** Installed from the ISO, and on its first start: it lets StrataProx in by itself. */
+export const firstStart = (server: number, machines: InstallMachine[], now: number): boolean =>
+  machines.some(
+    (m) =>
+      m.assigned?.server === server &&
+      m.reported !== null &&
+      !m.firstBootAt &&
+      now - Date.parse(m.reported.at) < FIRST_START,
+  );
+
 /** Installed by its own word; its first start, which lets StrataProx in, may still be to come. */
 export const canConnect = (
   server: number,
@@ -203,6 +216,12 @@ export function serverWay(
 /** An assignment nobody asked for in time: the machine gets no answer any more. */
 export const ranOut = (m: InstallMachine, now: number) =>
   !!m.assigned && !m.answeredAt && Date.parse(m.assigned.at) + ANSWER_MINUTES * 60_000 <= now;
+
+/** A server can take minutes to start; a machine that asks by itself is heard more often. */
+const SILENT_AFTER = 15 * 60_000;
+/** It should ask again by itself, but does not: it started from something else, or stands still. */
+export const silent = (m: InstallMachine, now: number) =>
+  now - Date.parse(m.lastSeen) > SILENT_AFTER;
 
 /** The first one not done is now, those after it come later. */
 function inOrder<T extends string>(ids: readonly T[], done: (id: T) => boolean) {
@@ -314,7 +333,7 @@ export function deployGuide(i: GuideInput): Guide {
       const late = open.find((m) => ranOut(m, i.now));
       if (late) return ['expired', of(late)];
       const waits = open.find((m) => !m.answeredAt);
-      if (waits) return ['restart', of(waits)];
+      if (waits) return [silent(waits, i.now) ? 'silent' : 'asks', of(waits)];
       const installs = open.find((m) => !m.reported);
       if (installs) return ['installing', of(installs)];
       const boots = open.find((m) => !m.firstBootAt);

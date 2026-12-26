@@ -193,6 +193,35 @@ export function bootDisksOk(
 }
 
 /**
+ * An answer that installs nothing: the installer reads it, notes that it has to restart after an
+ * error, and stops at the country, its first check. So a machine nobody assigned yet restarts
+ * and asks again by itself; without this it stands at a prompt until someone types there. The
+ * message stands in the error it prints. Each of the other lines would stop it as well, long
+ * before a disk: no such time zone, no root password, no disk of that name.
+ * https://github.com/proxmox/pve-installer: proxmox-auto-installer (reboot-on-error, parse_answer)
+ */
+export const waitAnswer = (message: string): string =>
+  [
+    '# Nothing is installed with this: the machine waits for StrataProx.',
+    '[global]',
+    'reboot-on-error = true',
+    // ASCII only, so JSON writes it as TOML would.
+    `country = ${JSON.stringify(message)}`,
+    'timezone = "none"',
+    'keyboard = "en-us"',
+    'fqdn = "waits.home.arpa"',
+    'mailto = "root@home.arpa"',
+    '',
+    '[network]',
+    'source = "from-dhcp"',
+    '',
+    '[disk-setup]',
+    'filesystem = "ext4"',
+    'disk-list = ["strataprox-waits"]',
+    '',
+  ].join('\n');
+
+/**
  * The answer for one server, complete: nothing left to fill in. Only the service makes it,
  * for a machine that was assigned to this server.
  */
@@ -240,7 +269,8 @@ export function fetchedAnswer(config: ProjectConfig, node: number, o: FetchedAns
     '',
     '[first-boot]',
     'source = "from-url"',
-    'ordering = "network-online"',
+    // After pveproxy, which sets up root's keys: see firstBootScript.
+    'ordering = "fully-up"',
     `url = ${q(`${o.base}/install/first-boot/${o.firstBootToken}`)}`,
     `cert-fingerprint = ${q(o.fingerprint)}`,
     '',

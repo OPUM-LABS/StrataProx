@@ -355,8 +355,10 @@ export interface InstallMachine {
   answeredAt: string | null;
   /** The installer's report at the end: the boot disks it used. */
   reported: { at: string; fqdn: string; bootDisks: string[] } | null;
-  /** When the first boot fetched the script with the deploy key. */
+  /** When it had started from its disk and let StrataProx in, or was given up on (`keyMissing`). */
   firstBootAt: string | null;
+  /** It runs, but did not take the deploy key by itself: its root password is needed once. */
+  keyMissing?: boolean;
 }
 
 /** Installing by itself: what the ISO needs and who asked (v2.0 item 6). */
@@ -944,8 +946,13 @@ export interface ActivityItem {
   number?: number;
   step?: DeployStep;
   apply?: boolean;
-  /** `unlock`: the key of the deployment is needed again before anybody can follow it. */
-  question?: { kind: DeployQuestion['kind'] | 'unlock'; text: string };
+  /**
+   * `unlock`: the key of the deployment is needed again before anybody can follow it.
+   * `password`: the server does not know StrataProx yet, so its root password is needed once.
+   */
+  question?: { kind: DeployQuestion['kind'] | 'unlock' | 'password'; text: string };
+  /** Of a script that failed: how, as the page of the deployment says it. */
+  result?: Exclude<DeployRun['result'], null>;
   since: string;
   end?: string;
   /** From 0 to 1. */

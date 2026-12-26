@@ -1,7 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bootDisksOk, fetchedAnswer } from '../src/engine/answerFile.ts';
+import { bootDisksOk, fetchedAnswer, waitAnswer } from '../src/engine/answerFile.ts';
+import { firstBootScript } from '../src/engine/deployScript.ts';
 import { regionProblems } from '../src/engine/installRegions.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import { ANSWER_MINUTES, type InstallMachine, type InstallState } from '../src/lib/serviceTypes.ts';
@@ -13,7 +14,8 @@ import { isHostKey } from './ssh.ts';
 /**
  * Installing by itself (PLAN.md v2.0 item 6). One ISO for all servers asks the service for its
  * answer; the service answers only a machine that someone assigned to a planned server, once,
- * and within ANSWER_FOR of the assignment. Every other machine is only listed. At the end the
+ * and within ANSWER_FOR of the assignment. Every other machine is only listed; it restarts and asks
+ * again by itself until it is assigned, so nobody has to go back to it. At the end the
  * installer reports its SSH host keys, which are pinned at once, and at the first boot the
  * server fetches the block that lets the deploy key in.
  *
@@ -23,6 +25,21 @@ import { isHostKey } from './ssh.ts';
 
 /** How long an assignment waits for its installer. */
 export const ANSWER_FOR = ANSWER_MINUTES * 60_000;
+
+/** How long a machine goes on asking by itself; then it stops, with a prompt. */
+const ASK_FOR = ANSWER_FOR;
+/** Silent for longer, and it counts as started anew. */
+const ASK_GAP = 3600_000;
+
+/** What the service sends the installer. */
+export type InstallAnswer =
+  | { text: string }
+  | { status: number; message?: string }
+  /**
+   * Nothing yet: `again` lets the machine restart and ask once more. While `ready` is given, the
+   * request can be kept open; once it is true, asking again brings the answer.
+   */
+  | { again: string; ready?: () => boolean };
 
 /** A disk's size as the installer reports it (bytes), for people: 480 GB, 1.9 TB. */
 export function sizeOf(bytes: unknown): string {
@@ -58,19 +75,43 @@ export function waitingText(
             'then restart it from the ISO.',
           ]
         : [
-            'Nothing is wrong: this is the first step.',
-            'This machine is now listed in StrataProx under "Machines that asked".',
-            'Assign it to a planned server there, then restart it from the ISO',
-            `(type "exit" here) within ${minutes} minutes. It then installs by itself.`,
+            `Nothing is wrong: nobody assigned this machine within ${minutes} minutes,`,
+            'so it no longer asks by itself. Nothing was installed.',
+            'It is listed in StrataProx under "Machines that asked".',
+            'Assign it there, then type "exit" here: it restarts and asks again.',
           ];
-  return `\n\n===== StrataProx =====\n${lines.join('\n')}\n======================\n\n`;
+  return framed(lines);
 }
+
+/** The same for a machine that restarts by itself: nobody has to type anything there. */
+export function againText(m: { reported?: unknown }): string {
+  return framed(
+    m.reported
+      ? [
+          'Proxmox VE is installed on this machine, but it started from the ISO again.',
+          'Remove the ISO or USB stick now. It restarts by itself,',
+          'and starts from its disk once the ISO is gone.',
+        ]
+      : [
+          'Nothing is wrong, and nothing was installed or erased.',
+          'This machine is now listed in StrataProx under "Machines that asked".',
+          'Assign it to a planned server there. It restarts by itself now and asks',
+          'again, until you did; then it installs. Leave the ISO in.',
+          'You can ignore the error around this text.',
+        ],
+  );
+}
+
+const framed = (lines: string[]) =>
+  `\n\n===== StrataProx =====\n${lines.join('\n')}\n======================\n\n`;
 /** How long after its answer a server may fetch its first-boot script and report. */
 const AFTER_ANSWER = 24 * 3600_000;
 /** Machines nobody assigned are forgotten after a day. */
 const FORGET_AFTER = 24 * 3600_000;
 /** How often an installed machine is looked for until it has started from its disk. */
 const LOOK_EVERY = 10_000;
+/** How long a started server may take to let the key in; its first start is the slow one. */
+const LET_IN_FOR = 6 * 60_000;
 const MAX_MACHINES = 64;
 const PASSWORD_MIN = 8;
 /** Placeholders some firmware has instead of a serial number. */
@@ -82,6 +123,10 @@ interface StoredMachine extends InstallMachine {
   firstBootToken: string;
   /** The project as it was assigned, so the answer does not change after. */
   project?: string;
+  /** When it answered over SSH from its disk for the first time. */
+  upAt?: string;
+  /** Since when it asks by itself without being assigned. */
+  asksSince?: string;
 }
 
 interface Stored {
@@ -104,6 +149,11 @@ export interface InstallHost {
   pin: (index: number, hostKey: string) => void;
   /** Whether the server answers over SSH with the key that was pinned. */
   up: (index: number) => Promise<boolean>;
+  /**
+   * Whether the server takes the deploy key; if so, it is connected with that. null: not known
+   * now, as the key is locked or something runs there.
+   */
+  letIn: (index: number) => Promise<boolean | null>;
   /** The block that lets the deploy key in. */
   block: (index: number) => string;
 }
@@ -193,6 +243,7 @@ export class AutoInstall {
         answeredAt: m.answeredAt,
         reported: m.reported,
         firstBootAt: startedAt(m),
+        ...(m.keyMissing ? { keyMissing: true } : {}),
       })),
     };
   }
@@ -266,6 +317,9 @@ export class AutoInstall {
         answeredAt: null,
         reported: null,
         firstBootAt: null,
+        asksSince: undefined,
+        upAt: undefined,
+        keyMissing: undefined,
       });
     else s.machines = s.machines.filter((m) => m !== machine);
     this.save();
@@ -281,18 +335,30 @@ export class AutoInstall {
       if (!assigned || !reported || startedAt(m)) continue;
       if (this.now() - (this.looked.get(m.id) ?? 0) < LOOK_EVERY) continue;
       this.looked.set(m.id, this.now());
-      void this.host.up(assigned.server).then(
-        (up) => {
-          // Taken back or ended meanwhile: this no longer counts.
-          if (!up || m.reported !== reported || !this.data?.machines.includes(m)) return;
-          if (startedAt(m)) return;
-          m.firstBootAt = this.stamp();
-          this.save();
-          this.log(`Install: ${this.name(assigned.server)} started from its disk`);
-        },
-        () => undefined,
-      );
+      void this.started(m, assigned.server, reported).catch(() => undefined);
     }
+  }
+
+  /** Its first start is over once it lets StrataProx in; that comes a while after SSH answers. */
+  private async started(m: StoredMachine, server: number, reported: StoredMachine['reported']) {
+    // Taken back or ended meanwhile: this no longer counts.
+    const gone = () =>
+      m.reported !== reported || !this.data?.machines.includes(m) || startedAt(m) !== null;
+    if (!(await this.host.up(server)) || gone()) return;
+    if (!m.upAt) {
+      m.upAt = this.stamp();
+      this.save();
+      this.log(`Install: ${this.name(server)} started from its disk`);
+    }
+    const taken = await this.host.letIn(server);
+    if (taken === null || gone()) return;
+    if (!taken && this.now() - Date.parse(m.upAt) < LET_IN_FOR) return;
+    m.firstBootAt = this.stamp();
+    if (!taken) m.keyMissing = true;
+    this.save();
+    this.log(
+      `Install: ${this.name(server)} ${taken ? 'let the deploy key in' : 'did not take the deploy key'}`,
+    );
   }
 
   private forget() {
@@ -307,14 +373,10 @@ export class AutoInstall {
 
   /**
    * The installer asks. `authorization` is its header, `base` the address it reached the
-   * service at. The answer for an assigned machine; any other gets only a status, and is
-   * listed when the token was right.
+   * service at. The answer for an assigned machine; any other is listed when the token was
+   * right, and told to ask again.
    */
-  answer(
-    authorization: string,
-    body: string,
-    base: string,
-  ): { text: string } | { status: number; message?: string } {
+  answer(authorization: string, body: string, base: string): InstallAnswer {
     let s: Stored;
     try {
       s = this.stored;
@@ -372,11 +434,19 @@ export class AutoInstall {
       s.machines.push(machine);
       this.log(`Install: unknown machine asked (${machine.serial || nics[0]!.mac})`);
     }
+    const silent = this.now() - Date.parse(machine.lastSeen);
+    if (!machine.asksSince || silent > ASK_GAP) machine.asksSince = at;
     machine.lastSeen = at;
     const a = machine.assigned;
     const due = a && !machine.answeredAt && this.now() - Date.parse(a.at) < ANSWER_FOR;
     if (!a || !due || !machine.project || !s.passwordHash) {
       this.save();
+      const from = machine.reported ? machine.reported.at : a ? null : machine.asksSince;
+      if (from && this.now() - Date.parse(from) < ASK_FOR) {
+        const again = waitAnswer(againText(machine));
+        // Installed already: nothing to wait for, it only has to lose its ISO.
+        return machine.reported ? { again } : { again, ready: () => this.waiting(id) };
+      }
       return { status: 404, message: waitingText(machine, ANSWER_MINUTES) };
     }
     const parsed = parseProjectFile(machine.project);
@@ -394,6 +464,12 @@ export class AutoInstall {
     this.save();
     this.log(`Install: answer sent to ${this.name(a.server)}`);
     return { text };
+  }
+
+  /** Whether a machine was assigned and gets its answer with the next request. */
+  private waiting(id: string): boolean {
+    const m = this.data?.machines.find((x) => x.id === id);
+    return !!m?.assigned && !m.answeredAt;
   }
 
   private name(index: number) {
@@ -452,6 +528,6 @@ export class AutoInstall {
     const m = this.answered((x) => same(x.firstBootToken, token));
     if (!m) return null;
     this.log(`Install: ${this.name(m.assigned!.server)} fetched its first-boot script`);
-    return `#!/bin/bash\n# StrataProx: lets the deploy key in at the first boot.\nset -e\n${this.host.block(m.assigned!.server)}`;
+    return firstBootScript(this.host.block(m.assigned!.server));
   }
 }

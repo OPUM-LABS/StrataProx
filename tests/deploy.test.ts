@@ -8,7 +8,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Projects } from '../service/projects.ts';
 import { ProjectDeployment, questionIn } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
-import { DEPLOY_FILENAME, deployScript, witnessScript } from '../src/engine/deployScript.ts';
+import {
+  DEPLOY_FILENAME,
+  deployScript,
+  firstBootScript,
+  witnessScript,
+} from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
@@ -251,6 +256,37 @@ describe('the deploy key', () => {
 });
 
 /** The block, the bound script and the service against a real SSH server on this computer. */
+describe('the first start of a server StrataProx installed', () => {
+  it('lets the key in only once Proxmox VE has set up root’s keys, and tries again', () => {
+    const dir = mkdtempSync('/tmp/spx-boot-');
+    const bin = join(dir, 'bin');
+    mkdirSync(join(dir, 'root/.ssh'), { recursive: true });
+    mkdirSync(bin);
+    const stub = (name: string, body: string) =>
+      writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    // pve-cluster runs from the second look on, pveproxy from the third; then the link is there.
+    stub(
+      'systemctl',
+      `[ "$(wc -l < '${dir}/slept')" -ge "$([ "$3" = pveproxy ] && echo 2 || echo 1)" ]`,
+    );
+    stub(
+      'sleep',
+      `echo "$1" >> '${dir}/slept'; [ "$(wc -l < '${dir}/slept')" -lt 3 ] || ln -sf /etc/pve/x '${dir}/root/.ssh/authorized_keys'`,
+    );
+    writeFileSync(join(dir, 'slept'), '');
+    const block = `cat >> '${dir}/ran' <<'X'\nblock\nX\nwc -l < '${dir}/slept' >> '${dir}/at'\n[ "$(wc -l < '${dir}/ran')" -ge 2 ]`;
+    const r = spawnSync('bash', [], {
+      input: firstBootScript(block),
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STRATAPROX_ROOT: dir },
+      encoding: 'utf8',
+    });
+    expect([r.status, r.stderr]).toEqual([0, '']);
+    expect(readFileSync(join(dir, 'slept'), 'utf8')).toBe('5\n5\n5\n10\n');
+    expect(readFileSync(join(dir, 'at'), 'utf8').match(/\d+/g)).toEqual(['3', '4']);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
   // Short, as the path of the agent's socket may have only about 100 characters.
   const dir = mkdtempSync('/tmp/spx-');
@@ -707,6 +743,20 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     writeFileSync(join(ssh.root, KEYS), keys);
     expect(await run('check')).toMatchObject({ result: 'ok' });
     expect(connected()).toBe(true);
+  });
+
+  it('waits quietly for a server on its first start, and connects it by itself', async () => {
+    const letIn = () => (d as unknown as { letIn: (i: number) => Promise<unknown> }).letIn(1);
+    const keys = ssh.file(KEYS);
+    const before = d.state()!.runs[0]!.n;
+    writeFileSync(join(ssh.root, KEYS), `${OTHER}\n`);
+    expect(await letIn()).toBe(false);
+    // Nobody did anything wrong, so there is no failed run to show.
+    expect(d.state()!.runs[0]!.n).toBe(before);
+    writeFileSync(join(ssh.root, KEYS), keys);
+    expect(await letIn()).toBe(true);
+    expect(d.state()!.runs[0]).toMatchObject({ n: before + 1, step: 'check', result: 'ok' });
+    expect(letsIn(d.state()!.servers[0]!, d.state()!.runs)).toBe(true);
   });
 
   it('puts the scripts of a newer service on the server itself, once', async () => {

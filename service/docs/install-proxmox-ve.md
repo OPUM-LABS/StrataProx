@@ -17,14 +17,16 @@ installs itself with its final name and address.
    checks it. No internet? Upload the Proxmox VE ISO instead.
 3. **Download the built ISO** and write it to a USB stick, or attach it over the remote
    maintenance of the servers (iDRAC, iLO, IPMI).
-4. **Boot a machine from it.** It only appears in the list, with its serial number and ports. Nothing is
-   installed yet.
-5. **Assign it to a planned server,** with its management port and boot disks. Then restart it from the
-   ISO within 2 hours. Now it installs.
-6. **Remove the ISO** when it restarts. StrataProx notices its first start by itself while the page is
+4. **Boot a machine from it,** with the ISO first in its boot order. It only appears in the list, with its
+   serial number and ports. Until you assign it, it restarts now and then and asks again. Nothing is
+   installed or erased.
+5. **Assign it to a planned server,** with its management port and boot disks. Now it installs, at the
+   latest after its next restart. You do not have to go back to it.
+6. **Remove the ISO** once it is installed. StrataProx notices its first start by itself while the page is
    open.
 
-Then go on with [step 3 of the deployment](new-servers.md#steps): connect it.
+It then connects by itself, a few minutes after its first start. Go on with
+[step 4 of the deployment](new-servers.md#steps).
 
 > [!CAUTION]
 > Keep the built ISO to yourself. Whoever has it can read the token in it.
@@ -33,8 +35,10 @@ Then go on with [step 3 of the deployment](new-servers.md#steps): connect it.
 
 | What if …                                           | Answer                                                                                                                                      |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| … the 2 hours run out?                              | Nothing is broken: take the machine back and assign it again. Once it got its answer, they no longer matter.                                |
-| … it starts from the ISO again?                     | Its console says so. Remove the ISO and type `exit` there.                                                                                  |
+| … I assign it hours later?                          | A machine asks by itself for 2 hours, then it stands at “Installation aborted”. Assign it, then type `exit` there.                          |
+| … an assignment runs out?                           | It is kept for 2 hours. Nothing is broken: take the machine back and assign it again. Once it got its answer, the time no longer matters.   |
+| … a machine is silent after its restart?            | It probably started from its disk. Put the ISO first in its boot order and restart it.                                                      |
+| … it starts from the ISO again?                     | Remove the ISO. The machine restarts by itself and then starts from its disk.                                                               |
 | … I want to install a server once more?             | “Install again” on its machine, then go on from step 5. When it reports its new fingerprint, StrataProx forgets what was done on it before. |
 | … the machines boot from a port with a tagged VLAN? | Give that VLAN when building. It needs a Proxmox VE ISO 9.3 or newer, and so does a management network with a VLAN.                         |
 | … I do not know the names of the boot disks?        | Use a pattern for their serial number or model instead of names such as `sda sdb`.                                                          |

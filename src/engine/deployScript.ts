@@ -373,6 +373,33 @@ echo "  $(ssh-keygen -lf "$ROOT/etc/ssh/ssh_host_ed25519_key.pub" | cut -d' ' -f
 `;
 }
 
+/**
+ * What a server StrataProx installed runs at its first start: the block, once Proxmox VE is ready
+ * for it. The block refuses without `pve-cluster`, and `pvecm updatecerts`, which pveproxy runs
+ * before it starts, puts a link in the place of root's key file: a key written before is lost.
+ * Nobody is there to try again, so this does it itself.
+ */
+export const firstBootScript = (block: string): string => `#!/bin/bash
+# StrataProx: lets the deploy key in at the first boot.
+KEYS=\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys
+ready() {
+  systemctl is-active --quiet pve-cluster && systemctl is-active --quiet pveproxy && [ -L "$KEYS" ]
+}
+let_in() (
+${block}
+)
+# At most 5 minutes; then it is tried all the same.
+for _ in {1..60}; do
+  if ready; then break; fi
+  sleep 5
+done
+for _ in {1..30}; do
+  if let_in; then exit 0; fi
+  sleep 10
+done
+exit 1
+`;
+
 /** The QDevice witness of a deployment from the app: when the plan has one with an address. */
 export function deployableWitness(
   config: ProjectConfig,

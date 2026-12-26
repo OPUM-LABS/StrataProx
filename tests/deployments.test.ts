@@ -103,8 +103,7 @@ describe('the deployments of the projects', { timeout: 30_000 }, () => {
         'https://192.0.2.5:8443',
       );
     expect(ask(one)).toMatchObject({
-      status: 404,
-      message: expect.stringContaining('Machines that asked') as string,
+      again: expect.stringContaining('Machines that asked') as string,
     });
     expect(all.of(one).auto.state().machines).toHaveLength(1);
     expect(all.of(other).auto.state().machines).toHaveLength(0);

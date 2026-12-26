@@ -22,10 +22,10 @@ In the deployment plan, open the stage **“Set up the servers”**. If it is no
 there. What cannot be done yet is locked and says why.
 
 1. **Start** and choose a passphrase. It protects the key made for this deployment.
-2. **Let StrataProx in:** run the block shown in a root shell of every new server. Or connect the server
-   first and enter its root password, which is used once and kept nowhere.
-3. **Connect** each server after comparing the fingerprint. If the server does not take the key, run the
-   block there and connect again.
+2. **Connect** each server after comparing the fingerprint. The first time StrataProx asks for its root
+   password, uses it once to put its key there, and keeps it nowhere. A server StrataProx installed from its
+   ISO connects by itself after its first start.
+3. **Without a password:** run the block shown below the servers in a root shell of the server, then connect.
 4. **Run the scripts** in the order shown, each first as a dry run: the setup script on every server, the
    cluster script on the first one, then the others join.
 5. **Backup server and QDevice witness,** if planned, before the storage. For the witness, confirm its

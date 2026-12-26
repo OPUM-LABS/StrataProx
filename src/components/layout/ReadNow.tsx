@@ -2,6 +2,7 @@ import { Plug, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Route } from '../../lib/hashNav.ts';
+import { readsServers } from '../../lib/serverState.ts';
 import { goToPart } from '../../lib/places.ts';
 import { ServiceFailure, startRead } from '../../lib/serviceApi.ts';
 import { showActivity } from '../../store/activity.ts';
@@ -22,6 +23,8 @@ export function ReadNow({ view }: { view: Route['view'] }) {
   const into = view === 'output' ? 'state' : usual;
   const devices = useProject((s) => s.devices);
   const { state } = useConnections();
+  // Servers without Proxmox VE cannot be read, also while StrataProx installs them.
+  const readable = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
   const [error, setError] = useState<ServiceFailure['code'] | null>(null);
   // One that was typed in cannot be read.
   const machines = (devices ?? []).flatMap((d) => state?.servers.filter((s) => s.id === d.connection && !s.manual) ?? []); // prettier-ignore
@@ -37,12 +40,15 @@ export function ReadNow({ view }: { view: Route['view'] }) {
   };
   const link =
     'cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+  if (!readable && machines.length === 0) return null;
   return (
     <div className="mt-3 flex flex-col gap-3 rounded-md bg-slate-100 p-3 text-sm dark:bg-slate-800/60">
-      <div>
-        <h3 className="mb-1 font-semibold">{t.servers}</h3>
-        <ReadLine into={into} told />
-      </div>
+      {readable && (
+        <div>
+          <h3 className="mb-1 font-semibold">{t.servers}</h3>
+          <ReadLine into={into} told />
+        </div>
+      )}
       {machines.length > 0 && (
         <div>
           <h3 className="mb-1 font-semibold">{t.devices(machines.length)}</h3>

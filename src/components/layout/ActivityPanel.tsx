@@ -2,7 +2,7 @@ import { Bell, BellRing, Check, CheckCheck, CircleAlert, CircleCheck, CircleHelp
 import { useEffect, useRef, type ReactNode } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { placeOf } from '../../lib/activityGroups.ts';
+import { areaOf, placeOf } from '../../lib/activityGroups.ts';
 import { isNew, type Notice } from '../../lib/notices.ts';
 import { goToPart } from '../../lib/places.ts';
 import { setDeployMode } from '../../lib/deployMode.ts';
@@ -319,15 +319,17 @@ function Item({
   const runs = built && !undecided;
   const place = foreign ? null : placeOf(i, runs);
   const title =
-    i.kind === 'deploy'
-      ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
-      : i.kind === 'round' && i.does && i.state !== 'failed'
-        ? i.state === 'done'
-          ? `${i.name}: ${run.ok[i.does]}`
-          : run.doing[i.does](i.name)
-        : i.kind === 'guest' && i.phase === 'preview'
-          ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
-          : t.what[i.kind][i.state === 'waiting' ? 'running' : i.state](i.name);
+    i.question?.kind === 'password'
+      ? t.connect(i.name)
+      : i.kind === 'deploy'
+        ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
+        : i.kind === 'round' && i.does && i.state !== 'failed'
+          ? i.state === 'done'
+            ? `${i.name}: ${run.ok[i.does]}`
+            : run.doing[i.does](i.name)
+          : i.kind === 'guest' && i.phase === 'preview'
+            ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
+            : t.what[i.kind][i.state === 'waiting' ? 'running' : i.state](i.name);
   const at = new Date(i.end ?? i.since);
   const today = at.toDateString() === new Date().toDateString();
   const time = at.toLocaleString(dates, today ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }); // prettier-ignore
@@ -353,13 +355,18 @@ function Item({
           {fresh && <NewMark />}
         </p>
         {asked && <p className="text-sm break-words">{asked}</p>}
+        {i.state === 'failed' && i.result && (
+          <p className="text-sm break-words">{T.service.deploy.results[i.result]}</p>
+        )}
         {i.detail && i.state === 'failed' && (
           <p className="line-clamp-3 font-mono text-xs break-words text-slate-600 dark:text-slate-400">
             {i.detail}
           </p>
         )}
         <p className="text-xs text-slate-600 dark:text-slate-400">
-          {[foreign && i.projectName, i.end ? time : t.since(time)].filter(Boolean).join(' · ')}
+          {[t.from[areaOf(i)], i.projectName, i.end ? time : t.since(time)]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
         {i.progress !== undefined && (
           <div

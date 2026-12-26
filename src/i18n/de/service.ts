@@ -44,6 +44,14 @@ export const service: Translation<typeof en> = {
     show: 'Zeigen',
     clear: 'Leeren',
     hide: (what) => `Aus der Liste nehmen: ${what}`,
+    connect: (host) => `${host} verbinden`,
+    from: {
+      connections: 'Verbindungen',
+      security: 'Sicherheit',
+      deployment: 'Bereitstellungsplan',
+      guests: 'VMs & Container',
+      operation: 'Betrieb',
+    },
     script: (host, step, real) => `${host}: ${step}${real ? '' : ' (schaut nur)'}`,
     steps: {
       check: 'Prüfung',
@@ -59,6 +67,8 @@ export const service: Translation<typeof en> = {
       disks: 'Es fragt, welche Disks geleert werden.',
       erase: 'Es fragt, ob Disks gelöscht werden dürfen.',
       secret: 'Es fragt nach einem Passwort.',
+      password:
+        'Er kennt StrataProx noch nicht. Gib einmal sein root-Passwort ein, dann geht es von selbst weiter.',
       unlock:
         'Der Schlüssel der Bereitstellung ist gesperrt. Das Skript läuft dort weiter, aber StrataProx kann ihm nicht folgen.',
     },
@@ -134,7 +144,7 @@ export const service: Translation<typeof en> = {
     text: 'Das Auslesen ändert nichts an ihnen.',
     at: (when) => `Ausgelesen am ${when}`,
     never: 'Noch nicht ausgelesen',
-    servers: 'Server',
+    servers: 'Die Server dieses Projekts auslesen',
     devices: (n) => (n === 1 ? '1 andere Maschine' : `${n} andere Maschinen`),
     other: 'Anderer Weg',
     connections: 'Verbindungen',
@@ -600,7 +610,7 @@ export const service: Translation<typeof en> = {
       text: 'Proxmox VE ist schon auf den Servern, darum braucht es kein ISO.',
       leftTitle: 'Von der Installation mit dem ISO ist noch etwas offen',
       assigned: (host) =>
-        `${host} ist noch eine Maschine zugewiesen: Startet sie jetzt vom ISO, löscht sie ihre Boot-Disks und installiert sich.`,
+        `${host} ist noch eine Maschine zugewiesen: Beim nächsten Start vom ISO löscht sie ihre Boot-Disks und installiert sich.`,
       installing: (host) =>
         `${host} wird gerade vom ISO installiert. Warte, bis er von seiner Disk neu gestartet ist.`,
     },
@@ -649,19 +659,23 @@ export const service: Translation<typeof en> = {
         },
         machines: {
           title: () => 'die nächste Maschine vom ISO starten',
-          text: 'Sie erscheint innert einer Minute in der Liste. Dass sie dort mit einem Fehler anhält, ist normal: Sie wartet, bis du sie zuweist. Server, die schon installiert sind, können unten derweil weitermachen.',
+          text: 'Sie erscheint innert einer Minute in der Liste, dann weist du sie zu. Server, die schon installiert sind, können unten derweil weitermachen.',
         },
         assign: {
           title: () => 'die Maschine zuweisen, die gefragt hat',
-          text: 'Wähle, welcher geplante Server sie wird, ihren Verwaltungsport und ihre Boot-Disks.',
+          text: 'Wähle, welcher geplante Server sie wird, ihren Verwaltungsport und ihre Boot-Disks. Dann installiert sie sich selbst; niemand muss nochmals zu ihr.',
         },
         expired: {
           title: (host) => `${host} neu zuweisen`,
           text: 'Die Zeit ist abgelaufen, bevor die Maschine gefragt hat. Nichts ist kaputt: Nimm sie zurück, weise sie neu zu und starte sie nochmals vom ISO.',
         },
-        restart: {
-          title: (host) => `die Maschine für ${host} neu vom ISO starten`,
-          text: 'Sie bekommt jetzt ihre Antwort und installiert sich selbst.',
+        asks: {
+          title: (host) => `warten, die Maschine für ${host} fragt von selbst nochmals`,
+          text: 'Dann bekommt sie ihre Antwort und installiert sich. Das dauert höchstens so lange wie ein Neustart von ihr. Lass das ISO drin.',
+        },
+        silent: {
+          title: (host) => `nach der Maschine für ${host} schauen`,
+          text: 'Sie sollte von selbst nochmals fragen, meldet sich aber seit einer Weile nicht. In der Liste steht, worauf du achten kannst.',
         },
         installing: {
           title: (host) => `warten, ${host} installiert sich`,
@@ -669,7 +683,7 @@ export const service: Translation<typeof en> = {
         },
         firstBoot: {
           title: (host) => `auf den ersten Start von ${host} warten`,
-          text: 'Er ist installiert und muss jetzt von seiner Disk starten. Zeigt die Konsole „Installation aborted“, entferne das ISO und tippe dort exit.',
+          text: 'Entferne jetzt das ISO oder den USB-Stick. Er startet von seiner Disk und lässt StrataProx von selbst herein; das dauert einige Minuten.',
         },
         connect: {
           title: (host) => `${host} verbinden`,
@@ -736,17 +750,19 @@ export const service: Translation<typeof en> = {
       },
       ownDhcp: 'Das Installationsnetz hat schon einen DHCP-Server.',
       machineSteps: [
-        'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI), und starte die Maschine davon.',
-        'Sie erscheint unten und hält mit einer Meldung an. Das ist normal.',
-        'Weise sie unten einem geplanten Server zu.',
-        'Starte sie neu vom ISO. Sie installiert sich selbst und startet neu.',
-        'Entferne den Stick oder das ISO, damit sie von ihrer Disk startet. Steht sie bei „Installation aborted“, tippe dort exit.',
+        'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI). Stell es in der Boot-Reihenfolge an die erste Stelle und starte die Maschine.',
+        'Sie erscheint unten innert einer Minute. Bis du sie zuweist, startet sie ab und zu neu und fragt nochmals. Das ist normal, und gelöscht wird nichts.',
+        'Weise sie unten einem geplanten Server zu. Dann installiert sie sich selbst.',
+        'Entferne den Stick oder das ISO, sobald sie installiert ist, damit sie von ihrer Disk startet.',
       ],
       locked: {
         servers: 'Öffnet sich, sobald ein Server Proxmox VE hat; die anderen können später folgen.',
         finish: 'Öffnet sich, sobald jeder Server eingerichtet ist.',
       },
       notInstalled: 'Wartet, bis Proxmox VE installiert ist (Schritt 2)',
+      starting:
+        'Er startet zum ersten Mal und lässt StrataProx von selbst herein. Das dauert einige Minuten; du musst nichts tun.',
+      needsPassword: 'Als Nächstes: einmal sein root-Passwort eingeben',
       track: {
         installed: 'Proxmox VE',
         connect: 'Verbunden',
@@ -767,15 +783,17 @@ export const service: Translation<typeof en> = {
       track: ['Gefragt', 'Zugewiesen', 'Antwort erhalten', 'Installiert', 'Erster Start'],
       timer:
         'Läuft die Zeit ab, geht nichts kaputt: Die Maschine bekommt nur keine Antwort, weise sie dann neu zu. Hat sie ihre Antwort, spielt die Zeit keine Rolle mehr.',
-      notAskedSince: (at) =>
-        `Sie hat zuletzt am ${at} gefragt, vor der Zuweisung, ist also noch nicht wieder vom ISO gestartet. Zeigt sie eine Anmeldung, ist sie von ihrer Disk mit einer älteren Installation gestartet: Stell das ISO in der Boot-Reihenfolge an die erste Stelle und starte sie neu.`,
+      asksAgain:
+        'Sie wartet auf dich und fragt von selbst nochmals. Weise sie hier zu, dann installiert sie sich; du musst nicht nochmals zu ihr.',
+      silent: (at) =>
+        `Seit ${at} hat sie sich nicht gemeldet. Schau auf ihren Bildschirm oder in ihre Fernwartung. Eine Anmeldung: Sie ist von ihrer Disk mit einer älteren Installation gestartet; stell das ISO in der Boot-Reihenfolge an die erste Stelle und starte sie neu. „Installation aborted“: Tippe dort exit.`,
       askedInVain: (at) =>
         `Sie hat am ${at} nochmals gefragt, aber StrataProx konnte ihr die Antwort nicht geben. Nimm sie zurück und weise sie neu zu.`,
       installAgain: 'Neu installieren',
       againConfirm: (host) =>
         `${host} neu installieren? Die Maschine ist dann wieder als neu aufgeführt; weise sie zu und starte sie vom ISO. Ihre Boot-Disks werden dabei gelöscht.`,
       title: 'Proxmox VE selbst installieren lassen (optional)',
-      text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt StrataProx nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; dann startest du sie neu, und sie installiert sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, den Block von Hand braucht es für sie also nicht.',
+      text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt StrataProx nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; bis dahin startet sie ab und zu neu und fragt nochmals. Ist sie zugewiesen, installiert sie sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, den Block von Hand braucht es für sie also nicht.',
       needs:
         'Braucht ein Proxmox-VE-ISO 9.2 oder neuer (9.3, wenn das Verwaltungsnetz ein VLAN hat) und einen DHCP-Server im Netz, in dem das Installationsprogramm startet. Von dort muss StrataProx unter der Adresse erreichbar sein, die unten steht.',
       password: 'Root-Passwort der installierten Server',
@@ -917,7 +935,7 @@ export const service: Translation<typeof en> = {
       byModel: 'Modell',
       examples: 'Beispiele, nicht von dieser Maschine gelesen:',
       assignConfirm: (host, disks) =>
-        `Auf ${disks} dieser Maschine wird alles gelöscht, und sie wird zu ${host}. Sind das ihre Boot-Disks und nicht die für Daten?`,
+        `Auf ${disks} dieser Maschine wird alles gelöscht, und sie wird zu ${host}. Sie beginnt von selbst damit, vielleicht sofort. Sind das ihre Boot-Disks und nicht die für Daten?`,
       disksHow: {
         title: 'Wie finde ich heraus, welche Disks das sind?',
         text: `Das Installationsprogramm sagt StrataProx nicht, welche Disks eine Maschine hat. Schau darum einmal nach, am besten vor der Installation:
@@ -930,7 +948,7 @@ export const service: Translation<typeof en> = {
       release: 'Zurücknehmen',
       forget: 'Vergessen',
       waiting: (until) =>
-        `Zugewiesen. Starte die Maschine vor ${until} neu vom ISO; dann bekommt sie ihre Antwort.`,
+        `Zugewiesen. Die Maschine fragt von selbst nochmals, bekommt dann ihre Antwort und installiert sich. Die Zuweisung gilt bis ${until}.`,
       left: (minutes) => `noch ${minutes} min`,
       expired:
         'Die Zuweisung ist abgelaufen, bevor die Maschine gefragt hat. Nimm sie zurück und weise sie neu zu.',
@@ -943,10 +961,11 @@ export const service: Translation<typeof en> = {
         'Meist nach 2 bis 15 Minuten fertig, je nach Disks. Es geht von selbst weiter, sobald sich die Maschine meldet.',
       installingLong:
         'Das dauert länger als üblich. Sieh auf der Konsole der Maschine nach: Steht dort ein Fehler, nimm sie zurück und weise sie neu zu.',
-      starting: (host) => `Warten, bis ${host} von seiner Disk startet …`,
-      startTitle: 'Zeigt die Konsole „Installation aborted“?',
+      starting: (host) =>
+        `Warten, bis ${host} von seiner Disk gestartet ist und StrataProx hereinlässt …`,
+      startTitle: 'Entferne jetzt das ISO oder den USB-Stick',
       startText:
-        'Dann ist die Maschine nur nochmals vom ISO gestartet; Proxmox VE ist installiert. Entferne das ISO oder den USB-Stick, tippe auf dieser Konsole `exit` und drücke Enter: Sie startet neu von ihrer Disk.',
+        'Solange es drin ist, startet die Maschine vielleicht immer wieder davon. Ohne startet sie von selbst von ihrer Disk. Nur wenn ihre Konsole bei „Installation aborted“ steht: Tippe dort `exit` und drücke Enter.',
       reported: (at, disks) =>
         `${at} installiert, Hostschlüssel bekannt.${disks ? ` Boot-Disks: ${disks}.` : ''}`,
       firstBoot: (at) => `Von der Disk gestartet ${at}. Verbinde den Server unten.`,
@@ -1054,10 +1073,18 @@ export const service: Translation<typeof en> = {
         same: 'Server vertrauen und verbinden',
       },
       password: {
-        title: 'Oder den Block von hier ausführen',
-        text: 'StrataProx meldet sich einmal mit dem root-Passwort an und führt den Block aus. Das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+        title: (host) => `StrataProx braucht einmal das root-Passwort von ${host}`,
+        first:
+          'Das ist beim ersten Mal normal: Der Server kennt StrataProx noch nicht. Mit dem Passwort legt StrataProx seinen Schlüssel dort ab, dann geht es von selbst weiter.',
+        witness:
+          'Damit meldet sich StrataProx an und lässt den ersten Server herein, was das Cluster-Skript braucht.',
+        fromIso:
+          'Du hast nichts falsch gemacht: Der Server hat den Schlüssel von StrataProx bei seinem ersten Start nicht angenommen. Gib das root-Passwort ein, das du für die Installation gewählt hast; StrataProx macht den Rest.',
+        text: 'Es dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+        without:
+          'Ohne Passwort: Führ den Block unter den Servern dort in einer Root-Shell aus und verbinde neu.',
         label: 'root-Passwort',
-        button: 'Block ausführen',
+        button: 'Damit verbinden',
         failed: 'Der Block lief nicht durch:',
       },
     },
@@ -1162,7 +1189,7 @@ export const service: Translation<typeof en> = {
       hostKey:
         'Der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, dort den Block ausführen und neu verbinden; sonst sitzt vielleicht jemand dazwischen.',
       denied:
-        'Der Server nimmt den Schlüssel noch nicht an. Führe den Block oben mit dem root-Passwort aus, oder führe den Block von Hand (unter den Servern) in einer Root-Shell des Servers aus und verbinde neu. Endet der Block mit „The deploy key was NOT installed“, sagen seine letzten Zeilen warum.',
+        'Der Server nimmt den Schlüssel von StrataProx nicht mehr an. Gib oben einmal sein root-Passwort ein, oder führ den Block unter den Servern dort in einer Root-Shell aus.',
       unreachable: 'Keine Verbindung',
       failed: 'Mit einem Fehler beendet',
       blocked: 'Wartet, bis zuerst etwas anderes erledigt ist',

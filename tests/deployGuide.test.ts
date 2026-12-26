@@ -3,6 +3,7 @@ import {
   canConnect,
   chosenPath,
   deployGuide,
+  firstStart,
   installChoice,
   installPath,
   readsOfBefore,
@@ -131,6 +132,14 @@ describe('the guide through a deployment', () => {
     );
   });
 
+  it('leaves a server alone on its first start, but not forever', () => {
+    const starts = machine(1, { ...installed, firstBootAt: null });
+    expect(firstStart(1, [starts], NOW)).toBe(true);
+    expect(firstStart(2, [starts], NOW)).toBe(false);
+    expect(firstStart(1, [machine(1, installed)], NOW)).toBe(false);
+    expect(firstStart(1, [starts], NOW + 10 * 60_000)).toBe(false);
+  });
+
   it('knows the machines an installation from the ISO left behind', () => {
     const waits = machine(1);
     const answered = machine(2, { answeredAt: ago(3) });
@@ -159,7 +168,9 @@ describe('the guide through a deployment', () => {
   it('follows a machine from its question to its first start', () => {
     const at = (m: InstallMachine) => nowAt(guide({ deployment: two, machines: [m] })).slice(1);
     expect(at(machine(null))).toEqual(['assign', '']);
-    expect(at(machine(1))).toEqual(['restart', 'node1']);
+    // It asks by itself; not heard for long, someone has to look.
+    expect(at(machine(1, { lastSeen: ago(2) }))).toEqual(['asks', 'node1']);
+    expect(at(machine(1))).toEqual(['silent', 'node1']);
     const late = machine(1);
     late.assigned!.at = ago(121);
     expect(at(late)).toEqual(['expired', 'node1']);
@@ -230,7 +241,7 @@ describe('the guide through a deployment', () => {
     const d = deployment([true], runs({ server: 1, step: 'check' }));
     expect(guide({ deployment: d, machines: [machine(1, installed)] }).action).toBe('setup');
     const g = guide({ deployment: d, machines: [machine(1)] });
-    expect([g.action, g.host, g.installed.size]).toEqual(['restart', 'node1', 0]);
+    expect([g.action, g.host, g.installed.size]).toEqual(['silent', 'node1', 0]);
   });
 });
 

@@ -2,6 +2,7 @@ import type { Activity } from './activity.ts';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
+import type { InstallAnswer } from './autoInstall.ts';
 import { InstallDhcp } from './dhcp.ts';
 import { IsoStore } from './isoStore.ts';
 import { plannedIn, ProjectDeployment, type Options } from './deploy.ts';
@@ -170,16 +171,12 @@ export class Deployments {
   }
 
   /** The installer's request for its answer: the deployment whose token it carries. */
-  answer(
-    authorization: string,
-    body: string,
-    base: string,
-  ): { text: string } | { status: number; message?: string } {
+  answer(authorization: string, body: string, base: string): InstallAnswer {
     // Every other deployment refuses the token (401); the one it belongs to answers.
     let refused = false;
     for (const d of this.made.values()) {
       const r = d.auto.answer(authorization, body, base);
-      if ('text' in r || r.status !== 401) return r;
+      if (!('status' in r) || r.status !== 401) return r;
       refused = true;
     }
     return { status: refused ? 401 : 404 };

@@ -32,6 +32,32 @@ export function groupActivity(
   };
 }
 
+/** The part of StrataProx it comes from, by the name of its page. */
+export function areaOf({
+  kind,
+}: ActivityItem): 'connections' | 'security' | 'deployment' | 'guests' | 'operation' {
+  switch (kind) {
+    case 'read':
+    case 'readOnce':
+    case 'connect':
+      return 'connections';
+    case 'security':
+      return 'security';
+    case 'guest':
+    case 'oldVms':
+      return 'guests';
+    case 'round':
+      return 'operation';
+    case 'deploy':
+    case 'machine':
+    case 'dhcp':
+    case 'isoDownload':
+    case 'isoUpload':
+    case 'isoBuild':
+      return 'deployment';
+  }
+}
+
 export interface ActivityPlace {
   route: Route;
   /** What to go to on the page. */

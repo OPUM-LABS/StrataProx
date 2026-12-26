@@ -51,6 +51,12 @@ const MAX_PROJECT = 20_000_000;
 /** The installer's system information and report. */
 const MAX_INSTALL_BODY = 1_000_000;
 const INSTALL_PER_MINUTE = 30;
+/**
+ * A machine that asks before it is assigned waits this long for it. The installer gives up after
+ * 60 seconds, connecting included, and does not try again.
+ */
+const INSTALL_WAIT = 40_000;
+const INSTALL_LOOK = 500;
 
 export interface ServiceOptions {
   login: Login;
@@ -76,6 +82,8 @@ export interface ServiceOptions {
   /** Who did what; missing in tests. */
   journal?: Journal | null;
   log: (line: string) => void;
+  /** How long a machine that is not assigned yet is kept waiting (ms); shorter in tests. */
+  installWait?: number;
 }
 
 const HEADERS = {
@@ -144,6 +152,7 @@ export function createListener({
   customers,
   journal = null,
   log,
+  installWait = INSTALL_WAIT,
 }: ServiceOptions): RequestListener {
   const send = (
     res: ServerResponse,
@@ -206,11 +215,22 @@ export function createListener({
     if (body === null) return send(res, 413, '', { Connection: 'close' });
     const text = (t: string) => send(res, 200, t, { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/install/answer' && req.method === 'POST') {
-      const r = deployments.answer(
-        String(req.headers.authorization ?? ''),
-        body,
-        `https://${req.headers.host ?? ''}`,
-      );
+      const ask = () =>
+        deployments.answer(
+          String(req.headers.authorization ?? ''),
+          body,
+          `https://${req.headers.host ?? ''}`,
+        );
+      let r = ask();
+      // Assigned while it waits, it installs at once; otherwise it restarts and asks again.
+      const until = Date.now() + installWait;
+      while ('again' in r && r.ready && Date.now() < until) {
+        await new Promise((next) => setTimeout(next, Math.min(INSTALL_LOOK, installWait)));
+        // Gone: its answer is given only once, so it must not be spent here.
+        if (res.destroyed || req.socket.destroyed) return;
+        if (r.ready()) r = ask();
+      }
+      if ('again' in r) return text(r.again);
       // The installer prints the body after the status: it explains a 404 that is expected.
       if ('text' in r) return text(r.text);
       return r.message

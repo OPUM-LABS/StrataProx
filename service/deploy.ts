@@ -279,6 +279,7 @@ export class ProjectDeployment {
           const { host, port } = splitAddress(this.reach(address))!;
           return hostKey !== '' && (await scanHostKey(host, port)) === hostKey;
         },
+        letIn: (index) => this.letIn(index),
         // Fetched while it is being installed.
         block: (index) => deployScript({ ...this.target(this.server(index)), fresh: true }),
       },
@@ -565,6 +566,22 @@ export class ProjectDeployment {
     if (!witness?.hostKey) throw new ServiceError('input');
     witness.prepared = true;
     this.save();
+  }
+
+  /**
+   * Whether a server that starts for the first time takes the key yet. As long as it does not,
+   * that is no failed run: nobody did anything wrong. Once it does, the check shows it connected.
+   */
+  private async letIn(index: number): Promise<boolean | null> {
+    if (!this.agent || this.running.has(index) || this.installing.has(index)) return null;
+    const server = this.server(index);
+    const signal = AbortSignal.timeout(20_000);
+    const r = await this.step(server, `check ${server.hostname}`, '', signal, () => undefined);
+    if (lostConnection(r) || r.failure?.kind === 'denied' || r.refused?.code === 'pve')
+      return false;
+    if (!this.agent || this.running.has(index)) return null;
+    await this.run(index, 'check', '', 'en');
+    return true;
   }
 
   /** What the block and the bound script of a server are made for. */
