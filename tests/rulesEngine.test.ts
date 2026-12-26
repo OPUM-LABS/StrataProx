@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { haReadiness } from '../src/engine/haReadiness.ts';
 import { evaluate, fingerprint, registry } from '../src/engine/rulesEngine.ts';
+import { derive } from '../src/model/derive.ts';
 import { ProjectConfigSchema } from '../src/model/schema.ts';
 import { cleanConfig, nodes } from './helpers.ts';
 
@@ -79,17 +81,30 @@ describe('risk acceptance', () => {
     expect(f.acceptanceVoided).toBe(true);
   });
 
-  it('never accepts critical findings, even with a matching fingerprint', () => {
+  it('lets someone accept a critical finding, at half its points', () => {
     const twoNodeCeph = cleanConfig(nodes(2, { qdevice: 'available' }));
     const critical = hit(twoNodeCeph, 'ceph.min-nodes')!;
     expect(critical.severity).toBe('critical');
-    expect(critical.overridable).toBe(false);
+    expect(critical.overridable).toBe(true);
     const e = evaluate(twoNodeCeph, accept(critical.fingerprint, 'ceph.min-nodes'));
     const f = e.findings.find((x) => x.ruleId === 'ceph.min-nodes')!;
-    expect(f.status).toBe('open');
-    expect(f.acceptanceVoided).toBe(true);
-    expect(e.counts.critical).toBe(1);
-    expect(e.counts.accepted).toBe(0);
+    expect(f.status).toBe('accepted');
+    expect(f.severity).toBe('critical');
+    expect(e.counts.critical).toBe(0);
+    expect(e.counts.accepted).toBe(1);
+    expect(e.score - evaluate(twoNodeCeph).score).toBe(12);
+    // Somebody answers for it, but it is no reason to call the cluster ready without a word.
+    expect(haReadiness(twoNodeCeph, derive(twoNodeCeph), e).status).toBe('ready-with-warnings');
+  });
+
+  it('asks again when an accepted warning has become critical', () => {
+    const twoNodeCeph = cleanConfig(nodes(2, { qdevice: 'available' }));
+    const now = hit(twoNodeCeph, 'ceph.min-nodes')!.fingerprint;
+    const before = now.replace('severity=critical', 'severity=warning');
+    expect(before).not.toBe(now);
+    const e = evaluate(twoNodeCeph, accept(before, 'ceph.min-nodes'));
+    const f = e.findings.find((x) => x.ruleId === 'ceph.min-nodes')!;
+    expect(f).toMatchObject({ status: 'open', acceptanceVoided: true });
   });
 
   it('never accepts non-overridable findings', () => {

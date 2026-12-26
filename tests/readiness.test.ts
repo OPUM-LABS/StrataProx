@@ -96,6 +96,8 @@ describe('ready for a loss', () => {
     expect(check(p, 'guests')?.state).toBe('unknown');
     p.config.backup.solution = 'veeam';
     expect(check(p, 'guests')).toMatchObject({ state: 'unknown', why: 'veeam' });
+    p.config.backup.solution = 'other';
+    expect(check(p, 'guests')).toMatchObject({ state: 'unknown', why: 'other' });
     // Its key is not one of Proxmox Backup Server.
     expect(check(p, 'key')).toBeUndefined();
   });

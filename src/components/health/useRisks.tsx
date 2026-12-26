@@ -3,7 +3,7 @@ import type { Finding } from '../../engine/rulesEngine.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { RiskDialog } from './RiskDialog.tsx';
 
-/** Accepting a warning, and taking that back: what a card needs, and the dialog for the page. */
+/** Accepting a finding, and taking that back: what a card needs, and the dialog for the page. */
 export function useRisks(): {
   card: { onAccept: (finding: Finding) => void; onRevoke: (ruleId: string) => void };
   dialog: ReactNode;

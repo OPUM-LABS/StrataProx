@@ -73,6 +73,7 @@ const GOES = [
   'network.guestVlans[].name',
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
+  'backup.product',
   ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],
   ...['operations.adjusted{}.who', 'operations.adjusted{}.note', 'operations.own[].id'],
   ...['operations.own[].title', 'operations.own[].text', 'operations.own[].commands'],
@@ -108,6 +109,7 @@ function named(): ProjectConfig {
   c.network.guestVlans = [{ vlan: 230, name: 'Zebra desk', subnet: '192.0.2.0/24' }];
   c.network.bridges = [{ name: 'zebrawan', note: 'Zebra', vlanAware: false, subnet: '' }];
   c.backup.datastore = 'zebra-backups';
+  c.backup.product = 'Zebra Backup';
   storage.extra = [
     {
       ...{ id: 'zebra-nas', kind: 'shared-file', fileProtocol: 'nfs', blockProtocol: 'iscsi' },

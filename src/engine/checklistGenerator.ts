@@ -1119,12 +1119,31 @@ const STEPS: StepDef[] = [
     },
   },
   {
+    id: 'backup.veeam',
+    phase: 'backup',
+    when: (x) => x.d.usesVeeam,
+    build: ({ t }) => ({
+      title: t['backup.veeam'].title,
+      detail: t['backup.veeam'].detail,
+    }),
+  },
+  {
+    id: 'backup.other',
+    phase: 'backup',
+    when: (x) => x.d.usesOther,
+    build: ({ c, t }) => ({
+      title: t['backup.other'].title(c.backup.product ?? ''),
+      detail: t['backup.other'].detail,
+    }),
+  },
+  {
     id: 'backup.offsite',
     phase: 'backup',
     when: (x) => x.d.hasBackup && x.c.backup.offsiteCopy,
     build: (x) => {
       const o = x.t['backup.offsite'];
-      if (!x.d.usesPbs) return { title: o.title, detail: o.detailVeeam };
+      if (!x.d.usesPbs)
+        return { title: o.title, detail: x.d.usesOther ? o.detailOther : o.detailVeeam };
       return {
         title: o.title,
         detail: o.detailPbs(x.c.backup.encrypt),
@@ -1144,15 +1163,6 @@ const STEPS: StepDef[] = [
         ].join('\n'),
       };
     },
-  },
-  {
-    id: 'backup.veeam',
-    phase: 'backup',
-    when: (x) => x.d.usesVeeam,
-    build: ({ t }) => ({
-      title: t['backup.veeam'].title,
-      detail: t['backup.veeam'].detail,
-    }),
   },
 
   // ------------------------------------------------------------------ features
@@ -1821,7 +1831,11 @@ const STEPS: StepDef[] = [
     when: (x) => x.d.hasBackup,
     build: (x) => ({
       title: x.t['operate.backup-check'].title,
-      detail: x.t['operate.backup-check'].detail,
+      detail: x.d.usesPbs
+        ? x.t['operate.backup-check'].detail
+        : x.t['operate.backup-check'].detailOther(
+            x.d.usesVeeam ? 'Veeam' : (x.c.backup.product ?? ''),
+          ),
       every: 'week',
     }),
   },

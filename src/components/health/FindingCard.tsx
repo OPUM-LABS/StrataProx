@@ -123,9 +123,7 @@ export function FindingCard({
           )}
           {f.acceptanceVoided && (
             <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-              {f.severity === 'critical'
-                ? t.health.card.acceptanceVoidedCritical
-                : t.health.card.acceptanceVoided}
+              {t.health.card.acceptanceVoided}
             </p>
           )}
 
@@ -167,10 +165,12 @@ export function FindingCard({
             {f.overridable && !accepted && (
               <button type="button" className={action} onClick={() => onAccept(f)}>
                 <ShieldAlert className="h-3 w-3" aria-hidden />
-                {t.health.card.acceptRisk}
+                {f.severity === 'critical'
+                  ? t.health.card.acceptCritical
+                  : t.health.card.acceptRisk}
               </button>
             )}
-            {f.severity === 'critical' && (
+            {!f.overridable && f.severity !== 'info' && (
               <span className="px-1.5 py-0.5 text-xs text-slate-600 dark:text-slate-400">
                 {t.health.card.mustFix}
               </span>

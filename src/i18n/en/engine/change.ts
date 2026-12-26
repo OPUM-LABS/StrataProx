@@ -304,6 +304,8 @@ export const change = {
   /** What a read of the servers says (changeChecks.ts). */
   checks: {
     veeam: 'Veeam makes the backups: check in Veeam that every guest has a fresh one.',
+    otherBackup: (name: string) =>
+      `${name || 'Another backup solution'} makes the backups: check there that every guest has a fresh one.`,
     guestsUnknown: 'The guests could not be read.',
     noGuests: 'There are no guests to back up.',
     uncovered: (guests: string) => `No backup job covers: ${guests}`,
@@ -651,6 +653,11 @@ export const change = {
       title: 'Take Veeam out of use',
       detail:
         'Only once the new backups work and were restored as a test. Disable the jobs in the Veeam console, remove the Proxmox VE servers and their workers there, and keep the repository until the last backup you may need has expired.',
+    },
+    otherBackupOff: {
+      title: (name: string) => `Take ${name || 'the backup solution so far'} out of use`,
+      detail:
+        'Only once the new backups work and were restored as a test. Stop its jobs, remove its access to the servers and its agents in the guests, and keep its storage until the last backup you may need has expired.',
     },
     offsiteOff: {
       title: 'Stop the offsite copy',

@@ -318,7 +318,7 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
     },
     ['frr'],
   ],
-  'backup.none': [(c) => void (c.backup.solution = 'none'), ['pbs']],
+  'backup.none': [(c) => void (c.backup.solution = 'none'), ['pbs', 'otherBackup']],
   'backup.pbs-in-cluster': [(c) => void (c.backup.pbsPlacement = 'vm'), ['pbsOwn']],
   'backup.no-offsite': [(c) => void (c.backup.offsiteCopy = false), ['offsite']],
   'backup.offsite-building': [(c) => void (c.rooms.offsite = 'building'), ['offsiteOutside']],

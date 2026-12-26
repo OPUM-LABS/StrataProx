@@ -108,7 +108,7 @@ function randomConfig(seed: number): ProjectConfig {
       if (!kindBlocked(c, kind)) s.extra.push(newExtraStorage(c, kind));
     }
   Object.assign(c.backup, {
-    solution: pick(['none', 'pbs', 'pbs', 'veeam', 'pbs+veeam']),
+    solution: pick(['none', 'pbs', 'pbs', 'veeam', 'pbs+veeam', 'other']),
     pbsPlacement: pick(['dedicated', 'vm', 'remote']),
     offsiteCopy: chance(0.6),
     dualUplink: chance(0.6),

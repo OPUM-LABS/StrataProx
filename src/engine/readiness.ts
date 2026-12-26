@@ -39,13 +39,14 @@ export interface ReadyItem {
   at?: string;
   /**
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
-   * the last backup, `notTold` how it ended, `veeam` its jobs are not read, `none` no backup at all.
+   * the last backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all.
    */
   why?:
     | 'changed'
     | 'inCluster'
     | 'failed'
     | 'veeam'
+    | 'other'
     | 'none'
     | 'unusable'
     | 'copyFailed'
@@ -84,7 +85,8 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   const { config } = runningState(project);
   const id = 'guests';
   if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
-  if (!derive(config).usesPbs) return { id, state: 'unknown', why: 'veeam' };
+  if (!derive(config).usesPbs)
+    return { id, state: 'unknown', why: derive(config).usesOther ? 'other' : 'veeam' };
   const reads = Object.values(currentReads(project.servers)).sort((a, b) =>
     b.collectedAt.localeCompare(a.collectedAt),
   );

@@ -37,7 +37,9 @@ export function haReadiness(
     };
   }
   const critical = e.counts.critical;
-  const warnings = e.counts.warning;
+  // Someone answers for an accepted critical finding; it is there all the same.
+  const answered = e.findings.filter((f) => f.status === 'accepted' && f.severity === 'critical');
+  const warnings = e.counts.warning + answered.length;
   if (critical > 0) {
     return {
       status: 'blocked',

@@ -240,6 +240,7 @@ export function securityConcept(
             : false,
         told('certificate') && s.certificate === 'self-signed' && o.ownCertificate,
         d.usesVeeam && o.veeamEncryption,
+        d.usesOther && o.otherEncryption(b.product ?? ''),
       ],
     },
     backup: {

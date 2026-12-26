@@ -23,6 +23,7 @@ import type { Messages } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import type { Outcome } from '../ui/Outcomes.tsx';
+import { backupLabel } from '../../model/labels.ts';
 
 const STORAGE_ROLES: ReadonlySet<TrafficRole> = new Set(['storage', 'cephPublic', 'cephCluster']);
 
@@ -154,7 +155,8 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     backup.solution === 'none'
       ? [{ tone: 'warn', text: o.noBackup }]
       : [
-          ...(backup.solution !== 'veeam' ? [{ tone: 'good' as const, text: o.pbsDedup }] : []),
+          ...(d.usesPbs ? [{ tone: 'good' as const, text: o.pbsDedup }] : []),
+          ...(d.usesOther ? [{ tone: 'neutral' as const, text: o.otherBackup }] : []),
           backup.offsiteCopy
             ? config.rooms.offsite === 'building'
               ? { tone: 'neutral' as const, text: o.offsiteBuilding }
@@ -274,7 +276,10 @@ export function railSummaries(
     backup:
       backup.solution === 'none'
         ? r.noBackup
-        : join([t.common.labels.backupSolution[backup.solution], backup.offsiteCopy && r.offsite]),
+        : join([
+            backupLabel(backup, t.common.labels.backupSolution),
+            backup.offsiteCopy && r.offsite,
+          ]),
     rooms: join([
       isTwoSites(config) ? r.twoRooms : r.oneRoom,
       config.racks !== undefined &&

@@ -21,6 +21,7 @@ import type { NetworkPlan } from './networkGenerator.ts';
 import { isOld } from './rules/live.rules.ts';
 import { killedText, memoryText } from './memoryTexts.ts';
 import { guestKills, guestSwap } from './swapState.ts';
+import { derive } from '../model/derive.ts';
 
 /** All guests side by side, with everything that is known of each (asked 2026-12-23). Pure. */
 
@@ -125,7 +126,7 @@ export function guestTable(
   const networks = guestNetworks(config, plan, locale);
   const readAt = reads.map((f) => f.collectedAt).sort().at(-1) ?? ''; // prettier-ignore
   const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale]);
-  const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
+  const { ownJobs } = derive(config);
 
   const words = (list: readonly string[]): TableCell =>
     list.length > 0 ? { text: list.join(', '), sort: list.join(', ') } : NOTHING;
@@ -230,7 +231,7 @@ export function guestTable(
         check?.backup && check.noBackup.length > 0
           ? { text: t.partly, sort: 0.5, tone: 'warn', title: M.guests.list.gaps.disks(check.noBackup.join(', ')) } // prettier-ignore
           : // Its jobs are not in Proxmox VE.
-            yes(veeam ? null : check?.backup, live?.running),
+            yes(ownJobs ? null : check?.backup, live?.running),
       lastBackup: backup
         ? {
             text: day(backup.newest),
@@ -241,7 +242,7 @@ export function guestTable(
               ? { tone: 'warn' }
               : {}),
           }
-        : backup === null && !veeam
+        : backup === null && !ownJobs
           ? { text: t.none, sort: 0, tone: live?.running ? 'warn' : 'muted' }
           : NOTHING,
       backups: backup ? count(backup.count, t.inStorage(backup.storage)) : NOTHING,

@@ -26609,7 +26609,9 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
   \`\`\`
 
-- [ ] **16. Set up the offsite copy** (script) — The offsite PBS pulls the backups every night with a read-only token, and keeps the same retention. The backups stay encrypted there: the second site never sees the data.
+- [ ] **16. Connect Veeam Backup & Replication** — Install the Proxmox VE plug-in on the Veeam server (B&R 12.2+), add the cluster, deploy a worker VM on each server and create backup jobs.
+
+- [ ] **17. Set up the offsite copy** (script) — The offsite PBS pulls the backups every night with a read-only token, and keeps the same retention. The backups stay encrypted there: the second site never sees the data.
 
   \`\`\`sh
   # on the primary PBS: a read-only token for the offsite copy
@@ -26625,8 +26627,6 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
-
-- [ ] **17. Connect Veeam Backup & Replication** — Install the Proxmox VE plug-in on the Veeam server (B&R 12.2+), add the cluster, deploy a worker VM on each server and create backup jobs.
 
 - [ ] **18. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 

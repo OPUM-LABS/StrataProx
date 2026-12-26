@@ -96,7 +96,9 @@ export const backupRules: Rule[] = [
       return {
         severity: 'warning',
         title: t.backup['backup.no-offsite'].title,
-        detail: t.backup['backup.no-offsite'].detail,
+        detail: d.usesOther
+          ? t.backup['backup.no-offsite'].detailOther
+          : t.backup['backup.no-offsite'].detail,
         inputs: { offsite: false, solution: config.backup.solution },
       };
     },

@@ -507,7 +507,8 @@ export function billOfMaterials(
   }
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
   // The copy holds what the first one holds, so it is as large.
-  if (d.hasBackup && offsiteCopy)
+  // Another product stands beside the plan, with all it needs.
+  if (d.hasBackup && !d.usesOther && offsiteCopy)
     add(
       'offsite',
       'other',

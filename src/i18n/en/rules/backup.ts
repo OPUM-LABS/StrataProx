@@ -13,7 +13,7 @@ export const backup = {
     detailJobs:
       'The backup jobs write full copies to a storage. They work, but each one needs the whole space again, nothing checks them later, and whoever controls the servers can delete them. A Proxmox Backup Server stores only what changed, verifies it and keeps it apart.',
     detail:
-      'HA, RAID, Ceph replication and snapshots protect against hardware failure — not against deletion, corruption, ransomware or a lost cluster. Plan Proxmox Backup Server or another backup target.',
+      'HA, RAID, Ceph replication and snapshots protect against hardware failure — not against deletion, corruption, ransomware or a lost cluster. Plan a Proxmox Backup Server, or enter the product that makes your backups as “Another backup solution”.',
   },
   'backup.pbs-in-cluster': {
     label: 'Backup server independent of the cluster',
@@ -32,6 +32,8 @@ export const backup = {
     title: 'No offsite backup copy',
     detail:
       'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: add a PBS sync job to a remote PBS (or a Veeam backup copy job) at another site.',
+    detailOther:
+      'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: let your backup solution keep a second copy at another site.',
   },
   'backup.single-uplink': {
     label: 'Backup server on both switches',

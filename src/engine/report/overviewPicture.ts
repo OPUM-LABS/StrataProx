@@ -294,7 +294,7 @@ export function overviewSvg(
     const place = d.usesPbs ? backup.pbsPlacement : 'dedicated';
     const lines = [
       ...wrap(
-        unknownPlace ? t.placeUnknown : place === 'vm' ? t.placeVm : place === 'remote' ? t.placeRemote : t.placeOwn, // prettier-ignore
+        unknownPlace ? t.placeUnknown : d.usesOther ? t.placeOther(backup.product ?? '') : place === 'vm' ? t.placeVm : place === 'remote' ? t.placeRemote : t.placeOwn, // prettier-ignore
         sideChars,
       ),
       ...(reach && !open.has('retention') ? wrap(t.reach(reach), sideChars) : []),

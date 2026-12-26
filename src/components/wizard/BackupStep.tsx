@@ -1,16 +1,23 @@
 import { backupHosts, backupSwitch } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { backupLabel } from '../../model/labels.ts';
+import { BackupSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OutcomeTags } from '../ui/Outcomes.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { BackupPlanSection } from './BackupPlanSection.tsx';
 import { BackupServerSection } from './BackupServerSection.tsx';
 import { GuestBackupsSection } from './GuestBackupsSection.tsx';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+
+const parseProduct = zodParser(BackupSchema.shape.product.unwrap());
 
 export function BackupStep() {
   const backup = useProject((s) => s.config.backup);
@@ -61,6 +68,11 @@ export function BackupStep() {
               description: b.pbsVeeamDescription,
             },
             {
+              value: 'other',
+              label: solutionLabel.other,
+              description: b.otherDescription,
+            },
+            {
               value: 'none',
               label: b.noneLabel,
               description: b.noneDescription,
@@ -69,9 +81,26 @@ export function BackupStep() {
         />
 
         <SubPanel
-          title={backup.solution === 'none' ? b.noneLabel : solutionLabel[backup.solution]}
+          title={backup.solution === 'none' ? b.noneLabel : backupLabel(backup, solutionLabel)}
           meta={<OutcomeTags items={outcomes.backup} />}
         >
+          {backup.solution === 'other' && (
+            <PanelRow cols={1} note={b.otherNote}>
+              <Field label={b.product} field="backup.product" hint={b.productHint}>
+                {(id, describedBy) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={describedBy}
+                    value={backup.product ?? ''}
+                    parse={parseProduct}
+                    placeholder={b.productExample}
+                    onCommit={(product) => update({ product })}
+                    className="max-w-xs"
+                  />
+                )}
+              </Field>
+            </PanelRow>
+          )}
           {usesPbs && (
             <PanelRow cols={1}>
               <Segmented
@@ -118,7 +147,13 @@ export function BackupStep() {
               <Toggle
                 field="backup.offsiteCopy"
                 label={b.offsiteLabel}
-                description={usesPbs ? b.offsitePbs : b.offsiteOther}
+                description={
+                  usesPbs
+                    ? b.offsitePbs
+                    : backup.solution === 'other'
+                      ? b.offsiteProduct
+                      : b.offsiteOther
+                }
                 checked={backup.offsiteCopy}
                 onChange={(offsiteCopy) => update({ offsiteCopy })}
               />

@@ -151,6 +151,7 @@ export const common: Translation<typeof en> = {
       pbs: 'Proxmox Backup Server',
       veeam: 'Veeam Backup & Replication',
       'pbs+veeam': 'PBS + Veeam',
+      other: 'Andere Backup-Lösung',
     },
     pbsPlacement: {
       dedicated: 'Eigener physischer Server',
@@ -164,6 +165,7 @@ export const common: Translation<typeof en> = {
 };
 
 const FIXED: Record<string, string> = {
+  'At most 60 characters': 'Höchstens 60 Zeichen',
   'At most 63 characters': 'Höchstens 63 Zeichen',
   'Use letters, digits, dots, dashes or underscores, e.g. production':
     'Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche verwenden, z. B. produktion',

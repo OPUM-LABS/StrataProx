@@ -29,7 +29,8 @@ const MIN_REASON = 3;
 
 /**
  * Modal "I understand the risk" dialog (PLAN.md §6.1). Uses native <dialog> for focus trapping.
- * For a risk that is accepted already, the earlier decision is filled in.
+ * For a risk that is accepted already, the earlier decision is filled in. A critical finding needs
+ * the name of who takes the responsibility.
  */
 export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
   const t = useT();
@@ -60,8 +61,12 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
 
   const today = localDay();
   const on = review === 'never' ? '' : review === 'day' ? day : dueAfter(today, review);
+  const critical = finding?.severity === 'critical';
   const valid =
-    reason.trim().length >= MIN_REASON && understood && (review === 'never' || on > today);
+    reason.trim().length >= MIN_REASON &&
+    understood &&
+    (!critical || by.trim() !== '') &&
+    (review === 'never' || on > today);
   const again = finding?.status === 'accepted';
   const style = finding ? SEVERITY_STYLE[finding.severity] : null;
 
@@ -94,7 +99,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden />
             <div>
               <h2 id="risk-dialog-title" className="text-base font-semibold">
-                {again ? d.again(finding.title) : d.title(finding.title)}
+                {(again ? d.again : critical ? d.titleCritical : d.title)(finding.title)}
               </h2>
               <p className={`mt-0.5 text-xs font-medium ${style.text}`}>
                 {t.common.labels.severity[finding.severity]}
@@ -129,12 +134,16 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="risk-by" className="text-sm font-medium">
-              {d.by} <span className="text-slate-600 dark:text-slate-400">{d.byHint}</span>
+              {critical ? d.byCritical : d.by}{' '}
+              <span className="text-slate-600 dark:text-slate-400">
+                {critical ? d.byCriticalHint : d.byHint}
+              </span>
             </label>
             <input
               id="risk-by"
               value={by}
               maxLength={80}
+              required={critical}
               onChange={(e) => setBy(e.target.value)}
               className={inputClass}
             />
@@ -175,7 +184,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               onChange={(e) => setUnderstood(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-amber-500"
             />
-            <span>{t.health.dialog.understood}</span>
+            <span>{critical ? d.understoodCritical : d.understood}</span>
           </label>
 
           <footer className="flex justify-end gap-2">
@@ -187,7 +196,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               disabled={!valid}
               className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {again ? d.keep : d.confirm}
+              {again ? d.keep : critical ? d.confirmCritical : d.confirm}
             </button>
           </footer>
         </form>

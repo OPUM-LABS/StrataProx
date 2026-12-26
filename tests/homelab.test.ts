@@ -68,6 +68,9 @@ describe('one port per server and one switch', () => {
     c.backup.solution = 'none';
     expect(severity(c, 'quorum.two-node-no-qdevice')).toBe('critical');
     expect(severity(c, 'backup.none')).toBe('critical');
+    // Whoever runs it can take the responsibility, there and in production.
+    for (const id of ['quorum.two-node-no-qdevice', 'backup.none'])
+      expect(evaluate(c).findings.find((f) => f.ruleId === id)?.overridable, id).toBe(true);
   });
 
   it('takes an accepted risk back up when it is production again', () => {

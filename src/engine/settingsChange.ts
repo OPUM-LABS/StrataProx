@@ -27,6 +27,7 @@ export type SettingArea =
   | 'cephAlertsOff'
   | 'pbsOff'
   | 'veeamOff'
+  | 'otherBackupOff'
   | 'offsiteOff'
   | 'encryptionOff'
   | 'monitoringOff'
@@ -83,6 +84,7 @@ export function diffSettings(
 
   if (was.usesPbs && !now.usesPbs) changes.push('pbsOff');
   if (was.usesVeeam && !now.usesVeeam) changes.push('veeamOff');
+  if (was.usesOther && !now.usesOther) changes.push('otherBackupOff');
   if (was.hasBackup && now.hasBackup && b.offsiteCopy && !a.offsiteCopy) changes.push('offsiteOff');
   if (was.usesPbs && now.usesPbs && b.encrypt && !a.encrypt) changes.push('encryptionOff');
 

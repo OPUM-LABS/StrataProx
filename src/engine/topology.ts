@@ -575,6 +575,16 @@ export function buildTopology(
   }
   if (d.usesVeeam)
     backups.push(side('veeam', named('veeam', t.veeam.title, t.veeam.sub), 'backup'));
+  // Not part of the plan: where it stands and how it is connected is not known here.
+  if (d.usesOther)
+    backups.push(
+      side(
+        'other-backup',
+        { title: backup.product || t.otherBackup.title, sub: t.otherBackup.sub },
+        'backup',
+        true,
+      ),
+    );
   if (!d.hasBackup) backups.push(side('no-backup', t.noBackup, 'muted', true));
   const offsite: TopoBox | null =
     d.hasBackup && backup.offsiteCopy
@@ -583,9 +593,11 @@ export function buildTopology(
           sub: undefined,
         }
       : null;
-  /** Backup boxes that are reached over the network (not a VM, not "no backup"). */
+  /** Backup boxes with a cable of the plan (not a VM, another product or "no backup"). */
   const linked = (b: TopoBox) =>
-    b.id !== 'no-backup' && !(b.id === 'pbs' && backup.pbsPlacement === 'vm');
+    b.id !== 'no-backup' &&
+    b.id !== 'other-backup' &&
+    !(b.id === 'pbs' && backup.pbsPlacement === 'vm');
 
   // ---- Where the side boxes stand (v1.14 rooms)
   const qdeviceDual = witness !== null && qdeviceDualHomed(config);

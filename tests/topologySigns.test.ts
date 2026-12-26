@@ -37,6 +37,7 @@ describe('the setting behind a part', () => {
       cleanConfig(nodes(9)),
       cleanConfig({ backup: { solution: 'none' } }),
       cleanConfig({ backup: { solution: 'veeam' } }),
+      cleanConfig({ backup: { solution: 'other' } }),
       cleanConfig(nodes(2)),
     ];
     for (const c of configs) {

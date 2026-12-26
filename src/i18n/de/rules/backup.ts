@@ -15,7 +15,7 @@ export const backup: Translation<typeof en> = {
     detailJobs:
       'Die Backup-Jobs schreiben volle Kopien auf einen Storage. Das funktioniert, aber jede braucht wieder den ganzen Platz, niemand prüft sie später, und wer die Server kontrolliert, kann sie löschen. Ein Proxmox Backup Server speichert nur, was sich geändert hat, prüft es und hält es getrennt.',
     detail:
-      'HA, RAID, Ceph-Replikation und Snapshots schützen vor Hardwareausfällen – nicht vor Löschen, Datenkorruption, Ransomware oder dem Verlust des ganzen Clusters. Proxmox Backup Server oder ein anderes Backup-Ziel einplanen.',
+      'HA, RAID, Ceph-Replikation und Snapshots schützen vor Hardwareausfällen – nicht vor Löschen, Datenkorruption, Ransomware oder dem Verlust des ganzen Clusters. Einen Proxmox Backup Server einplanen oder das Produkt, das deine Backups macht, als „Andere Backup-Lösung“ eintragen.',
   },
   'backup.pbs-in-cluster': {
     label: 'Backup-Server unabhängig vom Cluster',
@@ -34,6 +34,8 @@ export const backup: Translation<typeof en> = {
     title: 'Keine externe Backup-Kopie',
     detail:
       'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: einen PBS-Sync-Job zu einem entfernten PBS (oder einen Veeam-Backup-Copy-Job) an einem anderen Standort einrichten.',
+    detailOther:
+      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: Die Backup-Lösung hält eine zweite Kopie an einem anderen Standort.',
   },
   'backup.single-uplink': {
     label: 'Backup-Server an beiden Switches',

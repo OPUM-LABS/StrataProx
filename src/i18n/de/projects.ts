@@ -482,6 +482,8 @@ export const projects: Translation<typeof en> = {
         failed: (names) => `Das letzte Backup schlug fehl auf ${names}.`,
         none: 'Dieser Entwurf hat keine Backups. Nach einem Verlust wären alle Daten weg.',
         veeam: 'StrataProx sieht die Jobs von Veeam nicht. Schau dort, ob jeder Gast in einem ist.',
+        other:
+          'StrataProx sieht die Jobs deiner Backup-Lösung nicht. Schau dort, ob jeder Gast in einem ist.',
       },
       offsite: {
         title: 'Backups, die den Verlust überstehen',

@@ -16,6 +16,7 @@ import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/routes.ts';
 import { serverState } from '../../lib/serverState.ts';
 import type { SectionInfo } from '../ui/sectionInfo.ts';
+import { backupLabel } from '../../model/labels.ts';
 
 /** The questions a design needs an answer to; everything else has a safe default. */
 const MAIN = new Set([
@@ -270,7 +271,7 @@ export function sectionInfos(
       ssd.boot && t.common.labels.ssdClass[ssd.boot],
     ),
     backup: join(
-      t.common.labels.backupSolution[backup.solution],
+      backupLabel(backup, t.common.labels.backupSolution),
       backup.solution !== 'none' && backup.offsiteCopy && w.guide.rail.offsite,
       d.usesPbs && backup.encrypt && s.encrypted,
     ),

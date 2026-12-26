@@ -86,6 +86,7 @@ import { logLines } from '../changeLog.ts';
 import { inventory } from './inventory.ts';
 import { overviewSvg } from './overviewPicture.ts';
 import { rich, type Block, type Chapter, type Report, type Rich } from './model.ts';
+import { backupLabel } from '../../model/labels.ts';
 
 /**
  * Writes the documents of the Documentation page in three levels: the overview for a
@@ -748,7 +749,8 @@ function backup({ project, config, plan, locale, running, open, level }: Context
   const { hasBackup, usesPbs } = plan.derived;
   const b = config.backup;
   const names = M.common.labels.backupSolution;
-  const software = b.solution === 'pbs+veeam' ? `${names.pbs}, ${names.veeam}` : names[b.solution];
+  const software =
+    b.solution === 'pbs+veeam' ? `${names.pbs}, ${names.veeam}` : backupLabel(b, names);
   const yes = (v: boolean) => (v ? M.engine.report.yes : M.engine.report.no);
   if (!hasBackup) return [text(running ? M.engine.report.running.noBackupText : t.none)];
   /** The value, or that nobody confirmed it. */
@@ -757,7 +759,7 @@ function backup({ project, config, plan, locale, running, open, level }: Context
   const jobs = backupJobsOf(config);
   const when = (s: string) => (/^\d{1,2}:\d{2}$/.test(s) ? t.daily(s) : s);
   const rows: [string, string][] = [[t.software, software]];
-  // Veeam has its own schedule, retention and encryption, which the plan does not know.
+  // Veeam or another product has its own schedule, retention and encryption, which the plan does not know.
   if (usesPbs) {
     const kept = [
       ...(b.retention.last ? [t.last(b.retention.last)] : []),

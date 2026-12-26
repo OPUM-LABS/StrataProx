@@ -10,6 +10,7 @@ import { planNetwork } from './networkGenerator.ts';
 import { evaluate } from './rulesEngine.ts';
 import type { Severity } from './switchFailure.ts';
 import { mainSpace } from './storageCapacity.ts';
+import { backupLabel } from '../model/labels.ts';
 
 /**
  * What the differences between two projects mean, in words (Projects page, round 3): what speaks
@@ -160,7 +161,7 @@ export function compareInWords(a: ProjectData, b: ProjectData, locale: Locale = 
   const [pa, pb] = [x.config.storage.primary, y.config.storage.primary];
   if (pa !== pb) out.other.push(t.storage(primaryStorage[pa], primaryStorage[pb]));
   if (ba.solution !== bb.solution && ba.solution !== 'none' && bb.solution !== 'none')
-    out.other.push(t.backupWith(backupSolution[ba.solution], backupSolution[bb.solution]));
+    out.other.push(t.backupWith(backupLabel(ba, backupSolution), backupLabel(bb, backupSolution)));
   if (x.guests !== y.guests) out.other.push(t.guests(x.guests, y.guests));
 
   const only = (mine: Side, theirs: Side) =>

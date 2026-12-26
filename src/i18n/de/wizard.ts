@@ -261,7 +261,7 @@ export const wizard: Translation<typeof en> = {
     asOf: (date) =>
       `Listenpreise von proxmox.com, Stand ${date}, netto ohne MwSt. Aktuelle Preise:`,
     excluded:
-      'Nicht enthalten: Veeam, Windows Server (unten) und ein zweiter PBS für die Offsite-Kopie.',
+      'Nicht enthalten: Veeam oder ein anderes Backup-Produkt, Windows Server (unten) und ein zweiter PBS für die Offsite-Kopie.',
   },
   windows: {
     vms: 'Windows-Server-VMs',
@@ -574,6 +574,7 @@ export const wizard: Translation<typeof en> = {
       bootSingle: 'Ein Boot-Disk-Ausfall stoppt den Server',
       noBackup: 'Kein Weg zurück nach Löschung oder Ransomware',
       pbsDedup: 'Deduplizierte, prüfbare Backups',
+      otherBackup: 'Backups laufen ausserhalb von StrataProx',
       offsite: '3-2-1: eine Kopie ausser Haus',
       noOffsite: 'Alle Kopien in einem Gebäude',
     },
@@ -1155,6 +1156,13 @@ export const wizard: Translation<typeof en> = {
       'Veeam B&R 12.2+ mit dem Proxmox-VE-Plug-in; Worker-VMs laufen auf dem Cluster.',
     pbsVeeamDescription:
       'PBS für schnelle Wiederherstellungen im Betrieb, Veeam für bestehende Backup-Richtlinien im Unternehmen.',
+    otherDescription:
+      'Bacula, Bareos, Commvault, NAKIVO oder eine andere. Sie zählt als Backup; du richtest sie selbst ein.',
+    otherNote:
+      'StrataProx richtet dieses Produkt nicht ein und sieht seine Jobs nicht. Der Plan bekommt einen Schritt dafür, und die Dokumente nennen es.',
+    product: 'Name des Produkts',
+    productHint: 'Er steht im Plan und in den Dokumenten.',
+    productExample: 'z. B. Bacula',
     noneLabel: 'Kein Backup geplant',
     noneDescription: 'Nur für Wegwerf-Labore vertretbar.',
     placement: 'PBS-Standort',
@@ -1175,6 +1183,7 @@ export const wizard: Translation<typeof en> = {
     offsitePbs:
       'Ein zweiter PBS (oder Band-/S3-Ziel) an einem anderen Standort, befüllt per PBS-Sync-Jobs.',
     offsiteOther: 'Backup-Kopierjob an einen zweiten Standort oder in ein Cloud-Repository.',
+    offsiteProduct: 'Die Backup-Lösung hält eine zweite Kopie an einem anderen Standort.',
     schedule: 'Backup-Zeit',
     scheduleHint: 'Ein Proxmox-Zeitplan: 21:00 jeden Tag oder mon..fri 22:30.',
     jobs: 'Backup-Jobs',

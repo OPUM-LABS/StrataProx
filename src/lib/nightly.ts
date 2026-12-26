@@ -72,7 +72,7 @@ export interface NightReport {
 
 /**
  * What is open for the case of a loss and not told already: guests without a good backup are
- * among the problems, nobody can answer for Veeam here, and an accepted risk is decided.
+ * among the problems, nobody can answer for Veeam or another product here, and an accepted risk is decided.
  */
 function openForLoss(
   project: ProjectData,
@@ -86,6 +86,7 @@ function openForLoss(
   const told = (i: ReadyItem) =>
     i.names !== undefined ||
     i.why === 'veeam' ||
+    i.why === 'other' ||
     (i.why === 'none' && accepted.has('backup.none')) ||
     (i.id === 'offsite' && accepted.has('backup.no-offsite'));
   return readiness(project, { now: now.getTime(), service: true })

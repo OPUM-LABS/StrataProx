@@ -77,6 +77,7 @@ export const health: Translation<typeof en> = {
       fasterPorts: 'Ports mit 25 GbE statt der mit 10 GbE nehmen',
       storageBoth: 'Den Speicher an beide Switches anschliessen',
       pbs: 'Einen Proxmox Backup Server planen',
+      otherBackup: 'Ein anderes Produkt macht die Backups, etwa Bacula',
       pbsOwn: 'Den Backup-Server auf eigener Hardware betreiben',
       offsite: 'Eine Kopie an einem anderen Ort planen',
       offsiteOutside: 'Die Kopie ausserhalb des Gebäudes halten',
@@ -114,6 +115,7 @@ export const health: Translation<typeof en> = {
       encrypt: 'Bewahr den Schlüssel sicher auf: Ohne ihn lässt sich kein Backup wiederherstellen.',
       ups: 'Trag danach die Watt der Server ein; dann zeigt sich ihre Grösse.',
       pbs: 'Seine Grösse zeigt der Schritt Backup.',
+      otherBackup: 'Du richtest es selbst ein; trag seinen Namen im Schritt Backup ein.',
       replication:
         'Fällt ein Server aus, gehen die Änderungen seit der letzten Replikation verloren.',
     },
@@ -181,9 +183,7 @@ export const health: Translation<typeof en> = {
     acceptedOn: (date, severity) => `Akzeptiert am ${date} · vorher ${WAS[severity]}`,
     acceptanceVoided:
       'Die frühere Risikoakzeptanz gilt nicht mehr – die Eingaben hinter diesem Befund haben sich geändert.',
-    acceptanceVoidedCritical:
-      'Die frühere Risikoakzeptanz gilt nicht mehr – kritische Befunde lassen sich nicht akzeptieren.',
-    mustFix: 'Kritisch: beheben, nicht akzeptierbar',
+    mustFix: 'In der Planung korrigieren: So kann es nicht funktionieren',
     goToSetting: 'Zur Einstellung',
     goToGuests: 'Gäste zeigen',
     readAt: (date) => `Am ${date} von den Servern gelesen`,
@@ -192,6 +192,7 @@ export const health: Translation<typeof en> = {
     unhide: 'Wieder zeigen',
     docs: 'Doku',
     acceptRisk: 'Risiko akzeptieren',
+    acceptCritical: 'Auf eigene Verantwortung akzeptieren',
     revoke: 'Widerrufen',
   },
   questions: {
@@ -227,6 +228,8 @@ export const health: Translation<typeof en> = {
     again: (finding) => `Neu entscheiden: ${finding}`,
     by: 'Wer entscheidet',
     byHint: '(freiwillig)',
+    byCritical: 'Wer die Verantwortung übernimmt',
+    byCriticalHint: '(erforderlich, erscheint in der exportierten Dokumentation)',
     review: 'Wieder ansehen',
     reviews: {
       quarter: 'In 3 Monaten',
@@ -241,13 +244,17 @@ export const health: Translation<typeof en> = {
       'Es bleibt akzeptiert, bis du es widerrufst oder sich die Einstellungen dahinter ändern.',
     keep: 'Weiter akzeptieren',
     title: (finding) => `Risiko akzeptieren: ${finding}`,
+    titleCritical: (finding) => `Auf eigene Verantwortung akzeptieren: ${finding}`,
     justification: 'Begründung',
     justificationHint: '(erforderlich, erscheint in der exportierten Dokumentation)',
     placeholder: 'z. B. Nur Homelab – keine Produktivdaten; Ausfallzeit akzeptabel.',
     understood:
       'Mir ist bewusst, dass diese Konfiguration nicht empfohlen wird und zu Datenverlust oder Ausfallzeit führen kann. Der Befund erscheint erneut, wenn sich die zugehörigen Einstellungen ändern.',
+    understoodCritical:
+      'Das ist ein kritischer Befund, und ich übernehme die Verantwortung dafür. Ich weiss, dass er zu Datenverlust oder Ausfallzeit führen kann. Er kommt zurück, wenn sich die zugehörigen Einstellungen ändern.',
     cancel: 'Abbrechen',
     confirm: 'Risiko akzeptieren',
+    confirmCritical: 'Ich übernehme die Verantwortung',
   },
   score: {
     notYet: 'Noch nicht bewertet: Beantworte die ersten Fragen der Planung.',
@@ -260,8 +267,8 @@ export const health: Translation<typeof en> = {
     warning: (n, each) => (n === 1 ? '1 Warnung' : `${n} Warnungen, je ${each}`),
     accepted: (n) =>
       n === 1
-        ? '1 akzeptiertes Risiko, halb so viel wie eine Warnung'
-        : `${n} akzeptierte Risiken, je halb so viel wie eine Warnung`,
+        ? '1 akzeptiertes Risiko, zur Hälfte seiner Punkte'
+        : `${n} akzeptierte Risiken, je zur Hälfte ihrer Punkte`,
     floor: 'Unter 0 geht sie nicht.',
     noInfo: 'Empfehlungen kosten nichts.',
     noUnknown: (n) =>

@@ -80,6 +80,7 @@ export const health = {
       fasterPorts: 'Take 25 GbE ports instead of the 10 GbE ones',
       storageBoth: 'Connect the storage to both switches',
       pbs: 'Plan a Proxmox Backup Server',
+      otherBackup: 'Another product makes the backups, such as Bacula',
       pbsOwn: 'Run the backup server on hardware of its own',
       offsite: 'Plan a copy at another place',
       offsiteOutside: 'Keep the copy outside the building',
@@ -118,6 +119,7 @@ export const health = {
       encrypt: 'Keep the key at a safe place: without it, no backup can be restored.',
       ups: 'Enter the watts of the servers afterwards; then its size shows.',
       pbs: 'Its size shows in the Backup step.',
+      otherBackup: 'You set it up yourself; enter its name in the Backup step.',
       replication: 'If a server fails, the changes since the last replication are lost.',
     } as Partial<Record<FixId, string>>,
   },
@@ -184,9 +186,8 @@ export const health = {
     acceptedOn: (date: string, severity: Severity) => `Accepted ${date} · was ${severity}`,
     acceptanceVoided:
       'Your earlier risk acceptance no longer applies — the inputs behind this finding changed.',
-    acceptanceVoidedCritical:
-      'Your earlier risk acceptance no longer applies — critical findings cannot be accepted.',
-    mustFix: 'Critical: fix it, it cannot be accepted',
+    /** Not a risk but a contradiction: with it, nothing can be set up. */
+    mustFix: 'Correct it in the design: it cannot work like this',
     goToSetting: 'Go to setting',
     goToGuests: 'Show the guests',
     readAt: (date: string) => `As read from the servers on ${date}`,
@@ -195,6 +196,7 @@ export const health = {
     unhide: 'Show again',
     docs: 'Docs',
     acceptRisk: 'Accept risk',
+    acceptCritical: 'Accept on my own responsibility',
     revoke: 'Revoke',
   },
   /** The questions about what no server tells, one after the other. */
@@ -233,6 +235,8 @@ export const health = {
     again: (finding: string) => `Decide again: ${finding}`,
     by: 'Who decides',
     byHint: '(optional)',
+    byCritical: 'Who takes the responsibility',
+    byCriticalHint: '(required, appears in exported documentation)',
     review: 'Look at it again',
     reviews: {
       quarter: 'In 3 months',
@@ -246,13 +250,17 @@ export const health = {
     reviewNever: 'It stays accepted until you revoke it or the settings behind it change.',
     keep: 'Keep accepting it',
     title: (finding: string) => `Accept risk: ${finding}`,
+    titleCritical: (finding: string) => `Accept on own responsibility: ${finding}`,
     justification: 'Justification',
     justificationHint: '(required, appears in exported documentation)',
     placeholder: 'e.g. Homelab only — no production data; downtime acceptable.',
     understood:
       'I understand this configuration is not recommended and may cause data loss or downtime. The finding will reappear if the related settings change.',
+    understoodCritical:
+      'This is a critical finding, and I take the responsibility for it. I know that it can lead to data loss or downtime. It comes back if the related settings change.',
     cancel: 'Cancel',
     confirm: 'Accept risk',
+    confirmCritical: 'I take the responsibility',
   },
   score: {
     notYet: 'Not rated yet: answer the first questions of the design.',
@@ -266,8 +274,8 @@ export const health = {
     warning: (n: number, each: number) => (n === 1 ? '1 warning' : `${n} warnings, ${each} each`),
     accepted: (n: number) =>
       n === 1
-        ? '1 accepted risk, half of a warning'
-        : `${n} accepted risks, half of a warning each`,
+        ? '1 accepted risk, at half its points'
+        : `${n} accepted risks, each at half its points`,
     floor: 'It does not go below 0.',
     noInfo: 'Recommendations cost nothing.',
     noUnknown: (n: number) =>

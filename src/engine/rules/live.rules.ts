@@ -52,8 +52,8 @@ export const liveRules: Rule[] = [
     live: 'guests',
     docs: DOCS.backupJobs,
     evaluate: (ctx) =>
-      // Veeam has its own jobs; without any job and backup server `backup.none` says it all.
-      ctx.d.usesVeeam || (ctx.config.backup.solution === 'none' && !ctx.live?.setup?.backupJobs)
+      // Veeam and other products have their own jobs; without any job and backup server `backup.none` says it all.
+      ctx.d.ownJobs || (ctx.config.backup.solution === 'none' && !ctx.live?.setup?.backupJobs)
         ? undefined
         : guestRule(
             ctx,
@@ -74,7 +74,7 @@ export const liveRules: Rule[] = [
     live: 'guests',
     docs: DOCS.containerBackup,
     evaluate: (ctx) =>
-      ctx.d.usesVeeam
+      ctx.d.ownJobs
         ? undefined
         : guestRule(
             ctx,
@@ -91,7 +91,7 @@ export const liveRules: Rule[] = [
     live: 'guests',
     docs: DOCS.backupModes,
     evaluate: (ctx) =>
-      ctx.d.usesVeeam
+      ctx.d.ownJobs
         ? undefined
         : guestRule(
             ctx,

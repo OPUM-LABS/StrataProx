@@ -304,6 +304,8 @@ export const change: Translation<typeof en> = {
   },
   checks: {
     veeam: 'Veeam macht die Backups: in Veeam prüfen, dass jeder Gast ein frisches hat.',
+    otherBackup: (name) =>
+      `${name || 'Eine andere Backup-Lösung'} macht die Backups: dort prüfen, dass jeder Gast ein frisches hat.`,
     guestsUnknown: 'Die Gäste liessen sich nicht lesen.',
     noGuests: 'Es gibt keine Gäste zu sichern.',
     uncovered: (guests) => `Kein Backup-Job umfasst: ${guests}`,
@@ -654,6 +656,11 @@ export const change: Translation<typeof en> = {
       title: 'Veeam ausser Betrieb nehmen',
       detail:
         'Erst wenn die neuen Backups laufen und testweise wiederhergestellt wurden. Die Jobs in der Veeam-Konsole deaktivieren, dort die Proxmox-VE-Server und ihre Worker entfernen und das Repository behalten, bis das letzte noch benötigte Backup abgelaufen ist.',
+    },
+    otherBackupOff: {
+      title: (name) => `${name || 'Bisherige Backup-Lösung'} ausser Betrieb nehmen`,
+      detail:
+        'Erst wenn die neuen Backups laufen und testweise wiederhergestellt wurden. Ihre Jobs anhalten, ihren Zugang zu den Servern und ihre Agenten in den Gästen entfernen und ihren Speicher behalten, bis das letzte noch benötigte Backup abgelaufen ist.',
     },
     offsiteOff: {
       title: 'Externe Kopie beenden',

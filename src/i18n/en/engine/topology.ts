@@ -41,6 +41,7 @@ export const topology = {
     dedicatedSub: 'PBS · dedicated host',
   },
   veeam: { title: 'Veeam B&R', sub: 'Proxmox VE plug-in' },
+  otherBackup: { title: 'Backup solution', sub: 'not part of this plan' },
   noBackup: { title: 'No backup', sub: 'nothing protects the data' },
   offsite: 'Offsite copy',
   oob: { title: 'Management switch', sub: (what: string) => `own cables to ${what}` },

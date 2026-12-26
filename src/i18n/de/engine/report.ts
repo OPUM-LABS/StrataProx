@@ -318,6 +318,7 @@ export const report: Translation<typeof en> = {
     placeVm: 'Auf denselben Servern',
     placeRemote: 'An einem anderen Ort',
     placeUnknown: 'Ort nicht bestätigt',
+    placeOther: (name) => (name ? `Mit ${name}` : 'Mit einer eigenen Backup-Lösung'),
     reach: (span) => `Reichen ${span} zurück`,
     offsite: 'Zweite Kopie',
     offsiteText: { external: 'In einem anderen Gebäude', building: 'Im selben Gebäude' },
@@ -654,6 +655,8 @@ export const report: Translation<typeof en> = {
       disksPartly: 'Nur die Datendisks von Ceph sind verschlüsselt, die übrigen nicht.',
       ownCertificate: 'Die Weboberfläche verwendet ihr eigenes Zertifikat, vor dem Browser warnen.',
       veeamEncryption: 'Die Verschlüsselung der Veeam-Backups wird in Veeam eingestellt.',
+      otherEncryption: (name) =>
+        `Die Verschlüsselung der Backups wird in ${name || 'der Backup-Lösung'} eingestellt.`,
       server: 'Fällt ein Server aus, stehen einige oder alle Systeme still.',
       single: 'Es gibt nur einen Server: Fällt er aus, stehen alle Systeme still.',
       switch: 'Fällt ein Netzwerk-Switch aus, gehen Verbindungen verloren.',

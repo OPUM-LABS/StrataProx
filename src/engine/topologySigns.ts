@@ -52,6 +52,7 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
       return to('backup', 'backup.pbsPlacement');
     case 'veeam':
     case 'no-backup':
+    case 'other-backup':
       return to('backup', 'backup.solution');
     case 'offsite':
       return to('backup', 'backup.offsiteCopy');
@@ -153,9 +154,12 @@ function placesOf(f: Finding, config: ProjectConfig, topo: Topology): Place[] {
   if (f.category === 'storage' && f.step === 'storage' && !/bootDisk|bootSsd/.test(field))
     return STORAGE_BOXES.flatMap(box).slice(0, 1);
   if (field === 'backup.offsiteCopy' || field === 'rooms.offsite')
-    return [...box('offsite'), ...box('pbs'), ...box('veeam')].slice(0, 1);
+    return [...box('offsite'), ...box('pbs'), ...box('veeam'), ...box('other-backup')].slice(0, 1);
   if (/^backup\.(solution|pbs|dualUplink|encrypt|retention)/.test(field))
-    return [...box('no-backup'), ...box('pbs'), ...box('veeam')].slice(0, 1);
+    return [...box('no-backup'), ...box('pbs'), ...box('veeam'), ...box('other-backup')].slice(
+      0,
+      1,
+    );
   return [];
 }
 

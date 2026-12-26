@@ -40,7 +40,14 @@ export const BACKUP_SOLUTION_LABEL: Record<BackupSolution, string> = {
   pbs: 'Proxmox Backup Server',
   veeam: 'Veeam Backup & Replication',
   'pbs+veeam': 'PBS + Veeam',
+  other: 'Another backup solution',
 };
+
+/** What makes the backups, by its own name where the design tells it. */
+export const backupLabel = (
+  { solution, product }: ProjectConfig['backup'],
+  labels: Record<BackupSolution, string>,
+): string => (solution === 'other' && product) || labels[solution];
 
 export const PBS_PLACEMENT_LABEL: Record<ProjectConfig['backup']['pbsPlacement'], string> = {
   dedicated: 'Dedicated physical server',

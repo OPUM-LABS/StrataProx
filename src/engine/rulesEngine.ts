@@ -61,6 +61,8 @@ const SEVERITY_ORDER: Record<Severity, number> = { critical: 0, warning: 1, info
 
 /** Score penalties for open findings; accepted risks count half. */
 export const PENALTY: Record<Severity, number> = { critical: 25, warning: 8, info: 0 };
+/** An accepted risk costs half, in whole points, so the sum on the page adds up. */
+export const acceptedPenalty = (severity: Severity): number => Math.ceil(PENALTY[severity] / 2);
 
 export interface Evaluation {
   findings: Finding[];
@@ -227,8 +229,8 @@ export function evaluate(
       continue;
     }
     const fp = fingerprint(hit.severity, hit.inputs);
-    // Only warnings can be accepted: a critical finding must be fixed, info needs nothing.
-    const overridable = (rule.overridable ?? true) && hit.severity === 'warning';
+    // What cannot work at all must be corrected, a recommendation needs nothing.
+    const overridable = (rule.overridable ?? true) && hit.severity !== 'info';
     const acc = acceptances[rule.id];
     const accepted = overridable && acc !== undefined && acc.fingerprint === fp;
     // It comes back when what is behind it changes, or when it is more than a recommendation.
@@ -283,7 +285,7 @@ export function evaluate(
   for (const f of findings) {
     if (f.status === 'accepted') {
       counts.accepted++;
-      penalty += PENALTY[f.severity] / 2;
+      penalty += acceptedPenalty(f.severity);
       continue;
     }
     counts[f.severity]++;

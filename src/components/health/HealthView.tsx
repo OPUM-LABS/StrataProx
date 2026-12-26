@@ -2,7 +2,12 @@ import { untouched } from '../../lib/untouched.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { CheckCircle2, ChevronRight, CircleHelp } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { PENALTY, type Evaluation, type Finding } from '../../engine/rulesEngine.ts';
+import {
+  acceptedPenalty,
+  PENALTY,
+  type Evaluation,
+  type Finding,
+} from '../../engine/rulesEngine.ts';
 import { stepOfRule } from '../../engine/rules/stepOfRule.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -182,7 +187,7 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
   const { notYet } = s;
   const accepted = findings
     .filter((f) => f.status === 'accepted')
-    .reduce((sum, f) => sum + PENALTY[f.severity] / 2, 0);
+    .reduce((sum, f) => sum + acceptedPenalty(f.severity), 0);
   const parts = [
     { n: counts.critical, points: counts.critical * PENALTY.critical, text: s.critical(counts.critical, PENALTY.critical) }, // prettier-ignore
     { n: counts.warning, points: counts.warning * PENALTY.warning, text: s.warning(counts.warning, PENALTY.warning) }, // prettier-ignore

@@ -112,7 +112,7 @@ const APPLIES: Record<string, Applies> = {
   'backup.no-offsite': (_, d) => d.hasBackup,
   'backup.offsite-building': (c, d) => d.hasBackup && c.backup.offsiteCopy,
   'backup.slow-line': (c, d) => d.hasBackup && c.backup.pbsPlacement !== 'remote',
-  'backup.single-uplink': (c, d) => d.hasBackup && switchCount(c) > 1,
+  'backup.single-uplink': (c, d) => d.hasBackup && !d.usesOther && switchCount(c) > 1,
   'backup.veeam': (_, d) => d.usesVeeam,
   'backup.short-retention': pbs,
   'backup.datastore-size': pbs,

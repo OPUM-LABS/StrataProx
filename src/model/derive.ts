@@ -186,11 +186,11 @@ export function qdeviceFailsWith(config: ProjectConfig, room: ServerRoom): boole
 }
 /**
  * The room of the backup server: a remote PBS stands offsite (room D); none for a PBS in a VM
- * (it runs on the servers) or without a backup.
+ * (it runs on the servers), without a backup, or for a product that is not part of the plan.
  */
 export function backupRoom(config: ProjectConfig): Room | null {
   const { backup } = config;
-  if (backup.solution === 'none') return null;
+  if (backup.solution === 'none' || backup.solution === 'other') return null;
   const pbs = backup.solution === 'pbs' || backup.solution === 'pbs+veeam';
   if (pbs && backup.pbsPlacement === 'remote') return 'offsite';
   if (pbs && backup.pbsPlacement === 'vm' && backup.solution === 'pbs') return null;
@@ -259,6 +259,10 @@ export interface Derived {
   hasBackup: boolean;
   usesPbs: boolean;
   usesVeeam: boolean;
+  /** A product StrataProx neither sets up nor reads. */
+  usesOther: boolean;
+  /** The jobs of Veeam or another product: no server tells which guests they cover. */
+  ownJobs: boolean;
 }
 
 /**
@@ -317,6 +321,8 @@ export function derive(config: ProjectConfig): Derived {
     hasBackup: backup.solution !== 'none',
     usesPbs: backup.solution === 'pbs' || backup.solution === 'pbs+veeam',
     usesVeeam: backup.solution === 'veeam' || backup.solution === 'pbs+veeam',
+    usesOther: backup.solution === 'other',
+    ownJobs: ['veeam', 'pbs+veeam', 'other'].includes(backup.solution),
   };
 }
 

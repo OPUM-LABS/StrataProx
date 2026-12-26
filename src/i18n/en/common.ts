@@ -167,6 +167,7 @@ export const common = {
       pbs: 'Proxmox Backup Server',
       veeam: 'Veeam Backup & Replication',
       'pbs+veeam': 'PBS + Veeam',
+      other: 'Another backup solution',
     } satisfies Record<BackupSolution, string>,
     pbsPlacement: {
       dedicated: 'Dedicated physical server',

@@ -565,11 +565,18 @@ export const checklist: Translation<typeof en> = {
     detailPbs: (encrypt) =>
       `Der Offsite-PBS holt die Backups jede Nacht mit einem Nur-Lese-Token und hält dieselbe Aufbewahrung${encrypt ? '. Die Backups bleiben dort verschlüsselt: Der Offsite-Standort sieht die Daten nie' : ''}.`,
     detailVeeam: 'Einen Veeam-Backup-Copy-Job zum Offsite-Repository anlegen.',
+    detailOther:
+      'Die Backup-Lösung eine zweite Kopie am anderen Standort halten lassen und prüfen, dass sie dort ankommt.',
     onPrimary: '# auf dem primären PBS: ein Nur-Lese-Token für die Offsite-Kopie',
     secretComment: '# zeigt das Secret einmal: im Tresor ablegen',
     onOffsite: '# auf dem Offsite-PBS',
     remoteComment: (ip) =>
       `# Konfiguration → Remotes → Hinzufügen: Name primary, ${ip}, Auth-ID sync@pbs!offsite, das Token-Secret, der Fingerprint`,
+  },
+  'backup.other': {
+    title: (name) => `Die Backups mit ${name || 'deiner Backup-Lösung'} einrichten`,
+    detail:
+      'StrataProx richtet dieses Produkt nicht ein. Seine Anleitung sagt, wie es an die Gäste kommt: über eine eigene Anbindung an Proxmox VE, mit einem Agenten in jedem Gast oder indem es die Dateien abholt, die ein Backup-Job von Proxmox VE auf einen Storage schreibt. Jeden Gast in einen Job aufnehmen und dem Produkt auf den Servern nicht mehr Rechte geben, als es braucht.',
   },
   'backup.veeam': {
     title: 'Veeam Backup & Replication anbinden',
@@ -1054,6 +1061,8 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
     title: 'Backups prüfen',
     detail:
       'Die Ergebnisse der Backup-Jobs ansehen (Rechenzentrum → Backup und das Task-Log): Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen.',
+    detailOther: (name) =>
+      `Die Ergebnisse der Backup-Jobs in ${name || 'deiner Backup-Lösung'} ansehen: Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen.`,
   },
   'operate.pbs-check': {
     title: 'Backup-Server prüfen',

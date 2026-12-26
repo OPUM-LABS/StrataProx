@@ -296,6 +296,7 @@ export const report = {
     placeVm: 'On the same servers',
     placeRemote: 'In another place',
     placeUnknown: 'Place not confirmed',
+    placeOther: (name: string) => (name ? `With ${name}` : 'With a separate backup solution'),
     reach: (span: string) => `Going back ${span}`,
     offsite: 'Second copy',
     offsiteText: { external: 'In another building', building: 'In the same building' },
@@ -615,6 +616,8 @@ export const report = {
       disksPartly: 'Only the Ceph data disks are encrypted, the other ones are not.',
       ownCertificate: 'The web interface uses its own certificate, which browsers warn about.',
       veeamEncryption: 'The encryption of the Veeam backups is set in Veeam.',
+      otherEncryption: (name: string) =>
+        `The encryption of the backups is set in ${name || 'the backup solution'}.`,
       server: 'If a server fails, some or all systems stop.',
       single: 'There is only one server: if it fails, all systems stop.',
       switch: 'If a network switch fails, connections are lost.',

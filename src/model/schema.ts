@@ -59,7 +59,7 @@ export const MeshModeSchema = z.enum([
 ]);
 export type MeshMode = z.infer<typeof MeshModeSchema>;
 
-export const BackupSolutionSchema = z.enum(['none', 'pbs', 'veeam', 'pbs+veeam']);
+export const BackupSolutionSchema = z.enum(['none', 'pbs', 'veeam', 'pbs+veeam', 'other']);
 export type BackupSolution = z.infer<typeof BackupSolutionSchema>;
 
 // ---------------------------------------------------------------------------
@@ -1032,6 +1032,8 @@ export type BackupJob = z.infer<typeof BackupJobSchema>;
 
 export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
+  /** What the `other` solution is called, such as Bacula; StrataProx does not set it up. */
+  product: z.string().trim().max(60, { error: 'At most 60 characters' }).optional(),
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
   /** Address of the Proxmox Backup Server. Added in v1.15. */
   pbsAddress: DeviceAddressSchema.default(''),

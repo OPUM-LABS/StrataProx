@@ -262,7 +262,8 @@ export const wizard = {
     total: 'Total per year',
     asOf: (date: string) =>
       `List prices from proxmox.com as of ${date}, net of VAT. Current prices:`,
-    excluded: 'Not included: Veeam, Windows Server (below), and a second PBS for the offsite copy.',
+    excluded:
+      'Not included: Veeam or another backup product, Windows Server (below), and a second PBS for the offsite copy.',
   },
   /** Licences and activation of the Windows Server VMs (model/windowsLicensing.ts). */
   windows: {
@@ -578,6 +579,7 @@ export const wizard = {
       bootSingle: 'A boot disk failure stops the server',
       noBackup: 'No way back after deletion or ransomware',
       pbsDedup: 'Deduplicated backups you can verify',
+      otherBackup: 'Backups run outside StrataProx',
       offsite: '3-2-1: a copy outside the building',
       noOffsite: 'All copies in one building',
     },
@@ -1156,6 +1158,13 @@ export const wizard = {
     veeamDescription: 'Veeam B&R 12.2+ with the Proxmox VE plug-in; worker VMs run on the cluster.',
     pbsVeeamDescription:
       'PBS for fast operational restores, Veeam for existing enterprise backup policies.',
+    otherDescription:
+      'Bacula, Bareos, Commvault, NAKIVO or any other. It counts as a backup; you set it up yourself.',
+    otherNote:
+      'StrataProx does not set this product up and cannot see its jobs. The plan gets a step for it, and the documents name it.',
+    product: 'Name of the product',
+    productHint: 'It stands in the plan and in the documents.',
+    productExample: 'e.g. Bacula',
     noneLabel: 'No backup planned',
     noneDescription: 'Not recommended for anything but throw-away labs.',
     placement: 'PBS placement',
@@ -1175,6 +1184,7 @@ export const wizard = {
     offsiteBuilding: 'In the same building',
     offsitePbs: 'A second PBS (or tape/S3 target) at another location, fed by PBS sync jobs.',
     offsiteOther: 'Backup copy job to a second location or cloud repository.',
+    offsiteProduct: 'The backup solution keeps a second copy at another location.',
     schedule: 'Backup time',
     scheduleHint: 'A Proxmox schedule: 21:00 every day, or mon..fri 22:30.',
     jobs: 'Backup jobs',

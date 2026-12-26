@@ -19,6 +19,7 @@ import { hasCeph, contentOf, planStorages, type PlanStorage } from '../model/ext
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { routingFact } from './router.ts';
 import { storageNetwork } from './switchFailure.ts';
+import { backupLabel } from '../model/labels.ts';
 
 export interface FactGroup {
   title: string;
@@ -187,7 +188,7 @@ export function summaryFacts(
     {
       title: t.groups.backup,
       facts: [
-        [L.backup, labels.backupSolution[backup.solution]],
+        [L.backup, backupLabel(backup, labels.backupSolution)],
         ...(d.usesPbs
           ? ([[L.pbsPlacement, labels.pbsPlacement[backup.pbsPlacement]]] as [string, string][])
           : []),

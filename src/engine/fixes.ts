@@ -36,6 +36,7 @@ export const FIX_IDS = [
   ...([
     'storageBoth',
     'pbs',
+    'otherBackup',
     'pbsOwn',
     'firewallBoth',
     'offsite',
@@ -215,6 +216,8 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   frr: (c) => withStorage(c, { meshMode: 'frr-openfabric' }),
   storageBoth: (c) => withStorage(c, { sharedDualUplink: true }),
   pbs: (c) => withBackup(c, { solution: 'pbs', pbsPlacement: 'dedicated' }),
+  // On running servers it is there already or not: the design is corrected, nothing is built.
+  otherBackup: (c) => (c.meta.running ? null : withBackup(c, { solution: 'other' })),
   firewallBoth: (c) =>
     c.network.router?.kind === 'firewall'
       ? withNetwork(c, { router: { ...c.network.router, bothSwitches: true } })
@@ -317,7 +320,7 @@ const FIXES: Record<string, readonly FixId[]> = {
   'spof.router-one-switch': ['firewallBoth'],
   'storage.sites-ceph': ['replication'],
   'mesh.routing-mode': ['frr'],
-  'backup.none': ['pbs'],
+  'backup.none': ['pbs', 'otherBackup'],
   'backup.pbs-in-cluster': ['pbsOwn'],
   'backup.no-offsite': ['offsite'],
   'backup.offsite-building': ['offsiteOutside'],

@@ -488,6 +488,8 @@ export const projects = {
         failed: (names: string) => `The last backup failed on ${names}.`,
         none: 'This design has no backups. After a loss, all data would be gone.',
         veeam: 'StrataProx cannot see the jobs of Veeam. Look there whether every guest is in one.',
+        other:
+          'StrataProx cannot see the jobs of your backup solution. Look there whether every guest is in one.',
       },
       offsite: {
         title: 'Backups that survive the loss',

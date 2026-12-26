@@ -566,11 +566,18 @@ export const checklist = {
     detailPbs: (encrypt: boolean) =>
       `The offsite PBS pulls the backups every night with a read-only token, and keeps the same retention${encrypt ? '. The backups stay encrypted there: the second site never sees the data' : ''}.`,
     detailVeeam: 'Create a Veeam backup copy job to the offsite repository.',
+    detailOther:
+      'Let the backup solution keep a second copy at the other location, and check that it arrives there.',
     onPrimary: '# on the primary PBS: a read-only token for the offsite copy',
     secretComment: '# shows the secret once: keep it in the vault',
     onOffsite: '# on the offsite PBS',
     remoteComment: (ip: string) =>
       `# Configuration → Remotes → Add: name primary, ${ip}, auth ID sync@pbs!offsite, the token secret, the fingerprint`,
+  },
+  'backup.other': {
+    title: (name: string) => `Set up the backups with ${name || 'your backup solution'}`,
+    detail:
+      'StrataProx does not set this product up. Its manual says how it gets at the guests: through its own connection to Proxmox VE, with an agent inside each guest, or by collecting the files a backup job of Proxmox VE writes to a storage. Put every guest into a job, and give the product no more rights on the servers than it needs.',
   },
   'backup.veeam': {
     title: 'Connect Veeam Backup & Replication',
@@ -1055,6 +1062,8 @@ ${windows ? 'The Windows licences of the old hosts may be used on the new server
     title: 'Check the backups',
     detail:
       'Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.',
+    detailOther: (name: string) =>
+      `Look at the results of the backup jobs in ${name || 'your backup solution'}: every guest has a recent backup and no job failed.`,
   },
   'operate.pbs-check': {
     title: 'Check the backup server',

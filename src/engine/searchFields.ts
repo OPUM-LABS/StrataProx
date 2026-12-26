@@ -605,7 +605,16 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'backup.solution',
     step: 'backup',
     label: (t) => t.wizard.backup.solution,
-    words: 'pbs proxmox backup server veeam sicherung',
+    words:
+      'pbs proxmox backup server veeam bacula bareos commvault nakivo acronis andere sicherung',
+  },
+  {
+    field: 'backup.product',
+    step: 'backup',
+    label: (t) => t.wizard.backup.product,
+    words: 'bacula bareos commvault nakivo acronis name',
+    via: 'backup.solution',
+    on: (c) => c.backup.solution === 'other',
   },
   {
     field: 'backup.pbsPlacement',

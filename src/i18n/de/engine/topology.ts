@@ -42,6 +42,7 @@ export const topology: Translation<typeof en> = {
     dedicatedSub: 'PBS · eigener Host',
   },
   veeam: { title: 'Veeam B&R', sub: 'Proxmox-VE-Plug-in' },
+  otherBackup: { title: 'Backup-Lösung', sub: 'nicht Teil dieses Plans' },
   noBackup: { title: 'Kein Backup', sub: 'Daten ungeschützt' },
   oob: { title: 'Management-Switch', sub: (what) => `eigene Kabel zu ${what}` },
   offsite: 'Offsite-Kopie',

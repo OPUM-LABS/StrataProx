@@ -74,8 +74,8 @@ export interface Rule {
   docs?: string;
   /**
    * `false` for findings describing something that cannot work at all (as opposed to a
-   * risky but possible design); those can only be fixed, never accepted. Default `true`.
-   * Only warnings can be accepted at all: a critical finding is never overridable.
+   * risky but possible design); those can only be fixed, never accepted. Default `true`: also a
+   * critical finding can be accepted, by someone who takes the responsibility with their name.
    */
   overridable?: boolean;
   /**
@@ -125,8 +125,8 @@ export interface Finding {
   status: 'open' | 'accepted';
   acceptance?: Omit<RiskAcceptance, 'fingerprint'>;
   /**
-   * True when an earlier acceptance exists but no longer applies: the inputs changed, or the
-   * finding is critical now (criticals cannot be accepted).
+   * True when an earlier acceptance exists but no longer applies: the inputs or how severe it is
+   * changed, so somebody has to decide again.
    */
   acceptanceVoided: boolean;
 }

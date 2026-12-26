@@ -46,7 +46,9 @@ export function backupLines(
   locale: Locale,
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
-  if (config.backup.solution === 'veeam') return [{ state: 'unknown', text: t.veeam }];
+  const { solution, product = '' } = config.backup;
+  if (solution === 'veeam') return [{ state: 'unknown', text: t.veeam }];
+  if (solution === 'other') return [{ state: 'unknown', text: t.otherBackup(product) }];
   const all = newestFirst(reads);
   const list = all.find((f) => f.guests.list !== null)?.guests.list;
   if (!list) return [{ state: 'unknown', text: t.guestsUnknown }];

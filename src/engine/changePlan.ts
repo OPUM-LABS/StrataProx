@@ -1242,6 +1242,13 @@ export function buildChangePlan(
         ]);
       case 'veeamOff':
         return step(id, 'backup', x.veeamOff.title, x.veeamOff.detail);
+      case 'otherBackupOff':
+        return step(
+          id,
+          'backup',
+          x.otherBackupOff.title(before.backup.product ?? ''),
+          x.otherBackupOff.detail,
+        );
       case 'offsiteOff':
         return step(
           id,
