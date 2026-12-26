@@ -11,7 +11,7 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes } from '../src/engine/networkRenderer.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import { mismatches, setUpOtherwise } from '../src/lib/designDrift.ts';
-import type { Deployment, DeployRun } from '../src/lib/serviceTypes.ts';
+import { deployProgress, type Deployment, type DeployRun } from '../src/lib/serviceTypes.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { evaluate, registry } from '../src/engine/rulesEngine.ts';
 import { search, searchEntries } from '../src/engine/search.ts';
@@ -392,7 +392,13 @@ describe('what a change means for an open deployment', () => {
       changed.notifications.mailto = 'it@example.com';
       expect(await setUpOtherwise(changed, d)).toEqual([]);
       changed.network.jumboFramesStorage = false;
-      expect(await setUpOtherwise(changed, d)).toEqual(['pve1']);
+      expect(await setUpOtherwise(changed, d)).toEqual([{ index: 1, hostname: 'pve1' }]);
+      // Its setup is not done yet: it runs that script anyway, so nobody has to be told.
+      const at = structuredClone(d);
+      at.servers[0]!.fingerprint = 'SHA256:x';
+      const restarts = { ...at, runs: [{ ...at.runs[0]!, reboot: true }] };
+      expect(deployProgress(restarts)[0]!.stage).toBe('setup');
+      expect(await setUpOtherwise(changed, restarts)).toEqual([]);
       // Only shown by a dry run, never carried out: the server is not that far yet.
       const dry = start(c, [run({ scriptHash: hash(locale), apply: false })]);
       expect(await setUpOtherwise(changed, dry)).toEqual([]);

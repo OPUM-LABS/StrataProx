@@ -637,7 +637,8 @@ export const wizard: Translation<typeof en> = {
       },
     },
     drift: {
-      go: 'Zur Bereitstellung',
+      toEnd: 'Zu „Bereitstellung beenden“',
+      look: 'Probelauf jetzt machen',
       none: 'keiner',
       wrongTitle: 'Die offene Bereitstellung passt nicht mehr zu dieser Planung',
       count: (was, now) => `Server: ${was}, jetzt ${now}`,
@@ -647,9 +648,9 @@ export const wizard: Translation<typeof en> = {
       backup: (was, now) => `Backup-Server: ${was}, jetzt ${now}`,
       wrongText:
         'So verweigern ihre Skripte die Ausführung. Stell es wieder so ein, wie es war, oder beende die Bereitstellung und starte eine neue.',
-      againTitle: (hosts) => `Die Einrichtung von ${hosts} ist nicht mehr aktuell`,
+      againTitle: (hosts) => `Das Setup-Skript von ${hosts} hat sich seit dem letzten Mal geändert`,
       againText:
-        'Die Planung wurde seither geändert, oder ein neueres StrataProx richtet anders ein. Mach den Probelauf des Einrichtungsskripts unter „Einen Schritt prüfen oder wiederholen“ nochmals: Er zeigt den Unterschied, oder dass es keinen gibt.',
+        'Die Planung wurde geändert, oder StrataProx wurde aktualisiert. Ein Probelauf zeigt, ob auf dem Server etwas anders ist; er ändert nichts.',
     },
     overview: {
       title: 'Deine Planung',

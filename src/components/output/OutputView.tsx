@@ -349,7 +349,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         <>
           {fromApp && (
             <>
-              {deployment && <Drift deployment={deployment} />}
+              {deployment && <Drift deployment={deployment} act={link.act} />}
               <DeployView
                 link={link}
                 install={install}

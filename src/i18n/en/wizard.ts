@@ -643,7 +643,8 @@ export const wizard = {
     },
     /** What a change means for an open deployment. */
     drift: {
-      go: 'To the deployment',
+      toEnd: 'To “End the deployment”',
+      look: 'Do the dry run now',
       none: 'none',
       wrongTitle: 'The open deployment no longer matches this design',
       count: (was: string, now: string) => `Servers: ${was}, now ${now}`,
@@ -653,9 +654,9 @@ export const wizard = {
       backup: (was: string, now: string) => `Backup server: ${was}, now ${now}`,
       wrongText:
         'Its scripts refuse to run like this. Put it back as it was, or end the deployment and start a new one.',
-      againTitle: (hosts: string) => `The setup of ${hosts} is not up to date any more`,
+      againTitle: (hosts: string) => `The setup script of ${hosts} has changed since it ran`,
       againText:
-        'The design was changed since, or a newer StrataProx does the setup differently. Do the dry run of the setup script again under “Check or repeat a step”: it shows the difference, or that there is none.',
+        'The design was changed, or StrataProx was updated. A dry run shows whether anything is different on the server; it changes nothing.',
     },
     /** The card after the last step. */
     overview: {

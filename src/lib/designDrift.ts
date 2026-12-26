@@ -3,7 +3,7 @@ import { planNetwork } from '../engine/networkGenerator.ts';
 import { deployableBackup } from '../engine/pbsScript.ts';
 import { renderSetupScript } from '../engine/setupScript.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import type { Deployment } from './serviceTypes.ts';
+import { deployProgress, type Deployment } from './serviceTypes.ts';
 
 /** Where the design no longer is what an open deployment was started or carried out for. */
 export type Mismatch =
@@ -42,11 +42,19 @@ const sha256 = async (text: string): Promise<string> =>
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 
-/** Servers that were set up with another setup script than the design gives now, by name. */
-export async function setUpOtherwise(config: ProjectConfig, d: Deployment): Promise<string[]> {
+/**
+ * Servers that were set up with another setup script than the design gives now. Not one whose
+ * setup is not done yet: it runs that script anyway, and the guide says so.
+ */
+export async function setUpOtherwise(
+  config: ProjectConfig,
+  d: Deployment,
+): Promise<{ index: number; hostname: string }[]> {
   const network = planNetwork(config);
-  const out: string[] = [];
+  const progress = deployProgress(d);
+  const out: { index: number; hostname: string }[] = [];
   for (const node of allNodes(config)) {
+    if (progress[d.servers.findIndex((s) => s.index === node.index)]?.stage === 'setup') continue;
     const run = d.runs.find(
       (r) =>
         r.server === node.index &&
@@ -59,7 +67,7 @@ export async function setUpOtherwise(config: ProjectConfig, d: Deployment): Prom
     const now = await Promise.all(
       (['en', 'de'] as const).map((l) => sha256(renderSetupScript(config, network, node, l).code)),
     );
-    if (!now.includes(run.scriptHash)) out.push(node.hostname);
+    if (!now.includes(run.scriptHash)) out.push({ index: node.index, hostname: node.hostname });
   }
   return out;
 }
