@@ -46,6 +46,7 @@ export const service = {
     clear: 'Clear',
     hide: (what: string) => `Remove from the list: ${what}`,
     connect: (host: string) => `Connect ${host}`,
+    isoAgain: (host: string) => `${host} started from the ISO again`,
     /** Where it comes from. */
     from: {
       connections: 'Connections',
@@ -72,6 +73,7 @@ export const service = {
       secret: 'It asks for a password.',
       password:
         'It does not know StrataProx yet. Enter its root password once, then it goes on by itself.',
+      iso: 'Remove the ISO or USB stick there, or put the disk first in the boot order. Then it goes on by itself.',
       unlock:
         'The key of the deployment is locked. The script goes on there, but StrataProx cannot follow it.',
     },
@@ -684,7 +686,11 @@ export const service = {
         },
         firstBoot: {
           title: (host: string) => `wait for the first start of ${host}`,
-          text: 'Remove the ISO or USB stick now. It starts from its disk and lets StrataProx in by itself; that takes a few minutes.',
+          text: 'It restarts now, starts from its disk and lets StrataProx in by itself; that takes a few minutes. Is the ISO first in its boot order? Then remove it now.',
+        },
+        isoAgain: {
+          title: (host: string) => `remove the ISO or USB stick from ${host}`,
+          text: 'It is installed, but started from the ISO again. It restarts by itself and goes on once the ISO is gone, or the disk is first in its boot order.',
         },
         connect: {
           title: (host: string) => `connect ${host}`,
@@ -751,10 +757,10 @@ export const service = {
       },
       ownDhcp: 'The install network has a DHCP server already.',
       machineSteps: [
-        'Write the ISO to a USB stick, or attach it over the remote maintenance (iDRAC, iLO, IPMI). Put it first in the boot order and start the machine.',
-        'It appears below within a minute. Until you assign it, it restarts now and then and asks again. That is expected, and nothing is erased.',
+        'Write the ISO to a USB stick, or attach it over the remote maintenance (iDRAC, iLO, IPMI).',
+        'Boot order: the disk first, then the ISO. An empty disk is skipped, so the machine starts from the ISO now and from its disk later, by itself. Only with an older system on the disk: the ISO first, and remove it once the machine is installed.',
+        'Start the machine. It appears below within a minute. Until you assign it, it restarts now and then and asks again. That is expected, and nothing is erased.',
         'Assign it below to a planned server. It then installs by itself.',
-        'Remove the stick or the ISO once it is installed, so that it starts from its disk.',
       ],
       locked: {
         servers: 'Opens as soon as one server has Proxmox VE; the others can follow later.',
@@ -962,9 +968,12 @@ export const service = {
         'This takes longer than usual. Look at the console of the machine: if it stopped with an error, take it back and assign it again.',
       starting: (host: string) =>
         `Waiting until ${host} has started from its disk and lets StrataProx in …`,
-      startTitle: 'Remove the ISO or USB stick now',
-      startText:
-        'While it is in, the machine may start from it again and again. Without it, it starts from its disk by itself. Only if its console stands at “Installation aborted”: type `exit` there and press Enter.',
+      isoAgain: {
+        title: 'It started from the ISO again',
+        text: 'Nothing is wrong: it is installed, and nothing is erased. Remove the ISO or USB stick, or put the disk first in the boot order. The machine restarts by itself and then starts from its disk.',
+        short:
+          'It started from the ISO again: remove the ISO or USB stick, or put the disk first in its boot order. Then it goes on by itself.',
+      },
       reported: (at: string, disks: string) =>
         `Installed ${at}, host key known.${disks ? ` Boot disks: ${disks}.` : ''}`,
       firstBoot: (at: string) => `Started from its disk ${at}.`,

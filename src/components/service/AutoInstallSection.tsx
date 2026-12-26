@@ -14,7 +14,7 @@ import { serializeProject } from '../../model/projectFile.ts';
 import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
 import { regionProblems } from '../../engine/installRegions.ts';
 import type { Guide, InstallPart, InstallPath } from '../../lib/deployGuide.ts';
-import { ranOut, silent } from '../../lib/deployGuide.ts';
+import { isoAgain, ranOut, silent } from '../../lib/deployGuide.ts';
 import { diskExamples, isQemu } from '../../lib/diskExamples.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
@@ -324,13 +324,11 @@ function Machine({
           text={minutesSince(m.answeredAt) < 20 ? t.installingText : t.installingLong}
         />
       )}
-      {m.reported && !m.firstBootAt && (
-        <>
-          <Running label={t.starting(hostname(a?.server ?? 0))} />
-          <Banner tone="info" title={t.startTitle}>
-            <InlineCode text={t.startText} />
-          </Banner>
-        </>
+      {m.reported && !m.firstBootAt && <Running label={t.starting(hostname(a?.server ?? 0))} />}
+      {isoAgain(m, now) && (
+        <Banner tone="info" title={t.isoAgain.title}>
+          {t.isoAgain.text}
+        </Banner>
       )}
       {until && !m.answeredAt && until.getTime() > now && (
         <div className="flex flex-col gap-1">

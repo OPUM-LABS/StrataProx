@@ -89,8 +89,8 @@ export function againText(m: { reported?: unknown }): string {
     m.reported
       ? [
           'Proxmox VE is installed on this machine, but it started from the ISO again.',
-          'Remove the ISO or USB stick now. It restarts by itself,',
-          'and starts from its disk once the ISO is gone.',
+          'Remove the ISO or USB stick, or put the disk first in the boot order.',
+          'Until then it restarts by itself; nothing is installed or erased.',
         ]
       : [
           'Nothing is wrong, and nothing was installed or erased.',
@@ -454,12 +454,11 @@ export class AutoInstall {
     const due = a && !machine.answeredAt && this.now() - Date.parse(a.at) < ANSWER_FOR;
     if (!a || !due || !machine.project || !s.passwordHash) {
       this.save();
-      const from = machine.reported ? machine.reported.at : a ? null : machine.asksSince;
-      if (from && this.now() - Date.parse(from) < ASK_FOR) {
-        const again = waitAnswer(againText(machine));
-        // Installed already: nothing to wait for, it only has to lose its ISO.
-        return machine.reported ? { again } : { again, ready: () => this.waiting(id) };
-      }
+      // Installed already: it restarts until it finds its disk, however late somebody looks.
+      if (machine.reported) return { again: waitAnswer(againText(machine)) };
+      const from = a ? null : machine.asksSince;
+      if (from && this.now() - Date.parse(from) < ASK_FOR)
+        return { again: waitAnswer(againText(machine)), ready: () => this.waiting(id) };
       return { status: 404, message: waitingText(machine, ANSWER_MINUTES) };
     }
     const parsed = parseProjectFile(machine.project);

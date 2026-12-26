@@ -271,7 +271,10 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     // Started from the ISO again: it restarts by itself until that is gone, and is not held up.
     const once = await installer();
     expect([once.status, once.body]).toEqual([200, waitAnswer(againText({ reported: true }))]);
-    expect(once.body).toContain('Remove the ISO or USB stick now');
+    expect(once.body).toContain('put the disk first in the boot order');
+    // However late somebody looks after it.
+    now += 5 * 3600_000;
+    expect((await installer()).status).toBe(200);
     const started = async () => {
       now += 11_000;
       auto.state();

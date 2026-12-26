@@ -45,6 +45,7 @@ export const service: Translation<typeof en> = {
     clear: 'Leeren',
     hide: (what) => `Aus der Liste nehmen: ${what}`,
     connect: (host) => `${host} verbinden`,
+    isoAgain: (host) => `${host} ist wieder vom ISO gestartet`,
     from: {
       connections: 'Verbindungen',
       security: 'Sicherheit',
@@ -69,6 +70,7 @@ export const service: Translation<typeof en> = {
       secret: 'Es fragt nach einem Passwort.',
       password:
         'Er kennt StrataProx noch nicht. Gib einmal sein root-Passwort ein, dann geht es von selbst weiter.',
+      iso: 'Entferne dort das ISO oder den USB-Stick, oder stell die Disk in der Boot-Reihenfolge an die erste Stelle. Dann geht es von selbst weiter.',
       unlock:
         'Der Schlüssel der Bereitstellung ist gesperrt. Das Skript läuft dort weiter, aber StrataProx kann ihm nicht folgen.',
     },
@@ -683,7 +685,11 @@ export const service: Translation<typeof en> = {
         },
         firstBoot: {
           title: (host) => `auf den ersten Start von ${host} warten`,
-          text: 'Entferne jetzt das ISO oder den USB-Stick. Er startet von seiner Disk und lässt StrataProx von selbst herein; das dauert einige Minuten.',
+          text: 'Er startet jetzt neu, dieses Mal von seiner Disk, und lässt StrataProx von selbst herein; das dauert einige Minuten. Steht das ISO in seiner Boot-Reihenfolge an erster Stelle? Dann entferne es jetzt.',
+        },
+        isoAgain: {
+          title: (host) => `das ISO oder den USB-Stick von ${host} entfernen`,
+          text: 'Er ist installiert, aber wieder vom ISO gestartet. Er startet von selbst neu und macht weiter, sobald das ISO weg ist oder die Disk in der Boot-Reihenfolge an erster Stelle steht.',
         },
         connect: {
           title: (host) => `${host} verbinden`,
@@ -750,10 +756,10 @@ export const service: Translation<typeof en> = {
       },
       ownDhcp: 'Das Installationsnetz hat schon einen DHCP-Server.',
       machineSteps: [
-        'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI). Stell es in der Boot-Reihenfolge an die erste Stelle und starte die Maschine.',
-        'Sie erscheint unten innert einer Minute. Bis du sie zuweist, startet sie ab und zu neu und fragt nochmals. Das ist normal, und gelöscht wird nichts.',
+        'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI).',
+        'Boot-Reihenfolge: zuerst die Disk, dann das ISO. Eine leere Disk wird übersprungen, also startet die Maschine jetzt vom ISO und später von selbst von ihrer Disk. Nur mit einem älteren System auf der Disk: zuerst das ISO, und entferne es, sobald die Maschine installiert ist.',
+        'Starte die Maschine. Sie erscheint unten innert einer Minute. Bis du sie zuweist, startet sie ab und zu neu und fragt nochmals. Das ist normal, und gelöscht wird nichts.',
         'Weise sie unten einem geplanten Server zu. Dann installiert sie sich selbst.',
-        'Entferne den Stick oder das ISO, sobald sie installiert ist, damit sie von ihrer Disk startet.',
       ],
       locked: {
         servers: 'Öffnet sich, sobald ein Server Proxmox VE hat; die anderen können später folgen.',
@@ -964,9 +970,12 @@ export const service: Translation<typeof en> = {
         'Das dauert länger als üblich. Sieh auf der Konsole der Maschine nach: Steht dort ein Fehler, nimm sie zurück und weise sie neu zu.',
       starting: (host) =>
         `Warten, bis ${host} von seiner Disk gestartet ist und StrataProx hereinlässt …`,
-      startTitle: 'Entferne jetzt das ISO oder den USB-Stick',
-      startText:
-        'Solange es drin ist, startet die Maschine vielleicht immer wieder davon. Ohne startet sie von selbst von ihrer Disk. Nur wenn ihre Konsole bei „Installation aborted“ steht: Tippe dort `exit` und drücke Enter.',
+      isoAgain: {
+        title: 'Sie ist wieder vom ISO gestartet',
+        text: 'Alles in Ordnung: Sie ist installiert, und gelöscht wird nichts. Entferne das ISO oder den USB-Stick, oder stell die Disk in der Boot-Reihenfolge an die erste Stelle. Die Maschine startet von selbst neu und dann von ihrer Disk.',
+        short:
+          'Er ist wieder vom ISO gestartet: Entferne das ISO oder den USB-Stick, oder stell die Disk in seiner Boot-Reihenfolge an die erste Stelle. Dann geht es von selbst weiter.',
+      },
       reported: (at, disks) =>
         `${at} installiert, Hostschlüssel bekannt.${disks ? ` Boot-Disks: ${disks}.` : ''}`,
       firstBoot: (at) => `Von der Disk gestartet ${at}.`,

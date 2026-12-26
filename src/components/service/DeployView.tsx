@@ -64,6 +64,7 @@ import {
   chosenPath,
   FIRST_START,
   firstStart,
+  isoAgain,
   installChoice,
   installPath,
   serverWay,
@@ -528,6 +529,7 @@ function Started({
             installed={usable(s.index)}
             starting={state.open ? firstStart(s.index, machines, checked) : 0}
             fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
+            isoIn={machines.some((m) => m.assigned?.server === s.index && isoAgain(m, checked))}
             keyMissing={machines.some((m) => m.assigned?.server === s.index && m.keyMissing)}
             dim={anyNext && !progress[i]!.next}
             reading={reading.includes(s.index)}
@@ -657,6 +659,7 @@ function ServerCard({
   installed,
   starting: startLeft = 0,
   fromIso = false,
+  isoIn = false,
   keyMissing = false,
   dim,
   reading: toBeRead,
@@ -682,6 +685,8 @@ function ServerCard({
   starting?: number;
   /** StrataProx installed it. */
   fromIso?: boolean;
+  /** It started from the ISO again instead of its disk. */
+  isoIn?: boolean;
   /** Its first start is over, and it did not let StrataProx in. */
   keyMissing?: boolean;
   /** Another server's turn: shown faded, still usable. */
@@ -868,11 +873,20 @@ function ServerCard({
                 ? t.servers.noAccess(s.fingerprint)
                 : t.servers.notConnected}
           </p>
-          <p
-            className={`mt-1 text-sm ${starting ? '' : p.next || bringBack ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
-          >
-            {status}
-          </p>
+          {/* Nothing to do, it says while it starts: not true with the ISO still in. */}
+          {!(isoIn && starting) && (
+            <p
+              className={`mt-1 text-sm ${starting ? '' : p.next || bringBack ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+            >
+              {status}
+            </p>
+          )}
+          {isoIn && (
+            <p className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {t.auto.isoAgain.short}
+            </p>
+          )}
           {left > 0 && !running && (
             <p className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

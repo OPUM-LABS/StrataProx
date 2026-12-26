@@ -949,8 +949,9 @@ export interface ActivityItem {
   /**
    * `unlock`: the key of the deployment is needed again before anybody can follow it.
    * `password`: the server does not know StrataProx yet, so its root password is needed once.
+   * `iso`: an installed server started from the ISO again instead of its disk.
    */
-  question?: { kind: DeployQuestion['kind'] | 'unlock' | 'password'; text: string };
+  question?: { kind: DeployQuestion['kind'] | 'unlock' | 'password' | 'iso'; text: string };
   /** Of a script that failed: how, as the page of the deployment says it. */
   result?: Exclude<DeployRun['result'], null>;
   since: string;

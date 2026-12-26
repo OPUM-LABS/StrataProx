@@ -56,6 +56,7 @@ export type GuideAction =
   | 'silent'
   | 'installing'
   | 'firstBoot'
+  | 'isoAgain'
   | 'connect'
   | 'setup'
   | 'create'
@@ -226,6 +227,15 @@ const SILENT_AFTER = 15 * 60_000;
 export const silent = (m: InstallMachine, now: number) =>
   now - Date.parse(m.lastSeen) > SILENT_AFTER;
 
+/**
+ * Installed, but it started from the ISO again and keeps doing so: that is known, as it asks. It
+ * needs its disk first in the boot order, or the ISO gone.
+ */
+export const isoAgain = (m: InstallMachine, now: number): boolean =>
+  m.reported !== null &&
+  Date.parse(m.lastSeen) > Date.parse(m.firstBootAt ?? m.reported.at) &&
+  !silent(m, now);
+
 /** The first one not done is now, those after it come later. */
 function inOrder<T extends string>(ids: readonly T[], done: (id: T) => boolean) {
   const now = ids.find((id) => !done(id));
@@ -340,7 +350,7 @@ export function deployGuide(i: GuideInput): Guide {
       const installs = open.find((m) => !m.reported);
       if (installs) return ['installing', of(installs)];
       const boots = open.find((m) => !m.firstBootAt);
-      if (boots) return ['firstBoot', of(boots)];
+      if (boots) return [isoAgain(boots, i.now) ? 'isoAgain' : 'firstBoot', of(boots)];
       return ['machines', ''];
     }
     if (step === 'finish') {

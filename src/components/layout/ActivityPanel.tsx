@@ -321,15 +321,17 @@ function Item({
   const title =
     i.question?.kind === 'password'
       ? t.connect(i.name)
-      : i.kind === 'deploy'
-        ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
-        : i.kind === 'round' && i.does && i.state !== 'failed'
-          ? i.state === 'done'
-            ? `${i.name}: ${run.ok[i.does]}`
-            : run.doing[i.does](i.name)
-          : i.kind === 'guest' && i.phase === 'preview'
-            ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
-            : t.what[i.kind][i.state === 'waiting' ? 'running' : i.state](i.name);
+      : i.question?.kind === 'iso'
+        ? t.isoAgain(i.name)
+        : i.kind === 'deploy'
+          ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
+          : i.kind === 'round' && i.does && i.state !== 'failed'
+            ? i.state === 'done'
+              ? `${i.name}: ${run.ok[i.does]}`
+              : run.doing[i.does](i.name)
+            : i.kind === 'guest' && i.phase === 'preview'
+              ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
+              : t.what[i.kind][i.state === 'waiting' ? 'running' : i.state](i.name);
   const at = new Date(i.end ?? i.since);
   const today = at.toDateString() === new Date().toDateString();
   const time = at.toLocaleString(dates, today ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }); // prettier-ignore
@@ -385,7 +387,7 @@ function Item({
           className="shrink-0"
           onClick={open}
         >
-          {i.state === 'waiting' ? t.answer : t.show}
+          {i.state === 'waiting' && i.question?.kind !== 'iso' ? t.answer : t.show}
         </Button>
       )}
       {fresh && i.state === 'failed' && (

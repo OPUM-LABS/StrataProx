@@ -147,6 +147,16 @@ describe('what the service says it does', () => {
     expect(activity.list(true, deployments(after)).filter((i) => i.kind === 'deploy')).toEqual([]);
   });
 
+  it('a server that started from the ISO again needs somebody', () => {
+    const all = deployments([]);
+    const [d] = all.each();
+    const at = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+    const m = { id: 'm', assigned: { server: 1 }, reported: { at: at(9) }, firstBootAt: null };
+    Object.assign(d!.deployment, { auto: { state: () => ({ machines: [{ ...m, lastSeen: at(1) }] }) } }); // prettier-ignore
+    const list = activity.list(true, { each: () => [d] } as unknown as Deployments);
+    expect(list[0]).toMatchObject({ kind: 'deploy', name: 'pve1', state: 'waiting', question: { kind: 'iso' } }); // prettier-ignore
+  });
+
   it('with a locked key nobody follows a script, and a machine that is gone asks no more', () => {
     const list = activity.list(true, deployments([run(1, {})], false, NOW - HOUR));
     expect(short(list)).toEqual(['deploy pve1 waiting', 'dhcp eth0 running']);

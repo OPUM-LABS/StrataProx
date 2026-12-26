@@ -4,6 +4,7 @@ import {
   chosenPath,
   deployGuide,
   firstStart,
+  isoAgain,
   installChoice,
   installPath,
   readsOfBefore,
@@ -139,6 +140,24 @@ describe('the guide through a deployment', () => {
     expect(firstStart(2, [starts], NOW)).toBe(0);
     expect(firstStart(1, [machine(1, installed)], NOW)).toBe(0);
     expect(firstStart(1, [starts], NOW + 21 * 60_000)).toBe(0);
+  });
+
+  it('says when an installed machine started from the ISO again', () => {
+    // It asked for its answer before it was installed 10 minutes ago.
+    const first = machine(1, { ...installed, firstBootAt: null, lastSeen: ago(20) });
+    expect(isoAgain(first, NOW)).toBe(false);
+    const again = { ...first, lastSeen: ago(1) };
+    expect(isoAgain(again, NOW)).toBe(true);
+    expect(nowAt(guide({ deployment: two, machines: [again] }))).toEqual([
+      'install',
+      'isoAgain',
+      'node1',
+    ]);
+    // Also after a later restart; not any more once it is away from the ISO for a while.
+    expect(isoAgain(machine(1, { ...installed, lastSeen: ago(1) }), NOW)).toBe(true);
+    expect(isoAgain(machine(1, { ...installed, lastSeen: ago(9) }), NOW)).toBe(false);
+    expect(isoAgain(again, NOW + 20 * 60_000)).toBe(false);
+    expect(isoAgain(machine(1, { lastSeen: ago(1) }), NOW)).toBe(false);
   });
 
   it('knows the machines an installation from the ISO left behind', () => {

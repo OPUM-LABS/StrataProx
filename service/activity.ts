@@ -1,4 +1,5 @@
 import type { ActivityItem } from '../src/lib/serviceTypes.ts';
+import { isoAgain } from '../src/lib/deployGuide.ts';
 import type { Deployments } from './deployments.ts';
 
 /**
@@ -105,6 +106,13 @@ export class Activity {
           ...{ name: nameOf(m.assigned!.server), number: m.assigned!.server, step: 'check' },
           ...{ since: m.firstBootAt ?? m.lastSeen, question: { kind: 'password', text: '' } },
         }));
+      const stuck = installed
+        .filter((m) => m.assigned && isoAgain(m, this.now()))
+        .map((m): ActivityItem => ({
+          ...{ ...own, id: `${project}-${m.id}-iso-${m.reported!.at}`, kind: 'deploy' },
+          ...{ state: 'waiting', name: nameOf(m.assigned!.server), number: m.assigned!.server },
+          ...{ since: m.lastSeen, question: { kind: 'iso', text: '' } },
+        }));
       const machines = installed
         .filter((m) => !m.assigned && this.now() - Date.parse(m.lastSeen) < ASKS)
         .map((m): ActivityItem => ({
@@ -115,6 +123,7 @@ export class Activity {
       return [
         ...scripts,
         ...closed,
+        ...stuck,
         ...machines,
         ...(dhcp ? [{ ...own, id: `${project}-dhcp-${dhcp.at}`, kind: 'dhcp' as const, state: 'running' as const, name: dhcp.card, since: dhcp.at }] : []), // prettier-ignore
       ];
