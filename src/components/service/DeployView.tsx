@@ -62,6 +62,7 @@ import {
   INSTALL_PARTS,
   canConnect,
   chosenPath,
+  FIRST_START,
   firstStart,
   installChoice,
   installPath,
@@ -71,6 +72,7 @@ import {
 import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoices.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
+import { Countdown } from './Countdown.tsx';
 import { AlreadyInstalled, InstallLeftovers } from './AlreadyInstalled.tsx';
 import { DeployGuide } from './DeployGuide.tsx';
 import { Track } from '../ui/GuidePart.tsx';
@@ -524,7 +526,7 @@ function Started({
             cluster={state.cluster}
             progress={progress[i]!}
             installed={usable(s.index)}
-            starting={firstStart(s.index, machines, checked)}
+            starting={state.open ? firstStart(s.index, machines, checked) : 0}
             fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
             keyMissing={machines.some((m) => m.assigned?.server === s.index && m.keyMissing)}
             dim={anyNext && !progress[i]!.next}
@@ -653,7 +655,7 @@ function ServerCard({
   cluster,
   progress: p,
   installed,
-  starting = false,
+  starting: startLeft = 0,
   fromIso = false,
   keyMissing = false,
   dim,
@@ -676,8 +678,8 @@ function ServerCard({
   progress: ServerProgress;
   /** It has Proxmox VE; before that there is nothing to connect to. */
   installed: boolean;
-  /** On its first start after the ISO; it lets StrataProx in by itself. */
-  starting?: boolean;
+  /** On its first start after the ISO: how long it is only waited for (ms). */
+  starting?: number;
   /** StrataProx installed it. */
   fromIso?: boolean;
   /** Its first start is over, and it did not let StrataProx in. */
@@ -706,6 +708,7 @@ function ServerCard({
   const read = runs.find((r) => r.step === 'read');
   const running = last !== undefined && !last.end;
   const connected = installed && letsIn(s, runs);
+  const starting = startLeft > 0 && !connected && !running;
   // The button that started it spins until the read after it has finished too.
   const readRunning = running && last.step === 'read';
   const afterScript =
@@ -731,7 +734,7 @@ function ServerCard({
   const left = Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0);
   const status = !installed
     ? t.guide.notInstalled
-    : starting && !connected
+    : starting
       ? t.guide.starting
       : unknown && !connected
         ? t.guide.needsPassword
@@ -866,7 +869,7 @@ function ServerCard({
                 : t.servers.notConnected}
           </p>
           <p
-            className={`mt-1 text-sm ${p.next || bringBack ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+            className={`mt-1 text-sm ${starting ? '' : p.next || bringBack ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
           >
             {status}
           </p>
@@ -890,6 +893,7 @@ function ServerCard({
         )}
       </div>
       <Track steps={track} />
+      {starting && <Countdown left={startLeft} total={FIRST_START} />}
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {found && (
           <>

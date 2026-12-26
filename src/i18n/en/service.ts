@@ -762,7 +762,7 @@ export const service = {
       },
       notInstalled: 'Waits until Proxmox VE is installed (step 2)',
       starting:
-        'It starts for the first time and lets StrataProx in by itself. That takes a few minutes; there is nothing to do.',
+        'It starts for the first time, then StrataProx connects it by itself; there is nothing to do. If it takes longer than the time below, you can also connect it by hand.',
       needsPassword: 'Next: enter its root password once',
       track: {
         installed: 'Proxmox VE',
@@ -966,7 +966,8 @@ export const service = {
         'While it is in, the machine may start from it again and again. Without it, it starts from its disk by itself. Only if its console stands at “Installation aborted”: type `exit` there and press Enter.',
       reported: (at: string, disks: string) =>
         `Installed ${at}, host key known.${disks ? ` Boot disks: ${disks}.` : ''}`,
-      firstBoot: (at: string) => `Started from its disk ${at}. Connect it below.`,
+      firstBoot: (at: string) => `Started from its disk ${at}.`,
+      keyMissing: 'It needs its root password once, below.',
     },
     allow: {
       title: 'By hand instead: the block for a root shell',

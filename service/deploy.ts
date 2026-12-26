@@ -39,6 +39,7 @@ import {
   DEPLOY_STEPS,
   hasDryRun,
   isMember,
+  letsIn,
   mayApply,
   splitAddress,
   type Deployment,
@@ -157,6 +158,12 @@ const pause = (ms: number, signal: AbortSignal) =>
     const timer = setTimeout(resolve, ms);
     signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
   });
+
+/** As the page gets it. */
+const shown = ({ hostKey, ...s }: StoredServer) => ({
+  ...s,
+  fingerprint: hostKey && fingerprintOf(hostKey),
+});
 
 /** ssh ended without the server having said how the step went. */
 const lostConnection = (r: StepResult) => r.code === null || r.failure?.kind === 'unreachable';
@@ -280,6 +287,7 @@ export class ProjectDeployment {
           return hostKey !== '' && (await scanHostKey(host, port)) === hostKey;
         },
         letIn: (index) => this.letIn(index),
+        connected: (index) => letsIn(shown(this.server(index)), this.current.runs),
         // Fetched while it is being installed.
         block: (index) => deployScript({ ...this.target(this.server(index)), fresh: true }),
       },
@@ -338,10 +346,6 @@ export class ProjectDeployment {
     if (!this.stored) return null;
     const { project, projectId, cluster, createdAt, publicKey, servers, backup, witness, runs } =
       this.stored;
-    const shown = ({ hostKey, ...s }: StoredServer) => ({
-      ...s,
-      fingerprint: hostKey && fingerprintOf(hostKey),
-    });
     return {
       ...{ project, projectId, cluster, createdAt, publicKey },
       runs: runs.map(

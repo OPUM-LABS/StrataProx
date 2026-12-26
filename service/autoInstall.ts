@@ -111,7 +111,9 @@ const FORGET_AFTER = 24 * 3600_000;
 /** How often an installed machine is looked for until it has started from its disk. */
 const LOOK_EVERY = 10_000;
 /** How long a started server may take to let the key in; its first start is the slow one. */
-const LET_IN_FOR = 6 * 60_000;
+const LET_IN_FOR = 10 * 60_000;
+/** Looked for less often once it was given up on: it is connected whenever it lets StrataProx in. */
+const LOOK_LATER = 60_000;
 const MAX_MACHINES = 64;
 const PASSWORD_MIN = 8;
 /** Placeholders some firmware has instead of a serial number. */
@@ -154,6 +156,8 @@ export interface InstallHost {
    * now, as the key is locked or something runs there.
    */
   letIn: (index: number) => Promise<boolean | null>;
+  /** Whether it is connected already, so nobody has to look for it. */
+  connected: (index: number) => boolean;
   /** The block that lets the deploy key in. */
   block: (index: number) => string;
 }
@@ -332,8 +336,18 @@ export class AutoInstall {
   private look() {
     for (const m of this.stored.machines) {
       const { assigned, reported } = m;
-      if (!assigned || !reported || startedAt(m)) continue;
-      if (this.now() - (this.looked.get(m.id) ?? 0) < LOOK_EVERY) continue;
+      if (!assigned || !reported) continue;
+      const started = startedAt(m) !== null;
+      if (started && this.host.connected(assigned.server)) {
+        // With its password, say: nothing is missing any more.
+        if (m.keyMissing) {
+          m.keyMissing = undefined;
+          this.save();
+        }
+        continue;
+      }
+      const every = started ? LOOK_LATER : LOOK_EVERY;
+      if (this.now() - (this.looked.get(m.id) ?? 0) < every) continue;
       this.looked.set(m.id, this.now());
       void this.started(m, assigned.server, reported).catch(() => undefined);
     }
@@ -342,8 +356,7 @@ export class AutoInstall {
   /** Its first start is over once it lets StrataProx in; that comes a while after SSH answers. */
   private async started(m: StoredMachine, server: number, reported: StoredMachine['reported']) {
     // Taken back or ended meanwhile: this no longer counts.
-    const gone = () =>
-      m.reported !== reported || !this.data?.machines.includes(m) || startedAt(m) !== null;
+    const gone = () => m.reported !== reported || !this.data?.machines.includes(m);
     if (!(await this.host.up(server)) || gone()) return;
     if (!m.upAt) {
       m.upAt = this.stamp();
@@ -352,9 +365,9 @@ export class AutoInstall {
     }
     const taken = await this.host.letIn(server);
     if (taken === null || gone()) return;
-    if (!taken && this.now() - Date.parse(m.upAt) < LET_IN_FOR) return;
-    m.firstBootAt = this.stamp();
-    if (!taken) m.keyMissing = true;
+    if (!taken && (m.keyMissing || this.now() - Date.parse(m.upAt) < LET_IN_FOR)) return;
+    if (!startedAt(m)) m.firstBootAt = this.stamp();
+    m.keyMissing = taken ? undefined : true;
     this.save();
     this.log(
       `Install: ${this.name(server)} ${taken ? 'let the deploy key in' : 'did not take the deploy key'}`,

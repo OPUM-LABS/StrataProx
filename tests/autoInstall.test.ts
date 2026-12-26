@@ -59,6 +59,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
       pin: (index, key) => pinned.push([index, key]),
       up: async () => up,
       letIn: async () => lets,
+      connected: () => lets === true,
       block: (index) => `echo block for ${index}`,
     },
     (l) => logs.push(l),
@@ -343,6 +344,7 @@ describe('a server that does not take the key by itself', () => {
     const project = createDefaultProject();
     const [node] = allNodes(project.config);
     let now = Date.UTC(2027, 0, 4, 9);
+    let lets = false;
     const auto = new AutoInstall(
       dir,
       {
@@ -351,7 +353,8 @@ describe('a server that does not take the key by itself', () => {
         project: (given) => given,
         pin: () => undefined,
         up: async () => true,
-        letIn: async () => false,
+        letIn: async () => lets,
+        connected: () => lets,
         block: () => '',
       },
       () => undefined,
@@ -377,9 +380,14 @@ describe('a server that does not take the key by itself', () => {
     };
     expect(await look(2)).toMatchObject({ firstBootAt: null });
     expect(await look(3)).toMatchObject({ firstBootAt: null });
-    const given = await look(4);
+    const given = await look(8);
     expect(given.firstBootAt).not.toBeNull();
     expect(given.keyMissing).toBe(true);
+    // StrataProx goes on trying: it takes the key later, by itself or after the password.
+    lets = true;
+    const later = await look(2);
+    expect(later.keyMissing).toBeUndefined();
+    expect(later.firstBootAt).toBe(given.firstBootAt);
     auto.release(id);
     expect(auto.state().machines[0]!.keyMissing).toBeUndefined();
     rmSync(dir, { recursive: true, force: true });
@@ -402,6 +410,7 @@ describe('a machine that asks before it is assigned', { timeout: 30_000 }, () =>
         pin: () => undefined,
         up: async () => false,
         letIn: async () => null,
+        connected: () => false,
         block: () => '',
       },
       () => undefined,

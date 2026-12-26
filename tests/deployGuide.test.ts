@@ -134,10 +134,11 @@ describe('the guide through a deployment', () => {
 
   it('leaves a server alone on its first start, but not forever', () => {
     const starts = machine(1, { ...installed, firstBootAt: null });
-    expect(firstStart(1, [starts], NOW)).toBe(true);
-    expect(firstStart(2, [starts], NOW)).toBe(false);
-    expect(firstStart(1, [machine(1, installed)], NOW)).toBe(false);
-    expect(firstStart(1, [starts], NOW + 10 * 60_000)).toBe(false);
+    // Installed 10 minutes ago.
+    expect(firstStart(1, [starts], NOW)).toBe(20 * 60_000);
+    expect(firstStart(2, [starts], NOW)).toBe(0);
+    expect(firstStart(1, [machine(1, installed)], NOW)).toBe(0);
+    expect(firstStart(1, [starts], NOW + 21 * 60_000)).toBe(0);
   });
 
   it('knows the machines an installation from the ISO left behind', () => {

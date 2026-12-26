@@ -147,17 +147,20 @@ export function installPath(
   return deployment.servers.some((s) => s.fingerprint) ? 'have' : null;
 }
 
-/** A first start takes minutes; then something is wrong, and connecting by hand is offered. */
-const FIRST_START = 15 * 60_000;
-/** Installed from the ISO, and on its first start: it lets StrataProx in by itself. */
-export const firstStart = (server: number, machines: InstallMachine[], now: number): boolean =>
-  machines.some(
-    (m) =>
-      m.assigned?.server === server &&
-      m.reported !== null &&
-      !m.firstBootAt &&
-      now - Date.parse(m.reported.at) < FIRST_START,
-  );
+/**
+ * A first start takes minutes, with much memory to check up to a quarter of an hour. After this
+ * connecting by hand is offered as well; StrataProx goes on trying.
+ */
+export const FIRST_START = 30 * 60_000;
+/**
+ * Installed from the ISO, and on its first start: how much of the time is left in which it is only
+ * waited for, as it lets StrataProx in by itself. 0 = not, or not any more.
+ */
+export function firstStart(server: number, machines: InstallMachine[], now: number): number {
+  const m = machines.find((x) => x.assigned?.server === server);
+  if (!m?.reported || m.firstBootAt) return 0;
+  return Math.max(0, Date.parse(m.reported.at) + FIRST_START - now);
+}
 
 /** Installed by its own word; its first start, which lets StrataProx in, may still be to come. */
 export const canConnect = (

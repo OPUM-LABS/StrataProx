@@ -29,6 +29,7 @@ import { SubPanel } from '../ui/SubPanel.tsx';
 import { GuidePart, Track } from '../ui/GuidePart.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import type { Install } from './useInstallState.ts';
+import { Countdown } from './Countdown.tsx';
 import { DhcpPanel } from './DhcpPanel.tsx';
 import { IsoPanel } from './IsoPanel.tsx';
 
@@ -263,6 +264,7 @@ function Machine({
     ? [
         t.reported(time(m.reported.at), m.reported.bootDisks.join(', ')),
         m.firstBootAt ? t.firstBoot(time(m.firstBootAt)) : '',
+        m.keyMissing ? t.keyMissing : '',
       ]
         .filter(Boolean)
         .join(' ')
@@ -365,33 +367,6 @@ function Running({ label, text }: { label: string; text?: string }) {
         <div className="h-full w-1/3 animate-[running-bar_1.8s_ease-in-out_infinite] rounded-full bg-orange-600 motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-50 dark:bg-orange-500" />
       </div>
       {text && <p className={muted}>{text}</p>}
-    </div>
-  );
-}
-
-/** How much of the assignment's time is left: the machine must ask before it runs out. */
-function Countdown({ left, total }: { left: number; total: number }) {
-  const t = useT().service.deploy.auto;
-  const minutes = Math.ceil(left / 60_000);
-  const share = Math.max(0, Math.min(1, left / total));
-  return (
-    <div className="flex max-w-md items-center gap-3">
-      <div
-        role="progressbar"
-        aria-label={t.left(minutes)}
-        aria-valuemin={0}
-        aria-valuemax={Math.round(total / 60_000)}
-        aria-valuenow={minutes}
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-      >
-        <div
-          className={`h-full rounded-full ${share < 0.15 ? 'bg-amber-500' : 'bg-orange-600 dark:bg-orange-500'}`}
-          style={{ width: `${share * 100}%` }}
-        />
-      </div>
-      <span className="shrink-0 text-xs text-slate-600 tabular-nums dark:text-slate-400">
-        {t.left(minutes)}
-      </span>
     </div>
   );
 }
