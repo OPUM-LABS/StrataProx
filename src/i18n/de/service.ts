@@ -660,7 +660,10 @@ export const service: Translation<typeof en> = {
           text: 'Ein ISO für alle Server dieser Bereitstellung.',
         },
         machines: {
-          title: () => 'die nächste Maschine vom ISO starten',
+          title: (host) =>
+            host
+              ? `die Maschine für ${host} vom ISO starten`
+              : 'die nächste Maschine vom ISO starten',
           text: 'Sie erscheint innert einer Minute in der Liste, dann weist du sie zu. Server, die schon installiert sind, können unten derweil weitermachen.',
         },
         assign: {
@@ -792,6 +795,13 @@ export const service: Translation<typeof en> = {
         finish: 'Öffnet sich, sobald jeder Server eingerichtet ist.',
       },
       notInstalled: 'Wartet, bis Proxmox VE installiert ist (Schritt 2)',
+      missing: {
+        next: 'Als Nächstes: seine Maschine vom ISO starten, dann zuweisen',
+        waits: 'Noch nicht installiert: Seine Maschine kommt später',
+        assigned: 'Seine Maschine ist zugewiesen und installiert sich, sobald sie wieder fragt',
+        installing: 'Seine Maschine installiert sich gerade',
+      },
+      toMachines: 'Zu den Maschinen',
       starting:
         'Er startet zum ersten Mal, dann verbindet StrataProx ihn von selbst; du musst nichts tun. Dauert es länger als die Zeit unten, kannst du ihn auch von Hand verbinden.',
       needsPassword: 'Als Nächstes: einmal sein root-Passwort eingeben',
@@ -926,6 +936,8 @@ export const service: Translation<typeof en> = {
       noArch:
         'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib StrataProx auf so einer Maschine, um selbst zu installieren.',
       machines: 'Maschinen, die gefragt haben',
+      more: (done, total, next) =>
+        `${done} von ${total} Servern sind installiert. Als Nächstes: die Maschine für ${next} vom ISO starten.`,
       none: 'Noch hat keine Maschine gefragt. Starte eine vom ISO; sie erscheint hier innert einer Minute.',
       serial: 'Seriennummer',
       serialWhere: 'Vergleich sie mit dem Schild vorne am Server.',
@@ -1048,7 +1060,8 @@ export const service: Translation<typeof en> = {
           ? 'Etwas fehlt: Das Skript meldete 1 Problem'
           : `Etwas fehlt: Das Skript meldete ${n} Probleme`,
       waits: {
-        setup: 'Wartet, bis jeder Server eingerichtet ist',
+        setup:
+          'Fürs Erste fertig. Der Cluster folgt, wenn auch die anderen Server eingerichtet sind',
         create: (host) => `Wartet, bis ${host} den Cluster erstellt hat`,
         join: (host) => `Wartet, bis ${host} beigetreten ist`,
         members: 'Wartet, bis jeder Server beigetreten ist',

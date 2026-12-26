@@ -9,6 +9,7 @@ import {
   installPath,
   readsOfBefore,
   serverWay,
+  toInstall,
   underWay,
   type GuideInput,
 } from '../src/lib/deployGuide.ts';
@@ -142,6 +143,18 @@ describe('the guide through a deployment', () => {
     expect(firstStart(1, [starts], NOW + 21 * 60_000)).toBe(0);
   });
 
+  it('says of every server without Proxmox VE what it waits for', () => {
+    const { servers } = deployment([true, false, false, false, false]);
+    const list = [machine(1, installed), machine(3), machine(4, { answeredAt: ago(1) })];
+    expect([...toInstall(servers, new Set([1]), list)]).toEqual([
+      [2, 'next'],
+      [3, 'assigned'],
+      [4, 'installing'],
+      [5, 'waits'],
+    ]);
+    expect(toInstall(servers.slice(0, 1), new Set([1]), list).size).toBe(0);
+  });
+
   it('says when an installed machine started from the ISO again', () => {
     // It asked for its answer before it was installed 10 minutes ago.
     const first = machine(1, { ...installed, firstBootAt: null, lastSeen: ago(20) });
@@ -197,7 +210,8 @@ describe('the guide through a deployment', () => {
     // With its answer the time no longer matters.
     expect(at({ ...late, answeredAt: ago(1) })).toEqual(['installing', 'node1']);
     expect(at(machine(1, { ...installed, firstBootAt: null }))).toEqual(['firstBoot', 'node1']);
-    expect(at(machine(1, installed))).toEqual(['machines', '']);
+    // The next one nobody took yet, by its name.
+    expect(at(machine(1, installed))).toEqual(['machines', 'node2']);
   });
 
   it('goes from connecting to the storage, for a cluster', () => {

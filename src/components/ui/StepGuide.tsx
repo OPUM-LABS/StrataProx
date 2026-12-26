@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, Check, LoaderCircle } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { Button } from './Button.tsx';
 
@@ -33,6 +33,7 @@ export function StepGuide({
   onStep,
   away = false,
   busy = false,
+  follows = false,
   children,
 }: {
   title: string;
@@ -46,11 +47,15 @@ export function StepGuide({
   away?: boolean;
   /** It goes on by itself: something is running. */
   busy?: boolean;
+  /** What to do now stays in sight at the lower edge while the guide is scrolled away. */
+  follows?: boolean;
   /** Under what to do now. */
   children?: ReactNode;
 }) {
   const t = useT().service.deploy.guide;
   const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const place = useOutOfSight(box, follows);
   const Arrow = away ? ArrowRight : ArrowDown;
   return (
     <section
@@ -98,7 +103,10 @@ export function StepGuide({
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3">
+      <div
+        ref={box}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-50 dark:bg-accent-500/10 px-4 py-3"
+      >
         <div className="min-w-0 flex-1 basis-72" role="status">
           <p className="flex items-center gap-2 text-sm font-semibold">
             {busy && (
@@ -118,6 +126,60 @@ export function StepGuide({
         )}
       </div>
       {children}
+      {place && (
+        // The same as above, where it is announced.
+        <div
+          style={{ left: place.left, width: place.width }}
+          className="fixed bottom-0 z-20 flex items-center justify-between gap-3 rounded-t-md border border-b-0 border-accent-500 bg-white px-4 py-2.5 shadow-lg dark:bg-slate-800"
+        >
+          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            {busy && (
+              <LoaderCircle
+                aria-hidden
+                className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+              />
+            )}
+            {now.title}
+          </p>
+          {go && (
+            <Button variant="primary" className="shrink-0" onClick={go}>
+              {t.go}
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
+}
+
+/** Where the bar belongs, as wide as the guide, while `box` cannot be seen; else null. */
+function useOutOfSight(box: RefObject<HTMLElement | null>, on: boolean) {
+  const [place, setPlace] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!on || !el) return;
+    const measure = (away: boolean) => {
+      const guide = el.parentElement!.getBoundingClientRect();
+      setPlace(away ? { left: guide.left, width: guide.width } : null);
+    };
+    let away = false;
+    const seen = new IntersectionObserver(([e]) => measure((away = !e!.isIntersecting)));
+    seen.observe(el);
+    const resized = () => measure(away);
+    window.addEventListener('resize', resized);
+    return () => {
+      seen.disconnect();
+      window.removeEventListener('resize', resized);
+    };
+  }, [box, on]);
+  const shown = place !== null;
+  // So that it covers nothing at the end of the page.
+  useEffect(() => {
+    if (!shown) return;
+    document.body.style.paddingBottom = '4rem';
+    return () => {
+      document.body.style.paddingBottom = '';
+    };
+  }, [shown]);
+  return on ? place : null;
 }

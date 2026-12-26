@@ -661,7 +661,10 @@ export const service = {
           text: 'One ISO for all servers of this deployment.',
         },
         machines: {
-          title: () => 'boot the next machine from the ISO',
+          title: (host: string) =>
+            host
+              ? `start the machine for ${host} from the ISO`
+              : 'start the next machine from the ISO',
           text: 'It shows up in the list within a minute, then you assign it. Servers that are installed already can go on below meanwhile.',
         },
         assign: {
@@ -793,6 +796,13 @@ export const service = {
         finish: 'Opens when every server is set up.',
       },
       notInstalled: 'Waits until Proxmox VE is installed (step 2)',
+      missing: {
+        next: 'Next: start its machine from the ISO, then assign it',
+        waits: 'Not installed yet: its machine comes later',
+        assigned: 'Its machine is assigned and installs as soon as it asks again',
+        installing: 'Its machine is installing right now',
+      },
+      toMachines: 'To the machines',
       starting:
         'It starts for the first time, then StrataProx connects it by itself; there is nothing to do. If it takes longer than the time below, you can also connect it by hand.',
       needsPassword: 'Next: enter its root password once',
@@ -926,6 +936,8 @@ export const service = {
       noArch:
         'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',
       machines: 'Machines that asked',
+      more: (done: number, total: number, next: string) =>
+        `${done} of ${total} servers are installed. Next: start the machine for ${next} from the ISO.`,
       none: 'No machine has asked yet. Boot one from the ISO; it shows up here within a minute.',
       serial: 'Serial number',
       serialWhere: 'Compare it with the tag on the front of the server.',
@@ -1046,7 +1058,7 @@ export const service = {
           ? 'Something is missing: the script reported 1 problem'
           : `Something is missing: the script reported ${n} problems`,
       waits: {
-        setup: 'Waits until every server is set up',
+        setup: 'Done for now. The cluster follows when the other servers are set up, too',
         create: (host: string) => `Waits until ${host} has created the cluster`,
         join: (host: string) => `Waits until ${host} has joined`,
         members: 'Waits until every server has joined',

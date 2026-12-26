@@ -1,3 +1,5 @@
+import { MESSAGES } from '../i18n/messages.ts';
+
 /**
  * Reads the output of a StrataProx script by the marks its lines start with: `== X ==` opens a
  * section, `=` is already right, `+` a change (`~` one a dry run would make), `>` a command it
@@ -34,6 +36,16 @@ const MARKS: Record<string, OutputMark> = {
 
 /** Problems a script reports; it may have gone on without what they are about. */
 export const problemsIn = (output: string): number => (output.match(/^! /gm) ?? []).length;
+
+/**
+ * Without what only somebody who runs the scripts by hand has to do: in the app the steps are
+ * ticked by themselves. The scripts stay as they are, or every server would count as set up by
+ * an older one.
+ */
+export const asRunByApp = (output: string): string =>
+  Object.values(MESSAGES)
+    .map((m) => m.engine.script.msg.tick)
+    .reduce((text, tick) => text.replaceAll(` ${tick}`, '').replaceAll(`${tick}\n`, ''), output);
 
 export function summarizeOutput(text: string): OutputSection[] {
   const sections: OutputSection[] = [];

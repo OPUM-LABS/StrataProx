@@ -5,7 +5,7 @@ import { useExpert } from '../../lib/expert.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { canRestore } from '../../engine/restoreScript.ts';
-import { Play, Plug, Square, TriangleAlert } from 'lucide-react';
+import { ArrowUp, Play, Plug, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
 import { DEPLOY_FILENAME, deployableWitness, deployScript } from '../../engine/deployScript.ts';
@@ -65,6 +65,8 @@ import {
   FIRST_START,
   firstStart,
   isoAgain,
+  toInstall,
+  type InstallState,
   installChoice,
   installPath,
   serverWay,
@@ -78,7 +80,9 @@ import { AlreadyInstalled, InstallLeftovers } from './AlreadyInstalled.tsx';
 import { DeployGuide } from './DeployGuide.tsx';
 import { Track } from '../ui/GuidePart.tsx';
 import type { Install } from './useInstallState.ts';
+import { asRunByApp } from '../../lib/scriptOutput.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
+import { goToGuide } from '../../lib/scroll.ts';
 import { goToSection } from '../../lib/sections.ts';
 import type { DeploymentLink } from './useDeployment.ts';
 import { OpenDesignList } from '../output/DesignFirst.tsx';
@@ -444,6 +448,7 @@ function Started({
           : inInstall
             ? { section: 'deploy-auto', part }
             : { section: 'deploy-servers', part: `host ${host}` };
+  const missing = path === 'iso' ? toInstall(state.servers, guide.installed, machines) : null;
   const noneReady = !state.servers.some((s) => usable(s.index));
   return (
     <>
@@ -527,6 +532,7 @@ function Started({
             cluster={state.cluster}
             progress={progress[i]!}
             installed={usable(s.index)}
+            missing={missing?.get(s.index)}
             starting={state.open ? firstStart(s.index, machines, checked) : 0}
             fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
             isoIn={machines.some((m) => m.assigned?.server === s.index && isoAgain(m, checked))}
@@ -657,6 +663,7 @@ function ServerCard({
   cluster,
   progress: p,
   installed,
+  missing,
   starting: startLeft = 0,
   fromIso = false,
   isoIn = false,
@@ -681,6 +688,8 @@ function ServerCard({
   progress: ServerProgress;
   /** It has Proxmox VE; before that there is nothing to connect to. */
   installed: boolean;
+  /** Not installed yet: what it waits for. */
+  missing?: InstallState | undefined;
   /** On its first start after the ISO: how long it is only waited for (ms). */
   starting?: number;
   /** StrataProx installed it. */
@@ -738,7 +747,9 @@ function ServerCard({
               : null;
   const left = Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0);
   const status = !installed
-    ? t.guide.notInstalled
+    ? missing
+      ? t.guide.missing[missing]
+      : t.guide.notInstalled
     : starting
       ? t.guide.starting
       : unknown && !connected
@@ -858,7 +869,7 @@ function ServerCard({
   return (
     <article
       data-guide={`host ${s.hostname}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack || missing === 'next' ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && missing !== 'next' && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -876,7 +887,7 @@ function ServerCard({
           {/* Nothing to do, it says while it starts: not true with the ISO still in. */}
           {!(isoIn && starting) && (
             <p
-              className={`mt-1 text-sm ${starting ? '' : p.next || bringBack ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+              className={`mt-1 text-sm ${starting ? '' : p.next || bringBack || missing === 'next' ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
             >
               {status}
             </p>
@@ -894,6 +905,18 @@ function ServerCard({
             </p>
           )}
         </div>
+        {missing === 'next' && (
+          <Button
+            variant="primary"
+            icon={<ArrowUp className="h-4 w-4" aria-hidden />}
+            onClick={() => {
+              goToSection('deploy-auto');
+              goToGuide('machines');
+            }}
+          >
+            {t.guide.toMachines}
+          </Button>
+        )}
         {installed && !connected && !starting && (
           <Button
             variant={p.next && !unknown ? 'primary' : undefined}
@@ -1448,7 +1471,7 @@ function Run({ run }: { run: DeployRun }) {
               onScroll={follows}
               className="max-h-96 overflow-auto bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
             >
-              <ScriptSummary text={text} />
+              <ScriptSummary text={asRunByApp(text)} />
             </div>
           )}
         </>

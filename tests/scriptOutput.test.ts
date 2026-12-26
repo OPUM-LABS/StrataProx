@@ -1,5 +1,6 @@
+import { MESSAGES } from '../src/i18n/messages.ts';
 import { describe, expect, it } from 'vitest';
-import { summarizeOutput } from '../src/lib/scriptOutput.ts';
+import { summarizeOutput, asRunByApp } from '../src/lib/scriptOutput.ts';
 
 const OUTPUT = `Reading package lists...
 Install 2 updates now? [y/N] y
@@ -93,5 +94,14 @@ describe('the summary of a script output', () => {
 
   it('reads nothing into an empty output', () => {
     expect(summarizeOutput('')).toEqual([]);
+  });
+});
+
+describe('the output of a script the app runs', () => {
+  it('asks nobody to tick what is ticked by itself', () => {
+    const { script, clusterScript } = MESSAGES.en.engine;
+    const out = `Changed: /etc/hosts\n${script.msg.tick}\n${MESSAGES.de.engine.script.msg.tick}\n`;
+    expect(asRunByApp(out)).toBe('Changed: /etc/hosts\n');
+    expect(asRunByApp(`${JSON.stringify(clusterScript)}`)).toContain('"Done."');
   });
 });

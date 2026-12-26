@@ -134,6 +134,11 @@ export function AutoInstallSection({
                 <InlineCode text={stick.media} />
               </p>
             </details>
+            {state.machines.length > 0 && guide.action === 'machines' && guide.host && (
+              <p className="text-sm font-medium" role="status">
+                {t.more(guide.installed.size, deployment.servers.length, guide.host)}
+              </p>
+            )}
             <SubPanel title={t.machines}>
               {state.machines.length === 0 && <p className="px-4 py-3 text-sm">{t.none}</p>}
               {state.machines.map((m) => (

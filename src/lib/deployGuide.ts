@@ -252,6 +252,29 @@ const STAGES: Partial<Record<GuideStepId, DeployStage[]>> = {
   storage: ['services'],
 };
 
+/** Where a server without Proxmox VE is on its way to it. */
+export type InstallState = 'next' | 'waits' | 'assigned' | 'installing';
+
+/**
+ * What each server that is not installed yet waits for, by its index. Which machine becomes which
+ * server is only said when it is assigned, so the first one nobody took is the next to start.
+ */
+export function toInstall(
+  servers: Deployment['servers'],
+  installed: ReadonlySet<number>,
+  machines: InstallMachine[],
+): Map<number, InstallState> {
+  const out = new Map<number, InstallState>();
+  let next = true;
+  for (const { index } of servers) {
+    const m = machines.find((x) => x.assigned?.server === index);
+    if (installed.has(index) || m?.reported) continue;
+    out.set(index, m ? (m.answeredAt ? 'installing' : 'assigned') : next ? 'next' : 'waits');
+    if (!m) next = false;
+  }
+  return out;
+}
+
 export function deployGuide(i: GuideInput): Guide {
   const { deployment: d, machines } = i;
   const { servers, runs, backup, witness, cluster } = d;
@@ -351,7 +374,8 @@ export function deployGuide(i: GuideInput): Guide {
       if (installs) return ['installing', of(installs)];
       const boots = open.find((m) => !m.firstBootAt);
       if (boots) return [isoAgain(boots, i.now) ? 'isoAgain' : 'firstBoot', of(boots)];
-      return ['machines', ''];
+      const next = [...toInstall(servers, installed, machines)].find(([, s]) => s === 'next');
+      return ['machines', next ? name(next[0]) : ''];
     }
     if (step === 'finish') {
       const at = progress.findIndex((p) => p.left);
