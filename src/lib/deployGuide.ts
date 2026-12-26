@@ -67,7 +67,9 @@ export type GuideAction =
   | 'services'
   | 'guests'
   | 'running'
+  | 'question'
   | 'left'
+  | 'leftOut'
   | 'finish';
 
 export interface GuideInput {
@@ -367,7 +369,8 @@ export function deployGuide(i: GuideInput): Guide {
 
   const [action, host] = ((): [GuideAction, string] => {
     const step = steps.find((s) => s.state === 'now')!.id;
-    const running = runs.find((r) => !r.end);
+    // One that waits for an answer goes before one that simply runs.
+    const running = runs.find((r) => !r.end && r.question) ?? runs.find((r) => !r.end);
     if (step === 'start') return ['unlock', ''];
     if (step === 'install') {
       if (i.path === null) return ['path', ''];
@@ -391,10 +394,17 @@ export function deployGuide(i: GuideInput): Guide {
     if (step === 'finish') {
       const at = progress.findIndex((p) => p.left);
       if (running || (at < 0 && !backupLeft)) return ['finish', ''];
-      return ['left', at < 0 ? backup!.hostname || backup!.address : servers[at]!.hostname];
+      if (at < 0) return ['left', backup!.hostname || backup!.address];
+      // Real problems first.
+      const real = progress.findIndex((p) => p.left && !p.chosen);
+      if (real < 0 && !backupLeft) return ['leftOut', servers[at]!.hostname];
+      return ['left', real < 0 ? backup!.hostname || backup!.address : servers[real]!.hostname];
     }
     if (running)
-      return ['running', name(running.server) || (running.server === 0 ? backup!.hostname : '')];
+      return [
+        running.question ? 'question' : 'running',
+        name(running.server) || (running.server === 0 ? backup!.hostname : ''),
+      ];
     if (step === 'guests') return ['guests', servers[0]!.hostname];
     // Servers go on side by side; the guide names one that is still at the step it shows.
     const own = STAGES[step] ?? [];

@@ -10,6 +10,7 @@ import { refreshConnections, useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { openReadWindow } from '../../store/readWindow.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { useSettingUp } from '../service/useSettingUp.ts';
 import { useInto } from '../service/useInto.ts';
 import { Button } from '../ui/Button.tsx';
 
@@ -24,7 +25,9 @@ export function ReadNow({ view }: { view: Route['view'] }) {
   const devices = useProject((s) => s.devices);
   const { state } = useConnections();
   // Servers without Proxmox VE cannot be read, also while StrataProx installs them.
-  const readable = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
+  const installed = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
+  // While it sets them up, StrataProx reads them by itself, whenever a step needs it.
+  const readable = useSettingUp() === false && installed;
   const [error, setError] = useState<ServiceFailure['code'] | null>(null);
   // One that was typed in cannot be read.
   const machines = (devices ?? []).flatMap((d) => state?.servers.filter((s) => s.id === d.connection && !s.manual) ?? []); // prettier-ignore

@@ -148,6 +148,7 @@ export const service: Translation<typeof en> = {
     text: 'Das Auslesen ändert nichts an ihnen.',
     at: (when) => `Ausgelesen am ${when}`,
     never: 'Noch nicht ausgelesen',
+    settingUp: 'StrataProx richtet diese Server gerade ein und liest sie von selbst aus.',
     servers: 'Die Server dieses Projekts auslesen',
     devices: (n) => (n === 1 ? '1 andere Maschine' : `${n} andere Maschinen`),
     other: 'Anderer Weg',
@@ -739,9 +740,17 @@ export const service: Translation<typeof en> = {
           title: (host) => `warten, auf ${host} läuft ein Skript`,
           text: 'Hat es eine Frage, stellt es sie im Kasten dieses Servers.',
         },
+        question: {
+          title: (host) => `dem Skript auf ${host} antworten`,
+          text: 'Es wartet auf deine Antwort, im Kasten dieses Servers.',
+        },
         left: {
           title: (host) => `lösen, was auf ${host} noch offen ist`,
           text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Sie stehen rot bei diesem Server. Löse sie und führe das Skript noch einmal aus.',
+        },
+        leftOut: {
+          title: (host) => `über die ausgelassenen Disks auf ${host} entscheiden`,
+          text: 'An ihnen wurde nichts geändert. Um sie zu verwenden, führe das Skript erneut aus: Es fragt noch einmal. Sollen sie draussen bleiben, plane in der Planung weniger Disks pro Server.',
         },
         finish: {
           title: () => 'das Ergebnis mit dem Plan vergleichen',
@@ -1077,6 +1086,10 @@ export const service: Translation<typeof en> = {
         n === 1
           ? 'Etwas fehlt: Das Skript meldete 1 Problem'
           : `Etwas fehlt: Das Skript meldete ${n} Probleme`,
+      leftOut: (n) =>
+        n === 1
+          ? 'Du hast 1 Disk ausgelassen. Um sie doch zu verwenden, das Skript erneut ausführen'
+          : `Du hast ${n} Disks ausgelassen. Um sie doch zu verwenden, das Skript erneut ausführen`,
       waits: {
         setup:
           'Fürs Erste fertig. Der Cluster folgt, wenn auch die anderen Server eingerichtet sind',
@@ -1180,6 +1193,8 @@ export const service: Translation<typeof en> = {
       later: 'Für später lassen',
       erase: (host) => `Um die Disks zu löschen, den Namen des Servers eingeben: ${host}`,
       eraseButton: 'Löschen und weiter',
+      keep: '„Nicht löschen“ lässt alles darauf, wie es ist. Das Skript geht ohne sie weiter, und du kannst diesen Schritt später erneut ausführen: Dann fragt es noch einmal.',
+      keepButton: 'Nicht löschen',
       locked: 'Zum Antworten den Schlüssel entsperren.',
       pbsSecret:
         'StrataProx hat das Secret des Backup-Tokens nicht mehr: Er behält es nur, bis es gebraucht ist, und nicht über einen Neustart. Wähle „Für später lassen“, lösche den Token pve@pbs!cluster in der Weboberfläche des Backup-Servers, führe sein Skript erneut aus, dann diesen Schritt.',

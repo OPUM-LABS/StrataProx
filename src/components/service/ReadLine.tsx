@@ -13,6 +13,7 @@ import { useReadOutcome } from '../../store/takeReads.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { Button } from '../ui/Button.tsx';
 import { useReading } from './useReading.ts';
+import { useSettingUp } from './useSettingUp.ts';
 
 /**
  * When the servers were read, and reading them again: at once if one is connected, else in the
@@ -41,6 +42,7 @@ export function ReadLine({
   const { activeId } = useLibraryIndex();
   const outcome = useReadOutcome(activeId);
   const reading = useReading(into);
+  const settingUp = useSettingUp();
   const { cluster, backup, failed, busy } = reading;
   const at = useMemo(
     () =>
@@ -66,7 +68,10 @@ export function ReadLine({
         >
           {at ? t.at(time(at)) : t.never}
         </span>
-        {canEdit && (
+        {canEdit && settingUp && (
+          <span className="text-slate-600 dark:text-slate-400">{t.settingUp}</span>
+        )}
+        {canEdit && !settingUp && (
           <Button
             variant={primary ? 'primary' : 'secondary'}
             icon={
@@ -75,7 +80,9 @@ export function ReadLine({
                 aria-hidden
               />
             }
-            disabled={busy || (hasService && (!reading.known || reading.outdated))}
+            disabled={
+              busy || settingUp === null || (hasService && (!reading.known || reading.outdated))
+            }
             onClick={() => (connected ? reading.read() : openReadWindow(into))}
           >
             <span aria-live="polite">{busy ? r.running : at ? r.again : r.now}</span>

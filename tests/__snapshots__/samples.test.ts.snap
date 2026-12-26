@@ -6133,6 +6133,7 @@ done
 section 'Ceph OSDs and pool'
 # osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,
 # unless the server has as many OSDs as planned.
+LEFT_OUT=0
 osd() {
   local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs
   dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true
@@ -6156,6 +6157,7 @@ osd() {
   fi
   if [ "$APPLY" -eq 1 ] && ! KIND="erase:$node" confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$node" "$dev" "$size\${serial:+, $serial}"; then
     msg '  not created'
+    LEFT_OUT=$((LEFT_OUT + 1))
     return 0
   fi
   run "$node" pveceph osd create "/dev/$dev"
@@ -6163,8 +6165,16 @@ osd() {
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
+if [ "$LEFT_OUT" -gt 0 ]; then msg 'i Disks left out: %s. Nothing on them was changed. To use them, run this script again: it asks once more.' "$LEFT_OUT"; fi
+# How many servers have an OSD: a pool needs two of them to store anything.
+WITH_OSD=0
+for n in "\${NODES[@]}"; do
+  if [ "$(on "$n" lsblk -n -o NAME | grep -c 'osd--block' || true)" -gt 0 ]; then WITH_OSD=$((WITH_OSD + 1)); fi
+done
 if have ceph && grep -qx vm-pool <<< "$(ceph osd pool ls 2>/dev/null)"; then
   msg '= Pool %s exists' vm-pool
+elif [ "$APPLY" -eq 1 ] && [ "$WITH_OSD" -lt 2 ]; then
+  msg 'i Pool %s follows once at least 2 servers have an OSD: before that it could store nothing. Then run this script again.' vm-pool
 else
   run "$FIRST" pveceph pool create vm-pool --size 3 --min_size 2 --pg_autoscale_mode on --add_storages
 fi
@@ -9988,6 +9998,7 @@ done
 section 'Ceph OSDs and pool'
 # osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,
 # unless the server has as many OSDs as planned.
+LEFT_OUT=0
 osd() {
   local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs
   dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true
@@ -10011,6 +10022,7 @@ osd() {
   fi
   if [ "$APPLY" -eq 1 ] && ! KIND="erase:$node" confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$node" "$dev" "$size\${serial:+, $serial}"; then
     msg '  not created'
+    LEFT_OUT=$((LEFT_OUT + 1))
     return 0
   fi
   run "$node" pveceph osd create "/dev/$dev"
@@ -10018,8 +10030,16 @@ osd() {
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
+if [ "$LEFT_OUT" -gt 0 ]; then msg 'i Disks left out: %s. Nothing on them was changed. To use them, run this script again: it asks once more.' "$LEFT_OUT"; fi
+# How many servers have an OSD: a pool needs two of them to store anything.
+WITH_OSD=0
+for n in "\${NODES[@]}"; do
+  if [ "$(on "$n" lsblk -n -o NAME | grep -c 'osd--block' || true)" -gt 0 ]; then WITH_OSD=$((WITH_OSD + 1)); fi
+done
 if have ceph && grep -qx vm-pool <<< "$(ceph osd pool ls 2>/dev/null)"; then
   msg '= Pool %s exists' vm-pool
+elif [ "$APPLY" -eq 1 ] && [ "$WITH_OSD" -lt 2 ]; then
+  msg 'i Pool %s follows once at least 2 servers have an OSD: before that it could store nothing. Then run this script again.' vm-pool
 else
   run "$FIRST" pveceph pool create vm-pool --size 3 --min_size 2 --pg_autoscale_mode on --add_storages
 fi

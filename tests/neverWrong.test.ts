@@ -17,6 +17,7 @@ import { problemsIn, summarizeOutput } from '../src/lib/scriptOutput.ts';
 import {
   backupProgress,
   deployProgress,
+  stillSettingUp,
   type Deployment,
   type DeployRun,
   type DeployStep,
@@ -239,6 +240,24 @@ describe('a run that reports problems', () => {
       { ...run(1, 'check'), server: 0 },
     ];
     expect(backupProgress(backup, of).left).toEqual({ backup: 1 });
+  });
+
+  it('names disks somebody left out as a choice, not as a problem', () => {
+    const chose = deployment([{ ...run(3, 'cluster'), leftOut: 2 }, run(2, 'setup'), run(1, 'check')]); // prettier-ignore
+    expect(deployProgress(chose)[0]).toMatchObject({ left: { services: 2 }, chosen: 2 });
+    const both = deployment([{ ...run(3, 'cluster', 1), leftOut: 2 }, ...chose.runs.slice(1)]);
+    expect(deployProgress(both)[0]).toMatchObject({ left: { services: 3 } });
+    expect(deployProgress(both)[0]!.chosen).toBeUndefined();
+  });
+
+  it('knows whether servers are still being set up, when reading them would be too early', () => {
+    const through = [run(3, 'cluster'), run(2, 'setup'), run(1, 'check')];
+    expect(stillSettingUp(deployment(through))).toBe(false);
+    expect(stillSettingUp(deployment(through.slice(1)))).toBe(true);
+    // Left lying: then they can be read.
+    expect(stillSettingUp({ ...deployment(through.slice(1)), open: false })).toBe(false);
+    const runs = [{ ...run(4, 'cluster'), end: null, result: null }, ...through];
+    expect(stillSettingUp({ ...deployment(runs), open: false })).toBe(true);
   });
 
   it('tells a problem from a note', () => {

@@ -307,6 +307,8 @@ export interface DeployRun {
   nothing?: boolean;
   /** How many problems its output names, though it ran to its end. */
   problems?: number;
+  /** Disks somebody said no to when it asked whether it may use them. */
+  leftOut?: number;
   /** SHA-256 of the setup script it ran, to tell whether the design has changed since. */
   scriptHash?: string;
   at: string;
@@ -626,6 +628,8 @@ export interface ServerProgress {
   next: boolean;
   /** Problems the last run of a finished stage reported: something of the plan is missing. */
   left?: Partial<Record<DeployStage, number>>;
+  /** Of these, disks that were left out on purpose; without any real problem. */
+  chosen?: number;
   /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
   waits: null | {
     for: 'setup' | 'create' | 'join' | 'members' | 'backup' | 'qdevice';
@@ -648,6 +652,13 @@ function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after =
 export const deployProgress = (d: Deployment): ServerProgress[] =>
   stagesOf(d).map((p, i) => withLeft(p, d.runs, d.servers[i]!.index));
 
+/**
+ * Goes on now: a script runs, or its key is unlocked and a server is not through yet. One that was
+ * left lying with its key locked does not count.
+ */
+export const stillSettingUp = (d: Deployment): boolean =>
+  d.runs.some((r) => !r.end) || (d.open && deployProgress(d).some((p) => p.stage !== 'done'));
+
 const SCRIPT_OF: Partial<Record<DeployStage, DeployStep>> = {
   setup: 'setup',
   services: 'cluster',
@@ -657,13 +668,17 @@ const SCRIPT_OF: Partial<Record<DeployStage, DeployStep>> = {
 /** Adds what the last run of each finished script could not do. */
 function withLeft(p: ServerProgress, runs: DeployRun[], server: number): ServerProgress {
   const left: ServerProgress['left'] = {};
+  let problems = 0;
   for (const [stage, step] of Object.entries(SCRIPT_OF) as [DeployStage, DeployStep][]) {
     if (p.stage === stage || p.stage === 'connect' || (stage !== 'setup' && p.stage !== 'done'))
       continue;
-    const n = runs.find((r) => r.server === server && r.step === step && r.result === 'ok')?.problems; // prettier-ignore
+    const r = runs.find((x) => x.server === server && x.step === step && x.result === 'ok');
+    const n = (r?.problems ?? 0) + (r?.leftOut ?? 0);
     if (n) left[stage] = n;
+    problems += r?.problems ?? 0;
   }
-  return Object.keys(left).length > 0 ? { ...p, left } : p;
+  const all = Object.values(left).reduce((sum, n) => sum + n, 0);
+  return all > 0 ? { ...p, left, ...(problems === 0 ? { chosen: all } : {}) } : p;
 }
 
 function stagesOf({ runs, servers, cluster, backup, witness }: Deployment): ServerProgress[] {

@@ -7,6 +7,7 @@ import { disksToRead, plannedOsds, renderClusterScript } from '../src/engine/clu
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { renderClusterFw } from '../src/engine/firewall.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { leftOutIn } from '../src/lib/scriptOutput.ts';
 import { stepsDoneIn } from '../src/engine/scriptSteps.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
@@ -388,12 +389,18 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       '! pve2: /dev/nvme1n1 is not empty (partitions or a file system). Skipped',
     );
     expect(box.log().filter((l) => l.includes('osd create'))).toEqual([]);
+    // Without a disk the pool could store nothing: it waits, and is no storage either.
+    expect(box.log().filter((l) => l.includes('pool create'))).toEqual([]);
+    expect(asked.out).toContain('i Disks left out: 5. Nothing on them was changed.');
+    expect(asked.out).toMatch(/^i Pool \S+ follows once at least 2 servers have an OSD/m);
+    expect(leftOutIn(asked.out)).toBe(5);
     // No to the first disk, yes to the rest.
     // (The first question is again whether to apply the SDN, as nobody has yet.)
     box.run(['--apply'], 'y\nn\n' + YES);
     expect(box.log()).not.toContain('pve1: pveceph osd create /dev/nvme0n1');
     expect(box.log()).toContain('pve1: pveceph osd create /dev/nvme1n1');
-    box.run(['--apply'], YES);
+    expect(box.log().filter((l) => l.includes('pool create'))).toHaveLength(1);
+    expect(leftOutIn(box.run(['--apply'], YES).out)).toBe(0);
     const osds = box.log().filter((l) => l.includes('osd create'));
     expect(osds).toHaveLength(5);
     expect(osds).not.toContain('pve2: pveceph osd create /dev/nvme1n1');

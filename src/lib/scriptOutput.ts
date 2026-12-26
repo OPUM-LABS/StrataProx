@@ -37,6 +37,12 @@ const MARKS: Record<string, OutputMark> = {
 /** Problems a script reports; it may have gone on without what they are about. */
 export const problemsIn = (output: string): number => (output.match(/^! /gm) ?? []).length;
 
+/** Disks that were not to be used when the script asked: no problem, but not as planned either. */
+export const leftOutIn = (output: string): number => {
+  const says = new Set(Object.values(MESSAGES).map((m) => m.engine.clusterScript.msg.osdSkipped));
+  return output.split('\n').filter((l) => says.has(l.trimEnd())).length;
+};
+
 /**
  * Without what only somebody who runs the scripts by hand has to do: in the app the steps are
  * ticked by themselves. The scripts stay as they are, or every server would count as set up by

@@ -175,6 +175,10 @@ export const clusterScript = {
       '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.',
     askOsd: 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.',
     osdSkipped: '  not created',
+    leftOut:
+      'i Disks left out: %s. Nothing on them was changed. To use them, run this script again: it asks once more.',
+    poolLater:
+      'i Pool %s follows once at least 2 servers have an OSD: before that it could store nothing. Then run this script again.',
     noRead:
       '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s exists',

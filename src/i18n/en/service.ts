@@ -152,6 +152,7 @@ export const service = {
     text: 'Reading changes nothing on them.',
     at: (when: string) => `Read on ${when}`,
     never: 'Not read yet',
+    settingUp: 'StrataProx is setting these servers up and reads them by itself.',
     servers: 'Read the servers of this project',
     devices: (n: number) => (n === 1 ? '1 other machine' : `${n} other machines`),
     other: 'Another way',
@@ -739,9 +740,17 @@ export const service = {
           title: (host: string) => `wait, a script runs on ${host}`,
           text: 'If it has a question, it asks in the box of that server.',
         },
+        question: {
+          title: (host: string) => `answer the script on ${host}`,
+          text: 'It waits for your answer, in the box of that server.',
+        },
         left: {
           title: (host: string) => `solve what is left on ${host}`,
           text: 'Its last script ran to its end, but reported problems: something of the plan is missing. They are in red at that server. Solve them, then run the script again.',
+        },
+        leftOut: {
+          title: (host: string) => `decide about the disks you left out, on ${host}`,
+          text: 'Nothing on them was changed. To use them, run the script again: it asks once more. If they are to stay out, plan fewer disks per server in the design.',
         },
         finish: {
           title: () => 'compare the result with the plan',
@@ -1074,6 +1083,10 @@ export const service = {
         n === 1
           ? 'Something is missing: the script reported 1 problem'
           : `Something is missing: the script reported ${n} problems`,
+      leftOut: (n: number) =>
+        n === 1
+          ? 'You left out 1 disk. Run the script again to use it after all'
+          : `You left out ${n} disks. Run the script again to use them after all`,
       waits: {
         setup: 'Done for now. The cluster follows when the other servers are set up, too',
         create: (host: string) => `Waits until ${host} has created the cluster`,
@@ -1175,6 +1188,8 @@ export const service = {
       later: 'Leave for later',
       erase: (host: string) => `To erase the disks, type the name of the server: ${host}`,
       eraseButton: 'Erase and go on',
+      keep: '“Do not erase” leaves everything on it as it is. The script goes on without it, and you can run this step again later: it then asks once more.',
+      keepButton: 'Do not erase',
       locked: 'Unlock the key to answer.',
       pbsSecret:
         'StrataProx no longer has the secret of the backup token: it keeps it only until it is used, and not over a restart. Choose “Leave for later”, delete the token pve@pbs!cluster in the web interface of the backup server, run its script again, then this step.',

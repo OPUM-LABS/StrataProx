@@ -181,6 +181,10 @@ export const clusterScript: Translation<typeof en> = {
       '! %s: /dev/%s ist nicht leer (Partitionen oder Dateisystem). Übersprungen: Dieses Skript löscht nie eine Disk.',
     askOsd: 'Auf %s /dev/%s (%s) ein OSD anlegen? Alles auf der Disk geht verloren.',
     osdSkipped: '  nicht angelegt',
+    leftOut:
+      'i Ausgelassene Disks: %s. An ihnen wurde nichts geändert. Um sie zu verwenden, dieses Skript erneut ausführen: Es fragt noch einmal.',
+    poolLater:
+      'i Pool %s folgt, sobald mindestens 2 Server ein OSD haben: Vorher könnte er nichts speichern. Dann dieses Skript erneut ausführen.',
     noRead:
       '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt. In der App einlesen (Planung → Netzwerk, „Von Servern lesen …“; oder in StrataProx unter Betrieb → Verbindungen) und dieses Skript neu herunterladen, oder von Hand anlegen (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s besteht',

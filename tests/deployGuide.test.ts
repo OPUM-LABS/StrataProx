@@ -246,6 +246,17 @@ describe('the guide through a deployment', () => {
     expect(at(...checks, ...setups, create)).toEqual(['cluster', 'join', 'node2']);
     expect(at(...checks, ...setups, create, join)).toEqual(['storage', 'services', 'node1']);
     expect(at(...checks, ...setups, create, join, create)).toEqual(['finish', 'finish', '']);
+    // A script that asks does not go on by itself.
+    const asks = { ...create, end: null, result: null, question: { id: 1, kind: 'erase' as const, host: 'node1', text: '?' } }; // prettier-ignore
+    expect(at(...checks, ...setups, create, join, asks)).toEqual(['storage', 'question', 'node1']);
+    // Disks somebody said no to are no fault; a real problem comes first.
+    const no = { ...create, leftOut: 2 };
+    expect(at(...checks, ...setups, create, join, no)).toEqual(['finish', 'leftOut', 'node1']);
+    expect(at(...checks, ...setups, create, join, { ...no, problems: 1 })).toEqual([
+      'finish',
+      'left',
+      'node1',
+    ]);
   });
 
   it('brings the guests of a lost cluster back before it ends', () => {

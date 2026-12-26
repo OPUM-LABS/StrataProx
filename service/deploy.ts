@@ -53,7 +53,7 @@ import { AutoInstall } from './autoInstall.ts';
 import { IsoBuilder } from './isoBuild.ts';
 import { IsoStore } from './isoStore.ts';
 import type { InstallDhcp } from './dhcp.ts';
-import { problemsIn } from '../src/lib/scriptOutput.ts';
+import { leftOutIn, problemsIn } from '../src/lib/scriptOutput.ts';
 import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
@@ -768,7 +768,11 @@ export class ProjectDeployment {
         run.detail = old ? '' : r.failure.detail;
       } else if (r) {
         run.result = 'ok';
-        if (hasDryRun(run.step)) run.problems = problemsIn(this.output(run.n, 0).toString('utf8'));
+        if (hasDryRun(run.step)) {
+          const said = this.output(run.n, 0).toString('utf8');
+          run.problems = problemsIn(said);
+          if (run.apply && leftOutIn(said) > 0) run.leftOut = leftOutIn(said);
+        }
         if (run.step === 'check')
           run.inCluster = !/ is in no cluster\.$/m.test(this.output(run.n, 0).toString('utf8'));
       }

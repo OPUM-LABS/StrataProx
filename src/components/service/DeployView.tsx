@@ -955,7 +955,7 @@ function ServerCard({
           {left > 0 && !running && (
             <p className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              {order.left(left)}
+              {p.chosen ? order.leftOut(left) : order.left(left)}
             </p>
           )}
         </div>
@@ -1404,7 +1404,12 @@ function Question({
       <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{t.title}</p>
       <label htmlFor={typed ? id : undefined} className="text-sm font-medium break-words">
         {q.text.replace(/ \[[^\]]*\/N\]$/, '')}
-        {q.kind === 'erase' && <span className="mt-2 block font-normal">{t.erase(q.host)}</span>}
+        {q.kind === 'erase' && (
+          <>
+            <span className="mt-2 block font-normal">{t.keep}</span>
+            <span className="mt-2 block font-normal">{t.erase(q.host)}</span>
+          </>
+        )}
         {q.tag === PBS_SECRET_TAG && <span className="mt-2 block font-normal">{t.pbsSecret}</span>}
       </label>
       {typed && (
@@ -1434,7 +1439,7 @@ function Question({
         </Button>
         {q.kind !== 'text' && (
           <Button disabled={off} onClick={() => send(q.kind === 'secret' ? '' : 'n')}>
-            {q.kind === 'secret' ? t.later : t.no}
+            {q.kind === 'secret' ? t.later : q.kind === 'erase' ? t.keepButton : t.no}
           </Button>
         )}
       </div>
