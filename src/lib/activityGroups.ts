@@ -86,9 +86,10 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
     case 'isoDownload':
     case 'isoUpload':
     case 'isoBuild':
-    case 'machine':
     case 'dhcp':
       return { route: { view: 'output', tab: 'node' }, at: section('deploy-auto') };
+    case 'machine':
+      return { route: { view: 'output', tab: 'node' }, at: '[data-guide="machines"]' };
     case 'oldVms':
       return { route: { view: 'moves' } };
     // They end on the page they were started on.

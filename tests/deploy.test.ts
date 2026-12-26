@@ -256,6 +256,69 @@ describe('the deploy key', () => {
 });
 
 /** The block, the bound script and the service against a real SSH server on this computer. */
+/** Two servers at the same time, each with its own SSH server, as in a real deployment. */
+describe.skipIf(!SSHD)('two servers at the same time', { timeout: 60_000 }, () => {
+  it('sets both up side by side, each with its own output and end', async () => {
+    const dir = mkdtempSync('/tmp/spx-two-');
+    const project = createDefaultProject();
+    const nodes = allNodes(project.config).slice(0, 2);
+    const text = serializeProject(project);
+    const ports = [PORT + 7, PORT + 8];
+    const servers = nodes.map((_, i) => new SshServer(join(dir, `s${i + 1}`), ports[i]!));
+    const d: ProjectDeployment = new ProjectDeployment(join(dir, 'data'), () => undefined, {
+      user: userInfo().username,
+      reach: (address): string => {
+        const i = d.state()!.servers.findIndex((s) => s.address === address);
+        return `127.0.0.1:${ports[i] ?? 1}`;
+      },
+    });
+    try {
+      await d.create(text, PASS);
+      for (const [i, ssh] of servers.entries()) {
+        const host = nodes[i]!.hostname;
+        const bin = join(dir, `bin${i + 1}`);
+        mkdirSync(join(ssh.root, 'root/.ssh'), { recursive: true });
+        mkdirSync(join(ssh.root, 'etc/pve/nodes', host), { recursive: true });
+        ssh.stub(bin, 'hostname', `echo ${host}`);
+        ssh.stub(bin, 'flock', 'exit 0');
+        for (const name of ['zpool', 'vgs', 'ip']) ssh.stub(bin, name, 'exit 0');
+        // Stands for the script: server 1 takes longer than server 2.
+        ssh.stub(bin, 'timeout', `cat > /dev/null; echo "${host} begins"; sleep ${i === 0 ? 2 : 0.5}; echo "${host} ends"`); // prettier-ignore
+        const env = { STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` };
+        const { publicKey, cluster } = d.state()!;
+        const block = deployScript({ publicKey, cluster, hosts: d.state()!.servers.map((s) => s.hostname) }); // prettier-ignore
+        const r = spawnSync('bash', [], { input: block, env: { ...process.env, ...env } });
+        expect(r.status).toBe(0);
+        writeFileSync(join(ssh.root, KEYS), ssh.file(KEYS).replaceAll(`command="/${DIR}`, `command="${ssh.root}/${DIR}`)); // prettier-ignore
+        await ssh.start(env);
+        d.connect(nodes[i]!.index, (await d.scan(nodes[i]!.index)).hostKey);
+      }
+      const both = nodes.map((n) => d.run(n.index, 'setup', text, 'en'));
+      // On the same server only one thing at a time.
+      expect(() => d.run(nodes[0]!.index, 'check', text, 'en')).toThrow(
+        expect.objectContaining({ code: 'busy' }),
+      );
+      await both[1];
+      // The second one is through while the first one still runs.
+      const during = d.state()!.runs;
+      expect(during.map((r) => [r.server, r.result])).toEqual([[2, 'ok'], [1, null]]); // prettier-ignore
+      await both[0];
+      for (const n of nodes) {
+        const r = d.state()!.runs.find((x) => x.server === n.index)!;
+        expect(r.result).toBe('ok');
+        const out = d.output(r.n, 0).toString('utf8');
+        expect(out).toContain(`${n.hostname} begins\n${n.hostname} ends\n`);
+        const other = nodes.find((x) => x !== n)!.hostname;
+        expect(out).not.toContain(`${other} begins`);
+      }
+    } finally {
+      d.close();
+      for (const s of servers) await s.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('the first start of a server StrataProx installed', () => {
   it('lets the key in only once Proxmox VE has set up root’s keys, and tries again', () => {
     const dir = mkdtempSync('/tmp/spx-boot-');

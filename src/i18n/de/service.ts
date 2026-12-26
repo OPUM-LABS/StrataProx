@@ -791,7 +791,8 @@ export const service: Translation<typeof en> = {
         'Weise sie unten einem geplanten Server zu. Dann installiert sie sich selbst.',
       ],
       locked: {
-        servers: 'Öffnet sich, sobald ein Server Proxmox VE hat; die anderen können später folgen.',
+        path: 'Öffnet, sobald du gesagt hast, wie Proxmox VE auf die Server kommt.',
+        servers: 'Öffnet, sobald das ISO erstellt ist.',
         finish: 'Öffnet sich, sobald jeder Server eingerichtet ist.',
       },
       notInstalled: 'Wartet, bis Proxmox VE installiert ist (Schritt 2)',
@@ -799,9 +800,10 @@ export const service: Translation<typeof en> = {
         next: 'Als Nächstes: seine Maschine vom ISO starten, dann zuweisen',
         waits: 'Noch nicht installiert: Seine Maschine kommt später',
         assigned: 'Seine Maschine ist zugewiesen und installiert sich, sobald sie wieder fragt',
-        installing: 'Seine Maschine installiert sich gerade',
+        installing: 'Proxmox VE wird installiert; es geht von selbst weiter',
       },
       toMachines: 'Zu den Maschinen',
+      prepare: 'Installation vorbereiten',
       starting:
         'Er startet zum ersten Mal, dann verbindet StrataProx ihn von selbst; du musst nichts tun. Dauert es länger als die Zeit unten, kannst du ihn auch von Hand verbinden.',
       needsPassword: 'Als Nächstes: einmal sein root-Passwort eingeben',
@@ -822,7 +824,6 @@ export const service: Translation<typeof en> = {
         'Passt es, beende unten die Bereitstellung. Das entfernt den Schlüssel von den Servern.',
     },
     auto: {
-      track: ['Gefragt', 'Zugewiesen', 'Antwort erhalten', 'Installiert', 'Erster Start'],
       timer:
         'Läuft die Zeit ab, geht nichts kaputt: Die Maschine bekommt nur keine Antwort, weise sie dann neu zu. Hat sie ihre Antwort, spielt die Zeit keine Rolle mehr.',
       asksAgain:
@@ -936,6 +937,11 @@ export const service: Translation<typeof en> = {
       noArch:
         'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib StrataProx auf so einer Maschine, um selbst zu installieren.',
       machines: 'Maschinen, die gefragt haben',
+      startNext: 'Die nächste Maschine starten',
+      howToStart: 'So startet eine Maschine vom ISO',
+      hasIt: 'hat schon Proxmox VE',
+      asBefore: (host) =>
+        `Port und Boot-Disks sind ausgefüllt wie bei ${host}, dem gleichen Modell. Schau sie an, bevor du zuweist.`,
       more: (done, total, next) =>
         `${done} von ${total} Servern sind installiert. Als Nächstes: die Maschine für ${next} vom ISO starten.`,
       none: 'Noch hat keine Maschine gefragt. Starte eine vom ISO; sie erscheint hier innert einer Minute.',
@@ -992,12 +998,9 @@ export const service: Translation<typeof en> = {
       assign: 'Zuweisen',
       release: 'Zurücknehmen',
       forget: 'Vergessen',
-      waiting: (until) =>
-        `Zugewiesen. Die Maschine fragt von selbst nochmals, bekommt dann ihre Antwort und installiert sich. Die Zuweisung gilt bis ${until}.`,
       left: (minutes) => `noch ${minutes} min`,
       expired:
         'Die Zuweisung ist abgelaufen, bevor die Maschine gefragt hat. Nimm sie zurück und weise sie neu zu.',
-      answered: (at) => `Antwort ${at} gesendet.`,
       installing: (minutes) =>
         minutes < 1
           ? 'Installiert sich, eben begonnen …'
@@ -1006,18 +1009,13 @@ export const service: Translation<typeof en> = {
         'Meist nach 2 bis 15 Minuten fertig, je nach Disks. Es geht von selbst weiter, sobald sich die Maschine meldet.',
       installingLong:
         'Das dauert länger als üblich. Sieh auf der Konsole der Maschine nach: Steht dort ein Fehler, nimm sie zurück und weise sie neu zu.',
-      starting: (host) =>
-        `Warten, bis ${host} von seiner Disk gestartet ist und StrataProx hereinlässt …`,
       isoAgain: {
-        title: 'Sie ist wieder vom ISO gestartet',
-        text: 'Alles in Ordnung: Sie ist installiert, und gelöscht wird nichts. Entferne das ISO oder den USB-Stick, oder stell die Disk in der Boot-Reihenfolge an die erste Stelle. Die Maschine startet von selbst neu und dann von ihrer Disk.',
         short:
           'Er ist wieder vom ISO gestartet: Entferne das ISO oder den USB-Stick, oder stell die Disk in seiner Boot-Reihenfolge an die erste Stelle. Dann geht es von selbst weiter.',
       },
       reported: (at, disks) =>
         `${at} installiert, Hostschlüssel bekannt.${disks ? ` Boot-Disks: ${disks}.` : ''}`,
       firstBoot: (at) => `Von der Disk gestartet ${at}.`,
-      keyMissing: 'Er braucht einmal sein root-Passwort, unten.',
     },
     allow: {
       title: 'Stattdessen von Hand: der Block für eine Root-Shell',
@@ -1103,6 +1101,7 @@ export const service: Translation<typeof en> = {
       confirmStop: (host) =>
         `Skript auf ${host} stoppen? Was es gerade tat, bleibt halb fertig. Später erneut ausführen, um weiterzumachen.`,
       title: 'Verbinden und einrichten',
+      titleIso: 'Server installieren und einrichten',
       text: 'Jeder Schritt prüft zuerst auf dem Server selbst, dass dieser weiterhin keine Gäste hat und in keinem anderen Cluster ist.',
       notConnected: 'Nicht verbunden',
       connected: (fingerprint) => `Verbunden, ${fingerprint}`,
@@ -1209,6 +1208,7 @@ export const service: Translation<typeof en> = {
     runAt: (step, at) => `${step}, ${at}`,
     output: 'Ausgabe',
     summary: {
+      open: 'Ausgabe zeigen',
       show: 'Zusammenfassung zeigen',
       full: 'Ganze Ausgabe zeigen',
       problems: (n) => (n === 1 ? '1 Problem' : `${n} Probleme`),

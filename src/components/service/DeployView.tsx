@@ -76,6 +76,7 @@ import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoi
 import { serverState } from '../../lib/serverState.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { Countdown } from './Countdown.tsx';
+import { MachineFacts, MachineOf, NewMachines, ReleaseButton } from './Machines.tsx';
 import { AlreadyInstalled, InstallLeftovers } from './AlreadyInstalled.tsx';
 import { DeployGuide } from './DeployGuide.tsx';
 import { Track } from '../ui/GuidePart.tsx';
@@ -437,7 +438,6 @@ function Started({
   const { allDone, action, host } = guide;
   const last = guide.steps.length;
   const inInstall = guide.steps.find((s) => s.state === 'now')?.id === 'install';
-  const part = (INSTALL_PARTS as readonly string[]).includes(action) ? action : 'machines';
   const target =
     action === 'unlock'
       ? { section: 'deploy-locked' }
@@ -445,11 +445,22 @@ function Started({
         ? { section: 'deploy-finish' }
         : action === 'path'
           ? { section: 'deploy-auto' }
-          : inInstall
-            ? { section: 'deploy-auto', part }
-            : { section: 'deploy-servers', part: `host ${host}` };
+          : inInstall &&
+              action !== 'machines' &&
+              (INSTALL_PARTS as readonly string[]).includes(action)
+            ? { section: 'deploy-auto', part: action }
+            : {
+                section: 'deploy-servers',
+                part: action === 'machines' || action === 'assign' ? 'machines' : `host ${host}`,
+              };
   const missing = path === 'iso' ? toInstall(state.servers, guide.installed, machines) : null;
-  const noneReady = !state.servers.some((s) => usable(s.index));
+  // From the ISO on, everything about a server is in its card: also its installation.
+  const notYet =
+    path === null
+      ? t.guide.locked.path
+      : missing && guide.parts.machines === 'later' && machines.length === 0
+        ? t.guide.locked.servers
+        : undefined;
   return (
     <>
       {already && <AlreadyInstalled />}
@@ -458,9 +469,8 @@ function Started({
       {path === 'have' && <InstallLeftovers deployment={state} install={install} />}
       {!already && (
         <AutoInstallSection
-          deployment={state}
           guide={guide}
-          title={`2. ${t.guide.steps.install}`}
+          title={`2. ${path === 'iso' ? t.guide.prepare : t.guide.steps.install}`}
           path={path}
           onPath={(p) => updateInstall(installChoice(p))}
           install={install}
@@ -472,9 +482,9 @@ function Started({
       )}
       <FormSection
         id="deploy-servers"
-        title={`${already ? 2 : 3}–${last - 1}. ${t.servers.title}`}
+        title={`${missing || already ? 2 : 3}–${last - 1}. ${missing ? t.servers.titleIso : t.servers.title}`}
         description={t.servers.text}
-        locked={noneReady ? t.guide.locked.servers : undefined}
+        locked={notYet}
         aside={
           state.open && (
             <Button variant="ghost" disabled={busy} onClick={() => void act(closeDeployment)}>
@@ -519,6 +529,15 @@ function Started({
             </Button>
           </Banner>
         )}
+        {missing && (
+          <NewMachines
+            deployment={state}
+            machines={machines}
+            missing={missing}
+            now={checked}
+            act={install.act}
+          />
+        )}
         {state.servers.map((s, i) => (
           <ServerCard
             key={s.index}
@@ -533,6 +552,10 @@ function Started({
             progress={progress[i]!}
             installed={usable(s.index)}
             missing={missing?.get(s.index)}
+            machine={machines.find((m) => m.assigned?.server === s.index)}
+            now={checked}
+            onMachine={install.act}
+            elsewhere={state.runs[0] !== undefined && state.runs[0].server !== s.index}
             starting={state.open ? firstStart(s.index, machines, checked) : 0}
             fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
             isoIn={machines.some((m) => m.assigned?.server === s.index && isoAgain(m, checked))}
@@ -664,6 +687,10 @@ function ServerCard({
   progress: p,
   installed,
   missing,
+  machine,
+  now = 0,
+  onMachine,
+  elsewhere = false,
   starting: startLeft = 0,
   fromIso = false,
   isoIn = false,
@@ -690,6 +717,13 @@ function ServerCard({
   installed: boolean;
   /** Not installed yet: what it waits for. */
   missing?: InstallState | undefined;
+  /** The machine it became, when it was installed from the ISO. */
+  machine?: InstallMachine | undefined;
+  /** When the state of the machines was fetched. */
+  now?: number;
+  onMachine?: Install['act'];
+  /** The last step ran on another server. */
+  elsewhere?: boolean;
   /** On its first start after the ISO: how long it is only waited for (ms). */
   starting?: number;
   /** StrataProx installed it. */
@@ -728,6 +762,8 @@ function ServerCard({
   const afterScript =
     shown?.apply && shown.end && (toBeRead || (readRunning && last.n > shown.n)) ? shown : null;
   const active = afterScript ?? (running ? last : null);
+  /** Nothing to do here for now, and the work goes on at another server. */
+  const aside = elsewhere && !p.next && !p.left && !running && !toBeRead;
   const spins = (id: DeployStep, apply: boolean) =>
     active?.step === id && (active.apply ?? false) === apply;
   const order = t.order;
@@ -910,12 +946,15 @@ function ServerCard({
             variant="primary"
             icon={<ArrowUp className="h-4 w-4" aria-hidden />}
             onClick={() => {
-              goToSection('deploy-auto');
+              goToSection('deploy-servers');
               goToGuide('machines');
             }}
           >
             {t.guide.toMachines}
           </Button>
+        )}
+        {machine && onMachine && !connected && !starting && (
+          <ReleaseButton machine={machine} hostname={s.hostname} act={onMachine} />
         )}
         {installed && !connected && !starting && (
           <Button
@@ -930,6 +969,7 @@ function ServerCard({
         )}
       </div>
       <Track steps={track} />
+      {machine && <MachineOf machine={machine} now={now} />}
       {starting && <Countdown left={startLeft} total={FIRST_START} />}
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {found && (
@@ -1035,6 +1075,11 @@ function ServerCard({
               !bringBack &&
               script('restore', t.servers.restore, names.restore)}
           </div>
+          {machine && onMachine && (
+            <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <MachineFacts machine={machine} hostname={s.hostname} act={onMachine} />
+            </div>
+          )}
         </details>
       )}
       {connected && old.length > 0 && !(running && last.step === 'disks') && (
@@ -1069,13 +1114,17 @@ function ServerCard({
           onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
         />
       )}
-      {read && (read.n > (shown?.n ?? 0) || !read.end) && <Run key={read.n} run={read} />}
+      {read && !(aside && read.result === 'ok') && (read.n > (shown?.n ?? 0) || !read.end) && (
+        <Run key={read.n} run={read} />
+      )}
       {problems.length > 0 && (
         <div aria-live="polite">
           <CheckLines lines={problems} />
         </div>
       )}
-      {shown && !(shown === last && unknown && !shown.apply) && <Run key={shown.n} run={shown} />}
+      {shown && !(shown === last && unknown && !shown.apply) && (
+        <Run key={shown.n} run={shown} folded={aside} />
+      )}
     </article>
   );
 }
@@ -1364,13 +1413,21 @@ function Question({
 }
 
 /** The result of a run and its output, which grows while it runs. */
-function Run({ run }: { run: DeployRun }) {
+function Run({
+  run,
+  folded = false,
+}: {
+  run: DeployRun;
+  /** It went well and is over, and the work goes on at another server. */
+  folded?: boolean;
+}) {
   const t = useT().service.deploy;
   const dates = useDateLocale();
   const [text, setText] = useState('');
   const box = useRef<HTMLElement | null>(null);
   const ended = run.end !== null;
   const [full, setFull] = useState<boolean | null>(null);
+  const [unfolded, setUnfolded] = useState(false);
   useEffect(() => {
     const decoder = new TextDecoder();
     let from = 0;
@@ -1437,44 +1494,53 @@ function Run({ run }: { run: DeployRun }) {
           {t.runAt(applied ?? t.steps[run.step], new Date(run.at).toLocaleString(dates))}
         </span>
       </p>
-      {run.step !== 'read' && (text !== '' || !ended) && (
-        <>
-          {text !== '' && (
-            <div>
-              <Button variant="ghost" onClick={() => setFull(!whole)}>
-                {whole ? t.summary.show : t.summary.full}
-              </Button>
-            </div>
-          )}
-          {whole || text === '' ? (
-            <pre
-              ref={(el) => {
-                box.current = el;
-              }}
-              translate="no"
-              tabIndex={0}
-              aria-label={t.output}
-              onScroll={follows}
-              className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
-            >
-              {text || t.noOutput}
-            </pre>
-          ) : (
-            <div
-              ref={(el) => {
-                box.current = el;
-              }}
-              translate="no"
-              tabIndex={0}
-              role="region"
-              aria-label={t.output}
-              onScroll={follows}
-              className="max-h-96 overflow-auto bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
-            >
-              <ScriptSummary text={asRunByApp(text)} />
-            </div>
-          )}
-        </>
+      {folded && good && ended && !unfolded && text !== '' && run.step !== 'read' ? (
+        <div>
+          <Button variant="ghost" onClick={() => setUnfolded(true)}>
+            {t.summary.open}
+          </Button>
+        </div>
+      ) : (
+        run.step !== 'read' &&
+        (text !== '' || !ended) && (
+          <>
+            {text !== '' && (
+              <div>
+                <Button variant="ghost" onClick={() => setFull(!whole)}>
+                  {whole ? t.summary.show : t.summary.full}
+                </Button>
+              </div>
+            )}
+            {whole || text === '' ? (
+              <pre
+                ref={(el) => {
+                  box.current = el;
+                }}
+                translate="no"
+                tabIndex={0}
+                aria-label={t.output}
+                onScroll={follows}
+                className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
+              >
+                {text || t.noOutput}
+              </pre>
+            ) : (
+              <div
+                ref={(el) => {
+                  box.current = el;
+                }}
+                translate="no"
+                tabIndex={0}
+                role="region"
+                aria-label={t.output}
+                onScroll={follows}
+                className="max-h-96 overflow-auto bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
+              >
+                <ScriptSummary text={asRunByApp(text)} />
+              </div>
+            )}
+          </>
+        )
       )}
     </div>
   );

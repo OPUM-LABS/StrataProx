@@ -1,0 +1,414 @@
+import { LoaderCircle } from 'lucide-react';
+import { useState } from 'react';
+import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
+import { regionProblems } from '../../engine/installRegions.ts';
+import {
+  bootDisksInWords,
+  dataDisksInWords,
+  managementInWords,
+} from '../../engine/installSheet.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { ranOut, silent, type InstallState } from '../../lib/deployGuide.ts';
+import { diskExamples, isQemu } from '../../lib/diskExamples.ts';
+import { likeBefore } from '../../lib/likeBefore.ts';
+import { assignMachine, releaseMachine } from '../../lib/serviceApi.ts';
+import { ANSWER_MINUTES, type Deployment, type InstallMachine } from '../../lib/serviceTypes.ts';
+import { serializeProject } from '../../model/projectFile.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { serviceProjects } from '../../store/serviceProjects.ts';
+import { Button } from '../ui/Button.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { Fold } from '../ui/Fold.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepText } from '../ui/StepText.tsx';
+import { Countdown } from './Countdown.tsx';
+import { IsoDownload } from './IsoDownload.tsx';
+import type { Install } from './useInstallState.ts';
+
+const muted = 'text-xs text-slate-600 dark:text-slate-400';
+
+type Act = Install['act'];
+
+const nameOf = (m: InstallMachine) => [m.vendor, m.model].filter(Boolean).join(' ') || '–';
+
+/** Above the servers: how a machine gets here, and those nobody has assigned yet. */
+export function NewMachines({
+  deployment,
+  machines,
+  missing,
+  now,
+  act,
+}: {
+  deployment: Deployment;
+  machines: InstallMachine[];
+  /** The servers without Proxmox VE and what they wait for. */
+  missing: ReadonlyMap<number, InstallState>;
+  now: number;
+  act: Act;
+}) {
+  const t = useT().service.deploy.auto;
+  const g = useT().service.deploy.guide;
+  const stick = useT().engine.checklist['install.service'];
+  const dates = useDateLocale();
+  const { servers } = deployment;
+  const waiting = machines.filter((m) => !m.assigned);
+  const next = servers.find((s) => missing.get(s.index) === 'next');
+  if (waiting.length === 0 && !next) return null;
+  const open = servers.filter((s) => !machines.some((m) => m.assigned?.server === s.index));
+  // One that has Proxmox VE is only offered to be installed anew, after the others.
+  const offered = [
+    ...open.filter((s) => missing.has(s.index)),
+    ...open.filter((s) => !missing.has(s.index)),
+  ];
+  return (
+    <section
+      data-guide="machines"
+      aria-labelledby="deploy-machines"
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border bg-white p-4 dark:bg-slate-900 ${waiting.length > 0 ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
+    >
+      <h3 id="deploy-machines" className="text-sm font-semibold">
+        {waiting.length > 0 ? t.machines : t.startNext}
+      </h3>
+      {waiting.map((m, i) => (
+        <div
+          key={m.id}
+          className={`flex flex-col gap-3 ${i > 0 ? 'border-t border-slate-200 pt-3 dark:border-slate-800' : ''}`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <Identity machine={m} />
+            <Button variant="ghost" onClick={() => void act(() => releaseMachine(m.id))}>
+              {t.forget}
+            </Button>
+          </div>
+          <p className="text-sm">
+            {silent(m, now) ? t.silent(new Date(m.lastSeen).toLocaleString(dates)) : t.asksAgain}
+          </p>
+          <AssignForm
+            machine={m}
+            machines={machines}
+            servers={offered}
+            hostname={(i) => servers.find((s) => s.index === i)?.hostname ?? ''}
+            missing={missing}
+            act={act}
+          />
+        </div>
+      ))}
+      {waiting.length === 0 && next && (
+        <p className="text-sm" role="status">
+          {machines.length === 0
+            ? t.none
+            : t.more(servers.length - missing.size, servers.length, next.hostname)}
+        </p>
+      )}
+      <details className="text-sm" open={machines.length === 0 || undefined}>
+        <summary className="cursor-pointer font-medium">{t.howToStart}</summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <IsoDownload used={machines.length > 0} />
+          <ol className="flex list-decimal flex-col gap-1 pl-5">
+            {g.machineSteps.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+          <details>
+            <summary className="cursor-pointer font-medium">{stick.mediaTitle}</summary>
+            <p className="mt-2">
+              <InlineCode text={stick.media} />
+            </p>
+          </details>
+        </div>
+      </details>
+    </section>
+  );
+}
+
+/** What tells a machine apart: its make, serial number and cards. */
+function Identity({ machine: m }: { machine: InstallMachine }) {
+  const t = useT().service.deploy.auto;
+  return (
+    <div className="min-w-0">
+      <p className="text-sm font-medium">{nameOf(m)}</p>
+      <p className={`${muted} break-all`}>
+        {m.serial ? (
+          <>
+            {t.serial}: <span className="font-mono">{m.serial}</span>. {t.serialWhere}
+          </>
+        ) : (
+          t.unknownSerial
+        )}
+      </p>
+      <p className={`${muted} font-mono`}>
+        {m.nics.map((n) => (n.name ? `${n.name} ${n.mac}` : n.mac)).join(' · ')}
+      </p>
+    </div>
+  );
+}
+
+/** In the card of a server: its machine, until Proxmox VE is on it. */
+export function MachineOf({ machine: m, now }: { machine: InstallMachine; now: number }) {
+  const t = useT().service.deploy.auto;
+  const dates = useDateLocale();
+  const time = (at: string) => new Date(at).toLocaleString(dates);
+  if (m.reported) return null;
+  if (m.answeredAt) {
+    const minutes = Math.max(0, Math.floor((now - Date.parse(m.answeredAt)) / 60_000));
+    return (
+      <Running
+        label={t.installing(minutes)}
+        text={minutes < 20 ? t.installingText : t.installingLong}
+      />
+    );
+  }
+  if (!m.assigned) return null;
+  if (ranOut(m, now)) return <p className="text-sm">{t.expired}</p>;
+  const until = Date.parse(m.assigned.at) + ANSWER_MINUTES * 60_000;
+  return (
+    <div className="flex flex-col gap-1">
+      <Countdown left={until - now} total={ANSWER_MINUTES * 60_000} />
+      <p className={muted}>{t.timer}</p>
+      {Date.parse(m.lastSeen) > Date.parse(m.assigned.at) ? (
+        <p className="mt-1 text-sm">{t.askedInVain(time(m.lastSeen))}</p>
+      ) : (
+        silent(m, now) && <p className="mt-1 text-sm">{t.silent(time(m.lastSeen))}</p>
+      )}
+    </div>
+  );
+}
+
+/** Which machine a server became and when, for looking it up; and the way back to the start. */
+export function MachineFacts({
+  machine: m,
+  hostname,
+  act,
+}: {
+  machine: InstallMachine;
+  hostname: string;
+  act: Act;
+}) {
+  const t = useT().service.deploy.auto;
+  const dates = useDateLocale();
+  const time = (at: string) => new Date(at).toLocaleString(dates);
+  return (
+    <div className="flex flex-col gap-2">
+      <Identity machine={m} />
+      {m.reported && (
+        <p className={muted}>
+          {t.reported(time(m.reported.at), m.reported.bootDisks.join(', '))}{' '}
+          {m.firstBootAt && t.firstBoot(time(m.firstBootAt))}
+        </p>
+      )}
+      <div>
+        <ReleaseButton machine={m} hostname={hostname} act={act} />
+      </div>
+    </div>
+  );
+}
+
+/** Takes the assignment back, or starts over with an installed one. */
+export function ReleaseButton({
+  machine: m,
+  hostname,
+  act,
+}: {
+  machine: InstallMachine;
+  hostname: string;
+  act: Act;
+}) {
+  const t = useT().service.deploy.auto;
+  return (
+    <Button
+      variant={m.reported ? 'secondary' : 'ghost'}
+      onClick={() => {
+        if (m.reported && !window.confirm(t.againConfirm(hostname))) return;
+        void act(() => releaseMachine(m.id));
+      }}
+    >
+      {m.reported ? t.installAgain : t.release}
+    </Button>
+  );
+}
+
+/** Something goes on whose end is not known: it moves, so it is clear that nothing hangs. */
+function Running({ label, text }: { label: string; text?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <LoaderCircle
+          aria-hidden
+          className="h-4 w-4 shrink-0 animate-spin text-accent-600 motion-reduce:animate-none dark:text-accent-400"
+        />
+        {label}
+      </p>
+      <div
+        aria-hidden
+        className="h-1.5 max-w-md overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+      >
+        <div className="h-full w-1/3 animate-[running-bar_1.8s_ease-in-out_infinite] rounded-full bg-orange-600 motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-50 dark:bg-orange-500" />
+      </div>
+      {text && <p className={muted}>{text}</p>}
+    </div>
+  );
+}
+
+function AssignForm({
+  machine: m,
+  machines,
+  servers,
+  hostname,
+  missing,
+  act,
+}: {
+  machine: InstallMachine;
+  machines: InstallMachine[];
+  hostname: (index: number) => string;
+  /** Those no machine is assigned to, the ones without Proxmox VE first. */
+  servers: Deployment['servers'];
+  missing: ReadonlyMap<number, InstallState>;
+  act: Act;
+}) {
+  const t = useT().service.deploy.auto;
+  const config = useProject((s) => s.config);
+  const mirror = config.storage.bootDisk === 'zfs-mirror';
+  const plan = useNetworkPlan();
+  const locale = useLocale();
+  // The next one the guide names; which machine it is, only the person knows.
+  const [server, setServer] = useState(() => {
+    const next = servers.find((s) => missing.get(s.index) === 'next');
+    return next ? String(next.index) : '';
+  });
+  /** As the last machine of the same make was assigned; everything can be changed. */
+  const [before] = useState(() => likeBefore(m, machines));
+  // The installer does not say which card has a cable: only one card is a sure choice.
+  const [mac, setMac] = useState(before?.mac ?? (m.nics.length === 1 ? m.nics[0]!.mac : ''));
+  const [property, setProperty] = useState<BootDisks['property']>(before?.disks.property ?? 'list');
+  const [pattern, setPattern] = useState(before?.disks.pattern ?? '');
+  // Taken meanwhile by another machine: the choice must not stay on it.
+  const chosen = servers.some((s) => String(s.index) === server) ? server : '';
+  const disks = { property, pattern: pattern.trim() };
+  const regionOk = regionProblems(config.install).length === 0;
+  const ready = regionOk && chosen !== '' && mac !== '' && bootDisksOk(disks, mirror);
+  const qemu = isQemu(m);
+  const examples = diskExamples(property, qemu, mirror);
+  const hintOf = qemu ? t.disksHintVm : t.disksHint;
+  /** Which hole at the back it is; the plan and the installer call it differently. */
+  const planned = chosen ? managementInWords(config, plan, Number(chosen), locale) : null;
+  return (
+    <form
+      className="flex flex-wrap items-start gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const host = servers.find((s) => String(s.index) === chosen)?.hostname ?? '';
+        if (!window.confirm(t.assignConfirm(host, disks.pattern))) return;
+        void act(async () => {
+          // The answer is made from the copy the service keeps: send what changed here first.
+          await serviceProjects()?.pass();
+          await assignMachine(
+            m.id,
+            Number(chosen),
+            mac,
+            disks,
+            serializeProject(pickProjectData(projectStore.getState())),
+          );
+        });
+      }}
+    >
+      <Field label={t.server}>
+        {(id) => (
+          <select
+            id={id}
+            className={`${inputClass} w-44!`}
+            value={chosen}
+            onChange={(e) => setServer(e.target.value)}
+          >
+            <option value="">{t.choose}</option>
+            {servers.map((s) => (
+              <option key={s.index} value={s.index}>
+                {s.hostname} ({s.address}){missing.has(s.index) ? '' : ` · ${t.hasIt}`}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field
+        label={t.port}
+        {...(planned ? { hint: t.portPlanned(planned) } : {})}
+        className="max-w-72"
+      >
+        {(id, hint) => (
+          <select
+            id={id}
+            aria-describedby={hint}
+            className={`${inputClass} w-64! font-mono`}
+            value={mac}
+            onChange={(e) => setMac(e.target.value)}
+          >
+            <option value="">{t.choosePort}</option>
+            {m.nics.map((n) => (
+              <option key={n.mac} value={n.mac}>
+                {n.name ? `${n.name} · ${n.mac}` : n.mac}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field
+        label={t.disks}
+        hint={`${t.disksPlanned(bootDisksInWords(config, locale), chosen ? dataDisksInWords(config, Number(chosen), locale) : '')} ${hintOf[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
+        className="min-w-72 flex-1"
+      >
+        {(id, hint) => (
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <select
+                aria-label={`${t.disks}: ${t.byName} / ${t.byModel} / ${t.bySerial}`}
+                className={`${inputClass} w-40! shrink-0`}
+                value={property}
+                onChange={(e) => {
+                  setProperty(e.target.value as BootDisks['property']);
+                  setPattern('');
+                }}
+              >
+                <option value="list">{t.byName}</option>
+                <option value="ID_MODEL">{t.byModel}</option>
+                <option value="ID_SERIAL">{t.bySerial}</option>
+              </select>
+              <input
+                id={id}
+                aria-describedby={hint}
+                placeholder={examples[0]}
+                className={`${inputClass} min-w-0 flex-1 font-mono`}
+                value={pattern}
+                onChange={(e) => setPattern(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-600 dark:text-slate-400">{t.examples}</span>
+              {examples.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  className="rounded border border-slate-300 px-1.5 py-0.5 font-mono hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+                  onClick={() => setPattern(x)}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Field>
+      {!regionOk && <p className="basis-full text-sm text-red-700 dark:text-red-400">{t.region}</p>}
+      <div className="basis-full">
+        <Fold title={t.disksHow.title}>
+          <StepText text={t.disksHow.text} className="text-sm" />
+        </Fold>
+      </div>
+      <div className="flex basis-full flex-col items-start gap-3">
+        {before && <p className="text-sm">{t.asBefore(hostname(before.server))}</p>}
+        <Button type="submit" variant="primary" disabled={!ready}>
+          {t.assign}
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -792,7 +792,8 @@ export const service = {
         'Assign it below to a planned server. It then installs by itself.',
       ],
       locked: {
-        servers: 'Opens as soon as one server has Proxmox VE; the others can follow later.',
+        path: 'Opens once you have said how the servers get Proxmox VE.',
+        servers: 'Opens as soon as the ISO is built.',
         finish: 'Opens when every server is set up.',
       },
       notInstalled: 'Waits until Proxmox VE is installed (step 2)',
@@ -800,9 +801,10 @@ export const service = {
         next: 'Next: start its machine from the ISO, then assign it',
         waits: 'Not installed yet: its machine comes later',
         assigned: 'Its machine is assigned and installs as soon as it asks again',
-        installing: 'Its machine is installing right now',
+        installing: 'Proxmox VE is being installed; it goes on by itself',
       },
       toMachines: 'To the machines',
+      prepare: 'Prepare the installation',
       starting:
         'It starts for the first time, then StrataProx connects it by itself; there is nothing to do. If it takes longer than the time below, you can also connect it by hand.',
       needsPassword: 'Next: enter its root password once',
@@ -822,7 +824,6 @@ export const service = {
       thenEnd: 'If it fits, end the deployment below. That removes the key from the servers.',
     },
     auto: {
-      track: ['Asked', 'Assigned', 'Got its answer', 'Installed', 'First start'],
       timer:
         'If the time runs out, nothing breaks: the machine only gets no answer, so assign it again. Once it has its answer, the time no longer matters.',
       asksAgain:
@@ -936,6 +937,11 @@ export const service = {
       noArch:
         'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',
       machines: 'Machines that asked',
+      startNext: 'Start the next machine',
+      howToStart: 'How a machine starts from the ISO',
+      hasIt: 'has Proxmox VE already',
+      asBefore: (host: string) =>
+        `Port and boot disks are filled in as for ${host}, which is the same model. Look at them before you assign.`,
       more: (done: number, total: number, next: string) =>
         `${done} of ${total} servers are installed. Next: start the machine for ${next} from the ISO.`,
       none: 'No machine has asked yet. Boot one from the ISO; it shows up here within a minute.',
@@ -993,29 +999,21 @@ export const service = {
       assign: 'Assign',
       release: 'Take back',
       forget: 'Forget',
-      waiting: (until: string) =>
-        `Assigned. The machine asks again by itself, then it gets its answer and installs. The assignment is kept until ${until}.`,
       left: (minutes: number) => `${minutes} min left`,
       expired: 'The assignment ran out before the machine asked. Take it back and assign it again.',
-      answered: (at: string) => `Answer sent ${at}.`,
       installing: (minutes: number) =>
         minutes < 1 ? 'Installing, just started …' : `Installing for ${minutes} min …`,
       installingText:
         'Usually done after 2 to 15 minutes, depending on the disks. This goes on by itself as soon as the machine reports.',
       installingLong:
         'This takes longer than usual. Look at the console of the machine: if it stopped with an error, take it back and assign it again.',
-      starting: (host: string) =>
-        `Waiting until ${host} has started from its disk and lets StrataProx in …`,
       isoAgain: {
-        title: 'It started from the ISO again',
-        text: 'Nothing is wrong: it is installed, and nothing is erased. Remove the ISO or USB stick, or put the disk first in the boot order. The machine restarts by itself and then starts from its disk.',
         short:
           'It started from the ISO again: remove the ISO or USB stick, or put the disk first in its boot order. Then it goes on by itself.',
       },
       reported: (at: string, disks: string) =>
         `Installed ${at}, host key known.${disks ? ` Boot disks: ${disks}.` : ''}`,
       firstBoot: (at: string) => `Started from its disk ${at}.`,
-      keyMissing: 'It needs its root password once, below.',
     },
     allow: {
       title: 'By hand instead: the block for a root shell',
@@ -1100,6 +1098,7 @@ export const service = {
       confirmStop: (host: string) =>
         `Stop the script on ${host}? What it was doing stays half done. Run it again later to go on.`,
       title: 'Connect and set up',
+      titleIso: 'Install and set up the servers',
       text: 'Every step first checks on the server itself that it still has no guests and is in no other cluster.',
       notConnected: 'Not connected',
       connected: (fingerprint: string) => `Connected, ${fingerprint}`,
@@ -1201,6 +1200,7 @@ export const service = {
     runAt: (step: string, at: string) => `${step}, ${at}`,
     output: 'Output',
     summary: {
+      open: 'Show the output',
       show: 'Show the summary',
       full: 'Show the full output',
       problems: (n: number) => (n === 1 ? '1 problem' : `${n} problems`),
