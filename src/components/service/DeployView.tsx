@@ -57,6 +57,11 @@ import { pickProjectData, projectStore, useProject } from '../../store/projectSt
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
+import { CheckResult } from '../output/CheckResult.tsx';
+import { checkSummary } from '../output/checkSummary.ts';
+import { ReadAgain } from '../output/ReadAgain.tsx';
+import { useVerifyReport } from '../output/useVerifyReport.ts';
+import { useNow } from '../operation/useOperation.ts';
 import {
   deployGuide,
   guideSteps,
@@ -117,15 +122,13 @@ export function DeployView({
   link,
   install,
   problems,
-  onCheck,
 }: {
   link: DeploymentLink;
   install: Install;
   /** Per server, what went wrong when its last read was put into the plan. */
   problems: Record<number, CheckLine[]>;
-  onCheck: () => void;
 }) {
-  const { state, act, busy, error } = link;
+  const { state, act, error } = link;
   const deployed = useProject((s) => s.deployed);
   return (
     <>
@@ -139,14 +142,7 @@ export function DeployView({
           <Start act={act} />
         ))}
       {state && (
-        <Started
-          state={state}
-          install={install}
-          act={act}
-          busy={busy}
-          problems={problems}
-          onCheck={onCheck}
-        />
+        <Started state={state} link={link} install={install} act={act} problems={problems} />
       )}
     </>
   );
@@ -331,23 +327,20 @@ function Start({ act }: { act: Act }) {
 
 function Started({
   state,
+  link,
   install,
   act,
-  busy,
   problems,
-  onCheck,
 }: {
   state: Deployment;
+  link: DeploymentLink;
   install: Install;
   act: Act;
-  busy: boolean;
   problems: Record<number, CheckLine[]>;
-  onCheck: () => void;
 }) {
   const expert = useExpert();
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
-  const locale = useLocale();
   const config = useProject((s) => s.config);
   const pbs = config.backup.solution.startsWith('pbs');
   const { checked } = install;
@@ -490,7 +483,7 @@ function Started({
         locked={notYet}
         aside={
           state.open && (
-            <Button variant="ghost" disabled={busy} onClick={() => void act(closeDeployment)}>
+            <Button variant="ghost" disabled={link.busy} onClick={() => void act(closeDeployment)}>
               {t.lock}
             </Button>
           )
@@ -629,28 +622,10 @@ function Started({
         <p className="text-sm">
           {guide.steps.some((x) => x.state === 'open') ? t.order.allRan : t.order.allDone}
         </p>
-        <div>
-          <Button
-            variant="primary"
-            busy={busy}
-            onClick={() => {
-              // As they are now: what is there can be of before the installation.
-              void act(async () => {
-                await sent();
-                let last: unknown;
-                for (const s of state.servers)
-                  last = await runStep(s.index, 'read', projectNow(), locale, false);
-                return last;
-              });
-              onCheck();
-            }}
-          >
-            {t.order.check}
-          </Button>
-        </div>
-        <p className="text-sm">{t.guide.thenEnd}</p>
+        {allDone && <Finish link={link} state={state} act={act} />}
       </FormSection>
-      <End act={act} state={state} ready={allDone} />
+      {/* Before that it can only be broken off. */}
+      {!allDone && <End act={act} state={state} ready={false} />}
     </>
   );
 }
@@ -1581,7 +1556,31 @@ function Run({
   );
 }
 
-function End({ act, state, ready }: { act: Act; state: Deployment; ready: boolean }) {
+/** The result of all scripts beside the plan, and the end of the deployment: its last step. */
+function Finish({ link, state, act }: { link: DeploymentLink; state: Deployment; act: Act }) {
+  const report = useVerifyReport();
+  const { fits } = checkSummary(report, useNow());
+  return (
+    <>
+      <ReadAgain link={link} primary={false} />
+      <CheckResult report={report} />
+      <End act={act} state={state} ready main={fits} />
+    </>
+  );
+}
+
+function End({
+  act,
+  state,
+  ready,
+  main,
+}: {
+  act: Act;
+  state: Deployment;
+  ready: boolean;
+  /** In the last step: whether ending is what comes next. A section of its own without it. */
+  main?: boolean;
+}) {
   const t = useT().service.deploy.end;
   const { open } = state;
   const [left, setLeft] = useState<string[]>([]);
@@ -1609,8 +1608,8 @@ function End({ act, state, ready }: { act: Act; state: Deployment; ready: boolea
       setLeft(still);
       if (still.length === 0) setDeployed({ at: new Date().toISOString(), complete: ready });
     });
-  return (
-    <FormSection id="deploy-end" title={t.title} description={t.text} startsFolded={!ready}>
+  const body = (
+    <>
       {running.length > 0 && <p className="text-sm">{t.running(running.join(', '))}</p>}
       {(left.length > 0 || !open) && (
         <div role="status">
@@ -1621,7 +1620,7 @@ function End({ act, state, ready }: { act: Act; state: Deployment; ready: boolea
       )}
       <div className="flex flex-wrap gap-2">
         {open && (
-          <Button variant="danger" onClick={() => end(false)}>
+          <Button variant={main ? 'primary' : 'danger'} onClick={() => end(false)}>
             {t.button}
           </Button>
         )}
@@ -1631,6 +1630,19 @@ function End({ act, state, ready }: { act: Act; state: Deployment; ready: boolea
           </Button>
         )}
       </div>
+    </>
+  );
+  return main === undefined ? (
+    <FormSection id="deploy-end" title={t.title} description={t.text} startsFolded={!ready}>
+      {body}
     </FormSection>
+  ) : (
+    <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+      <div>
+        <h3 className="text-sm font-semibold">{t.title}</h3>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t.text}</p>
+      </div>
+      {body}
+    </div>
   );
 }

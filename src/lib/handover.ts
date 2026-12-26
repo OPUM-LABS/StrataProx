@@ -1,8 +1,16 @@
-import { isDone, isTest, type DeploymentPlan } from '../engine/deploymentPlan.ts';
+import { isDone, isTest, type DeploymentPlan, type PlanStep } from '../engine/deploymentPlan.ts';
 
 /** What is left before the installation is handed over, read from the project. */
 export type HandoverId =
-  'change' | 'steps' | 'tests' | 'findings' | 'routines' | 'deployment' | 'record' | 'filed';
+  | 'change'
+  | 'deployment'
+  | 'steps'
+  | 'once'
+  | 'tests'
+  | 'findings'
+  | 'routines'
+  | 'record'
+  | 'filed';
 
 export interface HandoverItem {
   id: HandoverId;
@@ -14,6 +22,39 @@ export interface HandoverItem {
 }
 
 export const FILED = 'validate.document';
+
+/** A step that is not ticked, and where it stands. */
+export interface OpenStep {
+  stage: 'prepare' | 'node' | 'cluster' | 'verify';
+  step: PlanStep;
+  /** Of one server: its number and name. */
+  node?: number;
+  host: string;
+}
+
+/** What is left in the plan: its steps, or its tests. */
+export function openSteps(
+  plan: DeploymentPlan,
+  ticks: Record<string, boolean>,
+  tests: boolean,
+): OpenStep[] {
+  const all: OpenStep[] = tests
+    ? plan.verify.filter(isTest).map((step) => ({ stage: 'verify', step, host: '' }))
+    : [
+        ...plan.prepare.map((step): OpenStep => ({ stage: 'prepare', step, host: '' })),
+        ...plan.perNode.flatMap((steps, i) =>
+          steps.map((step): OpenStep => ({
+            ...{ stage: 'node', step, node: i + 1, host: plan.nodes[i]!.hostname },
+          })),
+        ),
+        ...plan.cluster.map((step): OpenStep => ({ stage: 'cluster', step, host: '' })),
+      ];
+  return all.filter((o) => !isDone(ticks, o.step.key));
+}
+
+/** Done once after the deployment, on the page “Operation”: no steps of the plan. */
+export const onceSteps = (plan: Pick<DeploymentPlan, 'operate'>): PlanStep[] =>
+  plan.operate.filter((s) => !s.every && !s.own);
 
 /**
  * Whether there is an installation to hand over: a step on a server or the cluster is done, or
@@ -54,13 +95,9 @@ export function handoverList({
 }): HandoverItem[] {
   const tests = plan.verify.filter(isTest);
   const routines = plan.operate.filter((s) => s.every);
-  // The tests, the routines and filing the documents are items of their own.
-  const steps = [
-    ...plan.prepare,
-    ...plan.perNode.flat(),
-    ...plan.cluster,
-    ...plan.operate.filter((s) => !s.every && !s.own),
-  ];
+  // The tests, what comes after the deployment and filing the documents are items of their own.
+  const steps = [...plan.prepare, ...plan.perNode.flat(), ...plan.cluster];
+  const once = onceSteps(plan);
   const of = (list: { key: string }[], done: (key: string) => boolean): [number, number] => [
     list.filter((s) => done(s.key)).length,
     list.length,
@@ -72,7 +109,12 @@ export function handoverList({
   const none: [number, number] = [0, 0];
   const list: HandoverItem[] = [
     ...(change ? [{ id: 'change' as const, done: false, count: none }] : []),
+    // Where the servers are set up, the deployment ends before what is left by hand.
+    ...(deployment === null || running
+      ? []
+      : [{ id: 'deployment' as const, done: !deployment, count: none }]),
     ...(running ? [] : [all('steps', of(steps, ticked))]),
+    ...(running || once.length === 0 ? [] : [all('once', of(once, ticked))]),
     ...(running || tests.length === 0 ? [] : [all('tests', of(tests, ticked))]),
     { id: 'findings', done: findings === 0, count: [findings, findings] },
     // Known to someone: done once, or ticked as one was before it kept a date.
@@ -80,9 +122,6 @@ export function handoverList({
       'routines',
       of(routines, (k) => !!routinesDone?.[k] || ticked(k)),
     ),
-    ...(deployment === null || running
-      ? []
-      : [{ id: 'deployment' as const, done: !deployment, count: none }]),
   ];
   // The record holds the results of the tests, and what is filed is the signed record.
   const first = list.find((i) => !i.done && ['change', 'steps', 'tests'].includes(i.id))?.id;

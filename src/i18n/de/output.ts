@@ -182,7 +182,15 @@ export const output: Translation<typeof en> = {
     byApp: {
       done: {
         title: 'Von StrataProx erledigt',
-        text: 'Was seine Skripte tun, von selbst abgehakt. Bleibt danach ein Schritt offen, wurde er ausgelassen: Erledige ihn von Hand, oder führe das Skript nochmals aus.',
+        text: 'Was seine Skripte getan haben, von selbst abgehakt.',
+      },
+      left: {
+        title: (n) =>
+          n === 1
+            ? '1 Schritt haben die Skripte ausgelassen'
+            : `${n} Schritte haben die Skripte ausgelassen`,
+        text: 'Zum Beispiel, weil eine Frage leer blieb. Führe das Skript nochmals aus und beantworte sie, oder erledige den Schritt von Hand und hake ihn ab.',
+        again: 'Skript unter „Server einrichten“ nochmals ausführen',
       },
       todo: {
         title: 'Was StrataProx tun wird',
@@ -310,8 +318,7 @@ export const output: Translation<typeof en> = {
     },
     checked: {
       title: 'Wird für dich geprüft',
-      text: 'Hier ist nichts zu tun: Die Prüfung in der Etappe Prüfen liest dies von den Servern und hakt es ab.',
-      go: 'Zur Prüfung',
+      text: 'Von Hand ist nichts zu tun: StrataProx liest dies von den Servern und hakt es ab.',
       byHand: 'Von Hand prüfen',
     },
     embeds: {
@@ -363,6 +370,7 @@ export const output: Translation<typeof en> = {
   },
   summary: {
     checklist: 'Fortschritt',
+    stepsOpen: (n) => (n === 1 ? '1 ist offen' : `${n} sind offen`),
     stepsDone: (done, total) => `${done} von ${total} Schritten erledigt`,
     topology: 'Topologie',
     openIssues: (n) => `Offene Befunde (${n})`,
@@ -471,6 +479,9 @@ export const output: Translation<typeof en> = {
       missing: (n, all) => `${n} von ${all} Zeilen haben noch keinen Preis.`,
       page: 'Zur Zusammenfassung auf einer Seite',
     },
+    nothing: 'Nichts zu bestellen',
+    isOrdered: 'Bestellt',
+    allOrdered: 'Alles ist bestellt oder schon da',
     have: 'Schon vorhanden',
     orderIt: 'Bestellen',
     there: (n) => `Schon vorhanden oder nicht nötig (${n})`,
@@ -537,6 +548,9 @@ export const output: Translation<typeof en> = {
       'Für Outlook, Google und andere Kalender: jede Aufgabe an ihrem Tag, mit Erinnerung um neun. Sie enthält die Titel und wer zuständig ist, nicht die Anleitungen. Lade sie erneut herunter, wenn du eine Aufgabe geändert hast.',
     calendarText: 'Wie es geht, steht in StrataProx, auf der Seite Betrieb.',
     task: {
+      undo: 'Rückgängig',
+      undoRead:
+        'Ein Auslesen der Server hat es eingetragen. Zeigt es das nächste wieder, kommt es zurück; willst du selbst entscheiden, wähle „Aufgabe ändern“.',
       byHand: 'Nur ich erledige sie, nicht das Lesen der Server',
       own: 'eigene Aufgabe',
       once: 'einmal',
@@ -868,6 +882,8 @@ export const output: Translation<typeof en> = {
       isLater: 'später',
       after: (what) => `Kommt nach „${what}“.`,
       go: 'Dorthin',
+      whatIsOpen: 'Was offen ist',
+      doHere: 'Hier erledigen',
       tick: 'Ist abgelegt',
       untick: 'Zurücknehmen',
       getRecord: 'Protokoll herunterladen',
@@ -891,6 +907,11 @@ export const output: Translation<typeof en> = {
           title: 'Schritte des Plans',
           done: 'Alle sind abgehakt.',
           open: (done, total) => `${done} von ${total} sind abgehakt.`,
+        },
+        once: {
+          title: 'Einmalig, bevor andere damit arbeiten',
+          done: 'Alles ist erledigt.',
+          open: (done, total) => `${done} von ${total} sind erledigt.`,
         },
         tests: {
           title: 'Tests',

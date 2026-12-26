@@ -576,6 +576,9 @@ export const service: Translation<typeof en> = {
       ready: 'Du kannst jetzt VMs darauf anlegen.',
       noStorage: 'Es gibt noch keinen Speicher für VMs: Das kommt als Nächstes.',
       earlyText: 'Was sie getan hat, bleibt. Der Rest geht von Hand, mit den Schritten unten.',
+      goOn: 'Weiter mit dem, was offen ist',
+      goVerify: 'Weiter mit den Tests',
+      goHandover: 'Weiter zur Übergabe',
       firstVm: 'Die erste VM erstellen',
       toOperation: 'Zum Betrieb',
       open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
@@ -753,8 +756,8 @@ export const service: Translation<typeof en> = {
           text: 'An ihnen wurde nichts geändert. Um sie zu verwenden, führe das Skript erneut aus: Es fragt noch einmal. Sollen sie draussen bleiben, plane in der Planung weniger Disks pro Server.',
         },
         finish: {
-          title: () => 'das Ergebnis mit dem Plan vergleichen',
-          text: 'Jeder Server ist fertig. Beende nach dem Vergleich die Bereitstellung: Das entfernt ihren Schlüssel von den Servern.',
+          title: () => 'das Ergebnis ansehen und die Bereitstellung beenden',
+          text: 'Jeder Server ist fertig, und der Vergleich mit dem Plan liegt vor. Das Beenden entfernt den Schlüssel von den Servern; danach geht der Plan weiter.',
         },
       },
       path: {
@@ -840,8 +843,6 @@ export const service: Translation<typeof en> = {
       },
       again: 'Einen Schritt prüfen oder wiederholen',
       againText: 'Nur nötig, wenn am Server etwas geändert wurde oder etwas schiefging.',
-      thenEnd:
-        'Passt es, beende unten die Bereitstellung. Das entfernt den Schlüssel von den Servern.',
     },
     auto: {
       timer:
@@ -1070,7 +1071,8 @@ export const service: Translation<typeof en> = {
       hint: 'Bei jedem Server steht, was als Nächstes kommt. Server, die nicht an der Reihe sind, sind abgeblendet.',
       allRan:
         'Jedes Skript ist gelaufen, aber es ist nicht alles da, was im Plan steht: Bei den Servern mit einer Warnung steht, was fehlt.',
-      allDone: 'Jeder Server ist fertig. Vergleiche das Ergebnis mit dem Plan.',
+      allDone:
+        'Jeder Server ist fertig. StrataProx hat sie nach dem letzten Skript gelesen und mit dem Plan verglichen. Passt es, beende die Bereitstellung.',
       next: {
         connect: 'Als Nächstes: verbinden',
         setup: 'Als Nächstes: das Setup-Skript, bis nichts mehr zu ändern ist',
@@ -1111,7 +1113,6 @@ export const service: Translation<typeof en> = {
       backupLater:
         'Der Backup-Server bekam seine Adresse erst, nachdem diese Bereitstellung begonnen hatte; sein Skript läuft also von Hand.',
       backupGo: 'Die Adresse eintragen',
-      check: 'Mit dem Plan vergleichen',
     },
     servers: {
       apply: {

@@ -207,6 +207,9 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
       'Ceph: HEALTH_WARN',
     ]);
     expect(r.failing).toContain('cluster.verify');
+    // Beside the step it says why it is not ticked.
+    expect(r.reasons['cluster.verify']!.length).toBeGreaterThan(0);
+    for (const k of r.passing) expect(r.reasons).not.toHaveProperty([k]);
     delete servers['3'];
     expect(check(config, servers).cluster[0]).toEqual({
       state: 'unknown',

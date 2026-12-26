@@ -39,6 +39,7 @@ const parts = (e: Engine): Record<ScriptStep, [title: string, steps: string[]][]
       [c.notifications, ['alerts.target']],
       [c.ceph, ['storage.ceph-install', 'storage.ceph-init']],
       [c.osds, ['storage.ceph-osd']],
+      [c.cephMail, ['alerts.ceph']],
       [c.zfs, ['storage.zfs-pools']],
       [c.shares, ['storage.']],
       [c.backup, ['backup.pbs-connect', 'backup.encryption', 'backup.job']],
@@ -79,6 +80,7 @@ function laterSteps(e: Engine, line: string): string[] {
   if (line === l.paperKey) return ['backup.encryption'];
   if (line === l.oldKey) return ['backup.encryption', 'backup.job'];
   if (line.startsWith('pveum passwd ')) return ['security.admins'];
+  if (line === l.cephMail) return ['alerts.ceph'];
   if (line === l.notify || like(l.notifyFill) !== null) return ['alerts.target'];
   if (like(l.sshKeys) !== null) return ['security.ssh'];
   const storage = like(l.storage);

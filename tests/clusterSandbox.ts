@@ -57,6 +57,10 @@ export function clusterSandbox(
       .join('\n') + '\n',
   );
   writeFileSync(join(state, 'log'), '');
+  // The admins have passwords and Ceph mails already: only the tests about them take that away.
+  mkdirSync(join(root, 'etc/pve/priv'), { recursive: true });
+  writeFileSync(join(root, 'etc/pve/priv/shadow.cfg'), 'alice:hash:\nbob:hash:\n');
+  writeFileSync(join(state, 'mail-host'), 'mail.example.com\n');
   const stub = (name: string, body: string) => {
     writeFileSync(
       join(bin, name),
@@ -97,6 +101,7 @@ esac`,
     shift 2; o=; while [ $# -gt 1 ]; do k="\${1#--}"; [ "$k" = subnet ] && k=cidr; o="$o,\\"$k\\":\\"$2\\""; shift 2; done
     echo "$path {\${o#,}}" >> "$S/objects" ;;
   set) log "$@"; [ "$2" != /cluster/sdn ] || rm -f "$S/unapplied"
+    if [ "$2" = /access/password ]; then mkdir -p "$STRATAPROX_ROOT/etc/pve/priv"; echo "\${4%@*}:hash:" >> "$STRATAPROX_ROOT/etc/pve/priv/shadow.cfg"; fi
     case "\${4:-}" in
       secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
       shutdown_policy=*) printf '{"shutdown_policy": "%s"}' "\${4#*=}" > "$S/ha" ;;
@@ -165,6 +170,11 @@ esac`,
   "mgr metadata") printf '['; sep=; while read -r m; do printf '%s{"name":"%s"}' "$sep" "$m"; sep=,; done < <(cat "$S/mgrs" 2>/dev/null); printf ']' ;;
   "--version ") cat "$S/ceph-version" 2>/dev/null; true ;;
   "osd pool") cat "$S/pools" 2>/dev/null; true ;;
+  "config get") cat "$S/mail-host" 2>/dev/null; true ;;
+  "config set") log "$@"; [ "$4" != mgr/alerts/smtp_host ] || echo "$5" > "$S/mail-host" ;;
+  "config rm") log "$@"; rm -f "$S/mail-host" ;;
+  "mgr module"|"alerts send") log "$@" ;;
+  "health detail") [ ! -e "$S/no-mail" ] || echo "[WRN] ALERTS_SMTP_ERROR: unable to send alert email" ;;
 esac`,
   );
   stub(

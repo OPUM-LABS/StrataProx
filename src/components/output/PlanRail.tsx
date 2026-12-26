@@ -1,8 +1,12 @@
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { Check } from 'lucide-react';
+import { useMemo } from 'react';
+import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
 import { stageProgress, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useT } from '../../i18n/index.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import { isOrdered } from '../../lib/ordered.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useDeployMode } from '../../lib/deployMode.ts';
@@ -14,7 +18,7 @@ interface PlanRailProps {
   onSelect: (tab: OutputTab) => void;
 }
 
-/** The plan's stages in order with their progress; export sits apart at the end. */
+/** The plan's stages in order with their progress; what is no step of it sits apart. */
 export function PlanRail({ current, onSelect }: PlanRailProps) {
   const plan = useDeploymentPlan();
   const state = useProject((s) => s.checklistState);
@@ -24,29 +28,42 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   const running = useProject((s) => s.config.meta.running);
   const mode = useDeployMode();
   const fromApp = canDeploy && !running && mode === 'app';
+  const locale = useLocale();
+  const config = useProject((s) => s.config);
+  const network = useNetworkPlan();
+  const wanted = useMemo(
+    () => toOrder(billOfMaterials(config, network, locale, { prices: false })),
+    [config, network, locale],
+  );
+  const ordered = isOrdered(wanted, state);
 
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
       <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
         {/* A running cluster is handed over with its documents. */}
-        {OUTPUT_TABS.filter((x) => !(running && x === 'export')).map((tab, i) => {
+        {OUTPUT_TABS.filter((x) => !(running && x === 'export')).map((tab) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];
-          const work = tab !== 'overview' && tab !== 'order' && tab !== 'export';
+          /** To read or to pass on: nothing in it gets done, so it has no number. */
+          const apart = tab === 'overview' || tab === 'export';
+          const work = !apart && tab !== 'order';
           const p = work ? stageProgress(plan, tab as WorkStage, state) : null;
-          const complete = p !== null && p.total > 0 && p.done === p.total;
+          const complete =
+            tab === 'order' ? ordered : p !== null && p.total > 0 && p.done === p.total;
           const sub =
             tab === 'overview'
               ? t.output.view.overviewRail
               : tab === 'order'
-                ? t.output.view.orderRail
+                ? !ordered
+                  ? t.output.view.orderRail
+                  : t.output.order[wanted.length === 0 ? 'nothing' : 'isOrdered']
                 : tab === 'export'
                   ? t.output.view.exportRail
                   : t.output.view.progress(p!.done, p!.total);
           return (
             <li
               key={tab}
-              className={`shrink-0 ${tab === 'export' ? 'lg:mt-2 lg:border-t lg:border-slate-200 lg:pt-2 lg:dark:border-slate-800' : ''}`}
+              className={`shrink-0 ${tab === 'export' ? 'lg:mt-2 lg:border-t lg:border-slate-200 lg:pt-2 lg:dark:border-slate-800' : tab === 'overview' ? 'lg:mb-2 lg:border-b lg:border-slate-200 lg:pb-2 lg:dark:border-slate-800' : ''}`}
             >
               <button
                 type="button"
@@ -70,17 +87,17 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
                   {complete ? (
                     <Check
                       className="h-4 w-4"
-                      aria-label={t.output.view.progress(p.done, p.total)}
+                      aria-label={p ? t.output.view.progress(p.done, p.total) : sub}
                     />
-                  ) : tab === 'export' ? (
+                  ) : apart ? (
                     <Icon className="h-3.5 w-3.5" aria-hidden />
                   ) : (
-                    i + 1
+                    OUTPUT_TABS.indexOf(tab)
                   )}
                 </span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
-                    {tab !== 'export' && <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />}
+                    {!apart && <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />}
                     {stageText(t, tab, isCluster, fromApp).title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">

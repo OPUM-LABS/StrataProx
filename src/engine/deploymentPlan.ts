@@ -131,7 +131,15 @@ const PREPARE = new Set(['install.iso', 'install.machine', 'install.answers', 'i
 const PER_NODE_PHASES = new Set(['repos', 'network']);
 const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested', 'features.lldp']);
 
-function stageOf(step: ChecklistStep, fabric: boolean): WorkStage {
+/** Once, but after the deployment: they need people who have signed in, or VMs. */
+const AFTER = new Set(['security.2fa', 'ha.resources']);
+/** The firewall first, then the people, the VMs that move in, their HA, and what comes round again. */
+const turnOf = (s: ChecklistStep): number =>
+  s.every ? 4 : s.id === 'ha.resources' ? 3 : s.id === 'security.2fa' ? 1 : s.id.startsWith('operate.firewall') ? 0 : 2; // prettier-ignore
+
+function stageOf(step: ChecklistStep, fabric: boolean, running: boolean): WorkStage {
+  // A cluster that ran before was not set up here: nobody asks for them.
+  if (AFTER.has(step.id) && !running) return 'operate';
   if (step.phase === 'prep' || PREPARE.has(step.id)) return 'prepare';
   if (step.phase === 'validate') return 'verify';
   if (step.phase === 'operate') return 'operate';
@@ -171,7 +179,8 @@ export function buildDeploymentPlan(
   const ct = MESSAGES[locale].engine.checklist;
   const per = ct.perServer;
   const fabric = renderSdnFabricSteps(config, plan, locale);
-  const byStage = (stage: WorkStage) => steps.filter((s) => stageOf(s, fabric !== null) === stage);
+  const byStage = (stage: WorkStage) =>
+    steps.filter((s) => stageOf(s, fabric !== null, config.meta.running === true) === stage);
 
   // ------------------------------------------------------------- prepare
   const prepare = byStage('prepare').map((s) => {
@@ -366,9 +375,16 @@ export function buildDeploymentPlan(
     return step;
   });
 
+  // HA is set per VM: as long as the servers say that there is none, there is nothing to do.
+  const lists = Object.values(currentReads(servers)).flatMap((f) => f.guests.list ?? null);
+  const told = Object.values(currentReads(servers)).some((f) => f.guests.list !== null);
+  const noGuests = told && lists.every((g) => g === null);
   const tasks = adjustedSteps(
     config,
-    byStage('operate').map((s) => plain(s)),
+    byStage('operate')
+      .filter((s) => !(noGuests && s.id === 'ha.resources'))
+      .sort((a, b) => turnOf(a) - turnOf(b))
+      .map((s) => plain(s)),
   );
   const done = leaveOutDone(config, servers, {
     nodes,

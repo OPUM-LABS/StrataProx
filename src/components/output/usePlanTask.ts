@@ -129,7 +129,11 @@ export function usePlanTask({
           go: () =>
             onGo(
               at,
-              task.step.kind === 'script' ? 'plan-by-app' : `plan-${task.step.key}`,
+              task.step.kind === 'script'
+                ? fromApp
+                  ? 'plan-left'
+                  : 'plan-by-app'
+                : `plan-${task.step.key}`,
               Number(task.step.key.split('@')[1] ?? 1),
             ),
         };

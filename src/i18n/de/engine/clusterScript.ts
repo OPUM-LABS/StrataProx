@@ -28,6 +28,7 @@ export const clusterScript: Translation<typeof en> = {
     joins: 'Server im Cluster',
     ceph: 'Ceph',
     osds: 'Ceph-OSDs und Pool',
+    cephMail: 'Zustand von Ceph per Mail',
     firewall: 'Firewall (ausgeschaltet geschrieben)',
     admins: 'Admin-Benutzer',
     notifications: 'Benachrichtigungen',
@@ -46,6 +47,8 @@ export const clusterScript: Translation<typeof en> = {
       'Benachrichtigungen: dieses Skript erneut ausführen, sobald die Angaben vorliegen (Server, Anmeldung oder Token).',
     notifyFill: (target) =>
       `Benachrichtigungen: noch etwas auszufüllen: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten`,
+    cephMail:
+      'Zustand von Ceph per Mail: Die Testmail ging nicht hinaus, oder etwas wurde nicht beantwortet. Der Mailserver muss SSL auf Port 465 annehmen. Dann dieses Skript erneut ausführen.',
     qdevice: 'QDevice: Debian auf dem Witness installieren, dann dieses Skript erneut ausführen.',
     qdeviceApp:
       'QDevice: den Witness auf der Seite vorbereiten, dann diesen Schritt erneut ausführen.',
@@ -70,6 +73,12 @@ export const clusterScript: Translation<typeof en> = {
     mailPassword: 'Benachrichtigungen: Passwort für den Mailserver (leer = später):',
     gotifyUrl: 'Benachrichtigungen: Adresse des Gotify-Servers, mit https:// (leer = später):',
     gotifyToken: 'Benachrichtigungen: Token der Anwendung in Gotify (leer = später):',
+    cephServer: 'Zustand von Ceph per Mail: Adresse des Mailservers (leer = später):',
+    cephTo: 'Zustand von Ceph per Mail: wer die Mails bekommt (leer = später):',
+    cephUser:
+      'Zustand von Ceph per Mail: Benutzername für den Mailserver (leer = er braucht keine Anmeldung):',
+    cephPassword: 'Zustand von Ceph per Mail: Passwort für den Mailserver (leer = später):',
+    adminPassword: 'Erstes Passwort für %s, mindestens 8 Zeichen (leer = später):',
     password: (id) => `${id}: Passwort oder Token-Geheimnis:`,
     witness: 'Adresse des QDevice-Hosts (leer = später):',
     export: (id, path) => `${id}: freigegebener Pfad auf dem NAS [${path}]:`,
@@ -199,8 +208,10 @@ export const clusterScript: Translation<typeof en> = {
     groupExists: '= Gruppe %s besteht',
     aclExists: '= Gruppe %s hat die Rolle Administrator auf /',
     userExists: '= Benutzer %s besteht',
-    noAdmins:
-      '! Keine Admin-Namen im Plan (Schritt Administration, „Admin-Zugriff“): die Benutzer von Hand anlegen.',
+    hasPassword: '= %s hat ein Passwort',
+    shortPassword: 'i Proxmox VE verlangt mindestens 8 Zeichen.',
+    cephMailThere: '= Ceph meldet seinen Zustand per Mail',
+    cephMailTest: '  sende eine Testmail an %s …',
     later: 'Noch von dir zu tun:',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual: (replication, san) =>

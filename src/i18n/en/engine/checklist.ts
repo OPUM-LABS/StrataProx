@@ -514,7 +514,7 @@ export const checklist = {
     titleRules: 'Add HA resources and node affinity rules',
     titleGroups: 'Add HA groups and resources',
     detailRules:
-      'Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources.',
+      'Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.',
     detailGroups: 'Create HA groups for server preferences, then add guests as HA resources.',
   },
 
@@ -760,7 +760,7 @@ export const checklist = {
   'security.admins': {
     title: 'Create the admin users',
     detail: (count: number, local: boolean) =>
-      `${count > 0 ? 'One named account per person' : 'One named account per person (enter the names in the design, Administration step)'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
+      `${count > 0 ? 'One named account per person' : 'The design has no names of admins, so only root signs in. For a test lab that is fine: tick it. Otherwise enter the names in the design, Administration step, and run the cluster script again. One named account per person'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
     realmComment: (realm: string) =>
       `# the realm ${realm} must exist first: Datacenter → Permissions → Realms`,
     groupComment: 'Proxmox VE administrators',
@@ -838,7 +838,7 @@ export const checklist = {
   'alerts.ceph': {
     title: 'Mail Ceph’s health warnings',
     detail:
-      'The Proxmox VE notifications do not cover Ceph’s own health. Ceph’s alerts module mails a warning when the health changes, checked every 5 minutes. The password goes in as a placeholder: replace it when you run the line.',
+      'The Proxmox VE notifications do not cover Ceph’s own health. Ceph’s alerts module mails a warning when the health changes, checked every 5 minutes. The cluster script sets it up and sends a test mail. The password goes in as a placeholder: replace it when you run the line.',
     sslComment: '# the module speaks SSL only, no STARTTLS',
     testComment: '# mails the current health as a test',
   },

@@ -66,8 +66,12 @@ describe('admin users and 2FA', () => {
   it('sets the users up before the firewall, in the cluster stage', () => {
     const c = cleanConfig({ security: { admins: ['alice'] } });
     const ids = buildDeploymentPlan(c, planNetwork(c)).cluster.map((s) => s.id);
-    expect(ids.indexOf('security.admins')).toBeLessThan(ids.indexOf('security.2fa'));
-    expect(ids.indexOf('security.2fa')).toBeLessThan(ids.indexOf('security.firewall'));
+    expect(ids).toContain('security.admins');
+    expect(ids.indexOf('security.admins')).toBeLessThan(ids.indexOf('security.firewall'));
+    // It needs people who have signed in, so it comes after the deployment.
+    expect(ids).not.toContain('security.2fa');
+    const { operate } = buildDeploymentPlan(c, planNetwork(c));
+    expect(operate.map((s) => s.id)).toContain('security.2fa');
   });
 
   it('backs up with a PBS token limited to the datastore', () => {

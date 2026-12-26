@@ -31,6 +31,7 @@ import {
   type CableKind,
   type NicSpeed,
 } from '../../model/schema.ts';
+import { isOrdered, orderKey } from '../../lib/ordered.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -63,6 +64,8 @@ export function OrderView() {
   const [asked, setAsked] = useState(false);
   const prices = asked || config.order?.prices !== undefined;
   const wanted = toOrder(lines);
+  const ticks = useProject((s) => s.checklistState);
+  const setStep = useProject((s) => s.setChecklistStep);
   const there = lines.filter((l) => l.there);
   const open = wanted.filter((l) => l.open);
   const of = (g: BomGroup) => wanted.filter((l) => l.group === g);
@@ -143,6 +146,17 @@ export function OrderView() {
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
       {wanted.length > 0 && <OrderDocumentSection lines={lines} />}
+      {wanted.length > 0 && !config.meta.running && (
+        <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={isOrdered(wanted, ticks)}
+            onChange={(e) => setStep(orderKey(wanted), e.target.checked)}
+            className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
+          />
+          {o.allOrdered}
+        </label>
+      )}
       {there.length > 0 && (
         <Fold title={o.there(there.length)} text={o.thereText}>
           <Lines lines={there} />

@@ -512,7 +512,7 @@ export const checklist: Translation<typeof en> = {
     titleRules: 'HA-Ressourcen und Knoten-Affinitätsregeln hinzufügen',
     titleGroups: 'HA-Gruppen und Ressourcen hinzufügen',
     detailRules:
-      'Proxmox VE 9 ersetzt HA-Gruppen durch HA-Regeln: Knoten-/Ressourcen-Affinität unter Rechenzentrum → HA → Affinitätsregeln festlegen, dann Gäste als HA-Ressourcen hinzufügen.',
+      'Proxmox VE 9 ersetzt HA-Gruppen durch HA-Regeln: Knoten-/Ressourcen-Affinität unter Rechenzentrum → HA → Affinitätsregeln festlegen, dann Gäste als HA-Ressourcen hinzufügen. Bei VMs, die hier mit eingeschalteter HA entstehen, ist die Ressource schon dabei.',
     detailGroups:
       'HA-Gruppen für Serverpräferenzen anlegen, dann Gäste als HA-Ressourcen hinzufügen.',
   },
@@ -756,7 +756,7 @@ export const checklist: Translation<typeof en> = {
   'security.admins': {
     title: 'Admin-Benutzer anlegen',
     detail: (count, local) =>
-      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Ein persönliches Konto pro Person (die Namen in der Planung eintragen, Schritt Administration)'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
+      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Die Planung hat keine Namen von Admins, also meldet sich nur root an. Für ein Testlabor ist das in Ordnung: hake es ab. Sonst die Namen in der Planung eintragen, Schritt Administration, und das Cluster-Skript erneut ausführen. Ein persönliches Konto pro Person'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
     realmComment: (realm) =>
       `# den Realm ${realm} zuerst einrichten: Rechenzentrum → Berechtigungen → Realms`,
     groupComment: 'Proxmox-VE-Administratoren',

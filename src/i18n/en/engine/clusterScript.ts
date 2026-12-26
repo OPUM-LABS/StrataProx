@@ -30,6 +30,7 @@ export const clusterScript = {
     joins: 'Servers in the cluster',
     ceph: 'Ceph',
     osds: 'Ceph OSDs and pool',
+    cephMail: 'Ceph health by mail',
     firewall: 'Firewall (written switched off)',
     admins: 'Admin users',
     notifications: 'Notifications',
@@ -48,6 +49,8 @@ export const clusterScript = {
       'Notifications: run this script again once you have what it asks for (server, login or token).',
     notifyFill: (target: string) =>
       `Notifications: something is still to be filled in: Datacenter → Notifications → ${target} → Edit`,
+    cephMail:
+      'Ceph health by mail: the test mail did not go out, or something was not answered. The mail server has to take SSL on port 465. Then run this script again.',
     qdevice: 'QDevice: install Debian on the witness, then run this script again.',
     qdeviceApp: 'QDevice: prepare the witness on the page, then run this step again.',
     sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
@@ -69,6 +72,12 @@ export const clusterScript = {
     mailPassword: 'Notifications: password for the mail server (empty = later):',
     gotifyUrl: 'Notifications: address of the Gotify server, with https:// (empty = later):',
     gotifyToken: 'Notifications: token of the application in Gotify (empty = later):',
+    cephServer: 'Ceph health by mail: address of the mail server (empty = later):',
+    cephTo: 'Ceph health by mail: who gets the mails (empty = later):',
+    cephUser: 'Ceph health by mail: user name for the mail server (empty = it needs no login):',
+    cephPassword: 'Ceph health by mail: password for the mail server (empty = later):',
+    /** With %s, filled in by the script. */
+    adminPassword: 'First password for %s, 8 characters or more (empty = later):',
     password: (id: string) => `${id}: password or token secret:`,
     witness: 'Address of the QDevice witness (empty = later):',
     export: (id: string, path: string) => `${id}: exported path on the NAS [${path}]:`,
@@ -193,8 +202,10 @@ export const clusterScript = {
     groupExists: '= Group %s exists',
     aclExists: '= Group %s has the Administrator role on /',
     userExists: '= User %s exists',
-    noAdmins:
-      '! No admin names in the plan (Administration step, “Admin access”): add the users by hand.',
+    hasPassword: '= %s has a password',
+    shortPassword: 'i Proxmox VE wants 8 characters or more.',
+    cephMailThere: '= Ceph mails its health',
+    cephMailTest: '  sending a test mail to %s …',
     later: 'Still to do by you:',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual: (replication: boolean, san: boolean) =>

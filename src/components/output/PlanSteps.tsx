@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronRight, ListChecks, TerminalSquare } from 'lucide-react';
+import { CalendarClock, ChevronRight, CircleAlert, ListChecks, TerminalSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useExpert } from '../../lib/expert.ts';
@@ -155,7 +155,16 @@ export function StepBody({ step }: { step: PlanStep }) {
 }
 
 /** Steps done elsewhere (by a script or the check): one line each, the manual way folded. */
-function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) {
+function CompactSteps({
+  steps,
+  byHand,
+  reasons = {},
+}: {
+  steps: PlanStep[];
+  byHand: string;
+  /** Why a step is not ticked. */
+  reasons?: Record<string, string[]>;
+}) {
   const expert = useExpert();
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
@@ -175,6 +184,11 @@ function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) 
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-sm font-medium">{step.title}</p>
+              {!done && reasons[step.key] && (
+                <p className="text-sm text-amber-800 dark:text-amber-300">
+                  {reasons[step.key]!.join(' ')}
+                </p>
+              )}
               <details className="group/hand print:hidden" open={expert || undefined}>
                 <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-xs font-medium text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400">
                   <ChevronRight
@@ -218,50 +232,110 @@ export function HandSteps({ steps }: { steps: PlanStep[] }) {
   );
 }
 
-/** From the app: what its scripts do, ticked by themselves. */
-export function AppSteps({ steps }: { steps: PlanStep[] }) {
+/**
+ * From the app: what its scripts do, ticked by themselves. Once they have run, what they left out
+ * is no part of what is done: it stands above, by itself.
+ */
+export function AppSteps({
+  steps,
+  ran,
+  onServers,
+}: {
+  steps: PlanStep[];
+  /** All scripts are through. */
+  ran: boolean;
+  /** To the page where the scripts run. */
+  onServers?: () => void;
+}) {
   const t = useT();
   const state = useProject((s) => s.checklistState);
   const own = steps.filter((s) => s.kind === 'script');
+  const left = own.filter((s) => !isDone(state, s.key));
+  const done = own.filter((s) => isDone(state, s.key));
+  const { byApp } = t.output.view;
+  const icon = (
+    <TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />
+  );
   if (own.length === 0) return null;
-  const { done, todo } = t.output.view.byApp;
-  // Nothing of it ran yet: it says what will come.
-  const a = own.some((s) => isDone(state, s.key)) ? done : todo;
+  // Still under way: some of it is done, the rest comes.
+  if (left.length > 0 && !ran)
+    return (
+      <FormSection
+        id="plan-by-app"
+        title={byApp.todo.title}
+        // Nothing in it is for the reader: it opens for whoever is curious.
+        startsFolded
+        description={byApp.todo.text}
+        lead={icon}
+      >
+        <CompactSteps steps={own} byHand={t.output.view.script.byHand} />
+      </FormSection>
+    );
   return (
-    <FormSection
-      id="plan-by-app"
-      title={a.title}
-      // Nothing in it is for the reader: it opens for whoever is curious.
-      startsFolded
-      description={a.text}
-      done={own.every((s) => isDone(state, s.key))}
-      lead={<TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
-    >
-      <CompactSteps steps={own} byHand={t.output.view.script.byHand} />
-    </FormSection>
+    <>
+      {left.length > 0 && (
+        <FormSection
+          id="plan-left"
+          title={byApp.left.title(left.length)}
+          description={byApp.left.text}
+          lead={<CircleAlert className="h-5 w-5 text-amber-600 dark:text-amber-400" aria-hidden />}
+        >
+          <CompactSteps steps={left} byHand={t.output.view.script.byHand} />
+          {onServers && (
+            <div>
+              <Button onClick={onServers}>{byApp.left.again}</Button>
+            </div>
+          )}
+        </FormSection>
+      )}
+      {done.length > 0 && (
+        <FormSection
+          id="plan-by-app"
+          title={byApp.done.title}
+          startsFolded
+          description={byApp.done.text}
+          done
+          lead={icon}
+        >
+          <CompactSteps steps={done} byHand={t.output.view.script.byHand} />
+        </FormSection>
+      )}
+    </>
   );
 }
 
-/** The steps the check in the Verify stage proves. */
-export function CheckedSteps({ steps, onCheck }: { steps: PlanStep[]; onCheck: () => void }) {
+/** The steps a read of the servers proves; those it does not, with the reason. */
+export function CheckedSteps({
+  steps,
+  reasons,
+  ran,
+  children,
+}: {
+  steps: PlanStep[];
+  /** What the last read says about those that do not pass, by step. */
+  reasons: Record<string, string[]>;
+  /** The servers are set up, so what is open now needs a look. */
+  ran: boolean;
+  /** Reads the servers again, right here. */
+  children: ReactNode;
+}) {
   const t = useT();
   const state = useProject((s) => s.checklistState);
   const c = t.output.view.checked;
   const checked = steps.filter((s) => s.kind === 'check');
   if (checked.length === 0) return null;
+  const open = checked.some((s) => !isDone(state, s.key));
   return (
     <FormSection
       id={`plan-checked-${checked[0]!.key}`}
       title={c.title}
-      startsFolded
+      startsFolded={!open || !ran}
       description={c.text}
-      done={checked.every((s) => isDone(state, s.key))}
+      done={!open}
       lead={<ListChecks className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
     >
-      <CompactSteps steps={checked} byHand={c.byHand} />
-      <div>
-        <Button onClick={onCheck}>{c.go}</Button>
-      </div>
+      <CompactSteps steps={checked} byHand={c.byHand} reasons={reasons} />
+      {open && children}
     </FormSection>
   );
 }

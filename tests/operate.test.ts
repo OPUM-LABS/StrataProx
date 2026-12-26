@@ -17,10 +17,15 @@ describe('the Operation page', () => {
     for (const s of SAMPLES) {
       const c = s.build().config;
       const phase = generateChecklist(c, planNetwork(c)).filter((x) => x.phase === 'operate');
-      expect(ids(c), s.id).toEqual(phase.map((x) => x.id));
+      const after = ['security.2fa', 'ha.resources'];
+      expect(ids(c).filter((id) => !after.includes(id)), s.id).toEqual(phase.map((x) => x.id)); // prettier-ignore
       // One-time steps come first, then routines, each with an interval.
       const oneTime = operate(c).filter((x) => !x.every);
-      expect(oneTime.map((x) => x.id)).toEqual(['operate.firewall-on']);
+      const ha = c.cluster.haRequired && c.cluster.deployment === 'cluster';
+      expect(oneTime.map((x) => x.id)).toEqual([
+        ...['operate.firewall-on', 'security.2fa'],
+        ...(ha ? ['ha.resources'] : []),
+      ]);
       expect(operate(c)[0]!.id).toBe('operate.firewall-on');
     }
   });
@@ -28,6 +33,8 @@ describe('the Operation page', () => {
   it('follows the plan: Ceph, backups and HA only where they are planned', () => {
     expect(ids(sample('ceph-3-node'))).toEqual([
       'operate.firewall-on',
+      'security.2fa',
+      'ha.resources',
       'operate.updates',
       'operate.backup-check',
       'operate.pbs-check',
@@ -37,6 +44,11 @@ describe('the Operation page', () => {
       'operate.capacity',
       'operate.lifecycle',
     ]);
+    // On a cluster that ran before, nobody asks for them.
+    const used = sample('ceph-3-node');
+    used.meta.running = true;
+    expect(ids(used)).not.toContain('security.2fa');
+    expect(ids(used)).not.toContain('ha.resources');
     const standalone = ids(sample('standalone'));
     expect(standalone).not.toContain('operate.ceph-health');
     expect(standalone).not.toContain('operate.capacity');

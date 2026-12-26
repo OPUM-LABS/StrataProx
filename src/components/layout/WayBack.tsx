@@ -1,25 +1,41 @@
 import { ArrowLeft, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { parseHash, toHash, type Route } from '../../lib/hashNav.ts';
 import { pageName } from '../../lib/pageName.ts';
 import { forgetWay, goBackAgain, useWayBack } from '../../lib/wayBack.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 
-/** After “Go to setting”: the way back, for as long as somebody stays in the design. */
+/**
+ * After “Go to setting”: the way back, for as long as somebody stays in the design. From a list such
+ * as the handover it stays on every page, until the list is open again.
+ */
 export function WayBack({ route }: { route: Route }) {
   const t = useT();
   const from = useWayBack();
   const guests = useProject((s) => s.guests);
-  const here = route.view === 'wizard';
+  const { activeId } = useLibraryIndex();
+  const trip = from?.trip === true;
+  const inDesign = route.view === 'wizard';
+  const there = from !== null && from.hash === toHash(route);
   // The hash changes a moment before the page does.
   useEffect(() => {
-    if (!here) return;
+    if (!inDesign || trip) return;
     return () => forgetWay();
-  }, [here]);
+  }, [inDesign, trip]);
+  /** The list was left; open again, by whatever way, the trip is over. */
+  const left = useRef(false);
+  useEffect(() => {
+    if (!trip) left.current = false;
+    else if (!there) left.current = true;
+    else if (left.current) forgetWay();
+  }, [trip, there]);
+  // The list is about one project.
+  useEffect(() => () => forgetWay(), [activeId]);
   // Also when somebody went back with the browser.
-  if (!from || !here || from.hash === toHash(route)) return null;
+  if (!from || there || !(inDesign || trip)) return null;
   return (
     <div className="fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-slate-800 print:hidden">
       <Button

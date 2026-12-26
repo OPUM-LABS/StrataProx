@@ -577,6 +577,9 @@ export const service = {
       ready: 'You can put VMs on it now.',
       noStorage: 'There is no storage for VMs yet: that is what comes next.',
       earlyText: 'What it did stays. The rest is done by hand, with the steps below.',
+      goOn: 'Go on with what is open',
+      goVerify: 'Go on with the tests',
+      goHandover: 'Go on to the handover',
       firstVm: 'Create the first VM',
       toOperation: 'To Operation',
       open: (n: number) => (n === 1 ? '1 thing is still open' : `${n} things are still open`),
@@ -753,8 +756,8 @@ export const service = {
           text: 'Nothing on them was changed. To use them, run the script again: it asks once more. If they are to stay out, plan fewer disks per server in the design.',
         },
         finish: {
-          title: () => 'compare the result with the plan',
-          text: 'Every server is done. After comparing, end the deployment: that removes its key from the servers.',
+          title: () => 'look at the result and end the deployment',
+          text: 'Every server is done, and the comparison with the plan is there. Ending removes the key from the servers; then the plan goes on.',
         },
       },
       path: {
@@ -840,7 +843,6 @@ export const service = {
       },
       again: 'Check or repeat a step',
       againText: 'Only needed when something was changed on the server or went wrong.',
-      thenEnd: 'If it fits, end the deployment below. That removes the key from the servers.',
     },
     auto: {
       timer:
@@ -1067,7 +1069,8 @@ export const service = {
       hint: 'Each server shows what comes next. Servers whose turn it is not are dimmed.',
       allRan:
         'Every script has run, but not everything of the plan is there: the servers with a warning say what is missing.',
-      allDone: 'Every server is done. Compare the result with the plan.',
+      allDone:
+        'Every server is done. StrataProx has read them after the last script and compared them with the plan. If it fits, end the deployment.',
       next: {
         connect: 'Next: connect it',
         setup: 'Next: the setup script, until nothing is left to change',
@@ -1107,7 +1110,6 @@ export const service = {
       backupLater:
         'The backup server got its address after this deployment had begun, so its script runs by hand.',
       backupGo: 'Enter the address',
-      check: 'Compare with the plan',
     },
     servers: {
       apply: {

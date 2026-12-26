@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildDeploymentPlan, isTest } from '../src/engine/deploymentPlan.ts';
+import { buildDeploymentPlan, isTest, planProgress } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { FILED, handoverList, isInstalled } from '../src/lib/handover.ts';
+import { FILED, handoverList, isInstalled, onceSteps, openSteps } from '../src/lib/handover.ts';
 import { planNext } from '../src/lib/planNext.ts';
 import { dueAfter, dueNow, localDay, routinesOf } from '../src/lib/routines.ts';
 import { decodeShare, encodeShare } from '../src/lib/shareLink.ts';
@@ -103,13 +103,16 @@ describe('the list for the handover', () => {
   it('counts what is left', () => {
     const tests = plan.verify.filter(isTest);
     const routines = plan.operate.filter((s) => s.every);
-    const steps = all.length - tests.length - routines.length - 1;
+    const once = onceSteps(plan);
+    const steps = all.length - tests.length - routines.length - once.length - 1;
     expect(open({ findings: 3, deployment: true })).toEqual([
+      // It ends where the servers are set up, before what is left by hand.
+      'deployment 0/0',
       `steps 0/${steps}`,
+      `once 0/${once.length}`,
       `tests 0/${tests.length}`,
       'findings 3/3',
       `routines 0/${routines.length}`,
-      'deployment 0/0',
       'record 0/0',
       'filed 0/0',
     ]);
@@ -117,6 +120,35 @@ describe('the list for the handover', () => {
     expect(open({ ticks: passed })).toContain(`tests ${tests.length - 1}/${tests.length}`);
     expect(open({ routinesDone: { 'operate.updates': '2026-12-21' } })).toContain(
       `routines 1/${routines.length}`,
+    );
+  });
+
+  it('counts the steps as the plan does, and names every one that is open', () => {
+    const ticks = ticksOf([...plan.prepare, ...plan.perNode.flat()]);
+    const item = list({ ticks }).find((x) => x.id === 'steps')!;
+    const [done, total] = item.count;
+    // With the tests and the filing, that is the number on the Overview.
+    expect({ done, total: total + plan.verify.length }).toEqual(planProgress(plan, ticks));
+    const open = openSteps(plan, ticks, false);
+    expect(open).toHaveLength(total - done);
+    expect(open.map((o) => o.step.key)).toEqual(plan.cluster.map((s) => s.key));
+    expect(openSteps(plan, {}, false).find((o) => o.stage === 'node')).toMatchObject({
+      ...{ node: 1, host: plan.nodes[0]!.hostname },
+    });
+    expect(openSteps(plan, {}, true).map((o) => o.step.key)).toEqual(
+      plan.verify.filter(isTest).map((s) => s.key),
+    );
+  });
+
+  it('has what needs people or VMs after the deployment, and HA only once there are VMs', () => {
+    const ids = (p: typeof plan) => onceSteps(p).map((s) => s.id);
+    expect(ids(plan)).toEqual(['operate.firewall-on', 'security.2fa', 'ha.resources']);
+    const read = (list: unknown[]) =>
+      ({ 1: { host: 'pve1', collectedAt: '', live: {}, disks: [], guests: { list } } }) as never;
+    const network = planNetwork(config);
+    expect(ids(buildDeploymentPlan(config, network, 'en', read([])))).not.toContain('ha.resources');
+    expect(ids(buildDeploymentPlan(config, network, 'en', read([{ id: 100 }])))).toContain(
+      'ha.resources',
     );
   });
 
@@ -146,7 +178,8 @@ describe('the list for the handover', () => {
 
   it('has the record signed after the tests, and filed after that', () => {
     expect(waits()).toEqual({ record: 'steps', filed: 'record' });
-    const setUp = all.filter((s) => !isTest(s) && s.id !== FILED);
+    // What is done once after the deployment does not hold it up.
+    const setUp = [...plan.prepare, ...plan.perNode.flat(), ...plan.cluster];
     expect(waits({ ticks: ticksOf(setUp) })).toEqual({ record: 'tests', filed: 'record' });
     const tested = ticksOf(all.filter((s) => s.id !== FILED));
     // Open warnings do not hold it up: they are its open points.

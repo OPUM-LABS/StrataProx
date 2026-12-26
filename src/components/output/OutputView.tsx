@@ -41,7 +41,9 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
+import { OpenSteps } from './OpenSteps.tsx';
 import { PassOnCard } from './PassOnCard.tsx';
+import { ReadAgain } from './ReadAgain.tsx';
 import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
@@ -59,6 +61,7 @@ import { PrepareGroups } from './PrepareGroups.tsx';
 import { ServerProgress } from './ServerProgress.tsx';
 import { TestRuns } from './TestRuns.tsx';
 import { notReady, toBeReady } from '../../lib/handProgress.ts';
+import { openSteps } from '../../lib/handover.ts';
 import { GuestsBack } from './GuestsBack.tsx';
 import { RebuildNote } from '../operation/RebuildNote.tsx';
 import { stageText } from './planStages.ts';
@@ -183,20 +186,26 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
     if (toCount) setOutdated(nodes(toCount), false);
   }, [toMark, toCount, plan, setOutdated]);
 
-  const failing = usePlanTicks(deployment);
+  const { failing, reasons } = usePlanTicks(deployment);
   /** One next step at a time: first the design, as long as nothing is set up. */
   const unfinished = useOpenItems().length > 0;
   const designFirst = unfinished && !deployment && total.done === 0;
   const go: GoToPlan = (to, section, node) => {
     if (node) setSelected(node);
-    if (to === 'operate') return goToPart(section === 'plan-routines' ? section : 'op-today');
+    if (to === 'operate')
+      return goToPart(section === 'plan-routines' || section === 'op-once' ? section : 'op-today');
     onTabChange(to);
-    if (section) openSection([section]);
+    // Once every server is done, the end stands with the comparison.
+    if (section) openSection(section === 'deploy-end' ? [section, 'deploy-finish'] : [section]);
   };
   /** The deployment runs the backup server's script too. */
   const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));
   /** Its scripts are through; a step of theirs still open was left out. */
-  const ran = deploying?.allDone ?? false;
+  const ended = useProject((s) => s.deployed?.complete === true);
+  const ran = deployment ? (deploying?.allDone ?? false) : ended;
+  const nodeLeft = openSteps(plan, state, false).filter((o) => o.stage === 'node').length;
+  /** Reads the servers right where a step waits for it. */
+  const readHere = <ReadAgain link={link} primary onServers={() => onTabChange('node')} />;
   const formed =
     plan.cluster.some((s) => s.kind === 'script') &&
     plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
@@ -314,6 +323,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           )}
           <Summary
             progress={total}
+            open={!config.meta.running && total.done > 0 && <OpenSteps onGo={go} />}
             onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
           />
           <AlreadyDone steps={plan.alreadyDone} />
@@ -350,16 +360,20 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           {fromApp && (
             <>
               {deployment && <Drift deployment={deployment} act={link.act} />}
-              <DeployView
-                link={link}
-                install={install}
-                problems={problems}
-                onCheck={() => go('verify', 'plan-check')}
-              />
+              <DeployView link={link} install={install} problems={problems} />
             </>
           )}
           {!fromApp && <ServerProgress plan={plan} selected={nodeIndex} onSelect={setSelected} />}
-          <ByHand folded={fromApp} title={m.byHand} text={m.byHandText}>
+          <ByHand
+            folded={fromApp}
+            // Folded it would hide that something in it is left.
+            title={
+              ran && nodeLeft > 0
+                ? `${m.byHand}: ${t.output.summary.stepsOpen(nodeLeft)}`
+                : m.byHand
+            }
+            text={m.byHandText}
+          >
             {fromApp && plan.nodes.length > 1 && (
               <NodePicker
                 nodes={plan.nodes.map((n, i) => ({
@@ -391,7 +405,11 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               />
             )}
             {fromApp && (
-              <AppSteps key={`app-${nodeIndex}`} steps={plan.perNode[nodeIndex - 1] ?? []} />
+              <AppSteps
+                key={`app-${nodeIndex}`}
+                ran={ran}
+                steps={plan.perNode[nodeIndex - 1] ?? []}
+              />
             )}
             <HandSteps
               key={nodeIndex}
@@ -399,8 +417,11 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
             />
             <CheckedSteps
               steps={plan.perNode[nodeIndex - 1] ?? []}
-              onCheck={() => onTabChange('verify')}
-            />
+              reasons={reasons}
+              ran={ran || (!fromApp && !waiting.includes(nodeIndex - 1))}
+            >
+              {readHere}
+            </CheckedSteps>
           </ByHand>
         </>
       )}
@@ -486,10 +507,14 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               steps={plan.cluster.filter(
                 (s) => backupByApp || s.script !== plan.pbsScript?.filename,
               )}
+              ran={ran}
+              onServers={() => onTabChange('node')}
             />
           )}
           <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
-          <CheckedSteps steps={plan.cluster} onCheck={() => onTabChange('verify')} />
+          <CheckedSteps steps={plan.cluster} reasons={reasons} ran={ran || formed}>
+            {readHere}
+          </CheckedSteps>
           <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
         </>
       )}

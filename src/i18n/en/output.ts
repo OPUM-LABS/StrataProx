@@ -181,7 +181,15 @@ export const output = {
     byApp: {
       done: {
         title: 'Done by StrataProx',
-        text: 'What its scripts do, ticked by themselves. A step that stays open after they ran was left out: do it by hand, or run the script again.',
+        text: 'What its scripts did, ticked by themselves.',
+      },
+      left: {
+        title: (n: number) =>
+          n === 1
+            ? '1 step was left out by the scripts'
+            : `${n} steps were left out by the scripts`,
+        text: 'For example because a question was left empty. Run the script again and answer it, or do the step by hand and tick it.',
+        again: 'Run the script again under “Set up the servers”',
       },
       todo: {
         title: 'What StrataProx will do',
@@ -297,8 +305,7 @@ export const output = {
     },
     checked: {
       title: 'Checked for you',
-      text: 'Nothing to do here: the check in the Verify stage reads these from the servers and ticks them.',
-      go: 'Go to the check',
+      text: 'Nothing to do by hand: StrataProx reads these from the servers and ticks them.',
       byHand: 'Check by hand',
     },
     embeds: {
@@ -351,6 +358,7 @@ export const output = {
   },
   summary: {
     checklist: 'Progress',
+    stepsOpen: (n: number) => (n === 1 ? '1 is open' : `${n} are open`),
     stepsDone: (done: number, total: number) => `${done} of ${total} steps done`,
     topology: 'Topology',
     openIssues: (n: number) => `Open issues (${n})`,
@@ -456,6 +464,9 @@ export const output = {
       missing: (n: number, all: number) => `${n} of ${all} lines have no price yet.`,
       page: 'To the summary on one page',
     },
+    nothing: 'Nothing to order',
+    isOrdered: 'Ordered',
+    allOrdered: 'All of it is ordered or already there',
     have: 'Already there',
     orderIt: 'Order it',
     there: (n: number) => `Already there or not needed (${n})`,
@@ -526,6 +537,9 @@ export const output = {
       'For Outlook, Google and other calendars: every task on its day, with a reminder at nine. It holds the titles and who is responsible, not the instructions. Download it again after you change a task.',
     calendarText: 'How it is done stands in StrataProx, on the page Operation.',
     task: {
+      undo: 'Undo',
+      undoRead:
+        'A read of the servers recorded it. If the next read shows it again, it comes back; to decide yourself, choose “Change the task”.',
       byHand: 'Only I complete it, not a read of the servers',
       own: 'own task',
       once: 'once',
@@ -838,6 +852,8 @@ export const output = {
       isLater: 'later',
       after: (what: string) => `Comes after “${what}”.`,
       go: 'Go there',
+      whatIsOpen: 'What is open',
+      doHere: 'Do it here',
       tick: 'It is filed',
       untick: 'Take back',
       getRecord: 'Download the record',
@@ -860,6 +876,11 @@ export const output = {
           title: 'Steps of the plan',
           done: 'All are ticked.',
           open: (done: number, total: number) => `${done} of ${total} are ticked.`,
+        },
+        once: {
+          title: 'Once, before people work on it',
+          done: 'All is done.',
+          open: (done: number, total: number) => `${done} of ${total} are done.`,
         },
         tests: {
           title: 'Tests',

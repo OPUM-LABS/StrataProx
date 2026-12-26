@@ -40,10 +40,12 @@ interface SummaryProps {
   progress?: { done: number; total: number };
   /** Shows a reset button under the progress bar. */
   onResetProgress?: () => void;
+  /** What is not done yet, by name. */
+  open?: ReactNode;
 }
 
 /** Architecture summary (PLAN.md §9). */
-export function Summary({ progress: given, onResetProgress }: SummaryProps = {}) {
+export function Summary({ progress: given, onResetProgress, open: left }: SummaryProps = {}) {
   const locale = useLocale();
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
@@ -101,6 +103,14 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
           <div className="mt-2 h-2 overflow-hidden bg-slate-200 dark:bg-slate-800">
             <div className="h-full bg-accent-500" style={{ width: `${progress.percent}%` }} />
           </div>
+          {left && progress.done < progress.total && (
+            <details className="mt-2 text-sm print:hidden">
+              <summary className="cursor-pointer font-medium">
+                {t.output.summary.stepsOpen(progress.total - progress.done)}
+              </summary>
+              <div className="mt-2">{left}</div>
+            </details>
+          )}
           {onResetProgress && progress.done > 0 && (
             <button
               type="button"

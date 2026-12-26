@@ -1,23 +1,16 @@
-import { RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { verifyServers } from '../../engine/verifyServers.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
-import { runStep } from '../../lib/serviceApi.ts';
-import { letsIn } from '../../lib/serviceTypes.ts';
-import { serializeProject } from '../../model/projectFile.ts';
-import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
-import { serviceProjects } from '../../store/serviceProjects.ts';
+import { useT } from '../../i18n/index.ts';
+import { useProject } from '../../store/projectStore.ts';
 import type { DeploymentLink } from '../service/useDeployment.ts';
-import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { ReadLine } from '../service/ReadLine.tsx';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckResult } from './CheckResult.tsx';
 import { checkSummary } from './checkSummary.ts';
+import { ReadAgain } from './ReadAgain.tsx';
+import { useVerifyReport } from './useVerifyReport.ts';
 
 /**
  * Check the setup by reading the servers again (PLAN.md v1.5 item 3): first whether they match
@@ -34,18 +27,11 @@ export function CheckPanel({
 }) {
   const t = useT();
   const c = t.output.check;
-  const locale = useLocale();
   const now = useNow();
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
-  const network = useNetworkPlan();
   const plan = useDeploymentPlan();
-  const report = useMemo(
-    () => verifyServers(config, network, servers, locale),
-    [config, network, servers, locale],
-  );
+  const report = useVerifyReport();
 
   const titles = useMemo(() => {
     const m = new Map<string, string>();
@@ -66,19 +52,6 @@ export function CheckPanel({
   const { read, fits } = checkSummary(report, now);
 
   const deployment = link.state ?? null;
-  const reachable = deployment?.servers.filter((s) => letsIn(s, deployment.runs)) ?? [];
-  const reading = deployment?.runs.some((r) => r.step === 'read' && !r.end) ?? false;
-  const unreachable =
-    deployment?.servers.filter((s) => {
-      const last = deployment.runs.find((r) => r.server === s.index && r.step === 'read');
-      return last?.end && last.result !== 'ok';
-    }) ?? [];
-  const readAgain = () =>
-    void link.act(async () => {
-      await serviceProjects()?.pass();
-      const project = serializeProject(pickProjectData(projectStore.getState()));
-      await Promise.all(reachable.map((s) => runStep(s.index, 'read', project, locale, false)));
-    });
 
   return (
     <FormSection
@@ -87,39 +60,7 @@ export function CheckPanel({
       description={deployment ? c.introApp : c.intro}
       done={fits}
     >
-      {link.error && <Banner tone="error" title={link.error} onDismiss={link.dismiss} />}
-      {/* Whether it is needed is known once the deployment is. */}
-      {!deployment && (link.state !== undefined || link.error) && <ReadLine primary={!read} />}
-      {deployment && (
-        <div className="flex flex-col items-start gap-2">
-          {!deployment.open ? (
-            <>
-              <p className="text-sm">{c.locked}</p>
-              <Button onClick={onServers}>{c.unlock}</Button>
-            </>
-          ) : reachable.length === 0 ? (
-            <>
-              <p className="text-sm">{c.notConnected}</p>
-              <Button onClick={onServers}>{t.output.view.mode.toServers}</Button>
-            </>
-          ) : (
-            <Button
-              variant={fits ? 'secondary' : 'primary'}
-              icon={<RefreshCw className="h-4 w-4" aria-hidden />}
-              busy={reading}
-              disabled={link.busy}
-              onClick={readAgain}
-            >
-              {reading ? c.reading : c.readAgain}
-            </Button>
-          )}
-          {!reading && unreachable.length > 0 && (
-            <p className="text-sm text-red-700 dark:text-red-400">
-              {c.unreachable(unreachable.map((s) => s.hostname).join(', '))}
-            </p>
-          )}
-        </div>
-      )}
+      <ReadAgain link={link} primary={deployment ? !fits : !read} onServers={onServers} />
       <CheckResult report={report}>
         {failing.length > 0 && <p>{c.failing(failing.map((k) => titles.get(k)!).join(' · '))}</p>}
       </CheckResult>

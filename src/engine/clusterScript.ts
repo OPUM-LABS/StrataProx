@@ -57,7 +57,7 @@ import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
  *
  * Since v1.8 it also writes the day-2 setup (PLAN.md v1.8 item 3): the firewall file, still
  * switched off and never over a file that differs; the admins group with its ACL and the
- * admin users, without passwords; and the notifications by mail or Gotify, whose login or
+ * admin users, whose first passwords it asks for; and the notifications by mail or Gotify, whose login or
  * token it asks for. What is left open is listed at the end as still to do.
  *
  * Since v1.25 it also lets the servers join over SSH, sets up the QDevice, SDN, ZFS pools
@@ -630,28 +630,51 @@ export function renderClusterScript(
     'STRATAPROX_FW',
   );
 
+  // Without names in the design nobody gets an account: then it stays a decision by hand.
   const { admins, realm } = config.security;
-  const gc = MESSAGES[locale].engine.checklist['security.admins'].groupComment;
-  covers.push('security.admins');
-  out.push(
-    ...section(t.sections.admins),
-    'PVE_GROUPS="$(pveum group list --output-format json 2>/dev/null || true)"',
-    `if json_has "$PVE_GROUPS" '"groupid":"admins"'; then`,
-    `  ${msg(m.groupExists, 'admins')}`,
-    'else',
-    `  run "$FIRST" pveum group add admins --comment ${sq(gc)}`,
-    'fi',
-    'PVE_ACL="$(pveum acl list --output-format json 2>/dev/null || true)"',
-    `if json_has "$PVE_ACL" '"ugid":"admins"' '"roleid":"Administrator"' '"path":"/"'; then`,
-    `  ${msg(m.aclExists, 'admins')}`,
-    'else',
-    '  run "$FIRST" pveum acl modify / --groups admins --roles Administrator',
-    'fi',
-  );
-  if (admins.length === 0) {
-    out.push(msg(m.noAdmins));
-  } else {
-    out.push('PVE_USERS="$(pveum user list --output-format json 2>/dev/null || true)"');
+  if (admins.length > 0) {
+    const gc = MESSAGES[locale].engine.checklist['security.admins'].groupComment;
+    covers.push('security.admins');
+    out.push(
+      ...section(t.sections.admins),
+      'PVE_GROUPS="$(pveum group list --output-format json 2>/dev/null || true)"',
+      `if json_has "$PVE_GROUPS" '"groupid":"admins"'; then`,
+      `  ${msg(m.groupExists, 'admins')}`,
+      'else',
+      `  run "$FIRST" pveum group add admins --comment ${sq(gc)}`,
+      'fi',
+      'PVE_ACL="$(pveum acl list --output-format json 2>/dev/null || true)"',
+      `if json_has "$PVE_ACL" '"ugid":"admins"' '"roleid":"Administrator"' '"path":"/"'; then`,
+      `  ${msg(m.aclExists, 'admins')}`,
+      'else',
+      '  run "$FIRST" pveum acl modify / --groups admins --roles Administrator',
+      'fi',
+      'PVE_USERS="$(pveum user list --output-format json 2>/dev/null || true)"',
+      ...(realm === 'pve'
+        ? [
+            '# first_password USER: for one that has none yet; Proxmox VE wants 8 characters or more.',
+            'first_password() {',
+            '  local i',
+            '  if grep -q "^${1%@*}:" "${STRATAPROX_ROOT:-}/etc/pve/priv/shadow.cfg" 2>/dev/null; then',
+            `    ${msg(m.hasPassword, '"$1"')}`,
+            '    return 0',
+            '  fi',
+            '  if [ "$APPLY" -eq 1 ]; then',
+            '    for i in 1 2 3; do',
+            `      KIND=secret ask "$(printf ${sq(t.ask.adminPassword)} "$1")"`,
+            '      [ -n "$ANSWER" ] || break',
+            '      if [ "${#ANSWER}" -ge 8 ]; then',
+            '        if run "$FIRST" pvesh set /access/password --userid "$1" --password "$ANSWER"; then return 0; fi',
+            '        break',
+            '      fi',
+            `      ${msg(m.shortPassword)}`,
+            '    done',
+            '  fi',
+            '  LATER+=("pveum passwd $1")',
+            '}',
+          ]
+        : []),
+    );
     for (const name of admins) {
       const id = `${name}@${realm}`;
       out.push(
@@ -659,8 +682,8 @@ export function renderClusterScript(
         `  ${msg(m.userExists, id)}`,
         'else',
         `  run "$FIRST" pveum user add ${id} --groups admins`,
-        ...(realm === 'pve' ? [`  LATER+=(${sq(`pveum passwd ${id}`)})`] : []),
         'fi',
+        ...(realm === 'pve' ? [`first_password ${id}`] : []),
       );
     }
   }
@@ -832,6 +855,11 @@ export function renderClusterScript(
       `  run "$FIRST" pveceph pool create ${cephPool(config)} --size ${config.storage.ceph.replicas} --min_size 2 --pg_autoscale_mode on --add_storages`,
       'fi',
     );
+
+    if (channelsOf(config).includes('smtp')) {
+      covers.push('alerts.ceph');
+      out.push(...section(t.sections.cephMail), ...cephMail(config, locale));
+    }
   }
 
   // ------------------------------------------------------------------ zfs pools
@@ -1135,11 +1163,11 @@ function notificationTarget(
     'else',
     ...(mail
       ? [
-          take('N_SERVER', smtpServer, t.ask.mailServer),
-          take('N_TO', mailto, t.ask.mailTo, 'N_SERVER'),
+          take('N_MAIL', smtpServer, t.ask.mailServer),
+          take('N_TO', mailto, t.ask.mailTo, 'N_MAIL'),
           '  N_LOGIN=()',
           '  N_OK=1',
-          `  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask ${sq(t.ask.mailUser)}; else ANSWER=''; fi`,
+          `  if [ -n "$N_MAIL" ] && [ -n "$N_TO" ]; then ask ${sq(t.ask.mailUser)}; else ANSWER=''; fi`,
           '  N_USER="$ANSWER"',
           '  if [ -n "$N_USER" ]; then',
           `    KIND=secret ask ${sq(t.ask.mailPassword)}`,
@@ -1147,8 +1175,8 @@ function notificationTarget(
           '    # Proxmox VE sends nothing with a user name and no password.',
           '    [ -n "$ANSWER" ] || N_OK=0',
           '  fi',
-          `  if [ "$N_OK" -eq 1 ] && ${smtpServer ? '' : 'is_host "$N_SERVER" && '}[[ "$N_TO" == ?*@?* ]]; then`,
-          `    run "$FIRST" ${create('"$N_SERVER"', ['--mailto "$N_TO"', '${N_LOGIN[@]+"${N_LOGIN[@]}"}'])} || LATER+=(${sq(t.later.notify)})`,
+          `  if [ "$N_OK" -eq 1 ] && ${smtpServer ? '' : 'is_host "$N_MAIL" && '}[[ "$N_TO" == ?*@?* ]]; then`,
+          `    run "$FIRST" ${create('"$N_MAIL"', ['--mailto "$N_TO"', '${N_LOGIN[@]+"${N_LOGIN[@]}"}'])} || LATER+=(${sq(t.later.notify)})`,
         ]
       : [
           take('N_SERVER', gotifyUrl, t.ask.gotifyUrl),
@@ -1161,6 +1189,72 @@ function notificationTarget(
     '  else',
     `    LATER+=(${sq(t.later.notify)})`,
     '  fi',
+    'fi',
+  ];
+}
+
+/**
+ * Ceph mails its own health, which the notifications of Proxmox VE do not cover. What was answered
+ * for those is taken over; a test mail shows that it works, otherwise nothing of it stays.
+ */
+function cephMail(config: ProjectConfig, locale: Locale): string[] {
+  const t = MESSAGES[locale].engine.clusterScript;
+  const m = t.msg;
+  const { mailto, smtpServer } = config.notifications;
+  const key = (k: string) => `mgr/alerts/${k}`;
+  const set = (k: string, v: string) => `      run "$FIRST" ceph config set mgr ${key(k)} ${v} &&`;
+  const take = (variable: string, known: string, question: string) =>
+    known
+      ? `  ${variable}=${/^[\w@.:/-]+$/.test(known) ? known : sq(known)}`
+      : `  [ -n "\${${variable}+x}" ] || { ask ${sq(question)}; ${variable}="$ANSWER"; }`;
+  return [
+    `if have ceph && [ -n "$(timeout 30 ceph config get mgr ${key('smtp_host')} 2>/dev/null || true)" ]; then`,
+    `  ${msg(m.cephMailThere)}`,
+    'elif [ "$APPLY" -eq 0 ]; then',
+    '  CHANGES=$((CHANGES + 1))',
+    `  ${msg(m.wouldRun, '"$FIRST"', sq('ceph mgr module enable alerts'))}`,
+    'else',
+    take('N_MAIL', smtpServer, t.ask.cephServer),
+    take('N_TO', mailto, t.ask.cephTo),
+    '  # What was asked for with the notifications just now is not asked twice.',
+    `  if [ -z "\${N_USER+x}" ] && [ -n "$N_MAIL" ] && [ -n "$N_TO" ]; then`,
+    '    N_LOGIN=()',
+    `    ask ${sq(t.ask.cephUser)}; N_USER="$ANSWER"`,
+    `    if [ -n "$N_USER" ]; then KIND=secret ask ${sq(t.ask.cephPassword)}; N_LOGIN=(--username "$N_USER" --password "$ANSWER"); fi`,
+    '  fi',
+    '  MAILS=0',
+    `  if ${smtpServer ? '' : 'is_host "$N_MAIL" && '}[[ "$N_TO" == ?*@?* ]] && { [ -z "\${N_USER:-}" ] || [ -n "\${N_LOGIN[3]:-}" ]; }; then`,
+    '    # The server comes last: with it, the module begins to mail.',
+    '    if run "$FIRST" ceph mgr module enable alerts &&',
+    set('smtp_port', '465'),
+    set('smtp_ssl', 'true'),
+    '      { [ -z "${N_USER:-}" ] ||',
+    `        { run "$FIRST" ceph config set mgr ${key('smtp_user')} "$N_USER" &&`,
+    `          run "$FIRST" ceph config set mgr ${key('smtp_password')} "\${N_LOGIN[3]}"; }; } &&`,
+    set('smtp_sender', sq(`ceph@${config.network.addressing.domain}`)),
+    set('smtp_destination', '"$N_TO"'),
+    set('interval', '5m'),
+    `      run "$FIRST" ceph config set mgr ${key('smtp_host')} "$N_MAIL"; then`,
+    `      ${msg(m.cephMailTest, '"$N_TO"')}`,
+    '      # Right after it was switched on, the manager does not know the command yet.',
+    '      for _ in 1 2 3 4 5 6; do',
+    '        sleep 5',
+    '        RC=0; timeout 60 ceph alerts send >/dev/null 2>&1 || RC=$?',
+    '        if [ "$RC" -eq 124 ]; then break; fi',
+    '        [ "$RC" -eq 0 ] || continue',
+    '        # It says yes even if the mail did not go out: that shows in the health of Ceph.',
+    '        sleep 10',
+    '        grep -q ALERTS_SMTP_ERROR <<< "$(timeout 30 ceph health detail 2>/dev/null)" || MAILS=1',
+    '        break',
+    '      done',
+    '    fi',
+    '    # Half set up it would never mail, and nobody would notice. Sending once more clears its warning.',
+    '    if [ "$MAILS" -eq 0 ]; then',
+    `      ceph config rm mgr ${key('smtp_host')} >/dev/null 2>&1 || true`,
+    '      timeout 30 ceph alerts send >/dev/null 2>&1 || true',
+    '    fi',
+    '  fi',
+    `  [ "$MAILS" -eq 1 ] || LATER+=(${sq(t.later.cephMail)})`,
     'fi',
   ];
 }

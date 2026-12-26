@@ -6,6 +6,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash, openPage } from '../../lib/hashNav.ts';
 import type { OutputTab } from '../../lib/routes.ts';
+import { FILED } from '../../lib/handover.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 
@@ -40,6 +41,7 @@ export function Finished({ children }: { children: ReactNode }) {
   // Without disks for them, nobody can put a VM on it.
   const storage = left.some((s) => s.phase === 'storage');
   const ready = deployed.complete && !storage;
+  const handedOver = isDone(ticks, FILED);
   const go = (tab: OutputTab, s: PlanStep) =>
     goToElement(toHash({ view: 'output', tab }), [
       `[data-section="plan-${s.key}"]`,
@@ -60,10 +62,24 @@ export function Finished({ children }: { children: ReactNode }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {ready && (
+          {/* The plan goes on: with what is left, then its tests, and at last the handover. */}
+          {!handedOver && (
             <Button
               variant="primary"
               icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+              onClick={() =>
+                openPage({
+                  view: 'output',
+                  tab: left.length > 0 ? 'cluster' : later.length > 0 ? 'verify' : 'export',
+                })
+              }
+            >
+              {left.length > 0 ? t.goOn : later.length > 0 ? t.goVerify : t.goHandover}
+            </Button>
+          )}
+          {ready && (
+            <Button
+              variant={handedOver ? 'primary' : 'secondary'}
               onClick={() => openPage({ view: 'guests' })}
             >
               {t.firstVm}

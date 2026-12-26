@@ -64,6 +64,8 @@ export interface VerifyReport {
   passing: string[];
   /** Step keys with at least one failing check. */
   failing: string[];
+  /** Per step key that does not pass: what is wrong or not known. */
+  reasons: Record<string, string[]>;
   notCompared: NotCompared[];
   /** When the oldest of these reads was made; '' = none. */
   oldest: string;
@@ -108,6 +110,7 @@ export function verifyServers(
   const gbe = (gbps: number) => `${num(String(gbps))} GbE`;
   const nodes = allNodes(config);
   const groups = new Map<string, CheckState[]>();
+  const reasons: Record<string, string[]> = {};
   const add = (
     lines: CheckLine[],
     key: string | null,
@@ -124,6 +127,7 @@ export function verifyServers(
       ...(differs && key && { step: key }),
     });
     if (key) groups.set(key, [...(groups.get(key) ?? []), state]);
+    if (key && state !== 'pass') reasons[key] = [...(reasons[key] ?? []), text];
   };
 
   const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
@@ -581,7 +585,7 @@ export function verifyServers(
   ];
   // The oldest one says how old the result is.
   const oldest = read.map((f) => f.collectedAt).sort()[0] ?? '';
-  return { servers: serverChecks, cluster, passing, failing, notCompared, oldest };
+  return { servers: serverChecks, cluster, passing, failing, reasons, notCompared, oldest };
 }
 
 /**

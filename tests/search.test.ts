@@ -94,7 +94,8 @@ describe('the search', () => {
       const running = structuredClone(config);
       running.meta.running = true;
       const hosts = [{ node: 3, host: 'pve3', words: '192.0.2.13 PowerEdge R660 SER123' }];
-      const list = (l: Locale) => searchEntries(running, [guest], plan, l, all, hosts);
+      const its = buildDeploymentPlan(running, planNetwork(running));
+      const list = (l: Locale) => searchEntries(running, [guest], its, l, all, hosts);
       const words: Record<string, string> = {
         'free space': 'guests-usage', 'back up now': 'guest-backups', 'backup media': 'guest-backups', 'single point of failure': 'health', 'second admin': 'access-users', 'virtio-win': 'moves-help', 'virtio win': 'moves-help', dongle: 'moves', 'new vm': 'guest-new',  'storage full': 'guests-usage', 'failed disk': 'repair-disk', 'replace server': 'swap-server', 'dead server': 'repair-server',
         'maintenance mode': 'maintenance', 'migrate vm': 'maintenance', vmotion: 'maintenance', 'delete file': 'bring-back', 'restore vm': 'bring-back',
@@ -115,7 +116,7 @@ describe('the search', () => {
       const running = structuredClone(config);
       running.meta.running = true;
       const steps = (c: typeof config) =>
-        searchEntries(c, [], plan, 'en', all).filter((e) => e.group === 'step' && !e.id.startsWith('plan-operate.')); // prettier-ignore
+        searchEntries(c, [], buildDeploymentPlan(c, planNetwork(c)), 'en', all).filter((e) => e.group === 'step' && !e.id.startsWith('plan-operate.')); // prettier-ignore
       expect(steps(config).length).toBeGreaterThan(20);
       expect(steps(running)).toEqual([]);
     });

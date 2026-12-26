@@ -6,6 +6,8 @@ export interface WayBack {
   hash: string;
   /** How far the page was scrolled. */
   y: number;
+  /** From a list with several things to do elsewhere: it holds on every page, not only in the design. */
+  trip?: true;
 }
 
 let from: WayBack | null = null;
@@ -18,11 +20,16 @@ const set = (next: WayBack | null) => {
 
 /** Called before a page of the design is opened to show one setting there. */
 export function rememberWay(to: string): void {
+  // The list comes first: from there, everything else is found again.
+  if (from?.trip) return;
   const { hash } = window.location;
   // Within one page nobody is lost; a new project has nothing to go back to.
   if (hash === to || hash === '' || ['start', 'open'].includes(parseHash(hash).view)) return;
   set({ hash, y: window.scrollY });
 }
+/** Called before a list sends somebody to another page. */
+export const rememberTrip = (): void =>
+  set({ hash: window.location.hash, y: window.scrollY, trip: true });
 export const forgetWay = (): void => set(null);
 
 /** Back where it was. The page comes a moment later, and its data may take another one. */

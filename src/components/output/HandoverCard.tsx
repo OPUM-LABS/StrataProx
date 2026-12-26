@@ -1,7 +1,8 @@
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { handoverPackage, handoverRecord, packageName } from '../../engine/handoverPackage.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
+import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
@@ -9,19 +10,29 @@ import { showDay } from '../../lib/days.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { downloadBytes } from '../../lib/download.ts';
 import { goToElement } from '../../lib/focusField.ts';
-import { FILED, handoverList, isInstalled, type HandoverId } from '../../lib/handover.ts';
-import { localDay } from '../../lib/routines.ts';
+import {
+  FILED,
+  handoverList,
+  isInstalled,
+  onceSteps,
+  type HandoverId,
+} from '../../lib/handover.ts';
+import { localDay, routinesOf } from '../../lib/routines.ts';
 import { toHash } from '../../lib/routes.ts';
 import { canDeploy } from '../../lib/service.ts';
+import { rememberTrip } from '../../lib/wayBack.ts';
 import { createZip } from '../../lib/zip.ts';
 import { useBrand } from '../../store/branding.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { saveWord, wordPicture } from '../docs/saveWord.ts';
+import { TaskList } from '../operation/TaskList.tsx';
 import { useDeployment } from '../service/useDeployment.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 import { DocumentLanguage } from './DocumentLanguage.tsx';
+import { OpenSteps } from './OpenSteps.tsx';
+import { PlanSteps } from './PlanSteps.tsx';
 import type { GoToPlan } from './usePlanTask.ts';
 
 /** What a person says is done; everything else is read from the project. */
@@ -42,7 +53,8 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const change = useProject((s) => s.change !== undefined);
   const setStep = useProject((s) => s.setChecklistStep);
   const setSigned = useProject((s) => s.setRecordSigned);
-  const { counts } = useEvaluation();
+  const { counts, findings } = useEvaluation();
+  const log = useProject((s) => s.taskLog);
   const fromApp = useDeployMode() === 'app';
   // Asked whichever way is chosen now: one that was begun still has its key on the servers.
   const { state } = useDeployment(canDeploy && !running);
@@ -77,9 +89,37 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     const files = await handoverPackage(project, { locale, brand, picture: wordPicture });
     downloadBytes(packageName(project.config.meta.name, locale), createZip(files), 'application/zip'); // prettier-ignore
   };
+  /** What is left of an item, by name; what can be done right here is in it. */
+  const onTrip: GoToPlan = (...to) => {
+    rememberTrip();
+    onGo(...to);
+  };
+  // Done just now they stay, to be undone where they were pressed.
+  const today = localDay();
+  const never = routinesOf(plan.operate, routinesDone, today, log).filter(
+    (r) => r.every && (r.last ? r.last === today : !isDone(ticks, r.step.key)),
+  );
+  const parts: Partial<Record<HandoverId, ReactNode>> = {
+    steps: <OpenSteps onGo={onTrip} />,
+    tests: <OpenSteps onGo={onTrip} tests />,
+    once: <PlanSteps steps={onceSteps(plan)} level={3} />,
+    findings: (
+      <ul className="list-disc pl-4 text-sm">
+        {findings
+          .filter((f) => f.status === 'open' && f.severity !== 'info')
+          .map((f) => (
+            <li key={f.ruleId}>{f.title}</li>
+          ))}
+      </ul>
+    ),
+    routines: never.length > 0 && <TaskList routines={never} />,
+  };
+  /** Their parts hold all there is to do: no other page is needed. */
+  const HERE: readonly HandoverId[] = ['once', 'routines'];
   const go: Record<HandoverId, () => void> = {
     change: () => goToElement(toHash({ view: 'change' }), []),
     steps: () => onGo('overview'),
+    once: () => onGo('operate', 'op-once'),
     tests: () => onGo('verify', 'plan-tests'),
     // There each has its solution.
     findings: () => goToElement(toHash({ view: 'health' }), []),
@@ -150,11 +190,14 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                     {t.getRecord}
                   </Button>
                 )}
-                {!item.done && !waits && (
+                {!item.done && !waits && !HERE.includes(item.id) && (
                   <Button
                     variant={item.id === next ? 'primary' : 'secondary'}
                     icon={byHand ? undefined : <ArrowRight className="h-4 w-4" aria-hidden />}
-                    onClick={go[item.id]}
+                    onClick={() => {
+                      if (!byHand) rememberTrip();
+                      go[item.id]();
+                    }}
                   >
                     {item.id === 'filed' ? t.tick : item.id === 'record' ? t.isSigned : t.go}
                     <span className="sr-only">: {x.title}</span>
@@ -167,6 +210,18 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                   </Button>
                 )}
               </div>
+              {(!item.done || HERE.includes(item.id)) && !waits && parts[item.id] && (
+                <details
+                  key={`${item.id} ${item.id === next}`}
+                  className="basis-full pl-10 text-sm"
+                  open={item.id === next || undefined}
+                >
+                  <summary className="cursor-pointer font-medium">
+                    {HERE.includes(item.id) ? t.doHere : t.whatIsOpen}
+                  </summary>
+                  <div className="mt-2">{parts[item.id]}</div>
+                </details>
+              )}
             </li>
           );
         })}

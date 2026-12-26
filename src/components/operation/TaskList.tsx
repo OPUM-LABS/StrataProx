@@ -1,4 +1,12 @@
-import { CalendarCheck, CalendarClock, ChevronRight, Pencil, TriangleAlert } from 'lucide-react';
+import {
+  CalendarCheck,
+  CalendarClock,
+  Check,
+  ChevronRight,
+  Pencil,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { isProvable } from '../../engine/readTasks.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
@@ -107,14 +115,31 @@ function Row({ routine }: { routine: Routine }) {
             )}
           </div>
         </div>
-        <Button
-          variant={urgent ? 'primary' : 'secondary'}
-          disabled={doneToday}
-          onClick={() => record(step.key, today, { title: step.title, who: recordedBy() })}
-        >
-          {doneToday ? v.routines.isDone : v.routines.doneToday}
-          <span className="sr-only">: {step.title}</span>
-        </Button>
+        {doneToday ? (
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              <Check aria-hidden className="h-4 w-4" />
+              {v.routines.isDone}
+            </span>
+            {/* Pressed by accident: back to what was recorded before. */}
+            <Button
+              icon={<Undo2 aria-hidden className="h-4 w-4" />}
+              title={entry?.by === 'read' ? o.task.undoRead : undefined}
+              onClick={() => record(step.key, null)}
+            >
+              {o.task.undo}
+              <span className="sr-only">: {step.title}</span>
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant={urgent ? 'primary' : 'secondary'}
+            onClick={() => record(step.key, today, { title: step.title, who: recordedBy() })}
+          >
+            {v.routines.doneToday}
+            <span className="sr-only">: {step.title}</span>
+          </Button>
+        )}
       </div>
       <div className="flex flex-col gap-2 pl-8 print:hidden">
         <Fold label={o.task.how} title={step.title}>

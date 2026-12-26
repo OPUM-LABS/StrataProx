@@ -195,7 +195,9 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     box = clusterSandbox(script(config));
     box.run(['--apply']);
     box.join('pve2', 'pve3');
+    box.put('etc/pve/priv/shadow.cfg', '');
     const dry = box.run([]);
+    box.put('etc/pve/priv/shadow.cfg', 'alice:hash:\nbob:hash:\n');
     expect(dry.out).toContain('> would write /etc/pve/firewall/cluster.fw');
     expect(dry.out).toMatch(/> would run on pve1: pvesh create \S+\/endpoints\/smtp --name strataprox --server mail\.example\.com --mailto it@example\.com/); // prettier-ignore
     expect(dry.out).toContain(
@@ -371,12 +373,104 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     });
   });
 
-  it('asks for the admin names when the plan has none', () => {
+  it('leaves the admin users alone when the design has no names', () => {
     const config = sample('ceph-3-node');
     config.security.admins = [];
-    const code = renderClusterScript(config, planNetwork(config), {})!.code;
-    expect(code).toContain('No admin names in the plan');
-    expect(code).not.toContain('pveum user add');
+    const { code, covers } = renderClusterScript(config, planNetwork(config), {})!;
+    expect(code).not.toContain('pveum');
+    // Not left out by the script then, but a decision by hand.
+    expect(covers).not.toContain('security.admins');
+    const step = buildDeploymentPlan(config, planNetwork(config)).cluster.find(
+      (s) => s.id === 'security.admins',
+    )!;
+    expect(step.kind).toBe('hand');
+    expect(step.detail).toContain('only root signs in');
+  });
+
+  describe('the first passwords of the admins', () => {
+    const start = () => {
+      const config = silent(sample('ceph-3-node'));
+      config.security.admins = ['alice'];
+      const b = (box = clusterSandbox(script(config)));
+      b.run(['--apply']);
+      b.join('pve2', 'pve3');
+      b.put('etc/pve/priv/shadow.cfg', '');
+      const later = Array.from({ length: 12 }, () => '');
+      return (...answers: string[]) => b.inApp([...answers, ...later]);
+    };
+    const sets = () => box!.log().filter((l) => l.includes('/access/password'));
+
+    it('are asked for, set and never shown', () => {
+      // The first question is whether to apply the SDN.
+      const r = start()('y', 'short', 'Long enough 1');
+      expect(r.out).toContain('i Proxmox VE wants 8 characters or more.');
+      expect(sets()).toEqual([
+        'pve1: pvesh set /access/password --userid alice@pve --password Long enough 1',
+      ]);
+      expect(r.out).not.toContain('Long enough');
+      expect(r.out).not.toContain('pveum passwd');
+      expect(stepsDoneIn('cluster', r.out)).toContain('security.admins');
+      expect(box!.run(['--apply'], YES).out).toContain('= alice@pve has a password');
+      expect(sets()).toHaveLength(1);
+    });
+
+    it('can wait, and are asked for again next time', () => {
+      const again = start();
+      const r = again('y', '');
+      expect(sets()).toEqual([]);
+      expect(r.out).toContain('  pveum passwd alice@pve');
+      expect(stepsDoneIn('cluster', r.out)).not.toContain('security.admins');
+      again('Long enough 1');
+      expect(sets()).toHaveLength(1);
+    });
+  });
+
+  describe('the health of Ceph by mail', () => {
+    /** Only that part, with what the notifications before it have asked. */
+    const part = (before: string) => {
+      const config = withMail(sample('ceph-3-node'));
+      const code = script(config);
+      const start = code.indexOf(`# --- ${MESSAGES.en.engine.clusterScript.sections.cephMail}`);
+      const end = code.indexOf('\n# --- ', start + 1);
+      const r = clusterSandbox(
+        `${code.slice(0, code.indexOf('\n# --- '))}\nFIRST=pve1\n${before}\n${code.slice(start, end)}\n`,
+      );
+      r.write('mail-host', '');
+      return r;
+    };
+    const later = MESSAGES.en.engine.clusterScript.later.cephMail;
+
+    it('takes over the login of the notifications, and sends a test mail', () => {
+      box = part('N_USER=robot; N_LOGIN=(--username robot --password "S3cret phrase"); SECRETS+=("S3cret phrase")'); // prettier-ignore
+      const r = box.inApp([]);
+      const log = box.log().join('\n');
+      expect(log).toContain('ceph config set mgr mgr/alerts/smtp_user robot');
+      expect(log).toContain('ceph config set mgr mgr/alerts/smtp_password S3cret phrase');
+      expect(log).toMatch(/smtp_host mail\.example\.com\npve1: ceph alerts send$/);
+      expect(r.out).not.toContain('S3cret');
+      expect(r.out).not.toContain(later);
+      expect(stepsDoneIn('cluster', r.out)).toEqual(['alerts.ceph']);
+      expect(box.run(['--apply']).out).toContain('= Ceph mails its health');
+    });
+
+    it('asks for the login by itself when the notifications were there before', () => {
+      box = part('');
+      box.inApp(['robot', 'S3cret phrase']);
+      expect(box.log().join()).toContain('smtp_password S3cret phrase');
+    });
+
+    it('does not stay half set up when the mail does not go out', () => {
+      box = part('N_USER=; N_LOGIN=()');
+      box.write('no-mail', '');
+      const r = box.inApp([]);
+      expect(r.out).toContain(later);
+      expect(stepsDoneIn('cluster', r.out)).toEqual([]);
+      // Without its server it mails nothing, and the warning it raised goes again.
+      expect(box.log().slice(-2)).toEqual([
+        'pve1: ceph config rm mgr mgr/alerts/smtp_host',
+        'pve1: ceph alerts send',
+      ]);
+    });
   });
 
   it('never creates an OSD on a disk that holds data, and asks before each one', () => {
@@ -763,7 +857,7 @@ describe('plan with the cluster script', () => {
     );
     expect(plan.cluster.find((s) => s.id === 'cluster.join')?.script).toBe('strataprox-cluster.sh');
     expect(plan.cluster.find((s) => s.id === 'cluster.verify')?.kind).toBe('check');
-    expect(plan.cluster.find((s) => s.id === 'security.2fa')?.kind).toBe('hand');
+    expect(plan.operate.find((s) => s.id === 'security.2fa')?.kind).toBe('hand');
     const single = sample('ceph-3-node');
     single.cluster.deployment = 'standalone';
     single.storage.primary = 'zfs-replication';

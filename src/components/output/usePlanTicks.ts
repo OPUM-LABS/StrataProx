@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { provenKeys, stepsDoneIn, tellsSteps } from '../../engine/scriptSteps.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { verifyServers } from '../../engine/verifyServers.ts';
+import { verifyServers, type VerifyReport } from '../../engine/verifyServers.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { runOutput } from '../../lib/serviceApi.ts';
 import type { Deployment } from '../../lib/serviceTypes.ts';
@@ -10,9 +10,11 @@ import { projectStore, useProject } from '../../store/projectStore.ts';
 
 /**
  * Ticks the steps that the last read or a script from the app shows as done. A tick taken off by
- * hand stays off. Returns the steps the last read shows as not done.
+ * hand stays off. Returns the steps the last read shows as not done, and why others are open.
  */
-export function usePlanTicks(deployment: Deployment | null): string[] {
+export function usePlanTicks(
+  deployment: Deployment | null,
+): Pick<VerifyReport, 'failing' | 'reasons'> {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const tick = useProject((s) => s.tickSteps);
@@ -64,5 +66,5 @@ export function usePlanTicks(deployment: Deployment | null): string[] {
     // With the ticks: after a reset, what is proven is ticked again.
   }, [config.meta.running, servers, plan, report, deployment, read, ticks, tick]);
 
-  return report.failing;
+  return report;
 }
