@@ -94,6 +94,10 @@ function swapDiffers(guest: Guest, live: LiveGuest): number | null {
   return guest.swapMb !== undefined && real !== undefined && real !== guest.swapMb ? real : null;
 }
 
+/** `--tags` replaces the whole list, so the command reads what is there at that moment. */
+const addTag = (tool: 'qm' | 'pct', id: number) =>
+  `${tool} set ${id} --tags "$(${tool} config ${id} | sed -n 's/^tags: //p');${GUEST_TAG}"`;
+
 export function checkGuest(
   guest: Guest,
   live: readonly LiveGuest[],
@@ -123,14 +127,15 @@ export function checkGuest(
     out.push(t.disk(num(guest.diskGb), num(found.diskGb)));
   const swap = swapDiffers(guest, found);
   if (swap !== null) out.push(t.swap(num(guest.swapMb!), num(swap)));
+  // Only where a read told it; HA is a matter of a cluster.
+  if (found.check && found.check.onboot !== guest.onboot) out.push(t.onboot(guest.onboot));
+  if (found.check && found.check.ha !== guest.ha) out.push(t.ha(guest.ha));
   if (found.pool !== guest.pool) out.push(t.pool(guest.pool, found.pool));
   return {
     state: out.length > 0 ? 'different' : 'created',
     live: found,
     differences: out,
-    tagCommand: found.tags.includes(GUEST_TAG)
-      ? null
-      : `${container ? 'pct' : 'qm'} set ${guest.id} --tags '${[...found.tags, GUEST_TAG].join(';')}'`,
+    tagCommand: found.tags.includes(GUEST_TAG) ? null : addTag(container ? 'pct' : 'qm', guest.id),
   };
 }
 
@@ -181,6 +186,14 @@ export function changeCommands(
         notes.push(t.partition);
       }
     }
+    if (live.check && live.check.onboot !== guest.onboot)
+      out.push(`${tool} set ${id} --onboot ${guest.onboot ? 1 : 0}`);
+    if (live.check && live.check.ha !== guest.ha)
+      out.push(
+        guest.ha
+          ? `ha-manager add ${container ? 'ct' : 'vm'}:${id} --state started`
+          : `ha-manager remove ${container ? 'ct' : 'vm'}:${id}`,
+      );
     if (live.pool !== guest.pool) {
       if (POOL.test(live.pool)) out.push(`pveum pool modify ${live.pool} --vms ${id} --delete 1`);
       if (guest.pool)

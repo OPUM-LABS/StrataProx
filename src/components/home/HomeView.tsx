@@ -116,7 +116,9 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         return {
           tone: urgencyOf(item.line) === 'now' ? 'bad' : 'warn',
           title: item.line.text,
-          text: help && t.engine.lineHelp.lines[help].means,
+          text: item.asOf
+            ? open.asOf(new Date(item.asOf).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' })) // prettier-ignore
+            : help && t.engine.lineHelp.lines[help].means,
           go: () =>
             !way ? goToPart('op-today') : 'part' in way ? goToPart(way.part) : openPage(way.route),
           label: next.show,
@@ -141,7 +143,7 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         return {
           tone: 'unknown',
           title: item.never ? next.read.never : next.read.again,
-          text: item.never ? o.neverRead : o.oldRead,
+          text: item.never ? o.neverRead : item.failed ? next.read.failed : o.oldRead,
           ...{ go: to({ view: 'connections' }), label: next.show },
         };
       case 'due':

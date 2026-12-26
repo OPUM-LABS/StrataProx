@@ -149,11 +149,13 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
     );
   };
 
-  if (!cluster) add(f.theServer, [t.look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
+  if (!cluster)
+    add(f.theServer, [t.smoke, t.look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
   else {
     const place =
       storage.primary === 'local' ? 'local' : storage.primary === 'zfs-replication' ? 'replica' : 'shared'; // prettier-ignore
     add(f.server, [
+      t.smoke,
       t.look,
       ha && t.haMoves,
       // Guests outside of HA stay off until someone acts.
@@ -258,6 +260,7 @@ export function on(c: Context): Block[] {
   const items: string[] = [
     central(c) ? t.networkStorage : t.network,
     ...(router && isRouterDevice(router) ? [t.router[router.kind]] : []),
+    t.others,
     cluster ? (ceph && withoutMonitor(c)?.length !== 0 ? t.serversMonitor : t.servers) : t.server,
     ...(cluster ? [t.majority(quorum, expectedVotes)] : []),
     ...(ceph ? [t.ceph, t.cephFlag] : []),

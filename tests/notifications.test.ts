@@ -168,7 +168,9 @@ describe('several ways at once', () => {
     expect(f.cfg).not.toContain('webhook:');
     const targets =
       '\ttarget strataprox\n\ttarget strataprox-gotify\n\ttarget strataprox-webhook\n';
-    expect(f.matchers.split(targets)).toHaveLength(3);
+    expect(f.matchers.split(targets)).toHaveLength(4);
+    // Mails to root have no severity: a dying disk is told by them.
+    expect(f.matchers).toContain('match-field exact:type=system-mail\n\ttarget');
     expect(f.priv).toBe(
       'smtp: strataprox\n\tpassword <SMTP-PASSWORD>\n\ngotify: strataprox-gotify\n\ttoken <GOTIFY-TOKEN>\n',
     );

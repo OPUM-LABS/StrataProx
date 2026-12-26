@@ -77,7 +77,7 @@ export const services: Translation<typeof en> = {
     paper: 'Sie steht auch auf dem Notfallblatt.',
     proxmox: 'Proxmox VE in dieser Reihenfolge starten lassen',
     proxmoxText:
-      'Nach einem Stromausfall startet jeder Server seine VMs dann eine nach der anderen, mit 30 Sekunden dazwischen. Das gilt auf jedem Server für sich: Kein Server wartet auf die VMs eines anderen.',
+      'Nach einem Stromausfall startet jeder Server seine VMs dann eine nach der anderen, soweit bei ihnen „Start at boot“ eingeschaltet ist, mit 30 Sekunden dazwischen. Das gilt auf jedem Server für sich: Kein Server wartet auf die VMs eines anderen.',
     ha: (names) =>
       `Unter Hochverfügbarkeit, also startet Proxmox VE sie ohne Reihenfolge: ${names}`,
     none: 'Noch keine dieser VMs wurde auf einem Server gelesen.',
@@ -93,7 +93,8 @@ export const services: Translation<typeof en> = {
     fine: 'Kein Dienst steht still.',
     moment: (names) => `Kurz unterbrochen, während die Container umziehen: ${names}`,
     onServer: 'Wenn dieser Server ausfällt',
-    onServerNone: 'Kein Dienst hat eine laufende VM auf diesem Server.',
+    onServerNone:
+      'Keiner deiner Dienste läuft auf diesem Server. Seine übrigen Gäste stehen mit ihm trotzdem still: Sie stehen in der Liste oben.',
     again: 'startet nach etwa zwei Minuten auf einem anderen Server wieder',
     byHand: 'steht still, bis ihn jemand woanders startet',
     noServices: 'Welche Dienste das trifft, ist noch nicht bekannt.',

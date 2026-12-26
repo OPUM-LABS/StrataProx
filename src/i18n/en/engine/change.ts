@@ -91,7 +91,7 @@ export const change = {
     clientsFirst: '# guests before recovery while data moves',
     resume: '# now Ceph moves data onto the new OSDs',
     watch: '# repeat until HEALTH_OK; ceph progress shows how far it is',
-    reset: '# back to the default profile',
+    reset: '# only when ceph -s says HEALTH_OK again: back to the default profile',
   },
   shared: {
     nextTo:
@@ -402,6 +402,12 @@ export const change = {
       'Change the network of one link now and leave the other as it is. Finish this change, then change the other one.',
     secondLink:
       'Add a second Corosync link first, as a change of its own. Then change the first one while the second holds the cluster together.',
+    cephNetwork: (vlan: number | null, subnet: string) =>
+      `Ceph would get another network. Now it is ${subnet}${vlan === null ? '' : ` in VLAN ${vlan}`}. The servers change one after the other, and those already changed no longer reach the rest: the monitors lose their majority, and every VM on Ceph stands still. StrataProx has no safe steps for that.`,
+    keepCephNetwork:
+      "Keep Ceph's network as it is, and change only the others. If storage traffic shares it, give that a network of its own first.",
+    cephGuide:
+      "Or move Ceph on its own, by the Ceph documentation, “Changing a Monitor's IP address”, with console access and all guests off.",
     networkOverlap: (hosts: string) =>
       `The new network takes ports that still carry the old storage or the cluster on ${hosts}. Both cannot be there at the same time, but the guests need the old one until they have moved.`,
     storageFirst:
@@ -899,7 +905,7 @@ export const change = {
       'Once for the whole cluster: the zone, its VNets and subnets, then applied to every server. Then move the network device of each guest from the bridge to its VNet, one guest at a time; its network is gone for a moment.',
     moveGuests:
       '# then, per guest, its network device on the VNet (or in the GUI: Hardware → Network Device):',
-    moveGuest: '# same model and MAC as before: see qm config <VMID>',
+    moveGuest: '# add all other options it has (MAC, firewall=1, rate): see qm config <VMID>',
     vnetsTitle: 'Create, change or remove the VNets',
     vnetsDetail:
       'Once for the whole cluster, applied to every server at the end. A VNet is removed only once no guest uses it: the search before it must print nothing.',
@@ -914,7 +920,8 @@ export const change = {
     guestsDetail: (tag: number, next: number | null) =>
       `VLAN ${tag} goes${next ? `; guests get VLAN ${next} instead` : ''}. Find every guest that still uses it and change its network device${next ? ' to the new tag' : ''}, one guest at a time.`,
     onTag: (tag: number) => `# guests on VLAN ${tag}`,
-    retag: '# per guest; same model and MAC as before: see qm config <VMID>',
+    retag:
+      '# per guest; add all other options it has (MAC, firewall=1, rate): see qm config <VMID>',
   },
   network: {
     stays: '# still in use: goes at the end of the change',
@@ -951,7 +958,11 @@ export const change = {
     timer: (minutes: number) => `# puts it back in ${minutes} minutes unless stopped`,
     writeFile: '# write the new /etc/network/interfaces (below), then:',
     gateway: '# the gateway answers',
-    keep: '# every check passed: keep the new network',
+    keep: '# only when every check above passed: keep the new network',
+    cardsTitle: (host: string) => `Network cards of ${host} first`,
+    cards: (host: string, names: string) =>
+      `As last read, ${host} has no ${names}: its cards have other names than the design. With this file it would lose its network, so StrataProx gives none. Enter the names it has under Networking → Names of the network ports, or read the servers again if the cards were renamed since.`,
+    cardsList: '# the names the cards have',
     minutesLabel: 'Safety net: put the old network back after (minutes)',
     describe: (c: NetworkChange, role: string): string => {
       switch (c.area) {

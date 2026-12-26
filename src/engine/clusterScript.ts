@@ -819,7 +819,7 @@ export function renderClusterScript(
       `if have ceph && ceph osd pool ls 2>/dev/null | grep -qx ${cephPool(config)}; then`,
       `  ${msg(m.poolExists, cephPool(config))}`,
       'else',
-      `  run "$FIRST" pveceph pool create ${cephPool(config)} --size ${config.storage.ceph.replicas} --min_size 2 --add_storages`,
+      `  run "$FIRST" pveceph pool create ${cephPool(config)} --size ${config.storage.ceph.replicas} --min_size 2 --pg_autoscale_mode on --add_storages`,
       'fi',
     );
   }

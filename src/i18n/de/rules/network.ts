@@ -45,8 +45,6 @@ export const network: Translation<typeof en> = {
         return `${p.id}: Gateway ${p.gateway} ist die Netz- oder Broadcast-Adresse`;
       case 'infraOverlap':
         return `${p.id}: Subnetz ${p.subnet} überschneidet sich mit dem ${role(p.role)}-Netz ${p.infraSubnet}`;
-      case 'guestSubnet':
-        return `${p.id} hat das Subnetz ${p.subnet}, die Netze der Server aber ${p.planned} für dasselbe VLAN ${p.tag} – verwende an beiden Stellen dasselbe`;
       case 'vnetOverlap':
         return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
       case 'noGateway':
@@ -249,9 +247,9 @@ export const network: Translation<typeof en> = {
   },
   'network.sdn-for-cluster': {
     label: 'Cluster legt seine Gastnetze mit SDN fest',
-    title: 'Gastnetze pro Server festgelegt',
+    title: 'Gastnetze ohne SDN',
     detail:
-      'Mit Linux-Bridges wird jedes Gast-VLAN auf jedem Server von Hand eingerichtet, und ein Server, dem eines fehlt, kann die Gäste darin nicht ausführen – Migration und HA brechen. Proxmox SDN legt die VLANs einmal für den ganzen Cluster fest und schreibt sie auf jeden Server (Rechenzentrum → SDN). Auswählbar unter Netzwerk → Netzwerk-Stack.',
+      'Ohne SDN ist ein Gastnetz nur eine Nummer: Jede VM hat ihren VLAN-Tag, und nirgends steht, welche Netze es gibt und wer sie benutzen darf. Proxmox SDN legt sie einmal für den ganzen Cluster fest, mit Namen und Rechten, und schreibt sie auf jeden Server (Rechenzentrum → SDN). Das lohnt sich bei vielen Netzen oder mehreren Personen; wenige VLANs auf einer Bridge gehen gut ohne.',
   },
   'sdn.vlan-switch': {
     label: 'VLAN-Zone hat VLAN-Unterstützung am Switch',

@@ -73,7 +73,7 @@ export const security = {
     `${n === 1 ? '1 package comes' : `${n} packages come`} from elsewhere, and there is no list for them:`,
   docker: 'Docker is in there, but none of its containers was read.',
   attackedNow: 'used in attacks',
-  likely: (percent: number) => `attack likely (${percent} %)`,
+  likely: (percent: number) => `${percent} % risk of an attack (EPSS)`,
   isNew: 'new',
   more: (n: number) => `${n} more`,
   fewer: 'Fewer',

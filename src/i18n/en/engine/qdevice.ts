@@ -56,7 +56,7 @@ export const qdevice = {
     intro: 'The QDevice now appears as an extra vote. Check on any server and on the witness:',
     expectedComment: '# expected (excerpt):',
     membershipComment: '#   Membership: each server shows "A,V,NMW" in the Qdevice column,',
-    qdeviceLineComment: '#   plus a line "0x00000000  1  Qdevice"',
+    qdeviceLineComment: (votes: number) => `#   plus a line "0x00000000  ${votes}  Qdevice"`,
     qnetdToolComment: '# lists the cluster and all servers',
   },
   ha: {
@@ -69,7 +69,7 @@ export const qdevice = {
     cephTwoNode:
       'Ceph with two servers cannot keep 3 replicas or 3 monitors — use ZFS replication or shared storage for a 2-server cluster.',
     shared:
-      'Shared storage: the guest disks are reachable from both servers, failover loses no data.',
+      'Shared storage: the guest disks are reachable from all servers, failover loses no data.',
     resourcesPve9:
       'Add the guests as HA resources (Datacenter → HA → Resources); server preferences are set with HA rules (node affinity).',
     resources:
@@ -86,15 +86,20 @@ export const qdevice = {
       `Witness down (stop corosync-qnetd): the cluster stays quorate with ${remaining} of ${total} votes.`,
     nodeDown: (other: string, first: string, ha: boolean) =>
       `${other} hard-off (via BMC): ${first} stays quorate with the witness${ha ? `; after the fencing delay (~2–3 min) HA guests start on ${first}` : ''}.`,
+    oneDown: (other: string, remaining: number, total: number, ha: boolean) =>
+      `${other} hard-off (via BMC): the others stay quorate with ${remaining} of ${total} votes${ha ? '; after the fencing delay (~2–3 min) its HA guests start on them' : ''}.`,
     nodeAndWitnessDown: (other: string, first: string, ha: boolean) =>
       `${other} and the witness down together: ${first} loses quorum${ha ? ' and, if it runs HA guests, fences itself (reboot)' : ''}. This is expected — avoid planned work on the witness while a server is down.`,
   },
   maintenance: {
     title: 'Maintenance and changes',
     updates: 'Updates on the witness can be done any time both servers are up.',
+    updatesAll: 'Updates on the witness can be done any time all servers are up.',
     nodeChanges:
       'Before adding or removing a server of the cluster, remove the QDevice first and set it up again afterwards (only if the new server count is even).',
     move: 'To move the witness: pvecm qdevice remove, then pvecm qdevice setup <new IP>.',
+    emergencyAll: (quorum: number) =>
+      `Emergency only: fewer than ${quorum} votes are left, and the rest will not come back soon. “pvecm expected <VOTES>” with the number of votes that are left makes these servers quorate again. First make sure that all the others are really off, best by pulling their power: otherwise both sides can write and you risk split-brain.`,
     emergency:
       'Emergency only: if a single server is left and the witness is gone, "pvecm expected 1" makes it quorate again. Use it only when you are certain the other server is really off — otherwise both sides can write and you risk split-brain.',
   },

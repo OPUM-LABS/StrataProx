@@ -33,7 +33,7 @@ export const storage = {
     label: 'Ceph traffic is separated',
     title: 'Ceph without a dedicated network',
     detail:
-      'Ceph replication and recovery share links with VM and Corosync traffic. Recovery bursts then cause VM latency spikes and Corosync token loss. Use dedicated NICs for Ceph (optionally a separate cluster network for OSD replication).',
+      'Ceph replication and recovery share links with other traffic, such as that of the VMs. While Ceph recovers, the VMs then get slow; where Corosync runs on the same links, the servers can lose each other. Use dedicated NICs for Ceph (optionally a separate cluster network for OSD replication).',
   },
   'ceph.replicas': {
     label: 'Ceph keeps three copies',

@@ -39,7 +39,7 @@ export const storage: Translation<typeof en> = {
     label: 'Ceph-Verkehr ist getrennt',
     title: 'Ceph ohne eigenes Netzwerk',
     detail:
-      'Ceph-Replikation und -Wiederherstellung teilen sich die Links mit VM- und Corosync-Verkehr. Lastspitzen bei der Wiederherstellung verursachen dann Latenzspitzen in VMs und Corosync-Token-Verluste. Eigene NICs für Ceph verwenden (optional ein separates Cluster-Netzwerk für die OSD-Replikation).',
+      'Ceph-Replikation und -Wiederherstellung teilen sich die Links mit anderem Verkehr, etwa dem der VMs. Während Ceph wiederherstellt, werden die VMs dann langsam; läuft Corosync auf denselben Links, können sich die Server verlieren. Eigene NICs für Ceph verwenden (optional ein separates Cluster-Netzwerk für die OSD-Replikation).',
   },
   'ceph.replicas': {
     label: 'Ceph hält drei Kopien',

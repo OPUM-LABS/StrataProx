@@ -1,11 +1,7 @@
+import { DEFAULT_SAFETY_MINUTES } from '../../engine/netback.ts';
 import { CircleAlert } from 'lucide-react';
 import { formatTb } from '../../engine/cephCapacity.ts';
-import {
-  DEFAULT_SAFETY_MINUTES,
-  changeOrder,
-  interruptionOf,
-  type ChangePlan,
-} from '../../engine/changePlan.ts';
+import { changeOrder, interruptionOf, type ChangePlan } from '../../engine/changePlan.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import type { StorageClass } from '../../engine/storageChange.ts';

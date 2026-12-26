@@ -4,6 +4,7 @@ import { backupLines, healthLines } from '../engine/changeChecks.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
 import { serviceViews } from '../engine/services.ts';
+import { fillLines } from '../engine/storageFill.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -118,6 +119,7 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
     health: readAt
       ? [
           ...healthLines(state.config, reads, locale),
+          ...fillLines(state.config, reads, locale),
           ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),
         ]

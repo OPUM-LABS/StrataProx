@@ -108,6 +108,7 @@ export const guided = {
       empty: 'Nothing runs on this server any more.',
       stillRuns: 'Still running here: %s',
       gone: '%s is not on this server any more.',
+      haAway: 'HA has not brought these back: %s. Its rules may keep them where they are.',
       starting: 'Starting %s',
       notStarted: '%s did not start.',
       comesBack: 'Moving %s back from %s',
@@ -155,7 +156,10 @@ export const guided = {
     now: {
       title: 'Do your work on the server',
       text: 'It is empty. Nobody notices when it is off.',
+      full: 'Guests still ran on it. Look before you switch it off.',
     },
+    stillText: (names: string) =>
+      `These still ran on it when you went on: ${names}. Switched off, they stop at once, or HA starts them again elsewhere. Go back one step, or move them by hand first.`,
     workText: [
       'Its guests are gone, so it may restart or be switched off now.',
       'Switch it off with the command below, not at the power button. Then do your work.',
@@ -269,6 +273,13 @@ export const guided = {
         `Cannot move, because they use hardware or a folder of this server: ${names}. They are off until it is back.`,
       wait: 'Go on when nothing runs here any more. These show what still does:',
       done: 'The server is empty: go on',
+      still: (names: string) => `These still run on it: ${names}`,
+      stillText:
+        'What the server says tells why. Move or shut them down, then try again. Do not switch the server off like this.',
+      moreText:
+        'Some of them came here after the last read, so they are not planned yet. Plan them, then move the guests once more.',
+      more: 'Plan them too',
+      anyway: 'Go on, although guests run on it',
     },
     update: {
       waits: (n: number, security: number) =>
@@ -297,6 +308,7 @@ export const guided = {
     },
     after: {
       notRead: 'The server was not read since its update.',
+      notReadWork: 'The server was not read since your work.',
       updated: 'No update waits any more.',
       left: (n: number) => (n === 1 ? '1 update still waits.' : `${n} updates still wait.`),
       updatesUnknown: 'Whether updates still wait is not known.',
@@ -324,6 +336,7 @@ export const guided = {
     skipped: 'left out',
     finish: {
       noout: 'Ceph may move data again. It should soon be HEALTH_OK:',
+      read: 'Read the servers once more: the guests moved since the last read.',
       others:
         'The backup server and the third vote get updates too: run apt update and apt full-upgrade there as well.',
       skipped: (hosts: string) => `Left out, so their updates still wait: ${hosts}`,
@@ -337,6 +350,9 @@ export const guided = {
       text: 'The servers that are done stay updated. This puts the cluster back as it was:',
       nothing: 'The servers that are done stay updated. Nothing has to be put back.',
       go: 'Give it up',
+      goBack: 'It is all put back: give it up',
+      goLeave: 'Leave it as it is and give up',
+      read: 'Then read the servers once more, so that StrataProx knows where the guests are.',
       keep: 'Go on with it',
     },
   },

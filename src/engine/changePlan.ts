@@ -1,4 +1,5 @@
 import { renderAnswerFile } from './answerFile.ts';
+import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
 import { renderSetupScript } from './setupScript.ts';
 import { guestVlans } from './guestVlans.ts';
 import { pbsStore } from '../model/derive.ts';
@@ -30,6 +31,7 @@ import {
   type ProjectConfig,
   type Repair,
   type TrafficRole,
+  type Vlan,
 } from '../model/schema.ts';
 import { configForNode } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
@@ -47,7 +49,8 @@ import { generateChecklist } from './checklistGenerator.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
-import type { ServerFacts } from '../model/serverFacts.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { networkCidr } from '../lib/ipv4.ts';
 import { changeNames, guestMoves, guestNames, usesHardware } from './changeNames.ts';
 import { pruneChange } from './pruneChange.ts';
 import { changedCommands } from './changeUpdate.ts';
@@ -130,7 +133,9 @@ export type ChangeBlocker =
   /** Every Corosync link gets other addresses: the servers would lose each other. */
   | { kind: 'corosync-links'; links: number; renumbered: boolean }
   /** The new network needs the ports that still carry the old storage or the cluster. */
-  | { kind: 'network-overlap'; hosts: string[] };
+  | { kind: 'network-overlap'; hosts: string[] }
+  /** The monitors of Ceph would get other addresses, or not reach each other half way through. */
+  | { kind: 'ceph-network'; vlan: number | null; subnet: string };
 
 /** Phases whose changed steps are safe to apply on a running cluster, step by step. */
 const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts', 'monitoring', 'power']);
@@ -232,6 +237,23 @@ const cephNodes = (c: ProjectConfig): number[] => {
   return p ? storageNodes(c, p) : [];
 };
 
+/**
+ * Ceph's network as it is, when the change would give it another VLAN or subnet while several
+ * servers run it: one server after the other would lose the rest. Null = it stays.
+ */
+function cephNetworkBefore(before: ProjectConfig, target: ProjectConfig): Vlan | null {
+  if (!hasCeph(before) || !hasCeph(target) || allNodes(before).length < 2) return null;
+  if (before.network.switch.vlan8021q !== target.network.switch.vlan8021q) return null;
+  const of = (c: ProjectConfig, role: TrafficRole) =>
+    c.network.addressing.vlans[c.network.addressing.uses?.[role] ?? role];
+  for (const role of ['cephPublic', 'cephCluster'] as const) {
+    const was = of(before, role);
+    const now = of(target, role);
+    if (was.id !== now.id || networkCidr(was.subnet) !== networkCidr(now.subnet)) return was;
+  }
+  return null;
+}
+
 /** What keeps a change from working, before any step of it is run. */
 export function changeBlockers(
   before: ProjectConfig,
@@ -245,6 +267,8 @@ export function changeBlockers(
       ? [{ kind: 'ceph-monitors', host }]
       : [];
   }
+  const ceph = cephNetworkBefore(before, target);
+  if (ceph) return [{ kind: 'ceph-network', vlan: ceph.id, subnet: ceph.subnet }];
   const links = linkChange(before, target);
   if (links?.changed && !links.steady)
     return [
@@ -385,10 +409,6 @@ export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair |
   return c.storage.bootDisk === 'single' ? { kind: 'server', node: scenario.node } : null;
 }
 
-/** Minutes after which the safety net puts the old network back (v1.9 decision b). */
-export const DEFAULT_SAFETY_MINUTES = 5;
-/** The transient systemd unit of the safety net: `.timer` waits, `.service` restores. */
-export const NETBACK = 'strataprox-netback';
 const NETBACK_COPY = '/root/interfaces.strataprox-before';
 
 /**
@@ -525,6 +545,11 @@ export function blockerText(
     };
   if (blocker.kind === 'network-overlap')
     return { text: b.networkOverlap(blocker.hosts.join(', ')), ways: [b.storageFirst, b.ownPorts] };
+  if (blocker.kind === 'ceph-network')
+    return {
+      text: b.cephNetwork(blocker.vlan, blocker.subnet),
+      ways: [b.keepCephNetwork, b.cephGuide],
+    };
   const { hosts, stays, size } = blocker;
   return {
     text: b.cephCopies(hosts.join(', '), stays, size),
@@ -1796,6 +1821,17 @@ export function buildChangePlan(
       const h = n.hostname;
       const file = stages.get(n.index)?.[stage] ?? null;
       if (file === null) return [];
+      const missing = missingCards(n);
+      if (missing.length > 0)
+        return [
+          step(
+            stage === 'first' ? `change.net.${h}` : `change.net-last.${h}`,
+            'network',
+            x.cardsTitle(h),
+            x.cards(h, missing.join(', ')),
+            [`ip -br link   ${x.cardsList}`],
+          ),
+        ];
       const side = switchSide(h, stage);
       const away = stage === 'first' && hadHa && !lonely && emptied();
       const s = step(
@@ -1819,7 +1855,9 @@ export function buildChangePlan(
           `ping -c 3 ${target.network.addressing.gateway}   ${x.gateway}`,
           // The cluster and Ceph of the target may not be there yet.
           ...healthCommands(stage === 'first' ? before : target, t, undefined, !away),
-          `systemctl stop ${NETBACK}.timer   ${x.keep}`,
+          // In a block of its own: copied along with the checks it would stop the way back anyway.
+          x.keep,
+          `systemctl stop ${NETBACK}.timer`,
           ...(newAddresses
             ? [
                 `systemctl restart pve-cluster && systemctl restart pvedaemon pveproxy   ${t.addresses.restart}`,
@@ -1841,6 +1879,17 @@ export function buildChangePlan(
       ];
       return [s];
     });
+
+    /** Cards the new file names, but the server does not have as last read; new ones do not count. */
+    function missingCards(n: NodeInfo): string[] {
+      const there = currentReads(reads)[String(n.index)]?.live.ifaces ?? [];
+      if (there.length === 0 || hardwareChange(before, target, n.index)?.cards.length) return [];
+      const names = new Set(there.map((i) => i.name));
+      return planForNode(target, n.index, plan)
+        .links.filter((l) => !(l.purposes.length === 1 && l.purposes[0] === 'unused'))
+        .flatMap((l) => l.members.map((m) => m.name))
+        .filter((name) => !names.has(name));
+    }
 
     /** After the reload: each bond of the server, with its mode and every member up. */
     function bondChecks(n: NodeInfo): string[] {
@@ -2262,7 +2311,8 @@ export function buildChangePlan(
             ]),
             t.cephAdd.anyServer,
             ...names.map((n) => `ceph osd crush remove ${n}   ${r.crushRemove}`),
-            `ceph config rm osd osd_mclock_profile   ${t.cephAdd.reset}`,
+            t.cephAdd.reset,
+            'ceph config rm osd osd_mclock_profile',
             `ceph -s   ${t.before.health.ceph}`,
           ],
         ),
@@ -2328,7 +2378,7 @@ export function buildChangePlan(
       `ceph osd pool set ${CEPH_POOL} min_size ${CEPH_MIN_SIZE}`,
       x.otherPools,
       `ceph -s   ${t.cephAdd.watch}`,
-      ...(more ? [`ceph config rm osd osd_mclock_profile   ${t.cephAdd.reset}`] : []),
+      ...(more ? [t.cephAdd.reset, 'ceph config rm osd osd_mclock_profile'] : []),
       `ceph osd pool get ${CEPH_POOL} size   ${x.check(to)}`,
     ]);
     if (space && space.state === 'over') s.detail += ` ${x.tight}`;
@@ -2937,7 +2987,8 @@ export function buildChangePlan(
       `ceph config set osd osd_mclock_profile high_client_ops   ${c.clientsFirst}`,
       `ceph osd unset norebalance   ${c.resume}`,
       `ceph -s   ${c.watch}`,
-      `ceph config rm osd osd_mclock_profile   ${c.reset}`,
+      c.reset,
+      'ceph config rm osd osd_mclock_profile',
     ]);
   }
 

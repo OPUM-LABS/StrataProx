@@ -87,6 +87,20 @@ export const script: Translation<typeof en> = {
     hostDiffers: '! %s steht mit einer anderen Adresse in /etc/hosts. Bitte von Hand prüfen.',
     sshWarning:
       'i Du bist per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
+    networkMistake:
+      '! Die neue /etc/network/interfaces hat einen Fehler (siehe oben). Nichts wurde geladen, und die alte Datei ist zurück.',
+    noTimer:
+      '! Der Rückweg liess sich nicht vorbereiten (systemd-run), darum blieb das Netzwerk, wie es war. Führ dieses Skript noch einmal aus.',
+    wayBack:
+      'i Kommt der Server nicht zurück, kehrt das alte Netzwerk nach %s Minuten von selbst zurück.',
+    reloadErrors: '! ifreload hat Probleme gemeldet (siehe oben). Prüfe, ob das Netzwerk geht.',
+    networkWorks: '= Das Netzwerk geht: Der Gateway %s antwortet.',
+    noGateway: '! Der Gateway %s antwortet nicht.',
+    askKeep: 'Das neue Netzwerk trotzdem behalten? Ohne Antwort kommt das alte zurück.',
+    networkBack:
+      '! Das alte Netzwerk ist zurück. Prüf die Kabel, die Ports des Switches und die VLANs, dann führ dieses Skript noch einmal aus.',
+    upgradeGuests:
+      'i Auf diesem Server laufen Gäste, darum installiert --yes allein keine Updates. Mit Updates: --upgrade.',
     askReload: 'Neue Netzwerkkonfiguration jetzt anwenden (ifreload -a)?',
     reloadLater: 'Nicht angewendet. Später über die Konsole: ifreload -a',
     upgradeHint: 'Updates nicht installiert. Später: dieses Skript erneut ausführen.',

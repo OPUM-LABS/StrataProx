@@ -56,17 +56,11 @@ const ruleHit = (c: ProjectConfig, id: string) =>
 const problems = (c: ProjectConfig) => sdnProblems(c, planNetwork(c));
 
 describe('the guest network in two places', () => {
-  it('warns when VNet and IP plan have different subnets for one VLAN', () => {
+  it('is no finding when only the VNet says it: the other place is not shown with SDN', () => {
     const vm = cleanConfig().network.addressing.vlans.vm;
     const c = sdn({ vnets: [vnet({ id: 'vms', tag: vm.id!, subnet: '10.99.0.0/24' })] });
-    const codes = () => problems(c).map((p) => p.text.code);
-    expect(codes()).toEqual(['guestSubnet']);
-    expect(ruleHit(c, 'sdn.overlap')?.detail).toContain('10.99.0.0/24');
-    c.network.sdn.vnets[0]!.subnet = vm.subnet;
-    expect(codes()).toEqual([]);
-    // No subnet, another VLAN: nothing to compare.
-    c.network.sdn.vnets = [vnet({ id: 'vms', tag: vm.id! }), vnet({ ...TWO[0]!, gateway: '' })];
-    expect(codes()).toEqual([]);
+    expect(problems(c)).toEqual([]);
+    expect(ruleHit(c, 'sdn.overlap')).toBeUndefined();
   });
 });
 

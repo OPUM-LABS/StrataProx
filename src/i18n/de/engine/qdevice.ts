@@ -60,7 +60,7 @@ export const qdevice: Translation<typeof en> = {
       'Das QDevice erscheint jetzt als zusätzliche Stimme. Auf einem beliebigen Server und auf dem Witness prüfen:',
     expectedComment: '# erwartet (Auszug):',
     membershipComment: '#   Membership: jeder Server zeigt "A,V,NMW" in der Qdevice-Spalte,',
-    qdeviceLineComment: '#   dazu eine Zeile "0x00000000  1  Qdevice"',
+    qdeviceLineComment: (votes) => `#   dazu eine Zeile "0x00000000  ${votes}  Qdevice"`,
     qnetdToolComment: '# listet den Cluster und alle Server',
   },
   ha: {
@@ -73,7 +73,7 @@ export const qdevice: Translation<typeof en> = {
     cephTwoNode:
       'Ceph mit zwei Servern kann weder 3 Kopien noch 3 Monitore halten – für einen 2-Server-Cluster ZFS-Replikation oder gemeinsamen Speicher verwenden.',
     shared:
-      'Gemeinsamer Speicher: Die Gast-Disks sind von beiden Servern erreichbar, ein Failover verliert keine Daten.',
+      'Gemeinsamer Speicher: Die Gast-Disks sind von allen Servern erreichbar, ein Failover verliert keine Daten.',
     resourcesPve9:
       'Die Gäste als HA-Ressourcen hinzufügen (Rechenzentrum → HA → Ressourcen); Serverpräferenzen werden mit HA-Regeln (Node Affinity) festgelegt.',
     resources:
@@ -91,15 +91,20 @@ export const qdevice: Translation<typeof en> = {
       `Witness ausgefallen (corosync-qnetd stoppen): Der Cluster behält das Quorum mit ${remaining} von ${total} Stimmen.`,
     nodeDown: (other, first, ha) =>
       `${other} hart ausgeschaltet (über BMC): ${first} behält mit dem Witness das Quorum${ha ? `; nach der Fencing-Verzögerung (~2–3 min) starten die HA-Gäste auf ${first}` : ''}.`,
+    oneDown: (other, remaining, total, ha) =>
+      `${other} hart ausgeschaltet (über BMC): Die anderen behalten das Quorum mit ${remaining} von ${total} Stimmen${ha ? '; nach der Fencing-Verzögerung (~2–3 min) starten seine HA-Gäste auf ihnen' : ''}.`,
     nodeAndWitnessDown: (other, first, ha) =>
       `${other} und der Witness gleichzeitig ausgefallen: ${first} verliert das Quorum${ha ? ' und fenct sich selbst (Neustart), falls HA-Gäste darauf laufen' : ''}. Das ist erwartet – keine geplanten Arbeiten am Witness, solange ein Server ausgefallen ist.`,
   },
   maintenance: {
     title: 'Wartung und Änderungen',
     updates: 'Updates auf dem Witness sind jederzeit möglich, solange beide Server laufen.',
+    updatesAll: 'Updates auf dem Witness sind jederzeit möglich, solange alle Server laufen.',
     nodeChanges:
       'Vor dem Hinzufügen oder Entfernen eines Servers im Cluster zuerst das QDevice entfernen und danach neu einrichten (nur bei gerader neuer Serverzahl).',
     move: 'Witness umziehen: pvecm qdevice remove, dann pvecm qdevice setup <neue IP>.',
+    emergencyAll: (quorum) =>
+      `Nur im Notfall: Es sind weniger als ${quorum} Stimmen übrig, und der Rest kommt nicht bald zurück. „pvecm expected <STIMMEN>“ mit der Zahl der übrigen Stimmen stellt auf diesen Servern das Quorum wieder her. Stell zuerst sicher, dass alle anderen wirklich aus sind, am besten ohne Strom: Sonst können beide Seiten schreiben und es droht ein Split-Brain.`,
     emergency:
       'Nur im Notfall: Ist nur noch ein Server übrig und der Witness weg, stellt "pvecm expected 1" das Quorum wieder her. Nur verwenden, wenn sicher ist, dass der andere Server wirklich aus ist – sonst können beide Seiten schreiben und es droht ein Split-Brain.',
   },

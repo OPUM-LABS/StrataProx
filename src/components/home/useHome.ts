@@ -76,6 +76,7 @@ export function useHome() {
     ...{ state: card.state, inUse: card.inUse, begun: !isUnanswered(project) },
     ...{ problems: day.problems, warnings: day.warnings, rounds: day.rounds },
     ...{ readAt: day.state.readAt, doubt: day.doubt, design },
+    failed: day.failedAt !== undefined,
     due: day.due.length + day.risks.length,
     planLeft:
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,

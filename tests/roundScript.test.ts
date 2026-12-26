@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { roundScript, serverAddress, type RoundTask } from '../src/engine/roundScript.ts';
-import { currentServer, nextPart, partBefore, skipServer, startRound, stepBack, takeIn } from '../src/engine/updateRound.ts'; // prettier-ignore
+import { currentServer, nextPart, partBefore, skipServer, startRound, stepBack, stillRunning, takeIn, withStill } from '../src/engine/updateRound.ts'; // prettier-ignore
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { ProjectDataSchema, type ProjectData, type RestoreTest, type UpdateRound } from '../src/model/schema.ts'; // prettier-ignore
 import { fakeCluster } from './clusterFixture.ts';
@@ -95,6 +95,30 @@ describe('the steps on a server', SCRIPT_TEST, () => {
     box.move('etc/pve/nodes/pve1/qemu-server/100.conf', 'etc/pve/nodes/pve2/qemu-server/100.conf');
     writeFileSync(box.at('stuck'), '');
     expect(run({ step: 'back' })).toMatchObject({ status: 1, out: expect.stringContaining('100 is still on pve2') }); // prettier-ignore
+  });
+
+  it('name the guests HA has not brought back, instead of saying all are here', () => {
+    const { box, run } = server(open([guest(102, 'ha')], true));
+    box.put(102, 'pve3', { ha: true });
+    writeFileSync(box.at('keeps'), '');
+    const r = run({ step: 'back' });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('HA has not brought these back: 102');
+    expect(r.out).not.toContain('All guests are back');
+    rmSync(box.at('keeps'));
+    expect(run({ step: 'back' })).toMatchObject({ status: 0, out: expect.stringContaining('All guests are back') }); // prettier-ignore
+  });
+
+  it('are planned again with the guests that came since the last read', () => {
+    const p = open([guest(100, 'move', 'pve2')]);
+    const out = '! 100 could not be moved.\nStill running here: 100, 101 (gpu), 777 (new)\n';
+    const named = stillRunning(out);
+    expect(named).toEqual(['100', '101 (gpu)', '777 (new)']);
+    expect(stillRunning('Hier läuft noch: 100 (web)\n')).toEqual(['100 (web)']);
+    expect(stillRunning('Nothing runs on this server any more.\n')).toEqual([]);
+    const next = withStill(p.updateRound!, 'pve1', named, p.config, p.servers);
+    // Its card is in the server, so it cannot move; the one no read knows stays for a person.
+    expect(next.guests.map((g) => [g.id, g.how])).toEqual([[100, 'move'], [101, 'stop']]); // prettier-ignore
   });
 
   it('install the updates, but never without Proxmox VE itself', () => {

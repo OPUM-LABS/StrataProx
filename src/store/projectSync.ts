@@ -120,6 +120,8 @@ export interface SyncNotice {
     | 'conflict'
     | 'deleted'
     | 'gone'
+    /** The same, but for good: it is in no list any more. */
+    | 'purged'
     | 'missing'
     | 'older'
     | 'repaired'
@@ -346,7 +348,7 @@ export function createProjectSync({
   }
 
   /** Takes away a project someone deleted elsewhere. */
-  function dropGone(s: SyncState, id: string, kind: 'gone' | 'closed' = 'gone') {
+  function dropGone(s: SyncState, id: string, kind: 'gone' | 'purged' | 'closed' = 'gone') {
     const open = library.getIndex().activeId === id;
     const name = library.list().find((p) => p.id === id)?.name ?? '';
     delete s.known[id];
@@ -425,7 +427,7 @@ export function createProjectSync({
   ) {
     for (const id of Object.keys(s.known)) {
       if (projects.some((p) => p.id === id)) continue;
-      if (purged.includes(id)) dropGone(s, id);
+      if (purged.includes(id)) dropGone(s, id, 'purged');
       else if (!whole && !deleted.includes(id)) dropGone(s, id, 'closed');
       else continue;
       writeState(s);

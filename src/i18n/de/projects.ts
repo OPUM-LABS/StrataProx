@@ -171,13 +171,15 @@ export const projects: Translation<typeof en> = {
       go: 'Alles von ihm löschen',
       list: (projects, deleted, servers) =>
         `Endgültig gelöscht werden: ${projects} ${projects === 1 ? 'Projekt' : 'Projekte'} mit allen Versionen${deleted ? `, ${deleted} früher gelöschte` : ''}, ${servers} ${servers === 1 ? 'Verbindung' : 'Verbindungen'} mit allem, was gelesen wurde, und der Bericht per E-Mail. Das lässt sich nicht zurückholen.`,
+      first: (hosts) =>
+        `Der Schlüssel von StrataProx bleibt auf seinen Servern: ${hosts}. Nimm ihn zuerst weg, solange die Verbindung da ist: Einstellungen → Verbindungen → „Entfernen, auch auf dem Server“.`,
       people: 'Diese Personen haben keinen anderen Kunden. Auch entfernen:',
       type: (name) => `Gib „${name}“ ein, um es zu bestätigen`,
       confirm: 'Endgültig löschen',
       running: 'Eine Bereitstellung von ihm ist noch offen. Beende sie zuerst.',
       done: (name) => `${name} ist aus StrataProx weg.`,
       keys: (hosts) =>
-        `Der Schlüssel von StrataProx ist noch auf: ${hosts}. Wer diese Server betreut, kann die Zeile, die mit „strataprox“ endet, aus /root/.ssh/authorized_keys nehmen.`,
+        `Der Schlüssel von StrataProx ist noch auf: ${hosts}. Damit konnte StrataProx nur lesen, und es liest nicht mehr. Wer diese Server betreut, entfernt ihn mit: bash /root/strataprox-reader.sh --remove`,
     },
   },
   openNamed: (name) => `Projekt „${name}“ öffnen`,
@@ -237,6 +239,7 @@ export const projects: Translation<typeof en> = {
       `„${name}“ wurde inzwischen in einem anderen Browser gelöscht. Deine Änderungen sind als „${variant}“ erhalten.`,
     gone: (name) =>
       `„${name}“ war hier offen und wurde in einem anderen Browser gelöscht. Du findest es unter „Gelöschte Projekte“.`,
+    purged: (name) => `„${name}“ war hier offen und wurde endgültig gelöscht.`,
     missing: (name) =>
       `StrataProx hat „${name}“ nicht mehr, obwohl niemand es gelöscht hat. In diesem Browser ist es noch: Übernimm es, damit es dort wieder erhalten ist.`,
     closed: (name) =>

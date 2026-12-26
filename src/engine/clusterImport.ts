@@ -1,6 +1,6 @@
 import { planNetwork } from './networkGenerator.ts';
 import { plugsOf, switchesAt, switchOrder } from './cabling.ts';
-import { DeviceLabelSchema } from '../model/schema.ts';
+import { MAX_GUEST_VLANS, DeviceLabelSchema } from '../model/schema.ts';
 import { mainBridge } from './mainBridge.ts';
 import { subnetFrom } from './moreBridges.ts';
 import { hostIdOf } from '../model/serverOrder.ts';
@@ -1191,12 +1191,46 @@ class Importer {
     if (main) this.add('found', 'network', t.guestNetwork(bridge, tag), to);
     if (!main && setup.guests === null) this.add('missing', 'network', t.guestNetworkOld, to);
     if (!subnet) this.add('missing', 'network', t.guestSubnet(vlans.vm.subnet), to);
-    if (all.size > 1)
+    // Every other VLAN on that bridge is a network of its own, or it would be missing on the switches.
+    const every = [...(setup.guests?.values() ?? [])].flatMap((g) => g.nets);
+    const planned = new Set(
+      Object.entries(vlans).flatMap(([role, v]) => (role === 'vm' ? [] : (v.id ?? []))),
+    );
+    const further = [
+      ...new Set(
+        every.flatMap((n) =>
+          n.bridge === bridge && n.tag && n.tag !== tag && !planned.has(n.tag) ? [n.tag] : [],
+        ),
+      ),
+    ]
+      .sort((a, b) => a - b)
+      .slice(0, MAX_GUEST_VLANS);
+    if (further.length > 0) {
+      network.guestVlans = further.map((vlan) => ({
+        ...{ vlan, name: '' },
+        subnet:
+          most(
+            every.flatMap((n) =>
+              n.bridge === bridge && n.tag === vlan && guestAddress(n.address)
+                ? [networkCidr(n.address)]
+                : [],
+            ),
+            String,
+          ) ?? '',
+      }));
+      this.add('found', 'network', t.guestVlans(further.join(', '), bridge), {
+        ...{ step: 'network', field: 'network.guestVlans' },
+      });
+    }
+    const others = [...all.values()].filter(
+      (n) => key(n) !== key(main!) && !(n.bridge === bridge && n.tag && further.includes(n.tag)),
+    );
+    if (others.length > 0)
       this.add(
         'unclear',
         'network',
         t.guestNetworks(
-          [...all.values()].map((n) => netLabel(n.bridge, n.tag)).join(', '),
+          others.map((n) => netLabel(n.bridge, n.tag)).join(', '),
           netLabel(main!.bridge, main!.tag),
         ),
         to,

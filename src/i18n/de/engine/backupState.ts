@@ -5,6 +5,8 @@ export const backupState: Translation<typeof en> = {
   withDays: (guest, days) => `${guest}: ${days} Tage`,
   none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
   old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,
+  late: (guests) =>
+    `Der Backup-Job läuft jeden Tag, aber das neuste Backup von diesen ist älter: ${guests}. Hat der Job sie ausgelassen, oder sind sie in einem anderen?`,
   fresh: (n, days, others) =>
     others === 0
       ? `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`

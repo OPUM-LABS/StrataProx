@@ -114,7 +114,9 @@ export function serviceProjects(): ProjectSync | null {
     onAccess: setAccess,
     customerForNew: () => customerForNew(library.getIndex().activeId),
     onGone: () => {
-      window.location.hash = toHash({ view: 'projects' });
+      // Pages about all projects stay: the one of the customers may be telling what was deleted.
+      if (!/^#\/(customers|projects|access)\b/.test(window.location.hash))
+        window.location.hash = toHash({ view: 'projects' });
     },
   });
   instance = sync;

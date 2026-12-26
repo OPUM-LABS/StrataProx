@@ -31,8 +31,9 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # The file holds serial numbers, MAC and IP addresses, the operating systems and installed packages
 # of the servers and guests, the names and images of the containers of Docker and Podman, the names
 # of the accounts with their permissions, the firewall rules
-# and the mail addresses that get the notifications; no passwords or keys. StrataProx reads it in
-# your browser only; nothing is uploaded.
+# and the mail addresses that get the notifications; no passwords or keys. It is for
+# StrataProx only: on its website the browser reads the file and sends it nowhere; a StrataProx of
+# your own keeps what was read on the machine it runs on.
 set -u
 export LC_ALL=C
 SYS=\${STRATAPROX_SYS:-/sys}
@@ -1092,9 +1093,9 @@ trap 'rm -f "$TMP"' EXIT
   printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
   printf '"guestConfigs":%s,"guestDetails":2,' "$(guest_configs)"
   printf '"operations":{'
-  printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"
+  printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*' | sed 's#://[^/@ ]*@#://#g')"
   printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"
-  printf '"subscription":%s,' "$(text pvesubscription get)"
+  printf '"subscription":%s,' "$(s "$(run pvesubscription get | grep -E '^ *(status|level|productname|nextduedate):')")"
   printf '"timeSync":%s,' "$(text chronyc tracking)"
   printf '"certificate":%s,"logServers":%s,' "$(certificate)" "$(log_servers)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"

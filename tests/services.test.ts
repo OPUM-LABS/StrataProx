@@ -275,7 +275,8 @@ describe('the order in Proxmox VE', SCRIPT_TEST, () => {
     box.put(105, 'pve2');
     spawnSync('bash', ['-c', `printf 'onboot: 1\\nstartup: order=9,up=90,down=120\\n[old]\\nstartup: order=4\\n' > '${box.at('etc/pve/nodes/pve1/qemu-server/100.conf')}'`]); // prettier-ignore
     const r = run(p, box);
-    expect([r.status, r.err]).toEqual([0, '']);
+    // One of them is not here: the others are set, but it does not say that all went well.
+    expect([r.status, r.err]).toEqual([1, '']);
     expect(box.log().filter((l) => l.startsWith('qm'))).toEqual([
       'qm set 102 --startup order=1,up=30',
       'qm set 100 --startup order=2,up=90,down=120',

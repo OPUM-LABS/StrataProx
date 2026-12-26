@@ -47,12 +47,16 @@ describe('an approval', () => {
     const still = changed(approved(), (x) => {
       x.config.meta.name = 'Another name';
       x.config.meta.updatedAt = '2027-01-01T00:00:00.000Z';
-      Object.assign(x.config.report, { customer: 'Nordlicht', intro: 'Hello', level: 'full' });
+      Object.assign(x.config.report, { language: 'de', level: 'full' });
       x.config.install.done = !x.config.install.done;
       x.checklistState = { 'cluster.create': true };
       x.taskLog = [];
     });
     expect(still).toEqual([]);
+  });
+
+  it('is about the words somebody puts above it', () => {
+    expect(changed(approved(), (x) => (x.config.report.intro = 'All was tested'))).toEqual(['config.report']); // prettier-ignore
   });
 
   it('is about planned VMs, but not about those of a cluster that runs', () => {

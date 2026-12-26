@@ -173,13 +173,15 @@ export const projects = {
       go: 'Delete everything of theirs',
       list: (projects: number, deleted: number, servers: number) =>
         `Deleted for good: ${projects} ${projects === 1 ? 'project' : 'projects'} with all versions${deleted ? `, ${deleted} deleted before` : ''}, ${servers} ${servers === 1 ? 'connection' : 'connections'} with everything that was read, and the report by email. It cannot be brought back.`,
+      first: (hosts: string) =>
+        `The key of StrataProx stays on their servers: ${hosts}. Take it off first, as long as the connection is there: Settings → Connections → “Remove, also on the server”.`,
       people: 'These people have no other customer. Remove them, too:',
       type: (name: string) => `Type “${name}” to confirm`,
       confirm: 'Delete for good',
       running: 'A deployment of theirs is still open. End it first.',
       done: (name: string) => `${name} is gone from StrataProx.`,
       keys: (hosts: string) =>
-        `The key of StrataProx is still on: ${hosts}. Whoever looks after these servers can take the line that ends in “strataprox” out of /root/.ssh/authorized_keys.`,
+        `The key of StrataProx is still on: ${hosts}. With it StrataProx could only read, and it reads no more. Whoever looks after these servers takes it off with: bash /root/strataprox-reader.sh --remove`,
     },
   },
   /** What differs between two versions (engine/whatChanged.ts). */
@@ -240,6 +242,7 @@ export const projects = {
       `“${name}” was deleted in another browser meanwhile. Your changes are kept as “${variant}”.`,
     gone: (name: string) =>
       `“${name}”, which was open here, was deleted in another browser. You find it under “Deleted projects”.`,
+    purged: (name: string) => `“${name}”, which was open here, was deleted for good.`,
     missing: (name: string) =>
       `StrataProx has “${name}” no more, though nobody deleted it. It is still in this browser: move it in to keep it there again.`,
     closed: (name: string) =>

@@ -52,7 +52,7 @@ import { approvalNow } from '../engine/approval.ts';
 import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
-import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
+import { withFreeVlan, withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
 import type { Taken } from '../engine/verifyServers.ts';
@@ -61,6 +61,7 @@ import {
   addGuestVlan,
   changeGuestVlan,
   guestVlanId,
+  guestsInNewVlan,
   removeGuestVlan,
 } from '../engine/guestVlans.ts';
 import type { Guest } from '../model/guests.ts';
@@ -590,14 +591,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               };
             }),
           addBridge: () => setConfig(addBridge),
-          addGuestVlan: () => setConfig(addGuestVlan),
+          addGuestVlan: () => setConfig((c) => addGuestVlan(c, get().guests)),
           changeGuestVlan: (vlan, patch) => {
             const was = get().config;
             setConfig((c) => changeGuestVlan(c, vlan, patch));
             // Guests planned in it go along when its number changes.
             if (patch.vlan !== undefined && patch.vlan !== vlan)
               set((s) => ({
-                guests: guestsRenamed(
+                guests: guestsInNewVlan(
                   s.guests,
                   guestVlanId(was, vlan),
                   guestVlanId(s.config, patch.vlan!),
@@ -624,12 +625,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               network: { ...c.network, addressing: { ...c.network.addressing, ...patch } },
             })),
           setDeviceAddresses: (entries) => setConfig((c) => withDeviceAddresses(c, entries)),
-          updateVlan: (role, patch) =>
-            setConfig((c) => {
-              const a = c.network.addressing;
-              const vlans = { ...a.vlans, [role]: { ...a.vlans[role], ...patch } };
-              return { ...c, network: { ...c.network, addressing: { ...a, vlans } } };
-            }),
+          updateVlan: (role, patch) => setConfig((c) => withVlan(c, role, patch)),
           removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
           ownNetwork: (role) => setConfig((c) => withOwnNetwork(c, role)),
           separateNetwork: (role) => setConfig((c) => withFreeVlan(c, role)),

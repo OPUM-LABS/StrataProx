@@ -1,4 +1,6 @@
+import type { Guest } from '../model/guests.ts';
 import { MAX_GUEST_VLANS, type GuestVlan, type ProjectConfig } from '../model/schema.ts';
+import { wasThere } from './guestCompare.ts';
 import { mainBridge } from './mainBridge.ts';
 import { networkRows } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
@@ -15,6 +17,20 @@ export const guestVlans = (c: ProjectConfig): GuestVlan[] =>
 /** How a guest names it, as the servers do: the bridge and the tag. */
 export const guestVlanId = (c: ProjectConfig, vlan: number): string =>
   `${mainBridge(c)} VLAN ${vlan}`;
+
+/** Guests in this VLAN on the main bridge. */
+export const guestsIn = (c: ProjectConfig, vlan: number, guests: readonly Guest[]): Guest[] => {
+  const id = guestVlanId(c, vlan);
+  return guests.filter((g) => g.network === id || g.nets.some((n) => n.network === id));
+};
+
+/** VLANs guests are in, whether the design has them as a network or not. */
+function usedByGuests(c: ProjectConfig, guests: readonly Guest[]): number[] {
+  const start = `${mainBridge(c)} VLAN `;
+  return guests
+    .flatMap((g) => [g.network, ...g.nets.map((n) => n.network)])
+    .flatMap((id) => (id.startsWith(start) ? Number(id.slice(start.length)) || [] : []));
+}
 
 /** VLANs that something else has already, apart from the further network `except`. */
 export function takenVlans(c: ProjectConfig, except?: number): Set<number> {
@@ -35,11 +51,11 @@ const withVlans = (c: ProjectConfig, list: GuestVlan[]): ProjectConfig => {
   return { ...c, network };
 };
 
-/** One more, with the next free VLAN from 200 on. */
-export function addGuestVlan(c: ProjectConfig): ProjectConfig {
+/** One more, with the next free VLAN from 200 on; one that guests are in already is not free. */
+export function addGuestVlan(c: ProjectConfig, guests: readonly Guest[] = []): ProjectConfig {
   const list = c.network.guestVlans ?? [];
   if (list.length >= MAX_GUEST_VLANS) return c;
-  const taken = takenVlans(c);
+  const taken = new Set([...takenVlans(c), ...usedByGuests(c, guests)]);
   let vlan = 200;
   while (taken.has(vlan) && vlan < 4094) vlan++;
   return withVlans(c, [...list, { vlan, name: '', subnet: '' }]);
@@ -61,4 +77,19 @@ export const removeGuestVlan = (c: ProjectConfig, vlan: number): ProjectConfig =
   withVlans(
     c,
     (c.network.guestVlans ?? []).filter((v) => v.vlan !== vlan),
+  );
+
+/**
+ * The guests once this network has another number. Those that are only planned go along; one that
+ * is on the servers stays where it is, as nothing there has changed.
+ */
+export const guestsInNewVlan = (guests: Guest[], from: string, to: string): Guest[] =>
+  guests.map((g) =>
+    wasThere(g)
+      ? g
+      : {
+          ...g,
+          network: g.network === from ? to : g.network,
+          nets: g.nets.map((n) => (n.network === from ? { ...n, network: to } : n)),
+        },
   );

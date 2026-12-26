@@ -76,7 +76,7 @@ export const security: Translation<typeof en> = {
     `${n === 1 ? '1 Paket kommt' : `${n} Pakete kommen`} von anderswo, und es gibt keine Liste dafür:`,
   docker: 'Docker ist darin, aber keiner seiner Container wurde gelesen.',
   attackedNow: 'für Angriffe benutzt',
-  likely: (percent) => `Angriff wahrscheinlich (${percent} %)`,
+  likely: (percent) => `${percent} % Risiko eines Angriffs (EPSS)`,
   isNew: 'neu',
   more: (n) => `${n} weitere`,
   fewer: 'Weniger',

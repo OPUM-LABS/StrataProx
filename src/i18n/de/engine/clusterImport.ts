@@ -109,8 +109,9 @@ export const clusterImport: Translation<typeof en> = {
     'Das Netz der Gäste. Die Datei stammt von einem älteren Skript; das aktuelle ausführen oder es eintragen.',
   guestSubnet: (plan) =>
     `Das Subnetz der Gäste: Die Server kennen es nicht. Im Plan steht ${plan}, bis das richtige eingetragen ist.`,
-  guestNetworks: (all, main) =>
-    `Die Gäste nutzen mehrere Netze (${all}). Ohne SDN hat der Plan nur eines; er zeigt ${main}. Gäste in den anderen sind in der Liste markiert.`,
+  guestVlans: (list, bridge) => `Weitere Netze für Gäste: VLAN ${list} auf ${bridge}`,
+  guestNetworks: (others, main) =>
+    `Einige Gäste sind in Netzen, für die der Plan keinen Platz hat (${others}). Als Netz der Gäste zeigt er ${main}; die anderen sind in der Liste markiert.`,
   bridge: (bridge) => `Die Bridge der Gäste heisst ${bridge}`,
   bridgeName: (bridge) =>
     `Die Bridge der Gäste ist ${bridge}, ein Name, den der Plan nicht übernehmen kann; dort heisst sie vmbr0. In kopierten Befehlen den Namen anpassen.`,

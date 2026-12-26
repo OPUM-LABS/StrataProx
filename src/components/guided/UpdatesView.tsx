@@ -42,7 +42,7 @@ import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
 import { WaitingUpdates } from '../operation/WaitingUpdates.tsx';
 import { Blocks } from './Blocks.tsx';
 import { GuideHeader } from './GuideHeader.tsx';
-import { RoundJobContext, useRoundJob, useRunning, wentThrough } from './roundJob.ts';
+import { RoundJobContext, stillOn, useRoundJob, useRunning, wentThrough } from './roundJob.ts';
 import { Back, BackStep, Empty, GiveUp, Next, Noout, Texts } from './RoundParts.tsx';
 import { MayRun, RunStep } from './RunStep.tsx';
 
@@ -77,7 +77,7 @@ export function UpdatesView({ only }: { only?: number }) {
           parts: { ...u.parts, update: m.work },
           steps: { ...u.steps, servers: m.server },
           now: { ...u.now, after: m.after },
-          nowText: { ...u.nowText, update: m.now.text },
+          nowText: { ...u.nowText, update: round?.still ? m.now.full : m.now.text },
         }
       : {}),
   };
@@ -89,9 +89,10 @@ export function UpdatesView({ only }: { only?: number }) {
   };
   const finished = round ? Object.keys(round.done).length : 0;
   const progress = round && t.progress(finished, round.order.length);
-  const next = (since = new Date()) => {
+  const next = (since = new Date(), left: string[] = []) => {
     if (!round) return;
     const after = nextPart(round, config, since);
+    if (round.part === 'empty' && left.length > 0) after.still = left;
     setRound(after);
     const node = currentServer(after);
     goToGuide(node === null ? 'updates-after' : `updates-${node}-${after.part}`);
@@ -183,7 +184,8 @@ export function UpdatesView({ only }: { only?: number }) {
                     round={round}
                     config={config}
                     server={list.find((s) => s.node === node) ?? { node, host: hostOf(node), updates: null }} // prettier-ignore
-                    onNext={() => next()}
+                    onNext={() => next(new Date(), stillOn(jobs, node))}
+                    onPlan={setRound}
                     back={<BackStep to={backTo} onBack={back} />}
                     onSkip={() => setRound(skipServer(round, config, new Date()))}
                   />
@@ -336,6 +338,7 @@ function ServerPart({
   config,
   server,
   onNext,
+  onPlan,
   onSkip,
   back,
 }: {
@@ -343,6 +346,7 @@ function ServerPart({
   config: ProjectConfig;
   server: ServerUpdates;
   onNext: () => void;
+  onPlan: (round: UpdateRound) => void;
   onSkip: () => void;
   back: ReactNode;
 }) {
@@ -364,7 +368,7 @@ function ServerPart({
     >
       <Track steps={parts.map((p) => ({ label: t.parts[p], state: stateOf(p) }))} />
       <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
-      {round.part === 'empty' && <Empty {...props} {...where} />}
+      {round.part === 'empty' && <Empty {...props} {...where} onPlan={onPlan} />}
       {round.part === 'update' && (out ? <Work {...props} /> : <Update {...props} />)}
       {round.part === 'check' && <CheckServer {...props} />}
       {round.part === 'back' && <Back {...props} {...where} />}
@@ -388,11 +392,12 @@ type PartProps = {
 };
 
 /** The server is empty: whatever has to be done on it, done by hand. */
-function Work({ server, onNext }: PartProps) {
+function Work({ round, server, onNext }: PartProps) {
   const m = useT().guided.maintenance;
+  const lines = round.still ? [m.stillText(round.still.join(', ')), ...m.workText.slice(1)] : [...m.workText]; // prettier-ignore
   return (
     <>
-      <Texts lines={[...m.workText]} />
+      <Texts lines={lines} />
       <Blocks blocks={[{ on: server.host, commands: 'poweroff' }]} />
       <Next label={m.done} onNext={onNext} quiet={false} />
     </>
@@ -523,6 +528,12 @@ function After({
   };
   return (
     <>
+      {partsOf(config).includes('empty') && count > 0 && (
+        <>
+          <p className="text-sm">{t.finish.read}</p>
+          <ReadLine />
+        </>
+      )}
       <Noout
         kind="updates"
         config={config}

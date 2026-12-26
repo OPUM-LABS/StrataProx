@@ -39,6 +39,29 @@ export const lineHelp = {
       means: 'This server cannot reach the storage. Guests with disks on it stand still there.',
       todo: 'Is the device behind it on, and does it answer to a ping from this server? Then `pvesm status` shows whether it is back.',
     },
+    cephFullNow: {
+      means:
+        'At 95 % Ceph stops all writing: every VM on it stands still. One disk is often fuller than the average.',
+      todo: 'Free room now: `ceph df` and `ceph osd df` show where it is. Delete snapshots and guests nobody needs, or move disks to another storage. Do not take an OSD out.',
+    },
+    cephFull: {
+      means:
+        'If a disk or server fails now, its data does not fit on the others: Ceph cannot repair itself, and could stop all writing. That it says HEALTH_OK does not change this.',
+      todo: '`ceph df` and `ceph osd df` show where the room is. Delete snapshots and guests nobody needs, or add disks to every server. Put off work that takes a server or disk out.',
+    },
+    cephTight: {
+      means: 'Everything runs. After a failure Ceph could not make all copies again.',
+      todo: 'Plan more disks, evenly on all servers, or free some room. `ceph osd df` shows the fullest disk.',
+    },
+    storageFullNow: {
+      means:
+        'When it is full, the guests on it stop or their data breaks. On the system disk, Proxmox VE itself stops working.',
+      todo: 'Find out what takes the room: `pvesm status`, and `du -xh --max-depth=2 / | sort -h | tail` for the system disk. Old ISOs, templates, backups and snapshots are often the reason.',
+    },
+    storageFull: {
+      means: 'There is little room left. Snapshots and backups can fill it quickly.',
+      todo: 'Delete old ISOs, templates, backups and snapshots there, or move guests to another storage.',
+    },
     zfs: {
       means: 'A disk of the pool failed or reports errors. The next one could take the pool along.',
       todo: '`zpool status -x` names the disk. Order the same size, then replace it. Check that the backups are fresh before you begin.',
@@ -128,7 +151,7 @@ export const lineHelp = {
     osdsDown: {
       means:
         'After a restart the Ceph disks of a server come back within a few minutes. Until then Ceph has fewer copies, and the next server must not go down.',
-      todo: 'Wait two minutes, then read again. If they stay away: on that server, `systemctl status ceph-osd@<ID>` shows why; `systemctl restart ceph-osd.target` starts all of them. `ceph osd tree down` names those that are missing.',
+      todo: 'Wait two minutes, then read again. If they stay away: on that server, `systemctl status ceph-osd@<ID>` shows why; `systemctl reset-failed ceph-osd@<ID> && systemctl start ceph-osd@<ID>` starts one again. `ceph osd tree down` names those that are missing.',
     },
     serviceFailed: {
       means: 'A service of this server did not start, or stopped with an error.',

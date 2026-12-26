@@ -222,7 +222,7 @@ publish it: [DEVELOPMENT.md](DEVELOPMENT.md). Design and roadmap: [PLAN.md](PLAN
 
 ## License
 
-Copyright (C) 2026 Michel Perrin, [@OPUM-Labs](https://github.com/OPUM-LABS)
+Copyright (C) 2026 Michel Perrin, [OPUM-Labs](https://github.com/OPUM-LABS)
 
 StrataProx is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License, version 3, as published by the Free Software Foundation. It is distributed

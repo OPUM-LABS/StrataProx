@@ -22,11 +22,12 @@ import { byUrgency, urgencyOf } from './verdict.ts';
 /** Something that waits for somebody. */
 export type HomeItem =
   /** A read found it wrong. */
-  | { kind: 'problem'; line: CheckLine }
+  /** `asOf`: of a read nobody can be sure of any more. */
+  | { kind: 'problem'; line: CheckLine; asOf?: string }
   /** Somebody began it on the servers: one of them may be empty meanwhile. */
   | { kind: 'round'; round: OpenRound }
   /** Nobody knows how the cluster is: never read, long ago, or the last attempt failed. */
-  | { kind: 'read'; never: boolean }
+  | { kind: 'read'; never: boolean; failed: boolean }
   /** Tasks, and accepted risks to look at again. */
   | { kind: 'due'; count: number }
   /** What wears out or ends, on the running servers. */
@@ -53,6 +54,8 @@ export interface HomeInput {
   rounds: readonly OpenRound[];
   readAt: string;
   doubt: boolean;
+  /** The last attempt to read did not work. */
+  failed?: boolean;
   due: number;
   warnings: readonly Finding[];
   /** The steps of the plan are not all done, and it is this cluster that is set up with it. */
@@ -91,12 +94,12 @@ function homeItems(p: HomeInput): HomeItem[] {
   if (p.state === 'planned') return design.length > 0 ? design : plan;
   if (!p.inUse) return [...plan, ...design];
 
-  // An old read proves nothing, so what it found waits until there is a new one.
-  const problems = p.doubt ? [] : byUrgency(p.problems);
+  // An old read is no proof, but what it found is still the best anybody knows: after the reading.
+  const problems = byUrgency(p.problems);
   const lines = (when: Urgency) =>
     problems
       .filter((l) => urgencyOf(l) === when)
-      .map((line): HomeItem => ({ kind: 'problem', line }));
+      .map((line): HomeItem => ({ kind: 'problem', line, ...(p.doubt && { asOf: p.readAt }) }));
   const round = (r: OpenRound): HomeItem => ({ kind: 'round', round: r });
   // A change that waits for a day needs nobody now.
   const waits = p.rounds.filter((r) => r.waits);
@@ -106,9 +109,12 @@ function homeItems(p: HomeInput): HomeItem[] {
   const [critical, warnings] = [count('critical'), count('warning')];
   const begun = p.rounds.filter((r) => r.kind !== 'change' && !r.waits);
   return [
-    ...lines('now'),
+    ...(p.doubt ? [] : lines('now')),
     ...begun.map(round),
-    ...(p.doubt ? [{ kind: 'read', never: p.readAt === '' } as const] : []),
+    ...(p.doubt
+      ? [{ kind: 'read', never: p.readAt === '', failed: p.failed === true } as const]
+      : []),
+    ...(p.doubt ? lines('now') : []),
     ...lines('today'),
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
     ...changes.map(round),

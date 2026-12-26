@@ -85,6 +85,20 @@ export const script = {
     hostDiffers: '! %s is in /etc/hosts with another address. Check it by hand.',
     sshWarning:
       'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.',
+    networkMistake:
+      '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.',
+    noTimer:
+      '! The way back could not be prepared (systemd-run), so the network was not touched. Run this script again.',
+    wayBack:
+      'i If the server does not come back, the old network returns by itself after %s minutes.',
+    reloadErrors: '! ifreload reported problems (see above). Checking whether the network works.',
+    networkWorks: '= The network works: the gateway %s answers.',
+    noGateway: '! The gateway %s does not answer.',
+    askKeep: 'Keep the new network all the same? Without an answer the old one comes back.',
+    networkBack:
+      '! The old network is back. Check the cables, the ports of the switch and the VLANs, then run this script again.',
+    upgradeGuests:
+      'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.',
     askReload: 'Apply the new network configuration now (ifreload -a)?',
     reloadLater: 'Not applied. Later, from the console: ifreload -a',
     upgradeHint: 'Updates not installed. Later: run this script again.',

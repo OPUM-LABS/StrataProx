@@ -739,7 +739,7 @@ fi
 [ "$*" = "dcmi power reading" ] || exit 1
 printf '\\n    Instantaneous power reading:                   224 Watts\\n    Minimum during sampling period:                 64 Watts\\n    Maximum during sampling period:                412 Watts\\n    Average power reading over sample period:      220 Watts\\n\\n    IPMI timestamp:                           12/22/2026 10:00:00 UTC\\n    Sampling period:                          00000001 Seconds.\\n    Power reading state is:                   activated\\n'`,
     );
-    stub('pvesubscription', 'echo "status: notfound"');
+    stub('pvesubscription', 'printf "key: pve2s-S3cret\\nlevel: s\\nstatus: active\\n"');
     // A command that hangs or fails must not break the output.
     stub('multipath', 'exit 1');
     stub(

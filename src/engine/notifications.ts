@@ -128,6 +128,12 @@ export function renderNotifications(
       'mode all',
       ...to,
     ]),
+    // A dying disk (smartd) and a pool with errors (ZED) come as mails to root, without a severity.
+    entry(`matcher: ${NOTIFY_TARGET}-system`, [
+      `comment ${t.systemComment}`,
+      'match-field exact:type=system-mail',
+      ...to,
+    ]),
     ...(updates
       ? [
           entry(`matcher: ${NOTIFY_TARGET}-updates`, [

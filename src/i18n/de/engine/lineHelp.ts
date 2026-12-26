@@ -37,6 +37,29 @@ export const lineHelp: Translation<typeof en> = {
       means: 'Dieser Server erreicht den Speicher nicht. Gäste mit Disks darauf stehen dort still.',
       todo: 'Ist das Gerät dahinter an, und antwortet es diesem Server auf einen Ping? Danach zeigt `pvesm status`, ob er zurück ist.',
     },
+    cephFullNow: {
+      means:
+        'Bei 95 % stoppt Ceph alles Schreiben: Jede VM darauf steht still. Eine Disk ist oft voller als der Durchschnitt.',
+      todo: 'Schaff jetzt Platz: `ceph df` und `ceph osd df` zeigen, wo er ist. Lösch Snapshots und Gäste, die niemand braucht, oder verschieb Disks auf einen anderen Speicher. Nimm keine OSD heraus.',
+    },
+    cephFull: {
+      means:
+        'Fällt jetzt eine Disk oder ein Server aus, passen die Daten nicht auf die anderen: Ceph kann sich nicht reparieren und könnte alles Schreiben stoppen. Dass es HEALTH_OK meldet, ändert daran nichts.',
+      todo: '`ceph df` und `ceph osd df` zeigen, wo der Platz ist. Lösch Snapshots und Gäste, die niemand braucht, oder bau in jeden Server Disks ein. Verschieb Arbeiten, bei denen ein Server oder eine Disk ausfällt.',
+    },
+    cephTight: {
+      means: 'Alles läuft. Nach einem Ausfall könnte Ceph nicht mehr alle Kopien neu anlegen.',
+      todo: 'Plane mehr Disks ein, gleichmässig auf allen Servern, oder schaff etwas Platz. `ceph osd df` zeigt die vollste Disk.',
+    },
+    storageFullNow: {
+      means:
+        'Ist er voll, bleiben die Gäste darauf stehen oder ihre Daten gehen kaputt. Auf der Systemdisk arbeitet auch Proxmox VE nicht mehr.',
+      todo: 'Finde heraus, was den Platz braucht: `pvesm status`, und `du -xh --max-depth=2 / | sort -h | tail` für die Systemdisk. Oft sind es alte ISOs, Vorlagen, Backups und Snapshots.',
+    },
+    storageFull: {
+      means: 'Es ist wenig Platz übrig. Snapshots und Backups können ihn schnell füllen.',
+      todo: 'Lösch dort alte ISOs, Vorlagen, Backups und Snapshots, oder verschieb Gäste auf einen anderen Speicher.',
+    },
     zfs: {
       means:
         'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Die nächste könnte den Pool mitnehmen.',
@@ -128,7 +151,7 @@ export const lineHelp: Translation<typeof en> = {
     osdsDown: {
       means:
         'Nach einem Neustart kommen die Ceph-Disks eines Servers innert Minuten zurück. Bis dahin hat Ceph weniger Kopien, und der nächste Server darf nicht ausfallen.',
-      todo: 'Warte zwei Minuten und lies dann noch einmal. Bleiben sie weg: Auf diesem Server zeigt `systemctl status ceph-osd@<ID>` warum; `systemctl restart ceph-osd.target` startet alle. `ceph osd tree down` nennt die fehlenden.',
+      todo: 'Warte zwei Minuten und lies dann noch einmal. Bleiben sie weg: Auf diesem Server zeigt `systemctl status ceph-osd@<ID>` warum; `systemctl reset-failed ceph-osd@<ID> && systemctl start ceph-osd@<ID>` startet eine neu. `ceph osd tree down` nennt die fehlenden.',
     },
     serviceFailed: {
       means:

@@ -26,7 +26,7 @@ warning to check every one of them.
 
 ## Get a licence
 
-Ask [@OPUM-Labs](https://github.com/OPUM-LABS). You get a small file for your company with a first and a last day.
+Ask [OPUM-Labs](https://github.com/OPUM-LABS). You get a small file for your company with a first and a last day.
 
 ## Set it up
 

@@ -78,12 +78,14 @@ describe('the next step of a project', () => {
     expect(names.at(-1)).toBe('loss');
   });
 
-  it('says nothing about how a cluster is that was not read lately', () => {
+  it('asks for a new read first, and keeps what the old one found, with its date', () => {
     const p: HomeInput = { ...running, doubt: true, problems: [line('offline')], warnings: [worn] };
-    expect(all({ ...p, due: 1 })).toEqual(['read', 'due']);
-    expect(homeOfProject(p).next).toEqual({ kind: 'read', never: false });
-    expect(homeOfProject({ ...p, readAt: '' }).next).toEqual({ kind: 'read', never: true });
-    expect(all({ ...p, rounds: [round('updates')] })).toEqual(['updates', 'read']);
+    expect(all({ ...p, due: 1 })).toEqual(['read', 'offline', 'due']);
+    expect(homeOfProject(p).open[0]).toMatchObject({ kind: 'problem', asOf: running.readAt });
+    expect(homeOfProject(p).next).toEqual({ kind: 'read', never: false, failed: false });
+    expect(homeOfProject({ ...p, failed: true }).next).toMatchObject({ failed: true });
+    expect(homeOfProject({ ...p, readAt: '', problems: [] }).next).toMatchObject({ never: true });
+    expect(all({ ...p, rounds: [round('updates')] })).toEqual(['updates', 'read', 'offline']);
   });
 
   it('leaves a running cluster in peace with what it can live with', () => {

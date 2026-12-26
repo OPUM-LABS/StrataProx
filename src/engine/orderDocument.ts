@@ -1,5 +1,5 @@
 import { TEXT_DATES } from '../i18n/dates.ts';
-import { APP_NAME, APP_ORG_URL, DOCUMENT_ORG } from '../lib/appInfo.ts';
+import { APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import type { SheetCell, SheetRow } from '../lib/xlsx.ts';
 import { xlsx } from '../lib/xlsx.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -231,7 +231,7 @@ export function orderXlsx(
 }
 
 const madeBy = (locale: Locale) => {
-  return `${MESSAGES[locale].engine.report.createdWith(APP_NAME)} ${DOCUMENT_ORG}.`;
+  return `${MESSAGES[locale].engine.report.createdWith(APP_NAME)} ${APP_ORG}.`;
 };
 
 /** The same as a Word file, a table for each block. */
@@ -276,7 +276,7 @@ export function orderWord(doc: OrderDocument, brand: Brand | null = null): WordD
     footer: footerOf(
       {
         madeBy: M.engine.report.createdWith(APP_NAME),
-        ...{ org: DOCUMENT_ORG, orgUrl: APP_ORG_URL, disclaimer: t.disclaimer },
+        ...{ org: APP_ORG, orgUrl: APP_ORG_URL, disclaimer: t.disclaimer },
       },
       brand,
     ),

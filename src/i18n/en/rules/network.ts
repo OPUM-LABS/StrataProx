@@ -50,8 +50,6 @@ function sdnProblem(p: SdnProblemText): string {
       return `${p.id}: gateway ${p.gateway} is the network or broadcast address`;
     case 'infraOverlap':
       return `${p.id}: subnet ${p.subnet} overlaps the ${p.role} network ${p.infraSubnet}`;
-    case 'guestSubnet':
-      return `${p.id} has the subnet ${p.subnet}, but the networks of the servers have ${p.planned} for the same VLAN ${p.tag} — use one of them in both places`;
     case 'vnetOverlap':
       return `${p.id} and ${p.other} have overlapping subnets`;
     case 'noGateway':
@@ -272,9 +270,9 @@ export const network = {
   },
   'network.sdn-for-cluster': {
     label: 'Cluster defines its guest networks with SDN',
-    title: 'Guest networks defined per server',
+    title: 'Guest networks without SDN',
     detail:
-      'With Linux bridges every guest VLAN is set up on each server by hand, and a server that misses one cannot run the guests that use it, which breaks migration and HA. Proxmox SDN defines the VLANs once for the whole cluster and writes them to every server (Datacenter → SDN). Choose it under Networking → Network stack.',
+      'Without SDN a guest network is only a number: every VM has its VLAN tag, and nothing says which networks exist or who may use them. Proxmox SDN defines them once for the whole cluster, with a name and permissions, and writes them to every server (Datacenter → SDN). It is worth it with many networks or several people; a few VLANs on one bridge work well without it.',
   },
   'sdn.vlan-switch': {
     label: 'VLAN zone has switch VLAN support',

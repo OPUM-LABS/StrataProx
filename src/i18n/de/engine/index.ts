@@ -18,6 +18,7 @@ import { markdown } from './markdown.ts';
 import { backupState } from './backupState.ts';
 import { lineHelp } from './lineHelp.ts';
 import { forecast } from './forecast.ts';
+import { storageFill } from './storageFill.ts';
 import { verify } from './verify.ts';
 import { network } from './network.ts';
 import { qdevice } from './qdevice.ts';
@@ -57,5 +58,6 @@ export const engine: Translation<typeof en> = {
   backupState,
   lineHelp,
   forecast,
+  storageFill,
   verify,
 };

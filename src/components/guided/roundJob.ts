@@ -1,3 +1,4 @@
+import { stillRunning } from '../../engine/updateRound.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { canDeploy } from '../../lib/service.ts';
 import { forgetRoundJob, roundJob, roundRead } from '../../lib/serviceApi.ts';
@@ -74,6 +75,12 @@ export const useRunning = (): RoundJobs | null => {
   const jobs = useContext(RoundJobContext);
   return canDeploy ? jobs : null;
 };
+
+/** Who still runs on a server that should be empty, as it said itself at the last try. */
+export const stillOn = (jobs: RoundJobs | null, server: number): string[] =>
+  jobs?.job?.step === 'empty' && jobs.job.server === server && jobs.job.result !== null
+    ? stillRunning(jobs.job.output)
+    : [];
 
 /** Whether this very step went through. */
 export const wentThrough = (jobs: RoundJobs | null, step: RoundJob['step'], server: number) =>

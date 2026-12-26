@@ -6,7 +6,7 @@ import { GUEST_TAG, type Guest } from '../../model/guests.ts';
 import { hostName } from '../../model/naming.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
-import { APP_NAME, APP_ORG_URL, DOCUMENT_ORG } from '../../lib/appInfo.ts';
+import { APP_NAME, APP_ORG, APP_ORG_URL } from '../../lib/appInfo.ts';
 import {
   NIC_SPEED_LABEL,
   allCompute,
@@ -52,7 +52,7 @@ import { simulateFailure, worstServer, type FailureScenario, type Verdict } from
 import { langOf, type ExportProject } from '../markdownExport.ts';
 import { approvedBy, validApproval } from '../approval.ts';
 import { planNetwork, roleLabel, vlanLabel, type NetworkPlan } from '../networkGenerator.ts';
-import { addressRange } from '../networkRenderer.ts';
+import { addressRange, allNodes } from '../networkRenderer.ts';
 import {
   byServer,
   groupTitle,
@@ -60,6 +60,7 @@ import {
   planNotes,
   portGroups,
   trafficPorts,
+  interfacesRead,
 } from '../perServer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
@@ -263,7 +264,7 @@ export function buildReport(
       footer: footerOf(
         {
           madeBy: t.createdWith(APP_NAME),
-          org: DOCUMENT_ORG,
+          org: APP_ORG,
           orgUrl: APP_ORG_URL,
           // Whoever approved it stands for the plan. The app's own sentence is about commands and
           // speaks to whoever runs them, so it stays in the plan that has them.
@@ -627,7 +628,10 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   else if (storage.bootDisk === 'single')
     add(
       t.systemDisk,
-      d.isCluster && ha && server !== 'outage' ? 'short' : 'stop',
+      // Never milder than the server it takes along.
+      d.isCluster && ha && !some && storage.primary !== 'local' && server !== 'outage'
+        ? 'short'
+        : 'stop',
       t.systemDiskSingle,
     );
   else add(t.systemDisk, 'none', t.systemDiskMirror);
@@ -1259,7 +1263,7 @@ function costs({ config, locale }: Context): Block[] {
 // ------------------------------------------------------------------- technical design
 
 /** The ports first, then what they carry. */
-function network({ config, plan, locale }: Context): Block[] {
+function network({ config, plan, locale, project }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   const out: Block[] = [
@@ -1297,13 +1301,14 @@ function network({ config, plan, locale }: Context): Block[] {
       ),
     );
   }
+  const real = interfacesRead(config, plan, project.servers ?? {});
   out.push(
     heading(2, t.traffic),
     table(
       t.trafficHead,
       trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
         roleLabel(a.role, locale),
-        iface,
+        real.get(a.role) ?? iface,
         carrier,
         vlanLabel(a, t.untagged),
         a.subnet || '—',
@@ -1320,9 +1325,15 @@ function network({ config, plan, locale }: Context): Block[] {
   return out;
 }
 
-function addresses({ config, plan, locale }: Context): Block[] {
+function addresses({ config, plan, locale, project }: Context): Block[] {
   const t = MESSAGES[locale].engine.report;
-  const rows = addressList(config, plan, locale);
+  const real = interfacesRead(config, plan, project.servers ?? {});
+  const hosts = new Set(allNodes(config).map((n) => n.hostname));
+  const rows = addressList(config, plan, locale).map((r) =>
+    hosts.has(r.device) && typeof r.network === 'string' && real.has(r.network)
+      ? { ...r, port: real.get(r.network)! }
+      : r,
+  );
   if (!rows.length) return [];
   return [
     table(

@@ -1,14 +1,16 @@
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
-import { backBlocks, currentServer, emptyBlocks, giveUpBlocks, setNoout, unsetNoout, usesHa } from '../../engine/updateRound.ts'; // prettier-ignore
+import { backBlocks, currentServer, emptyBlocks, giveUpBlocks, setNoout, unsetNoout, usesHa, withStill } from '../../engine/updateRound.ts'; // prettier-ignore
 import type { RoundKind } from '../../lib/serviceTypes.ts';
 import { useT } from '../../i18n/index.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
+import { ReadLine } from '../service/ReadLine.tsx';
 import { Blocks } from './Blocks.tsx';
-import { useRunning, wentThrough } from './roundJob.ts';
+import { stillOn, useRunning, wentThrough } from './roundJob.ts';
 import { RunStep } from './RunStep.tsx';
 
 /** What every round through the servers has: updates, and new names for the network cards. */
@@ -93,9 +95,22 @@ export function Texts({ lines }: { lines: string[] }) {
 }
 
 /** Gets the running guests off the server it is the turn of. */
-export function Empty({ kind, node, round, config, host, onNext }: PartProps) {
+export function Empty({
+  kind,
+  node,
+  round,
+  config,
+  host,
+  onNext,
+  onPlan,
+}: PartProps & { onPlan: (round: UpdateRound) => void }) {
   const t = useT().guided.updates;
   const jobs = useRunning();
+  const servers = useProject((s) => s.servers);
+  const still = stillOn(jobs, node);
+  // Came here since the last read: the plan does not have them yet.
+  const wider = withStill(round, host, still, config, servers);
+  const isNew = emptyBlocks(wider, host, config)[0]?.commands !== emptyBlocks(round, host, config)[0]?.commands; // prettier-ignore
   const mine = round.guests.filter((g) => g.node === host);
   const by = (how: (typeof mine)[number]['how']) => mine.filter((g) => g.how === how);
   const blocks = emptyBlocks(round, host, config);
@@ -125,8 +140,18 @@ export function Empty({ kind, node, round, config, host, onNext }: PartProps) {
           )}
         </RunStep>
       )}
+      {still.length > 0 && (
+        <Banner tone="error" title={t.empty.still(still.join(', '))}>
+          {isNew ? t.empty.moreText : t.empty.stillText}
+          {isNew && (
+            <span className="mt-2 block">
+              <Button onClick={() => onPlan(wider)}>{t.empty.more}</Button>
+            </span>
+          )}
+        </Banner>
+      )}
       <Next
-        label={t.empty.done}
+        label={still.length > 0 ? t.empty.anyway : t.empty.done}
         onNext={onNext}
         quiet={jobs !== null && blocks.length > 0 && !wentThrough(jobs, 'empty', node)}
       />
@@ -204,8 +229,19 @@ export function GiveUp({
         </RunStep>
       )}
       <Noout {...at} off />
+      {blocks.length > 0 && (
+        <>
+          <p className="text-sm">{t.read}</p>
+          <ReadLine />
+        </>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onGo}>{t.go}</Button>
+        <Button onClick={onGo}>{blocks.length > 0 ? t.goBack : t.go}</Button>
+        {blocks.length > 0 && (
+          <Button variant="ghost" onClick={onGo}>
+            {t.goLeave}
+          </Button>
+        )}
         <Button variant="ghost" onClick={() => setOpen(false)}>
           {t.keep}
         </Button>

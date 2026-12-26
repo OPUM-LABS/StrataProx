@@ -1904,6 +1904,8 @@ export const UpdateRoundSchema = z.object({
   /** Where the server is whose turn it is, and since when. */
   part: z.enum(['empty', 'update', 'check', 'back']),
   since: isoDate,
+  /** Guests that still ran on the server when somebody went on all the same. */
+  still: z.array(z.string().max(300)).max(1000).optional(),
   /** Since when a read of this server counts, for the way back to its check. */
   checkSince: isoDate.optional(),
   /** The running guests as they were at the start: where they live, and how they make room. */

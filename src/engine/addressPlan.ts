@@ -303,10 +303,15 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
     ...own.map((a) => ({ name: a.role, subnet: a.subnet })),
     ...(oob.placement === 'none' ? [] : [{ name: 'oob' as const, subnet: oob.subnet }]),
   ];
+  const { vlans } = config.network.addressing;
+  const oneVlan = (a: { name: Network }, b: { name: Network }) =>
+    a.name === 'oob' || b.name === 'oob' || vlans[a.name].id === vlans[b.name].id;
   nets.forEach((a, i) => {
     for (const b of nets.slice(i + 1))
-      // On a running cluster two kinds of traffic can share one network.
-      if (config.meta.running && networkCidr(a.subnet) === networkCidr(b.subnet)) continue;
+      // On a running cluster two kinds of traffic can share one network, but not in two VLANs:
+      // the server would have the subnet on two interfaces.
+      if (config.meta.running && networkCidr(a.subnet) === networkCidr(b.subnet) && oneVlan(a, b))
+        continue;
       else if (overlaps(a.subnet, b.subnet)) out.push({ code: 'overlap', a: a.name, b: b.name });
   });
   // The guests of a bridge may live in a network of the servers, but not in a second VLAN with

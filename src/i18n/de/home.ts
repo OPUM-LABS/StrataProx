@@ -24,6 +24,8 @@ export const home: Translation<typeof en> = {
     read: {
       never: 'Lies die Server aus',
       again: 'Lies die Server neu aus',
+      failed:
+        'Der letzte Versuch, sie auszulesen, hat nicht geklappt. Was hier steht, stammt vom Auslesen davor.',
     },
     show: 'Zeig es mir',
     goOn: 'Weitermachen',
@@ -38,6 +40,7 @@ export const home: Translation<typeof en> = {
   open: {
     title: 'Noch offen',
     none: 'Sonst nichts.',
+    asOf: (when) => `Stand des letzten Auslesens, ${when}. Seither kann es sich geändert haben.`,
     more: (n) => (n === 1 ? 'und 1 weiterer Punkt' : `und ${n} weitere Punkte`),
     toDesign: 'Die ganze Prüfung der Planung',
     toOperation: 'Alles davon unter Betrieb',

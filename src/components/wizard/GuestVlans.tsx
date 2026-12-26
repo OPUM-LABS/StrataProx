@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { guestVlanId, guestVlans, takenVlans } from '../../engine/guestVlans.ts';
+import { wasThere } from '../../engine/guestCompare.ts';
+import { guestsIn, guestVlans, takenVlans } from '../../engine/guestVlans.ts';
 import { useT } from '../../i18n/index.ts';
 import { parseVlanId, zodParser, type ParseResult } from '../../lib/parsers.ts';
 import { GuestVlanSchema, MAX_GUEST_VLANS, type GuestVlan } from '../../model/schema.ts';
@@ -53,18 +54,21 @@ function Row({ network: v }: { network: GuestVlan }) {
   const change = useProject((s) => s.changeGuestVlan);
   const remove = useProject((s) => s.removeGuestVlan);
   const t = useT().wizard.guestVlans;
+  const on = guestsIn(config, v.vlan, guests);
+  const there = on.filter(wasThere);
   const parse = (text: string): ParseResult<number> => {
     const r = parseVlanId(text);
     if (!r.ok) return r;
     // Without a number it would be the network of the bridge itself.
     if (r.value === null) return { ok: false, error: t.vlanNeeded };
+    // Another number for a network with VMs in it would only be true on paper.
+    if (r.value !== v.vlan && there.length > 0)
+      return { ok: false, error: t.guestsInIt(there.map((g) => g.name || String(g.id)).join(', ')) }; // prettier-ignore
     return takenVlans(config, v.vlan).has(r.value)
       ? { ok: false, error: t.taken }
       : { ok: true, value: r.value };
   };
-  const id = guestVlanId(config, v.vlan);
   const name = v.name || `VLAN ${v.vlan}`;
-  const on = guests.filter((g) => g.network === id || g.nets.some((n) => n.network === id));
   return (
     <li className="grid items-end gap-4 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,2fr)_7rem_minmax(0,2fr)_auto]">
       <Field label={t.name}>

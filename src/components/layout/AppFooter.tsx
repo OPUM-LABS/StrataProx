@@ -13,7 +13,7 @@ export function AppFooter({ className = '' }: { className?: string }) {
       className={`flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400 ${className}`}
     >
       <p>
-        {t.madeBy} {APP_AUTHOR}{' '}
+        {t.madeBy} {APP_AUTHOR},{' '}
         <a
           href={APP_ORG_URL}
           target="_blank"

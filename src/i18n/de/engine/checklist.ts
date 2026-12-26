@@ -809,10 +809,11 @@ export const checklist: Translation<typeof en> = {
   'alerts.target': {
     title: 'Benachrichtigungen einrichten',
     detail: (channels, updates) =>
-      `Fehlgeschlagene Backups, vom Cluster zwangsweise neu gestartete Server und fehlgeschlagene Replikationen werden ${channels.map((c) => (c === 'smtp' ? 'per Mail' : c === 'gotify' ? 'an Gotify' : 'an den Webhook')).join(' und ')} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
+      `Fehlgeschlagene Backups, vom Cluster zwangsweise neu gestartete Server, fehlgeschlagene Replikationen und Mails an root (etwa eine sterbende Disk) werden ${channels.map((c) => (c === 'smtp' ? 'per Mail' : c === 'gotify' ? 'an Gotify' : 'an den Webhook')).join(' und ')} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
     targetComment: 'StrataProx: Alarme für das Team',
     errorsComment:
       'fehlgeschlagene Backups, zwangsweise neu gestartete Server, fehlgeschlagene Replikation',
+    systemComment: 'Mails an root, etwa eine sterbende Disk oder ein ZFS-Pool mit Fehlern',
     updatesComment: 'anstehende Paket-Updates',
     addComment: '# die Einträge unten ans Ende beider Dateien anfügen',
     webhookName: (name) =>

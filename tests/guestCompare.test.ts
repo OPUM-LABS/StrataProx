@@ -82,6 +82,8 @@ const guest = (patch: Partial<Guest> = {}): Guest => ({
   ...patch,
 });
 
+const ADD_TAG = `pct set 200 --tags "$(pct config 200 | sed -n 's/^tags: //p');strataprox"`;
+
 describe('guests read from the servers', () => {
   it('lists VMs and containers without templates, with tags safe for a command', () => {
     expect(all()).toEqual([
@@ -148,7 +150,8 @@ describe('comparison with the project', () => {
     const r = checkGuest(media, all());
     expect(r.state).toBe('created');
     // The other tags stay.
-    expect(r.tagCommand).toBe("pct set 200 --tags 'a;strataprox'");
+    // `--tags` replaces the list: the command reads the tags there are at that moment.
+    expect(r.tagCommand).toBe(ADD_TAG);
   });
 
   it('names each difference, in both languages', () => {
@@ -212,7 +215,7 @@ describe('commands for an existing guest', () => {
       'pveum pool modify home --vms 200 --delete 1',
       expect.stringContaining('|| pveum pool add new'),
       'pveum pool modify new --vms 200',
-      "pct set 200 --tags 'a;strataprox'",
+      ADD_TAG,
     ]);
   });
 

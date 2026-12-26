@@ -15,16 +15,22 @@ type Approved = Pick<ProjectData, 'config'> &
 /**
  * What an approval is about. Left out is what tells nothing about the design: name and dates, how
  * the documents look, how Proxmox VE is installed, the tasks of the operation, where parts are
- * delivered to.
+ * delivered to. What somebody wrote into the documents counts: it stands above the approval.
  */
 const ASIDE = ['meta', 'report', 'install', 'operations', 'order'];
 function subject(config: ProjectConfig, guests: ProjectData['guests'] | undefined): ProjectData {
   const { meta, order } = config;
   const design = Object.fromEntries(Object.entries(config).filter(([k]) => !ASIDE.includes(k)));
   const { pveVersion, purpose, answers } = meta;
+  const { intro, customer, company } = config.report;
   const parts = order && { ...order, delivery: undefined };
   return {
-    config: { ...design, meta: { pveVersion, purpose, answers }, order: parts },
+    config: {
+      ...design,
+      meta: { pveVersion, purpose, answers },
+      order: parts,
+      report: { intro, customer, company },
+    },
     // The VMs of a running cluster come and go; whether a planned one is there says a read.
     guests: meta.running
       ? []

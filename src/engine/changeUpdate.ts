@@ -61,6 +61,15 @@ function created(line: string, t: Texts): { what: string; change: string[] } | n
 export function changedCommands(before: string, after: string, t: Texts): string[] {
   const was = before.split('\n').filter((l) => l.trim());
   const is = after.split('\n').filter((l) => l.trim());
+  // The module for Ceph's mails was planned without a mail server, so nobody can have set it up.
+  if (
+    was.some(
+      (l) =>
+        l.startsWith('ceph config set mgr mgr/alerts/') &&
+        /<SMTP-SERVER>|<[A-Z-]*MAIL[A-Z-]*>/.test(l),
+    )
+  )
+    return is;
   const old = new Set(was.flatMap((l) => created(l, t)?.what ?? []));
   const replaced = new Set<string>();
   const now = is

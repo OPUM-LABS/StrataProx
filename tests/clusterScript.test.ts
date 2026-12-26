@@ -144,7 +144,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       'pve2: pveceph osd create /dev/nvme1n1',
       'pve3: pveceph osd create /dev/nvme0n1',
       'pve3: pveceph osd create /dev/nvme1n1',
-      'pve1: pveceph pool create vm-pool --size 3 --min_size 2 --add_storages',
+      'pve1: pveceph pool create vm-pool --size 3 --min_size 2 --pg_autoscale_mode on --add_storages',
     ]);
 
     const again = box.run(['--apply'], YES);

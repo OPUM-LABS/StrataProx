@@ -6,6 +6,7 @@ import {
   VCPU_NOTE,
 } from '../../engine/computeSizing.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
+import { cephFill, cephLimit } from '../../engine/storageFill.ts';
 import { mainSpace } from '../../engine/storageCapacity.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -35,6 +36,7 @@ export function GuestUsage() {
   const u = t.guests.usage;
   const dates = useDateLocale();
   const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   const updateCompute = useProject((s) => s.updateCompute);
   const { load, dataTb, run, readAt } = useGuestLoad();
   const num = t.common.num;
@@ -49,6 +51,8 @@ export function GuestUsage() {
   });
   const { vcpus } = s.guestRoom;
   const space = mainSpace(config);
+  const limit = cephLimit(config);
+  const real = run && limit !== null ? cephFill(servers) : null;
   const follows = compute.loadFrom === 'guests';
   const own = compute.plannedRamGb > 0 || compute.plannedVcpu > 0;
   const differs =
@@ -72,20 +76,32 @@ export function GuestUsage() {
       full: VCPU_HIGH / VCPU_NOTE,
       note: [u.perCore(VCPU_NOTE), s.ha && u.oneDown].filter(Boolean).join(' · '),
     },
-    space && {
+    // What is on the storage tells more than the disks of the guests, which are never quite known.
+    real && {
       name: u.disk,
-      used: num(formatTb(dataTb)),
-      // One number to go by: what it should be filled to, not all there is.
-      of: num(formatTb(space.recommendedTb)),
-      share: dataTb / space.recommendedTb,
+      used: u.realFull(real.id, Math.round(real.share * 100)),
+      of: '',
+      share: real.share / limit!,
       tight: 0.9,
-      note: [
-        dataTb < space.recommendedTb && u.diskFree(num(formatTb(space.recommendedTb - dataTb))),
-        u.diskOf(num(formatTb(space.usableTb))),
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      note: u.realLimit(Math.round(limit! * 100)),
+      // The number the servers show as well, not its share of the limit.
+      shown: Math.round(real.share * 100),
     },
+    !real &&
+      space && {
+        name: u.disk,
+        used: num(formatTb(dataTb)),
+        // One number to go by: what it should be filled to, not all there is.
+        of: num(formatTb(space.recommendedTb)),
+        share: dataTb / space.recommendedTb,
+        tight: 0.9,
+        note: [
+          dataTb < space.recommendedTb && u.diskFree(num(formatTb(space.recommendedTb - dataTb))),
+          u.diskOf(num(formatTb(space.usableTb))),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      },
   ].filter((b) => b !== null && b !== false);
   return (
     <FormSection
@@ -105,14 +121,16 @@ export function GuestUsage() {
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
                   <span className="font-medium">{b.name}</span>
                   <span className={`font-medium ${TEXT[tone]}`}>
-                    {tone === 'full'
-                      ? b.full
-                        ? u.overloaded
-                        : u.full
-                      : tone === 'tight'
-                        ? u.tight
-                        : u.good}{' '}
-                    · {percent > 999 ? '> 999' : percent} %
+                    {tone === 'full' && 'shown' in b
+                      ? u.tooFull
+                      : tone === 'full'
+                        ? b.full
+                          ? u.overloaded
+                          : u.full
+                        : tone === 'tight'
+                          ? u.tight
+                          : u.good}{' '}
+                    · {'shown' in b ? b.shown : percent > 999 ? '> 999' : percent} %
                   </span>
                 </div>
                 <div
@@ -125,7 +143,7 @@ export function GuestUsage() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                  {[u.of(b.used, b.of), b.note].filter(Boolean).join(' · ')}
+                  {[b.of ? u.of(b.used, b.of) : b.used, b.note].filter(Boolean).join(' · ')}
                 </p>
               </li>
             );

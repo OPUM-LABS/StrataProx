@@ -146,7 +146,18 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
       'Types: deb\nURIs: https://enterprise.proxmox.com/debian/pve\n',
     );
     mkdirSync(bin);
-    for (const cmd of ['ifreload', 'apt-get', 'systemctl', 'dpkg', 'reboot', 'update-initramfs']) {
+    for (const cmd of [
+      'ifreload',
+      'apt-get',
+      'systemctl',
+      'dpkg',
+      'reboot',
+      'update-initramfs',
+      'systemd-run',
+      'ping',
+      'sleep',
+    ]) {
+      // prettier-ignore
       writeFileSync(join(bin, cmd), `#!/bin/sh\necho "${cmd} $*" >> ${sq(log)}\n`, { mode: 0o755 });
     }
     writeFileSync(join(bin, 'id'), '#!/bin/sh\necho 0\n', { mode: 0o755 });
@@ -157,7 +168,12 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
       spawnSync('bash', [file, ...args], {
         encoding: 'utf8',
         input: '',
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SSH_CONNECTION: '' },
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          SSH_CONNECTION: '',
+          STRATAPROX_RUN: root,
+        },
       });
     return { root, log, exec };
   }
@@ -207,7 +223,62 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     const r = exec(['--apply', '--force']);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('Not applied. Later, from the console: ifreload -a');
-    expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toContain('ifreload');
+    expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toMatch(/ifreload -a$/m);
+  });
+
+  it('puts the old network back when the gateway does not answer', () => {
+    const { root, log, exec } = sandbox(sample('standalone'));
+    const file = join(root, 'etc/network/interfaces');
+    const old = readFileSync(file, 'utf8');
+    writeFileSync(join(root, 'bin/ping'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const r = exec(['--apply', '--yes', '--force']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('The old network is back');
+    expect(readFileSync(file, 'utf8')).toBe(old);
+    const calls = readFileSync(log, 'utf8').split('\n');
+    const at = (x: RegExp) => calls.findIndex((c) => x.test(c));
+    // The timer is there before anything changes, for a session that is cut.
+    expect(at(/^systemd-run --unit=strataprox-netback --on-active=5min/)).toBeGreaterThan(-1);
+    expect(at(/^systemd-run/)).toBeLessThan(at(/^ifreload -a$/));
+    expect(calls.filter((c) => c === 'ifreload -a')).toHaveLength(2);
+  });
+
+  it('keeps the network and stops the timer once the gateway answers', () => {
+    const { root, log, exec } = sandbox(sample('standalone'));
+    const r = exec(['--apply', '--yes', '--force']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('The network works');
+    expect(readFileSync(log, 'utf8')).toMatch(/ifreload -a\nping .*\nsystemctl stop strataprox-netback\.timer/); // prettier-ignore
+    expect(existsSync(join(root, 'strataprox-interfaces'))).toBe(false);
+  });
+
+  it('never loads a file with a mistake in it', () => {
+    const { root, log, exec } = sandbox(sample('standalone'));
+    const file = join(root, 'etc/network/interfaces');
+    const old = readFileSync(file, 'utf8');
+    writeFileSync(join(root, 'bin/ifreload'), `#!/bin/sh\necho "ifreload $*" >> ${sq(log)}\n[ "$2" != -s ]\n`, { mode: 0o755 }); // prettier-ignore
+    const r = exec(['--apply', '--yes', '--force']);
+    expect(r.stderr).toContain('has a mistake');
+    expect(readFileSync(file, 'utf8')).toBe(old);
+    expect(readFileSync(log, 'utf8')).not.toMatch(/ifreload -a$/m);
+  });
+
+  it('offers a reload that was put off again the next time', () => {
+    const { log, exec } = sandbox(sample('standalone'));
+    exec(['--apply', '--force']);
+    const again = exec(['--apply', '--yes', '--force']);
+    expect(again.status).toBe(0);
+    expect(readFileSync(log, 'utf8')).toMatch(/ifreload -a$/m);
+  });
+
+  it('installs no updates by --yes alone while guests run', () => {
+    const { root, log, exec } = sandbox(sample('standalone'));
+    writeFileSync(join(root, 'bin/apt-get'), `#!/bin/sh\necho "apt-get $*" >> ${sq(log)}\n[ "$1" != -s ] || echo 'Inst pve-manager'\n`, { mode: 0o755 }); // prettier-ignore
+    writeFileSync(join(root, 'bin/qm'), '#!/bin/sh\necho "  100 web  running  2048"\n', { mode: 0o755 }); // prettier-ignore
+    expect(exec(['--apply', '--yes', '--force']).stdout).toContain('--upgrade');
+    expect(readFileSync(log, 'utf8')).not.toContain('apt-get -y full-upgrade');
+    exec(['--apply', '--yes', '--upgrade', '--force']);
+    expect(readFileSync(log, 'utf8')).toContain('apt-get -y full-upgrade');
   });
 
   /** Fake network cards: name → fastest supported speed in Mb/s (0 = states none). */
@@ -243,6 +314,7 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
         ...process.env,
         PATH: `${join(root, 'bin')}:${process.env.PATH}`,
         STRATAPROX_SYSNET: join(root, 'net'),
+        STRATAPROX_RUN: root,
         SSH_CONNECTION: '',
       },
     });

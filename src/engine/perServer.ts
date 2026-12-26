@@ -4,7 +4,8 @@ import { configForNode, nodesWithOwnNicNames, nodesWithOwnPorts } from '../model
 import type { PlanStorage } from '../model/extraStorage.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { describeLink, planForNode, planNetwork, type Link, type NetworkPlan, type RoleAssignment } from './networkGenerator.ts'; // prettier-ignore
-import { allNodes } from './networkRenderer.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { allNodes, roleIp } from './networkRenderer.ts';
 import { networkRows } from './networks.ts';
 
 /**
@@ -151,6 +152,31 @@ export function trafficPorts(
       }),
     };
   });
+}
+
+/**
+ * The interface that has each network on the servers, as read, where all of them agree: a VLAN
+ * can sit on the bond although the plan puts it on the bridge.
+ */
+export function interfacesRead(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  servers: Record<string, ServerFacts>,
+): Map<string, string> {
+  const reads = currentReads(servers);
+  const out = new Map<string, string>();
+  for (const a of plan.assignments) {
+    const names = allNodes(config).map((n) => {
+      const ip = roleIp(plan, a.role, n);
+      const has = reads[String(n.index)]?.live.ifaces.find((i) =>
+        i.addrs.some((x) => ip !== null && x.split('/')[0] === ip.split('/')[0]),
+      );
+      return has?.name;
+    });
+    const [first] = names;
+    if (first && names.every((x) => x === first)) out.set(a.role, first);
+  }
+  return out;
 }
 
 /** The notes of the plan; one that names a port says on which server it is called that. */

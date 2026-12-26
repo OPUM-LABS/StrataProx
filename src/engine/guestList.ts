@@ -308,12 +308,17 @@ export function guestGaps(
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(TEXT_DATES[locale]);
+  // By its address: on another server there is another card at it, or none.
+  const rawCards = (check.devices ?? [])
+    .filter((d) => d.type === 'pci' && !d.ref.startsWith('mapping:'))
+    .map((d) => d.ref);
   const wasFull = full && memoryText(full, found, locale);
   const wasKilled = killed && killedText(killed, locale);
   return {
     memory: [wasFull, wasKilled].filter((x) => x !== null),
     warnings: [
       ...(check.backup === false && !veeam && found.running ? [t.noBackup] : []),
+      ...(guest.ha && rawCards.length > 0 ? [t.haCard(rawCards.join(', '))] : []),
       ...(check.backup !== false && check.noBackup.length > 0 && !veeam
         ? [t.disks(check.noBackup.join(', '))]
         : []),

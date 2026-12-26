@@ -13,6 +13,9 @@ import type { CheckLine } from './verifyServers.ts';
 const DAY = 86_400;
 /** Jobs run daily or weekly: with a day to spare, an older backup means that one is missing. */
 const OLD_DAYS = 8;
+/** Where the job runs every day. */
+const LATE_DAYS = 2;
+const isDaily = (schedule: string) => /^(daily|(\*-\*-\* )?\d{1,2}:\d{2}(:\d{2})?)$/.test(schedule.trim()); // prettier-ignore
 /** Proxmox checks backups again after 30 days unless somebody changed that. */
 const CHECKED_DAYS = 40;
 /** From here on a datastore has to be looked at; garbage collection needs room itself. */
@@ -78,6 +81,8 @@ export function storedLines(
   reads: readonly ServerFacts[],
   now: number,
   locale: Locale,
+  /** When the backup job runs, as a calendar event of systemd. */
+  schedule = '',
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.backupState;
   const stored = storedBackups(reads);
@@ -113,10 +118,25 @@ export function storedLines(
     lines.push({ state: 'fail', help: 'storedNone', key: 'stored:none', text: t.none(list(none)) });
   if (old.length > 0)
     lines.push({ state: 'fail', help: 'storedOld', key: 'stored:old', text: t.old(list(old)) });
-  if (none.length + old.length === 0)
+  // One missed night is seen the day after, not a week later.
+  const late = isDaily(schedule)
+    ? of
+        .filter(
+          (x) =>
+            x.b && seconds - x.b.newest > LATE_DAYS * DAY && seconds - x.b.newest <= OLD_DAYS * DAY,
+        ) // prettier-ignore
+        .map((x) => t.withDays(nameOf(x.g), Math.floor((seconds - x.b!.newest) / DAY)))
+    : [];
+  if (late.length > 0)
+    lines.push({ state: 'unknown', key: 'stored:late', text: t.late(list(late)) });
+  if (none.length + old.length + late.length === 0)
     lines.push({
       state: 'pass',
-      text: t.fresh(covered.length, OLD_DAYS, guests.length - covered.length),
+      text: t.fresh(
+        covered.length,
+        isDaily(schedule) ? LATE_DAYS : OLD_DAYS,
+        guests.length - covered.length,
+      ),
     });
   // Only a Proxmox Backup Server checks what it holds.
   const checkable = of.filter((x) => x.b?.type === 'pbs');

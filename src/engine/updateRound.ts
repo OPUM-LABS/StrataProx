@@ -221,6 +221,7 @@ export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now
   if (next) return { ...r, part: next, since, ...(next === 'check' ? { checkSince: since } : {}) };
   const after = { ...r, part: parts[0]!, since, done: { ...r.done, [String(node)]: since } };
   delete after.checkSince;
+  delete after.still;
   return after;
 }
 
@@ -257,6 +258,7 @@ export function stepBack<R extends UpdateRound>(r: R, config: ProjectConfig, now
     since: (same && to.part === 'check' && r.checkSince) || now.toISOString(),
   };
   if (!same) delete back.checkSince;
+  if (to.part === 'empty') delete back.still;
   return back;
 }
 
@@ -272,6 +274,48 @@ export const skipServer = <R extends UpdateRound>(r: R, config: ProjectConfig, n
   if (node === null) return r;
   return { ...r, skipped: [...r.skipped, node], part: firstPart(config), since: now.toISOString() };
 };
+
+// ------------------------------------------------------------------ what the server itself said
+
+/** Who still runs there, as the script said at its end: `100 (web)`; [] = it did not say so. */
+export function stillRunning(output: string): string[] {
+  const starts = Object.values(MESSAGES).map((m) => m.guided.run.script.stillRuns.split('%s')[0]!);
+  const line = output.trimEnd().split('\n').at(-1) ?? '';
+  const start = starts.find((x) => line.startsWith(x));
+  return start === undefined ? [] : line.slice(start.length).split(', ').filter(Boolean);
+}
+
+const idOf = (named: string) => Number.parseInt(named, 10);
+
+/**
+ * The round with the guests the server named as well: one that came there since the last read
+ * is planned like the others. Those no read knows stay for the person at the console.
+ */
+export function withStill<R extends UpdateRound>(
+  r: R,
+  host: string,
+  named: readonly string[],
+  config: ProjectConfig,
+  servers: Servers,
+): R {
+  const known = readGuests(config, servers)?.guests ?? [];
+  const mine = new Set(r.guests.filter((g) => g.node === host).map((g) => g.id));
+  const reads = currentReads(servers);
+  const others = serverUpdates(config, servers).filter((s) => s.host !== host);
+  const room = (s: ServerUpdates) =>
+    (reads[String(s.node)]?.memGib ?? 0) * RAM_USABLE -
+    known.filter((g) => g.running && g.node === s.host).reduce((n, g) => n + g.memoryGb, 0);
+  const to = [...others].sort((a, b) => room(b) - room(a))[0]?.host ?? '';
+  const more = named.map(idOf).flatMap((id): RoundGuest[] => {
+    const g = mine.has(id) ? undefined : known.find((x) => x.id === id);
+    if (!g) return [];
+    const base = { id, name: g.name, type: g.type, node: host, memoryGb: g.memoryGb };
+    if (to === '' || staysThere(g)) return [{ ...base, how: 'stop', to: '' }];
+    return [g.check?.ha ? { ...base, how: 'ha', to: '' } : { ...base, how: 'move', to }];
+  });
+  const ids = new Set(more.map((g) => g.id));
+  return { ...r, guests: [...r.guests.filter((g) => !ids.has(g.id)), ...more] };
+}
 
 // ------------------------------------------------------------------ the commands
 
@@ -386,7 +430,7 @@ export function afterUpdate(
   const t = MESSAGES[locale].guided.updates.after;
   const f = currentReads(servers)[String(node)];
   if (!f || !(Date.parse(f.collectedAt) > Date.parse(r.since)))
-    return [{ state: 'unknown', text: t.notRead }];
+    return [{ state: 'unknown', text: r.for === 'maintenance' ? t.notReadWork : t.notRead }];
   const lines: CheckLine[] = [];
   const say = sayTo(lines);
   const u = f.updates;

@@ -5,7 +5,7 @@ import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { billOfMaterials, lineText } from './billOfMaterials.ts';
-import { APP_NAME, APP_ORG_URL, DOCUMENT_ORG } from '../lib/appInfo.ts';
+import { APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL, isHomelab } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -14,7 +14,7 @@ import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './depl
 import { haReadiness } from './haReadiness.ts';
 import { planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange } from './networkRenderer.ts';
-import { groupTitle, planNotes, portGroups, trafficPorts } from './perServer.ts';
+import { groupTitle, interfacesRead, planNotes, portGroups, trafficPorts } from './perServer.ts';
 import { openItemText, openItems } from './openItems.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
@@ -223,12 +223,13 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
 
   h(3, t.network);
   h(4, t.traffic);
+  const real = interfacesRead(config, plan, servers);
   p(
     table(
       t.trafficHead,
       trafficPorts(config, plan, locale, t.meshCarrier).map(({ a, iface, carrier }) => [
         roleLabel(a.role, locale),
-        iface === a.iface ? `\`${iface}\`` : iface,
+        real.has(a.role) ? `\`${real.get(a.role)!}\`` : iface === a.iface ? `\`${iface}\`` : iface,
         carrier,
         vlanLabel(a, t.untagged),
         a.subnet || '—',
@@ -350,7 +351,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
 
   // ---------------------------------------------------------------- footer
   const f = M.app.footer;
-  const credit = options.brand && !options.brand.credit ? [] : [`${M.engine.report.createdWith(APP_NAME)} [${DOCUMENT_ORG}](${APP_ORG_URL})`, '']; // prettier-ignore
+  const credit = options.brand && !options.brand.credit ? [] : [`${M.engine.report.createdWith(APP_NAME)} [${APP_ORG}](${APP_ORG_URL})`, '']; // prettier-ignore
   p('---', '', ...credit, `_${f.disclaimer}_`);
 
   return (

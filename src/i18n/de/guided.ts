@@ -109,6 +109,8 @@ export const guided: Translation<typeof en> = {
       empty: 'Auf diesem Server läuft nichts mehr.',
       stillRuns: 'Hier läuft noch: %s',
       gone: '%s ist nicht mehr auf diesem Server.',
+      haAway:
+        'HA hat diese nicht zurückgebracht: %s. Vielleicht halten seine Regeln sie dort, wo sie sind.',
       starting: '%s startet',
       notStarted: '%s startete nicht.',
       comesBack: '%s kommt zurück von %s',
@@ -158,7 +160,10 @@ export const guided: Translation<typeof en> = {
     now: {
       title: 'Mach deine Arbeit am Server',
       text: 'Er ist leer. Niemand merkt, wenn er aus ist.',
+      full: 'Darauf liefen noch Gäste. Schau nach, bevor du ihn ausschaltest.',
     },
+    stillText: (names) =>
+      `Diese liefen noch darauf, als du weitergingst: ${names}. Beim Ausschalten bleiben sie sofort stehen, oder HA startet sie anderswo neu. Geh einen Schritt zurück, oder verschieb sie zuerst von Hand.`,
     workText: [
       'Seine Gäste sind weg, er darf jetzt also neu starten oder aus sein.',
       'Schalte ihn mit dem Befehl unten aus, nicht am Netzschalter. Mach dann deine Arbeit.',
@@ -274,6 +279,13 @@ export const guided: Translation<typeof en> = {
         `Können nicht umziehen, weil sie Hardware oder einen Ordner dieses Servers nutzen: ${names}. Sie sind aus, bis er zurück ist.`,
       wait: 'Mach weiter, wenn hier nichts mehr läuft. Das zeigt, was noch läuft:',
       done: 'Der Server ist leer: weiter',
+      still: (names) => `Diese laufen noch darauf: ${names}`,
+      stillText:
+        'Was der Server sagt, nennt den Grund. Verschieb sie oder fahr sie herunter, dann versuch es noch einmal. Schalte den Server so nicht aus.',
+      moreText:
+        'Einige kamen erst nach dem letzten Auslesen hierher und sind darum noch nicht eingeplant. Plane sie ein, dann verschieb die Gäste noch einmal.',
+      more: 'Auch einplanen',
+      anyway: 'Weiter, obwohl Gäste darauf laufen',
     },
     update: {
       waits: (n, security) =>
@@ -302,6 +314,7 @@ export const guided: Translation<typeof en> = {
     },
     after: {
       notRead: 'Der Server wurde seit seinem Update nicht ausgelesen.',
+      notReadWork: 'Der Server wurde seit deiner Arbeit nicht ausgelesen.',
       updated: 'Kein Update wartet mehr.',
       left: (n) => (n === 1 ? '1 Update wartet noch.' : `${n} Updates warten noch.`),
       updatesUnknown: 'Ob noch Updates warten, ist nicht bekannt.',
@@ -328,6 +341,7 @@ export const guided: Translation<typeof en> = {
     skipped: 'ausgelassen',
     finish: {
       noout: 'Ceph darf wieder Daten verschieben. Es sollte bald HEALTH_OK sein:',
+      read: 'Lies die Server noch einmal aus: Die Gäste sind seit dem letzten Auslesen umgezogen.',
       others:
         'Auch der Backup-Server und die dritte Stimme bekommen Updates: Führe apt update und apt full-upgrade auch dort aus.',
       skipped: (hosts) => `Ausgelassen, ihre Updates warten also noch: ${hosts}`,
@@ -341,6 +355,9 @@ export const guided: Translation<typeof en> = {
       text: 'Die fertigen Server bleiben aktualisiert. Das stellt den Cluster zurück, wie er war:',
       nothing: 'Die fertigen Server bleiben aktualisiert. Es muss nichts zurückgestellt werden.',
       go: 'Aufgeben',
+      goBack: 'Alles ist zurückgestellt: aufgeben',
+      goLeave: 'So lassen und aufgeben',
+      read: 'Lies die Server danach noch einmal aus, damit StrataProx weiss, wo die Gäste sind.',
       keep: 'Weitermachen',
     },
   },

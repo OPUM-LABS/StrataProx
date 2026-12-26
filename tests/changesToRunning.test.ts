@@ -86,6 +86,25 @@ describe('a further network for VMs, without SDN', () => {
     s().changeGuestVlan(first, { vlan: 231 });
     expect(s().guests[0]!.network).toBe(guestVlanId(s().config, 231));
   });
+
+  it('never moves a guest that is on the servers, and never offers a VLAN one is in', () => {
+    const store = createProjectStore(memory());
+    const s = store.getState;
+    s().updateNetwork({ stack: 'linux' });
+    const dns = { ...newGuest('container', []), name: 'dns', seen: true };
+    s().saveGuest({ ...dns, network: guestVlanId(s().config, 200) });
+    s().addGuestVlan();
+    const { vlan } = guestVlans(s().config)[0]!;
+    expect(vlan).toBe(201);
+    s().changeGuestVlan(vlan, { vlan: 230 });
+    expect(s().guests[0]!.network).toBe(guestVlanId(s().config, 200));
+    // Not even when it is in the network whose number somebody changes.
+    s().addGuestVlan();
+    const next = guestVlans(s().config)[1]!.vlan;
+    s().saveGuest({ ...dns, network: guestVlanId(s().config, next) });
+    s().changeGuestVlan(next, { vlan: 240 });
+    expect(s().guests.at(-1)!.network).toBe(guestVlanId(s().config, next));
+  });
 });
 
 describe('a change plan', () => {

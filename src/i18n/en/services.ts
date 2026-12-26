@@ -75,7 +75,7 @@ export const services = {
     paper: 'It is also on the emergency sheet.',
     proxmox: 'Let Proxmox VE start them in this order',
     proxmoxText:
-      'After a power failure each server then starts its VMs one after the other, with 30 seconds between them. It counts on each server for itself: no server waits for the VMs of another.',
+      'After a power failure each server then starts its VMs one after the other, as far as “Start at boot” is on for them, with 30 seconds between them. It counts on each server for itself: no server waits for the VMs of another.',
     ha: (names: string) =>
       `Under high availability, so Proxmox VE starts them without an order: ${names}`,
     none: 'None of these VMs was read on a server yet.',
@@ -92,7 +92,8 @@ export const services = {
     fine: 'No service stands still.',
     moment: (names: string) => `Off for a moment while its containers move: ${names}`,
     onServer: 'If this server fails',
-    onServerNone: 'No service has a running VM on this server.',
+    onServerNone:
+      'None of your services runs on this server. Its other guests stop with it, too: the list above has them.',
     again: 'starts again on another server after about two minutes',
     byHand: 'stands still until somebody starts it elsewhere',
     noServices: 'Which services this hits is not known yet.',

@@ -202,6 +202,8 @@ const FIXED: Record<string, string> = {
   'Project name is required': 'Projektname ist erforderlich',
   'Name the change': 'Die Änderung benennen',
   'Enter an IPv4 address': 'IPv4-Adresse eingeben',
+  'Enter an address the servers reach, not 127.x':
+    'Eine Adresse eingeben, die die Server erreichen, nicht 127.x',
   'Enter a public SSH key, e.g. ssh-ed25519 AAAA…':
     'Öffentlichen SSH-Schlüssel eingeben, z. B. ssh-ed25519 AAAA…',
   'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24':

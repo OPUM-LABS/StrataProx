@@ -655,7 +655,9 @@ export function guestCommands(
   const chosen = chosenCommands({ ...spec, device }, container, servers, locale);
   // Not every server has the device: the guest belongs on one that does.
   const few = chosen && chosen.nodes.length < nodes.length ? chosen.nodes.join(', ') : '';
-  const out: string[] = [];
+  // In a shell of its own that ends at the first error: were the number taken meanwhile, the lines
+  // after a clone that failed would change the guest of somebody else.
+  const out: string[] = ['(', 'set -e'];
   const steps: GuestStep[] = [];
   const add = (id: GuestStep['id'], code: string[]) => {
     out.push(...code);
@@ -812,6 +814,8 @@ export function guestCommands(
     out.push('');
     add('ha', [`ha-manager add ${container ? 'ct' : 'vm'}:${id} --state started   # ${c.ha}`]);
   }
+
+  out.push(')');
 
   // Last: what is pasted after it would go to the container's shell.
   if (container) out.push('', `pct enter ${id}   # ${c.enter}`);

@@ -23,6 +23,8 @@ export const home = {
     read: {
       never: 'Read the servers',
       again: 'Read the servers again',
+      failed:
+        'The last attempt to read them did not work. What stands here is from the read before it.',
     },
     show: 'Show me',
     goOn: 'Go on',
@@ -37,6 +39,7 @@ export const home = {
   open: {
     title: 'Still open',
     none: 'Nothing else.',
+    asOf: (when: string) => `As of the last read, ${when}. It may have changed since.`,
     more: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
     toDesign: 'All of the design check',
     toOperation: 'All of it under Operation',

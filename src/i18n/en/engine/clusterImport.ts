@@ -113,8 +113,10 @@ export const clusterImport = {
     'The network of the guests. This file comes from an older script; run the current one, or enter it.',
   guestSubnet: (plan: string) =>
     `The guests’ subnet: the servers do not know it. The plan shows ${plan} until you enter yours.`,
-  guestNetworks: (all: string, main: string) =>
-    `The guests use several networks (${all}). Without SDN the plan has only one; it shows ${main}. Guests in the others are marked in the list.`,
+  guestVlans: (list: string, bridge: string) =>
+    `Further networks for guests: VLAN ${list} on ${bridge}`,
+  guestNetworks: (others: string, main: string) =>
+    `Some guests are in networks the plan has no place for (${others}). It shows ${main} as the network of the guests; the others are marked in the list.`,
   bridge: (bridge: string) => `The guests’ bridge is called ${bridge}`,
   bridgeName: (bridge: string) =>
     `The guests’ bridge is ${bridge}, a name the plan cannot take; there it is called vmbr0. Change that name in commands you copy.`,

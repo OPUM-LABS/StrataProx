@@ -266,6 +266,7 @@ exit ${ROUND_BLOCKED}`;
 function back(mine: RoundGuest[], ha: boolean, shared: boolean, { m, say, bad }: Say): string {
   const moves = mine.filter((g) => g.how === 'move').map((g) => `home ${tool(g)} ${g.id}`);
   const starts = mine.filter((g) => g.how === 'stop').map((g) => `on ${tool(g)} ${g.id}`);
+  const guarded = mine.filter((g) => g.how === 'ha').map((g) => g.id);
   return `on() {
   if [ "$(node_of "$2")" != "$HOST" ]; then ${say(m.gone, '"$2"')}; return 0; fi
   ! is_on "$1" "$2" || return 0
@@ -291,7 +292,17 @@ home() {
   arrives "$2" || ${bad(m.notBack, '"$2"', '"$at"')}
 }
 ${[...(ha ? [`ha-manager crm-command node-maintenance disable "$HOST" || ${bad(m.noMaintenance)}`] : []), ...starts, ...moves].join('\n')}
-[ "$BAD" -eq 0 ] || exit 1
+${
+  guarded.length > 0 && ha
+    ? `# HA brings its guests back by itself, when its rules say so.
+away() { local id; for id in ${guarded.join(' ')}; do if watched "$id" && [ "$(node_of "$id")" != "$HOST" ]; then echo "$id"; fi; done | tr '\\n' ' '; }
+left=\${STRATAPROX_WAIT:-300}
+while [ -n "$(away)" ] && [ "$left" -gt 0 ]; do sleep 5; left=$((left - 5)); done
+out=$(away)
+if [ -n "$out" ]; then ${bad(m.haAway, '"$(named "$out")"')}; fi
+`
+    : ''
+}[ "$BAD" -eq 0 ] || exit 1
 ${say(m.allBack)}`;
 }
 
@@ -299,7 +310,7 @@ ${say(m.allBack)}`;
 function order(lines: StartupLine[], { m, say, bad }: Say): string {
   return `place() {
   local at f old wait
-  if ! at=$(node_of "$2") || [ "$at" != "$HOST" ]; then ${say(m.gone, '"$2"')}; return 0; fi
+  if ! at=$(node_of "$2") || [ "$at" != "$HOST" ]; then ${bad(m.gone, '"$2"')}; return 0; fi
   f=$(conf "$2")
   # What stands below the first [ belongs to a snapshot.
   old=$(sed -nE '/^\\[/q; s/^startup:[[:space:]]*//p' "$f" | head -n 1)

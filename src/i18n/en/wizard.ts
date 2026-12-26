@@ -168,7 +168,7 @@ export const wizard = {
       scriptHint:
         'Copy it to the server, or download it. If yours is older than this version, take this one: it reads more.',
       privacy:
-        'It only reads and changes nothing. It writes one file to /root and prints its name: copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, the names of the accounts and what they may do, the firewall rules and who gets the notifications, but no passwords or keys. It is read in your browser only; nothing is uploaded.',
+        'It only reads and changes nothing. It writes one file to /root and prints its name: copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, the names of the accounts and what they may do, the firewall rules and who gets the notifications, but no passwords or keys. On the website your browser reads it and sends it nowhere; a StrataProx of your own keeps what was read on its machine.',
       load: '2. Load its file',
     },
     drop: 'Drop the collector files here (several at once)',
@@ -947,6 +947,8 @@ export const wizard = {
     remove: (name: string) => `Remove the network ${name}`,
     taken: 'Something else has this VLAN',
     vlanNeeded: 'A number from 1 to 4094',
+    guestsInIt: (guests: string) =>
+      `Guests on the servers are in this network: ${guests}. Add a new network, then move them one by one.`,
     inUse: (name: string, guests: string) =>
       `The network ${name} is still used by: ${guests}. Remove it anyway?`,
   },

@@ -300,3 +300,19 @@ export function withOwnNetwork(c: ProjectConfig, role: TrafficRole): ProjectConf
   });
   return id === null || rest.some((n) => n.id === id) ? withFreeVlan(next, role) : next;
 }
+
+/**
+ * A network with another VLAN or subnet. Traffic that shares it (same VLAN, same subnet) goes
+ * along: a server cannot have one subnet on two interfaces.
+ */
+export function withVlan(c: ProjectConfig, role: TrafficRole, patch: Partial<Vlan>): ProjectConfig {
+  const { vlans } = c.network.addressing;
+  const was = vlans[role];
+  const next = { ...vlans, [role]: { ...was, ...patch } };
+  for (const other of ROLES)
+    // The network of the guests stays: those on the servers do not move by themselves.
+    if (other !== role && other !== 'vm' && role !== 'vm')
+      if (vlans[other].id === was.id && sameSubnet(vlans[other], was))
+        next[other] = { ...vlans[other], ...patch };
+  return withAddressing(c, { vlans: next });
+}

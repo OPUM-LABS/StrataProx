@@ -166,7 +166,7 @@ export const wizard: Translation<typeof en> = {
       scriptHint:
         'Kopiere es auf den Server oder lade es herunter. Ist deines älter als diese Version, nimm dieses: Es liest mehr.',
       privacy:
-        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Konten und was sie dürfen, die Firewall-Regeln und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
+        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Konten und was sie dürfen, die Firewall-Regeln und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Auf der Website liest sie dein Browser und schickt sie nirgendwohin; ein eigenes StrataProx behält das Gelesene auf seiner Maschine.',
       load: '2. Seine Datei laden',
     },
     drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
@@ -946,6 +946,8 @@ export const wizard: Translation<typeof en> = {
     remove: (name) => `Das Netz ${name} entfernen`,
     taken: 'Dieses VLAN hat schon etwas anderes',
     vlanNeeded: 'Eine Zahl von 1 bis 4094',
+    guestsInIt: (guests) =>
+      `In diesem Netz sind Gäste auf den Servern: ${guests}. Füge ein neues Netz hinzu und zieh sie dann einzeln um.`,
     inUse: (name, guests) =>
       `Das Netz ${name} wird noch benutzt von: ${guests}. Trotzdem entfernen?`,
   },

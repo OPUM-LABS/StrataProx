@@ -53,7 +53,9 @@ export function qdeviceGuide(
   const witness = config.cluster.qdeviceAddress || '<QDEVICE-IP>';
   const twoNode = d.isCluster && d.nodeCount === 2;
   const ha = config.cluster.haRequired;
-  const total = d.nodeCount + (d.isEvenNodeCount ? 1 : d.nodeCount - 1);
+  // Even: one vote (ffsplit); odd: all but one of the servers (LMS).
+  const own = d.isEvenNodeCount ? 1 : d.nodeCount - 1;
+  const total = d.nodeCount + own;
   const quorum = Math.floor(total / 2) + 1;
 
   const applicability: QDeviceApplicability = !d.isCluster
@@ -144,12 +146,11 @@ export function qdeviceGuide(
             `#   Quorum:           ${quorum}`,
             '#   Flags:            Quorate Qdevice',
             t.verify.membershipComment,
-            t.verify.qdeviceLineComment,
-            ...corosyncIps
-              .slice(0, 2)
-              .map(
-                (ip, i) => `#   0x0000000${i + 1}  1  A,V,NMW ${ip}${i === 0 ? ' (local)' : ''}`,
-              ),
+            t.verify.qdeviceLineComment(own),
+            ...corosyncIps.map(
+              (ip, i) =>
+                `#   0x${(i + 1).toString(16).padStart(8, '0')}  1  A,V,NMW ${ip}${i === 0 ? ' (local)' : ''}`,
+            ),
           ].join('\n'),
         },
         { on: witnessHost, code: `corosync-qnetd-tool -l   ${t.verify.qnetdToolComment}` },
@@ -195,8 +196,10 @@ export function qdeviceGuide(
       title: t.test.title,
       paragraphs: [t.test.intro],
       bullets: [
-        t.test.witnessDown(total - 1, total),
-        t.test.nodeDown(other.hostname, first.hostname, ha),
+        t.test.witnessDown(total - own, total),
+        twoNode
+          ? t.test.nodeDown(other.hostname, first.hostname, ha)
+          : t.test.oneDown(other.hostname, total - 1, total, ha),
         ...(twoNode ? [t.test.nodeAndWitnessDown(other.hostname, first.hostname, ha)] : []),
       ],
       commands: [{ on: first.hostname, code: 'pvecm status\nha-manager status' }],
@@ -207,10 +210,10 @@ export function qdeviceGuide(
       title: t.maintenance.title,
       paragraphs: [],
       bullets: [
-        t.maintenance.updates,
+        twoNode ? t.maintenance.updates : t.maintenance.updatesAll,
         t.maintenance.nodeChanges,
         t.maintenance.move,
-        t.maintenance.emergency,
+        twoNode ? t.maintenance.emergency : t.maintenance.emergencyAll(quorum),
       ],
       commands: [
         {

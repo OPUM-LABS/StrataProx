@@ -393,6 +393,11 @@ function Leave({
           <p className="text-sm">
             {l.list(customer.projects.length, customer.deleted, customer.servers.length)}
           </p>
+          {customer.servers.length > 0 && (
+            <p className="text-sm font-medium">
+              {l.first(customer.servers.map((s) => s.address).join(', '))}
+            </p>
+          )}
           {only.length > 0 && (
             <fieldset className="flex flex-col gap-1 text-sm">
               <legend>{l.people}</legend>

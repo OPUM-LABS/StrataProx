@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { importCluster, type ImportLine } from '../src/engine/clusterImport.ts';
 import { collectorRoots } from '../src/engine/collector.ts';
+import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { compareServer, serverMarks } from '../src/engine/serverImport.ts';
 import { guestNotices } from '../src/engine/guestList.ts';
@@ -140,15 +141,17 @@ describe('import of a running cluster', () => {
     ]);
     const plan = planNetwork(config);
     const problems = project.guests.map((g) => guestNotices(g, [], config, plan).notes.length);
-    // Only the container in the second VLAN, which the plan does not have.
-    expect(problems).toEqual([0, 0, 1]);
+    // The container is in a second VLAN: a network of its own, so the switch ports have it too.
+    expect(problems).toEqual([0, 0, 0]);
+    expect(config.network.guestVlans).toEqual([{ vlan: 200, name: '', subnet: '10.0.200.0/24' }]);
+    const trunks = switchPortPlan(config, plan).switches.flatMap((s) => s.rows);
+    expect(trunks.some((r) => r.tagged.includes(200))).toBe(true);
   });
 
   it('says what it could not match and what nobody told', () => {
     const { lines } = run(fakeCluster());
-    expect(of(lines, 'unclear')).toEqual([
-      'The guests use several networks (vmbr0 VLAN 100, vmbr0 VLAN 200). Without SDN the plan has only one; it shows vmbr0 VLAN 100. Guests in the others are marked in the list.',
-    ]);
+    expect(of(lines, 'unclear')).toEqual([]);
+    expect(of(lines, 'found')).toContain('Further networks for guests: VLAN 200 on vmbr0');
     expect(of(lines, 'missing')).toHaveLength(6);
   });
 

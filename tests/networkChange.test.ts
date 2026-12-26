@@ -4,14 +4,23 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildChangePlan, safetyNet } from '../src/engine/changePlan.ts';
+import { blockerText, buildChangePlan, safetyNet } from '../src/engine/changePlan.ts';
 import { diffNetwork } from '../src/engine/networkChange.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { commandBlocks } from '../src/lib/commandBlocks.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
+import { fakeCluster } from './clusterFixture.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
+const imported = () => {
+  const r = importCluster(fakeCluster() as never, createDefaultProject());
+  if (!r.ok) throw new Error(r.error);
+  return r.project;
+};
 const diff = (id: string, edit: (c: ProjectConfig) => void) => {
   const before = sample(id);
   const after = structuredClone(before);
@@ -132,6 +141,9 @@ describe('the network safety net (v1.9 item 3)', () => {
     expect(at(/^systemd-run /)).toBeLessThan(at(/^ifreload -a$/));
     expect(at(/^ifreload -a$/)).toBeLessThan(at(/^ping -c 3 /));
     expect(lines.at(-1)).toMatch(/^systemctl stop strataprox-netback\.timer/);
+    // Copied together with the checks it would stop the way back although one failed.
+    const blocks = commandBlocks(pve2.commands!, 'en').filter((b) => b.kind === 'code');
+    expect(blocks.at(-1)!.lines.map((l) => l.code)).toEqual(['systemctl stop strataprox-netback.timer']); // prettier-ignore
     expect(lines[at(/^systemd-run /)]).toContain('--on-active=5min');
     // MTU alone needs no maintenance mode.
     expect(pve2.commands).not.toContain('node-maintenance');
@@ -140,6 +152,32 @@ describe('the network safety net (v1.9 item 3)', () => {
     // The step is valid shell, comments and all.
     const r = spawnSync('bash', ['-n'], { input: pve2.commands, encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
+  });
+
+  it('gives no file that names cards the server does not have', () => {
+    const { config: before, servers } = imported();
+    const target = structuredClone(before);
+    target.network.jumboFramesStorage = !before.network.jumboFramesStorage;
+    const steps = (reads: typeof servers) =>
+      buildChangePlan(target, { name: 'x', startedAt: NOW.toISOString(), before }, 'en', reads)
+        .change.filter((s) => s.id.startsWith('change.net.')); // prettier-ignore
+    expect(steps(servers).every((s) => s.files.length === 1)).toBe(true);
+    const renamed = structuredClone(servers);
+    for (const i of renamed['1']!.live.ifaces) if (/^e/.test(i.name)) i.name = `nic${i.name}`;
+    const [one, two] = steps(renamed);
+    expect(one!.files).toEqual([]);
+    expect(one!.commands).not.toContain('ifreload');
+    expect(one!.title).toBe('Network cards of pve1 first');
+    expect(two!.files).toHaveLength(1);
+  });
+
+  it('gives no steps that would take the network away from the monitors of Ceph', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.network.addressing.vlans.cephPublic.id = 77;
+    const p = change(before, target);
+    expect(p.blockers).toMatchObject([{ kind: 'ceph-network' }]);
+    expect(blockerText(p.blockers[0]!, 'en').text).toContain('the monitors lose their majority');
   });
 
   it('moves guests off while ports change, and takes the minutes from the change', () => {

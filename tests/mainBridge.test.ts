@@ -73,10 +73,11 @@ describe('a cluster whose bridge is not called vmbr0', () => {
     expect(back.ok && back.project.config.network.bridge).toBe('vmbr5');
   });
 
-  it('keeps the name without SDN, and still points out another VLAN', () => {
+  it('keeps the name without SDN, and takes over another VLAN', () => {
     const r = run(renamed(false));
     expect(r.project.guests.map((g) => g.network)).toEqual(['vmbr5', 'vmbr5', 'vmbr5 VLAN 200']);
-    expect(problems(r)).toEqual(['The network vmbr5 VLAN 200 is not in the plan.']);
+    expect(r.project.config.network.guestVlans).toMatchObject([{ vlan: 200 }]);
+    expect(problems(r)).toEqual([]);
   });
 
   it('does not take an untagged guest for one in the VLAN of the plan', () => {

@@ -8,7 +8,7 @@ export const guests = {
     title: 'Plan it here first, then put it on the servers',
     later:
       'A new guest is only in this project at first. It counts for the size of the cluster and is in the documentation. It can be created once the servers are set up.',
-    app: 'A new guest is only in this project at first. On its page, StrataProx then creates it on a server: it shows every command, and you agree. Guests that are there already it never changes.',
+    app: 'A new guest is only in this project at first. On its page, StrataProx then creates it on a server: it shows every command, and you agree. It changes the settings of guests that are there only where you press a button for it, such as their start order.',
     commands:
       'A new guest is only in this project at first. Its page has the finished commands that create it, for you to run on a server. Nothing on the servers changes from here.',
     allow:
@@ -116,7 +116,7 @@ export const guests = {
       },
       backup: {
         title: 'Backups',
-        pbs: 'The backup job of this plan contains all guests, so a new VM is included from the first night. To leave out a single disk, untick “Backup” on it. Test a restore now and then.',
+        pbs: 'A job over all guests also takes a new one from its first night on. Look in Datacenter → Backup whether yours does. To leave out a single disk, untick “Backup” on it. Test a restore now and then.',
         other:
           'Make sure the new guest is part of a backup job. A snapshot does not replace a backup.',
       },
@@ -525,7 +525,7 @@ export const guests = {
   create: {
     title: 'Create the guest',
     intro:
-      'StrataProx checks the server, shows what it would run, and creates the guest once you agree. It never changes or removes a guest that is there.',
+      'StrataProx checks the server, shows what it would run, and creates the guest once you agree. A guest that is there is neither changed nor removed by this.',
     byHand: 'Or by hand: the commands',
     missing: 'Still missing',
     server: 'On which server',
@@ -685,10 +685,13 @@ export const guests = {
     oneDown: 'with one server down',
     diskFree: (tb: string) => `${tb} left`,
     diskOf: (tb: string) => `${tb} in all; the rest is the reserve for failures and growth`,
+    realFull: (id: string, percent: number) => `${id} is ${percent} % full, as last read`,
+    realLimit: (percent: number) => `up to ${percent} % a failed disk or server still fits`,
     vcpus: (n: number) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
     good: 'Fits',
     tight: 'Tight',
     full: 'Does not fit',
+    tooFull: 'Too full for a failure',
     overloaded: 'Overloaded',
     perCore: (n: number) => `at ${n} per core`,
     notCounted: 'The design does not count with these guests yet.',
@@ -901,6 +904,8 @@ export const guests = {
     /** Read from the servers. */
     gaps: {
       noBackup: 'No backup job includes this guest.',
+      haCard: (address: string) =>
+        `Under high availability, but it uses the card ${address} of this very server: it cannot start on another one. Make a mapping under Datacenter → Resource Mappings, or take it out of HA.`,
       disks: (disks: string) => `Not in the backup: ${disks}.`,
       snapshots: (n: number, date: string) =>
         n === 1 ? `Old snapshot from ${date}.` : `${n} snapshots, the oldest from ${date}.`,
@@ -945,7 +950,7 @@ export const guests = {
   check: {
     title: 'Read the servers',
     intro:
-      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk, pool and the swap of containers.',
+      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk, pool, start at boot, HA and the swap of containers.',
     readAt: (date: string) => `As of ${date}`,
     none: 'Every guest on the servers is in the project.',
     partial: 'Not every planned server has been read yet.',
@@ -972,6 +977,10 @@ export const guests = {
         `Disk: ${plan} GB in the project, ${real} GB on the server.`,
       swap: (plan: string, real: string) =>
         `Swap: ${plan} MB in the project, ${real} MB on the server.`,
+      onboot: (plan: boolean) =>
+        `Start at boot: ${plan ? 'on' : 'off'} in the project, ${plan ? 'off' : 'on'} on the server.`,
+      ha: (plan: boolean) =>
+        `High availability: ${plan ? 'on' : 'off'} in the project, ${plan ? 'off' : 'on'} on the server.`,
       pool: (plan: string, real: string) =>
         `Pool: ${plan || 'none'} in the project, ${real || 'none'} on the server.`,
     },
@@ -983,7 +992,7 @@ export const guests = {
       'This guest exists already, so StrataProx does not touch it. These commands bring it to what the project says, as of the last read; you run them yourself.',
     nothing: 'Nothing to run: as last read, the guest matches the project.',
     notCompared:
-      'This comparison leaves out storage, network, IP address, further disks and network cards, start at boot, HA, devices and shared folders. If you change one of these, change it on the server too.',
+      'This comparison leaves out storage, network, IP address, further disks and network cards, devices and shared folders. If you change one of these, change it on the server too.',
     all: 'All commands, as for a new guest',
     restart: 'takes effect after a shutdown and start of the VM',
     whichDisk: 'the boot disk; if it is not scsi0, change the next line',

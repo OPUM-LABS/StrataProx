@@ -257,7 +257,7 @@ describe('a VM from a template', () => {
     if (spawnSync('bash', ['-c', 'true']).status !== 0) return;
     const { code } = build(cloud('ubuntu-24.04'), {});
     expect(code).toContain("grep '[ *]noble-server-cloudimg-amd64.img$'");
-    const steps = code.slice(0, code.indexOf('qm clone')).replaceAll('/root', '/');
+    const steps = code.slice(0, code.indexOf('qm clone')).replaceAll('/root', '/') + '\n)';
     const run = (check: number) =>
       spawnSync(
         'bash',
@@ -269,6 +269,9 @@ describe('a VM from a template', () => {
       ).stdout.match(/^qm \w+/gm);
     expect(run(0)).toEqual(['qm create', 'qm template']);
     expect(run(1)).toBeNull();
+    // A clone that fails, as its number was taken, must not go on to change that guest.
+    const taken = spawnSync('bash', ['-c', `wget() { :; }; sha256sum() { :; }; grep() { cat; }; qm() { echo "qm $1"; [ "$1" != clone ]; }\n${code.replaceAll('/root', '/')}`], { encoding: 'utf8' }); // prettier-ignore
+    expect(taken.stdout.trimEnd().split('\n').at(-1)).toBe('qm clone');
   });
 
   it('gives each image a template of its own, and avoids an ID that is taken', () => {

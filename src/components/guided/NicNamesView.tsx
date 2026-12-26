@@ -217,6 +217,7 @@ export function NicNamesView({ onBack }: { onBack: () => void }) {
                     node={node}
                     host={hostOf(node)}
                     onNext={() => next()}
+                    onPlan={({ guests }) => setRound({ ...round, guests })}
                     back={<BackStep to={backTo} onBack={back} />}
                     onSkip={() => setRound(skipServer(round, config, new Date()))}
                   />
@@ -447,9 +448,14 @@ type NicPartProps = Omit<PartProps, 'round'> & { round: NicRound };
 
 function ServerPart({
   onSkip,
+  onPlan,
   back,
   ...props
-}: NicPartProps & { onSkip: () => void; back: ReactNode }) {
+}: NicPartProps & {
+  onSkip: () => void;
+  onPlan: (round: Pick<NicRound, 'guests'>) => void;
+  back: ReactNode;
+}) {
   const T = useT();
   const t = T.guided.nics;
   const { round, config, node } = props;
@@ -463,7 +469,7 @@ function ServerPart({
     <div data-guide={`nics-${node}-${round.part}`} className="flex scroll-mt-40 flex-col gap-3">
       <Track steps={parts.map((p) => ({ label: t.parts[p], state: stateOf(p) }))} />
       <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
-      {round.part === 'empty' && <Empty {...props} />}
+      {round.part === 'empty' && <Empty {...props} onPlan={onPlan} />}
       {round.part === 'update' && <Rename {...props} />}
       {round.part === 'check' && <CheckServer {...props} />}
       {round.part === 'back' && <Back {...props} />}

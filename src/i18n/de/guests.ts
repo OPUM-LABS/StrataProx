@@ -9,7 +9,7 @@ export const guests: Translation<typeof en> = {
     title: 'Hier zuerst planen, dann auf die Server bringen',
     later:
       'Ein neuer Gast steht zuerst nur in diesem Projekt. Er zählt für die Grösse des Clusters und steht in der Dokumentation. Anlegen lässt er sich, sobald die Server eingerichtet sind.',
-    app: 'Ein neuer Gast steht zuerst nur in diesem Projekt. Auf seiner Seite legt StrataProx ihn dann auf einem Server an: Es zeigt jeden Befehl, und du stimmst zu. Gäste, die schon da sind, ändert es nie.',
+    app: 'Ein neuer Gast steht zuerst nur in diesem Projekt. Auf seiner Seite legt StrataProx ihn dann auf einem Server an: Es zeigt jeden Befehl, und du stimmst zu. An Gästen, die schon da sind, ändert es nur etwas, wenn du einen Knopf dafür drückst, etwa ihre Startreihenfolge.',
     commands:
       'Ein neuer Gast steht zuerst nur in diesem Projekt. Auf seiner Seite stehen die fertigen Befehle, die ihn anlegen; du führst sie auf einem Server aus. Von hier aus ändert sich auf den Servern nichts.',
     allow:
@@ -117,7 +117,7 @@ export const guests: Translation<typeof en> = {
       },
       backup: {
         title: 'Backups',
-        pbs: 'Der Backup-Job dieses Plans enthält alle Gäste, eine neue VM ist also ab der ersten Nacht dabei. Soll eine einzelne Disk nicht dabei sein, entferne bei ihr das Häkchen „Backup“. Teste ab und zu eine Wiederherstellung.',
+        pbs: 'Ein Job über alle Gäste nimmt auch einen neuen ab der ersten Nacht mit. Schau in Rechenzentrum → Backup, ob deiner das tut. Soll eine einzelne Disk nicht dabei sein, entferne bei ihr das Häkchen „Backup“. Teste ab und zu eine Wiederherstellung.',
         other:
           'Achte darauf, dass der neue Gast in einem Backup-Job ist. Ein Snapshot ersetzt kein Backup.',
       },
@@ -528,7 +528,7 @@ export const guests: Translation<typeof en> = {
   create: {
     title: 'Den Gast anlegen',
     intro:
-      'StrataProx prüft den Server, zeigt, was es ausführen würde, und legt den Gast an, sobald du zustimmst. Bestehende Gäste ändert oder entfernt es nie.',
+      'StrataProx prüft den Server, zeigt, was es ausführen würde, und legt den Gast an, sobald du zustimmst. Bestehende Gäste werden dabei weder geändert noch entfernt.',
     byHand: 'Oder von Hand: die Befehle',
     missing: 'Fehlt noch',
     server: 'Auf welchem Server',
@@ -694,10 +694,14 @@ export const guests: Translation<typeof en> = {
     oneDown: 'mit einem ausgefallenen Server',
     diskFree: (tb) => `${tb} frei`,
     diskOf: (tb) => `${tb} insgesamt; der Rest ist die Reserve für Ausfälle und Wachstum`,
+    realFull: (id, percent) => `${id} ist laut letztem Auslesen zu ${percent} % voll`,
+    realLimit: (percent) =>
+      `bis ${percent} % passt eine ausgefallene Disk oder ein Server noch hinein`,
     vcpus: (n) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
     good: 'Passt',
     tight: 'Knapp',
     full: 'Passt nicht',
+    tooFull: 'Zu voll für einen Ausfall',
     overloaded: 'Überlastet',
     perCore: (n) => `bei ${n} pro Kern`,
     notCounted: 'Die Planung rechnet noch nicht mit diesen Gästen.',
@@ -912,6 +916,8 @@ export const guests: Translation<typeof en> = {
     adopted: 'Von einem Server übernommen: Einige Angaben fehlen.',
     gaps: {
       noBackup: 'Kein Backup-Job schliesst diesen Gast ein.',
+      haCard: (address) =>
+        `Unter Hochverfügbarkeit, nutzt aber die Karte ${address} genau dieses Servers: Auf einem anderen kann er nicht starten. Leg unter Rechenzentrum → Resource Mappings ein Mapping an, oder nimm ihn aus der HA.`,
       disks: (disks) => `Nicht im Backup: ${disks}.`,
       snapshots: (n, date) =>
         n === 1 ? `Alter Snapshot vom ${date}.` : `${n} Snapshots, der älteste vom ${date}.`,
@@ -980,6 +986,10 @@ export const guests: Translation<typeof en> = {
       memory: (plan, real) => `RAM: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
       disk: (plan, real) => `Disk: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
       swap: (plan, real) => `Swap: ${plan} MB im Projekt, ${real} MB auf dem Server.`,
+      onboot: (plan) =>
+        `Start beim Booten: ${plan ? 'ein' : 'aus'} im Projekt, ${plan ? 'aus' : 'ein'} auf dem Server.`,
+      ha: (plan) =>
+        `Hochverfügbarkeit: ${plan ? 'ein' : 'aus'} im Projekt, ${plan ? 'aus' : 'ein'} auf dem Server.`,
       pool: (plan, real) =>
         `Pool: ${plan || 'keiner'} im Projekt, ${real || 'keiner'} auf dem Server.`,
     },
@@ -991,7 +1001,7 @@ export const guests: Translation<typeof en> = {
       'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Einlesen; ausführen tust du sie selbst.',
     nothing: 'Nichts auszuführen: Beim letzten Einlesen entsprach der Gast dem Projekt.',
     notCompared:
-      'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Start beim Booten, HA, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
+      'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
     all: 'Alle Befehle, wie für einen neuen Gast',
     restart: 'wirkt nach dem Herunterfahren und Starten der VM',
     whichDisk: 'die Boot-Disk; ist es nicht scsi0, die nächste Zeile anpassen',

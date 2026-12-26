@@ -89,7 +89,7 @@ export const change: Translation<typeof en> = {
     clientsFirst: '# Gäste vor der Wiederherstellung, solange Daten wandern',
     resume: '# jetzt verschiebt Ceph Daten auf die neuen OSDs',
     watch: '# wiederholen bis HEALTH_OK; ceph progress zeigt den Fortschritt',
-    reset: '# zurück zum Vorgabe-Profil',
+    reset: '# erst wenn ceph -s wieder HEALTH_OK meldet: zurück zum Vorgabe-Profil',
   },
   shared: {
     nextTo:
@@ -399,6 +399,12 @@ export const change: Translation<typeof en> = {
       'Ändere jetzt das Netz des einen Links und lass den anderen, wie er ist. Schliess diese Änderung ab, dann ändere den anderen.',
     secondLink:
       'Füg zuerst einen zweiten Corosync-Link hinzu, als eigene Änderung. Ändere dann den ersten, während der zweite den Cluster zusammenhält.',
+    cephNetwork: (vlan, subnet) =>
+      `Ceph bekäme ein anderes Netz. Jetzt ist es ${subnet}${vlan === null ? '' : ` im VLAN ${vlan}`}. Die Server wechseln einer nach dem anderen, und die bereits umgestellten erreichen die übrigen nicht mehr: Die Monitore verlieren ihre Mehrheit, und jede VM auf Ceph steht still. StrataProx hat dafür keine sicheren Schritte.`,
+    keepCephNetwork:
+      'Lass das Netz von Ceph, wie es ist, und ändere nur die anderen. Teilt es sich mit dem Speicherverkehr, gib diesem zuerst ein eigenes Netz.',
+    cephGuide:
+      "Oder zieh Ceph für sich um, nach der Ceph-Dokumentation, „Changing a Monitor's IP address“, mit Zugang zur Konsole und allen Gästen aus.",
     networkOverlap: (hosts) =>
       `Das neue Netzwerk braucht Ports, die auf ${hosts} noch den alten Speicher oder den Cluster tragen. Beides geht nicht gleichzeitig, aber die Gäste brauchen das alte, bis sie umgezogen sind.`,
     storageFirst:
@@ -894,7 +900,8 @@ export const change: Translation<typeof en> = {
       'Einmal für den ganzen Cluster: die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gasts von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
     moveGuests:
       '# dann pro Gast sein Netzwerkgerät auf das VNet (oder in der GUI: Hardware → Netzwerkgerät):',
-    moveGuest: '# gleiches Modell und gleiche MAC wie vorher: siehe qm config <VMID>',
+    moveGuest:
+      '# alle übrigen Optionen dazu, die er hat (MAC, firewall=1, rate): siehe qm config <VMID>',
     vnetsTitle: 'Die VNets anlegen, ändern oder entfernen',
     vnetsDetail:
       'Einmal für den ganzen Cluster, am Ende auf jeden Server angewendet. Ein VNet wird erst entfernt, wenn kein Gast es mehr nutzt: die Suche davor darf nichts ausgeben.',
@@ -909,7 +916,8 @@ export const change: Translation<typeof en> = {
     guestsDetail: (tag, next) =>
       `VLAN ${tag} fällt weg${next ? `; Gäste bekommen stattdessen VLAN ${next}` : ''}. Jeden Gast finden, der es noch nutzt, und sein Netzwerkgerät ${next ? 'auf das neue Tag ' : ''}ändern, ein Gast nach dem anderen.`,
     onTag: (tag) => `# Gäste in VLAN ${tag}`,
-    retag: '# pro Gast; gleiches Modell und gleiche MAC wie vorher: siehe qm config <VMID>',
+    retag:
+      '# pro Gast; alle übrigen Optionen dazu, die er hat (MAC, firewall=1, rate): siehe qm config <VMID>',
   },
   network: {
     stays: '# noch in Gebrauch: verschwindet am Ende der Änderung',
@@ -944,7 +952,11 @@ export const change: Translation<typeof en> = {
     timer: (minutes) => `# legt sie in ${minutes} Minuten zurück, ausser er wird gestoppt`,
     writeFile: '# die neue /etc/network/interfaces (unten) schreiben, dann:',
     gateway: '# das Gateway antwortet',
-    keep: '# alle Prüfungen bestanden: das neue Netzwerk behalten',
+    keep: '# erst wenn alle Prüfungen oben bestanden sind: das neue Netzwerk behalten',
+    cardsTitle: (host) => `Zuerst die Netzwerkkarten von ${host}`,
+    cards: (host, names) =>
+      `Laut letztem Auslesen hat ${host} kein ${names}: Seine Karten heissen anders als in der Planung. Mit dieser Datei verlöre er sein Netzwerk, darum gibt StrataProx keine. Trag die Namen, die er hat, unter Netzwerk → Namen der Netzwerkports ein, oder lies die Server neu aus, falls die Karten seither umbenannt wurden.`,
+    cardsList: '# die Namen, die die Karten haben',
     minutesLabel: 'Sicherheitsnetz: altes Netzwerk zurücklegen nach (Minuten)',
     pending:
       'StrataProx plant diese Schritte noch nicht (v1.9): von Hand erledigen, ein Server nach dem anderen, mit Konsolenzugang und einer Kopie von /etc/network/interfaces.',

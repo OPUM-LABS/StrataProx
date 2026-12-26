@@ -121,6 +121,8 @@ export const report = {
       login: 'Sign in as `root` with the realm “Linux PAM”; over SSH with `ssh root@<address>`.',
     },
     cases: {
+      smoke:
+        'Smoke or a burnt smell: pull all its power cables and do not switch it on again. Without that:',
       look: 'Look at its screen or its remote maintenance. If it hangs, switch it off and on again once.',
       haMoves:
         'Wait: guests under high availability start on another server after about two minutes. `ha-manager status` shows where. Do not move them by hand.',
@@ -202,6 +204,8 @@ export const report = {
       },
       firewallVm:
         'Start the VM of the firewall before all others: until it runs, there is no internet and no way between the networks. Sit in the network of the servers for this.',
+      others:
+        'Switch on the third vote (QDevice), the backup server and other devices such as a NAS.',
       server: 'Switch on the server.',
       servers: 'Switch on all servers.',
       serversMonitor: 'Switch on the servers: first those with a Ceph monitor, then the others.',
@@ -343,7 +347,7 @@ export const report = {
       metro:
         'The data is stored on two central storage systems that mirror each other at all times.',
     },
-    backup: 'Backups are made regularly.',
+    backup: 'Backups are set up to run regularly.',
     restore: {
       tested: (day: string) => `A backup was last restored as a test on ${day}, and it worked.`,
       untested: 'Whether data can be restored from them: no test is on record yet.',
@@ -453,7 +457,8 @@ export const report = {
     roomStop: 'Some or all systems stop until the room is back.',
     data: 'Data is deleted or encrypted by malware',
     dataRestore: 'The affected systems are restored from a backup.',
-    dataReach: (span: string) => `The oldest backups go back ${span}.`,
+    dataReach: (span: string) =>
+      `By the rules for keeping them, the oldest backups go back ${span}.`,
     dataLost: 'The data is lost, because backups are not part of this plan.',
   },
 
@@ -554,7 +559,7 @@ export const report = {
       disksEncrypted: 'The Ceph data disks are encrypted.',
       dataDisksEncrypted: 'The data disks in the servers are encrypted.',
       certificate: 'The web interface has a trusted certificate.',
-      backup: 'Backups are made regularly.',
+      backup: 'Backups are set up to run regularly.',
       offsite: 'A second copy is kept in another building.',
       remote: 'The backups are kept in another place.',
       backupRights: 'The servers can write backups, but not delete them.',

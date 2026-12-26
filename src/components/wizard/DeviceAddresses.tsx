@@ -10,7 +10,12 @@ import { Button } from '../ui/Button.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
-const parseDevice = zodParser(DeviceAddressSchema);
+// 127.x is this very server: no other could ever reach the device there.
+const parseDevice = zodParser(
+  DeviceAddressSchema.refine((a) => !/^(127|0)\./.test(a), {
+    error: 'Enter an address the servers reach, not 127.x',
+  }),
+);
 
 /** Every device outside the servers that needs an address; nothing without any. */
 export function DeviceAddresses() {

@@ -94,7 +94,7 @@ export function backupLines(
         text: recent ? t.backupOk(f.host, age) : t.backupOld(f.host, age),
       });
   }
-  return [...lines, ...storedLines(list, all, now, locale)];
+  return [...lines, ...storedLines(list, all, now, locale, config.backup.schedule)];
 }
 
 /**

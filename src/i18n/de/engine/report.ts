@@ -129,6 +129,8 @@ export const report: Translation<typeof en> = {
       login: 'Anmelden als `root` mit dem Realm „Linux PAM“; über SSH mit `ssh root@<Adresse>`.',
     },
     cases: {
+      smoke:
+        'Rauch oder ein Geruch nach Verbranntem: alle Stromkabel ziehen und ihn nicht wieder einschalten. Sonst:',
       look: 'Seinen Bildschirm oder die Fernwartung ansehen. Hängt er, einmal aus- und wieder einschalten.',
       haMoves:
         'Warten: Gäste mit Hochverfügbarkeit starten nach etwa zwei Minuten auf einem anderen Server. `ha-manager status` zeigt, wo. Sie nicht von Hand verschieben.',
@@ -216,6 +218,8 @@ export const report: Translation<typeof en> = {
       },
       firewallVm:
         'Die VM der Firewall vor allen anderen starten: Bis sie läuft, gibt es kein Internet und keinen Weg zwischen den Netzen. Dafür im Netz der Server sitzen.',
+      others:
+        'Die dritte Stimme (QDevice), den Backup-Server und weitere Geräte wie ein NAS einschalten.',
       server: 'Den Server einschalten.',
       servers: 'Alle Server einschalten.',
       serversMonitor: 'Die Server einschalten: zuerst die mit Ceph-Monitor, dann die anderen.',
@@ -366,7 +370,7 @@ export const report: Translation<typeof en> = {
       metro:
         'Die Daten liegen auf zwei zentralen Speichersystemen, die sich ständig gegenseitig spiegeln.',
     },
-    backup: 'Es werden regelmässig Backups erstellt.',
+    backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
     restore: {
       tested: (day) =>
         `Zuletzt wurde am ${day} zum Test ein Backup wiederhergestellt, und es funktionierte.`,
@@ -482,7 +486,8 @@ export const report: Translation<typeof en> = {
     roomStop: 'Einige oder alle Systeme stehen still, bis der Raum wieder verfügbar ist.',
     data: 'Daten werden gelöscht oder von Schadsoftware verschlüsselt',
     dataRestore: 'Die betroffenen Systeme werden aus einem Backup wiederhergestellt.',
-    dataReach: (span) => `Die ältesten Backups reichen ${span} zurück.`,
+    dataReach: (span) =>
+      `Nach den Regeln der Aufbewahrung reichen die ältesten Backups ${span} zurück.`,
     dataLost: 'Die Daten sind verloren, weil Backups nicht Teil dieses Plans sind.',
   },
 
@@ -589,7 +594,7 @@ export const report: Translation<typeof en> = {
       disksEncrypted: 'Die Datendisks von Ceph sind verschlüsselt.',
       dataDisksEncrypted: 'Die Datendisks in den Servern sind verschlüsselt.',
       certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
-      backup: 'Backups werden regelmässig erstellt.',
+      backup: 'Backups sind so eingerichtet, dass sie regelmässig laufen.',
       offsite: 'Eine zweite Kopie liegt in einem anderen Gebäude.',
       remote: 'Die Backups liegen an einem anderen Ort.',
       backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
