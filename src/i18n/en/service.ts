@@ -575,7 +575,8 @@ export const service = {
       title: 'Start a deployment',
       notKept:
         'This project is only in this browser. Move it into StrataProx first (Projects page): a deployment belongs to a project StrataProx keeps.',
-      text: 'StrataProx makes a key for this deployment only. With it StrataProx acts as root on these servers, so it is stored encrypted and removed from the servers at the end. Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
+      text: 'StrataProx makes a key for this deployment only. With it StrataProx acts as root on these servers, so it is stored encrypted and removed from the servers at the end.',
+      iso: 'Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
       servers: 'Servers in the plan',
       noAddress: 'no address',
       passphrase: 'Passphrase',
@@ -595,6 +596,14 @@ export const service = {
       go: 'Enter the passphrase',
     },
     lock: 'Lock the key',
+    already: {
+      text: 'Proxmox VE is on the servers already, so no ISO is needed.',
+      leftTitle: 'Something of the installation from the ISO is still open',
+      assigned: (host: string) =>
+        `A machine is still assigned to ${host}: if it boots the ISO now, it erases its boot disks and installs itself.`,
+      installing: (host: string) =>
+        `${host} is being installed from the ISO just now. Wait until it has restarted from its disk.`,
+    },
     guide: {
       title: 'Step by step',
       steps: {

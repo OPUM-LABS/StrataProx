@@ -575,7 +575,8 @@ export const service: Translation<typeof en> = {
       title: 'Bereitstellung starten',
       notKept:
         'Dieses Projekt ist nur in diesem Browser. Übernimm es zuerst in StrataProx (Seite Projekte): Eine Bereitstellung gehört zu einem Projekt, das StrataProx behält.',
-      text: 'StrataProx erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt. Sobald sie gestartet ist, wird hier auch das ISO gebaut, das Proxmox VE von selbst installiert.',
+      text: 'StrataProx erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt.',
+      iso: 'Sobald sie gestartet ist, wird hier auch das ISO gebaut, das Proxmox VE von selbst installiert.',
       servers: 'Server im Plan',
       noAddress: 'keine Adresse',
       passphrase: 'Passphrase',
@@ -595,6 +596,14 @@ export const service: Translation<typeof en> = {
       go: 'Passphrase eingeben',
     },
     lock: 'Schlüssel sperren',
+    already: {
+      text: 'Proxmox VE ist schon auf den Servern, darum braucht es kein ISO.',
+      leftTitle: 'Von der Installation mit dem ISO ist noch etwas offen',
+      assigned: (host) =>
+        `${host} ist noch eine Maschine zugewiesen: Startet sie jetzt vom ISO, löscht sie ihre Boot-Disks und installiert sich.`,
+      installing: (host) =>
+        `${host} wird gerade vom ISO installiert. Warte, bis er von seiner Disk neu gestartet ist.`,
+    },
     guide: {
       title: 'Schritt für Schritt',
       steps: {

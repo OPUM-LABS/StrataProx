@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Deployments } from '../service/deployments.ts';
 import { IsoStore } from '../service/isoStore.ts';
 import { keptRevisions, Projects } from '../service/projects.ts';
@@ -551,9 +551,8 @@ describe('a service with damaged files or a full disk', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(store.state().job).toMatchObject({ name, error: null });
     bodies[1]!(3);
-    await new Promise((r) => setTimeout(r, 50));
-    // It is not the file on the list; what matters is that it came to that.
-    expect(store.state().job?.error).toMatch(/checksum/);
+    // It is not the file on the list; what matters is that it came to that, however slow the disk.
+    await vi.waitFor(() => expect(store.state().job?.error).toMatch(/checksum/), 4000);
     expect(existsSync(dir) && readdirSync(dir).filter((n) => n.endsWith('.part'))).toEqual([]);
   });
 });

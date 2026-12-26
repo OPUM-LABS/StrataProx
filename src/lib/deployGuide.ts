@@ -70,6 +70,8 @@ export type GuideAction =
 export interface GuideInput {
   deployment: Deployment;
   path: InstallPath | null;
+  /** The design says that Proxmox VE is on the servers: then installing is no step at all. */
+  already?: boolean;
   /** Of the installer: a root password is set, and the machines that asked. */
   password: boolean;
   machines: InstallMachine[];
@@ -102,6 +104,26 @@ export function chosenPath(
   if (mode === 'existing' && done) return 'have';
   return chosen ? (method === 'auto' ? 'iso' : 'have') : null;
 }
+
+/** The steps of this deployment: some exist only for a cluster, a loss or empty servers. */
+export const guideSteps = (o: {
+  cluster: boolean;
+  restore: boolean;
+  already: boolean;
+}): GuideStepId[] =>
+  GUIDE_STEPS.filter((id) =>
+    id === 'cluster'
+      ? o.cluster
+      : id === 'guests'
+        ? o.restore
+        : id === 'install'
+          ? !o.already
+          : true,
+  );
+
+/** Machines on their way to be installed from the ISO, which it still answers or has answered. */
+export const underWay = (machines: InstallMachine[]): InstallMachine[] =>
+  machines.filter((m) => m.assigned && !m.reported);
 
 /** The answer as the plan keeps it. */
 export const installChoice = (
@@ -245,9 +267,11 @@ export function deployGuide(i: GuideInput): Guide {
     setup: [setUp, total],
     cluster: [members, total],
   };
-  const ids = GUIDE_STEPS.filter((id) =>
-    id === 'cluster' ? cluster !== '' : id !== 'guests' || i.restore === true,
-  );
+  const ids = guideSteps({
+    cluster: cluster !== '',
+    restore: i.restore === true,
+    already: i.already === true && i.path === 'have',
+  });
   const missing = (stage: DeployStage) => progress.some((p) => p.left?.[stage]);
   const backupLeft = backup ? backupProgress(backup, runs).left?.backup : undefined;
   const open: Partial<Record<GuideStepId, boolean>> = {

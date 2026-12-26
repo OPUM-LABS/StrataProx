@@ -13,7 +13,8 @@ every step, and each script runs as a dry run first.
   [Debian container](../DEBIAN.md#allow-it-to-set-up-new-servers).
 - A finished design. The project must be kept by StrataProx, not only in one browser.
 - New servers with Proxmox VE and nothing else on them. Empty machines?
-  [Install Proxmox VE](install-proxmox-ve.md) first.
+  [Install Proxmox VE](install-proxmox-ve.md) first. Installed already? Say so in the design under
+  “State of the servers”: then the deployment has no step for it and asks for no ISO.
 
 ## Steps
 

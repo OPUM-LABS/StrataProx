@@ -45,6 +45,7 @@ import { PassOnCard } from './PassOnCard.tsx';
 import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
+import { serverState } from '../../lib/serverState.ts';
 import { InstallCard } from './InstallCard.tsx';
 import {
   AppSteps,
@@ -149,7 +150,15 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   // Only the page of the deployment knows its network and ISO; elsewhere they do not matter.
   const deploying =
     deployment &&
-    deployGuide({ deployment, path, ...installs, network: true, iso: true, now: install.checked });
+    deployGuide({
+      deployment,
+      path,
+      already: serverState(config) === 'installed',
+      ...installs,
+      network: true,
+      iso: true,
+      now: install.checked,
+    });
 
   // Reads of an installation that is being replaced say nothing about the new one.
   const setOutdated = useProject((s) => s.setOutdated);

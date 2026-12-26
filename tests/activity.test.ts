@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../service/activity.ts';
 import { api } from '../service/api.ts';
 import type { Deployments } from '../service/deployments.ts';
@@ -71,7 +71,7 @@ describe('what the service says it does', () => {
       };
       await store.download(name);
       from.write(file.subarray(0, 1000));
-      await new Promise((r) => setTimeout(r, 50));
+      await vi.waitFor(() => expect(activity.list(true)[0]?.progress).toBe(0.25), 4000);
       expect(await until('running')).toMatchObject({ kind: 'isoDownload', name, progress: 0.25 });
       from.end(file.subarray(1000));
       expect(await until('done')).toMatchObject({ name, end: expect.any(String) as string });

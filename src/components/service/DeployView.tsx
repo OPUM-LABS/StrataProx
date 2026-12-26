@@ -58,7 +58,7 @@ import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import {
   deployGuide,
-  GUIDE_STEPS,
+  guideSteps,
   INSTALL_PARTS,
   canConnect,
   chosenPath,
@@ -68,7 +68,9 @@ import {
   type GuideState,
 } from '../../lib/deployGuide.ts';
 import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoices.ts';
+import { serverState } from '../../lib/serverState.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
+import { AlreadyInstalled, InstallLeftovers } from './AlreadyInstalled.tsx';
 import { DeployGuide } from './DeployGuide.tsx';
 import { Track } from '../ui/GuidePart.tsx';
 import type { Install } from './useInstallState.ts';
@@ -205,17 +207,27 @@ function Start({ act }: { act: Act }) {
   if (config.meta.running) return <Banner tone="warning" title={t.running} />;
   // A deployment belongs to a project the service keeps: its scripts are made from that copy.
   if (local.includes(activeId)) return <Banner tone="warning" title={t.start.notKept} />;
+  const already = serverState(config) === 'installed';
+  // Only announced where it can come: not for servers that have Proxmox VE.
+  const isoComes = chosenPath(config.install, config.meta.mode) !== 'have';
   return (
     <>
+      {already && <AlreadyInstalled />}
       <DeployGuide
-        steps={GUIDE_STEPS.filter((id) =>
-          id === 'cluster' ? allNodes(config).length > 1 : id !== 'guests' || restore,
-        ).map((id) => ({ id, state: id === 'start' ? 'now' : 'later' }))}
+        steps={guideSteps({
+          cluster: allNodes(config).length > 1,
+          restore,
+          already,
+        }).map((id) => ({ id, state: id === 'start' ? 'now' : 'later' }))}
         action="start"
         target={{ section: 'deploy-start' }}
       />
       <BeforeYouBegin />
-      <FormSection id="deploy-start" title={`1. ${t.start.title}`} description={t.start.text}>
+      <FormSection
+        id="deploy-start"
+        title={`1. ${t.start.title}`}
+        description={isoComes ? `${t.start.text} ${t.start.iso}` : t.start.text}
+      >
         <div>
           <p className="text-sm font-medium">{t.start.servers}</p>
           <ul className="mt-1 font-mono text-sm">
@@ -349,9 +361,11 @@ function Started({
     if (checked > 0 && !answered && path) updateInstall(installChoice(path));
   }, [checked, answered, path, updateInstall]);
   const restore = useProject((s) => canRestore(s));
+  const already = serverState(config) === 'installed';
   const guide = deployGuide({
     deployment: state,
     path,
+    already,
     password,
     machines,
     network: dhcp || choices.ownDhcp,
@@ -429,23 +443,27 @@ function Started({
   const noneReady = !state.servers.some((s) => usable(s.index));
   return (
     <>
+      {already && <AlreadyInstalled />}
       <DeployGuide steps={guide.steps} action={action} host={host} target={target} />
       {!state.open && <Locked act={act} />}
-      <AutoInstallSection
-        deployment={state}
-        guide={guide}
-        title={`2. ${t.guide.steps.install}`}
-        path={path}
-        onPath={(p) => updateInstall(installChoice(p))}
-        install={install}
-        ownDhcp={choices.ownDhcp}
-        onOwnDhcp={(ownDhcp) => choose({ ownDhcp })}
-        onDhcp={setDhcp}
-        onIso={setIso}
-      />
+      {path === 'have' && <InstallLeftovers deployment={state} install={install} />}
+      {!already && (
+        <AutoInstallSection
+          deployment={state}
+          guide={guide}
+          title={`2. ${t.guide.steps.install}`}
+          path={path}
+          onPath={(p) => updateInstall(installChoice(p))}
+          install={install}
+          ownDhcp={choices.ownDhcp}
+          onOwnDhcp={(ownDhcp) => choose({ ownDhcp })}
+          onDhcp={setDhcp}
+          onIso={setIso}
+        />
+      )}
       <FormSection
         id="deploy-servers"
-        title={`3–${last - 1}. ${t.servers.title}`}
+        title={`${already ? 2 : 3}–${last - 1}. ${t.servers.title}`}
         description={t.servers.text}
         locked={noneReady ? t.guide.locked.servers : undefined}
         aside={

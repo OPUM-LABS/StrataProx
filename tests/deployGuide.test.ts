@@ -7,8 +7,10 @@ import {
   installPath,
   readsOfBefore,
   serverWay,
+  underWay,
   type GuideInput,
 } from '../src/lib/deployGuide.ts';
+import { keptAs } from '../src/lib/serverState.ts';
 import { DEFAULT_INSTALL } from '../src/model/schema.ts';
 import type { Deployment, DeployRun, InstallMachine } from '../src/lib/serviceTypes.ts';
 
@@ -101,6 +103,41 @@ describe('the guide through a deployment', () => {
     expect(chosenPath(start)).toBeNull();
     for (const path of ['iso', 'have'] as const)
       expect(chosenPath({ ...start, ...installChoice(path) })).toBe(path);
+  });
+
+  it('has no step for the installation when Proxmox VE is on the servers already', () => {
+    // As in the lab: it began with the ISO, then the design said “installed”.
+    const begun = { deployment: two, password: true, iso: true };
+    expect(nowAt(guide({ ...begun, path: 'iso' }))[0]).toBe('install');
+    const g = guide({ ...begun, path: 'have', already: true });
+    expect(g.steps.map((s) => s.id)).toEqual([
+      'start',
+      'connect',
+      'setup',
+      'cluster',
+      'storage',
+      'finish',
+    ]);
+    expect(nowAt(g)).toEqual(['connect', 'connect', 'node1']);
+    // Chosen in the deployment only: the step stays, done, so the choice can be changed there.
+    expect(guide({ ...begun, path: 'have' }).steps[1]).toMatchObject({
+      id: 'install',
+      state: 'done',
+    });
+    // The answer of the design counts more than the way chosen before.
+    const { meta, install } = keptAs('installed');
+    expect(chosenPath({ ...DEFAULT_INSTALL, ...installChoice('iso'), ...install }, meta.mode)).toBe(
+      'have',
+    );
+  });
+
+  it('knows the machines an installation from the ISO left behind', () => {
+    const waits = machine(1);
+    const answered = machine(2, { answeredAt: ago(3) });
+    expect(underWay([waits, answered, machine(null), machine(3, installed)])).toEqual([
+      waits,
+      answered,
+    ]);
   });
 
   it('opens the parts of the installation one after the other', () => {
