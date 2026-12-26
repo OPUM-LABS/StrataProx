@@ -1,9 +1,11 @@
 import { ArrowRight, ExternalLink, Printer } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { troubleCommands, type TroubleStep } from '../../engine/guestTrouble.ts';
 import { buildReport } from '../../engine/report/build.ts';
 import { documentProject } from '../../engine/report/documentProject.ts';
 import type { Block } from '../../engine/report/model.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { useExpert } from '../../lib/expert.ts';
 import { toHash, type Route, openPage } from '../../lib/hashNav.ts';
 import { goToPart } from '../../lib/places.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
@@ -15,6 +17,7 @@ import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { CommandStep } from './CommandStep.tsx';
 import { GuestSelect } from './GuestSelect.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { SheetBlocks } from './SheetBlocks.tsx';
@@ -68,6 +71,13 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
     const c = sheet.get(id as never);
     return c && <SheetBlocks blocks={c.blocks} />;
   };
+  // Whoever works in the shell begins with it, unless it is about one guest.
+  const firstUp = useExpert() && guest === undefined;
+  const first = (
+    <FormSection id="trouble-first" title={s.first}>
+      {part('emFirst')}
+    </FormSection>
+  );
   return (
     <OperationPage title={s.title} intro={s.intro}>
       <Banner tone="info" title={s.notLive.title}>
@@ -95,6 +105,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
         </span>
         {servers.length > 1 && <p className="mt-2">{s.notLive.any}</p>}
       </Banner>
+      {firstUp && first}
       <FormSection id="trouble-what" title={s.what}>
         <Fold title={services.trouble.title} startsOpen={ill}>
           <ServiceTrouble />
@@ -113,9 +124,7 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
           <Go route={{ view: 'change' }} label={s.replace} />
         </p>
       </FormSection>
-      <FormSection id="trouble-first" title={s.first}>
-        {part('emFirst')}
-      </FormSection>
+      {!firstUp && first}
       <FormSection id="trouble-off-on" terms={['quorum', 'qdevice', 'osd']} title={s.offOn}>
         {part('emServices')}
         <Fold title={sheet.get('emOff')?.title ?? ''}>{part('emOff')}</Fold>
@@ -144,6 +153,10 @@ function Go({ route, label }: { route: Route; label: string }) {
   );
 }
 
+const TROUBLE_STEPS: readonly TroubleStep[] = [
+  ...(['look', 'console', 'others', 'hangs', 'again', 'data'] as const),
+];
+
 function GuestTrouble({ guest }: { guest: number | undefined }) {
   const t = useT().trouble;
   const g = t.guest;
@@ -153,19 +166,28 @@ function GuestTrouble({ guest }: { guest: number | undefined }) {
   const name = live ? `${live.name || live.id} (${live.id})` : g.none;
   const host = live?.node ?? '';
   const st = g.steps;
+  const expert = useExpert();
+  const commands = live && troubleCommands(live);
   return (
     <div className="flex flex-col gap-3">
       {list.length > 0 && (
         <GuestSelect label={g.which} empty={g.none} value={chosen} onChange={setChosen} />
       )}
-      <ol className="flex max-w-prose list-decimal flex-col gap-1.5 pl-5 text-sm">
-        {[st.look(name, host), st.console, st.others(host), st.hangs, st.again, st.data].map(
-          (x) => (
-            <li key={x}>
-              <InlineCode text={x} />
-            </li>
-          ),
-        )}
+      {expert && (
+        <p className="text-sm font-medium">
+          {!live ? g.chooseForCommands : host ? g.commandsOn(host) : g.commandsAnywhere}
+        </p>
+      )}
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
+        {TROUBLE_STEPS.map((x) => (
+          <li key={x}>
+            <CommandStep commands={commands?.[x]}>
+              <InlineCode
+                text={x === 'look' ? st.look(name, host) : x === 'others' ? st.others(host) : st[x]}
+              />
+            </CommandStep>
+          </li>
+        ))}
       </ol>
       {live && <MovedHere guest={live.id} />}
       <p className="flex flex-wrap gap-x-5 gap-y-1">

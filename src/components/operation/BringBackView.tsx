@@ -3,11 +3,13 @@ import { useMemo, useState } from 'react';
 import { newestBackup, storedBackups } from '../../engine/backupState.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { commandsIn } from '../../lib/stepCommands.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { CommandStep } from './CommandStep.tsx';
 import { GuestSelect } from './GuestSelect.tsx';
 import { useLiveGuests } from './useLiveGuests.ts';
 
@@ -94,10 +96,12 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
           options={(['files', 'copy', 'whole'] as const).map((v) => ({ value: v, ...t.kinds[v] }))}
           onChange={setKind}
         />
-        <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">
+        <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
           {steps[kind].map((x) => (
             <li key={x}>
-              <InlineCode text={x} />
+              <CommandStep commands={commandsIn(x)}>
+                <InlineCode text={x} />
+              </CommandStep>
             </li>
           ))}
         </ol>

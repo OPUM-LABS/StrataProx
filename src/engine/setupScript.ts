@@ -254,7 +254,7 @@ export function renderSetupScript(
     'if [ "$FORCE" -eq 0 ]; then',
     `  command -v pveversion >/dev/null 2>&1 || fail ${sq(m.notPve)}`,
     `  [ "$(hostname -s)" = "$HOST" ] || fail ${sq(m.wrongHost)} "$HOST" "$(hostname -s)"`,
-    `  pveversion | grep -q "pve-manager/$PVE\\." || fail ${sq(m.wrongVersion)} "$PVE" "$(pveversion)"`,
+    `  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail ${sq(m.wrongVersion)} "$PVE" "$(pveversion)"`,
     'fi',
     'if [ "$APPLY" -eq 1 ]; then',
     `  ${msg(m.modeApply)}`,
@@ -306,7 +306,7 @@ export function renderSetupScript(
   } else {
     covers.push('repos.configure');
     out.push(
-      `if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then`,
+      `if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then`,
       `  ${msg(m.subscriptionActive)}`,
       'elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then',
       `  ${msg(m.subscription)}`,
@@ -333,7 +333,7 @@ export function renderSetupScript(
     `  ${msg(m.upToDate)}`,
     'elif [ "$APPLY" -eq 0 ]; then',
     `  ${msg(m.wouldRun, sq('apt-get full-upgrade'))}`,
-    'elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then',
+    'elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then',
     `  ${msg(m.upgradeGuests)}`,
     `elif [ "$UPGRADE" -eq 1 ] || confirm "$(${msg(m.askUpgrade, '"$UPDATES"')})"; then`,
     '  if [ -n "${STRATAPROX_ASK:-}" ]; then',
@@ -437,7 +437,7 @@ export function renderSetupScript(
           '  # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.',
           '  # Virtual cards state no speed: then the order of their names counts.',
           '  FIT=1 KNOWN=0 i=0',
-          `  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi`,
+          `  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi`,
           `  for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do`,
           '    W="${WANT[$i]:-none:999999999}"',
           '    if [ "${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "${W##*:}" ]; }; then FIT=0; fi',

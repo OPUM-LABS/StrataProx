@@ -222,7 +222,7 @@ describe('tag and pool in the commands', () => {
   it('recognises an existing pool', () => {
     const line = guestCommands(guest({ pool: 'prod' }), config, plan)
       .code.split('\n')
-      .find((l) => l.startsWith('pveum'))!;
+      .find((l) => l.includes('pveum pool add'))!;
     const run = (pools: string) =>
       spawnSync('bash', [
         '-c',

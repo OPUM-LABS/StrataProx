@@ -1,7 +1,11 @@
 import { ArrowRight, Phone } from 'lucide-react';
 import { useState } from 'react';
+import { startCommand } from '../../engine/guestTrouble.ts';
+import type { ServicePart } from '../../engine/services.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { CommandStep } from '../operation/CommandStep.tsx';
+import { useLiveGuests } from '../operation/useLiveGuests.ts';
 import { inputClass } from '../ui/Field.tsx';
 import { PartLine, StateMark } from './ServiceMarks.tsx';
 import { notWell, useServices } from './useServices.ts';
@@ -13,6 +17,7 @@ const link =
 export function ServiceTrouble() {
   const t = useT().services;
   const views = useServices();
+  const live = useLiveGuests();
   const [chosen, setChosen] = useState('');
   // The one that is not well is likely the reason somebody is here.
   const bad = views.filter(notWell);
@@ -27,6 +32,11 @@ export function ServiceTrouble() {
       </a>
     );
   const st = t.trouble.steps;
+  /** What starts it, on the server beside its name; nothing for one that runs or is gone. */
+  const startOf = ({ id, state }: ServicePart) => {
+    const g = state === 'off' && live.find((x) => x.id === id);
+    return g ? { looks: [], acts: [startCommand(g)] } : undefined;
+  };
   return (
     <div className="flex flex-col gap-3">
       <label className="flex w-fit max-w-full flex-col gap-1 text-sm font-medium">
@@ -81,7 +91,9 @@ export function ServiceTrouble() {
               <ol className="mt-1 flex list-[lower-alpha] flex-col gap-1 pl-5">
                 {v.parts.map((p) => (
                   <li key={p.id}>
-                    <PartLine part={p} />
+                    <CommandStep commands={startOf(p)}>
+                      <PartLine part={p} />
+                    </CommandStep>
                   </li>
                 ))}
               </ol>

@@ -217,7 +217,7 @@ export function renderRestoreScript(
     '    options=()',
     '    if [ "$to" != - ]; then options+=(--storage "$to"); fi',
     '    if [ "$pool" != - ]; then',
-    '      pveum pool list --output-format json 2>/dev/null | tr -d " " | grep -F "\\"poolid\\":\\"$pool\\"" >/dev/null || pveum pool add "$pool"',
+    '      grep -qF "\\"poolid\\":\\"$pool\\"" <<< "$(pveum pool list --output-format json 2>/dev/null | tr -d " ")" || pveum pool add "$pool"',
     '      options+=(--pool "$pool")',
     '    fi',
     '    if [[ "$kind" == ct* ]]; then command=(pct restore "$id" "$volume"); else command=(qmrestore "$volume" "$id"); fi',

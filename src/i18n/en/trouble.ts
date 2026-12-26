@@ -32,6 +32,11 @@ export const trouble = {
         'It stops again and again: its memory is often too small. Its page here shows how much it needs, and what Linux killed.',
       data: 'It starts, but its data is broken or deleted: bring it back from a backup.',
     },
+    /** Expert view: where the commands of the steps belong. */
+    commandsOn: (host: string) =>
+      `The commands are for the shell of ${host}, where it was at the last read.`,
+    commandsAnywhere: 'The commands are for the shell of the server it is on.',
+    chooseForCommands: 'Choose the guest, and the commands for it appear here.',
     toPage: 'To its page',
     toBack: 'Bring something back',
   },

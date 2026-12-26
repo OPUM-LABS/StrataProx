@@ -1,14 +1,31 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Block, Rich } from '../../engine/report/model.ts';
-import { guiPaths } from '../../lib/commandBlocks.ts';
+import { guiPaths, type CommandLine } from '../../lib/commandBlocks.ts';
+import { useExpert } from '../../lib/expert.ts';
+import { commandsOf } from '../../lib/stepCommands.ts';
+import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { CommandStep } from './CommandStep.tsx';
 
 /** A part of a document as a part of the app: the same words, in the app's own look. */
 export function SheetBlocks({ blocks }: { blocks: readonly Block[] }) {
-  return blocks.map((b, i) => <Fragment key={i}>{one(b)}</Fragment>);
+  const expert = useExpert();
+  return blocks.map((b, i) => <Fragment key={i}>{one(b, expert)}</Fragment>);
 }
 
-function one(b: Block): ReactNode {
+/** The code in a piece of text. */
+const codeIn = (rich: Rich): string[] => rich.filter((s) => s.code).map((s) => s.text);
+
+/** A table of commands that only look, with what they should say: they copy as one. */
+function commandTable(b: Extract<Block, { kind: 'table' }>): CommandLine[] | null {
+  const lines = b.rows.map(([cmd, says]) => ({
+    code: commandsOf(codeIn(cmd ?? [])).looks[0] ?? '',
+    note: `${b.head?.[1] ?? ''}: ${(says ?? []).map((s) => s.text).join('')}`,
+  }));
+  return b.head?.length === 2 && lines.length > 0 && lines.every((l) => l.code) ? lines : null;
+}
+
+function one(b: Block, expert: boolean): ReactNode {
   switch (b.kind) {
     case 'heading':
       return <h4 className="text-sm font-semibold">{b.text}</h4>;
@@ -23,17 +40,22 @@ function one(b: Block): ReactNode {
       const Tag = b.ordered ? 'ol' : 'ul';
       return (
         <Tag
-          className={`flex max-w-prose flex-col gap-1.5 pl-5 text-sm ${b.ordered ? 'list-decimal' : 'list-disc'}`}
+          className={`flex flex-col gap-1.5 pl-5 text-sm ${b.ordered ? 'list-decimal' : 'list-disc'}`}
         >
           {b.items.map((x, i) => (
             <li key={i}>
-              <Words rich={x} />
+              <CommandStep commands={commandsOf(codeIn(x))}>
+                <Words rich={x} />
+              </CommandStep>
             </li>
           ))}
         </Tag>
       );
     }
-    case 'table':
+    case 'table': {
+      const lines = expert ? commandTable(b) : null;
+      if (lines)
+        return <Commands text={lines.map((l) => l.code).join('\n')} lines={lines} className="" />;
       return (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -69,6 +91,7 @@ function one(b: Block): ReactNode {
           </table>
         </div>
       );
+    }
     default:
       return null;
   }

@@ -35,6 +35,10 @@ export const trouble: Translation<typeof en> = {
         'Er stoppt immer wieder: Oft ist sein Speicher zu klein. Seine Seite hier zeigt, wie viel er braucht und was Linux beendet hat.',
       data: 'Er startet, aber seine Daten sind kaputt oder gelöscht: Hol ihn aus einem Backup zurück.',
     },
+    commandsOn: (host) =>
+      `Die Befehle gelten für die Shell von ${host}, wo er beim letzten Lesen war.`,
+    commandsAnywhere: 'Die Befehle gelten für die Shell des Servers, auf dem er ist.',
+    chooseForCommands: 'Wähle den Gast, dann stehen hier die Befehle für ihn.',
     toPage: 'Zu seiner Seite',
     toBack: 'Etwas zurückholen',
   },

@@ -246,7 +246,7 @@ export function renderPbsScript(
     );
   } else {
     out.push(
-      `if ${PBM} subscription get 2>/dev/null | grep -qiw active; then`,
+      `if grep -qiw active <<< "$(${PBM} subscription get 2>/dev/null)"; then`,
       `  ${msg(base.msg.subscriptionActive)}`,
       'elif [ "$APPLY" -eq 0 ]; then',
       `  ${msg(m.subscription)}`,

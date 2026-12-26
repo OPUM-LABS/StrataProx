@@ -64,6 +64,8 @@ search.
 - **Away:** the score, and the explanations in the design. Each section there has a button **Explain** that
   brings its own back.
 - **Open from the start:** the commands to do a step by hand.
+- **Under Emergency:** the commands of each step as blocks to copy. Those that only look come first. Those that
+  change something come after the text, as it says what has to be done before.
 - **The same for everybody:** findings, warnings, the order of the steps and the documents.
 
 It belongs to your account, so it is the same in every browser, and nobody else notices it. In the edition in

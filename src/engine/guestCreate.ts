@@ -254,7 +254,7 @@ checks() {
   [ -d "$ROOT/etc/pve/nodes" ] || { bad ${sq(t.notPve)}; return; }
   h=$(hostname -s)
   [ "$h" = "$HOST" ] || { bad ${sq(t.wrongHost)} "$h" "$HOST"; return; }
-  if [ -e "$ROOT/etc/pve/corosync.conf" ] && ! pvecm status 2>/dev/null | grep '^Quorate: *Yes' > /dev/null; then
+  if [ -e "$ROOT/etc/pve/corosync.conf" ] && ! grep -q '^Quorate: *Yes' <<< "$(pvecm status 2>/dev/null)"; then
     bad ${sq(t.quorum)}
   fi
   # Of the whole cluster: every server has the settings of all guests.

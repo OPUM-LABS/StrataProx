@@ -33,7 +33,9 @@ function script(config: ProjectConfig, node = 1, locale: 'en' | 'de' = 'en') {
 function run(code: string, args: string[]) {
   const file = join(dir, `s${Math.random().toString(36).slice(2)}.sh`);
   writeFileSync(file, code);
-  return spawnSync('bash', [file, ...args], { encoding: 'utf8', input: '' });
+  // Never the network cards of the computer that runs the tests: a server has others.
+  const env = { ...process.env, STRATAPROX_SYSNET: join(dir, 'no-cards') };
+  return spawnSync('bash', [file, ...args], { encoding: 'utf8', input: '', env });
 }
 
 describe('setup script', SCRIPT_TEST, () => {
@@ -173,6 +175,7 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
           PATH: `${bin}:${process.env.PATH}`,
           SSH_CONNECTION: '',
           STRATAPROX_RUN: root,
+          STRATAPROX_SYSNET: join(root, 'net'),
         },
       });
     return { root, log, exec };
@@ -274,7 +277,7 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
   it('installs no updates by --yes alone while guests run', () => {
     const { root, log, exec } = sandbox(sample('standalone'));
     writeFileSync(join(root, 'bin/apt-get'), `#!/bin/sh\necho "apt-get $*" >> ${sq(log)}\n[ "$1" != -s ] || echo 'Inst pve-manager'\n`, { mode: 0o755 }); // prettier-ignore
-    writeFileSync(join(root, 'bin/qm'), '#!/bin/sh\necho "  100 web  running  2048"\n', { mode: 0o755 }); // prettier-ignore
+    writeFileSync(join(root, 'bin/qm'), '#!/bin/sh\necho "  100 web  running  2048"\nsleep 0.1\necho "  101 db  stopped  2048"\n', { mode: 0o755 }); // prettier-ignore
     expect(exec(['--apply', '--yes', '--force']).stdout).toContain('--upgrade');
     expect(readFileSync(log, 'utf8')).not.toContain('apt-get -y full-upgrade');
     exec(['--apply', '--yes', '--upgrade', '--force']);

@@ -368,7 +368,7 @@ export function renderClusterScript(
     'if [ "$FORCE" -eq 0 ]; then',
     `  have pveversion || fail ${sq(base.msg.notPve)}`,
     `  [ "$(hostname -s)" = "$FIRST" ] || fail ${sq(base.msg.wrongHost)} "$FIRST" "$(hostname -s)"`,
-    `  pveversion | grep -q "pve-manager/$PVE\\." || fail ${sq(base.msg.wrongVersion)} "$PVE" "$(pveversion)"`,
+    `  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail ${sq(base.msg.wrongVersion)} "$PVE" "$(pveversion)"`,
     'fi',
     'if [ "$APPLY" -eq 1 ]; then',
     `  ${msg(base.msg.modeApply)}`,
@@ -383,7 +383,7 @@ export function renderClusterScript(
     out.push(
       ...section(t.sections.cluster),
       'if pvecm status >/dev/null 2>&1; then',
-      `  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"`,
+      `  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"`,
       `  [ "$NAME" = "$CLUSTER" ] || fail ${sq(m.clusterOther)} "$NAME" "$CLUSTER"`,
       `  ${msg(m.clusterExists, '"$CLUSTER"')}`,
       'else',
@@ -457,7 +457,7 @@ export function renderClusterScript(
       '    read -r -a JOIN <<<"$(join_command "$n")"',
       '    if run "$n" "${JOIN[@]}"; then',
       '      for _ in $(seq 30); do',
-      `        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2`,
+      `        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2`,
       '        sleep 2',
       '      done',
       '    fi',
@@ -480,7 +480,7 @@ export function renderClusterScript(
       const known = config.cluster.qdeviceAddress;
       out.push(
         ...section(t.sections.qdevice),
-        'if pvecm status 2>/dev/null | grep -qi qdevice; then',
+        'if grep -qi qdevice <<< "$(pvecm status 2>/dev/null)"; then',
         `  ${msg(m.qdeviceExists)}`,
         'else',
         `  WITNESS=${sq(known)}`,
@@ -609,7 +609,7 @@ export function renderClusterScript(
     out.push(
       '# Also what an earlier run wrote and nobody applied yet.',
       'for list in /cluster/sdn/zones /cluster/sdn/vnets; do',
-      `  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi`,
+      `  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi`,
       'done',
       'if [ "$SDN_NEW" -eq 1 ]; then',
       `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askSdn)}; then`,
@@ -816,7 +816,7 @@ export function renderClusterScript(
         ].join(' '),
       ),
       ...unread.map((h) => msg(m.noRead, h)),
-      `if have ceph && ceph osd pool ls 2>/dev/null | grep -qx ${cephPool(config)}; then`,
+      `if have ceph && grep -qx ${cephPool(config)} <<< "$(ceph osd pool ls 2>/dev/null)"; then`,
       `  ${msg(m.poolExists, cephPool(config))}`,
       'else',
       `  run "$FIRST" pveceph pool create ${cephPool(config)} --size ${config.storage.ceph.replicas} --min_size 2 --pg_autoscale_mode on --add_storages`,
@@ -853,7 +853,7 @@ export function renderClusterScript(
     );
     for (const n of nodes) {
       const own = disks[n.hostname];
-      const exists = `on ${n.hostname} zpool list -H -o name 2>/dev/null | grep -qx ${ZFS_POOL}`;
+      const exists = `grep -qx ${ZFS_POOL} <<< "$(on ${n.hostname} zpool list -H -o name 2>/dev/null)"`;
       if (!own) {
         out.push(
           `if ${exists}; then`,

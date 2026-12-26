@@ -518,7 +518,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -550,7 +550,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -617,7 +617,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -1123,7 +1123,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -1155,7 +1155,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -1222,7 +1222,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -2106,7 +2106,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -2117,7 +2117,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -2170,7 +2170,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -2190,7 +2190,7 @@ msg '= All %s servers are in the cluster.' "\${#NODES[@]}"
 
 # --- QDevice
 section 'QDevice'
-if pvecm status 2>/dev/null | grep -qi qdevice; then
+if grep -qi qdevice <<< "$(pvecm status 2>/dev/null)"; then
   msg '= A QDevice is set up.'
 else
   WITNESS='10.10.10.5'
@@ -2224,7 +2224,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -2378,13 +2378,13 @@ zfs_disks() {
   done
 }
 POOLS=0
-if on pve1 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
+if grep -qx vm-zfs <<< "$(on pve1 zpool list -H -o name 2>/dev/null)"; then
   msg '= %s: pool %s exists' pve1 vm-zfs
   POOLS=$((POOLS + 1))
 else
   msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve1
 fi
-if on pve2 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
+if grep -qx vm-zfs <<< "$(on pve2 zpool list -H -o name 2>/dev/null)"; then
   msg '= %s: pool %s exists' pve2 vm-zfs
   POOLS=$((POOLS + 1))
 else
@@ -3410,7 +3410,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -3420,7 +3420,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -3442,7 +3442,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -3510,7 +3510,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -4060,7 +4060,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -4070,7 +4070,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -4092,7 +4092,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -4160,7 +4160,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -4710,7 +4710,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -4720,7 +4720,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -4742,7 +4742,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -4810,7 +4810,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -5300,7 +5300,7 @@ if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: noth
 
 # --- Package repositories
 section 'Package repositories'
-if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
+if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
@@ -5730,7 +5730,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -5741,7 +5741,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -5795,7 +5795,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -5831,7 +5831,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -6083,7 +6083,7 @@ osd() {
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
-if have ceph && ceph osd pool ls 2>/dev/null | grep -qx vm-pool; then
+if have ceph && grep -qx vm-pool <<< "$(ceph osd pool ls 2>/dev/null)"; then
   msg '= Pool %s exists' vm-pool
 else
   run "$FIRST" pveceph pool create vm-pool --size 3 --min_size 2 --pg_autoscale_mode on --add_storages
@@ -7118,7 +7118,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -7158,7 +7158,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -7226,7 +7226,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -7783,7 +7783,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -7823,7 +7823,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -7891,7 +7891,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -8448,7 +8448,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -8488,7 +8488,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -8556,7 +8556,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -9492,7 +9492,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -9503,7 +9503,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -9557,7 +9557,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -9637,7 +9637,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -9890,7 +9890,7 @@ osd() {
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
 msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
-if have ceph && ceph osd pool ls 2>/dev/null | grep -qx vm-pool; then
+if have ceph && grep -qx vm-pool <<< "$(ceph osd pool ls 2>/dev/null)"; then
   msg '= Pool %s exists' vm-pool
 else
   run "$FIRST" pveceph pool create vm-pool --size 3 --min_size 2 --pg_autoscale_mode on --add_storages
@@ -10964,7 +10964,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -10974,7 +10974,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -10996,7 +10996,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -11064,7 +11064,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -11614,7 +11614,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -11624,7 +11624,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -11646,7 +11646,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -11714,7 +11714,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -12264,7 +12264,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -12274,7 +12274,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -12296,7 +12296,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -12364,7 +12364,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -12854,7 +12854,7 @@ if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: noth
 
 # --- Package repositories
 section 'Package repositories'
-if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
+if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
@@ -13284,7 +13284,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -13295,7 +13295,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -13349,7 +13349,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -13385,7 +13385,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -14503,7 +14503,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -14513,7 +14513,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -14535,7 +14535,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -14603,7 +14603,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -15131,7 +15131,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -15141,7 +15141,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -15163,7 +15163,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -15231,7 +15231,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -15759,7 +15759,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -15769,7 +15769,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -15791,7 +15791,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -15859,7 +15859,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -16327,7 +16327,7 @@ if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: noth
 
 # --- Package repositories
 section 'Package repositories'
-if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
+if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
@@ -16757,7 +16757,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -16768,7 +16768,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -16822,7 +16822,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -16858,7 +16858,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -17013,19 +17013,19 @@ zfs_disks() {
   done
 }
 POOLS=0
-if on pve1 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
+if grep -qx vm-zfs <<< "$(on pve1 zpool list -H -o name 2>/dev/null)"; then
   msg '= %s: pool %s exists' pve1 vm-zfs
   POOLS=$((POOLS + 1))
 else
   msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve1
 fi
-if on pve2 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
+if grep -qx vm-zfs <<< "$(on pve2 zpool list -H -o name 2>/dev/null)"; then
   msg '= %s: pool %s exists' pve2 vm-zfs
   POOLS=$((POOLS + 1))
 else
   msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (Design → Networking, “Read from servers…”; or in StrataProx under Operation → Connections) and download this script again.' pve2
 fi
-if on pve3 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
+if grep -qx vm-zfs <<< "$(on pve3 zpool list -H -o name 2>/dev/null)"; then
   msg '= %s: pool %s exists' pve3 vm-zfs
   POOLS=$((POOLS + 1))
 else
@@ -18223,7 +18223,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -18233,7 +18233,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -18255,7 +18255,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -18324,7 +18324,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -18875,7 +18875,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -18885,7 +18885,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -18907,7 +18907,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -18976,7 +18976,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -19527,7 +19527,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -19537,7 +19537,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -19559,7 +19559,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -19628,7 +19628,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -20179,7 +20179,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -20189,7 +20189,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -20211,7 +20211,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -20280,7 +20280,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -20771,7 +20771,7 @@ if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: noth
 
 # --- Package repositories
 section 'Package repositories'
-if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
+if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
@@ -21202,7 +21202,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -21213,7 +21213,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -21268,7 +21268,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -21288,7 +21288,7 @@ msg '= All %s servers are in the cluster.' "\${#NODES[@]}"
 
 # --- QDevice
 section 'QDevice'
-if pvecm status 2>/dev/null | grep -qi qdevice; then
+if grep -qi qdevice <<< "$(pvecm status 2>/dev/null)"; then
   msg '= A QDevice is set up.'
 else
   WITNESS=''
@@ -21323,7 +21323,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -22716,7 +22716,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -22726,7 +22726,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -22748,7 +22748,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -22817,7 +22817,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -23368,7 +23368,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -23378,7 +23378,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -23400,7 +23400,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -23469,7 +23469,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -24020,7 +24020,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -24030,7 +24030,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -24052,7 +24052,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -24121,7 +24121,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -24672,7 +24672,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -24682,7 +24682,7 @@ fi
 
 # --- Package repositories
 section 'Package repositories'
-if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then
+if command -v pvesubscription >/dev/null 2>&1 && grep -qi '^status: *active' <<< "$(pvesubscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
@@ -24704,7 +24704,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -24773,7 +24773,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -25264,7 +25264,7 @@ if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: noth
 
 # --- Package repositories
 section 'Package repositories'
-if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
+if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
   msg '= The subscription is active.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
@@ -25695,7 +25695,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -25706,7 +25706,7 @@ fi
 # --- Cluster
 section 'Cluster'
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || fail 'This server is in cluster %s, not %s. Stopped.' "$NAME" "$CLUSTER"
   msg '= Cluster %s exists.' "$CLUSTER"
 else
@@ -25761,7 +25761,7 @@ for n in \${MISSING[@]+"\${MISSING[@]}"}; do
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
       for _ in $(seq 30); do
-        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2
+        grep -qx "$n" <<< "$(pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }')" && continue 2
         sleep 2
       done
     fi
@@ -25781,7 +25781,7 @@ msg '= All %s servers are in the cluster.' "\${#NODES[@]}"
 
 # --- QDevice
 section 'QDevice'
-if pvecm status 2>/dev/null | grep -qi qdevice; then
+if grep -qi qdevice <<< "$(pvecm status 2>/dev/null)"; then
   msg '= A QDevice is set up.'
 else
   WITNESS=''
@@ -25816,7 +25816,7 @@ sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet1
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
 # Also what an earlier run wrote and nobody applied yet.
 for list in /cluster/sdn/zones /cluster/sdn/vnets; do
-  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+  if grep -qE '"state":"(new|changed|deleted)"' <<< "$(pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ')"; then SDN_NEW=1; fi
 done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
@@ -26888,7 +26888,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   command -v pveversion >/dev/null 2>&1 || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$HOST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$HOST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'
@@ -26920,7 +26920,7 @@ if [ "$UPDATES" -eq 0 ]; then
   msg '= No updates to install.'
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
-elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && { qm list 2>/dev/null | grep -q " running " || pct list 2>/dev/null | grep -q " running "; }; then
+elif [ "$UPGRADE" -eq 0 ] && [ "$YES" -eq 1 ] && grep -q " running " <<< "$(qm list 2>/dev/null; pct list 2>/dev/null)"; then
   msg 'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
   if [ -n "\${STRATAPROX_ASK:-}" ]; then
@@ -26981,7 +26981,7 @@ else
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
-  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi
+  if grep -qE '^[1-9]' <<< "$CARDS"; then KNOWN=1; fi
   for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do
     W="\${WANT[$i]:-none:999999999}"
     if [ "\${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "\${W##*:}" ]; }; then FIT=0; fi
@@ -27741,7 +27741,7 @@ fi
 if [ "$FORCE" -eq 0 ]; then
   have pveversion || fail 'This is not a Proxmox VE host (pveversion not found). --force skips this check.'
   [ "$(hostname -s)" = "$FIRST" ] || fail 'This script is for %s, but this host is %s. --force skips this check.' "$FIRST" "$(hostname -s)"
-  pveversion | grep -q "pve-manager/$PVE\\." || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
+  grep -q "pve-manager/$PVE\\." <<< "$(pveversion)" || fail 'Expected Proxmox VE %s, found: %s. --force skips this check.' "$PVE" "$(pveversion)"
 fi
 if [ "$APPLY" -eq 1 ]; then
   msg 'Applying the changes.'

@@ -544,7 +544,7 @@ const diskPath = (disk: GuestDisk, i: number): string =>
 
 /** Creates a pool unless it is there. */
 export const ensurePool = (pool: string): string =>
-  `pveum pool list --output-format json | grep -Eq '"poolid" ?: ?"${pool.replaceAll('.', '[.]')}"' || pveum pool add ${pool}`;
+  `grep -Eq '"poolid" ?: ?"${pool.replaceAll('.', '[.]')}"' <<< "$(pveum pool list --output-format json)" || pveum pool add ${pool}`;
 
 /** One part of the commands: it stands on its own and is run as a whole. */
 export interface GuestStep {

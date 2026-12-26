@@ -29,9 +29,10 @@ CLUSTER=${sq(config.cluster.clusterName)}
 HOST=${sq(node.hostname)}
 say() { local f="$1"; shift; printf "$f\\n" "$@"; }
 [ "$(hostname -s)" = "$HOST" ] || { say ${sq(msg.wrongHost)} "$HOST" "$(hostname -s)" >&2; exit 1; }
-quorate() { pvecm status 2>/dev/null | grep -qE '^Quorate: +Yes'; }
+# What it looks through is read to its end first: a pipe that closes early ends the script.
+quorate() { grep -qE '^Quorate: +Yes' <<< "$(pvecm status 2>/dev/null)"; }
 if pvecm status >/dev/null 2>&1; then
-  NAME="$(pvecm status | awk -F': *' '/^Name:/ { print $2; exit }')"
+  NAME="$(pvecm status | awk -F': *' '/^Name:/ && !n++ { print $2 }')"
   [ "$NAME" = "$CLUSTER" ] || { say ${sq(t.other)} "$NAME" "$CLUSTER" >&2; exit 1; }
 else
   KNOWN="\${STRATAPROX_ROOT:-}/root/.ssh/known_hosts"
