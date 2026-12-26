@@ -9,6 +9,7 @@ installs itself with its final name and address.
 - StrataProx on 64-bit Intel/AMD, as Proxmox's tool exists only for that.
 - Free space: about 1.6 GB per Proxmox VE ISO, and as much again for each project's built one.
 - A DHCP server in the network the machines start in, or [StrataProx's own](dhcp.md).
+- A way from there to StrataProx. It may lead [through a router](customer-staging.md).
 
 ## Steps
 

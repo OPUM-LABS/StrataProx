@@ -5,6 +5,8 @@ StrataProx. If its network has no DHCP server, StrataProx can be one. It is off 
 
 **In a Debian container** there is nothing to prepare: give the container a second network card in the
 install network and install with [`--deploy`](../DEBIAN.md#allow-it-to-set-up-new-servers).
+**With a router in between,** StrataProx cannot give out addresses:
+[let the router do it](customer-staging.md#1-copy-the-network).
 **With Docker,** see [below](#with-docker) first.
 
 ## Start it

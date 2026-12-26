@@ -16,6 +16,9 @@ every step, and each script runs as a dry run first.
   [Install Proxmox VE](install-proxmox-ve.md) first. Installed already? Say so in the design under
   “State of the servers”: then the deployment has no step for it and asks for no ISO.
 
+StrataProx can be in another network than the servers:
+[Build a customer's cluster in staging](customer-staging.md).
+
 ## Steps
 
 In the deployment plan, open the stage **“Set up the servers”**. If it is not there, choose **“From the app”** on the Overview. “Step by step” at the top always shows the one thing to do now, with a button that goes

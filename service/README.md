@@ -45,26 +45,27 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 
 ## 3. What do you want to do?
 
-| I want to …                                                      | Page                                                                 |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
-| find an older version of a project, or a deleted one             | [Projects](docs/projects.md)                                         |
-| compare my running servers with the plan                         | [Read servers](docs/read-servers.md)                                 |
-| set up new servers from the app                                  | [Set up new servers](docs/new-servers.md)                            |
-| install Proxmox VE on empty machines                             | [Install Proxmox VE](docs/install-proxmox-ve.md)                     |
-| give those machines addresses, as there is no DHCP server        | [DHCP for the installer](docs/dhcp.md)                               |
-| create a VM or container from the app                            | [Create VMs and containers](docs/guests.md)                          |
-| move my VMs here from VMware or Hyper-V                          | [Move VMs](docs/move-vms.md)                                         |
-| approve a plan with my name                                      | [Checked and approved](docs/own-logo.md#checked-and-approved)        |
-| show the logo of a customer                                      | [Customers](docs/projects.md#customers)                              |
-| put my own logo on the documents                                 | [Your own logo](docs/own-logo.md)                                    |
-| say which VMs belong together, and whom to call                  | [Services](docs/services.md)                                         |
-| know which vulnerabilities my servers and containers have        | [Known vulnerabilities](docs/security.md)                            |
-| back up, restore or update StrataProx                            | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
-| let colleagues or customers in, each only to their own projects  | [Several people](docs/login.md#several-people)                       |
-| keep the projects of several customers apart                     | [Customers](docs/projects.md#customers)                              |
-| get the nightly report by email, Gotify, ntfy, Slack …           | [Messages](docs/projects.md#messages-by-another-way)                 |
-| see who did what                                                 | [Who did what](docs/login.md#who-did-what)                           |
-| get in again without password or phone                           | [Login](docs/login.md#password-or-phone-lost)                        |
-| give the network cards of my servers fixed names                 | [Rename the network cards](docs/network-cards.md)                    |
-| set the cluster up again after an attack, a fire or another loss | [After a loss](docs/after-a-loss.md)                                 |
-| know how it is protected                                         | [Login and protection](docs/login.md#what-protects-it)               |
+| I want to …                                                        | Page                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| find an older version of a project, or a deleted one               | [Projects](docs/projects.md)                                         |
+| compare my running servers with the plan                           | [Read servers](docs/read-servers.md)                                 |
+| set up new servers from the app                                    | [Set up new servers](docs/new-servers.md)                            |
+| install Proxmox VE on empty machines                               | [Install Proxmox VE](docs/install-proxmox-ve.md)                     |
+| give those machines addresses, as there is no DHCP server          | [DHCP for the installer](docs/dhcp.md)                               |
+| build a customer's cluster at my place, in a copy of their network | [Build a customer's cluster in staging](docs/customer-staging.md)    |
+| create a VM or container from the app                              | [Create VMs and containers](docs/guests.md)                          |
+| move my VMs here from VMware or Hyper-V                            | [Move VMs](docs/move-vms.md)                                         |
+| approve a plan with my name                                        | [Checked and approved](docs/own-logo.md#checked-and-approved)        |
+| show the logo of a customer                                        | [Customers](docs/projects.md#customers)                              |
+| put my own logo on the documents                                   | [Your own logo](docs/own-logo.md)                                    |
+| say which VMs belong together, and whom to call                    | [Services](docs/services.md)                                         |
+| know which vulnerabilities my servers and containers have          | [Known vulnerabilities](docs/security.md)                            |
+| back up, restore or update StrataProx                              | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
+| let colleagues or customers in, each only to their own projects    | [Several people](docs/login.md#several-people)                       |
+| keep the projects of several customers apart                       | [Customers](docs/projects.md#customers)                              |
+| get the nightly report by email, Gotify, ntfy, Slack …             | [Messages](docs/projects.md#messages-by-another-way)                 |
+| see who did what                                                   | [Who did what](docs/login.md#who-did-what)                           |
+| get in again without password or phone                             | [Login](docs/login.md#password-or-phone-lost)                        |
+| give the network cards of my servers fixed names                   | [Rename the network cards](docs/network-cards.md)                    |
+| set the cluster up again after an attack, a fire or another loss   | [After a loss](docs/after-a-loss.md)                                 |
+| know how it is protected                                           | [Login and protection](docs/login.md#what-protects-it)               |
