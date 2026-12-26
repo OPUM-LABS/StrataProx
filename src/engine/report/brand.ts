@@ -58,8 +58,7 @@ export const footerOf = (footer: Footer, brand: Brand | null): Footer =>
   brand && !brand.credit ? { ...footer, madeBy: '' } : footer;
 
 /** “Created with StrataProx by …” with a space behind it, or nothing. */
-export const creditOf = ({ madeBy, author, org }: Footer): string =>
-  madeBy ? `${madeBy} ${author} ${org}. ` : '';
+export const creditOf = ({ madeBy, org }: Footer): string => (madeBy ? `${madeBy} ${org}. ` : '');
 
 /** The size in a box, never larger than it is. */
 export function within({ width, height }: Logo, box: { width: number; height: number }) {

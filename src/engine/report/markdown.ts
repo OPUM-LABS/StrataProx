@@ -78,7 +78,7 @@ export function reportMarkdown(report: Report): string {
         ...c.blocks.map((b) => block(b, 2, report.diagramFile)),
       ]),
       '---',
-      f.madeBy && `${f.madeBy} ${f.author} [${f.org}](${f.orgUrl})`,
+      f.madeBy && `${f.madeBy} [${f.org}](${f.orgUrl})`,
       `_${f.disclaimer}_`,
     ]
       .filter(Boolean)

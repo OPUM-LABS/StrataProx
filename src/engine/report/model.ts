@@ -70,7 +70,7 @@ export interface Report {
   logo?: Logo;
   mark?: Logo;
   color?: string;
-  footer: { madeBy: string; author: string; org: string; orgUrl: string; disclaimer: string };
+  footer: { madeBy: string; org: string; orgUrl: string; disclaimer: string };
 }
 
 export const plain = (text: string | number): Rich => [{ text: String(text) }];

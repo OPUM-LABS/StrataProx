@@ -6,7 +6,7 @@ import { GUEST_TAG, type Guest } from '../../model/guests.ts';
 import { hostName } from '../../model/naming.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
-import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../../lib/appInfo.ts';
+import { APP_NAME, APP_ORG_URL, DOCUMENT_ORG } from '../../lib/appInfo.ts';
 import {
   NIC_SPEED_LABEL,
   allCompute,
@@ -263,8 +263,7 @@ export function buildReport(
       footer: footerOf(
         {
           madeBy: t.createdWith(APP_NAME),
-          author: APP_AUTHOR,
-          org: APP_ORG,
+          org: DOCUMENT_ORG,
           orgUrl: APP_ORG_URL,
           // Whoever approved it stands for the plan. The app's own sentence is about commands and
           // speaks to whoever runs them, so it stays in the plan that has them.

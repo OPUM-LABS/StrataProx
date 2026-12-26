@@ -159,12 +159,12 @@ describe('footer (v1.11 item 1)', () => {
     expect(en.trimEnd().split('\n').slice(-5)).toEqual([
       '---',
       '',
-      'Made by Michel Perrin [@OPUM-Labs](https://github.com/OPUM-LABS)',
+      'Created with StrataProx by [OPUM-Labs](https://github.com/OPUM-LABS)',
       '',
       '_StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk._',
     ]);
     const de = exportMarkdown(project, { locale: 'de' });
-    expect(de).toContain('Gemacht von Michel Perrin [@OPUM-Labs](https://github.com/OPUM-LABS)');
+    expect(de).toContain('Erstellt mit StrataProx von [OPUM-Labs](https://github.com/OPUM-LABS)');
     expect(de).toMatch(/_StrataProx kommt ohne Gewährleistung\./);
   });
 });

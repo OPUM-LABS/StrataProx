@@ -5,7 +5,7 @@ import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { billOfMaterials, lineText } from './billOfMaterials.ts';
-import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
+import { APP_NAME, APP_ORG_URL, DOCUMENT_ORG } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL, isHomelab } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -350,7 +350,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
 
   // ---------------------------------------------------------------- footer
   const f = M.app.footer;
-  const credit = options.brand && !options.brand.credit ? [] : [`${f.madeBy} ${APP_AUTHOR} [${APP_ORG}](${APP_ORG_URL})`, '']; // prettier-ignore
+  const credit = options.brand && !options.brand.credit ? [] : [`${M.engine.report.createdWith(APP_NAME)} [${DOCUMENT_ORG}](${APP_ORG_URL})`, '']; // prettier-ignore
   p('---', '', ...credit, `_${f.disclaimer}_`);
 
   return (

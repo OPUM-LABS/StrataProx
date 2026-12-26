@@ -12,6 +12,7 @@ import { checkedLicence } from '../service/licences.ts';
 import { mayAsk } from '../service/roles.ts';
 import { issue, lastDay, newKey, publicOf, withKey } from '../service/tools/licence.ts';
 import { exportMarkdown } from '../src/engine/markdownExport.ts';
+import { APP_AUTHOR } from '../src/lib/appInfo.ts';
 import { orderDocument, orderDocx } from '../src/engine/orderDocument.ts';
 import { creditOf, inkOf, lookOf, MARK, type Brand } from '../src/engine/report/brand.ts';
 import { buildReport } from '../src/engine/report/build.ts';
@@ -192,10 +193,19 @@ describe('whose document it is', () => {
   const report = (level: ReportLevel, brand: Brand | null) => buildReport(project(level), { brand }).report; // prettier-ignore
   const word = (level: ReportLevel, brand: Brand | null) => Buffer.from(reportDocx(report(level, brand))).toString('latin1'); // prettier-ignore
 
+  it('names nobody in a document, in no format', () => {
+    for (const level of ['overview', 'full', 'emergency'] as const) {
+      const r = report(level, null);
+      const all = [word(level, null), reportHtml(r), reportMarkdown(r), JSON.stringify(r)].join();
+      expect(all, level).not.toContain(APP_AUTHOR);
+    }
+    expect(exportMarkdown(project('full'))).not.toContain(APP_AUTHOR);
+  });
+
   it('is StrataProx’s without a licence: a small mark at the end', () => {
     const r = report('overview', null);
     expect([r.logo, r.color, r.mark]).toEqual([undefined, undefined, MARK]);
-    expect(creditOf(r.footer)).toMatch(/^Created with StrataProx by .*\. $/);
+    expect(creditOf(r.footer)).toBe('Created with StrataProx by OPUM-Labs. ');
     expect(word('overview', null)).toContain('word/media/picture1.png');
   });
 
@@ -209,7 +219,7 @@ describe('whose document it is', () => {
     }
     expect(report('overview', { ...own, credit: true }).mark).toEqual(MARK);
     expect(exportMarkdown(project('full'), { brand: own })).not.toContain('Created with');
-    expect(exportMarkdown(project('full'))).toContain('Michel Perrin');
+    expect(exportMarkdown(project('full'))).toContain('[OPUM-Labs](https://github.com/OPUM-LABS)');
   });
 
   it('never puts a logo on the emergency sheet', () => {

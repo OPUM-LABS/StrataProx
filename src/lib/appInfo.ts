@@ -2,6 +2,8 @@ export const APP_NAME = 'StrataProx';
 /** Credit in the footer and the exported plans (v1.11 item 1). */
 export const APP_AUTHOR = 'Michel Perrin';
 export const APP_ORG = '@OPUM-Labs';
+/** In the documents: without a sign that means something only on GitHub, and without a person. */
+export const DOCUMENT_ORG = 'OPUM-Labs';
 export const APP_ORG_URL = 'https://github.com/OPUM-LABS';
 /** A thank you, for those who want to. Only a link: their button would be an outside request. */
 export const COFFEE_URL = 'https://buymeacoffee.com/opum_labs';
