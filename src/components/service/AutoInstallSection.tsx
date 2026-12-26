@@ -131,7 +131,7 @@ export function AutoInstallSection({
             <IsoPanel installAddress={installAddress} onBuilt={onIso} />
           </GuidePart>
           <GuidePart {...part('machines', 4)}>
-            <IsoDownload key={parts.iso} />
+            <IsoDownload key={parts.iso} used={state.machines.length > 0} />
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
               {g.machineSteps.map((x) => (
                 <li key={x}>{x}</li>

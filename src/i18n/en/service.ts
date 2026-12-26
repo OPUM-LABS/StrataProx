@@ -890,6 +890,7 @@ export const service = {
       built: (name: string, size: string, at: string) => `${name}, ${size}, built ${at}.`,
       notBuilt: 'Not built yet.',
       fetch: 'Download the ISO',
+      fetchAgain: 'Download again',
       noArch:
         'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',
       machines: 'Machines that asked',

@@ -1,16 +1,45 @@
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
+import { noteFetched, useFetched } from '../../lib/fetchedIso.ts';
 import { isoFile, isoState } from '../../lib/serviceApi.ts';
+import type { IsoState } from '../../lib/serviceTypes.ts';
+
+type Built = NonNullable<IsoState['built']>;
+
+/** Downloads the built ISO; once that was done it steps back, so it is no open task any more. */
+export function IsoLink({ built, used = false }: { built: Built; used?: boolean }) {
+  const t = useT().service.deploy.auto;
+  const fetched = useFetched(built.at) || used;
+  return (
+    <a
+      href={isoFile()}
+      download={built.name}
+      onClick={() => noteFetched(built.at)}
+      className={`inline-flex w-fit items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
+        fetched
+          ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+          : 'bg-accent-500 text-slate-950 hover:bg-accent-400'
+      }`}
+    >
+      <Download className="h-4 w-4" aria-hidden />
+      {fetched ? t.fetchAgain : t.fetch}
+    </a>
+  );
+}
 
 /** The finished ISO where it is written to the stick, not only where it was built. */
-export function IsoDownload() {
-  const t = useT().service.deploy.auto;
-  const [name, setName] = useState<string | null>(null);
+export function IsoDownload({
+  used,
+}: {
+  /** A machine has started from it already, whoever downloaded it. */
+  used: boolean;
+}) {
+  const [built, setBuilt] = useState<Built | null>(null);
   useEffect(() => {
     let gone = false;
     isoState().then(
-      (s) => !gone && setName(s.built && !s.building?.running ? s.built.name : null),
+      (s) => !gone && setBuilt(s.building?.running ? null : s.built),
       // The part that builds it says what is wrong.
       () => undefined,
     );
@@ -18,15 +47,5 @@ export function IsoDownload() {
       gone = true;
     };
   }, []);
-  if (!name) return null;
-  return (
-    <a
-      href={isoFile()}
-      download={name}
-      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-accent-400"
-    >
-      <Download className="h-4 w-4" aria-hidden />
-      {t.fetch}
-    </a>
-  );
+  return built && <IsoLink built={built} used={used} />;
 }

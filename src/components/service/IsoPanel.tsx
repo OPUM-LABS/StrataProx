@@ -6,7 +6,6 @@ import {
   buildIso,
   cancelIso,
   downloadIso,
-  isoFile,
   isoState,
   removeIso,
   ServiceFailure,
@@ -17,6 +16,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
+import { IsoLink } from './IsoDownload.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const heading = 'text-sm font-medium';
@@ -293,14 +293,7 @@ export function IsoPanel({
 
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           {built && !building ? (
-            <a
-              href={isoFile()}
-              download={built.name}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-accent-400"
-            >
-              <Download className="h-4 w-4" aria-hidden />
-              {t.fetch}
-            </a>
+            <IsoLink built={built} />
           ) : (
             <Button variant="primary" disabled icon={<Download className="h-4 w-4" aria-hidden />}>
               {t.fetch}

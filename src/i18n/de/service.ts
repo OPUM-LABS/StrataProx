@@ -890,6 +890,7 @@ export const service: Translation<typeof en> = {
       built: (name, size, at) => `${name}, ${size}, erstellt ${at}.`,
       notBuilt: 'Noch nicht erstellt.',
       fetch: 'ISO herunterladen',
+      fetchAgain: 'Nochmals herunterladen',
       noArch:
         'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib StrataProx auf so einer Maschine, um selbst zu installieren.',
       machines: 'Maschinen, die gefragt haben',
