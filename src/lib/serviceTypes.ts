@@ -106,6 +106,7 @@ export type ServiceErrorCode =
   | 'version'
   /** Installing by itself (item 6): no root password set yet. */
   | 'noPassword'
+  | 'passwordUsed'
   /** Another machine is assigned to this server already. */
   | 'taken'
   /** Proxmox's ISO tool is not installed here (only for 64-bit Intel/AMD). */
@@ -359,6 +360,11 @@ export interface InstallMachine {
   firstBootAt: string | null;
   /** It runs, but did not take the deploy key by itself: its root password is needed once. */
   keyMissing?: boolean;
+  /**
+   * Assigned, but something answers over SSH at the address of its server before the machine got
+   * its answer: most likely it started from its disk, with an older installation.
+   */
+  occupied?: boolean;
 }
 
 /** Installing by itself: what the ISO needs and who asked (v2.0 item 6). */
@@ -950,8 +956,12 @@ export interface ActivityItem {
    * `unlock`: the key of the deployment is needed again before anybody can follow it.
    * `password`: the server does not know StrataProx yet, so its root password is needed once.
    * `iso`: an installed server started from the ISO again instead of its disk.
+   * `disk`: a machine to be installed started from its disk instead of the ISO.
    */
-  question?: { kind: DeployQuestion['kind'] | 'unlock' | 'password' | 'iso'; text: string };
+  question?: {
+    kind: DeployQuestion['kind'] | 'unlock' | 'password' | 'iso' | 'disk';
+    text: string;
+  };
   /** Of a script that failed: how, as the page of the deployment says it. */
   result?: Exclude<DeployRun['result'], null>;
   since: string;

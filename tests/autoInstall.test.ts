@@ -58,6 +58,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
       project: (given) => given,
       pin: (index, key) => pinned.push([index, key]),
       up: async () => up,
+      anybody: async () => false,
       letIn: async () => lets,
       connected: () => lets === true,
       block: (index) => `echo block for ${index}`,
@@ -222,6 +223,8 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect(answer).toContain(`url = "${origin}/install/done"`);
     expect(answer).toContain('cert-fingerprint = "AB:CD"');
     expect(answer).not.toContain('TODO');
+    // It has the password now: the others get the same.
+    expect(() => auto.setPassword('another long password')).toThrow('passwordUsed');
     // Once.
     now += 1000;
     const again = await installer();
@@ -348,6 +351,7 @@ describe('a server that does not take the key by itself', () => {
     const [node] = allNodes(project.config);
     let now = Date.UTC(2027, 0, 4, 9);
     let lets = false;
+    let other = false;
     const auto = new AutoInstall(
       dir,
       {
@@ -356,6 +360,7 @@ describe('a server that does not take the key by itself', () => {
         project: (given) => given,
         pin: () => undefined,
         up: async () => true,
+        anybody: async () => other,
         letIn: async () => lets,
         connected: () => lets,
         block: () => '',
@@ -371,7 +376,24 @@ describe('a server that does not take the key by itself', () => {
     const { id } = auto.state().machines[0]!;
     const disks = { property: 'list', pattern: 'sda sdb' };
     auto.assign(id, node!.index, mac, disks, serializeProject(project));
+    // Assigned, but it started from its disk, with something older on it.
+    const seen = async (seconds: number) => {
+      now += seconds * 1000;
+      auto.state();
+      await new Promise((r) => setTimeout(r, 0));
+      return auto.state().machines[0]!.occupied;
+    };
+    other = true;
+    expect(await seen(30)).toBeUndefined();
+    expect(await seen(60)).toBe(true);
+    other = false;
+    expect(await seen(20)).toBeUndefined();
+    other = true;
+    expect(await seen(20)).toBe(true);
+    now += 1000;
     const answer = (ask() as { text: string }).text;
+    // It asked again, so it is the installer after all.
+    expect(auto.state().machines[0]!.occupied).toBeUndefined();
     const token = /^auth-token = "(.+)"$/m.exec(answer)![1]!;
     const key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVnTHZxbnB0c0RwZ3l3eE9qSmJ3cUJ6bVZ0dGx3eUo';
     expect(auto.report(JSON.stringify({ token, 'ssh-public-host-keys': { ed25519: key } }))).toBe(true); // prettier-ignore
@@ -412,6 +434,7 @@ describe('a machine that asks before it is assigned', { timeout: 30_000 }, () =>
         project: (given) => given,
         pin: () => undefined,
         up: async () => false,
+        anybody: async () => false,
         letIn: async () => null,
         connected: () => false,
         block: () => '',

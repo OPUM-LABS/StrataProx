@@ -46,6 +46,7 @@ export const service: Translation<typeof en> = {
     hide: (what) => `Aus der Liste nehmen: ${what}`,
     connect: (host) => `${host} verbinden`,
     isoAgain: (host) => `${host} ist wieder vom ISO gestartet`,
+    fromDisk: (host) => `Die Maschine für ${host} ist von ihrer Disk gestartet`,
     from: {
       connections: 'Verbindungen',
       security: 'Sicherheit',
@@ -70,6 +71,7 @@ export const service: Translation<typeof en> = {
       secret: 'Es fragt nach einem Passwort.',
       password:
         'Er kennt StrataProx noch nicht. Gib einmal sein root-Passwort ein, dann geht es von selbst weiter.',
+      disk: 'Installiert wurde noch nichts: Unter seiner Adresse antwortet etwas Älteres. In seiner Karte steht, wie es weitergeht.',
       iso: 'Entferne dort das ISO oder den USB-Stick, oder stell die Disk in der Boot-Reihenfolge an die erste Stelle. Dann geht es von selbst weiter.',
       unlock:
         'Der Schlüssel der Bereitstellung ist gesperrt. Das Skript läuft dort weiter, aber StrataProx kann ihm nicht folgen.',
@@ -514,6 +516,8 @@ export const service: Translation<typeof en> = {
     noSudo:
       'Dieses Konto bekommt dort mit seinem Passwort keine Root-Rechte. Nimm eines, das sudo verwenden darf, oder root, oder führ den Block selbst aus.',
     noPassword: 'Lege zuerst das Root-Passwort der installierten Server fest.',
+    passwordUsed:
+      'Ein Server wurde schon mit dem Root-Passwort installiert, darum bleibt es für die anderen gleich. Ändere es später auf den Servern.',
     taken: 'Diesem Server ist schon eine andere Maschine zugewiesen. Nimm diese zuerst zurück.',
     noTool:
       'Das ISO-Werkzeug von Proxmox ist in diesem Container nicht installiert. Es gibt es nur für 64-Bit-Intel/AMD; installiere StrataProx dort mit --deploy.',
@@ -678,6 +682,11 @@ export const service: Translation<typeof en> = {
           title: (host) => `warten, die Maschine für ${host} fragt von selbst nochmals`,
           text: 'Dann bekommt sie ihre Antwort und installiert sich. Das dauert höchstens so lange wie ein Neustart von ihr. Lass das ISO drin.',
         },
+        occupied: {
+          title: (host) =>
+            `nach der Maschine für ${host} schauen: Sie ist von ihrer Disk gestartet`,
+          text: 'Unter der Adresse dieses Servers antwortet schon etwas, wahrscheinlich ein älteres Proxmox VE. In der Karte des Servers steht, wie es weitergeht.',
+        },
         silent: {
           title: (host) => `nach der Maschine für ${host} schauen`,
           text: 'Sie sollte von selbst nochmals fragen, meldet sich aber seit einer Weile nicht. In der Liste steht, worauf du achten kannst.',
@@ -800,6 +809,8 @@ export const service: Translation<typeof en> = {
         next: 'Als Nächstes: seine Maschine vom ISO starten, dann zuweisen',
         waits: 'Noch nicht installiert: Seine Maschine kommt später',
         assigned: 'Seine Maschine ist zugewiesen und installiert sich, sobald sie wieder fragt',
+        silent: 'Schau nach seiner Maschine: Sie hätte schon wieder fragen sollen',
+        occupied: 'Schau nach seiner Maschine: Sie ist von ihrer Disk gestartet, nicht vom ISO',
         installing: 'Proxmox VE wird installiert; es geht von selbst weiter',
       },
       toMachines: 'Zu den Maschinen',
@@ -846,6 +857,8 @@ export const service: Translation<typeof en> = {
       setPassword: 'Passwort festlegen',
       changePassword: 'Passwort ändern',
       passwordSet: 'Ein Root-Passwort ist festgelegt.',
+      passwordUsed: (hosts) =>
+        `Es ist festgelegt und bleibt für alle Server gleich: ${hosts} hat es schon bekommen. Willst du es ändern, mach das auf den Servern selbst, sobald sie eingerichtet sind.`,
       mismatch: 'Die beiden Passwörter sind verschieden.',
       dhcp: {
         title: 'DHCP für das Installationsprogramm',
@@ -937,6 +950,13 @@ export const service: Translation<typeof en> = {
       noArch:
         'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib StrataProx auf so einer Maschine, um selbst zu installieren.',
       machines: 'Maschinen, die gefragt haben',
+      occupied: {
+        title: (address) => `Unter ${address} antwortet schon etwas`,
+        text: 'Wahrscheinlich ist die Maschine von ihrer Disk gestartet, auf der ein älteres Proxmox VE installiert ist. Jetzt wurde nichts installiert, auch wenn auf ihrer Konsole „Installation done“ stand: Das schreibt das Installationsprogramm von Proxmox bei jedem Neustart. Du hast zwei Möglichkeiten:',
+        anew: 'Neu installieren: Stell das ISO in ihrer Boot-Reihenfolge an die erste Stelle und starte sie neu. Sie fragt wieder und installiert sich selbst; ihre Boot-Disks werden gelöscht. Stell danach die Disk wieder an die erste Stelle, oder entferne das ISO.',
+        keep: 'Behalten, was darauf ist, falls dort sonst nichts läuft: Verbinde ihn hier mit seinem root-Passwort.',
+        connect: 'Behalten und verbinden',
+      },
       startNext: 'Die nächste Maschine starten',
       howToStart: 'So startet eine Maschine vom ISO',
       hasIt: 'hat schon Proxmox VE',

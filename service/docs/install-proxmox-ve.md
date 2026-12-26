@@ -34,15 +34,16 @@ It then connects by itself, a few minutes after its first start, while StrataPro
 
 ## Questions
 
-| What if …                                           | Answer                                                                                                                                                                           |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| … I assign it hours later?                          | A machine asks by itself for 2 hours, then it stands at “Installation aborted”. Assign it, then type `exit` there.                                                               |
-| … an assignment runs out?                           | It is kept for 2 hours. Nothing is broken: take the machine back and assign it again. Once it got its answer, the time no longer matters.                                        |
-| … a machine is silent after its restart?            | It probably started from its disk. Put the ISO first in its boot order and restart it.                                                                                           |
-| … it starts from the ISO again?                     | StrataProx says so. Remove the ISO, or put the disk first in the boot order. The machine restarts by itself and then starts from its disk.                                       |
-| … I want to install a server once more?             | “Install again” on its machine, put the ISO first in its boot order, then go on from step 5. When it reports its new fingerprint, StrataProx forgets what was done on it before. |
-| … the machines boot from a port with a tagged VLAN? | Give that VLAN when building. It needs a Proxmox VE ISO 9.3 or newer, and so does a management network with a VLAN.                                                              |
-| … I do not know the names of the boot disks?        | Use a pattern for their serial number or model instead of names such as `sda sdb`.                                                                                               |
+| What if …                                                        | Answer                                                                                                                                                                           |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| … I assign it hours later?                                       | A machine asks by itself for 2 hours, then it stands at “Installation aborted”. Assign it, then type `exit` there.                                                               |
+| … an assignment runs out?                                        | It is kept for 2 hours. Nothing is broken: take the machine back and assign it again. Once it got its answer, the time no longer matters.                                        |
+| … its console says “Installation done”, but it does not connect? | Proxmox's installer writes that at every restart, also while the machine only waits. If an older system was on its disk, it started from there. Its card says how to go on.      |
+| … a machine is silent after its restart?                         | It probably started from its disk. Put the ISO first in its boot order and restart it.                                                                                           |
+| … it starts from the ISO again?                                  | StrataProx says so. Remove the ISO, or put the disk first in the boot order. The machine restarts by itself and then starts from its disk.                                       |
+| … I want to install a server once more?                          | “Install again” on its machine, put the ISO first in its boot order, then go on from step 5. When it reports its new fingerprint, StrataProx forgets what was done on it before. |
+| … the machines boot from a port with a tagged VLAN?              | Give that VLAN when building. It needs a Proxmox VE ISO 9.3 or newer, and so does a management network with a VLAN.                                                              |
+| … I do not know the names of the boot disks?                     | Use a pattern for their serial number or model instead of names such as `sda sdb`.                                                                                               |
 
 ## Where the ISOs are kept
 

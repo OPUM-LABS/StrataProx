@@ -47,6 +47,7 @@ export const service = {
     hide: (what: string) => `Remove from the list: ${what}`,
     connect: (host: string) => `Connect ${host}`,
     isoAgain: (host: string) => `${host} started from the ISO again`,
+    fromDisk: (host: string) => `The machine for ${host} started from its disk`,
     /** Where it comes from. */
     from: {
       connections: 'Connections',
@@ -73,6 +74,7 @@ export const service = {
       secret: 'It asks for a password.',
       password:
         'It does not know StrataProx yet. Enter its root password once, then it goes on by itself.',
+      disk: 'Nothing was installed yet: something older answers at its address. Its card says how to go on.',
       iso: 'Remove the ISO or USB stick there, or put the disk first in the boot order. Then it goes on by itself.',
       unlock:
         'The key of the deployment is locked. The script goes on there, but StrataProx cannot follow it.',
@@ -515,6 +517,8 @@ export const service = {
     noSudo:
       'This account gets no root rights there with its password. Take one that may use sudo, or root, or run the block yourself.',
     noPassword: 'Set the root password for the installed servers first.',
+    passwordUsed:
+      'A server was installed with the root password already, so it stays the same for the others. Change it on the servers later.',
     taken: 'Another machine is assigned to this server already. Take it back first.',
     noTool:
       'Proxmox’s ISO tool is not installed in this container. It exists only for 64-bit Intel/AMD; install StrataProx there with --deploy.',
@@ -679,6 +683,10 @@ export const service = {
           title: (host: string) => `wait, the machine for ${host} asks again by itself`,
           text: 'Then it gets its answer and installs. At most, that takes as long as one restart of it. Leave the ISO in.',
         },
+        occupied: {
+          title: (host: string) => `look at the machine for ${host}: it started from its disk`,
+          text: 'Something answers at the address of this server already, most likely an older Proxmox VE. The card of the server says how to go on.',
+        },
         silent: {
           title: (host: string) => `look at the machine for ${host}`,
           text: 'It should ask again by itself, but has been silent for a while. The list says what to look for.',
@@ -801,6 +809,8 @@ export const service = {
         next: 'Next: start its machine from the ISO, then assign it',
         waits: 'Not installed yet: its machine comes later',
         assigned: 'Its machine is assigned and installs as soon as it asks again',
+        silent: 'Look at its machine: it should have asked again by now',
+        occupied: 'Look at its machine: it started from its disk, not from the ISO',
         installing: 'Proxmox VE is being installed; it goes on by itself',
       },
       toMachines: 'To the machines',
@@ -846,6 +856,8 @@ export const service = {
       setPassword: 'Set the password',
       changePassword: 'Change the password',
       passwordSet: 'A root password is set.',
+      passwordUsed: (hosts: string) =>
+        `It is set and stays the same for all servers: ${hosts} already got it. To change it, do that on the servers themselves once they are set up.`,
       mismatch: 'The two passwords differ.',
       dhcp: {
         title: 'DHCP for the installer',
@@ -937,6 +949,13 @@ export const service = {
       noArch:
         'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',
       machines: 'Machines that asked',
+      occupied: {
+        title: (address: string) => `Something answers at ${address} already`,
+        text: 'Most likely the machine started from its disk, where an older Proxmox VE is installed. Nothing was installed now, even if its console said “Installation done”: Proxmox’s installer writes that at every restart. You have two ways:',
+        anew: 'Install it anew: put the ISO first in its boot order and restart it. It asks again and installs by itself; its boot disks are erased. Then put the disk first again, or remove the ISO.',
+        keep: 'Keep what is on it, if nothing else runs there: connect it here with its root password.',
+        connect: 'Keep it and connect',
+      },
       startNext: 'Start the next machine',
       howToStart: 'How a machine starts from the ISO',
       hasIt: 'has Proxmox VE already',

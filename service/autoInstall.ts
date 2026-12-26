@@ -97,7 +97,8 @@ export function againText(m: { reported?: unknown }): string {
           'This machine is now listed in StrataProx under "Machines that asked".',
           'Assign it to a planned server there. It restarts by itself now and asks',
           'again, until you did; then it installs. Leave the ISO in.',
-          'You can ignore the error around this text.',
+          'The lines around this text about an installation that failed or is done',
+          'are not true yet: you can ignore them.',
         ],
   );
 }
@@ -110,6 +111,8 @@ const AFTER_ANSWER = 24 * 3600_000;
 const FORGET_AFTER = 24 * 3600_000;
 /** How often an installed machine is looked for until it has started from its disk. */
 const LOOK_EVERY = 10_000;
+/** Kept waiting and restarting takes at least this long; before, nothing can have started. */
+const RESTARTS = 60_000;
 /** How long a started server may take to let the key in; its first start is the slow one. */
 const LET_IN_FOR = 10 * 60_000;
 /** Looked for less often once it was given up on: it is connected whenever it lets StrataProx in. */
@@ -149,6 +152,8 @@ export interface InstallHost {
   project: (given: string) => string;
   /** Pins the host key the installer reported. */
   pin: (index: number, hostKey: string) => void;
+  /** Whether anything answers over SSH at the address of the server. */
+  anybody: (index: number) => Promise<boolean>;
   /** Whether the server answers over SSH with the key that was pinned. */
   up: (index: number) => Promise<boolean>;
   /**
@@ -190,6 +195,8 @@ export class AutoInstall {
   private data: Stored | null = null;
   /** When each installed machine was last looked for. */
   private readonly looked = new Map<string, number>();
+  /** Machines whose place is taken, with when they last asked: asking again ends it. */
+  private readonly occupied = new Map<string, string>();
 
   constructor(
     dir: string,
@@ -248,12 +255,17 @@ export class AutoInstall {
         reported: m.reported,
         firstBootAt: startedAt(m),
         ...(m.keyMissing ? { keyMissing: true } : {}),
+        ...(this.occupied.get(m.id) === m.lastSeen && !m.answeredAt ? { occupied: true } : {}),
       })),
     };
   }
 
-  /** The root password of the installed servers; only its hash is kept. */
+  /**
+   * The root password of the installed servers; only its hash is kept. Once one of them got it with
+   * its answer it stays: another one would only be that of the servers still to come.
+   */
   setPassword(password: string) {
+    if (this.stored.machines.some((m) => m.answeredAt)) throw new ServiceError('passwordUsed');
     if (password.length < PASSWORD_MIN || password.length > 1024) throw new ServiceError('short');
     this.stored.passwordHash = sha512Crypt(password);
     this.save();
@@ -336,6 +348,7 @@ export class AutoInstall {
   private look() {
     for (const m of this.stored.machines) {
       const { assigned, reported } = m;
+      if (assigned && !m.answeredAt) this.lookForOther(m, assigned.server);
       if (!assigned || !reported) continue;
       const started = startedAt(m) !== null;
       if (started && this.host.connected(assigned.server)) {
@@ -351,6 +364,26 @@ export class AutoInstall {
       this.looked.set(m.id, this.now());
       void this.started(m, assigned.server, reported).catch(() => undefined);
     }
+  }
+
+  /**
+   * A machine that waits restarts, and may start from its disk with an older installation. In the
+   * installer nothing answers over SSH, so whatever answers at its future address is not it.
+   */
+  private lookForOther(m: StoredMachine, server: number) {
+    const seen = m.lastSeen;
+    if (this.now() - Date.parse(seen) < RESTARTS) return;
+    if (this.now() - (this.looked.get(m.id) ?? 0) < LOOK_EVERY) return;
+    this.looked.set(m.id, this.now());
+    void this.host.anybody(server).then(
+      (yes) => {
+        if (yes && !this.occupied.has(m.id))
+          this.log(`Install: something answers at ${this.name(server)} already`);
+        if (yes) this.occupied.set(m.id, seen);
+        else this.occupied.delete(m.id);
+      },
+      () => undefined,
+    );
   }
 
   /** Its first start is over once it lets StrataProx in; that comes a while after SSH answers. */

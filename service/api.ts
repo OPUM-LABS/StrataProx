@@ -67,6 +67,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   homeOpen: 409,
   version: 400,
   noPassword: 409,
+  passwordUsed: 409,
   taken: 409,
   noTool: 409,
   unknownIso: 422,

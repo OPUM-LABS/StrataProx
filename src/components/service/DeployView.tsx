@@ -23,6 +23,7 @@ import {
   installDeployBlock,
   openDeployment,
   prepareWitness,
+  releaseMachine,
   runOutput,
   runStep,
   scanDeployServer,
@@ -453,7 +454,8 @@ function Started({
                 section: 'deploy-servers',
                 part: action === 'machines' || action === 'assign' ? 'machines' : `host ${host}`,
               };
-  const missing = path === 'iso' ? toInstall(state.servers, guide.installed, machines) : null;
+  const missing =
+    path === 'iso' ? toInstall(state.servers, guide.installed, machines, checked) : null;
   // From the ISO on, everything about a server is in its card: also its installation.
   const notYet =
     path === null
@@ -469,6 +471,7 @@ function Started({
       {path === 'have' && <InstallLeftovers deployment={state} install={install} />}
       {!already && (
         <AutoInstallSection
+          servers={state.servers}
           guide={guide}
           title={`2. ${path === 'iso' ? t.guide.prepare : t.guide.steps.install}`}
           path={path}
@@ -781,6 +784,8 @@ function ServerCard({
             : bringBack
               ? 'restore'
               : null;
+  /** Its installation goes on only when somebody does something. */
+  const needsYou = missing === 'next' || missing === 'silent' || missing === 'occupied';
   const left = Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0);
   const status = !installed
     ? missing
@@ -800,6 +805,19 @@ function ServerCard({
   const start = async (id: DeployStep, apply = false) => {
     await sent();
     return runStep(s.index, id, projectNow(), locale, apply);
+  };
+  /** What answers at its address is an older installation of this machine: take that one. */
+  const keepOld = () => {
+    setScanning(true);
+    void act(async () => {
+      const old = await scanDeployServer(s.index);
+      if (machine) {
+        // Takes the assignment back, then takes it off the list: it does not wait any more.
+        await releaseMachine(machine.id);
+        await releaseMachine(machine.id);
+      }
+      setFound(old);
+    }).finally(() => setScanning(false));
   };
   // Connecting ends with the check, which shows whether the server takes the key.
   const scan = () => {
@@ -905,7 +923,7 @@ function ServerCard({
   return (
     <article
       data-guide={`host ${s.hostname}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack || missing === 'next' ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && missing !== 'next' && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack || needsYou ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !needsYou && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -923,7 +941,7 @@ function ServerCard({
           {/* Nothing to do, it says while it starts: not true with the ISO still in. */}
           {!(isoIn && starting) && (
             <p
-              className={`mt-1 text-sm ${starting ? '' : p.next || bringBack || missing === 'next' ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+              className={`mt-1 text-sm ${starting ? '' : p.next || bringBack || needsYou ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
             >
               {status}
             </p>
@@ -969,7 +987,19 @@ function ServerCard({
         )}
       </div>
       <Track steps={track} />
-      {machine && <MachineOf machine={machine} now={now} />}
+      {missing === 'occupied' && !found && (
+        <Banner tone="info" title={t.auto.occupied.title(s.address)}>
+          <p>{t.auto.occupied.text}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>{t.auto.occupied.anew}</li>
+            <li>{t.auto.occupied.keep}</li>
+          </ul>
+          <Button className="mt-3" busy={scanning} disabled={!open || scanning} onClick={keepOld}>
+            {t.auto.occupied.connect}
+          </Button>
+        </Banner>
+      )}
+      {machine && missing !== 'occupied' && <MachineOf machine={machine} now={now} />}
       {starting && <Countdown left={startLeft} total={FIRST_START} />}
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {found && (

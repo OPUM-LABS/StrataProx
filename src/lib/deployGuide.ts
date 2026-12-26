@@ -54,6 +54,7 @@ export type GuideAction =
   | 'expired'
   | 'asks'
   | 'silent'
+  | 'occupied'
   | 'installing'
   | 'firstBoot'
   | 'isoAgain'
@@ -253,7 +254,7 @@ const STAGES: Partial<Record<GuideStepId, DeployStage[]>> = {
 };
 
 /** Where a server without Proxmox VE is on its way to it. */
-export type InstallState = 'next' | 'waits' | 'assigned' | 'installing';
+export type InstallState = 'next' | 'waits' | 'assigned' | 'silent' | 'occupied' | 'installing';
 
 /**
  * What each server that is not installed yet waits for, by its index. Which machine becomes which
@@ -263,13 +264,22 @@ export function toInstall(
   servers: Deployment['servers'],
   installed: ReadonlySet<number>,
   machines: InstallMachine[],
+  now = 0,
 ): Map<number, InstallState> {
   const out = new Map<number, InstallState>();
   let next = true;
   for (const { index } of servers) {
     const m = machines.find((x) => x.assigned?.server === index);
     if (installed.has(index) || m?.reported) continue;
-    out.set(index, m ? (m.answeredAt ? 'installing' : 'assigned') : next ? 'next' : 'waits');
+    const asked = (x: InstallMachine) =>
+      x.answeredAt
+        ? 'installing'
+        : x.occupied
+          ? 'occupied'
+          : silent(x, now)
+            ? 'silent'
+            : 'assigned';
+    out.set(index, m ? asked(m) : next ? 'next' : 'waits');
     if (!m) next = false;
   }
   return out;
@@ -369,7 +379,8 @@ export function deployGuide(i: GuideInput): Guide {
       const late = open.find((m) => ranOut(m, i.now));
       if (late) return ['expired', of(late)];
       const waits = open.find((m) => !m.answeredAt);
-      if (waits) return [silent(waits, i.now) ? 'silent' : 'asks', of(waits)];
+      if (waits)
+        return [waits.occupied ? 'occupied' : silent(waits, i.now) ? 'silent' : 'asks', of(waits)];
       const installs = open.find((m) => !m.reported);
       if (installs) return ['installing', of(installs)];
       const boots = open.find((m) => !m.firstBootAt);

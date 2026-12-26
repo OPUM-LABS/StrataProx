@@ -155,6 +155,11 @@ describe('what the service says it does', () => {
     Object.assign(d!.deployment, { auto: { state: () => ({ machines: [{ ...m, lastSeen: at(1) }] }) } }); // prettier-ignore
     const list = activity.list(true, { each: () => [d] } as unknown as Deployments);
     expect(list[0]).toMatchObject({ kind: 'deploy', name: 'pve1', state: 'waiting', question: { kind: 'iso' } }); // prettier-ignore
+    // One that never was installed, as it started from its disk.
+    const old = { ...m, reported: null, occupied: true, lastSeen: at(20) };
+    Object.assign(d!.deployment, { auto: { state: () => ({ machines: [old] }) } });
+    const now = activity.list(true, { each: () => [d] } as unknown as Deployments);
+    expect(now[0]).toMatchObject({ name: 'pve1', question: { kind: 'disk' } });
   });
 
   it('with a locked key nobody follows a script, and a machine that is gone asks no more', () => {

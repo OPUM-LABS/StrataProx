@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Guide, InstallPart, InstallPath } from '../../lib/deployGuide.ts';
 import { setInstallPassword } from '../../lib/serviceApi.ts';
+import type { Deployment } from '../../lib/serviceTypes.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
@@ -20,6 +21,7 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
  * of them: password, addresses and the ISO, part by part. The machines are at the servers.
  */
 export function AutoInstallSection({
+  servers,
   guide,
   title,
   path,
@@ -30,6 +32,7 @@ export function AutoInstallSection({
   onDhcp,
   onIso,
 }: {
+  servers: Deployment['servers'];
   guide: Guide;
   title: string;
   path: InstallPath | null;
@@ -47,6 +50,9 @@ export function AutoInstallSection({
   const [installAddress, setInstallAddress] = useState<string | null>(null);
   const { state, error, act } = install;
   const { parts } = guide;
+  const used = servers
+    .filter((s) => state?.machines.some((m) => m.answeredAt && m.assigned?.server === s.index))
+    .map((s) => s.hostname);
   // What is left of the installation is at the servers.
   const done = path === 'have' || parts.iso === 'done';
   // Machines that asked can always be looked after, whatever else is open.
@@ -83,7 +89,7 @@ export function AutoInstallSection({
             <p className="mt-2">{t.needs}</p>
           </details>
           <GuidePart {...part('password', 1)}>
-            <Password set={state.password} act={act} />
+            <Password set={state.password} used={used} act={act} />
           </GuidePart>
           <GuidePart {...part('network', 2)}>
             <AddressChoice own={ownDhcp} onChange={onOwnDhcp}>
@@ -101,9 +107,12 @@ export function AutoInstallSection({
 
 function Password({
   set,
+  used,
   act,
 }: {
   set: boolean;
+  /** Servers that got it already: it cannot be another one for the rest. */
+  used: string[];
   act: (work: () => Promise<unknown>) => Promise<void>;
 }) {
   const t = useT().service.deploy.auto;
@@ -111,6 +120,7 @@ function Password({
   const [one, setOne] = useState('');
   const [two, setTwo] = useState('');
   const base = useId();
+  if (set && used.length > 0) return <p className="text-sm">{t.passwordUsed(used.join(', '))}</p>;
   if (set && !open)
     return (
       <div className="flex flex-wrap items-center gap-3 text-sm">

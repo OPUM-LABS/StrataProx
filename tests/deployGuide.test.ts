@@ -145,8 +145,13 @@ describe('the guide through a deployment', () => {
 
   it('says of every server without Proxmox VE what it waits for', () => {
     const { servers } = deployment([true, false, false, false, false]);
-    const list = [machine(1, installed), machine(3), machine(4, { answeredAt: ago(1) })];
-    expect([...toInstall(servers, new Set([1]), list)]).toEqual([
+    const three = machine(3, { lastSeen: ago(2) });
+    const list = [machine(1, installed), three, machine(4, { answeredAt: ago(1) })];
+    const of3 = (m: InstallMachine) => toInstall(servers, new Set([1]), [m], NOW).get(3);
+    expect(of3(machine(3))).toBe('silent');
+    expect(of3({ ...three, occupied: true })).toBe('occupied');
+    expect(nowAt(guide({ deployment: two, machines: [machine(1, { occupied: true })] }))[1]).toBe('occupied'); // prettier-ignore
+    expect([...toInstall(servers, new Set([1]), list, NOW)]).toEqual([
       [2, 'next'],
       [3, 'assigned'],
       [4, 'installing'],

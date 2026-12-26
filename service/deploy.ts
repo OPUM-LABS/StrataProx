@@ -281,6 +281,10 @@ export class ProjectDeployment {
           (this.stored?.servers ?? []).map(({ index, hostname }) => ({ index, hostname })),
         project: (given) => this.projectText(this.stored?.projectId, given),
         pin: (index, hostKey) => this.connect(index, hostKey),
+        anybody: async (index) => {
+          const { host, port } = splitAddress(this.reach(this.server(index).address))!;
+          return (await scanHostKey(host, port)) !== null;
+        },
         up: async (index) => {
           const { address, hostKey } = this.server(index);
           const { host, port } = splitAddress(this.reach(address))!;
