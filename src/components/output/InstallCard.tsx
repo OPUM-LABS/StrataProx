@@ -14,11 +14,9 @@ import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { RegionFields } from './RegionFields.tsx';
 
-const S = InstallSchema.shape;
-const parseCountry = zodParser(S.country);
-const parseTimezone = zodParser(S.timezone);
-const parseMail = zodParser(S.mailto);
+const parseMail = zodParser(InstallSchema.shape.mailto);
 
 const DOCS = {
   tool: 'https://pve.proxmox.com/wiki/Automated_Installation#Assistant_Tool',
@@ -165,31 +163,7 @@ export function InstallCard({
             </select>
           )}
         </Field>
-        <Field label={s.country} hint={s.countryHint} field="install.country">
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={i.country}
-              parse={parseCountry}
-              onCommit={(country) => update({ country })}
-              className="max-w-24"
-              mono
-            />
-          )}
-        </Field>
-        <Field label={s.timezone} hint={s.timezoneHint} field="install.timezone">
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={i.timezone}
-              parse={parseTimezone}
-              onCommit={(timezone) => update({ timezone })}
-              mono
-            />
-          )}
-        </Field>
+        <RegionFields />
         <Field label={s.mailto} hint={s.mailtoHint(`root@${a.domain}`)} field="install.mailto">
           {(id, hint) => (
             <ValidatedInput

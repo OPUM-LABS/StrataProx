@@ -899,6 +899,8 @@ export const service: Translation<typeof en> = {
           'Ein Muster der Seriennummer, mit * als Platzhalter. Bei Proxmox VE endet die einer SCSI-Disk mit ihrem Anschluss: *drive-scsi0 ist die Disk scsi0.',
       },
       disksMirror: 'Der Plan hat einen ZFS-Spiegel: Gib zwei Disks an.',
+      region:
+        'Der Installer von Proxmox VE kennt das Land oder die Zeitzone dieses Projekts nicht und würde anhalten. Wähle sie zuerst unter „Proxmox VE installieren“.',
       disksErased:
         'Alles darauf wird gelöscht; das Installationsprogramm meldet, welche es genommen hat und wie gross sie sind.',
       byName: 'Gerätenamen',

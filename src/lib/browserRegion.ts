@@ -1,4 +1,5 @@
-import { INSTALL_KEYBOARDS, InstallSchema, type InstallConfig } from '../model/schema.ts';
+import { countryOf, INSTALL_COUNTRIES, installerZone } from '../engine/installRegions.ts';
+import { INSTALL_KEYBOARDS, type InstallConfig } from '../model/schema.ts';
 import { countriesOf } from './zoneCountries.ts';
 
 /**
@@ -10,19 +11,6 @@ import { countriesOf } from './zoneCountries.ts';
 
 export type Region = Pick<InstallConfig, 'keyboard' | 'country' | 'timezone'>;
 type Keyboard = InstallConfig['keyboard'];
-
-/** Old names some browsers still report; the installer knows the new ones. */
-const RENAMED: Record<string, string> = {
-  'Etc/UTC': 'UTC',
-  'Etc/GMT': 'UTC',
-  GMT: 'UTC',
-  'Asia/Calcutta': 'Asia/Kolkata',
-  'Asia/Katmandu': 'Asia/Kathmandu',
-  'Asia/Rangoon': 'Asia/Yangon',
-  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
-  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
-  'Europe/Kiev': 'Europe/Kyiv',
-};
 
 /** Countries whose layout is not named like the country. */
 const KEYBOARD_OF: Record<string, Keyboard> = {
@@ -51,11 +39,13 @@ function keyboardOf(country: string, languages: readonly string[]): Keyboard {
 }
 
 export function guessRegion(zone: string | undefined, languages: readonly string[]): Region | null {
-  const timezone = RENAMED[zone ?? ''] ?? zone ?? '';
-  if (!InstallSchema.shape.timezone.safeParse(timezone).success) return null;
-  const spoken = languages.map(regionOf).filter((r) => r !== undefined);
+  const timezone = installerZone(zone);
+  if (!timezone) return null;
+  const known = (c: string | undefined) => c !== undefined && INSTALL_COUNTRIES.includes(c);
+  const spoken = languages.map(regionOf).filter((r) => r !== undefined && known(r)) as string[];
   const countries = timezone === 'UTC' ? [] : countriesOf(zone!);
-  const country = spoken.find((r) => countries.includes(r)) ?? countries[0] ?? spoken[0] ?? 'us';
+  const country =
+    spoken.find((r) => countries.includes(r)) ?? countryOf(timezone) ?? spoken[0] ?? 'us';
   return { keyboard: keyboardOf(country, languages), country, timezone };
 }
 

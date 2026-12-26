@@ -12,6 +12,7 @@ import { assignMachine, releaseMachine, setInstallPassword } from '../../lib/ser
 import { ANSWER_MINUTES, type Deployment, type InstallMachine } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
+import { regionProblems } from '../../engine/installRegions.ts';
 import type { Guide, InstallPart, InstallPath } from '../../lib/deployGuide.ts';
 import { ranOut } from '../../lib/deployGuide.ts';
 import { diskExamples, isQemu } from '../../lib/diskExamples.ts';
@@ -414,7 +415,8 @@ function AssignForm({
   const [property, setProperty] = useState<BootDisks['property']>('list');
   const [pattern, setPattern] = useState('');
   const disks = { property, pattern: pattern.trim() };
-  const ready = server !== '' && mac !== '' && bootDisksOk(disks, mirror);
+  const regionOk = regionProblems(config.install).length === 0;
+  const ready = regionOk && server !== '' && mac !== '' && bootDisksOk(disks, mirror);
   const qemu = isQemu(m);
   const examples = diskExamples(property, qemu, mirror);
   const hintOf = qemu ? t.disksHintVm : t.disksHint;
@@ -528,6 +530,7 @@ function AssignForm({
       <Button type="submit" variant="primary" disabled={!ready}>
         {t.assign}
       </Button>
+      {!regionOk && <p className="basis-full text-sm text-red-700 dark:text-red-400">{t.region}</p>}
       <div className="basis-full">
         <Fold title={t.disksHow.title}>
           <StepText text={t.disksHow.text} className="text-sm" />

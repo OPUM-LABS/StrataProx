@@ -177,6 +177,12 @@ describe('installing by itself', { timeout: 30_000 }, () => {
       expect(() =>
         auto.assign(m!.id, first!.index, MACS[0]!, { property: 'list', pattern }, text),
       ).toThrow('input');
+    // Typed by hand in an older version: the installer would stop at it.
+    const typo = structuredClone(project);
+    typo.config.install.timezone = 'Europe/Zurrich';
+    expect(() => auto.assign(m!.id, first!.index, MACS[0]!, disks, serializeProject(typo))).toThrow(
+      'input',
+    );
     auto.assign(m!.id, first!.index, MACS[0]!, disks, text);
     const [, other] = auto.state().machines;
     expect(() => auto.assign(other!.id, first!.index, '52:54:00:aa:bb:cc', disks, text)).toThrow(

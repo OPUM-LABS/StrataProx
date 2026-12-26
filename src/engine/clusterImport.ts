@@ -1,6 +1,7 @@
 import { planNetwork } from './networkGenerator.ts';
 import { plugsOf, switchesAt, switchOrder } from './cabling.ts';
 import { MAX_GUEST_VLANS, DeviceLabelSchema } from '../model/schema.ts';
+import { countryOf, installerZone } from './installRegions.ts';
 import { mainBridge } from './mainBridge.ts';
 import { subnetFrom } from './moreBridges.ts';
 import { hostIdOf } from '../model/serverOrder.ts';
@@ -523,7 +524,9 @@ class Importer {
     if (unread.length > 0) this.add('missing', 'cluster', t.unread(unread.join(', ')));
 
     const zone = this.ref.timezone;
-    if (InstallSchema.shape.timezone.safeParse(zone).success) config.install.timezone = zone;
+    if (InstallSchema.shape.timezone.safeParse(zone).success)
+      config.install.timezone = installerZone(zone) ?? zone;
+    config.install.country = countryOf(config.install.timezone) ?? config.install.country;
 
     const qTo = { step: 'cluster', field: 'cluster.qdevice' } as const;
     config.cluster.qdevice = 'none';

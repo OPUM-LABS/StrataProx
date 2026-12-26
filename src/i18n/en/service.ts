@@ -899,6 +899,8 @@ export const service = {
           'A pattern of the serial number, with * as wildcard. On Proxmox VE a SCSI disk’s ends with its slot: *drive-scsi0 is the disk scsi0.',
       },
       disksMirror: 'The plan has a ZFS mirror: give two disks.',
+      region:
+        'The Proxmox VE installer does not know the country or the time zone of this project and would stop. Choose them under “Install Proxmox VE” first.',
       disksErased:
         'Everything on them is erased; the installer reports which ones it took and their size.',
       byName: 'Device names',

@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bootDisksOk, fetchedAnswer } from '../src/engine/answerFile.ts';
+import { regionProblems } from '../src/engine/installRegions.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import { ANSWER_MINUTES, type InstallMachine, type InstallState } from '../src/lib/serviceTypes.ts';
 import { sha512Crypt } from './crypt.ts';
@@ -232,6 +233,8 @@ export class AutoInstall {
     if (!parsed.ok) throw new ServiceError('input');
     if (!bootDisksOk(bootDisks, parsed.project.config.storage.bootDisk === 'zfs-mirror'))
       throw new ServiceError('input');
+    // The installer would stop at it, on a server that nobody stands in front of.
+    if (regionProblems(parsed.project.config.install).length > 0) throw new ServiceError('input');
     Object.assign(machine, {
       assigned: {
         server,

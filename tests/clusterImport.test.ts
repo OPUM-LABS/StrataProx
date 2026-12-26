@@ -48,7 +48,11 @@ describe('import of a running cluster', () => {
   it('takes over servers, names, addresses and options', () => {
     const { config, project } = run(fakeCluster());
     expect(config.meta).toMatchObject({ name: 'prod', mode: 'existing', running: true });
-    expect(config.install).toMatchObject({ done: true, timezone: 'Europe/Zurich' });
+    expect(config.install).toMatchObject({
+      done: true,
+      country: 'ch',
+      timezone: 'Europe/Zurich',
+    });
     expect(config.cluster).toMatchObject({
       deployment: 'cluster',
       nodeCount: 3,
