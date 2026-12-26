@@ -16,6 +16,7 @@ export interface AppHas {
   admin: boolean;
   /** There is a cluster; before, the pages about it have nothing to show. */
   built: boolean;
+  ceph?: boolean;
 }
 
 export interface SearchPage {
@@ -30,7 +31,7 @@ export interface SearchPage {
   pick?: string[];
   /** More words, in both languages. */
   words?: string;
-  needs?: 'service' | 'deploy' | 'admin';
+  needs?: 'service' | 'deploy' | 'admin' | 'ceph';
   /** Is about a cluster that is there. */
   cluster?: true;
 }
@@ -153,6 +154,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     ...{ id: 'moves-help', title: (t) => t.moves.help.title, place: (t) => t.trouble.title },
     ...{ route: { view: 'moves' }, at: ['moves-help'] },
     words: 'virtio-win iso cd drivers inaccessible boot device blue screen bluescreen bsod does not boot start driver virtio scsi sata uefi shell slow no network activation clock after migration langsam startet nicht treiber kein netz aktivierung uhr nach umzug', // prettier-ignore
+  },
+  {
+    ...{ id: 'ceph', title: (t) => t.ceph.title, place: operation, needs: 'ceph', cluster: true },
+    route: { view: 'ceph' },
+    words: 'ceph osd osds pool pools pg pgs placement group latency commit apply slow disk full fill usage iops throughput balancer health numbers speicher disk disks voll langsam zahlen belegung kopien', // prettier-ignore
   },
   // When something breaks
   {

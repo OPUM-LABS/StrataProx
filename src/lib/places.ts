@@ -12,6 +12,7 @@ export const OPERATION_VIEWS = [
   'security',
   'loss',
   'status',
+  'ceph',
   'check',
   'connections',
 ] as const;

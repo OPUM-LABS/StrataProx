@@ -53,6 +53,7 @@ const PLAIN_VIEWS = [
     'operation',
     'tasks',
     'status',
+    'ceph',
     'loss',
     'check',
   ] as const),
@@ -95,6 +96,8 @@ export type Route =
   /** The servers, or everything about the one with this number. */
   | { view: 'servers'; node?: number }
   /** Whether everything would come back after a loss. */
+  /** Ceph in numbers. */
+  | { view: 'ceph' }
   | { view: 'loss' }
   /** A running cluster beside its design. */
   | { view: 'check' }

@@ -17,6 +17,7 @@ import { services as deServices } from './de/services.ts';
 import { storage as deStorage } from './de/storage.ts';
 import { journal as deJournal } from './de/journal.ts';
 import { moves as deMoves } from './de/moves.ts';
+import { ceph as deCeph } from './de/ceph.ts';
 import { trouble as deTrouble } from './de/trouble.ts';
 import { ups as deUps } from './de/ups.ts';
 import { wizard as deWizard } from './de/wizard.ts';
@@ -39,6 +40,7 @@ import { servers } from './en/servers.ts';
 import { service } from './en/service.ts';
 import { services } from './en/services.ts';
 import { storage } from './en/storage.ts';
+import { ceph } from './en/ceph.ts';
 import { trouble } from './en/trouble.ts';
 import { ups } from './en/ups.ts';
 import { wizard } from './en/wizard.ts';
@@ -64,6 +66,7 @@ export const en = {
   security,
   guided,
   servers,
+  ceph,
   trouble,
   ups,
   service,
@@ -90,6 +93,7 @@ export const de: Translation<Messages> = {
   security: deSecurity,
   guided: deGuided,
   servers: deServers,
+  ceph: deCeph,
   trouble: deTrouble,
   ups: deUps,
   service: deService,

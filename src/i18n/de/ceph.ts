@@ -1,0 +1,64 @@
+import type { ceph as en } from '../en/ceph.ts';
+import type { Translation } from '../types.ts';
+
+/** Deutsche Texte — Namensraum "ceph" (components/operation/CephView.tsx). */
+export const ceph: Translation<typeof en> = {
+  title: 'Ceph',
+  intro:
+    'Jede Disk und jeder Pool von Ceph in Zahlen, Stand letztes Auslesen, und wie sie sich ändern.',
+  none: 'Dieser Cluster hat kein Ceph',
+  noneText: 'Seine Speicher stehen unter „Zustand des Clusters“, mit ihrer Belegung.',
+  noNumbers: 'Beim letzten Auslesen fehlen die Zahlen der Disks',
+  noNumbersText:
+    'Lies die Server neu ein. Sagt StrataProx, dass sein Skript auf dem Server zu alt ist, richte die Verbindung einmal neu ein.',
+  at: 'Wie es Ceph geht',
+  asOf: (time) => `Stand ${time}`,
+  health: 'Gesundheit',
+  healthOk: 'Ceph meldet kein Problem.',
+  space: 'Belegter Platz',
+  spaceLimit: (percent) =>
+    `Bis ${percent} % passt eine ausgefallene Disk oder ein Server noch auf die anderen.`,
+  spaceOver: (percent) =>
+    `Zu voll: Nur unter ${percent} % passt eine ausgefallene Disk oder ein Server noch auf die anderen.`,
+  data: 'Kopien der Daten',
+  dataState: {
+    good: 'Alle Kopien sind da',
+    works: 'Kopien werden erstellt oder verschoben',
+    bad: 'Ein Teil der Daten ist nicht erreichbar oder beschädigt',
+  },
+  parts: (n) => `${n} Teile (PGs)`,
+  degraded: (percent) => `${percent} % fehlt eine Kopie`,
+  misplaced: (percent) => `${percent} % ziehen an ihren Platz um`,
+  traffic: 'Verkehr in diesem Moment',
+  reads: (mb, ops) => `Gelesen ${mb} MB/s, ${ops}-mal pro Sekunde`,
+  writes: (mb, ops) => `Geschrieben ${mb} MB/s, ${ops}-mal pro Sekunde`,
+  repairs: (mb) => `Repariert mit ${mb} MB/s`,
+  disks: 'Disks (OSDs)',
+  disksText:
+    'Alle Disks einer Art sollten etwa gleich voll und gleich schnell sein. Eine einzige langsame hält jede VM auf.',
+  uneven: (from, to) =>
+    `Die Disks sind ungleich voll, von ${from} bis ${to} %. Die vollste entscheidet, wann Ceph anhält. Sein Balancer gleicht das aus: \`ceph balancer status\` sagt, ob er an ist.`,
+  sort: 'Reihenfolge',
+  sorts: { server: 'Nach Server', full: 'Vollste zuerst', slow: 'Langsamste zuerst' },
+  disk: 'Disk',
+  server: 'Server',
+  used: 'Belegt',
+  time: 'Zeit pro Schreibzugriff',
+  pgs: 'PGs',
+  state: 'Zustand',
+  marks: { down: 'läuft nicht', out: 'herausgenommen', full: 'zu voll', slow: 'viel zu langsam' },
+  well: 'in Ordnung',
+  usual: (ms) => `die anderen brauchen etwa ${ms} ms`,
+  often: (slow, reads) => `langsam bei ${slow} der letzten ${reads} Male`,
+  slowTodo:
+    'Eine Disk, die viel langsamer bleibt als die anderen, stirbt oft. Schau ihren Zustand in Proxmox VE an, unter dem Server → Disks.',
+  replace: 'Eine Disk ersetzen',
+  pools: 'Pools',
+  pool: 'Pool',
+  copies: 'Kopien',
+  copiesOf: (size, min) => `${size}, läuft mit ${min}`,
+  stored: 'Daten darin',
+  free: 'Passt noch hinein',
+  trendFull: (when) => `Geht es so weiter, ist ${when} alles voll.`,
+  point: (day, value) => `${day}: ${value}`,
+};

@@ -12,7 +12,7 @@ import { SEVERITY_STYLE } from '../health/severity.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { useLiveGuests } from './useLiveGuests.ts';
-import { useClusterState } from './useOperation.ts';
+import { useClusterState, useForecast } from './useOperation.ts';
 
 const link =
   'inline-flex cursor-pointer items-center gap-1 font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
@@ -25,7 +25,8 @@ export function SlowHere() {
   const evaluation = useEvaluation();
   const servers = useProject((s) => s.servers);
   const guests = useLiveGuests();
-  const lines = problemsOf(state).filter((l) => l.help && SLOW_LINES.has(l.help));
+  const nights = useForecast();
+  const lines = [...problemsOf(state), ...nights].filter((l) => l.help && SLOW_LINES.has(l.help));
   const weak = useMemo(() => weakPoints(evaluation), [evaluation]);
   const busy = useMemo(() => busiest(servers, guests), [servers, guests]);
   const num = (n: number) => T.common.num(String(Math.round(n * 10) / 10));

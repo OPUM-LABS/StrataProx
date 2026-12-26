@@ -1,6 +1,8 @@
 import { keepPower } from './measuredPower.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { collectorRoots, factsOf, readCollectorFile } from './collector.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
+import { slowOsds } from './lookNow.ts';
 import { matchNode } from './serverImport.ts';
 
 /**
@@ -44,6 +46,17 @@ export interface HostDay {
   kernel: string;
 }
 
+/** Short, as there can be hundreds of disks and nights: percent and milliseconds. */
+export interface CephDay {
+  /** Of the room of all disks. */
+  used: number | null;
+  /** Number, used part and time for a write of each disk. */
+  osds: [id: number, used: number | null, ms: number | null][];
+  hosts: [id: number, host: string][];
+  /** Those that took many times as long as the others. */
+  slow: number[];
+}
+
 export interface DaySummary {
   /** The day of the read, in the time of the service. */
   day: string;
@@ -52,6 +65,8 @@ export interface DaySummary {
   disks: DiskDay[];
   storages: StorageDay[];
   guests: GuestDay[];
+  /** Missing = no Ceph, or a read from before StrataProx asked for it. */
+  ceph?: CephDay;
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -63,6 +78,19 @@ const obj = (v: unknown): Record<string, unknown> =>
 export function dayOf(at: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+}
+
+const tenth = (x: number) => Math.round(x * 10) / 10;
+
+function cephDay({ cephCluster: c }: Pick<ServerFacts, 'cephCluster'>): CephDay | null {
+  const told = c?.osds.filter((o) => o.used !== undefined || o.ms !== undefined) ?? [];
+  if (!c || told.length === 0) return null;
+  return {
+    used: c.usedRatio === undefined ? null : tenth(c.usedRatio * 100),
+    osds: told.map((o) => [o.id, o.used === undefined ? null : tenth(o.used * 100), o.ms === undefined ? null : tenth(o.ms)]), // prettier-ignore
+    hosts: told.map((o) => [o.id, o.host]),
+    slow: slowOsds(told.flatMap((o) => (o.ms === undefined || !o.up ? [] : [{ id: o.id, host: o.host, ms: o.ms, hdd: o.kind === 'hdd' }]))).map((o) => o.id), // prettier-ignore
+  };
 }
 
 /** What a read tells that the history follows. */
@@ -78,6 +106,11 @@ export function summarize(text: string, at: Date): DaySummary {
   const seen = new Set<number>();
   for (const root of collectorRoots(text)) {
     const facts = factsOf(root);
+    // Every server sees the same Ceph.
+    if (!out.ceph) {
+      const ceph = cephDay(facts);
+      if (ceph) out.ceph = ceph;
+    }
     const system = obj(root.system);
     out.hosts.push({
       host: facts.host,

@@ -1,5 +1,6 @@
 import { AccessFactsSchema, MAX_GUEST_RULES, MAX_RULES } from '../model/accessFacts.ts';
 import { BACKUP_JOBS, type BackupServerFacts } from '../model/backupFacts.ts';
+import { osdSpeeds } from './lookNow.ts';
 import { parseSections } from './pveConfig.ts';
 import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
 import type {
@@ -254,6 +255,26 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
   const total = num(df.total_bytes);
   const used = num(df.total_used_raw_bytes);
   const osds = new Map(tree.filter((n) => str(n.type) === 'osd').map((n) => [num(n.id), n]));
+  const room = obj(storage.cephOsdDf);
+  const fills = new Map([...arr(room.nodes), ...arr(room.stray)].map(obj).map((o) => [num(o.id), o])); // prettier-ignore
+  const speeds = new Map(osdSpeeds(storage.cephOsdPerf, storage.cephOsdTree).map((o) => [o.id, o.ms])); // prettier-ignore
+  const numbersOf = (id: number) => {
+    const o = obj(fills.get(id));
+    // In KiB; the used part in percent.
+    const [kb, used, pgs] = [num(o.kb), num(o.utilization), num(o.pgs)];
+    const kind = str(osds.get(id)?.device_class) || str(o.device_class);
+    const ms = speeds.get(id);
+    return {
+      ...(kind && { kind: kind.slice(0, 32) }),
+      ...(kb && kb > 0 ? { sizeBytes: kb * 1024 } : {}),
+      ...(kb && used !== null && used >= 0 ? { used: used / 100 } : {}),
+      ...(pgs !== null && pgs >= 0 ? { pgs: Math.round(pgs) } : {}),
+      ...(ms !== undefined && ms >= 0 ? { ms } : {}),
+    };
+  };
+  const inside = new Map(arr(obj(storage.cephDf).pools).map(obj).map((p) => [str(p.name), obj(p.stats)])); // prettier-ignore
+  const map = obj(status.pgmap);
+  const above = (v: Json | undefined) => Math.max(0, num(v) ?? 0);
   return {
     osds: tree
       .filter((n) => str(n.type) === 'host')
@@ -268,6 +289,7 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
                   host: str(h.name).split('~')[0]!,
                   up: str(osd.status) === 'up',
                   in: (num(osd.reweight) ?? 1) > 0,
+                  ...numbersOf(num(osd.id) ?? 0),
                 },
               ]
             : [];
@@ -280,11 +302,19 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
           // Ceph's own pools start with a dot.
           pools: storage.cephPools
             .map(obj)
-            .map((p) => ({
-              name: str(p.pool_name),
-              size: num(p.size) ?? 0,
-              minSize: num(p.min_size) ?? 0,
-            }))
+            .map((p) => {
+              const s = obj(inside.get(str(p.pool_name)));
+              const [pgs, stored, used, free] = [num(p.pg_num), num(s.stored), num(s.percent_used), num(s.max_avail)]; // prettier-ignore
+              return {
+                name: str(p.pool_name),
+                size: num(p.size) ?? 0,
+                minSize: num(p.min_size) ?? 0,
+                ...(pgs !== null && pgs >= 0 ? { pgs: Math.round(pgs) } : {}),
+                ...(stored !== null && stored >= 0 ? { storedBytes: stored } : {}),
+                ...(used !== null && used >= 0 ? { used } : {}),
+                ...(free !== null && free >= 0 ? { freeBytes: free } : {}),
+              };
+            })
             .filter((p) => p.name && !p.name.startsWith('.') && p.size > 0)
             .slice(0, 64),
         }
@@ -293,6 +323,28 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
       .map(([code, c]) => str(obj(obj(c).summary).message) || code)
       .slice(0, 64),
     ...(total && used !== null ? { usedRatio: used / total } : {}),
+    // The rates are only there while something is read, written or repaired.
+    ...(Array.isArray(map.pgs_by_state)
+      ? {
+          now: {
+            pgs: map.pgs_by_state
+              .map(obj)
+              .map((s) => ({
+                state: str(s.state_name).slice(0, 128),
+                count: Math.round(above(s.count)),
+              })) // prettier-ignore
+              .filter((s) => s.state && s.count > 0)
+              .slice(0, 100),
+            degraded: above(map.degraded_ratio),
+            misplaced: above(map.misplaced_ratio),
+            readBytes: above(map.read_bytes_sec),
+            writtenBytes: above(map.write_bytes_sec),
+            reads: above(map.read_op_per_sec),
+            writes: above(map.write_op_per_sec),
+            repairedBytes: above(map.recovering_bytes_per_sec),
+          },
+        }
+      : {}),
   };
 }
 

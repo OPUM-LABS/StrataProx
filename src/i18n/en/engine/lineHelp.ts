@@ -53,6 +53,11 @@ export const lineHelp = {
       means: 'Everything runs. After a failure Ceph could not make all copies again.',
       todo: 'Plan more disks, evenly on all servers, or free some room. `ceph osd df` shows the fullest disk.',
     },
+    osdSlow: {
+      means:
+        'Every write of Ceph waits for the slowest of its copies, so one slow disk holds up all VMs. When it is slow night after night, it is often dying.',
+      todo: 'Compare its times with the others, and look at its health in Proxmox VE under the server → Disks. If it is worn or reports errors, replace it while everything still runs.',
+    },
     storageFullNow: {
       means:
         'When it is full, the guests on it stop or their data breaks. On the system disk, Proxmox VE itself stops working.',

@@ -28,7 +28,7 @@ export const weakPoints = ({ findings }: Pick<Evaluation, 'findings'>): Finding[
 
 /** Lines of the last read that explain slowness. */
 export const SLOW_LINES: ReadonlySet<HelpId> = new Set<HelpId>([
-  ...(['ceph', 'osdsDown', 'cephFullNow', 'cephFull', 'cephTight'] as const),
+  ...(['ceph', 'osdSlow', 'osdsDown', 'cephFullNow', 'cephFull', 'cephTight'] as const),
   ...(['storageFullNow', 'storageFull', 'zfs', 'offline', 'linksDown'] as const),
 ]);
 

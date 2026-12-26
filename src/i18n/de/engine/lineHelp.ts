@@ -51,6 +51,11 @@ export const lineHelp: Translation<typeof en> = {
       means: 'Alles läuft. Nach einem Ausfall könnte Ceph nicht mehr alle Kopien neu anlegen.',
       todo: 'Plane mehr Disks ein, gleichmässig auf allen Servern, oder schaff etwas Platz. `ceph osd df` zeigt die vollste Disk.',
     },
+    osdSlow: {
+      means:
+        'Jeder Schreibzugriff von Ceph wartet auf die langsamste seiner Kopien, eine langsame Disk hält also alle VMs auf. Ist sie Nacht für Nacht langsam, stirbt sie oft.',
+      todo: 'Vergleich ihre Zeiten mit den anderen und schau ihren Zustand in Proxmox VE an, unter dem Server → Disks. Ist sie abgenutzt oder meldet Fehler, ersetz sie, solange alles noch läuft.',
+    },
     storageFullNow: {
       means:
         'Ist er voll, bleiben die Gäste darauf stehen oder ihre Daten gehen kaputt. Auf der Systemdisk arbeitet auch Proxmox VE nicht mehr.',

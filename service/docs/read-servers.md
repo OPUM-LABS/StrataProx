@@ -56,6 +56,12 @@ is slow or dying, too little RAM, a full storage, a backup that runs. It changes
 - **The connected server is the one that is down?** Choose **“Look with the root password of any server”**.
 - **An older connection** has to be set up again once, as above.
 
+## Ceph in numbers
+
+With Ceph, **Operation → Ceph** shows after each read how full and how fast every disk is, the pools, and whether all
+copies of the data are there. From the nightly reads StrataProx tells when Ceph will be full, and warns of a disk that is
+much slower than the others night after night, as it is often dying.
+
 ## The backup server
 
 Connect the Proxmox Backup Server in the same way. StrataProx then reads every night

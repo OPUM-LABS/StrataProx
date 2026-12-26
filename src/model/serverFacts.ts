@@ -500,6 +500,12 @@ export const ServerFactsSchema = z.object({
             up: z.boolean(),
             /** Ceph keeps data on it. */
             in: z.boolean(),
+            /** The numbers of `ceph osd df` and `ceph osd perf`; missing = not told. */
+            kind: text(32).optional(),
+            sizeBytes: z.number().min(0).optional(),
+            used: z.number().min(0).optional(),
+            pgs: z.number().int().min(0).optional(),
+            ms: z.number().min(0).optional(),
           }),
         )
         .max(4096),
@@ -512,6 +518,11 @@ export const ServerFactsSchema = z.object({
             name: text(128),
             size: z.number().int().min(0),
             minSize: z.number().int().min(0),
+            pgs: z.number().int().min(0).optional(),
+            storedBytes: z.number().min(0).optional(),
+            /** Used part of what it could hold, 0 to 1, and what still fits. */
+            used: z.number().min(0).optional(),
+            freeBytes: z.number().min(0).optional(),
           }),
         )
         .max(64)
@@ -520,6 +531,22 @@ export const ServerFactsSchema = z.object({
       problems: z.array(text(300)).max(64),
       /** Used part of its raw space, 0 to 1; missing = not read. */
       usedRatio: z.number().min(0).optional(),
+      /** At the moment of the read; missing = not told. */
+      now: z
+        .object({
+          /** The parts the data is in (PGs), by state, such as `active+clean`. */
+          pgs: z.array(z.object({ state: text(128), count: z.number().int().min(0) })).max(100),
+          /** Part of the data that lacks a copy, or is in the wrong place; 0 to 1. */
+          degraded: z.number().min(0),
+          misplaced: z.number().min(0),
+          /** Per second. */
+          readBytes: z.number().min(0),
+          writtenBytes: z.number().min(0),
+          reads: z.number().min(0),
+          writes: z.number().min(0),
+          repairedBytes: z.number().min(0),
+        })
+        .optional(),
     })
     .optional(),
   /** Whether its firewall is switched on, and works; missing = not read. */

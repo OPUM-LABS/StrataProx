@@ -22,6 +22,7 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToElement, showField } from '../../lib/focusField.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
+import { hasCeph } from '../../model/extraStorage.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useServerViews } from '../operation/useServerViews.ts';
 
@@ -101,7 +102,13 @@ export function SearchDialog({
         plan,
         locale,
         {
-          ...{ service: hasService, deploy: canDeploy, admin: hasService && isAdmin, built },
+          ...{
+            service: hasService,
+            deploy: canDeploy,
+            admin: hasService && isAdmin,
+            built,
+            ceph: hasCeph(config),
+          },
         },
         built ? hosts : [],
         services,

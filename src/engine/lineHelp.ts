@@ -17,6 +17,7 @@ export const LINE_HELP = {
   cephFullNow: 'now',
   cephFull: 'today',
   cephTight: 'week',
+  osdSlow: 'week',
   storageFullNow: 'now',
   storageFull: 'today',
   zfs: 'today',

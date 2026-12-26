@@ -40,6 +40,7 @@ import { OperationView } from './components/operation/OperationView.tsx';
 import { BringBackView } from './components/operation/BringBackView.tsx';
 import { TroubleView } from './components/operation/TroubleView.tsx';
 import { ServersView } from './components/operation/ServersView.tsx';
+import { CephView } from './components/operation/CephView.tsx';
 import { StatusView } from './components/operation/StatusView.tsx';
 import { TasksView } from './components/operation/TasksView.tsx';
 import { operationPage, topTab } from './lib/places.ts';
@@ -472,6 +473,8 @@ export default function App() {
               <TasksView key={activeId} />
             ) : route.view === 'status' ? (
               <StatusView key={activeId} />
+            ) : route.view === 'ceph' ? (
+              <CephView key={activeId} />
             ) : route.view === 'loss' ? (
               <LossView key={activeId} />
             ) : route.view === 'connections' ? (

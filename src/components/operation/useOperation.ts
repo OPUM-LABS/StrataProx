@@ -66,10 +66,9 @@ export function useDoubt(): { at: string; doubt: boolean } {
   return { at: readAt, doubt: readAt !== '' && (stale || failed !== undefined) };
 }
 
-/** Storages that will be full soon, from the nights the service keeps; nothing without it. */
-export function useForecast(): CheckLine[] {
+/** The nights the service keeps of the connected cluster; empty without it. */
+export function useKeptDays(): DaySummary[] {
   const follows = useProject((s) => s.follows ?? null);
-  const locale = useLocale();
   const [kept, setKept] = useState<{ id: string; days: DaySummary[] } | null>(null);
   useEffect(() => {
     if (!hasService || !follows) return;
@@ -83,10 +82,15 @@ export function useForecast(): CheckLine[] {
       gone = true;
     };
   }, [follows]);
-  return useMemo(
-    () => (kept && kept.id === follows ? forecastLines(kept.days, locale) : []),
-    [kept, follows, locale],
-  );
+  return kept && kept.id === follows ? kept.days : NO_DAYS;
+}
+const NO_DAYS: DaySummary[] = [];
+
+/** What the nights tell: storages that will be full soon, and disks that are slow again and again. */
+export function useForecast(): CheckLine[] {
+  const days = useKeptDays();
+  const locale = useLocale();
+  return useMemo(() => forecastLines(days, locale), [days, locale]);
 }
 
 export function useRoutines(): Routine[] {

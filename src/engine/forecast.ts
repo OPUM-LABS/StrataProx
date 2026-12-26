@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { slowAgain } from './cephNumbers.ts';
 import { storageTrends, type DaySummary, type Trend, type TrendPoint } from './readHistory.ts';
 import type { CheckLine } from './verifyServers.ts';
 
@@ -57,10 +58,16 @@ export function inDays(days: number, locale: Locale): string {
   return t.months(Math.round(days / 30.4));
 }
 
-/** The storages that will be full soon, the first one first. */
+/** The storages that will be full soon, the first one first, and disks of Ceph that stay slow. */
 export function forecastLines(days: DaySummary[], locale: Locale): CheckLine[] {
   const t = MESSAGES[locale].engine.forecast;
-  return storageTrends(days)
+  const slow = slowAgain(days).map((o) => ({
+    state: 'fail' as const,
+    help: 'osdSlow' as const,
+    key: `slow:osd.${o.id}`,
+    text: t.slowDisk(`osd.${o.id}`, o.host, o.slow, o.reads),
+  }));
+  const full = storageTrends(days)
     .flatMap((trend) => {
       const left = daysUntilFull(trend.points);
       // Storages that are gone keep their old points.
@@ -74,4 +81,5 @@ export function forecastLines(days: DaySummary[], locale: Locale): CheckLine[] {
       key: `forecast:${trend.key}`,
       text: t.full([trend.host, trend.name].filter(Boolean).join(' '), Math.round(trend.points.at(-1)!.value), inDays(left, locale)), // prettier-ignore
     }));
+  return [...slow, ...full];
 }
