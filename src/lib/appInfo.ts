@@ -14,6 +14,9 @@ export const APP_SITE = { origin: 'https://opum-labs.github.io', pathname: '/Str
 /** How the installer gets addresses from StrataProx in Docker. */
 export const DOCKER_GUIDE =
   'https://github.com/OPUM-LABS/StrataProx/blob/main/service/docs/dhcp.md#with-docker';
+/** StrataProx in another network than the new servers. */
+export const ROUTED_GUIDE =
+  'https://github.com/OPUM-LABS/StrataProx/blob/main/service/docs/customer-staging.md#2-open-the-firewall';
 export const APP_TAGLINE = 'Proxmox VE Infrastructure Planner & Deployment Assistant';
 
 /** Storage key prefix for everything StrataProx keeps in localStorage. */

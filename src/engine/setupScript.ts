@@ -401,6 +401,13 @@ export function renderSetupScript(
   const mgmtLink = own.assignments.find((a) => a.role === 'management')?.link;
   const mgmtPorts = (own.links.find((l) => l.name === mgmtLink)?.members ?? []).map((m) => m.name);
   covers.push('network.pinning');
+  const differ = [
+    `${msg(m.nicsMissing, '"${MISSING[*]}"')}`,
+    `if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do`,
+    `  printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"`,
+    'done; fi',
+    msg(m.nicsDiffer),
+  ];
   out.push(
     ...section(t.sections.nics),
     '# Fastest speed a card supports in Mb/s, 0 if it does not say.',
@@ -428,10 +435,6 @@ export function renderSetupScript(
     '  done',
     'else',
     '  NICS_OK=0',
-    `  ${msg(m.nicsMissing, '"${MISSING[*]}"')}`,
-    `  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do`,
-    `    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"`,
-    '  done; fi',
     ...(pve === 9 && nics.every((n) => n.name === n.slot)
       ? [
           '  # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.',
@@ -450,8 +453,14 @@ export function renderSetupScript(
           '      PIN+=("$C:${WANT[$i]%%:*}")',
           '      i=$((i + 1))',
           '    done',
-          `    if [ "$KNOWN" -eq 1 ]; then ${msg(m.nicMap)}; else ${msg(m.nicMapOrder)}; fi`,
-          `    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done`,
+          '    # Planned like this, so no problem: what a dry run would change, or what is asked next.',
+          `    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi`,
+          `    if [ "$KNOWN" -eq 1 ]; then ${msg(m.nicMap, '"$MARK"')}; else ${msg(m.nicMapOrder, '"$MARK"')}; fi`,
+          `    for p in "\${PIN[@]}"; do`,
+          '      C="${p%%:*}"',
+          `      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"`,
+          `      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"`,
+          '    done',
           `    if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askPin)}; then`,
           '      for p in "${PIN[@]}"; do',
           '        run pve-network-interface-pinning generate --interface "${p%%:*}" --target-name "${p##*:}"',
@@ -459,10 +468,10 @@ export function renderSetupScript(
           '      PINNED=1 REBOOT=1',
           '    fi',
           '  else',
-          `    ${msg(m.nicsDiffer)}`,
+          ...differ.map((l) => `    ${l}`),
           '  fi',
         ]
-      : [`  ${msg(m.nicsDiffer)}`]),
+      : differ.map((l) => `  ${l}`)),
     'fi',
   );
 
@@ -537,12 +546,22 @@ export function renderSetupScript(
     'if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then',
     `  ${msg(m.wouldRun, sq('ifreload -a'))}`,
     'elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then',
-    '  # A file with a mistake in it is never loaded.',
-    '  if ! ifreload -a -s; then',
+    '  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as',
+    '  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.',
+    '  CHECK=0 SAID=',
+    '  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?',
+    `  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"`,
+    `  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"`,
+    '  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then',
+    `    printf '%s\\n' "$SAID"`,
     '    cp "$NETOLD" /etc/network/interfaces',
     '    rm -f "$NETOLD"',
     `    fail ${sq(m.networkMistake)}`,
     '  else',
+    '    if [ -n "$REMARKS" ]; then',
+    `      ${msg(m.networkRemarks)}`,
+    `      printf '%s\\n' "$REMARKS" | sed 's/^/  /'`,
+    '    fi',
     '    if [ -n "${SSH_CONNECTION:-}" ]; then',
     `      ${msg(m.sshWarning)}`,
     '    fi',

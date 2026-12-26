@@ -3,7 +3,7 @@ import { MESSAGES } from '../src/i18n/messages.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APP_SITE, DOCKER_GUIDE } from '../src/lib/appInfo.ts';
+import { APP_SITE, DOCKER_GUIDE, ROUTED_GUIDE } from '../src/lib/appInfo.ts';
 
 /** The guides of the self-hosted edition: many small pages, so their links have to hold. */
 const GUIDES = [
@@ -68,6 +68,8 @@ describe('the guides', () => {
   it('have the heading the app links to, and the one older versions link to', () => {
     const [url, anchor] = DOCKER_GUIDE.split('#');
     expect(anchors(url!.split('/blob/main/')[1]!)).toContain(anchor);
+    const [routed, ports] = ROUTED_GUIDE.split('#');
+    expect(anchors(routed!.split('/blob/main/')[1]!)).toContain(ports);
     expect(anchors('service/DOCKER.md')).toContain('dhcp-for-the-installer');
   });
 });

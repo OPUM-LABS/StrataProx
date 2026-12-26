@@ -48,9 +48,10 @@ export const script: Translation<typeof en> = {
     nicSpeed:
       '! %s kann %s Mb/s, geplant sind %s. Die Namen passen nicht zum Plan: im Schritt Netzwerk korrigieren.',
     nicsMissing: '! Nicht auf diesem Server: %s. Vorhanden sind:',
-    nicMap: 'Nach ihrer Geschwindigkeit bekommen die Karten diese Namen:',
+    nicMap:
+      '%s Die Karten dieses neuen Servers bekommen die Namen aus dem Plan, von der langsamsten zur schnellsten:',
     nicMapOrder:
-      '! Die Karten nennen keine Geschwindigkeit (ein virtueller Server?). In ihrer jetzigen Reihenfolge bekommen sie diese Namen; bitte prüfen:',
+      '%s Die Karten dieses neuen Servers bekommen die Namen aus dem Plan, in ihrer jetzigen Reihenfolge, denn virtuelle Karten nennen keine Geschwindigkeit. Welche welche ist, zeigen die MAC-Adressen:',
     askPin: 'Diese Namen jetzt fest vergeben?',
     nicsDiffer:
       '! Anzahl, Geschwindigkeit oder Namen der Karten weichen vom Plan ab. Die echten Namen im Schritt Netzwerk eintragen (oder den Server dort einlesen), dann dieses Skript neu herunterladen.',
@@ -87,6 +88,8 @@ export const script: Translation<typeof en> = {
     hostDiffers: '! %s steht mit einer anderen Adresse in /etc/hosts. Bitte von Hand prüfen.',
     sshWarning:
       'i Du bist per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
+    networkRemarks:
+      'i Das Netzwerk-Werkzeug hat Anmerkungen. Sie hindern es nicht daran, die Datei zu laden:',
     networkMistake:
       '! Die neue /etc/network/interfaces hat einen Fehler (siehe oben). Nichts wurde geladen, und die alte Datei ist zurück.',
     noTimer:

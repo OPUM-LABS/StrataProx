@@ -654,7 +654,7 @@ export const service = {
         },
         network: {
           title: () => 'give the installer an address',
-          text: 'A machine that boots the ISO needs a DHCP server. Start the one of StrataProx, or tick that the network has one.',
+          text: 'A machine that boots the ISO needs a DHCP server. Choose who gives it one: StrataProx, or a DHCP server that is there already.',
         },
         iso: {
           title: () => 'build the installer ISO',
@@ -755,7 +755,33 @@ export const service = {
         iso: 'After the address for the installer.',
         machines: 'After the ISO is built.',
       },
-      ownDhcp: 'The install network has a DHCP server already.',
+      address: {
+        question: 'Who gives the new servers their first address?',
+        here: 'StrataProx gives out the addresses',
+        hereText:
+          'It has a network card in the network of the new servers. No router in between, so nothing has to be opened there.',
+        there: 'The network has a DHCP server already',
+        thereText:
+          'For example on its router. StrataProx can be in the same network, or in another one behind that router.',
+        sameNetwork: 'same network',
+        servers: 'New servers',
+        router: 'Router',
+        internet: 'Internet',
+        portsTitle: 'With a router or firewall in between, let this through',
+        portsText:
+          'The arrow shows who opens the connection. In the same network there is nothing to do.',
+        ssh: 'StrataProx sets the servers up and reads them, over SSH.',
+        asks: 'The installer asks StrataProx what to install, and reports back.',
+        packages: 'Packages of Proxmox VE and Debian.',
+        names: 'Names and the time, from the servers named in the plan.',
+        gateway:
+          'The DHCP server also gives out the gateway. In the network of the plan, its gateway address must answer, also to ping.',
+        address:
+          'When you build the ISO, enter the address of StrataProx as the new servers reach it, best as an IP address.',
+        guide: 'The guide, with an example',
+        ready: 'It is ready, go on',
+        fromTo: (from: string, to: string) => `From ${from} to ${to}`,
+      },
       machineSteps: [
         'Write the ISO to a USB stick, or attach it over the remote maintenance (iDRAC, iLO, IPMI).',
         'Boot order: the disk first, then the ISO. An empty disk is skipped, so the machine starts from the ISO now and from its disk later, by itself. Only with an older system on the disk: the ISO first, and remove it once the machine is installed.',
@@ -811,7 +837,7 @@ export const service = {
       passwordSet: 'A root password is set.',
       mismatch: 'The two passwords differ.',
       dhcp: {
-        title: 'DHCP for the installer (optional)',
+        title: 'DHCP for the installer',
         text: 'The installer needs an address before it can ask StrataProx. If the install network has no DHCP server, StrataProx can be one, on one network card only. It is off until you start it, and stops when the deployment ends.',
         card: 'Network card in the install network',
         choose: 'Choose the card …',

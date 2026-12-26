@@ -653,7 +653,7 @@ export const service: Translation<typeof en> = {
         },
         network: {
           title: () => 'dem Installationsprogramm eine Adresse geben',
-          text: 'Eine Maschine, die vom ISO startet, braucht einen DHCP-Server. Starte den von StrataProx, oder kreuze an, dass das Netz einen hat.',
+          text: 'Eine Maschine, die vom ISO startet, braucht einen DHCP-Server. Wähle, wer ihr die Adresse gibt: StrataProx, oder ein DHCP-Server, der schon da ist.',
         },
         iso: {
           title: () => 'das Installations-ISO erstellen',
@@ -754,7 +754,33 @@ export const service: Translation<typeof en> = {
         iso: 'Nach der Adresse für das Installationsprogramm.',
         machines: 'Sobald das ISO erstellt ist.',
       },
-      ownDhcp: 'Das Installationsnetz hat schon einen DHCP-Server.',
+      address: {
+        question: 'Wer gibt den neuen Servern ihre erste Adresse?',
+        here: 'StrataProx vergibt die Adressen',
+        hereText:
+          'Er hat eine Netzwerkkarte im Netz der neuen Server. Dazwischen ist kein Router, also muss dort nichts geöffnet werden.',
+        there: 'Das Netz hat schon einen DHCP-Server',
+        thereText:
+          'Zum Beispiel auf seinem Router. StrataProx kann im gleichen Netz sein, oder in einem anderen hinter diesem Router.',
+        sameNetwork: 'gleiches Netz',
+        servers: 'Neue Server',
+        router: 'Router',
+        internet: 'Internet',
+        portsTitle: 'Mit einem Router oder einer Firewall dazwischen: das durchlassen',
+        portsText:
+          'Der Pfeil zeigt, wer die Verbindung öffnet. Im gleichen Netz ist nichts zu tun.',
+        ssh: 'StrataProx richtet die Server ein und liest sie aus, über SSH.',
+        asks: 'Das Installationsprogramm fragt StrataProx, was es installieren soll, und meldet sich am Ende.',
+        packages: 'Pakete von Proxmox VE und Debian.',
+        names: 'Namen und die Zeit, von den Servern aus dem Plan.',
+        gateway:
+          'Der DHCP-Server vergibt auch das Gateway. Im Netz des Plans muss die Gateway-Adresse antworten, auch auf Ping.',
+        address:
+          'Gib beim Erstellen des ISOs die Adresse von StrataProx so ein, wie die neuen Server ihn erreichen, am besten als IP-Adresse.',
+        guide: 'Die Anleitung, mit einem Beispiel',
+        ready: 'Ist bereit, weiter',
+        fromTo: (from, to) => `Von ${from} zu ${to}`,
+      },
       machineSteps: [
         'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI).',
         'Boot-Reihenfolge: zuerst die Disk, dann das ISO. Eine leere Disk wird übersprungen, also startet die Maschine jetzt vom ISO und später von selbst von ihrer Disk. Nur mit einem älteren System auf der Disk: zuerst das ISO, und entferne es, sobald die Maschine installiert ist.',
@@ -811,7 +837,7 @@ export const service: Translation<typeof en> = {
       passwordSet: 'Ein Root-Passwort ist festgelegt.',
       mismatch: 'Die beiden Passwörter sind verschieden.',
       dhcp: {
-        title: 'DHCP für das Installationsprogramm (optional)',
+        title: 'DHCP für das Installationsprogramm',
         text: 'Das Installationsprogramm braucht eine Adresse, bevor es StrataProx fragen kann. Hat das Installationsnetz keinen DHCP-Server, kann StrataProx einer sein, nur auf einer Netzwerkkarte. Er ist aus, bis du ihn startest, und stoppt, wenn die Bereitstellung endet.',
         card: 'Netzwerkkarte im Installationsnetz',
         choose: 'Karte wählen …',

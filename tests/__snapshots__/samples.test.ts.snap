@@ -610,10 +610,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -630,8 +626,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -639,6 +641,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -766,12 +772,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -1215,10 +1231,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -1235,8 +1247,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -1244,6 +1262,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -1371,12 +1393,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -3503,10 +3535,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -3523,8 +3551,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -3532,6 +3566,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -3683,12 +3721,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -4153,10 +4201,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -4173,8 +4217,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -4182,6 +4232,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -4333,12 +4387,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -4803,10 +4867,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -4823,8 +4883,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -4832,6 +4898,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -4983,12 +5053,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -7219,10 +7299,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -7239,8 +7315,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -7248,6 +7330,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -7392,12 +7478,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -7884,10 +7980,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -7904,8 +7996,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -7913,6 +8011,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -8057,12 +8159,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -8549,10 +8661,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -8569,8 +8677,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -8578,6 +8692,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -8722,12 +8840,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -11057,10 +11185,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -11077,8 +11201,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -11086,6 +11216,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -11237,12 +11371,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -11707,10 +11851,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -11727,8 +11867,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -11736,6 +11882,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -11887,12 +12037,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -12357,10 +12517,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -12377,8 +12533,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -12386,6 +12548,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -12537,12 +12703,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -14596,10 +14772,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -14616,8 +14788,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -14625,6 +14803,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -14765,12 +14947,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -15224,10 +15416,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -15244,8 +15432,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -15253,6 +15447,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -15393,12 +15591,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -15852,10 +16060,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -15872,8 +16076,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -15881,6 +16091,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -16021,12 +16235,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -18317,10 +18541,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -18337,8 +18557,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -18346,6 +18572,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -18497,12 +18727,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -18969,10 +19209,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -18989,8 +19225,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -18998,6 +19240,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -19149,12 +19395,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -19621,10 +19877,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -19641,8 +19893,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -19650,6 +19908,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -19801,12 +20063,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -20273,10 +20545,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -20293,8 +20561,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -20302,6 +20576,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -20453,12 +20731,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -22810,10 +23098,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -22830,8 +23114,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -22839,6 +23129,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -22990,12 +23284,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -23462,10 +23766,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -23482,8 +23782,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -23491,6 +23797,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -23642,12 +23952,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -24114,10 +24434,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -24134,8 +24450,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -24143,6 +24465,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -24294,12 +24620,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -24766,10 +25102,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -24786,8 +25118,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -24795,6 +25133,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -24946,12 +25288,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
@@ -26974,10 +27326,6 @@ if [ "\${#MISSING[@]}" -eq 0 ]; then
   done
 else
   NICS_OK=0
-  msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
-  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
-    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
-  done; fi
   # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.
   # Virtual cards state no speed: then the order of their names counts.
   FIT=1 KNOWN=0 i=0
@@ -26994,8 +27342,14 @@ else
       PIN+=("$C:\${WANT[$i]%%:*}")
       i=$((i + 1))
     done
-    if [ "$KNOWN" -eq 1 ]; then msg 'By their speed, the cards get these names:'; else msg '! The cards state no speed (a virtual server?). In their present order they get these names; check them:'; fi
-    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done
+    # Planned like this, so no problem: what a dry run would change, or what is asked next.
+    MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
+    if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    for p in "\${PIN[@]}"; do
+      C="\${p%%:*}"
+      S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
+      printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+    done
     if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
@@ -27003,6 +27357,10 @@ else
       PINNED=1 REBOOT=1
     fi
   else
+    msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
+    if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do
+      printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"
+    done; fi
     msg '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.'
   fi
 fi
@@ -27111,12 +27469,22 @@ if [ -e "$NETOLD" ] && cmp -s "$NETOLD" /etc/network/interfaces; then rm -f "$NE
 if [ "$APPLY" -eq 0 ] && pending /etc/network/interfaces; then
   msg '> would run: %s' 'ifreload -a'
 elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
-  # A file with a mistake in it is never loaded.
-  if ! ifreload -a -s; then
+  # A file with a mistake in it is never loaded. The check also fails for mere remarks, such as
+  # the one about "bridge-fd 0", which Proxmox VE itself writes into every bridge.
+  CHECK=0 SAID=
+  SAID="$(ifreload -a -s 2>&1)" || CHECK=$?
+  REMARKS="$(grep -E '^warning: ' <<< "$SAID" | grep -vE 'bridge-fd: value of out range "0"' || true)"
+  ERRORS="$(grep -vE '^(warning: .*|[[:space:]]*)$' <<< "$SAID" || true)"
+  if [ "$CHECK" -ne 0 ] && { [ -z "$SAID" ] || [ -n "$ERRORS" ]; }; then
+    printf '%s\\n' "$SAID"
     cp "$NETOLD" /etc/network/interfaces
     rm -f "$NETOLD"
     fail '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.'
   else
+    if [ -n "$REMARKS" ]; then
+      msg 'i The network tool has remarks. They do not keep it from loading the file:'
+      printf '%s\\n' "$REMARKS" | sed 's/^/  /'
+    fi
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi

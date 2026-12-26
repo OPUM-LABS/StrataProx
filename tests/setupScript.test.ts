@@ -15,6 +15,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, renderInterfaces } from '../src/engine/networkRenderer.ts';
 import { renderSetupScript, sq } from '../src/engine/setupScript.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
+import { summarizeOutput } from '../src/lib/scriptOutput.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { SCRIPT_TEST } from './helpers.ts';
@@ -266,6 +268,31 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     expect(readFileSync(log, 'utf8')).not.toMatch(/ifreload -a$/m);
   });
 
+  it('loads a file the network tool only has remarks about, and says other ones', () => {
+    // ifupdown2 as on a real Proxmox VE 9: it calls the check failed for each of these.
+    const check = (says: string) => {
+      const { root, log, exec } = sandbox(sample('standalone'));
+      writeFileSync(join(root, 'bin/ifreload'), `#!/bin/sh\necho "ifreload $*" >> ${sq(log)}\n[ "$2" = -s ] || exit 0\nprintf '%s\\n' ${sq(says)} >&2\nexit 1\n`, { mode: 0o755 }); // prettier-ignore
+      return { ...exec(['--apply', '--yes', '--force']), calls: readFileSync(log, 'utf8') };
+    };
+    const usual = 'warning: vmbr0: bridge-fd: value of out range "0": valid attribute range: 2-255';
+    const r = check(usual);
+    expect(r.stdout + r.stderr).not.toMatch(/has a mistake|has remarks/);
+    expect(r.calls).toMatch(/ifreload -a$/m);
+
+    const other = check(`${usual}\nwarning: vmbr0: unsupported attribute 'x'`);
+    expect(other.stdout).toContain("has remarks. They do not keep it from loading the file:\n  warning: vmbr0: unsupported attribute 'x'\n"); // prettier-ignore
+    expect(other.stdout).not.toContain('bridge-fd: value');
+    expect(other.calls).toMatch(/ifreload -a$/m);
+
+    const wrong = check(
+      `${usual}\nerror: /etc/network/interfaces: line7: iface vmbr0: invalid syntax 'x'`,
+    );
+    expect(wrong.stdout).toContain('line7: iface vmbr0: invalid syntax');
+    expect(wrong.stderr).toContain('has a mistake');
+    expect(wrong.calls).not.toMatch(/ifreload -a$/m);
+  });
+
   it('offers a reload that was put off again the next time', () => {
     const { log, exec } = sandbox(sample('standalone'));
     exec(['--apply', '--force']);
@@ -419,7 +446,33 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     const { root } = sandbox(config);
     cards(root, Object.fromEntries(planned(config).map((_, i) => [`ens${18 + i}`, 0])));
     const r = onCards(root, '');
-    expect(r.stdout).toContain('The cards state no speed');
+    expect(r.stdout).toContain('as virtual cards state no speed');
     expect(r.stdout).toContain('ens18 -> ');
+  });
+
+  it('calls the names it gives as planned no problem', () => {
+    const config = sample('ceph-3-node');
+    config.meta.pveVersion = 9;
+    const { root } = sandbox(config);
+    const nicsOf = (out: string) =>
+      summarizeOutput(out).find((s) => s.title === MESSAGES.en.engine.script.sections.nics)!;
+    for (const speed of [0, 1]) {
+      const list = planned(config).map((n, i) => [`ens${18 + i}`, speed * n.gbps * 1000] as const);
+      cards(root, Object.fromEntries(list));
+      writeFileSync(join(root, 'net/ens18/address'), '52:54:00:12:34:56\n');
+      const dry = nicsOf(onCards(root, '').stdout);
+      expect([dry.problems, dry.changes]).toEqual([0, 1]);
+      // One list with all of it: which card, its new name and what tells it apart.
+      expect(dry.lines[0]!.details).toHaveLength(list.length);
+      expect(dry.lines[0]!.details[0]).toMatch(
+        speed
+          ? /^ens18 -> \S+ \(52:54:00:12:34:56, \d+ Mb\/s\)$/
+          : /^ens18 -> \S+ \(52:54:00:12:34:56\)$/,
+      );
+      expect(nicsOf(onCards(root, '\n' + 'y\n'.repeat(5), '--apply').stdout).problems).toBe(0);
+    }
+    // One card less than planned stays one.
+    cards(root, { ens18: 0 });
+    expect(nicsOf(onCards(root, '').stdout).problems).toBe(2);
   });
 });

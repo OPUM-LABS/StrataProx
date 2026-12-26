@@ -49,9 +49,10 @@ export const script = {
     nicSpeed:
       '! %s supports %s Mb/s, planned are %s. The names do not match the plan: correct them in the Networking step.',
     nicsMissing: '! Not on this server: %s. These cards are:',
-    nicMap: 'By their speed, the cards get these names:',
+    nicMap:
+      '%s The cards of this new server get the names of the plan, from the slowest to the fastest:',
     nicMapOrder:
-      '! The cards state no speed (a virtual server?). In their present order they get these names; check them:',
+      '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:',
     askPin: 'Pin these names now?',
     nicsDiffer:
       '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.',
@@ -85,6 +86,7 @@ export const script = {
     hostDiffers: '! %s is in /etc/hosts with another address. Check it by hand.',
     sshWarning:
       'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.',
+    networkRemarks: 'i The network tool has remarks. They do not keep it from loading the file:',
     networkMistake:
       '! The new /etc/network/interfaces has a mistake (see above). Nothing was loaded, and the old file is back.',
     noTimer:

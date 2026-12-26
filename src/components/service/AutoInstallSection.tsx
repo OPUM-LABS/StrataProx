@@ -30,6 +30,7 @@ import { GuidePart, Track } from '../ui/GuidePart.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import type { Install } from './useInstallState.ts';
 import { Countdown } from './Countdown.tsx';
+import { AddressChoice } from './AddressChoice.tsx';
 import { DhcpPanel } from './DhcpPanel.tsx';
 import { IsoPanel } from './IsoPanel.tsx';
 
@@ -113,19 +114,9 @@ export function AutoInstallSection({
             <Password set={state.password} act={act} />
           </GuidePart>
           <GuidePart {...part('network', 2)}>
-            <label className="flex cursor-pointer items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={ownDhcp}
-                onChange={(e) => onOwnDhcp(e.target.checked)}
-              />
-              {g.ownDhcp}
-            </label>
-            {/* Mounted also then: one that runs must be seen, and could be stopped. */}
-            <div hidden={ownDhcp}>
+            <AddressChoice own={ownDhcp} onChange={onOwnDhcp}>
               <DhcpPanel onAddress={setInstallAddress} onRunning={onDhcp} />
-            </div>
+            </AddressChoice>
           </GuidePart>
           <GuidePart {...part('iso', 3)}>
             <IsoPanel installAddress={installAddress} onBuilt={onIso} />

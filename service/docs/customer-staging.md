@@ -57,7 +57,8 @@ An answer that begins with `HTTP/` is good.
 
 Go on as in [Install Proxmox VE](install-proxmox-ve.md). Two things are different:
 
-- Under “Address for the installer (DHCP)”, tick **“The install network has a DHCP server already.”**
+- Under “Address for the installer (DHCP)”, choose **“The network has a DHCP server already”**. The page
+  then also shows which ports have to be open. Go on with “It is ready, go on”.
 - Under **“Address of StrataProx for the installer”**, enter `https://192.0.2.10:8443`: the address of
   StrataProx as the servers see it. Take the IP address, unless its name is known in the copied network, too.
 
