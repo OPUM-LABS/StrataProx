@@ -1,5 +1,13 @@
 import { ArrowDown, ArrowRight, Check, LoaderCircle } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useT } from '../../i18n/index.ts';
 import { Button } from './Button.tsx';
 
@@ -13,11 +21,22 @@ const CIRCLE: Record<StepState, string> = {
   later: 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400',
 };
 
-export function StepCircle({ state, children }: { state: StepState; children: ReactNode }) {
+export function StepCircle({
+  state,
+  small = false,
+  title,
+  children,
+}: {
+  state: StepState;
+  small?: boolean;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
     <span
       aria-hidden
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${CIRCLE[state]}`}
+      title={title}
+      className={`flex ${small ? 'h-6 w-6' : 'h-7 w-7'} shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${CIRCLE[state]}`}
     >
       {state === 'done' ? <Check className="h-4 w-4" /> : children}
     </span>
@@ -47,7 +66,7 @@ export function StepGuide({
   away?: boolean;
   /** It goes on by itself: something is running. */
   busy?: boolean;
-  /** What to do now stays in sight at the lower edge while the guide is scrolled away. */
+  /** The guide stays in sight as one line under the header while it is scrolled away. */
   follows?: boolean;
   /** Under what to do now. */
   children?: ReactNode;
@@ -55,7 +74,9 @@ export function StepGuide({
   const t = useT().service.deploy.guide;
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const place = useOutOfSight(box, follows);
+  const bar = useRef<HTMLDivElement>(null);
+  const place = useScrolledAway(box, bar, follows);
+  const current = steps.find((s) => s.state === 'now');
   const Arrow = away ? ArrowRight : ArrowDown;
   return (
     <section
@@ -129,20 +150,43 @@ export function StepGuide({
       {place && (
         // The same as above, where it is announced.
         <div
+          ref={bar}
           style={{ left: place.left, width: place.width }}
-          className="fixed bottom-0 z-20 flex items-center justify-between gap-3 rounded-t-md border border-b-0 border-accent-500 bg-white px-4 py-2.5 shadow-lg dark:bg-slate-800"
+          className="fixed top-[var(--header-h,4rem)] z-[18] flex min-h-12 items-center gap-x-4 border border-t-0 border-accent-500 bg-white px-4 py-2 shadow-lg dark:bg-slate-900"
         >
-          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <span aria-hidden className="hidden shrink-0 items-center md:flex">
+            {steps.map((s, i) => (
+              <span key={s.id} className="flex items-center">
+                {i > 0 && (
+                  <span
+                    className={`h-px w-2 ${steps[i - 1]!.state === 'done' ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+                  />
+                )}
+                <StepCircle small state={s.state} title={s.label}>
+                  {i + 1}
+                </StepCircle>
+              </span>
+            ))}
+          </span>
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
             {busy && (
               <LoaderCircle
                 aria-hidden
                 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
               />
             )}
-            {now.title}
+            <span className="min-w-0">
+              {now.title}
+              {current?.note && (
+                <span className="font-normal text-slate-600 dark:text-slate-400">
+                  {' '}
+                  · {current.label}: {current.note}
+                </span>
+              )}
+            </span>
           </p>
           {go && (
-            <Button variant="primary" className="shrink-0" onClick={go}>
+            <Button className="shrink-0 px-2.5! py-1!" onClick={go}>
               {t.go}
             </Button>
           )}
@@ -152,34 +196,58 @@ export function StepGuide({
   );
 }
 
-/** Where the bar belongs, as wide as the guide, while `box` cannot be seen; else null. */
-function useOutOfSight(box: RefObject<HTMLElement | null>, on: boolean) {
+/** As high as the bar is with one line, for what is scrolled to before it is there. */
+const BAR = 48;
+
+/**
+ * Where the bar belongs, as wide as the guide, once `box` is scrolled away behind the header; else
+ * null. `--guide-h` is its height while it is there: what sticks to the top goes under it.
+ * `--guide-room` is on as long as the guide is, so that whatever is scrolled to stops below it.
+ */
+function useScrolledAway(
+  box: RefObject<HTMLElement | null>,
+  bar: RefObject<HTMLElement | null>,
+  on: boolean,
+) {
   const [place, setPlace] = useState<{ left: number; width: number } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!on || !el) return;
-    const measure = (away: boolean) => {
-      const guide = el.parentElement!.getBoundingClientRect();
-      setPlace(away ? { left: guide.left, width: guide.width } : null);
-    };
+    const root = document.documentElement;
+    const guide = el.parentElement!;
     let away = false;
-    const seen = new IntersectionObserver(([e]) => measure((away = !e!.isIntersecting)));
+    const measure = () => {
+      const { left, width } = guide.getBoundingClientRect();
+      setPlace(away ? { left, width } : null);
+    };
+    // Behind the header it cannot be seen either.
+    const header = parseFloat(getComputedStyle(root).getPropertyValue('--header-h')) || 0;
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        away = !e!.isIntersecting;
+        measure();
+      },
+      // Everything below the window counts as seen: only what is scrolled past is away, also when
+      // that was in one jump.
+      { rootMargin: `-${header}px 0px 100000px 0px` },
+    );
     seen.observe(el);
-    const resized = () => measure(away);
-    window.addEventListener('resize', resized);
+    const sized = new ResizeObserver(measure);
+    sized.observe(guide);
+    window.addEventListener('resize', measure);
+    root.style.setProperty('--guide-room', `${BAR}px`);
     return () => {
       seen.disconnect();
-      window.removeEventListener('resize', resized);
+      sized.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty('--guide-room');
     };
   }, [box, on]);
-  const shown = place !== null;
-  // So that it covers nothing at the end of the page.
-  useEffect(() => {
-    if (!shown) return;
-    document.body.style.paddingBottom = '4rem';
-    return () => {
-      document.body.style.paddingBottom = '';
-    };
-  }, [shown]);
+  useLayoutEffect(() => {
+    if (!place) return;
+    const root = document.documentElement;
+    root.style.setProperty('--guide-h', `${bar.current?.offsetHeight ?? BAR}px`);
+    return () => void root.style.removeProperty('--guide-h');
+  });
   return on ? place : null;
 }

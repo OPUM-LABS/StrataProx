@@ -173,8 +173,11 @@ function flashHeader(header: Element): void {
 }
 
 const headerHeight = () => {
-  const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h'));
-  return Number.isNaN(h) ? 64 : h;
+  const root = getComputedStyle(document.documentElement);
+  const h = parseFloat(root.getPropertyValue('--header-h'));
+  // The guide of a long page can be pinned under it (ui/StepGuide.tsx).
+  const guide = parseFloat(root.getPropertyValue('--guide-h'));
+  return (Number.isNaN(h) ? 64 : h) + (Number.isNaN(guide) ? 0 : guide);
 };
 
 /** Opens a section, scrolls to it and moves the keyboard focus to its header. */

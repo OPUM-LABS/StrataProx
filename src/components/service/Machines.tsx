@@ -65,7 +65,7 @@ export function NewMachines({
     <section
       data-guide="machines"
       aria-labelledby="deploy-machines"
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border bg-white p-4 dark:bg-slate-900 ${waiting.length > 0 ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+var(--guide-room,0px)+4rem)] flex-col gap-3 rounded-lg border bg-white p-4 dark:bg-slate-900 ${waiting.length > 0 ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
     >
       <h3 id="deploy-machines" className="text-sm font-semibold">
         {waiting.length > 0 ? t.machines : t.startNext}

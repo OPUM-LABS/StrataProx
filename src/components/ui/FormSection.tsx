@@ -88,9 +88,9 @@ export function FormSection({
       ref={root}
       data-section={id}
       data-field={field}
-      className="scroll-mt-[calc(var(--header-h,4rem)+1rem)] bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:border-slate-700"
+      className="scroll-mt-[calc(var(--header-h,4rem)+var(--guide-room,0px)+1rem)] bg-white dark:bg-slate-900 rounded-sm border border-slate-300 dark:border-slate-700"
     >
-      <div className="sticky top-[var(--header-h,4rem)] z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-slate-100 pr-3 focus-within:z-[15] dark:bg-slate-800">
+      <div className="sticky top-[calc(var(--header-h,4rem)+var(--guide-h,0px))] z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-slate-100 pr-3 focus-within:z-[15] dark:bg-slate-800">
         {lead && <span className="-mr-4 flex items-center pl-3">{lead}</span>}
         <Heading className="min-w-0 flex-1 basis-40 text-base font-semibold sm:basis-60">
           <button

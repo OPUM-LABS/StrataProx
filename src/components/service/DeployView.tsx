@@ -923,7 +923,7 @@ function ServerCard({
   return (
     <article
       data-guide={`host ${s.hostname}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack || needsYou ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !needsYou && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+var(--guide-room,0px)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 transition-opacity ${p.next || bringBack || needsYou ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !needsYou && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -1204,7 +1204,7 @@ function WitnessCard({
   return (
     <article
       data-guide={`host ${w.hostname || w.address}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+var(--guide-room,0px)+4rem)] flex-col gap-3 bg-white dark:bg-slate-900 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">

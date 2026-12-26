@@ -179,11 +179,11 @@
   }
   /* Anchors scrolled into view stop below the sticky header. */
   [id] {
-    scroll-margin-top: calc(var(--header-h, 4rem) + 0.75rem);
+    scroll-margin-top: calc(var(--header-h, 4rem) + var(--guide-room, 0px) + 0.75rem);
   }
   /* Inside a section, controls and chapters also clear its header, which sticks below that. */
   [data-section-body] :is(a, button, input, select, textarea, [id]) {
-    scroll-margin-top: calc(var(--header-h, 4rem) + 4rem);
+    scroll-margin-top: calc(var(--header-h, 4rem) + var(--guide-room, 0px) + 4rem);
   }
   /* The page is wide on big screens; running text still wraps at a readable length. */
   p {
