@@ -1,3 +1,4 @@
+import { passthroughServers } from '../../model/hardware.ts';
 import { channelsOf } from '../notifications.ts';
 import { rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
@@ -211,7 +212,7 @@ export const backupRules: Rule[] = [
     field: 'backup.features.gpuPassthrough',
     docs: DOCS.passthroughClusters,
     evaluate: ({ config, d, t }) =>
-      config.backup.features.gpuPassthrough && d.isCluster && config.cluster.haRequired
+      passthroughServers(config).length > 0 && d.isCluster && config.cluster.haRequired
         ? {
             severity: 'warning',
             title: t.backup['operations.gpu-ha'].title,
@@ -227,7 +228,7 @@ export const backupRules: Rule[] = [
     field: 'backup.features.gpuPassthrough',
     docs: DOCS.passthroughRequirements,
     evaluate: ({ config, t }) =>
-      config.backup.features.gpuPassthrough
+      passthroughServers(config).length > 0
         ? {
             severity: 'info',
             title: t.backup['operations.gpu-iommu'].title,

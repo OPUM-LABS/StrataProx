@@ -218,12 +218,24 @@ function wizardSections(config: ProjectConfig): Section[] {
       MESSAGES[l].wizard.guide.titles[key];
   return [
     ['servers', 'servers', g('servers')],
-    ['cluster', 'compute', g('compute')],
-    ['cluster', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
-    ['cluster', 'ha', g('ha')],
-    ['cluster', 'migration', g('migration')],
-    ['cluster', 'licensing', g('licensing')],
-    ['cluster', 'windows', g('windows')],
+    [
+      'cluster',
+      'compute',
+      g('compute'),
+      'cpu ram memory model graphics card gpu passthrough prozessor arbeitsspeicher modell grafikkarte',
+    ],
+    [
+      'cluster',
+      'load',
+      g('load'),
+      'load ha high availability failover hochverfügbarkeit last auslastung nested moving existing vms',
+    ],
+    [
+      'cluster',
+      'licensing',
+      g('licensing'),
+      'cost price subscription windows server licences kosten preis abo lizenzen',
+    ],
     [
       'storage',
       'storage',
@@ -370,7 +382,7 @@ export function searchEntries(
       group: 'setting',
       title: f.label(t),
       words: `${f.label(alt)} ${f.words ?? ''}`,
-      place: label(f.step),
+      place: f.place?.(t) ?? label(f.step),
       target: { kind: 'field', ...target },
       ...(off ? { off: true } : {}),
     });
@@ -500,8 +512,8 @@ export function searchEntries(
       `plan-${s.key}`,
       'step',
       [s.title, s.id.replace(/[.-]/g, ' ')],
-      early ? label('cluster') : t.output.operation.title,
-      early ? toHash({ view: 'wizard', step: 'cluster' }) : '#/tasks',
+      early ? t.moves.title : t.output.operation.title,
+      early ? toHash({ view: 'moves' }) : '#/tasks',
       early
         ? [section('migration-steps')]
         : [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],

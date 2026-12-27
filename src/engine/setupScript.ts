@@ -1,3 +1,4 @@
+import { passthroughServers } from '../model/hardware.ts';
 import { type CephRelease } from '../model/schema.ts';
 import { cephRelease } from './cephCapacity.ts';
 import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
@@ -401,7 +402,7 @@ export function renderSetupScript(
   }
 
   // ------------------------------------------------------------------ iommu
-  if (config.backup.features.gpuPassthrough) {
+  if (passthroughServers(config).includes(node.index)) {
     covers.push('features.iommu');
     out.push(
       ...section(t.sections.iommu),

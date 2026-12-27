@@ -593,6 +593,7 @@ export const checklist = {
     title: 'Enable IOMMU and vfio for PCIe passthrough',
     detail:
       'On kernels ≥ 6.8 Intel IOMMU is enabled by default; older setups need intel_iommu=on. Check that the GPU sits in its own IOMMU group, then create a PCI resource mapping (Datacenter → Resource Mappings) for HA/migration-aware assignment.',
+    only: (hosts: string) => `Only on ${hosts}: the servers with a card for it.`,
   },
   'features.nested': {
     title: 'Enable nested virtualization',

@@ -1,3 +1,4 @@
+import { passthroughServers } from '../../model/hardware.ts';
 import { hasCeph, planStorages } from '../../model/extraStorage.ts';
 import { isMetro, isNvme, isTwoSites, qdeviceRoom, type Derived } from '../../model/derive.ts';
 import { dedicatedStorageInEffect } from '../../model/inactive.ts';
@@ -120,8 +121,8 @@ const APPLIES: Record<string, Applies> = {
   'backup.short-retention': pbs,
   'backup.datastore-size': pbs,
   'backup.unencrypted': pbs,
-  'operations.gpu-ha': (c) => c.backup.features.gpuPassthrough,
-  'operations.gpu-iommu': (c) => c.backup.features.gpuPassthrough,
+  'operations.gpu-ha': (c) => passthroughServers(c).length > 0,
+  'operations.gpu-iommu': (c) => passthroughServers(c).length > 0,
   'operations.nested-virt': (c) => c.backup.features.nestedVirt,
   'operations.ceph-alerts': (c) => hasCeph(c) && channelsOf(c).length > 0,
   'security.wide-sources': (c) => c.security.adminSources.length > 0,

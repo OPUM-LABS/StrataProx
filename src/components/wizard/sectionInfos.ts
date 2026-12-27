@@ -1,6 +1,7 @@
 import { channelsOf } from '../../engine/notifications.ts';
 import { spaceText } from './outcomes.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
+import { formatGb } from '../../engine/computeSizing.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { addressRange, allNodes } from '../../engine/networkRenderer.ts';
 import { networkRows } from '../../engine/networks.ts';
@@ -27,8 +28,9 @@ const MAIN = new Set([
   'mode',
   'servers',
   'inventory',
-  'ha',
   'compute',
+  'load',
+  'licensing',
   'ports',
   'switch-ports',
   'networks',
@@ -49,11 +51,17 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   purpose: (c) => isHomelab(c),
   mode: (c) => serverState(c),
   servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.qdevice, x.clusterName],
-  ha: (c) => c.cluster.haRequired,
   rooms: (c) => c.rooms,
-  compute: (c) => c.cluster.compute,
-  licensing: ({ backup: b }) => [b.repository, b.subscription, b.pbsSubscription],
-  windows: (c) => c.windows,
+  compute: ({ cluster: { compute: c }, backup: { features: f }, order }) => [
+    [c.coresPerSocket, c.socketsPerNode, c.ramPerNodeGb, c.nodes],
+    [f.gpuPassthrough, f.gpuServers, order?.models?.servers],
+  ],
+  load: ({ cluster: { compute: c, haRequired }, backup: { features: f }, migration }) => [
+    [c.loadFrom, c.plannedRamGb, c.plannedVcpu, haRequired, f.nestedVirt, migration.source],
+  ],
+  licensing: ({ backup: b, windows }) => [
+    [b.repository, b.subscription, b.pbsSubscription, windows],
+  ],
   ports: ({ network: n }) => [
     n.nicGroups.map(({ speed, count, rdma }) => [speed, count, rdma ?? false]),
     [n.nodePorts, n.portLayout, n.portSwitch],
@@ -94,8 +102,6 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   power: (c) => c.power,
   admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
   security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
-  migration: (c) => c.migration,
-  features: ({ backup: { features: f } }) => [f.gpuPassthrough, f.nestedVirt],
 };
 
 /** The same whatever the order of the keys, and without those that are not set. */
@@ -122,7 +128,7 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
 /** Where each section stands, in the order of the page. */
 const PLACE: [WizardStep, string[]][] = [
   ['servers', ['purpose', 'mode', 'servers']],
-  ['cluster', ['compute', 'features', 'ha', 'migration', 'licensing', 'windows']],
+  ['cluster', ['compute', 'load', 'licensing']],
   ['storage', ['storage', 'disks']],
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
@@ -150,7 +156,6 @@ export function summaryOf(
 function sectionTitle(id: string, t: Messages): string {
   const titles: Partial<Record<string, string>> = t.wizard.guide.titles;
   const other: Record<string, string> = {
-    features: t.wizard.backup.featuresTitle,
     'vm-networks': t.wizard.guide.titles.vmNetworks,
     names: t.wizard.names.title,
     oob: t.wizard.network.oobTitle,
@@ -225,7 +230,6 @@ export function sectionInfos(
     ...allSwitches(config).map((i) => roomOfSwitch(config, i)),
   ].includes('b');
   const { last, daily, weekly, monthly, yearly } = backup.retention;
-  const { features } = backup;
   const every = t.output.view.every;
   const texts: Record<string, string> = {
     servers: join(
@@ -234,14 +238,21 @@ export function sectionInfos(
     ),
     purpose: isHomelab(config) ? w.purpose.homelab : w.purpose.production,
     mode: w.mode.states[serverState(config)].label,
-    ha: cluster.haRequired ? w.guide.questions.haYes : w.guide.questions.haNo,
     rooms: inB ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b')) : s.oneRoom,
     compute:
       compute.coresPerSocket && compute.ramPerNodeGb
         ? s.compute(compute.socketsPerNode, compute.coresPerSocket, compute.ramPerNodeGb)
         : s.notGiven,
-    licensing: backup.repository === 'enterprise' ? s.enterprise(backup.subscription) : s.noSub,
-    windows: config.windows.vms > 0 ? s.vms(config.windows.vms) : s.none,
+    load: join(
+      compute.plannedRamGb > 0 && `${num(formatGb(compute.plannedRamGb))} RAM`,
+      compute.plannedVcpu > 0 && `${compute.plannedVcpu} vCPUs`,
+      cluster.haRequired ? w.guide.rail.ha : w.guide.rail.noHa,
+      config.migration.source !== 'none' && b.migration.sources[config.migration.source].label,
+    ),
+    licensing: join(
+      backup.repository === 'enterprise' ? s.enterprise(backup.subscription) : s.noSub,
+      config.windows.vms > 0 && `Windows Server: ${s.vms(config.windows.vms)}`,
+    ),
     ports: join(
       network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
       s.bonds(plan.links.filter((l) => l.kind === 'bond').length),
@@ -314,9 +325,6 @@ export function sectionInfos(
       security.sshKeysOnly ? b.sshLabel : s.sshPassword,
       s.certificate(b.certificates[security.certificate].label),
     ),
-    migration: b.migration.sources[config.migration.source].label,
-    features:
-      join(features.gpuPassthrough && 'GPU / PCIe', features.nestedVirt && b.nestedLabel) || s.none,
   };
   return Object.fromEntries(
     Object.entries(texts).map(([id, text]) => [

@@ -127,7 +127,7 @@ export const storage = {
       },
       ram: {
         unknown:
-          'ZFS keeps what is read often in RAM. This does more than any extra disk, so do it first. Enter the RAM per server under “Cluster & Compute” to see whether it is enough.',
+          'ZFS keeps what is read often in RAM. This does more than any extra disk, so do it first. Enter the RAM per server under “Hardware & licences” to see whether it is enough.',
         enough: (planned: string, rule: string | null) =>
           `The plan keeps ${planned} per server for it${rule ? `; the rule of thumb asks for ${rule}` : ''}. If reading is slow later, add RAM before you buy a cache SSD.`,
         short: (planned: string, rule: string | null) =>

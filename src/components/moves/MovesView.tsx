@@ -42,6 +42,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { MoveHelp } from './MoveHelp.tsx';
 import { MoveNetworks } from './MoveNetworks.tsx';
 import { MoveRow } from './MoveRow.tsx';
+import { MoveStepsAhead, OldPlatform } from './OldPlatform.tsx';
 import { Where } from './Where.tsx';
 import { useSpan } from './useSpan.ts';
 
@@ -184,6 +185,7 @@ export function MovesView() {
       </header>
 
       <Segmented
+        field="migration.source"
         label={m.from}
         value={from}
         options={[
@@ -205,6 +207,11 @@ export function MovesView() {
             <Fold title={m.guide.trustTitle} startsOpen={p.over === 0}>
               <StepText text={m.guide.trust} className="text-sm" />
             </Fold>
+            {!run && (
+              <div data-section="migration-steps">
+                <MoveStepsAhead />
+              </div>
+            )}
           </StepGuide>
           {
             told &&
@@ -233,6 +240,7 @@ export function MovesView() {
               <Button onClick={() => setMoves((all) => all, true)}>{m.list.whole}</Button>
             </div>
           )}
+          <OldPlatform startsFolded={moves.length > 0} />
           <FormSection
             id="moves-list"
             title={m.list.title}
@@ -368,17 +376,7 @@ export function MovesView() {
                       ? m.evenings.suggest
                       : m.evenings.suggestAgain}
                   </Button>
-                  <Segmented
-                    label={m.evenings.line}
-                    value={config.migration.link}
-                    options={(['1G', '10G', '25G'] as const).map((v) => ({
-                      value: v,
-                      label: v.replace('G', ' GbE'),
-                    }))}
-                    onChange={(link) => updateMigration({ link })}
-                  />
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400">{m.evenings.lineHint}</p>
                 {before && (
                   <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
                     {m.evenings.changed}

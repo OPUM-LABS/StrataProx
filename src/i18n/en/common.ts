@@ -48,7 +48,7 @@ export const common = {
   backTo: (page: string) => `Back to ${page}`,
   steps: {
     servers: { title: 'Servers' },
-    cluster: { title: 'Cluster & Compute' },
+    cluster: { title: 'Hardware & licences' },
     network: { title: 'Networking' },
     storage: { title: 'Storage' },
     backup: { title: 'Backup' },

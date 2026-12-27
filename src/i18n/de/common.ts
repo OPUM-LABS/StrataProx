@@ -38,7 +38,7 @@ export const common: Translation<typeof en> = {
   backTo: (page) => `Zurück zu ${page}`,
   steps: {
     servers: { title: 'Server' },
-    cluster: { title: 'Cluster & Compute' },
+    cluster: { title: 'Hardware & Lizenzen' },
     network: { title: 'Netzwerk' },
     storage: { title: 'Speicher' },
     backup: { title: 'Backup' },

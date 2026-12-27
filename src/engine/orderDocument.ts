@@ -1,3 +1,4 @@
+import { SERVERS_LINE } from '../model/hardware.ts';
 import { TEXT_DATES } from '../i18n/dates.ts';
 import { APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import type { SheetCell, SheetRow } from '../lib/xlsx.ts';
@@ -71,18 +72,21 @@ export function orderDocument(
     });
   };
 
-  const parts = wanted.filter((l) => l.perServer);
-  const server = wanted.find((l) => l.id === 'servers');
-  if (server && parts.length > 0) {
-    // Servers with the same parts are one configuration.
-    const types = new Map<string, number>();
+  const isServer = (l: BomLine) => l.id === SERVERS_LINE || /^server-\d+$/.test(l.id);
+  const machines = wanted.filter(isServer);
+  const parts = wanted.filter((l) => l.perServer && !isServer(l));
+  if (machines.length > 0 && parts.length > 0) {
+    // Servers of the same model with the same parts are one configuration.
+    const types = new Map<string, { server: BomLine; each: number[]; count: number }>();
     const last = parts[0]!.perServer!.length;
     for (let i = 0; i < last; i++) {
-      const key = parts.map((l) => l.perServer![i]).join('|');
-      types.set(key, (types.get(key) ?? 0) + 1);
+      const server = machines.find((l) => !l.perServer || l.perServer[i]! > 0);
+      if (!server) continue;
+      const each = parts.map((l) => l.perServer![i]!);
+      const key = [server.id, ...each].join('|');
+      types.set(key, { server, each, count: (types.get(key)?.count ?? 0) + 1 });
     }
-    [...types].forEach(([key, count], k) => {
-      const each = key.split('|').map(Number);
+    [...types.values()].forEach(({ server, each, count }, k) => {
       add(types.size > 1 ? t.serversOf(String.fromCharCode(65 + k), count) : t.servers(count), [
         { line: server, count },
         ...parts.flatMap((line, i) =>
@@ -90,7 +94,7 @@ export function orderDocument(
         ),
       ]);
     });
-  } else if (server)
+  } else if (machines.length > 0)
     add(
       t.changeParts,
       wanted.filter(inServer).map((line) => ({ line })),
@@ -100,7 +104,7 @@ export function orderDocument(
       t.parts,
       wanted.filter((l) => l.perServer || inServer(l)).map((line) => ({ line })),
     );
-  const done = new Set(parts.map((l) => l.id));
+  const done = new Set([...parts, ...machines].map((l) => l.id));
   for (const g of BOM_GROUPS.filter((x) => x !== 'servers' && x !== 'disks'))
     add(
       g === 'own' ? t.own : M.engine.bom.groups[g],

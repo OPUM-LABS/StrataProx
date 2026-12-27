@@ -165,7 +165,6 @@ export const moves = {
     test: 'the test',
     sum: (time: string) => `${time} in all`,
     tooLong: 'This is more than you have. Move something to another evening.',
-    line: 'Line to the old hosts',
     lineHint: 'Every time on this page builds on it.',
     day: (n: number) => `Day of evening ${n}`,
     changed: 'The evenings are suggested anew.',
@@ -527,11 +526,8 @@ ${o.vlan ? `4. On the tab “Advanced”, under “Network Interfaces”, enter 
     badUser: 'Letters, digits, dot, dash and underscore; the domain in front with \\.',
     badFolder: 'A folder with its drive, such as D:\\export.',
   },
-  /** In the design, from the list. */
-  windowsOnList: (n: number) =>
-    n === 1
-      ? 'The move list has 1 Windows Server VM: take it over'
-      : `The move list has ${n} Windows Server VMs: take the number over`,
+  /** What is known of the platform the VMs come from. */
+  old: 'The old platform',
   last: 'When all of them have moved',
   lastOpen: (n: number) =>
     n === 1

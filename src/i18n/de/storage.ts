@@ -130,7 +130,7 @@ export const storage: Translation<typeof en> = {
       },
       ram: {
         unknown:
-          'ZFS behält im RAM, was oft gelesen wird. Das bringt mehr als jede zusätzliche Disk, also zuerst hier ansetzen. Gib den RAM pro Server unter „Cluster & Compute“ ein, um zu sehen, ob er reicht.',
+          'ZFS behält im RAM, was oft gelesen wird. Das bringt mehr als jede zusätzliche Disk, also zuerst hier ansetzen. Gib den RAM pro Server unter „Hardware & Lizenzen“ ein, um zu sehen, ob er reicht.',
         enough: (planned, rule) =>
           `Der Plan hält dafür ${planned} pro Server frei${rule ? `; die Faustregel verlangt ${rule}` : ''}. Ist das Lesen später langsam, zuerst RAM nachrüsten und dann erst an eine Cache-SSD denken.`,
         short: (planned, rule) =>

@@ -10,8 +10,11 @@ export function goToField(step: WizardStep, field?: string, via: readonly string
   showField(step, field, via);
 }
 
+/** What only matters to a move stands on the page of the move. */
 const hashOf = (step: WizardStep, field?: string) =>
-  toHash({ view: 'wizard', step: stepOfField(step, field) });
+  field && /^migration\.(?!source$)/.test(field)
+    ? toHash({ view: 'moves' })
+    : toHash({ view: 'wizard', step: stepOfField(step, field) });
 
 /**
  * Navigates to a wizard step and highlights the control marked with `data-field`.

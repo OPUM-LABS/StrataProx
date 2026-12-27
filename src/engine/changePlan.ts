@@ -1,3 +1,4 @@
+import { hostName } from '../model/naming.ts';
 import { renderAnswerFile } from './answerFile.ts';
 import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
 import { renderSetupScript } from './setupScript.ts';
@@ -42,7 +43,12 @@ import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout, cephRelease } from './cephCapacity.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
-import { diffSettings, type SettingArea, type UnplannedSetting } from './settingsChange.ts';
+import {
+  diffSettings,
+  type SettingArea,
+  type UnplannedSetting,
+  cardChange,
+} from './settingsChange.ts';
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
 import { NOTIFY_TARGET, channelsOf, goneTargets, targetName } from './notifications.ts';
 import { CEPH_POOL } from './clusterScript.ts';
@@ -1168,8 +1174,28 @@ export function buildChangePlan(
     const x = t.settings;
     const id = `change.setting.${area}`;
     // Set on every server: the step of the target's deployment plan, for all of them.
-    const perServer = (stepId: string): PlanStep => {
-      const s = buildDeploymentPlan(target, plan, locale).perNode[0]!.find((p) => p.id === stepId)!;
+    /** `on`: only these servers, where it is not all of them. */
+    const namesOf = (on: readonly number[]) =>
+      on.length === nodes.length
+        ? null
+        : on.map((n) => nodes[n - 1]?.hostname ?? hostName(target, n)).join(', ');
+    const perServer = (
+      stepId: string,
+      s: PlanStep = buildDeploymentPlan(target, plan, locale).perNode[0]!.find(
+        (p) => p.id === stepId,
+      )!,
+      on: readonly number[] = nodes.map((n) => n.index),
+    ): PlanStep => {
+      const only = namesOf(on);
+      if (only !== null)
+        return {
+          ...s,
+          id,
+          key: id,
+          title: `${s.title} (${only})`,
+          kind: 'hand',
+          script: undefined,
+        };
       return {
         ...s,
         id,
@@ -1193,8 +1219,13 @@ export function buildChangePlan(
         return step(id, 'features', x.lldpOff.title, x.lldpOff.detail, [
           `apt purge -y lldpd   ${x.onEvery}`,
         ]);
-      case 'gpuOn':
-        return perServer('features.iommu');
+      case 'gpuOn': {
+        const { on } = cardChange(before, target);
+        const s = buildDeploymentPlan(target, plan, locale).perNode[on[0]! - 1]!.find(
+          (p) => p.id === 'features.iommu',
+        )!;
+        return perServer('features.iommu', s, on);
+      }
       case 'nestedOn':
         return perServer('features.nested');
       case 'haOff':
@@ -1204,12 +1235,18 @@ export function buildChangePlan(
           x.haOff.policy,
         ]);
       case 'gpuOff':
-        return step(id, 'features', x.gpuOff.title, x.gpuOff.detail, [
-          "sed -i '/^vfio/d' /etc/modules",
-          'rm -f /etc/modules-load.d/strataprox-vfio.conf',
-          'update-initramfs -u -k all',
-          `reboot   ${x.gpuOff.reboot}`,
-        ]);
+        return step(
+          id,
+          'features',
+          x.gpuOff.title(namesOf(cardChange(before, target).off)),
+          x.gpuOff.detail,
+          [
+            "sed -i '/^vfio/d' /etc/modules",
+            'rm -f /etc/modules-load.d/strataprox-vfio.conf',
+            'update-initramfs -u -k all',
+            `reboot   ${x.gpuOff.reboot}`,
+          ],
+        );
       case 'nestedOff':
         return step(id, 'features', x.nestedOff.title, x.nestedOff.detail, [
           `qm set <VMID> --cpu x86-64-v2-AES   ${x.nestedOff.each}`,

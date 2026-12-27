@@ -1172,6 +1172,8 @@ export const BackupSchema = z.object({
   pbsSubscription: z.union([SubscriptionTierSchema, z.literal('none')]).default('none'),
   features: z.object({
     gpuPassthrough: z.boolean(),
+    /** The servers (1-based) with a card for it; missing = all of them. */
+    gpuServers: z.array(z.number().int().min(1).max(MAX_NODES)).min(1).max(MAX_NODES).optional(),
     nestedVirt: z.boolean(),
     vlanAwareBridges: z.boolean(),
   }),

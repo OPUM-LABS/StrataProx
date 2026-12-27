@@ -373,6 +373,15 @@ class Importer {
     const cards = [...(setup.guests ?? [])].filter(([, g]) => g.pci).length;
     if (cards > 0) {
       config.backup.features.gpuPassthrough = true;
+      // The servers these guests are on; which others are prepared for it, nobody has said.
+      const passed = new Set([...(setup.guests ?? [])].flatMap(([id, g]) => (g.pci ? [id] : [])));
+      const hosts = new Set(
+        setup.servers
+          .flatMap((s) => s.facts.guests?.list ?? [])
+          .flatMap((g) => (passed.has(g.id) ? [g.node] : [])),
+      );
+      const at = this.nodes.flatMap((n, i) => (hosts.has(n.name) ? [i + 1] : []));
+      if (at.length > 0 && at.length < this.nodes.length) config.backup.features.gpuServers = at;
       this.add('found', 'guests', t.passthrough(cards), {
         step: 'cluster',
         field: 'backup.features.gpuPassthrough',

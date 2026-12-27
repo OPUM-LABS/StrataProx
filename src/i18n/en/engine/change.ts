@@ -618,7 +618,8 @@ export const change = {
         'The servers no longer tell the switches who they are, and the cabling is not checked any more.',
     },
     gpuOff: {
-      title: 'Undo GPU passthrough (every server)',
+      title: (hosts: string | null) =>
+        hosts ? `Undo GPU passthrough on ${hosts}` : 'Undo GPU passthrough (every server)',
       detail:
         'First remove the passed-through devices from the guests (Hardware → PCI Device). Then one server at a time, with its guests moved away.',
       reboot: '# one server at a time, guests moved away first',

@@ -1,3 +1,4 @@
+import { withLineModel } from '../model/hardware.ts';
 import { FILED } from '../lib/handover.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
@@ -26,7 +27,6 @@ import {
   withDelivery,
   withDeviceCable,
   withExact,
-  withModel,
   withOrder,
   withPrice,
   withOwnPart,
@@ -222,6 +222,8 @@ export interface ProjectState extends ProjectData {
   changeSwitches: (edit: (c: Config) => Config, quiet?: boolean) => void;
   /** An edit of model/storageEdit.ts. */
   changeStorages: (edit: (c: Config) => Config, quiet?: boolean) => void;
+  /** An edit of model/hardware.ts. */
+  changeHardware: (edit: (c: Config) => Config) => void;
   setPortCables: (refs: readonly string[], patch: CableChoice, node?: number) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
@@ -788,7 +790,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setPortLayout: (portLayout, node) =>
             setConfig((c) => withPortSettings(c, { portLayout }, node)),
           // The order list says nothing about how the cluster runs, so it is no edit of it.
-          setOrderModel: (line, model) => setConfig((c) => withModel(c, line, model), true),
+          setOrderModel: (line, model) => setConfig((c) => withLineModel(c, line, model), true),
           setOrderPrice: (line, price) => setConfig((c) => withPrice(c, line, price), true),
           setCurrency: (currency) => setConfig((c) => withOrder(c, { currency }), true),
           setOrderThere: (line, there, usual) =>
@@ -803,6 +805,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
           changeSwitches: (edit, quiet = false) => setConfig(edit, quiet),
           changeStorages: (edit, quiet = false) => setConfig(edit, quiet),
+          changeHardware: (edit) => setConfig(edit),
           setPortCables: (refs, patch, node) =>
             setConfig((c) => withPortCables(c, refs, patch, node), true),
           updateStorage: (patch) =>

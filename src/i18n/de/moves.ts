@@ -163,7 +163,6 @@ export const moves: Translation<typeof en> = {
     test: 'der Test',
     sum: (time) => `insgesamt ${time}`,
     tooLong: 'Das ist mehr, als du hast. Verschieb etwas auf einen anderen Abend.',
-    line: 'Leitung zu den alten Hosts',
     lineHint: 'Alle Zeiten auf dieser Seite bauen darauf auf.',
     day: (n) => `Tag von Abend ${n}`,
     changed: 'Die Abende sind neu vorgeschlagen.',
@@ -517,10 +516,7 @@ ${o.vlan ? `4. Trage im Reiter „Erweitert“ (Advanced) bei den Netzwerkkarten
     badUser: 'Buchstaben, Ziffern, Punkt, Binde- und Unterstrich; die Domäne davor mit \\.',
     badFolder: 'Ein Ordner mit seinem Laufwerk, zum Beispiel D:\\export.',
   },
-  windowsOnList: (n) =>
-    n === 1
-      ? 'Auf der Umzugsliste ist 1 VM mit Windows Server: übernehmen'
-      : `Auf der Umzugsliste sind ${n} VMs mit Windows Server: Zahl übernehmen`,
+  old: 'Die alte Plattform',
   last: 'Wenn alle umgezogen sind',
   lastOpen: (n) =>
     n === 1

@@ -1,3 +1,4 @@
+import { passthroughServers } from '../model/hardware.ts';
 import { installSheet } from './installSheet.ts';
 import { cephRelease } from './cephCapacity.ts';
 import { adjustedSteps } from './tasks.ts';
@@ -228,7 +229,10 @@ export function buildDeploymentPlan(
   const scripts = nodes.map((n) => renderSetupScript(config, plan, n, locale));
   const perNode = nodes.map((n, i) => {
     const peer = n.index === 1 ? nodes[1] : nodes[0];
-    return nodeSteps.map((s) => {
+    const here = nodeSteps.filter(
+      (s) => s.id !== 'features.iommu' || passthroughServers(config).includes(n.index),
+    );
+    return here.map((s) => {
       const step = plain(s, nodeStepKey(s.id, n.index));
       carriedOut(step, [scripts[i]!]);
       switch (s.id) {

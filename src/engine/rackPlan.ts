@@ -1,3 +1,4 @@
+import { passthroughServers } from '../model/hardware.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
@@ -81,7 +82,7 @@ export const racksPlanned = (config: ProjectConfig): boolean =>
 
 /** 3.5-inch disks and extension cards need the height; small disks fit at the front of one unit. */
 export function suggestedServerUnits(config: ProjectConfig, node: number): number {
-  const { storage, backup } = config;
+  const { storage } = config;
   let small = storage.bootDisk === 'single' ? 1 : 2;
   let large = 0;
   const add = (count: number, media: 'nvme' | 'ssd' | 'hdd') => {
@@ -95,7 +96,7 @@ export function suggestedServerUnits(config: ProjectConfig, node: number): numbe
     if (set) add(set.disks, set.media);
   }
   if (large > 12 || small > 24) return 4;
-  return large > 0 || small > 10 || backup.features.gpuPassthrough ? 2 : 1;
+  return large > 0 || small > 10 || passthroughServers(config).includes(node) ? 2 : 1;
 }
 
 /** Everything of the design that stands in room A or B, with what the user added. */

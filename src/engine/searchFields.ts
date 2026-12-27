@@ -24,6 +24,8 @@ export interface SearchField {
   on?: (c: ProjectConfig) => boolean;
   /** No choice brings it back, so the search does not offer it. */
   gone?: (c: ProjectConfig) => boolean;
+  /** Where it stands, when that is not the step. */
+  place?: (t: Messages) => string;
 }
 
 const usesPbs = (c: ProjectConfig) => c.backup.solution.includes('pbs');
@@ -54,6 +56,7 @@ const oob = {
   on: (c: ProjectConfig) => c.network.oob.placement !== 'none',
 };
 const migration = {
+  place: (t: Messages) => t.moves.title,
   via: 'migration.source',
   on: (c: ProjectConfig) => c.migration.source !== 'none',
 };
@@ -907,7 +910,7 @@ export const NOT_SEARCHED: Record<string, string> = {
   'network.addressing.vlans.management.subnet': 'a mark in the table of networks',
   'network.addressing.own': 'only after an import',
   'network.nodePorts': 'only after an import',
-  'cluster.compute.nodes': 'only after an import',
+  'cluster.compute.nodes': 'with the hardware of all servers',
   'migration.vsan': 'a follow-up question',
   'migration.windows': 'a follow-up question',
   'storage.sanMirror.vendor': 'a follow-up question',

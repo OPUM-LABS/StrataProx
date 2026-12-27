@@ -152,7 +152,17 @@ describe('a section in one line', () => {
     const open = Object.keys(infos).filter((id) => !infos[id]!.folded);
     expect(open.sort()).toEqual(
       [
-        ...['purpose', 'mode', 'servers', 'ha', 'compute', 'ports', 'switch-ports', 'networks'],
+        ...[
+          'purpose',
+          'mode',
+          'servers',
+          'compute',
+          'load',
+          'licensing',
+          'ports',
+          'switch-ports',
+          'networks',
+        ],
         ...['storage', 'disks', 'backup', 'alerts', 'admins'],
         ...['racks', 'power'],
       ].sort(),
@@ -188,7 +198,13 @@ describe('the order of the steps', () => {
   /** The files of each step, with the sections they are made of. */
   const FILES: Record<string, string[]> = {
     servers: ['PurposeQuestion', 'ServerStateQuestion', 'ServerCountQuestion', 'ServersStep'],
-    cluster: ['ClusterStep', 'MigrationSection', 'LicensingSection', 'WindowsSection'],
+    cluster: [
+      'ClusterStep',
+      'HardwareSection',
+      'LoadSection',
+      'LicensingSection',
+      'WindowsDetails',
+    ],
     storage: [
       'StorageStep',
       'StoragesSection',
@@ -252,7 +268,7 @@ describe('the order of the steps', () => {
   it('goes from the hardware up, on the page, in the summary and in the search', () => {
     const read = (name: string) => readFileSync(`src/components/wizard/${name}.tsx`, 'utf8');
     const ORDER = {
-      ClusterStep: ['compute', 'features', 'ha', 'migration', 'licensing', 'windows'],
+      ClusterStep: ['compute', 'load', 'licensing'],
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
     };
@@ -447,7 +463,17 @@ describe('the summary after the last step', () => {
     const c = createDefaultConfig();
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
-      ...['purpose', 'mode', 'servers', 'compute', 'ha', 'storage', 'disks', 'ports'],
+      ...[
+        'purpose',
+        'mode',
+        'servers',
+        'compute',
+        'load',
+        'licensing',
+        'storage',
+        'disks',
+        'ports',
+      ],
       ...['switch-ports', 'networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';

@@ -1,3 +1,4 @@
+import { passthroughServers } from '../model/hardware.ts';
 import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
 import { bondNames, storageHosts } from './perServer.ts';
 import { backupJobsOf, jobCommand } from './backupJobs.ts';
@@ -267,7 +268,7 @@ const STEPS: StepDef[] = [
     id: 'prep.virtualization',
     phase: 'prep',
     build: (x) => ({
-      title: x.t['prep.virtualization'].title(x.c.backup.features.gpuPassthrough),
+      title: x.t['prep.virtualization'].title(passthroughServers(x.c).length > 0),
       detail: x.t['prep.virtualization'].detail,
     }),
   },
@@ -1185,10 +1186,17 @@ const STEPS: StepDef[] = [
   {
     id: 'features.iommu',
     phase: 'features',
-    when: (x) => x.c.backup.features.gpuPassthrough,
-    build: ({ t }) => ({
+    when: (x) => passthroughServers(x.c).length > 0,
+    build: ({ t, c, nodes }) => ({
       title: t['features.iommu'].title,
-      detail: t['features.iommu'].detail,
+      detail: c.backup.features.gpuServers
+        ? `${t['features.iommu'].detail} ${t['features.iommu'].only(
+            nodes
+              .filter((n) => passthroughServers(c).includes(n.index))
+              .map((n) => n.hostname)
+              .join(', '),
+          )}`
+        : t['features.iommu'].detail,
       commands:
         'dmesg | grep -e DMAR -e IOMMU\nprintf "vfio\\nvfio_iommu_type1\\nvfio_pci\\n" >> /etc/modules\nupdate-initramfs -u -k all\nreboot',
     }),

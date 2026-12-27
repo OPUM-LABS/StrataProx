@@ -1,3 +1,5 @@
+import { passthroughServers } from '../model/hardware.ts';
+import { hostName } from '../model/naming.ts';
 import { guestVlans } from './guestVlans.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { ssdClasses } from './ssdWear.ts';
@@ -76,7 +78,12 @@ export function summaryFacts(
     ]),
   ].sort((a, b) => a - b);
   const features = [
-    backup.features.gpuPassthrough && v.gpuPassthrough,
+    backup.features.gpuPassthrough &&
+      (backup.features.gpuServers
+        ? `${v.gpuPassthrough} (${passthroughServers(config)
+            .map((n) => hostName(config, n))
+            .join(', ')})`
+        : v.gpuPassthrough),
     backup.features.nestedVirt && v.nestedVirt,
     backup.features.vlanAwareBridges && v.vlanAwareBridges,
   ].filter(Boolean);

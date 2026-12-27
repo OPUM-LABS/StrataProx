@@ -1,6 +1,6 @@
 import { ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { hostName, numberedName, patternName } from './naming.ts';
-import type { ProjectConfig, RacksConfig, SwitchFacesConfig, TrafficRole } from './schema.ts';
+import type { OrderConfig, ProjectConfig, RacksConfig, SwitchFacesConfig, TrafficRole } from './schema.ts'; // prettier-ignore
 
 /**
  * The order of the servers. A plan counts them from 1, and what belongs to one of them hangs on
@@ -57,17 +57,30 @@ export function renumberKeys<T>(
   );
 }
 
-/** What is said about the servers in the racks (`server-<number>`); null = the server is gone. */
+/** Entries by server (`server-<number>`) among others; null = the server is gone. */
+const byServer = <T>(r: Record<string, T>, to: (node: number) => number | null) =>
+  Object.fromEntries(
+    Object.entries(r).flatMap(([key, v]) => {
+      const node = /^server-(\d+)$/.exec(key)?.[1];
+      const now = node === undefined ? null : to(Number(node));
+      return node === undefined ? [[key, v]] : now === null ? [] : [[`server-${now}`, v]];
+    }),
+  ) as Record<string, T>;
+
+/** What the order list says about servers with a model of their own. */
+function orderWith(order: OrderConfig, to: (node: number) => number | null): OrderConfig {
+  const next = { ...order };
+  if (next.models) next.models = byServer(next.models, to);
+  if (next.prices) next.prices = byServer(next.prices, to);
+  if (next.there) next.there = byServer(next.there, to);
+  if (next.exact) next.exact = byServer(next.exact, to);
+  return next;
+}
+
+/** What is said about the servers in the racks. */
 function racksWith(racks: RacksConfig, to: (node: number) => number | null): RacksConfig {
   const next = { ...racks };
-  const turn = <T>(r: Record<string, T>): Record<string, T> =>
-    Object.fromEntries(
-      Object.entries(r).flatMap(([key, v]) => {
-        const node = /^server-(\d+)$/.exec(key)?.[1];
-        const now = node === undefined ? null : to(Number(node));
-        return node === undefined ? [[key, v]] : now === null ? [] : [[`server-${now}`, v]];
-      }),
-    );
+  const turn = <T>(r: Record<string, T>): Record<string, T> => byServer(r, to);
   if (racks.units) next.units = turn(racks.units);
   if (racks.feeds) next.feeds = turn(racks.feeds);
   if (racks.place) next.place = turn(racks.place);
@@ -127,6 +140,12 @@ export function renumberServers(config: ProjectConfig, order: readonly number[])
     });
   if (next.switchFaces)
     next.switchFaces = facesWith(next.switchFaces, (n) => order.indexOf(n) + 1 || n);
+  if (next.order) next.order = orderWith(next.order, (n) => order.indexOf(n) + 1 || n);
+  const { features } = next.backup;
+  if (features.gpuServers)
+    features.gpuServers = features.gpuServers
+      .map((n) => order.indexOf(n) + 1 || n)
+      .sort((a, b) => a - b);
   const { addressing, naming } = network;
   if (addressing.own) addressing.own = turn(addressing.own)!;
 
@@ -176,6 +195,16 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   if (next.racks) next.racks = racksWith(next.racks, (n) => (n <= count ? n : null));
   if (next.switchFaces)
     next.switchFaces = facesWith(next.switchFaces, (n) => (n <= count ? n : null));
+  if (next.order) next.order = orderWith(next.order, (n) => (n <= count ? n : null));
+  const { features } = next.backup;
+  if (features.gpuServers) {
+    features.gpuServers = features.gpuServers.filter((n) => n <= count);
+    // The only one with a card is gone: missing would mean that all have one.
+    if (features.gpuServers.length === 0) {
+      delete features.gpuServers;
+      features.gpuPassthrough = false;
+    }
+  }
   const { addressing } = network;
   if (addressing.own) addressing.own = keep(addressing.own);
   if (addressing.hostIds) {

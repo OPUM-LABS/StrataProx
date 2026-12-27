@@ -1,3 +1,4 @@
+import { ownModels, serverLine, SERVERS_LINE } from '../model/hardware.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { DiskSet, SsdClass } from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -158,16 +159,17 @@ export function billOfMaterials(
       x.kind === 'server' ? [config.racks?.units?.[x.key] ? x.units : 0] : [],
     ),
   );
-  add(
-    'servers',
-    'servers',
-    n,
-    t.servers,
-    [
-      n > 1 ? t.serversCluster(n) : t.serversSingle,
-      ...(heights.size === 1 && !heights.has(0) ? [t.serverHeight([...heights][0]!)] : []),
-    ].join('; '),
-  );
+  const about = [
+    n > 1 ? t.serversCluster(n) : t.serversSingle,
+    ...(heights.size === 1 && !heights.has(0) ? [t.serverHeight([...heights][0]!)] : []),
+  ].join('; ');
+  // Servers of another model are a line of their own.
+  const others = ownModels(config);
+  const alone = others.flatMap((g) => g.nodes);
+  const usual = nodes.filter((x) => !alone.includes(x.index)).map((x) => x.index);
+  add(SERVERS_LINE, 'servers', usual.length, t.servers, about, others.length > 0 ? inServers(1, usual) : {}); // prettier-ignore
+  for (const g of others)
+    add(serverLine(g.nodes[0]!), 'servers', g.nodes.length, t.servers, about, inServers(1, g.nodes)); // prettier-ignore
   // CPUs and RAM, by what each server has.
   const compute = nodes.map((node) => nodeCompute(config, node.index));
   const tally = (values: readonly { key: number; count: number }[]) => {

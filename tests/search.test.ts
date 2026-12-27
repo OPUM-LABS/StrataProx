@@ -160,7 +160,11 @@ describe('the index of settings', () => {
       .map((f) => readFileSync(`${dir}/${f}`, 'utf8'))
       .join('\n');
   const marked = new Set(
-    [...read('src/components/wizard').matchAll(/(?:data-)?field="([\w.]+)"/g)].map((m) => m[1]!),
+    [
+      ...`${read('src/components/wizard')}${read('src/components/moves')}`.matchAll(
+        /(?:data-)?field="([\w.]+)"/g,
+      ),
+    ].map((m) => m[1]!),
   );
 
   it('knows every field the wizard marks', () => {

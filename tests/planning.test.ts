@@ -216,7 +216,7 @@ describe('sizes and prices', () => {
 });
 
 describe('the move from another platform', () => {
-  it('is found and read in the design as long as there is no cluster', () => {
+  it('is found and read on the page of the move as long as there is no cluster', () => {
     const c = sample('ceph-3-node');
     c.migration.source = 'vmware';
     const plan = buildDeploymentPlan(c, planNetwork(c));
@@ -224,7 +224,7 @@ describe('the move from another platform', () => {
     const at = (built: boolean) =>
       searchEntries(c, [], plan, 'en', has(built)).find((e) => e.id.startsWith('plan-migrate.'))!
         .target;
-    expect(at(false)).toMatchObject({ hash: '#/design/cluster' });
+    expect(at(false)).toMatchObject({ hash: '#/moves' });
     expect(at(true)).toMatchObject({ hash: '#/tasks' });
   });
 });

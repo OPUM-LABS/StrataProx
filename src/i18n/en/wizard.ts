@@ -210,10 +210,7 @@ export const wizard = {
   compute: {
     model: 'Server model',
     modelHint: 'For the order list. StrataProx does not check what fits into it.',
-    modelExample: 'e.g. vendor and model',
     description: 'Leave empty what you do not know yet: it stays an open point until you do.',
-    hardwareTitle: 'Hardware per server',
-    loadTitle: 'Planned load (optional)',
     loadFrom: 'Where does the load come from?',
     fromGuests: 'Sum of the guests',
     fromOwn: 'Own number',
@@ -222,11 +219,9 @@ export const wizard = {
       `${count} ${count === 1 ? 'guest' : 'guests'}: ${cores} vCPUs, ${ram} RAM`,
     guestSumNote:
       'Follows the VMs and containers of this project: running and planned ones, without drafts and without those that are switched off. For a reserve, choose “Own number”.',
-    loadNote: 'If known: checks that all guests can run, with HA also when a server fails.',
     cores: 'Cores per CPU',
     coresHint: 'Physical cores as in the data sheet, not threads (Hyper-Threading/SMT).',
     sockets: 'CPUs per server',
-    socketsHint: 'Occupied sockets, not cores. Proxmox VE is licensed by them.',
     ram: 'RAM per server (GB)',
     vcpu: 'vCPUs of all guests',
     vcpuHint: 'VMs and containers together.',
@@ -234,8 +229,48 @@ export const wizard = {
     guestRamHint: 'Configured memory, VMs and containers together.',
     unit: 'GB',
   },
+  /** What is in the servers (v2.2). */
+  hardware: {
+    every: 'In every server',
+    one: 'In the server',
+    everyHint:
+      'What is entered here counts for all servers. Where one has other hardware, say so at that server.',
+    perServer: 'Server by server',
+    coresEach: 'cores each',
+    model: 'Model, e.g. vendor and type',
+    card: 'Card for passthrough',
+    other: 'Other hardware',
+    otherOn: (host: string) => `Other hardware in ${host}`,
+    otherIn: 'Other hardware in …',
+    differs: 'has other hardware',
+    cpu: (cpus: number, cores: number) => `${cpus} × ${cores} cores`,
+    cpuOpen: 'cores open',
+    ramOpen: 'RAM open',
+    forGuests: (gb: string) => `${gb} for VMs`,
+    found: (names: string) => `Found in it: ${names}`,
+    parts: { pve: 'Proxmox VE', zfs: 'ZFS', ceph: 'Ceph', guests: 'for VMs and containers' },
+    partsHint:
+      'Reckoned with: 4 GB for Proxmox VE, 10 % of the RAM for ZFS (at most 16 GB), 4 GB for each Ceph disk and 2 GB for a monitor.',
+  },
+  /** What the guests need, and what happens when a server fails (v2.2). */
+  load: {
+    noHardware: 'Enter the cores and the RAM of the servers above to see what fits on them.',
+    of: (used: string, all: string) => `${used} of ${all} planned`,
+    room: (all: string) => `room for ${all}`,
+    less: (n: string) => `${n} with one server down`,
+    perCore: (n: number) => `${n} vCPUs per core`,
+    ha: 'Restart VMs on another server when one fails (HA)',
+    haHint:
+      'The room of one server then has to stay free: the bars above show up to where. Without it, you start the VMs again yourself.',
+    from: 'Where do the VMs come from?',
+    sources: { none: 'New VMs', vmware: 'VMware', hyperv: 'Hyper-V' },
+  },
   /** The Proxmox subscriptions and what they cost (model/licensing.ts). */
   licensing: {
+    choose: 'Choose …',
+    cpus: (n: number) => `for ${n} ${n === 1 ? 'CPU' : 'CPUs'}`,
+    oneServer: 'for 1 server',
+    pricesOf: (name: string) => `Prices of ${name}`,
     description:
       'Every subscription unlocks the enterprise repository: more thoroughly tested updates. All servers of a cluster need the same level.',
     pve: (cpus: number) => `Proxmox VE (for ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
@@ -252,21 +287,24 @@ export const wizard = {
     perYear: (price: string) => `${price} / year`,
     free: 'Free',
     ask: 'Choose one for the servers. “None” is an answer too: then they use the free repository.',
-    costTitle: 'Cost per year',
     /** `cpus` = per server; null = the servers differ, then `sockets` is all of them. */
     pveLine: (servers: number, cpus: number | null, sockets: number, price: string) =>
       cpus === null
         ? `${sockets} CPUs in ${servers} servers × ${price}`
         : `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'} × ${price}`,
     pbsLine: (price: string) => `1 backup server × ${price}`,
-    total: 'Total per year',
+    total: 'Proxmox per year',
     asOf: (date: string) =>
       `List prices from proxmox.com as of ${date}, net of VAT. Current prices:`,
     excluded:
-      'Not included: Veeam or another backup product, Windows Server (below), and a second PBS for the offsite copy.',
+      'Not included: Veeam or another backup product, Windows Server, whose price depends on your reseller, and a second PBS for the offsite copy.',
   },
   /** Licences and activation of the Windows Server VMs (model/windowsLicensing.ts). */
   windows: {
+    none: 'no VMs with it',
+    details: 'Details',
+    coresOpen: 'cores open',
+    onList: (n: number) => `Your list has ${n} with Windows: take over`,
     vms: 'Windows Server VMs',
     maxPerServer: 'Most on one server at a time',
     vcpusPerVm: 'vCPUs per VM',
@@ -311,7 +349,7 @@ export const wizard = {
       mak: { label: 'MAK', description: 'Each VM once with Microsoft. Good for a few.' },
     },
     access: 'Client access licences (CAL)',
-    calType: 'Per',
+    calType: 'CALs per',
     calTypes: { user: 'User', device: 'Device' },
     disclaimer:
       'A planning aid: your contract with Microsoft decides. Have the reseller confirm the numbers.',
@@ -378,10 +416,6 @@ export const wizard = {
       'Read from the cluster. The fields above count for all other servers; the checks look at every server.',
     link: (name: string, use: string) => `${name}: ${use}`,
     unused: (names: string) => `Not used: ${names}`,
-    compute: 'Servers with other hardware',
-    computeNote: 'Read from the cluster. The sums and checks count each server with what it has.',
-    hardware: (cpus: number, cores: number, ram: number) =>
-      `${cpus} × ${cores} cores, ${ram} GB RAM`,
     addresses: 'Servers with addresses of their own',
     addressesNote:
       'Read from the cluster: these do not count up from the first server. The documents and commands use them.',
@@ -510,7 +544,7 @@ export const wizard = {
     intro: {
       servers: 'What it is for, how far the servers are, and how many there are.',
       cluster:
-        'What fits on the servers, and what happens when one fails. The rest has a safe default and is folded.',
+        'What is in the servers, whether everything fits on them, and which licences it takes.',
       network:
         'The ports of the servers, the switches they are plugged into, and the networks on them.',
       storage: 'Which storages there are, and which disks are in the servers.',
@@ -740,10 +774,9 @@ export const wizard = {
       purpose: 'Production or homelab',
       servers: 'Servers & quorum',
       mode: 'State of the servers',
-      ha: 'High availability (HA)',
-      compute: 'CPU & RAM',
-      licensing: 'Licences & cost',
-      windows: 'Windows Server licences',
+      compute: 'Hardware of the servers',
+      load: 'What runs on them',
+      licensing: 'Licences',
       ports: 'Server ports',
       storage: 'Storages',
       disks: 'Disks of the servers',
@@ -758,18 +791,12 @@ export const wizard = {
       switchPorts: 'Switches',
       racks: 'Racks',
       power: 'Power & UPS',
-      migration: 'Moving existing VMs',
     },
     questions: {
       vmNetworks: 'Which networks can the VMs use?',
       networks: 'Which networks do the servers have?',
       servers: 'How many Proxmox servers?',
-      ha: 'Should VMs restart on another server when one fails?',
-      haYes: 'Yes, automatically',
-      haNo: 'No, I restart them myself',
       ports: 'Which ports do the servers have, and what does each carry?',
-      storage: 'Where should VM disks live?',
-      boot: 'How are the boot disks set up?',
       backup: 'How do you back up?',
       retention: 'When do backups run, and how long are they kept?',
       datastore: 'How big must the datastore be?',
@@ -781,10 +808,6 @@ export const wizard = {
       switchPorts: 'Which switches are there, and what is plugged in where?',
       racks: 'Do the devices stand in a rack?',
       power: 'What happens in a power failure?',
-      migration: 'Where do the VMs come from?',
-      compute: 'How much fits on the servers?',
-      licensing: 'Which Proxmox subscription, and what does it cost?',
-      windows: 'Do Windows Server VMs run here, and which licences do they need?',
     },
   },
   /** The cables of the ports, in the port picture and on the order list. */
@@ -1527,7 +1550,6 @@ ${
       server: 'Address of the system',
       serverHint: 'IPv4. Run it outside this cluster, or it fails with it.',
     },
-    featuresTitle: 'Special workloads',
     gpuLabel: 'GPU / PCIe passthrough',
     gpuDescription:
       'Needs VT-d/AMD-Vi, clean IOMMU groups and vfio. Guests with passthrough cannot live-migrate.',

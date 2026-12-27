@@ -55,6 +55,9 @@ export interface ComputeSizing {
    * GB, and vCPUs at `VCPU_NOTE` per core. null = the server's RAM or cores are not given.
    */
   guestRoom: { ramGb: number | null; vcpus: number | null };
+  /** Physical cores of all servers, and with the one missing that has the most; null = open. */
+  cores: number | null;
+  coresAfterFailure: number | null;
   vcpuRatio: number | null;
   vcpuRatioAfterFailure: number | null;
 }
@@ -121,6 +124,8 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
       ramGb: ramGiven ? ((ha ? guestRamAfterFailureGb : null) ?? guestRamGb) : null,
       vcpus: coresGiven ? (ha ? coresAfterFailure : cores) * VCPU_NOTE : null,
     },
+    cores: coresGiven ? cores : null,
+    coresAfterFailure: coresGiven && d.isCluster ? coresAfterFailure : null,
     vcpuRatio: cpuKnown ? c.plannedVcpu / cores : null,
     vcpuRatioAfterFailure: cpuKnown && d.isCluster ? c.plannedVcpu / coresAfterFailure : null,
   };

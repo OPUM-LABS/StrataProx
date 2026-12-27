@@ -620,7 +620,10 @@ export const change: Translation<typeof en> = {
         'Die Server sagen den Switches nicht mehr, wer sie sind, und die Verkabelung wird nicht mehr geprüft.',
     },
     gpuOff: {
-      title: 'GPU-Passthrough zurücknehmen (jeder Server)',
+      title: (hosts) =>
+        hosts
+          ? `GPU-Passthrough auf ${hosts} zurücknehmen`
+          : 'GPU-Passthrough zurücknehmen (jeder Server)',
       detail:
         'Zuerst die durchgereichten Geräte aus den Gästen entfernen (Hardware → PCI Device). Danach ein Server nach dem anderen, seine Gäste vorher verschoben.',
       reboot: '# ein Server nach dem anderen, Gäste vorher verschoben',

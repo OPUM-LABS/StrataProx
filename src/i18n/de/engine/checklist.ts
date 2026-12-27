@@ -591,6 +591,7 @@ export const checklist: Translation<typeof en> = {
     title: 'IOMMU und vfio für PCIe-Passthrough aktivieren',
     detail:
       'Ab Kernel 6.8 ist Intel-IOMMU standardmässig aktiv; ältere Systeme brauchen intel_iommu=on. Prüfen, dass die GPU in einer eigenen IOMMU-Gruppe liegt, dann ein PCI-Resource-Mapping anlegen (Rechenzentrum → Ressourcen-Mappings), damit die Zuordnung HA und Migration berücksichtigt.',
+    only: (hosts) => `Nur auf ${hosts}: den Servern mit einer Karte dafür.`,
   },
   'features.nested': {
     title: 'Nested Virtualization aktivieren',

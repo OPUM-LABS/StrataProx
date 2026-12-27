@@ -1,3 +1,4 @@
+import { passthroughServers } from '../model/hardware.ts';
 import { channelsOf, goneTargets } from './notifications.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -52,6 +53,17 @@ export type UnplannedSetting =
 
 const usesSharedStorage = (c: ProjectConfig) =>
   c.storage.primary === 'shared-block' || c.storage.primary === 'shared-file';
+
+/** The servers that were there before and get a card for passthrough, or lose theirs. */
+export function cardChange(
+  before: ProjectConfig,
+  after: ProjectConfig,
+): { on: number[]; off: number[] } {
+  const kept = Math.min(derive(before).nodeCount, derive(after).nodeCount);
+  const was = passthroughServers(before).filter((n) => n <= kept);
+  const now = passthroughServers(after).filter((n) => n <= kept);
+  return { on: now.filter((n) => !was.includes(n)), off: was.filter((n) => !now.includes(n)) };
+}
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function diffSettings(
@@ -70,8 +82,9 @@ export function diffSettings(
   // An upgrade writes the target's repositories itself.
   if (b.repository !== a.repository && before.meta.pveVersion === after.meta.pveVersion)
     changes.push('repository');
-  if (b.features.gpuPassthrough !== a.features.gpuPassthrough)
-    changes.push(a.features.gpuPassthrough ? 'gpuOn' : 'gpuOff');
+  const cards = cardChange(before, after);
+  if (cards.on.length > 0) changes.push('gpuOn');
+  if (cards.off.length > 0) changes.push('gpuOff');
   if (!before.network.lldp !== !after.network.lldp)
     changes.push(after.network.lldp ? 'lldpOn' : 'lldpOff');
   if (b.features.nestedVirt !== a.features.nestedVirt)

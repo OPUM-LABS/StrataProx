@@ -110,6 +110,28 @@ export function withGuestLoad(
 }
 
 /**
+ * VMs with Windows among those of the project, on its servers and still to move here. Which of them
+ * are Windows Server, Proxmox VE does not know: a number to start with.
+ */
+export function windowsGuests(
+  guests: readonly Guest[],
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  moves: readonly Move[] = [],
+): number {
+  const live = readGuests(config, servers)?.guests ?? [];
+  const ids = new Set([
+    ...guests.filter((g) => g.kind === 'windows' && !g.draft).map((g) => g.id),
+    ...live.filter((g) => /^w/.test(g.check?.ostype ?? '')).map((g) => g.id),
+  ]);
+  const known = new Set([...guests.map((g) => g.id), ...live.map((g) => g.id)]);
+  const coming = moves.filter(
+    (m) => /windows server/i.test(m.os) && !(m.vmid !== undefined && known.has(m.vmid)),
+  );
+  return ids.size + coming.length;
+}
+
+/**
  * Guests can be created: the project was read from a running cluster, or a read shows Proxmox
  * VE on a server, and in a cluster that it has joined it.
  */
