@@ -1,3 +1,4 @@
+import { storageTargets } from './backupTargets.ts';
 import type {
   BackupSolution,
   MeshMode,
@@ -41,13 +42,28 @@ export const BACKUP_SOLUTION_LABEL: Record<BackupSolution, string> = {
   veeam: 'Veeam Backup & Replication',
   'pbs+veeam': 'PBS + Veeam',
   other: 'Another backup solution',
+  'pbs+other': 'PBS + another solution',
 };
 
 /** What makes the backups, by its own name where the design tells it. */
 export const backupLabel = (
-  { solution, product }: ProjectConfig['backup'],
-  labels: Record<BackupSolution, string>,
-): string => (solution === 'other' && product) || labels[solution];
+  config: ProjectConfig,
+  labels: Record<BackupSolution | 'storage', string>,
+): string => {
+  const { solution, product } = config.backup;
+  const to = storageTargets(config)
+    .map((p) => p.id)
+    .join(', ');
+  // Backups of Proxmox VE itself, straight to a storage.
+  if (solution === 'none') return to ? `${labels.storage} (${to})` : labels.none;
+  const made =
+    product && solution === 'other'
+      ? product
+      : product && solution === 'pbs+other'
+        ? `PBS + ${product}`
+        : labels[solution];
+  return to ? `${made} + ${to}` : made;
+};
 
 export const PBS_PLACEMENT_LABEL: Record<ProjectConfig['backup']['pbsPlacement'], string> = {
   dedicated: 'Dedicated physical server',

@@ -215,9 +215,9 @@ export const clusterImport: Translation<typeof en> = {
   pbsPlacement:
     'Wo der Backup-Server läuft: auf eigener Hardware, als VM oder an einem anderen Standort.',
   vzdumpOnly: (ids) =>
-    `Backups gehen ohne Backup-Server auf ${ids}. Im Plan steht dafür „kein Backup“. Holt ein anderes Produkt sie dort ab, wähle im Schritt Backup „Andere Backup-Lösung“.`,
+    `Backups gehen ohne Backup-Server auf ${ids}. Im Plan steht dafür „kein Backup“. Holt ein anderes Produkt sie dort ab, füge es im Schritt Backup als Ziel hinzu.`,
   noPbs:
-    'Kein Backup gefunden. Falls Veeam oder ein anderes Produkt das übernimmt, wähle es im Schritt Backup.',
+    'Kein Backup gefunden. Falls Veeam oder ein anderes Produkt das übernimmt, füge es im Schritt Backup als Ziel hinzu.',
   jobsOld:
     'Der Backup-Job. Die Datei stammt von einem älteren Skript; das aktuelle ausführen oder ihn eintragen.',
   noJob: 'In Proxmox VE ist kein Backup-Job eingerichtet.',

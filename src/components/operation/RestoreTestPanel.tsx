@@ -1,3 +1,4 @@
+import { hasBackup } from '../../model/backupTargets.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
@@ -17,7 +18,7 @@ export function RestoreTestPanel() {
   const { config, servers } = useShown(true);
   const tests = useProject((s) => s.restoreTests);
   const list = useMemo(() => candidates(config, servers, tests), [config, servers, tests]);
-  if (config.backup.solution === 'none') return null;
+  if (!hasBackup(config)) return null;
   const last = (tests?.done ?? []).slice(-SHOWN).reverse();
   const open = tests?.open;
   return (

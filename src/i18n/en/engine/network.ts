@@ -163,6 +163,7 @@ export const network = {
     nas: (id: string) => `NAS ${id}`,
     san: (id: string, array: string) => `SAN ${id}${array ? ` (array ${array})` : ''}`,
     backupHost: { pbs: 'Proxmox Backup Server', veeam: 'Veeam server' },
+    offsite: 'Offsite copy of the backups',
   },
   /** describeNics, e.g. `2× 10 GbE + 2× 1 GbE`. */
   nicGroup: (count: number, speed: string) => `${count}× ${speed}`,

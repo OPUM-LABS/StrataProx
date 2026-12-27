@@ -11,6 +11,7 @@ import {
   type SanProtocol,
   type ServerRoom,
 } from './schema.ts';
+import { hasBackup, usesOther, usesPbs, usesVeeam } from './backupTargets.ts';
 import { fullMeshInEffect } from './inactive.ts';
 import { disksStay, hasCeph } from './extraStorage.ts';
 import { networkSwitches, pairFrom, pickedIndex, roomOfSwitch } from './switches.ts';
@@ -193,9 +194,9 @@ export function qdeviceFailsWith(config: ProjectConfig, room: ServerRoom): boole
 export function backupRoom(config: ProjectConfig): Room | null {
   const { backup } = config;
   if (backup.solution === 'none' || backup.solution === 'other') return null;
-  const pbs = backup.solution === 'pbs' || backup.solution === 'pbs+veeam';
+  const pbs = usesPbs(config);
   if (pbs && backup.pbsPlacement === 'remote') return 'offsite';
-  if (pbs && backup.pbsPlacement === 'vm' && backup.solution === 'pbs') return null;
+  if (pbs && backup.pbsPlacement === 'vm' && !usesVeeam(config)) return null;
   return config.rooms.backup;
 }
 
@@ -262,6 +263,8 @@ export interface Derived {
   usesVeeam: boolean;
   /** A product StrataProx neither sets up nor reads. */
   usesOther: boolean;
+  /** Backups go straight to a storage, without a backup server or a product. */
+  onlyStorage: boolean;
   /** The jobs of Veeam or another product: no server tells which guests they cover. */
   ownJobs: boolean;
 }
@@ -277,7 +280,7 @@ export const qdeviceSetupCommand = (config: ProjectConfig, witness: string): str
 
 /** Facts computed once from the config and shared by the rule engine and all generators. */
 export function derive(config: ProjectConfig): Derived {
-  const { cluster, network, backup } = config;
+  const { cluster, network } = config;
   const isCluster = cluster.deployment === 'cluster';
   const nodeCount = isCluster ? cluster.nodeCount : 1;
   const hasQDevice = isCluster && cluster.qdevice === 'available';
@@ -319,11 +322,12 @@ export function derive(config: ProjectConfig): Derived {
     hasRedundantNics: nicSpeedsGbps.length >= 2,
     isHyperConverged: hasCeph(config),
     isFullMesh: fullMeshInEffect(config),
-    hasBackup: backup.solution !== 'none',
-    usesPbs: backup.solution === 'pbs' || backup.solution === 'pbs+veeam',
-    usesVeeam: backup.solution === 'veeam' || backup.solution === 'pbs+veeam',
-    usesOther: backup.solution === 'other',
-    ownJobs: ['veeam', 'pbs+veeam', 'other'].includes(backup.solution),
+    hasBackup: hasBackup(config),
+    usesPbs: usesPbs(config),
+    usesVeeam: usesVeeam(config),
+    usesOther: usesOther(config),
+    onlyStorage: config.backup.solution === 'none' && hasBackup(config),
+    ownJobs: usesVeeam(config) || usesOther(config),
   };
 }
 

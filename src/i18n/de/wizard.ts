@@ -604,6 +604,7 @@ export const wizard: Translation<typeof en> = {
       otherBackup: 'Backups laufen ausserhalb von StrataProx',
       offsite: '3-2-1: eine Kopie ausser Haus',
       noOffsite: 'Alle Kopien in einem Gebäude',
+      fullCopies: 'Jedes Backup ist eine volle Kopie',
     },
     status: {
       open: (n) =>
@@ -764,9 +765,8 @@ export const wizard: Translation<typeof en> = {
       ports: 'Server-Ports',
       storage: 'Speicher',
       disks: 'Disks der Server',
-      backup: 'Backup-Lösung',
-      retention: 'Zeitplan & Aufbewahrung',
-      datastore: 'Datastore-Grösse',
+      backup: 'Wohin die Backups gehen',
+      retention: 'Was wann gesichert wird',
       operate: 'Wartung',
       alerts: 'Benachrichtigungen',
       admins: 'Admin-Zugriff',
@@ -781,9 +781,6 @@ export const wizard: Translation<typeof en> = {
       networks: 'Welche Netze haben die Server?',
       servers: 'Wie viele Proxmox-Server?',
       ports: 'Welche Ports haben die Server, und was trägt jeder?',
-      backup: 'Wie sicherst du?',
-      retention: 'Wann laufen die Backups, und wie lange werden sie aufbewahrt?',
-      datastore: 'Wie gross muss der Datastore sein?',
       operate: 'Wie oft wird er gepflegt?',
       alerts: 'Wer erfährt von Ausfällen?',
       admins: 'Wer verwaltet ihn, und von wo?',
@@ -1192,50 +1189,12 @@ export const wizard: Translation<typeof en> = {
   },
   backup: {
     title: 'Backup',
-    solution: 'Backup-Lösung',
-    pbsDescription:
-      'Native, inkrementelle, deduplizierte Backups mit Live-Restore und Wiederherstellung einzelner Dateien.',
-    veeamDescription:
-      'Veeam B&R 12.2+ mit dem Proxmox-VE-Plug-in; Worker-VMs laufen auf dem Cluster.',
-    pbsVeeamDescription:
-      'PBS für schnelle Wiederherstellungen im Betrieb, Veeam für bestehende Backup-Richtlinien im Unternehmen.',
-    otherDescription:
-      'Bacula, Bareos, Commvault, NAKIVO oder eine andere. Sie zählt als Backup; du richtest sie selbst ein.',
-    otherNote:
-      'StrataProx richtet dieses Produkt nicht ein und sieht seine Jobs nicht. Der Plan bekommt einen Schritt dafür, und die Dokumente nennen es.',
     product: 'Name des Produkts',
     productHint: 'Er steht im Plan und in den Dokumenten.',
     productExample: 'z. B. Bacula',
-    noneLabel: 'Kein Backup geplant',
-    noneDescription: 'Nur für Wegwerf-Labore vertretbar.',
-    placement: 'PBS-Standort',
-    dedicatedLabel: 'Eigener Server',
-    dedicatedDescription: 'Separater physischer Host — übersteht einen Clusterausfall.',
-    vmLabel: 'VM in diesem Cluster',
-    vmDescription: 'Günstig, geht aber mit dem Cluster verloren.',
-    remoteLabel: 'Entfernt / extern',
-    remoteDescription: 'Anderer Standort oder gehosteter PBS.',
-    dualUplinkLabel: 'Backup-Server angeschlossen an',
-    dualUplinkDescription:
-      'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt der Backup-Server bei einem Switch-Ausfall erreichbar.',
     offsiteLabel: 'Externe Kopie (3-2-1-Regel)',
-    offsiteWhere: 'Wo steht die Kopie?',
-    offsiteWhereHint: 'So steht es dann auch in den Dokumenten.',
-    offsiteExternal: 'In einem anderen Gebäude',
-    offsiteBuilding: 'Im selben Gebäude',
-    offsitePbs:
-      'Ein zweiter PBS (oder Band-/S3-Ziel) an einem anderen Standort, befüllt per PBS-Sync-Jobs.',
-    offsiteOther: 'Backup-Kopierjob an einen zweiten Standort oder in ein Cloud-Repository.',
-    offsiteProduct: 'Die Backup-Lösung hält eine zweite Kopie an einem anderen Standort.',
     schedule: 'Backup-Zeit',
     scheduleHint: 'Ein Proxmox-Zeitplan: 21:00 jeden Tag oder mon..fri 22:30.',
-    jobs: 'Backup-Jobs',
-    jobsNote:
-      'Aus dem Cluster gelesen. Ein Job mit einer Liste von Gästen lässt neue aus, bis du sie einträgst.',
-    jobDetail: (storage, keep) => `Nach: ${storage} · Der Job behält: ${keep}`,
-    jobScheduleAria: (n) => `Zeitplan von Backup-Job ${n}`,
-    removeJobAria: (n) => `Backup-Job ${n} entfernen`,
-    oneJob: 'Einen Job für alle Gäste planen',
     retention: 'Aufbewahren',
     keep: {
       last: 'Letzte',
@@ -1250,34 +1209,9 @@ export const wizard: Translation<typeof en> = {
       const range = from === to ? `${to}` : `${from} bis ${to}`;
       return `${points} Backups. Das älteste ist je nach Datum ${range} ${most >= 60 ? (to === 1 ? 'Monat' : 'Monate') : to === 1 ? 'Tag' : 'Tage'} alt.`;
     },
-    keepAll: 'Nichts wird gelöscht: Jedes Backup bleibt, und der Datastore wächst ohne Ende.',
-    encryptLabel: 'Backups verschlüsseln',
-    encryptDescription:
-      'Auf den Servern, bevor sie sie verlassen. Weder der PBS noch die Offsite-Kopie kann sie lesen; ohne Schlüssel lässt sich nichts wiederherstellen.',
-    dataTb: 'Zu sichernde Daten (TB)',
-    dataTbHint: 'Alle Gast-Disks zusammen. Leer: die geplanten Daten des Speichers.',
-    dataTbGuests: 'Leer: aus den Gästen im Backup gezählt.',
-    changeRate: 'Änderung pro Tag (%)',
-    changeRateHint: 'Üblich: 1–5 %.',
-    pbsDiskTb: 'PBS-Datastore (TB)',
-    pbsDiskTbHint: 'Nutzbarer Platz, falls bekannt.',
-    estimate: (usual, most) =>
-      `Gewöhnlich reichen etwa ${usual} TB für den Datastore, höchstens braucht er etwa ${most} TB.`,
     estimateDetail: (stored, data, rate, points) =>
       `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Das ist das Höchste: ein Backup pro Tag, jede Änderung an einer anderen Stelle, nichts komprimiert. Gewöhnlich trifft die Hälfte der Änderungen wieder dieselben Stellen, und die Kompression spart etwa 30 %; Filme, Bilder und verschlüsselte Daten lassen sich kaum komprimieren.`,
-    estimateMost: (disk) => `Rechnerisch brauchen diese Einstellungen höchstens etwa ${disk} TB.`,
-    inUse: (used, all, percent, at) =>
-      `Der Datastore enthält jetzt ${used} von ${all} TB (${percent} %), gelesen am ${at}.`,
-    fromGuests: (n, disks) =>
-      n === 1
-        ? `1 Gast ist im Backup, mit ${disks} TB Disks.`
-        : `${n} Gäste sind im Backup, mit ${disks} TB Disks.`,
-    guestsUsed: (used) =>
-      `Davon sind etwa ${used} TB belegt, gemessen daran, wie voll ihre Speicher sind; leerer Platz braucht im Backup nichts.`,
-    guestsFull:
-      'Wie viel davon belegt ist, ist nicht bekannt, darum zählen die ganzen Disks; leerer Platz braucht im Backup nichts.',
     guestsLeft: (n) => (n === 1 ? '1 Gast ist in keinem Job.' : `${n} Gäste sind in keinem Job.`),
-    estimateNoData: 'Die zu sichernden Daten eintragen, um eine Schätzung zu erhalten.',
     server: {
       title: 'Backup-Server jetzt',
       question: 'Was sagt der Backup-Server selbst?',

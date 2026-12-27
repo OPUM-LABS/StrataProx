@@ -7,6 +7,8 @@
 interface Texts {
   /** After the command that lists the backup jobs. */
   jobId: string;
+  /** After the command that deletes one that is no longer planned. */
+  jobGone: string;
   /** Before removing the storage entry of a backup server. */
   keepKey: string;
   storageStays: string;
@@ -14,8 +16,18 @@ interface Texts {
   removed: (line: string) => string;
 }
 
+/** A backup job with an ID of its own. */
+const JOB = /^pvesh create \/cluster\/backup --id (\S+) (--.*)$/;
+const optionsOf = (line: string) => [...line.matchAll(/ --([a-z-]+)/g)].map((m) => m[1]!);
+
 /** What a command creates, and how the same thing is changed; null = it creates nothing. */
 function created(line: string, t: Texts): { what: string; change: string[] } | null {
+  const own = JOB.exec(line);
+  if (own)
+    return {
+      what: `backup-job ${own[1]}`,
+      change: [`pvesh set /cluster/backup/${own[1]} ${own[2]}`],
+    };
   const job = /^pvesh create \/cluster\/backup (--.*)$/.exec(line);
   if (job)
     return {
@@ -78,11 +90,22 @@ export function changedCommands(before: string, after: string, t: Texts): string
       const c = created(l, t);
       if (!c || !old.has(c.what)) return [l];
       replaced.add(c.what);
-      return c.change;
+      if (!JOB.test(l)) return c.change;
+      // An option that is only left out stays as it was.
+      const is = optionsOf(l);
+      const less = optionsOf(was.find((x) => created(x, t)?.what === c.what)!);
+      const off = less.filter((o) => !is.includes(o));
+      return c.change.map((x) => (off.length > 0 ? `${x} --delete ${off.join(',')}` : x));
     });
   const gone = was.filter((l) => {
     const c = created(l, t);
     return !is.includes(l) && !(c && replaced.has(c.what));
   });
-  return [...now, ...gone.map(t.removed)];
+  return [
+    ...now,
+    ...gone.flatMap((l) => {
+      const id = JOB.exec(l)?.[1];
+      return id ? [`pvesh delete /cluster/backup/${id}   ${t.jobGone}`] : [t.removed(l)];
+    }),
+  ];
 }

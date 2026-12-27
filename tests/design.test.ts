@@ -227,7 +227,7 @@ describe('the order of the steps', () => {
       'NicNames',
       'OobSection',
     ],
-    backup: ['BackupStep', 'BackupPlanSection', 'BackupJobs'],
+    backup: ['BackupStep', 'BackupTargets', 'BackupJobs', 'BackupNight'],
     rooms: ['RoomsStep', 'RoomsSection', 'RacksSection', 'PowerSection'],
     operations: ['OperationsStep', 'MonitoringSection'],
   };

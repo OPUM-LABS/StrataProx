@@ -73,7 +73,9 @@ export function reservedIds(config: ProjectConfig): string[] {
       ? [iscsiId(main)]
       : []),
   ];
-  const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
+  const pbs = config.backup.solution.includes('pbs')
+    ? ['pbs1', config.backup.pbsStorage ?? 'pbs1']
+    : [];
   return [...Object.values(SYSTEM_ID), ...own, ...pbs];
 }
 

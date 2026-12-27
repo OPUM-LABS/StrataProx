@@ -154,6 +154,8 @@ export const common: Translation<typeof en> = {
       veeam: 'Veeam Backup & Replication',
       'pbs+veeam': 'PBS + Veeam',
       other: 'Andere Backup-Lösung',
+      'pbs+other': 'PBS + andere Lösung',
+      storage: 'Backups von Proxmox VE',
     },
     pbsPlacement: {
       dedicated: 'Eigener physischer Server',

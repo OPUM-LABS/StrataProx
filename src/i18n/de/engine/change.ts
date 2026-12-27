@@ -665,6 +665,11 @@ export const change: Translation<typeof en> = {
       list: '# zeigt die Jobs mit ihrer ID',
       storage: '# entfernt nur den Eintrag, nicht die Backups',
     },
+    storageJobsOff: {
+      title: (ids) => `Backups nach ${ids} beenden`,
+      detail:
+        'Erst wenn die neuen Backups laufen und zur Probe wiederhergestellt wurden. Die Jobs fallen weg; die Backups auf dem Speicher bleiben, bis du sie löschst.',
+    },
     veeamOff: {
       title: 'Veeam ausser Betrieb nehmen',
       detail:
@@ -691,6 +696,7 @@ export const change: Translation<typeof en> = {
   },
   update: {
     jobId: '# die ID des vorhandenen Jobs',
+    jobGone: '# nicht mehr geplant; seine Backups bleiben',
     keepKey: '# nur wenn die Backups verschlüsselt sind: Mit dem Eintrag geht auch der Schlüssel',
     storageStays: '# die Adresse eines Eintrags ist fest; die Backups bleiben auf dem Server',
     keyBack: '# nur wenn die Backups verschlüsselt sind',

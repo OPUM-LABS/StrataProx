@@ -59,7 +59,14 @@ export const MeshModeSchema = z.enum([
 ]);
 export type MeshMode = z.infer<typeof MeshModeSchema>;
 
-export const BackupSolutionSchema = z.enum(['none', 'pbs', 'veeam', 'pbs+veeam', 'other']);
+export const BackupSolutionSchema = z.enum([
+  'none',
+  'pbs',
+  'veeam',
+  'pbs+veeam',
+  'other',
+  'pbs+other',
+]);
 export type BackupSolution = z.infer<typeof BackupSolutionSchema>;
 
 // ---------------------------------------------------------------------------
@@ -1110,6 +1117,11 @@ export type SubscriptionTier = z.infer<typeof SubscriptionTierSchema>;
 export const MAX_BACKUP_JOBS = 64;
 /** One backup job of a running cluster. Added in v1.35. */
 export const BackupJobSchema = z.object({
+  /** Its ID in Proxmox VE, as read or as StrataProx makes it (v2.2); missing = not known. */
+  id: z
+    .string()
+    .regex(/^[A-Za-z][\w-]{1,63}$/)
+    .optional(),
   schedule: CalendarEventSchema,
   /** Storage ID; empty = the node's default. */
   storage: z.string().regex(/^[\w.-]{0,64}$/),
@@ -1123,6 +1135,18 @@ export const BackupJobSchema = z.object({
   retention: RetentionSchema.nullable(),
 });
 export type BackupJob = z.infer<typeof BackupJobSchema>;
+
+/** When the backup server does its own work (v2.2). */
+export const BackupTimesSchema = z.object({
+  /** Old backups go. */
+  prune: CalendarEventSchema,
+  /** The space they held gets free. */
+  gc: CalendarEventSchema,
+  verify: CalendarEventSchema,
+  /** The offsite copy fetches what is new. */
+  sync: CalendarEventSchema,
+});
+export type BackupTimes = z.infer<typeof BackupTimesSchema>;
 
 export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
@@ -1139,7 +1163,12 @@ export const BackupSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]{2,31}$/)
     .optional(),
+  /** Its name among the storages of a cluster that was read (v2.2); missing = `pbs1`. */
+  pbsStorage: StorageIdSchema.optional(),
   offsiteCopy: z.boolean(),
+  /** The copy's own address and usable space (v2.2); missing = not given. */
+  offsiteAddress: DeviceAddressSchema.optional(),
+  offsiteDiskTb: z.number().min(0).max(100_000).optional(),
   /**
    * The backup server (a PBS of its own, or Veeam) has a second NIC on the other switch, so a
    * switch failure does not cut it off. Only with redundant switches, and the default there
@@ -1156,6 +1185,8 @@ export const BackupSchema = z.object({
    * for all guests. Added in v1.35.
    */
   jobs: z.array(BackupJobSchema).max(MAX_BACKUP_JOBS).optional(),
+  /** Missing = DEFAULT_TIMES of model/backupTargets.ts. */
+  times: BackupTimesSchema.optional(),
   /** Client-side encryption of the PBS backups, with the key kept outside the cluster. */
   encrypt: z.boolean().default(true),
   /** Data to back up, in TB; 0 = take Ceph's planned data, or not specified. */

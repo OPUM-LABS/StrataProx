@@ -1,3 +1,4 @@
+import { storageOfJob } from '../model/backupTargets.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import type { Guest } from '../model/guests.ts';
 import type { BackupJob, ProjectConfig } from '../model/schema.ts';
@@ -45,8 +46,14 @@ type Project = {
 const newestFirst = (servers: Record<string, ServerFacts>) =>
   Object.values(currentReads(servers)).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
 
-/** Null = there are no guests to count. */
-export function backupGuests({ config, guests, servers }: Project): BackupGuests | null {
+/**
+ * Null = there are no guests to count. Without `only` it is what goes to the backup server, with
+ * it what this one job saves.
+ */
+export function backupGuests(
+  { config, guests, servers }: Project,
+  only?: BackupJob,
+): BackupGuests | null {
   const live = readGuests(config, servers);
   const at = new Map(live?.guests.map((g) => [g.id, g.node]));
   const mine = guests.filter((g) => !g.draft && !isGone(g, live, at.has(g.id)));
@@ -59,8 +66,11 @@ export function backupGuests({ config, guests, servers }: Project): BackupGuests
   );
   const all = backupJobsOf(config);
   // Only what goes to the backup server, where the servers tell which storage that is.
-  const jobs = all.filter((j) => (types.get(j.storage) ?? 'pbs') === 'pbs');
-  const inJob = (g: Guest) => all.length === 0 || jobs.some((j) => covers(j, g, at.get(g.id)));
+  const jobs = only
+    ? [only]
+    : all.filter((j) => !storageOfJob(config, j) && (types.get(j.storage) ?? 'pbs') === 'pbs');
+  const inJob = (g: Guest) =>
+    (!only && all.length === 0) || jobs.some((j) => covers(j, g, at.get(g.id)));
 
   const main = guestStorages(config, false)[0]?.id ?? '';
   const disksOf = (g: Guest) =>

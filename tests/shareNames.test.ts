@@ -53,6 +53,8 @@ const STAYS = [
   ...['network.addressing.gateway', 'network.addressing.dnsServer'],
   ...['network.addressing.own{}{}', 'network.addressing.vlans{}.subnet'],
   ...['storage.sharedAddresses[]', 'storage.extra[].addresses[]', 'backup.pbsAddress'],
+  ...['backup.offsiteAddress', 'backup.times.prune', 'backup.times.gc'],
+  ...['backup.times.verify', 'backup.times.sync'],
   ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
   ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
   'migration.days[]',
@@ -79,6 +81,7 @@ const GOES = [
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
   'backup.product',
+  ...['backup.pbsStorage', 'backup.jobs[].id'],
   ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],
   ...['operations.adjusted{}.who', 'operations.adjusted{}.note', 'operations.own[].id'],
   ...['operations.own[].title', 'operations.own[].text', 'operations.own[].commands'],
@@ -128,6 +131,7 @@ function named(): ProjectConfig {
   c.network.bridges = [{ name: 'zebrawan', note: 'Zebra', vlanAware: false, subnet: '' }];
   c.backup.datastore = 'zebra-backups';
   c.backup.product = 'Zebra Backup';
+  c.backup.pbsStorage = 'zebra-pbs';
   storage.extra = [
     {
       ...{ id: 'zebra-nas', kind: 'shared-file', fileProtocol: 'nfs', blockProtocol: 'iscsi' },
@@ -137,7 +141,7 @@ function named(): ProjectConfig {
   ];
   const job = { schedule: '21:00', all: true, guests: [], retention: null };
   c.backup.jobs = [
-    { ...job, storage: 'zebra-nas', pool: 'zebra', node: 'zebra-two' },
+    { ...job, id: 'zebra-nightly', storage: 'zebra-nas', pool: 'zebra', node: 'zebra-two' },
     { ...job, storage: 'zebra-other', pool: '', node: '' },
   ];
   c.install.mailto = 'root@zebra.example';

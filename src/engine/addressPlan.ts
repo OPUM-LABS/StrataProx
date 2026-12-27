@@ -1,3 +1,4 @@
+import { usesPbs } from '../model/backupTargets.ts';
 import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -21,6 +22,7 @@ import { oobPlan } from './oobPlan.ts';
 export type DeviceRef =
   | { kind: 'qdevice' }
   | { kind: 'pbs' }
+  | { kind: 'offsite' }
   /** A NAS or a SAN portal; `extra` = index in `storage.extra`, undefined for the main one. */
   | { kind: 'nas' | 'portal'; extra?: number; index: number };
 
@@ -104,6 +106,10 @@ export function planDevices(
       config.backup.pbsPlacement === 'remote' ? null : (networkOf(plan, 'backup') ?? management),
       config.backup.pbsAddress,
     );
+  const { offsiteCopy, offsiteAddress } = config.backup;
+  // At another place: it is only here so its address stands with the others.
+  if (usesPbs(config) && offsiteCopy && offsiteAddress)
+    add('offsite', { kind: 'offsite' }, withName(config, M.oob.offsite, 'offsite'), null, offsiteAddress); // prettier-ignore
   const storage = networkOf(plan, 'storage') ?? management;
   for (const p of planStorages(config)) {
     const key = p.main ? 'main' : `extra-${p.index}`;
@@ -160,6 +166,7 @@ export function withDeviceAddresses(
   for (const { ref, address } of entries) {
     if (ref.kind === 'qdevice') next.cluster.qdeviceAddress = address;
     else if (ref.kind === 'pbs') next.backup.pbsAddress = address;
+    else if (ref.kind === 'offsite') next.backup.offsiteAddress = address;
     else {
       const list =
         ref.extra === undefined

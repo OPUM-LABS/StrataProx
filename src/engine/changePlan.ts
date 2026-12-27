@@ -1,3 +1,4 @@
+import { pbsStorageId, plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { hostName } from '../model/naming.ts';
 import { renderAnswerFile } from './answerFile.ts';
 import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
@@ -1282,8 +1283,15 @@ export function buildChangePlan(
         return step(id, 'backup', x.pbsOff.title, x.pbsOff.detail, [
           `pvesh get /cluster/backup   ${x.pbsOff.list}`,
           'pvesh delete /cluster/backup/<JOB-ID>',
-          `pvesm remove pbs1   ${x.pbsOff.storage}`,
+          `pvesm remove ${pbsStorageId(before)}   ${x.pbsOff.storage}`,
         ]);
+      case 'storageJobsOff': {
+        const ids = storageTargets(before).map((p) => p.id);
+        return step(id, 'backup', x.storageJobsOff.title(ids.join(', ')), x.storageJobsOff.detail, [
+          `pvesh get /cluster/backup   ${x.pbsOff.list}`,
+          ...plannedJobs(before).map((j) => `pvesh delete /cluster/backup/${j.id ?? '<JOB-ID>'}`),
+        ]);
+      }
       case 'veeamOff':
         return step(id, 'backup', x.veeamOff.title, x.veeamOff.detail);
       case 'otherBackupOff':
@@ -1310,8 +1318,8 @@ export function buildChangePlan(
         );
       case 'encryptionOff':
         return step(id, 'backup', x.encryptionOff.title, x.encryptionOff.detail, [
-          `cp /etc/pve/priv/storage/pbs1.enc /root/pbs1.enc   ${x.encryptionOff.copy}`,
-          'pvesm set pbs1 --delete encryption-key',
+          `cp /etc/pve/priv/storage/${pbsStorageId(before)}.enc /root/${pbsStorageId(before)}.enc   ${x.encryptionOff.copy}`,
+          `pvesm set ${pbsStorageId(before)} --delete encryption-key`,
         ]);
       case 'monitoringOff':
         return step(
@@ -2856,8 +2864,7 @@ export function buildChangePlan(
     }
     if (p.content.includes('backup')) {
       const to =
-        home('backup', id) ??
-        (target.backup.solution.includes('pbs') ? 'pbs1' : '<BACKUP-STORAGE>');
+        home('backup', id) ?? (usesPbs(target) ? pbsStorageId(target) : '<BACKUP-STORAGE>');
       out.push(
         step(`change.extra.${id}.backups`, 'storage', x.backupsTitle(id, to), x.backupsDetail, [
           `grep -B1 -A9 'storage ${id}$' /etc/pve/jobs.cfg   ${x.jobs}`,

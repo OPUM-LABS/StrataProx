@@ -1,3 +1,4 @@
+import { hasBackup } from '../../model/backupTargets.ts';
 import { channelsOf, NOTIFY_CHANNELS, withChannels } from '../../engine/notifications.ts';
 import { ChoiceCards } from '../ui/ChoiceCards.tsx';
 import { roleSubnet } from '../../engine/networkRenderer.ts';
@@ -35,7 +36,7 @@ const parseMailto = zodParser(NotificationsSchema.shape.mailto);
 /** Who looks after it and how: the last step, as it needs the others. */
 export function OperationsStep() {
   const config = useProject((s) => s.config);
-  const { backup, operations, notifications, security } = config;
+  const { operations, notifications, security } = config;
   const updateOperations = useProject((s) => s.updateOperations);
   const updateNotifications = useProject((s) => s.updateNotifications);
   const domain = useProject((s) => s.config.network.addressing.domain);
@@ -237,7 +238,7 @@ export function OperationsStep() {
             label: every[v],
           }))}
         />
-        {backup.solution !== 'none' && (
+        {hasBackup(config) && (
           <Segmented
             field="operations.restoreTestEvery"
             label={b.restoreTestEvery}

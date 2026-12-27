@@ -220,8 +220,9 @@ export const clusterImport = {
     `Going by its name, the guest ${guest} is the backup server, so the plan has it as a VM in this cluster. Change it if it runs elsewhere.`,
   pbsPlacement: 'Where the backup server runs: on its own hardware, as a VM or at another site.',
   vzdumpOnly: (ids: string) =>
-    `Backups go to ${ids} without a backup server. The plan says “no backup” for that. If another product collects them there, choose “Another backup solution” in the Backup step.`,
-  noPbs: 'No backup was found. If Veeam or another product does it, choose it in the Backup step.',
+    `Backups go to ${ids} without a backup server. The plan says “no backup” for that. If another product collects them there, add it as a target in the Backup step.`,
+  noPbs:
+    'No backup was found. If Veeam or another product does it, add it as a target in the Backup step.',
   jobsOld:
     'The backup job. This file comes from an older script; run the current one, or enter it.',
   noJob: 'No backup job is set up in Proxmox VE.',

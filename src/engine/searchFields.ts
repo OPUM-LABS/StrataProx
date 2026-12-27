@@ -1,3 +1,4 @@
+import { hasBackup, plannedJobs, usesOther, usesPbs } from '../model/backupTargets.ts';
 import { channelsOf } from './notifications.ts';
 import { zfsHelps } from './zfsAdvice.ts';
 import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
@@ -28,7 +29,6 @@ export interface SearchField {
   place?: (t: Messages) => string;
 }
 
-const usesPbs = (c: ProjectConfig) => c.backup.solution.includes('pbs');
 const pbs = { via: 'backup.solution', on: usesPbs };
 const ceph = { via: 'storage.primary', on: hasCeph };
 const primary = (...kinds: ProjectConfig['storage']['primary'][]) => ({
@@ -607,9 +607,9 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'backup.solution',
     step: 'backup',
-    label: (t) => t.wizard.backup.solution,
+    label: (t) => t.wizard.guide.titles.backup,
     words:
-      'pbs proxmox backup server veeam bacula bareos commvault nakivo acronis andere sicherung',
+      'backup solution target pbs proxmox backup server veeam bacula bareos commvault nakivo acronis nas andere sicherung ziel',
   },
   {
     field: 'backup.product',
@@ -617,69 +617,102 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     label: (t) => t.wizard.backup.product,
     words: 'bacula bareos commvault nakivo acronis name',
     via: 'backup.solution',
-    on: (c) => c.backup.solution === 'other',
+    on: usesOther,
   },
   {
     field: 'backup.pbsPlacement',
     step: 'backup',
-    label: (t) => t.wizard.backup.placement,
-    words: 'pbs backup server location ort',
+    label: (t) => t.backups.place,
+    words: 'pbs backup server location placement ort standort',
     ...pbs,
+  },
+  {
+    field: 'backup.pbsAddress',
+    step: 'backup',
+    label: (t) => `${t.backups.kinds.pbs}: ${t.backups.address}`,
+    words: 'pbs backup server ip address adresse',
+    ...pbs,
+  },
+  {
+    field: 'backup.offsiteAddress',
+    step: 'backup',
+    label: (t) => `${t.backups.offsite}: ${t.backups.address}`,
+    words: 'offsite ip address adresse extern',
+    via: 'backup.offsiteCopy',
+    on: (c) => usesPbs(c) && c.backup.offsiteCopy,
   },
   {
     field: 'backup.dualUplink',
     step: 'backup',
-    label: (t) => t.wizard.backup.dualUplinkLabel,
-    words: 'pbs switch uplink',
+    label: (t) => t.backups.switches,
+    words: 'pbs backup server switch uplink',
     via: 'backup.solution',
   },
   {
     field: 'backup.offsiteCopy',
     step: 'backup',
-    label: (t) => t.wizard.backup.offsiteLabel,
+    label: (t) => t.backups.offsite,
     words: 'offsite 3-2-1 tape remote sync extern auslagern',
     via: 'backup.solution',
-    on: (c) => c.backup.solution !== 'none',
+    on: hasBackup,
+  },
+  {
+    field: 'backup.offsiteDiskTb',
+    step: 'backup',
+    label: (t) => `${t.backups.offsite}: ${t.backups.size}`,
+    words: 'offsite datastore size grösse extern',
+    via: 'backup.offsiteCopy',
+    on: (c) => usesPbs(c) && c.backup.offsiteCopy,
   },
   {
     field: 'backup.schedule',
     step: 'backup',
     label: (t) => t.wizard.backup.schedule,
     words: 'backup job time zeit uhrzeit',
-    ...pbs,
+    via: 'backup.solution',
+    on: (c) => plannedJobs(c).length > 0,
   },
   {
     field: 'backup.retention',
     step: 'backup',
-    label: (t) => t.wizard.guide.titles.retention,
-    words: 'prune keep daily weekly behalten aufbewahren',
+    label: (t) => t.wizard.backup.retention,
+    words: 'prune retention keep daily weekly behalten aufbewahren aufbewahrung',
+    via: 'backup.solution',
+    on: (c) => plannedJobs(c).length > 0,
+  },
+  {
+    field: 'backup.times',
+    step: 'backup',
+    label: (t) => t.backups.night.title,
+    words: 'prune garbage collection verify sync time order night nacht zeiten',
     ...pbs,
   },
   {
     field: 'backup.encrypt',
     step: 'backup',
-    label: (t) => t.wizard.backup.encryptLabel,
+    label: (t) => t.backups.encrypt,
     words: 'encryption key schlüssel verschlüsseln',
     ...pbs,
   },
   {
     field: 'backup.dataTb',
     step: 'backup',
-    label: (t) => t.wizard.backup.dataTb,
+    label: (t) => t.backups.data,
     words: 'backup datastore size grösse',
-    ...pbs,
+    via: 'backup.solution',
+    on: (c) => plannedJobs(c).length > 0,
   },
   {
     field: 'backup.changeRatePct',
     step: 'backup',
-    label: (t) => t.wizard.backup.changeRate,
-    words: 'backup datastore',
+    label: (t) => t.backups.change,
+    words: 'backup datastore change rate',
     ...pbs,
   },
   {
     field: 'backup.pbsDiskTb',
     step: 'backup',
-    label: (t) => t.wizard.backup.pbsDiskTb,
+    label: (t) => `${t.backups.kinds.pbs}: ${t.backups.size}`,
     words: 'backup datastore size grösse',
     ...pbs,
   },
@@ -695,7 +728,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     label: (t) => t.wizard.backup.restoreTestEvery,
     words: 'restore test wiederherstellung',
     via: 'backup.solution',
-    on: (c) => c.backup.solution !== 'none',
+    on: hasBackup,
   },
   {
     field: 'notifications.channel',

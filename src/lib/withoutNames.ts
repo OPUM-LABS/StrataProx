@@ -59,9 +59,12 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const renamed = new Map(allNodes(config).map((n, i) => [n.hostname, hosts[i]!.hostname]));
   delete backup.datastore;
   delete backup.product;
+  delete backup.pbsStorage;
   if (backup.jobs)
     backup.jobs = backup.jobs.map((j) => ({
       ...j,
+      // An ID can be a name somebody gave.
+      id: undefined,
       storage: j.storage && (ids.get(j.storage) ?? 'backup'),
       pool: j.pool && 'pool',
       node: j.node && (renamed.get(j.node) ?? ''),

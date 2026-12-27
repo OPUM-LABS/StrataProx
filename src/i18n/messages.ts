@@ -1,4 +1,5 @@
 import { app as deApp } from './de/app.ts';
+import { backups as deBackups } from './de/backups.ts';
 import { branding as deBranding } from './de/branding.ts';
 import { common as deCommon } from './de/common.ts';
 import { customers as deCustomers } from './de/customers.ts';
@@ -24,6 +25,7 @@ import { selfBackup as deSelfBackup } from './de/selfBackup.ts';
 import { version as deVersion } from './de/version.ts';
 import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
+import { backups } from './en/backups.ts';
 import { branding } from './en/branding.ts';
 import { common } from './en/common.ts';
 import { customers } from './en/customers.ts';
@@ -52,6 +54,7 @@ import type { Locale, Translation } from './types.ts';
 
 /** English catalog: the source of all keys. */
 export const en = {
+  backups,
   branding,
   selfBackup,
   version,
@@ -81,6 +84,7 @@ export const en = {
 export type Messages = typeof en;
 
 export const de: Translation<Messages> = {
+  backups: deBackups,
   branding: deBranding,
   selfBackup: deSelfBackup,
   version: deVersion,

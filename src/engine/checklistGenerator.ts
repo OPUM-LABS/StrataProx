@@ -1,7 +1,9 @@
 import { passthroughServers } from '../model/hardware.ts';
 import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
 import { bondNames, storageHosts } from './perServer.ts';
-import { backupJobsOf, jobCommand } from './backupJobs.ts';
+import { jobCommand } from './backupJobs.ts';
+import { later } from './backupNight.ts';
+import { PBS_ID, plannedJobs, storageOfJob, timesOf } from '../model/backupTargets.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
@@ -1099,19 +1101,25 @@ const STEPS: StepDef[] = [
   {
     id: 'backup.job',
     phase: 'backup',
-    when: (x) => x.d.usesPbs,
+    when: (x) => plannedJobs(x.c).length > 0,
     build: (x) => {
       const j = x.t['backup.job'];
-      const jobs = backupJobsOf(x.c);
+      const jobs = plannedJobs(x.c);
+      const own = x.c.backup.jobs?.length ?? 0;
+      const direct = jobs.some((job) => storageOfJob(x.c, job));
       return {
         title: j.title,
-        detail: jobs.length ? j.detailJobs(jobs.length) : j.detail(x.c.backup.schedule),
+        detail: [
+          own ? j.detailJobs(own) : j.detail(x.c.backup.schedule),
+          ...(direct ? [j.detailStorage] : []),
+        ].join(' '),
         commands: [
-          ...(jobs.length
-            ? jobs.map(jobCommand)
-            : [
-                `pvesh create /cluster/backup --schedule '${x.c.backup.schedule}' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'`,
-              ]),
+          // On a cluster that was read, the backup server has the name it has there.
+          ...jobs.map((job) =>
+            jobCommand(
+              x.c.meta.running || storageOfJob(x.c, job) ? job : { ...job, storage: PBS_ID },
+            ),
+          ),
           `pvesh get /cluster/backup   ${j.listComment}`,
         ].join('\n'),
       };
@@ -1128,9 +1136,9 @@ const STEPS: StepDef[] = [
         detail: m.detail(x.c.backup.encrypt),
         commands: [
           m.onPbs,
-          `proxmox-backup-manager prune-job create keep --store ${pbsStore(x.c)} --schedule '02:00' ${keepOptions(x.c.backup.retention)}`,
-          `proxmox-backup-manager datastore update ${pbsStore(x.c)} --gc-schedule '03:00'`,
-          `proxmox-backup-manager verify-job create verify --store ${pbsStore(x.c)} --schedule 'sat 05:00' --ignore-verified true --outdated-after 30`,
+          `proxmox-backup-manager prune-job create keep --store ${pbsStore(x.c)} --schedule '${timesOf(x.c).prune}' ${keepOptions(x.c.backup.retention)}`,
+          `proxmox-backup-manager datastore update ${pbsStore(x.c)} --gc-schedule '${timesOf(x.c).gc}'`,
+          `proxmox-backup-manager verify-job create verify --store ${pbsStore(x.c)} --schedule '${timesOf(x.c).verify}' --ignore-verified true --outdated-after 30`,
         ].join('\n'),
       };
     },
@@ -1160,7 +1168,11 @@ const STEPS: StepDef[] = [
     build: (x) => {
       const o = x.t['backup.offsite'];
       if (!x.d.usesPbs)
-        return { title: o.title, detail: x.d.usesOther ? o.detailOther : o.detailVeeam };
+        return {
+          title: o.title,
+          detail: x.d.onlyStorage ? o.detailStorage : x.d.usesOther ? o.detailOther : o.detailVeeam,
+        };
+      const { sync } = timesOf(x.c);
       return {
         title: o.title,
         detail: o.detailPbs(x.c.backup.encrypt),
@@ -1171,12 +1183,12 @@ const STEPS: StepDef[] = [
           `proxmox-backup-manager user generate-token sync@pbs offsite   ${o.secretComment}`,
           `proxmox-backup-manager acl update /datastore/${pbsStore(x.c)} DatastoreReader --auth-id 'sync@pbs!offsite'`,
           '',
-          o.onOffsite,
+          x.c.backup.offsiteAddress ? `${o.onOffsite} (${x.c.backup.offsiteAddress})` : o.onOffsite,
           'proxmox-backup-manager datastore create store1 /mnt/datastore/store1',
           o.remoteComment(x.c.backup.pbsAddress || '<PBS-IP>'),
-          `proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store ${pbsStore(x.c)} --schedule '05:00' --remove-vanished false`,
-          `proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' ${keepOptions(x.c.backup.retention)}`,
-          "proxmox-backup-manager datastore update store1 --gc-schedule '08:00'",
+          `proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store ${pbsStore(x.c)} --schedule '${sync}' --remove-vanished false`,
+          `proxmox-backup-manager prune-job create keep --store store1 --schedule '${later(sync, 120)}' ${keepOptions(x.c.backup.retention)}`,
+          `proxmox-backup-manager datastore update store1 --gc-schedule '${later(sync, 180)}'`,
         ].join('\n'),
       };
     },
@@ -1874,11 +1886,12 @@ const STEPS: StepDef[] = [
     when: (x) => x.d.hasBackup,
     build: (x) => ({
       title: x.t['operate.backup-check'].title,
-      detail: x.d.usesPbs
-        ? x.t['operate.backup-check'].detail
-        : x.t['operate.backup-check'].detailOther(
-            x.d.usesVeeam ? 'Veeam' : (x.c.backup.product ?? ''),
-          ),
+      detail:
+        x.d.usesPbs || x.d.onlyStorage
+          ? x.t['operate.backup-check'].detail
+          : x.t['operate.backup-check'].detailOther(
+              x.d.usesVeeam ? 'Veeam' : (x.c.backup.product ?? ''),
+            ),
       every: 'week',
     }),
   },
@@ -1900,16 +1913,17 @@ const STEPS: StepDef[] = [
     build: (x) => ({
       title: x.t['operate.restore-test'].title,
       detail: x.t['operate.restore-test'].detail,
-      commands: x.d.usesPbs
-        ? [
-            'pvesm list <BACKUP-STORAGE> --content backup',
-            'qmrestore <VOLID> 9999 --unique 1 --storage <STORAGE>',
-            `qm config 9999 | grep ^net   ${x.t['operate.restore-test'].isolateComment}`,
-            "qm set 9999 --net0 '<NET0>,link_down=1'",
-            'qm start 9999',
-            'qm stop 9999 && qm destroy 9999',
-          ].join('\n')
-        : undefined,
+      commands:
+        x.d.usesPbs || x.d.onlyStorage
+          ? [
+              'pvesm list <BACKUP-STORAGE> --content backup',
+              'qmrestore <VOLID> 9999 --unique 1 --storage <STORAGE>',
+              `qm config 9999 | grep ^net   ${x.t['operate.restore-test'].isolateComment}`,
+              "qm set 9999 --net0 '<NET0>,link_down=1'",
+              'qm start 9999',
+              'qm stop 9999 && qm destroy 9999',
+            ].join('\n')
+          : undefined,
       every: x.c.operations.restoreTestEvery,
     }),
   },

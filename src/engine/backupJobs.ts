@@ -34,9 +34,11 @@ export function readRetention(prune: string | undefined): Retention | null {
 }
 
 /** One job as the cluster has it; null when the project cannot hold it. */
-export function readJob(props: Record<string, string>): BackupJob | null {
+export function readJob(props: Record<string, string>, id?: string): BackupJob | null {
   const all = props.all === '1';
+  const known = BackupJobSchema.shape.id.safeParse(id);
   const parsed = BackupJobSchema.safeParse({
+    ...(known.success && known.data ? { id: known.data } : {}),
     schedule: props.schedule ?? '',
     storage: props.storage ?? '',
     all,
@@ -103,7 +105,7 @@ export function jobCommand(job: BackupJob): string {
       .join(',') ||
       'keep-all=1');
   return [
-    `pvesh create /cluster/backup --schedule '${job.schedule}'`,
+    `pvesh create /cluster/backup${job.id ? ` --id ${job.id}` : ''} --schedule '${job.schedule}'`,
     job.storage && `--storage ${job.storage}`,
     job.all
       ? `--all 1${job.guests.length ? ` --exclude ${job.guests.join(',')}` : ''}`

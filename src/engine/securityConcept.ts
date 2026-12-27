@@ -1,3 +1,4 @@
+import { storageTargets } from '../model/backupTargets.ts';
 import { answerOf, openQuestions, questionTopic, type QuestionId } from './confirm.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -242,6 +243,12 @@ export function securityConcept(
         told('certificate') && s.certificate === 'self-signed' && o.ownCertificate,
         d.usesVeeam && o.veeamEncryption,
         d.usesOther && o.otherEncryption(b.product ?? ''),
+        storageTargets(config).length > 0 &&
+          o.storageBackupsPlain(
+            storageTargets(config)
+              .map((p) => p.id)
+              .join(', '),
+          ),
       ],
     },
     backup: {

@@ -1,3 +1,4 @@
+import { hasBackup, usesPbs } from '../model/backupTargets.ts';
 import type { HelpId } from './lineHelp.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { nodeCompute } from '../model/derive.ts';
@@ -525,7 +526,7 @@ export function verifyServers(
     }
 
     // Backup storage reachable from this server.
-    if (config.backup.solution === 'pbs' || config.backup.solution === 'pbs+veeam') {
+    if (usesPbs(config)) {
       const pbs = (storages ?? []).filter((s) => s.type === 'pbs');
       if (storages === null) add(lines, 'backup.pbs-connect', 'unknown', t.storageUnknown);
       else if (pbs.length === 0) add(lines, 'backup.pbs-connect', 'fail', t.pbsMissing);
@@ -591,7 +592,7 @@ export function verifyServers(
     ...(config.cluster.haRequired ? (['ha'] as const) : []),
     ...(config.network.stack === 'sdn' ? (['sdn'] as const) : []),
     'firewall',
-    ...(config.backup.solution === 'none' ? [] : (['backupJob'] as const)),
+    ...(hasBackup(config) ? (['backupJob'] as const) : []),
   ];
   // The oldest one says how old the result is.
   const oldest = read.map((f) => f.collectedAt).sort()[0] ?? '';

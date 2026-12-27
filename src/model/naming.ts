@@ -10,6 +10,7 @@ import {
   switchRoom,
   type Room,
 } from './derive.ts';
+import { hasBackup } from './backupTargets.ts';
 import { onHba, planStorages } from './extraStorage.ts';
 import { isRouterDevice, isRouterPair, routerOf } from './router.ts';
 import type { DeviceType, ProjectConfig } from './schema.ts';
@@ -169,7 +170,7 @@ export function nameableDevices(
   if (backup.solution.includes('pbs'))
     add('pbs', 'pbs', backup.pbsPlacement === 'remote' ? 'offsite' : config.rooms.backup);
   if (backup.solution.includes('veeam')) add('veeam', 'veeam', config.rooms.backup);
-  if (backup.solution !== 'none' && backup.offsiteCopy) add('offsite', 'offsite', 'offsite');
+  if (hasBackup(config) && backup.offsiteCopy) add('offsite', 'offsite', 'offsite');
   if (cluster.deployment === 'cluster' && cluster.qdevice === 'available')
     add('qdevice', 'qdevice', qdeviceRoom(config));
   if (power.ups !== 'none') {

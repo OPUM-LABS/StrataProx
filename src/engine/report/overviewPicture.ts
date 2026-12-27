@@ -1,3 +1,4 @@
+import { storageTargets } from '../../model/backupTargets.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { isMetro, isTwoSites, serversAt, siteName, SITE_LETTER } from '../../model/derive.ts';
@@ -294,7 +295,7 @@ export function overviewSvg(
     const place = d.usesPbs ? backup.pbsPlacement : 'dedicated';
     const lines = [
       ...wrap(
-        unknownPlace ? t.placeUnknown : d.usesOther ? t.placeOther(backup.product ?? '') : place === 'vm' ? t.placeVm : place === 'remote' ? t.placeRemote : t.placeOwn, // prettier-ignore
+        unknownPlace ? t.placeUnknown : d.onlyStorage ? t.placeStorage(storageTargets(config).map((p) => p.id).join(', ')) : d.usesOther && !d.usesPbs ? t.placeOther(backup.product ?? '') : place === 'vm' ? t.placeVm : place === 'remote' ? t.placeRemote : t.placeOwn, // prettier-ignore
         sideChars,
       ),
       ...(reach && !open.has('retention') ? wrap(t.reach(reach), sideChars) : []),

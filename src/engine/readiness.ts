@@ -109,7 +109,7 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   if (!derive(config).hasBackup)
     return accepted(project, id, 'backup.none') ?? { id, state: 'missing', why: 'none' };
   if (noGuestsYet(project.servers)) return { id, state: 'later', why: 'noGuests' };
-  if (!derive(config).usesPbs) {
+  if (!derive(config).usesPbs && derive(config).ownJobs) {
     const at = project.ready?.guests;
     if (at && !older(at, LOOKED_DAYS, now)) return { id, state: 'ok', why: 'looked', at };
     return { id, state: 'unknown', why: derive(config).usesOther ? 'other' : 'veeam' };

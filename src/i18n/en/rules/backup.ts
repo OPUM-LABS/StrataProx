@@ -13,7 +13,7 @@ export const backup = {
     detailJobs:
       'The backup jobs write full copies to a storage. They work, but each one needs the whole space again, nothing checks them later, and whoever controls the servers can delete them. A Proxmox Backup Server stores only what changed, verifies it and keeps it apart.',
     detail:
-      'HA, RAID, Ceph replication and snapshots protect against hardware failure — not against deletion, corruption, ransomware or a lost cluster. Plan a Proxmox Backup Server, or enter the product that makes your backups as “Another backup solution”.',
+      'HA, RAID, Ceph replication and snapshots protect against hardware failure — not against deletion, corruption, ransomware or a lost cluster. Add a target under Backup: a Proxmox Backup Server, a NAS, or the product that makes your backups.',
   },
   'backup.pbs-in-cluster': {
     label: 'Backup server independent of the cluster',
@@ -34,12 +34,14 @@ export const backup = {
       'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: add a PBS sync job to a remote PBS (or a Veeam backup copy job) at another site.',
     detailOther:
       'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: let your backup solution keep a second copy at another site.',
+    detailStorage:
+      'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: let the NAS copy them to a second device at another site.',
   },
   'backup.single-uplink': {
     label: 'Backup server on both switches',
     title: 'The backup server hangs on one switch',
     detail:
-      'If that switch fails, the backup server is cut off: backups pause and nothing can be restored until the switch is back. Give it a second NIC on the other switch (Backup → Backup server on both switches).',
+      'If that switch fails, the backup server is cut off: backups pause and nothing can be restored until the switch is back. Give it a second NIC on the other switch (Backup → the backup server → Cabled to).',
   },
   'backup.slow-line': {
     label: 'Speed of the way to the backup server',
@@ -99,6 +101,34 @@ export const backup = {
     maybeTitle: 'The datastore could become tight',
     detail: (disk: string, usual: string, most: string) =>
       `The datastore has ${disk} TB. The kept backups usually need about ${usual} TB and at most about ${most} TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate.`,
+  },
+  'backup.storage-size': {
+    label: 'Backups fit on the storage and in the copy',
+    title: (ids: string) => `The backups do not fit: ${ids}`,
+    offsite: 'offsite copy',
+    needs: (id: string, has: string, usual: string) =>
+      `${id}: ${has} TB for backups, usually about ${usual} TB needed.`,
+    full: 'Straight to a storage, every backup is a full copy, only compressed.',
+    what: 'Add disk space, keep fewer backups, or back up fewer guests there. 20 % are to stay free.',
+  },
+  'backup.night': {
+    label: 'The work of the night is in a good order',
+    title: {
+      order: 'The night runs in the wrong order',
+      close: 'Two jobs of the night run at the same time',
+    },
+    detail: {
+      order: (first: string, at: string, second: string, then: string) =>
+        `In this order, ${first} (${at}) works on the state of the day before: ${second} comes only at ${then}. The order is: back up, delete the old ones, free their space, copy.`,
+      close: (first: string, at: string, second: string, then: string) =>
+        `Less than an hour apart: ${first} (${at}) and ${second} (${then}). They slow each other down, and the later one may miss what the first has not finished.`,
+    },
+    steps: {
+      backup: 'the backup',
+      prune: 'deleting the old ones',
+      gc: 'freeing the space',
+      sync: 'the offsite copy',
+    },
   },
   'operations.no-alerts': {
     label: 'Failures are reported',

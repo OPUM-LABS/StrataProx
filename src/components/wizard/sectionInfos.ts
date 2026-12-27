@@ -1,3 +1,4 @@
+import { plannedJobs } from '../../model/backupTargets.ts';
 import { channelsOf } from '../../engine/notifications.ts';
 import { spaceText } from './outcomes.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
@@ -91,9 +92,14 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
     [s.bootDisk, s.bootDiskGb, s.bootSsd, s.dataSsd],
     [s.ceph, s.zfs, s.local, s.extra.map((e) => [e.disks, e.diskNodes, e.ssd])],
   ],
-  backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.encrypt, b.dualUplink],
-  retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs],
-  datastore: ({ backup: b }) => [b.dataTb, b.changeRatePct, b.pbsDiskTb],
+  backup: ({ backup: b }) => [
+    [b.solution, b.pbsPlacement, b.offsiteCopy, b.encrypt, b.dualUplink],
+    [b.pbsDiskTb, b.offsiteDiskTb ?? 0],
+  ],
+  retention: ({ backup: b }) => [
+    [b.schedule, b.retention, b.jobs, b.times],
+    [b.dataTb, b.changeRatePct],
+  ],
   operate: ({ operations: o }) => [o.updateEvery, o.restoreTestEvery],
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
@@ -121,8 +127,7 @@ const DEFAULT_OF = Object.fromEntries(
 const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
   mode: (c) => c.meta.running !== true,
   rooms: () => true,
-  retention: (c) => c.backup.solution.includes('pbs'),
-  datastore: (c) => c.backup.solution.includes('pbs'),
+  retention: (c) => plannedJobs(c).length > 0,
 };
 
 /** Where each section stands, in the order of the page. */
@@ -131,7 +136,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['cluster', ['compute', 'load', 'licensing']],
   ['storage', ['storage', 'disks']],
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
-  ['backup', ['backup', 'retention', 'datastore']],
+  ['backup', ['backup', 'retention']],
   ['rooms', ['rooms', 'racks', 'power']],
   ['operations', ['alerts', 'admins', 'operate', 'security', 'monitoring']],
 ];
@@ -290,15 +295,16 @@ export function sectionInfos(
       ...dataDisks,
     ),
     backup: join(
-      backupLabel(backup, t.common.labels.backupSolution),
-      backup.solution !== 'none' && backup.offsiteCopy && w.guide.rail.offsite,
+      backupLabel(config, t.common.labels.backupSolution),
+      d.hasBackup && backup.offsiteCopy && w.guide.rail.offsite,
       d.usesPbs && backup.encrypt && s.encrypted,
     ),
     retention: join(
-      backup.jobs?.length ? s.jobs(backup.jobs.length) : backup.schedule,
-      s.keeps(last + daily + weekly + monthly + yearly),
+      (backup.jobs?.length ?? 0) > 1
+        ? s.jobs(backup.jobs!.length)
+        : plannedJobs(config)[0]?.schedule,
+      d.usesPbs && s.keeps(last + daily + weekly + monthly + yearly),
     ),
-    datastore: backup.dataTb > 0 ? s.data(num(formatTb(backup.dataTb))) : s.notGiven,
     operate: s.upkeep(
       every[config.operations.updateEvery],
       every[config.operations.restoreTestEvery],

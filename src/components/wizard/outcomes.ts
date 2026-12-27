@@ -149,20 +149,20 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
           ]
         : [{ tone: 'good', text: o.bootSurvives }];
 
-  const backupOut: Outcome[] =
-    backup.solution === 'none'
-      ? [{ tone: 'warn', text: o.noBackup }]
-      : [
-          ...(d.usesPbs ? [{ tone: 'good' as const, text: o.pbsDedup }] : []),
-          ...(d.usesOther ? [{ tone: 'neutral' as const, text: o.otherBackup }] : []),
-          backup.offsiteCopy
-            ? config.rooms.offsite === 'building'
-              ? { tone: 'neutral' as const, text: o.offsiteBuilding }
-              : { tone: 'good' as const, text: o.offsite }
-            : d.usesPbs && !d.usesVeeam && backup.pbsPlacement === 'remote'
-              ? { tone: 'good' as const, text: o.offsiteRemote }
-              : { tone: 'warn' as const, text: o.noOffsite },
-        ];
+  const backupOut: Outcome[] = !d.hasBackup
+    ? [{ tone: 'warn', text: o.noBackup }]
+    : [
+        ...(d.usesPbs ? [{ tone: 'good' as const, text: o.pbsDedup }] : []),
+        ...(d.usesOther ? [{ tone: 'neutral' as const, text: o.otherBackup }] : []),
+        ...(d.onlyStorage ? [{ tone: 'neutral' as const, text: o.fullCopies }] : []),
+        backup.offsiteCopy
+          ? config.rooms.offsite === 'building'
+            ? { tone: 'neutral' as const, text: o.offsiteBuilding }
+            : { tone: 'good' as const, text: o.offsite }
+          : d.usesPbs && !d.usesVeeam && backup.pbsPlacement === 'remote'
+            ? { tone: 'good' as const, text: o.offsiteRemote }
+            : { tone: 'warn' as const, text: o.noOffsite },
+      ];
 
   /** What stands on something nobody confirmed is no good news yet. */
   const open = new Set<QuestionId>(openQuestions(config));
@@ -271,13 +271,12 @@ export function railSummaries(
       space !== null && spaceText(space, t),
       space === null && boot,
     ]),
-    backup:
-      backup.solution === 'none'
-        ? r.noBackup
-        : join([
-            backupLabel(backup, t.common.labels.backupSolution),
-            backup.offsiteCopy && r.offsite,
-          ]),
+    backup: !d.hasBackup
+      ? r.noBackup
+      : join([
+          backupLabel(config, t.common.labels.backupSolution),
+          backup.offsiteCopy && r.offsite,
+        ]),
     rooms: join([
       isTwoSites(config) ? r.twoRooms : r.oneRoom,
       config.racks !== undefined &&

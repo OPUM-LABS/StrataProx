@@ -1,3 +1,4 @@
+import { hasBackup } from '../model/backupTargets.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { formatEuro, licensing } from '../model/licensing.ts';
@@ -135,8 +136,9 @@ export function compareInWords(a: ProjectData, b: ProjectData, locale: Locale = 
   const { cluster: ca, backup: ba, meta: ma } = x.config;
   const { cluster: cb, backup: bb, meta: mb } = y.config;
   has(ca.haRequired, cb.haRequired, t.ha);
-  has(ba.solution !== 'none', bb.solution !== 'none', t.backup);
-  if (ba.solution !== 'none' && bb.solution !== 'none')
+  const both = hasBackup(x.config) && hasBackup(y.config);
+  has(hasBackup(x.config), hasBackup(y.config), t.backup);
+  if (both)
     if (x.confirmed('offsite') && y.confirmed('offsite'))
       has(ba.offsiteCopy, bb.offsiteCopy, t.offsite);
 
@@ -160,8 +162,8 @@ export function compareInWords(a: ProjectData, b: ProjectData, locale: Locale = 
   const { primaryStorage, backupSolution } = M.common.labels;
   const [pa, pb] = [x.config.storage.primary, y.config.storage.primary];
   if (pa !== pb) out.other.push(t.storage(primaryStorage[pa], primaryStorage[pb]));
-  if (ba.solution !== bb.solution && ba.solution !== 'none' && bb.solution !== 'none')
-    out.other.push(t.backupWith(backupLabel(ba, backupSolution), backupLabel(bb, backupSolution)));
+  const [wa, wb] = [backupLabel(x.config, backupSolution), backupLabel(y.config, backupSolution)];
+  if (both && wa !== wb) out.other.push(t.backupWith(wa, wb));
   if (x.guests !== y.guests) out.other.push(t.guests(x.guests, y.guests));
 
   const only = (mine: Side, theirs: Side) =>

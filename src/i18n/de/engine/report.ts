@@ -318,6 +318,7 @@ export const report: Translation<typeof en> = {
     mirror: 'gespiegelt',
     backup: 'Backups',
     placeOwn: 'Auf einem eigenen Gerät',
+    placeStorage: (ids) => `Auf dem Speicher ${ids}`,
     placeVm: 'Auf denselben Servern',
     placeRemote: 'An einem anderen Ort',
     placeUnknown: 'Ort nicht bestätigt',
@@ -576,6 +577,8 @@ export const report: Translation<typeof en> = {
     offsite: 'Zweite Kopie',
     offsitePlace: { external: 'In einem anderen Gebäude', building: 'Im selben Gebäude' },
     encrypted: 'Verschlüsselt',
+    direct: 'Direkt auf einen Speicher',
+    offsiteSize: 'Grösse der zweiten Kopie',
     space: 'Platz auf dem Backup-Server',
     inUse: (used, all, at) => `${used} von ${all} belegt am ${at}`,
     dedup: (factor) => `Deduplizierung ${factor} ×`,
@@ -660,6 +663,8 @@ export const report: Translation<typeof en> = {
       disksPartly: 'Nur die Datendisks von Ceph sind verschlüsselt, die übrigen nicht.',
       ownCertificate: 'Die Weboberfläche verwendet ihr eigenes Zertifikat, vor dem Browser warnen.',
       veeamEncryption: 'Die Verschlüsselung der Veeam-Backups wird in Veeam eingestellt.',
+      storageBackupsPlain: (ids) =>
+        `Die Backups auf ${ids} sind nicht verschlüsselt: Wer an diesen Speicher kommt, kann sie lesen.`,
       otherEncryption: (name) =>
         `Die Verschlüsselung der Backups wird in ${name || 'der Backup-Lösung'} eingestellt.`,
       server: 'Fällt ein Server aus, stehen einige oder alle Systeme still.',

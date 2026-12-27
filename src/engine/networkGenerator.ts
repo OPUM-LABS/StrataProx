@@ -456,7 +456,7 @@ export function planNetwork(
   if (ceph && !roleLinks.has('cephCluster')) {
     notes.push(t.cephSingleNetwork);
   }
-  if (d.hasBackup) {
+  if (d.hasBackup && !d.onlyStorage) {
     notes.push(t.backupOnManagement);
   }
   if (

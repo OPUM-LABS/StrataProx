@@ -1,3 +1,4 @@
+import { plannedJobs } from '../model/backupTargets.ts';
 import { UPS_TROUBLES } from './upsGuide.ts';
 import { guestGuide } from './guestGuide.ts';
 import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
@@ -264,7 +265,12 @@ function wizardSections(config: ProjectConfig): Section[] {
     ],
     ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
     ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
-    ['backup', 'backup', g('backup')],
+    [
+      'backup',
+      'backup',
+      g('backup'),
+      'backup solution target pbs veeam nas datastore size backup-lösung ziel grösse',
+    ],
     ...(config.backup.solution.includes('pbs') && config.meta.running && !config.meta.built
       ? ([
           [
@@ -275,8 +281,15 @@ function wizardSections(config: ProjectConfig): Section[] {
           ],
         ] as Section[])
       : []),
-    ...(config.backup.solution.includes('pbs')
-      ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
+    ...(plannedJobs(config).length > 0
+      ? ([
+          [
+            'backup',
+            'retention',
+            g('retention'),
+            'backup job schedule prune night keep zeitplan aufbewahrung nacht',
+          ],
+        ] as Section[])
       : []),
     ['rooms', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
     ['rooms', 'racks', g('racks'), 'rack cabinet serverschrank schrank höheneinheit units pdu'],

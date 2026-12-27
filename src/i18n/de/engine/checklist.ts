@@ -554,6 +554,8 @@ export const checklist: Translation<typeof en> = {
       `Alle Gäste, im Snapshot-Modus (ohne Unterbrechung), um ${schedule}. Neue Gäste sind automatisch dabei. Die Aufbewahrung hält der Prune-Job auf dem PBS.`,
     detailJobs: (n) =>
       `${n === 1 ? 'Ein Job' : `${n} Jobs`} wie im Plan, im Snapshot-Modus (ohne Unterbrechung). Ein Job mit einer Liste von Gästen lässt neue aus, bis sie eingetragen sind.`,
+    detailStorage:
+      'Backups auf einen Speicher sind volle Kopien. Dort löscht der Job selbst die alten.',
     listComment: '# der Job und sein nächster Lauf',
   },
   'backup.pbs-maintenance': {
@@ -566,6 +568,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Offsite-Kopie einrichten',
     detailPbs: (encrypt) =>
       `Der Offsite-PBS holt die Backups jede Nacht mit einem Nur-Lese-Token und hält dieselbe Aufbewahrung${encrypt ? '. Die Backups bleiben dort verschlüsselt: Der Offsite-Standort sieht die Daten nie' : ''}.`,
+    detailStorage:
+      'Lass das NAS seine Backups auf ein zweites Gerät am anderen Ort kopieren (Replikation oder dorthin gesendete Snapshots), und prüfe, dass sie dort ankommen.',
     detailVeeam: 'Einen Veeam-Backup-Copy-Job zum Offsite-Repository anlegen.',
     detailOther:
       'Die Backup-Lösung eine zweite Kopie am anderen Standort halten lassen und prüfen, dass sie dort ankommt.',

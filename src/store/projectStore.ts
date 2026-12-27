@@ -240,6 +240,8 @@ export interface ProjectState extends ProjectData {
   removeGuest: (id: number) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
   setCephNode: (node: number, layout: OsdLayout | null) => void;
+  /** An edit of model/backupEdit.ts, or of storageEdit.ts for a storage with backups. */
+  changeBackup: (edit: (c: Config) => Config) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
   updateFeatures: (patch: Partial<Config['backup']['features']>) => void;
 
@@ -871,6 +873,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               if (Object.keys(all).length === 0) Reflect.deleteProperty(network, 'nodeNicNames');
               return { ...c, network };
             }),
+          changeBackup: (edit) => setConfig(edit),
           updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),
           updateFeatures: (patch) =>
             setConfig((c) => ({

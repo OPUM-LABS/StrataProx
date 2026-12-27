@@ -32,6 +32,9 @@ import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
 import { encryptionKeyLines, jobWaitsLines } from './oldKey.ts';
 import { osdLayout, cephRelease } from './cephCapacity.ts';
+import { jobCommand } from './backupJobs.ts';
+import type { BackupJob } from '../model/schema.ts';
+import { PBS_ID, plannedJobs, storageOfJob, storageTargets } from '../model/backupTargets.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { DEFAULT_SAFETY_MINUTES } from './netback.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -1185,6 +1188,28 @@ export function renderClusterScript(
 
   const commandsOf = (id: string) => commandLines(steps.find((s) => s.id === id)?.commands);
   const pbs = commandsOf('backup.pbs-connect').find((l) => l.startsWith('pvesm add pbs'));
+  /** One job, unless it is there: by its ID, or by what it does where it has none. */
+  const jobLines = (job: BackupJob, waits: string[]): string[] => {
+    const to = job.storage;
+    const alike = jobs.filter((j) => !j.id && j.storage === to);
+    const same = job.id
+      ? [`"id":"${job.id}"`]
+      : [`"storage":"${to}"`, ...(alike.length > 1 ? [`"schedule":"${job.schedule.replace(/ /g, '')}"`] : [])]; // prettier-ignore
+    return [
+      `  if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" ${same.map(sq).join(' ')}; then`,
+      `    ${to === PBS_ID && jobs.length === 1 ? msg(m.jobExists) : msg(m.jobThere, to, sq(job.schedule))}`,
+      ...waits,
+      '  else',
+      // A pool or a server it names may not be there yet.
+      `    run "$FIRST" ${jobCommand(job)}${job.pool || job.node ? ` || LATER+=(${sq(t.later.job(job.schedule, to))})` : ''}`,
+      '  fi',
+    ];
+  };
+  // The script itself makes the backup server's storage, under this name.
+  const jobs = plannedJobs(config).map((j) =>
+    storageOfJob(config, j) ? j : { ...j, storage: PBS_ID },
+  );
+  const direct = storageTargets(config);
   if (pbs) {
     covers.push('backup.pbs-connect', 'backup.job');
     out.push(
@@ -1207,16 +1232,23 @@ export function renderClusterScript(
         ]),
       );
     }
-    const job = commandsOf('backup.job').find((l) => l.startsWith('pvesh create'))!;
-    out.push(
-      `  if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then`,
-      `    ${msg(m.jobExists)}`,
-      ...(autogen ? jobWaitsLines(t) : []),
-      '  else',
-      `    run "$FIRST" ${job.replace(/\s{3}#.*$/, '')}`,
-      '  fi',
-      'fi',
-    );
+    const waits = autogen ? jobWaitsLines(t) : [];
+    const mine = jobs.filter((j) => j.storage === PBS_ID);
+    out.push(...mine.flatMap((j) => jobLines(j, waits)), ...(mine.length || autogen ? [] : ['  :']), 'fi'); // prettier-ignore
+  }
+  if (direct.length > 0) {
+    if (!pbs) {
+      covers.push('backup.job');
+      out.push(...section(t.sections.backup));
+    }
+    for (const { id } of direct)
+      out.push(
+        `if [ "$APPLY" -eq 1 ] && ! storage_exists ${id}; then`,
+        `  ${msg(m.jobNoStorage, id)}`,
+        'else',
+        ...jobs.filter((j) => j.storage === id).flatMap((j) => jobLines(j, [])),
+        'fi',
+      );
   }
 
   // ------------------------------------------------------------------ every server

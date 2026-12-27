@@ -302,6 +302,7 @@ export const report = {
     mirror: 'mirrored',
     backup: 'Backups',
     placeOwn: 'On a device of its own',
+    placeStorage: (ids: string) => `On the storage ${ids}`,
     placeVm: 'On the same servers',
     placeRemote: 'In another place',
     placeUnknown: 'Place not confirmed',
@@ -547,6 +548,8 @@ export const report = {
     offsite: 'Second copy',
     offsitePlace: { external: 'In another building', building: 'In the same building' },
     encrypted: 'Encrypted',
+    direct: 'Straight to a storage',
+    offsiteSize: 'Size of the second copy',
     space: 'Space on the backup server',
     inUse: (used: string, all: string, at: string) => `${used} of ${all} in use on ${at}`,
     dedup: (factor: string) => `deduplication ${factor} ×`,
@@ -627,6 +630,8 @@ export const report = {
       disksPartly: 'Only the Ceph data disks are encrypted, the other ones are not.',
       ownCertificate: 'The web interface uses its own certificate, which browsers warn about.',
       veeamEncryption: 'The encryption of the Veeam backups is set in Veeam.',
+      storageBackupsPlain: (ids: string) =>
+        `The backups on ${ids} are not encrypted: whoever reaches that storage can read them.`,
       otherEncryption: (name: string) =>
         `The encryption of the backups is set in ${name || 'the backup solution'}.`,
       server: 'If a server fails, some or all systems stop.',

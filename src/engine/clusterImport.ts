@@ -23,6 +23,8 @@ import { BackupSchema, CephSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
+import { backupStorages, PBS_ID, storageOfJob } from '../model/backupTargets.ts';
+import { MAX_BACKUP_JOBS } from '../model/schema.ts';
 import { withGuestLoad } from './guestLoad.ts';
 import { mappingsOf, severalDevices, usedDevice } from './deviceChoice.ts';
 import { byServer } from './perServer.ts';
@@ -1680,6 +1682,8 @@ class Importer {
     const target = servers.find((s) => jobs.some((j) => j.props.storage === s.id)) ?? servers[0];
     if (target) {
       backup.solution = 'pbs';
+      if (target.id !== PBS_ID && StorageIdSchema.safeParse(target.id).success)
+        backup.pbsStorage = target.id;
       const server = target.props.server ?? '';
       const ip = isIp(server) ? server : (this.ref.hosts.get(server) ?? '');
       backup.pbsAddress = ip;
@@ -1697,8 +1701,8 @@ class Importer {
       }
       if (!ip)
         this.add('unclear', 'backup', t.pbsByName(server || '?'), {
-          step: 'network',
-          field: 'network.addressing.devices',
+          step: 'backup',
+          field: 'backup.pbsAddress',
         });
       if (servers.length > 1)
         this.add('unclear', 'backup', t.morePbs(servers.map((s) => s.id).join(', ')), to);
@@ -1713,8 +1717,11 @@ class Importer {
       } else this.add('missing', 'backup', t.pbsPlacement, placeTo);
     } else {
       backup.solution = 'none';
-      const where = [...new Set(jobs.map((j) => j.props.storage).filter(Boolean))].join(', ');
-      this.add('unclear', 'backup', where ? t.vzdumpOnly(where) : t.noPbs, to);
+      const known = new Set(backupStorages(config).map((p) => p.id));
+      const targets = [...new Set(jobs.map((j) => j.props.storage).filter(Boolean))];
+      const where = targets.filter((id) => !known.has(id!)).join(', ');
+      if (where || targets.length === 0)
+        this.add('unclear', 'backup', where ? t.vzdumpOnly(where) : t.noPbs, to);
     }
 
     const job =
@@ -1729,8 +1736,9 @@ class Importer {
     else {
       const schedule = job.props.schedule ?? '';
       if (CalendarEventSchema.safeParse(schedule).success) backup.schedule = schedule;
-      const read = jobs.flatMap((j) => readJob(j.props) ?? []);
-      const kept = target && jobsToKeep(read);
+      const read = jobs.flatMap((j) => readJob(j.props, j.id) ?? []);
+      const direct = read.filter((j) => storageOfJob(config, j));
+      const kept = target ? jobsToKeep(read) : direct.length ? direct.slice(0, MAX_BACKUP_JOBS) : undefined; // prettier-ignore
       if (kept) backup.jobs = kept;
       for (const j of read) this.add('found', 'backup', this.job(j), jobTo);
       if (read.length < jobs.length)

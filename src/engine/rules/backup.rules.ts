@@ -1,3 +1,6 @@
+import { storageTargets } from '../../model/backupTargets.ts';
+import { backupNight, nightProblem } from '../backupNight.ts';
+import { roomForBackups, storageBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
 import { channelsOf } from '../notifications.ts';
 import { rackPlan } from '../rackPlan.ts';
@@ -42,10 +45,10 @@ export const backupRules: Rule[] = [
     step: 'backup',
     field: 'backup.solution',
     docs: DOCS.backupJobs,
-    evaluate: ({ config, live, t }): RuleHit | null | undefined => {
+    evaluate: ({ config, d, live, t }): RuleHit | null | undefined => {
       if (config.backup.solution !== 'none') return null;
       // An import without a backup server: the jobs can still write to another storage.
-      const jobs = config.meta.running ? live?.setup?.backupJobs : 0;
+      const jobs = d.onlyStorage ? 1 : config.meta.running ? live?.setup?.backupJobs : 0;
       if (jobs === null || jobs === undefined) return undefined;
       return jobs
         ? {
@@ -97,9 +100,11 @@ export const backupRules: Rule[] = [
       return {
         severity: 'warning',
         title: t.backup['backup.no-offsite'].title,
-        detail: d.usesOther
-          ? t.backup['backup.no-offsite'].detailOther
-          : t.backup['backup.no-offsite'].detail,
+        detail: d.onlyStorage
+          ? t.backup['backup.no-offsite'].detailStorage
+          : d.usesOther && !d.usesPbs
+            ? t.backup['backup.no-offsite'].detailOther
+            : t.backup['backup.no-offsite'].detail,
         inputs: { offsite: false, solution: config.backup.solution },
       };
     },
@@ -153,7 +158,9 @@ export const backupRules: Rule[] = [
     field: 'network.portLayout',
     docs: DOCS.migrationNetwork,
     evaluate: ({ config, d, t }): RuleHit | null | undefined => {
-      if (!d.hasBackup || (d.usesPbs && config.backup.pbsPlacement === 'remote')) return null;
+      // Straight to a storage they take its network, not the servers' own.
+      if (!d.hasBackup || d.onlyStorage) return null;
+      if (d.usesPbs && config.backup.pbsPlacement === 'remote') return null;
       const plan = planNetwork(config);
       const way =
         plan.assignments.find((a) => a.role === 'backup') ??
@@ -315,6 +322,61 @@ export const backupRules: Rule[] = [
         title: full ? r.fullTitle : tight ? r.title : r.maybeTitle,
         detail: r.detail(tb(disk), tb(size.usualTb), tb(size.diskTb)),
         inputs: { disk, stored: Math.round(size.storedTb * 10) / 10 },
+      };
+    },
+  },
+  {
+    // Straight to a storage, or in the copy elsewhere, they need room as well.
+    id: 'backup.storage-size',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.solution',
+    docs: DOCS.backupJobs,
+    evaluate: ({ config, d, t }) => {
+      const r = t.backup['backup.storage-size'];
+      const tb = (n: number) => (n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
+      const small: { id: string; has: number; usual: number }[] = [];
+      for (const { id } of storageTargets(config)) {
+        const has = roomForBackups(config, id);
+        const need = has > 0 ? storageBackups(config, id) : null;
+        if (need && need.usualTb > has) small.push({ id, has, usual: need.usualTb });
+      }
+      const copy = config.backup.offsiteCopy ? (config.backup.offsiteDiskTb ?? 0) : 0;
+      const size = d.usesPbs && copy > 0 ? backupSize(config) : null;
+      if (size && size.usualTb > copy)
+        small.push({ id: r.offsite, has: copy, usual: size.usualTb });
+      if (small.length === 0) return null;
+      return {
+        severity: small.some((x) => x.usual * DATASTORE_FILL > x.has) ? 'critical' : 'warning',
+        field:
+          small[0]!.id === r.offsite ? 'backup.offsiteDiskTb' : `backup.direct.${small[0]!.id}`,
+        title: r.title(small.map((x) => x.id).join(', ')),
+        detail: [
+          ...small.map((x) => r.needs(x.id, tb(x.has), tb(x.usual))),
+          ...(small.some((x) => x.id !== r.offsite) ? [r.full] : []),
+          r.what,
+        ].join(' '),
+        inputs: { small: small.map((x) => `${x.id}:${tb(x.has)}:${tb(x.usual)}`).join(',') },
+      };
+    },
+  },
+  {
+    // One night: backups, then the old ones go, then their space gets free, then the copy.
+    id: 'backup.night',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.times',
+    docs: DOCS.pbsGc,
+    evaluate: ({ config, t }) => {
+      const problem = nightProblem(backupNight(config));
+      if (!problem) return null;
+      const r = t.backup['backup.night'];
+      const { kind, first, second } = problem;
+      return {
+        severity: 'info',
+        title: r.title[kind],
+        detail: r.detail[kind](r.steps[first.what], first.at, r.steps[second.what], second.at),
+        inputs: { kind, first: `${first.what} ${first.at}`, second: `${second.what} ${second.at}` },
       };
     },
   },

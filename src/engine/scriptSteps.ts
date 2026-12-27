@@ -85,6 +85,8 @@ function laterSteps(e: Engine, line: string): string[] {
   if (line === l.cephMail) return ['alerts.ceph'];
   if (line === l.notify || like(l.notifyFill) !== null) return ['alerts.target'];
   if (like(l.sshKeys) !== null) return ['security.ssh'];
+  const [jobFrom, jobTo] = l.job('\0', '\0').split('\0') as [string, string];
+  if (line.startsWith(jobFrom) && line.includes(jobTo)) return ['backup.job'];
   const storage = like(l.storage);
   if (storage === 'pbs1') return ['backup.pbs-connect', 'backup.encryption', 'backup.job'];
   if (storage !== null) return ['storage.'];

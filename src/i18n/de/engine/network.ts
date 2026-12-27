@@ -142,6 +142,7 @@ export const network: Translation<typeof en> = {
     nas: (id) => `NAS ${id}`,
     san: (id, array) => `SAN ${id}${array ? ` (Array ${array})` : ''}`,
     backupHost: { pbs: 'Proxmox Backup Server', veeam: 'Veeam-Server' },
+    offsite: 'Externe Kopie der Backups',
   },
   nicGroup: (count, speed) => `${count}× ${speed}`,
 };

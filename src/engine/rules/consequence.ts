@@ -14,6 +14,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['storage.zfs-replication-standalone', 'storage.zfs-replication-rpo'],
     ...['backup.none', 'backup.same-storage', 'backup.pbs-in-cluster', 'backup.no-offsite'],
     ...['backup.offsite-building', 'backup.short-retention', 'backup.datastore-size'],
+    ...['backup.storage-size', 'backup.night'],
     ...['live.guest-backup', 'live.guest-disks', 'live.folder-backup', 'live.backup-server'],
     ...['live.folder-optional', 'live.ssd-wear', 'live.ceph-health', 'power.no-ups'],
     ...['live.ceph-copies'],

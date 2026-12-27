@@ -57,6 +57,8 @@ export const clusterScript = {
     sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
     fabric: 'The mesh: Datacenter → SDN → Apply, then run this script again for Ceph.',
     storage: (id: string) => `Storage ${id}: run this script again once you have its details.`,
+    job: (when: string, storage: string) =>
+      `The backup job ${when} to ${storage}: its pool or server is missing; run this script again once it exists.`,
     oldKey:
       'The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.',
     paperKey:
@@ -142,6 +144,8 @@ export const clusterScript = {
       '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?',
     jobWaits: '! No backup job yet: it waits for the encryption key.',
     jobExists: '= A backup job to pbs1 exists',
+    jobThere: '= The backup job to %s (%s) exists',
+    jobNoStorage: '! No backup job to %s yet: the storage is not set up.',
     noCertificate:
       '! %s: no certificate found. Copy /root/<full host name>.pem and .key there, then run this script again.',
     sshDone: '= Every server takes SSH keys only.',

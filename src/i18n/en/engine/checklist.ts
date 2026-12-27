@@ -556,6 +556,8 @@ export const checklist = {
       `All guests, in snapshot mode (no downtime), at ${schedule}. New guests are included automatically. The retention is kept by the prune job on the PBS.`,
     detailJobs: (n: number) =>
       `${n === 1 ? 'One job' : `${n} jobs`} as in the plan, in snapshot mode (no downtime). A job that lists its guests leaves new ones out until they are added.`,
+    detailStorage:
+      'Backups to a storage are full copies. There the job itself deletes the old ones.',
     listComment: '# the job and its next run',
   },
   'backup.pbs-maintenance': {
@@ -568,6 +570,8 @@ export const checklist = {
     title: 'Set up the offsite copy',
     detailPbs: (encrypt: boolean) =>
       `The offsite PBS pulls the backups every night with a read-only token, and keeps the same retention${encrypt ? '. The backups stay encrypted there: the second site never sees the data' : ''}.`,
+    detailStorage:
+      'Have the NAS copy its backups to a second device at the other place (replication or snapshots sent there), and check that they arrive.',
     detailVeeam: 'Create a Veeam backup copy job to the offsite repository.',
     detailOther:
       'Let the backup solution keep a second copy at the other location, and check that it arrives there.',

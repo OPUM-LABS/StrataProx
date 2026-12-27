@@ -615,6 +615,7 @@ export const wizard = {
       otherBackup: 'Backups run outside StrataProx',
       offsite: '3-2-1: a copy outside the building',
       noOffsite: 'All copies in one building',
+      fullCopies: 'Every backup is a full copy',
     },
     /** What a step still needs, above its questions. */
     status: {
@@ -780,9 +781,8 @@ export const wizard = {
       ports: 'Server ports',
       storage: 'Storages',
       disks: 'Disks of the servers',
-      backup: 'Backup solution',
-      retention: 'Schedule & retention',
-      datastore: 'Datastore size',
+      backup: 'Where the backups go',
+      retention: 'What is backed up, and when',
       operate: 'Maintenance',
       alerts: 'Notifications',
       admins: 'Admin access',
@@ -797,9 +797,6 @@ export const wizard = {
       networks: 'Which networks do the servers have?',
       servers: 'How many Proxmox servers?',
       ports: 'Which ports do the servers have, and what does each carry?',
-      backup: 'How do you back up?',
-      retention: 'When do backups run, and how long are they kept?',
-      datastore: 'How big must the datastore be?',
       operate: 'How often is it looked after?',
       alerts: 'Who hears about failures?',
       admins: 'Who manages it, and from where?',
@@ -1203,48 +1200,12 @@ export const wizard = {
   },
   backup: {
     title: 'Backup',
-    solution: 'Backup solution',
-    pbsDescription:
-      'Native, incremental, deduplicated backups with live-restore and file-level restore.',
-    veeamDescription: 'Veeam B&R 12.2+ with the Proxmox VE plug-in; worker VMs run on the cluster.',
-    pbsVeeamDescription:
-      'PBS for fast operational restores, Veeam for existing enterprise backup policies.',
-    otherDescription:
-      'Bacula, Bareos, Commvault, NAKIVO or any other. It counts as a backup; you set it up yourself.',
-    otherNote:
-      'StrataProx does not set this product up and cannot see its jobs. The plan gets a step for it, and the documents name it.',
     product: 'Name of the product',
     productHint: 'It stands in the plan and in the documents.',
     productExample: 'e.g. Bacula',
-    noneLabel: 'No backup planned',
-    noneDescription: 'Not recommended for anything but throw-away labs.',
-    placement: 'PBS placement',
-    dedicatedLabel: 'Dedicated server',
-    dedicatedDescription: 'Separate physical host — survives a cluster outage.',
-    vmLabel: 'VM in this cluster',
-    vmDescription: 'Cheap, but lost together with the cluster.',
-    remoteLabel: 'Remote / offsite',
-    remoteDescription: 'Different site or hosted PBS.',
-    dualUplinkLabel: 'Backup server connected to',
-    dualUplinkDescription:
-      'Both picked: a second NIC on the other switch, so a switch failure does not cut off the backup server.',
     offsiteLabel: 'Offsite copy (3-2-1 rule)',
-    offsiteWhere: 'Where does the copy stand?',
-    offsiteWhereHint: 'The documents say it as it is chosen here.',
-    offsiteExternal: 'In another building',
-    offsiteBuilding: 'In the same building',
-    offsitePbs: 'A second PBS (or tape/S3 target) at another location, fed by PBS sync jobs.',
-    offsiteOther: 'Backup copy job to a second location or cloud repository.',
-    offsiteProduct: 'The backup solution keeps a second copy at another location.',
     schedule: 'Backup time',
     scheduleHint: 'A Proxmox schedule: 21:00 every day, or mon..fri 22:30.',
-    jobs: 'Backup jobs',
-    jobsNote:
-      'Read from the cluster. A job that lists its guests leaves new ones out until they are added.',
-    jobDetail: (storage: string, keep: string) => `To: ${storage} · The job keeps: ${keep}`,
-    jobScheduleAria: (n: number) => `Schedule of backup job ${n}`,
-    removeJobAria: (n: number) => `Remove backup job ${n}`,
-    oneJob: 'Plan one job for all guests',
     retention: 'Keep',
     keep: { last: 'Last', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
     span: (points: number, days: number, most: number): string => {
@@ -1253,34 +1214,9 @@ export const wizard = {
       const range = from === to ? `${to}` : `${from} to ${to}`;
       return `${points} backups. The oldest is ${range} ${most >= 60 ? (to === 1 ? 'month' : 'months') : to === 1 ? 'day' : 'days'} old, depending on the date.`;
     },
-    keepAll: 'Nothing is pruned: every backup is kept and the datastore grows without end.',
-    encryptLabel: 'Encrypt the backups',
-    encryptDescription:
-      'On the servers, before they leave. Neither the PBS nor the offsite copy can read them; without the key nothing can be restored.',
-    dataTb: 'Data to back up (TB)',
-    dataTbHint: 'All guest disks together. Empty: the planned data of the storage.',
-    dataTbGuests: 'Empty: counted from the guests in the backup.',
-    changeRate: 'Change per day (%)',
-    changeRateHint: 'Typical: 1–5 %.',
-    pbsDiskTb: 'PBS datastore (TB)',
-    pbsDiskTbHint: 'Usable space, if known.',
-    estimate: (usual: string, most: string) =>
-      `Usually about ${usual} TB are enough for the datastore, at most about ${most} TB.`,
     estimateDetail: (stored: string, data: string, rate: string, points: number) =>
       `${points} backups of ${data} TB at ${rate} % change per day hold up to ${stored} TB; 20 % stay free for garbage collection. That is the most: one backup a day, every change in another place, nothing compressed. Usually half of the changes hit the same places again and compression saves about 30 %; films, pictures and encrypted data compress hardly at all.`,
-    estimateMost: (disk: string) => `By calculation, these settings need at most about ${disk} TB.`,
-    inUse: (used: string, all: string, percent: number, at: string) =>
-      `The datastore holds ${used} of ${all} TB now (${percent} %), as read on ${at}.`,
-    fromGuests: (n: number, disks: string) =>
-      n === 1
-        ? `1 guest is in the backup, with ${disks} TB of disks.`
-        : `${n} guests are in the backup, with ${disks} TB of disks.`,
-    guestsUsed: (used: string) =>
-      `About ${used} TB of that are in use, going by how full their storages are; empty space takes no room in a backup.`,
-    guestsFull:
-      'How much of that is in use is not known, so whole disks are counted; empty space takes no room in a backup.',
     guestsLeft: (n: number) => (n === 1 ? '1 guest is in no job.' : `${n} guests are in no job.`),
-    estimateNoData: 'Enter the data to back up to get an estimate.',
     /** The backup server as it runs, in the Backup step of an imported cluster. */
     server: {
       title: 'Backup server now',

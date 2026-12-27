@@ -1,3 +1,5 @@
+import { storageTargets } from '../../model/backupTargets.ts';
+import { roomForBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
 import { hasCeph, planStorages } from '../../model/extraStorage.ts';
 import { isMetro, isNvme, isTwoSites, qdeviceRoom, type Derived } from '../../model/derive.ts';
@@ -115,12 +117,17 @@ const APPLIES: Record<string, Applies> = {
   'backup.pbs-in-cluster': pbs,
   'backup.no-offsite': (_, d) => d.hasBackup,
   'backup.offsite-building': (c, d) => d.hasBackup && c.backup.offsiteCopy,
-  'backup.slow-line': (c, d) => d.hasBackup && c.backup.pbsPlacement !== 'remote',
-  'backup.single-uplink': (c, d) => d.hasBackup && !d.usesOther && switchCount(c) > 1,
+  'backup.slow-line': (c, d) => d.hasBackup && !d.onlyStorage && c.backup.pbsPlacement !== 'remote',
+  'backup.single-uplink': (c, d) => (d.usesPbs || d.usesVeeam) && switchCount(c) > 1,
   'backup.veeam': (_, d) => d.usesVeeam,
   'backup.short-retention': pbs,
   'backup.datastore-size': pbs,
   'backup.unencrypted': pbs,
+  'backup.storage-size': (c, d) =>
+    storageTargets(c).length > 0 ||
+    // Without a size of its own the copy is as large as the first one.
+    (d.usesPbs && c.backup.offsiteCopy && (c.backup.offsiteDiskTb ?? 0) > 0),
+  'backup.night': pbs,
   'operations.gpu-ha': (c) => passthroughServers(c).length > 0,
   'operations.gpu-iommu': (c) => passthroughServers(c).length > 0,
   'operations.nested-virt': (c) => c.backup.features.nestedVirt,
@@ -177,6 +184,9 @@ const NEEDS: Record<string, Missing> = {
       : backupDataTb(c) === null
         ? 'backup.dataTb'
         : null,
+  // Without a size there is nothing to compare; the card of the target asks for it.
+  'backup.storage-size': (c) =>
+    storageTargets(c).some((p) => roomForBackups(c, p.id) === 0) ? 'backup.solution' : null,
   'power.short-runtime': (c) => (c.power.serverWatts === 0 ? 'power.serverWatts' : null),
   'network.switch-ports': (c) =>
     !c.switchFaces && c.network.switch.portsPerSwitch === 0

@@ -1,3 +1,4 @@
+import { usesPbs } from '../model/backupTargets.ts';
 import { guestVlanId, guestVlans } from './guestVlans.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -206,7 +207,6 @@ export function guestGuide(
   const t = MESSAGES[locale].guests;
   const cpu = cpuAdvice(config, servers);
   const main = guestStorages(config, false)[0];
-  const usesPbs = config.backup.solution === 'pbs' || config.backup.solution === 'pbs+veeam';
   const item = (id: string, x: { title: string; text: string }, doc?: string): GuideItem => ({
     id,
     title: x.title,
@@ -240,7 +240,7 @@ export function guestGuide(
         {
           id: 'backup',
           title: vm.backup.title,
-          text: usesPbs ? vm.backup.pbs : vm.backup.other,
+          text: usesPbs(config) ? vm.backup.pbs : vm.backup.other,
           doc: `${QM}#qm_qga_fsfreeze`,
         },
         item('start', vm.start, `${QM}#qm_startup_and_shutdown`),

@@ -529,7 +529,7 @@ function Started({
             {config.backup.pbsPlacement !== 'vm' && !config.backup.pbsAddress && (
               <button
                 type="button"
-                onClick={() => goToField('network', 'network.addressing.devices')}
+                onClick={() => goToField('backup', 'backup.pbsAddress')}
                 className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
               >
                 {t.order.backupGo}

@@ -1,3 +1,4 @@
+import { plannedJobs, storageTargets } from '../model/backupTargets.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { channelsOf, goneTargets } from './notifications.ts';
 import { ssdClasses } from './ssdWear.ts';
@@ -28,6 +29,7 @@ export type SettingArea =
   | 'alertsFewer'
   | 'cephAlertsOff'
   | 'pbsOff'
+  | 'storageJobsOff'
   | 'veeamOff'
   | 'otherBackupOff'
   | 'offsiteOff'
@@ -97,6 +99,9 @@ export function diffSettings(
   if (mail(before) && hasCeph(after) && !mail(after)) changes.push('cephAlertsOff');
 
   if (was.usesPbs && !now.usesPbs) changes.push('pbsOff');
+  // With other jobs left, the step of the jobs says which ones go.
+  if (storageTargets(before).length > 0 && plannedJobs(after).length === 0 && !was.usesPbs)
+    changes.push('storageJobsOff');
   if (was.usesVeeam && !now.usesVeeam) changes.push('veeamOff');
   if (was.usesOther && !now.usesOther) changes.push('otherBackupOff');
   if (was.hasBackup && now.hasBackup && b.offsiteCopy && !a.offsiteCopy) changes.push('offsiteOff');

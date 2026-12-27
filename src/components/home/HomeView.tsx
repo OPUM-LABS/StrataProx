@@ -1,3 +1,4 @@
+import { hasBackup } from '../../model/backupTargets.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { ArrowRight, CircleCheck, CircleHelp, Construction, OctagonAlert, TriangleAlert } from 'lucide-react'; // prettier-ignore
 import { useMemo } from 'react';
@@ -350,7 +351,7 @@ function Facts({ data }: { data: HomeData }) {
         read &&
           (wrong > 0
             ? f.backupWrong(wrong)
-            : config.backup.solution !== 'none' &&
+            : hasBackup(config) &&
               day.state.backups.some((l) => l.state === 'pass') &&
               day.state.backups.every((l) => l.state === 'pass') &&
               f.backupWell),

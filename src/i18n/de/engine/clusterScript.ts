@@ -58,6 +58,8 @@ export const clusterScript: Translation<typeof en> = {
       'Das Mesh: Rechenzentrum → SDN → Anwenden, dann dieses Skript für Ceph erneut ausführen.',
     storage: (id) =>
       `Speicher ${id}: dieses Skript erneut ausführen, sobald die Angaben vorliegen.`,
+    job: (when, storage) =>
+      `Der Backup-Job ${when} auf ${storage}: Sein Pool oder Server fehlt; führe dieses Skript nochmals aus, sobald es ihn gibt.`,
     oldKey:
       'Die verschlüsselten Backups brauchen ihren alten Schlüssel: Such den Ausdruck oder die Datei, dann dieses Skript erneut ausführen. Bis dahin gibt es keinen Backup-Job, und von den alten Backups geht nichts verloren.',
     paperKey:
@@ -148,6 +150,8 @@ export const clusterScript: Translation<typeof en> = {
       '%s verschlüsselte Backups sind ohne ihren alten Schlüssel nicht lesbar. Trotzdem einen neuen erstellen, für die neuen Backups?',
     jobWaits: '! Noch kein Backup-Job: Er wartet auf den Schlüssel.',
     jobExists: '= Ein Backup-Job auf pbs1 besteht',
+    jobThere: '= Der Backup-Job auf %s (%s) besteht',
+    jobNoStorage: '! Noch kein Backup-Job auf %s: Der Speicher ist nicht eingerichtet.',
     noCertificate:
       '! %s: kein Zertifikat gefunden. /root/<voller Hostname>.pem und .key dorthin kopieren, dann dieses Skript erneut ausführen.',
     sshDone: '= Jeder Server nimmt nur SSH-Schlüssel an.',

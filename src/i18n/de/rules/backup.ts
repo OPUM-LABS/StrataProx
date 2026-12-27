@@ -15,7 +15,7 @@ export const backup: Translation<typeof en> = {
     detailJobs:
       'Die Backup-Jobs schreiben volle Kopien auf einen Storage. Das funktioniert, aber jede braucht wieder den ganzen Platz, niemand prüft sie später, und wer die Server kontrolliert, kann sie löschen. Ein Proxmox Backup Server speichert nur, was sich geändert hat, prüft es und hält es getrennt.',
     detail:
-      'HA, RAID, Ceph-Replikation und Snapshots schützen vor Hardwareausfällen – nicht vor Löschen, Datenkorruption, Ransomware oder dem Verlust des ganzen Clusters. Einen Proxmox Backup Server einplanen oder das Produkt, das deine Backups macht, als „Andere Backup-Lösung“ eintragen.',
+      'HA, RAID, Ceph-Replikation und Snapshots schützen vor Hardwareausfällen – nicht vor Löschen, Datenkorruption, Ransomware oder dem Verlust des ganzen Clusters. Unter Backup ein Ziel hinzufügen: einen Proxmox Backup Server, ein NAS oder das Produkt, das deine Backups macht.',
   },
   'backup.pbs-in-cluster': {
     label: 'Backup-Server unabhängig vom Cluster',
@@ -36,12 +36,14 @@ export const backup: Translation<typeof en> = {
       'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: einen PBS-Sync-Job zu einem entfernten PBS (oder einen Veeam-Backup-Copy-Job) an einem anderen Standort einrichten.',
     detailOther:
       'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: Die Backup-Lösung hält eine zweite Kopie an einem anderen Standort.',
+    detailStorage:
+      'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: Das NAS kopiert sie auf ein zweites Gerät an einem anderen Standort.',
   },
   'backup.single-uplink': {
     label: 'Backup-Server an beiden Switches',
     title: 'Der Backup-Server hängt an einem Switch',
     detail:
-      'Fällt dieser Switch aus, ist der Backup-Server abgeschnitten: Backups pausieren, und nichts lässt sich wiederherstellen, bis der Switch wieder läuft. Gib ihm eine zweite NIC am anderen Switch (Backup → Backup-Server an beiden Switches).',
+      'Fällt dieser Switch aus, ist der Backup-Server abgeschnitten: Backups pausieren, und nichts lässt sich wiederherstellen, bis der Switch wieder läuft. Gib ihm eine zweite NIC am anderen Switch (Backup → der Backup-Server → Verkabelt mit).',
   },
   'backup.slow-line': {
     label: 'Tempo des Wegs zum Backup-Server',
@@ -101,6 +103,34 @@ export const backup: Translation<typeof en> = {
     maybeTitle: 'Der Datastore könnte knapp werden',
     detail: (disk, usual, most) =>
       `Der Datastore hat ${disk} TB. Die aufbewahrten Backups brauchen gewöhnlich etwa ${usual} TB und höchstens etwa ${most} TB, wobei 20 % für die Garbage Collection frei bleiben. Platz ergänzen, die Aufbewahrung kürzen oder die Änderungsrate prüfen.`,
+  },
+  'backup.storage-size': {
+    label: 'Backups passen auf den Speicher und in die Kopie',
+    title: (ids) => `Die Backups haben keinen Platz: ${ids}`,
+    offsite: 'externe Kopie',
+    needs: (id, has, usual) =>
+      `${id}: ${has} TB für Backups, gewöhnlich braucht es etwa ${usual} TB.`,
+    full: 'Direkt auf einem Speicher ist jedes Backup eine volle Kopie, nur komprimiert.',
+    what: 'Mehr Platz vorsehen, weniger Backups behalten oder dort weniger Gäste sichern. 20 % sollen frei bleiben.',
+  },
+  'backup.night': {
+    label: 'Die Arbeiten der Nacht sind in guter Reihenfolge',
+    title: {
+      order: 'Die Nacht läuft in der falschen Reihenfolge',
+      close: 'Zwei Arbeiten der Nacht laufen gleichzeitig',
+    },
+    detail: {
+      order: (first, at, second, then) =>
+        `So arbeitet ${first} (${at}) mit dem Stand vom Vortag: ${second} kommt erst um ${then}. Die Reihenfolge ist: sichern, alte löschen, ihren Platz freigeben, kopieren.`,
+      close: (first, at, second, then) =>
+        `Weniger als eine Stunde auseinander: ${first} (${at}) und ${second} (${then}). Sie bremsen sich gegenseitig, und das spätere verpasst vielleicht, was das erste noch nicht fertig hat.`,
+    },
+    steps: {
+      backup: 'das Backup',
+      prune: 'das Löschen der alten',
+      gc: 'das Freigeben des Platzes',
+      sync: 'die externe Kopie',
+    },
   },
   'operations.no-alerts': {
     label: 'Ausfälle werden gemeldet',

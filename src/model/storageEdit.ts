@@ -1,3 +1,4 @@
+import { pbsStorageId, usesPbs, withoutLostJobs } from './backupTargets.ts';
 import { sanPortSpeed, usesHba } from './derive.ts';
 import {
   CONTENT_BY_KIND,
@@ -262,7 +263,9 @@ const withoutPool = (c: Config): Config =>
   c.storage.ceph.pool ? withStorage(c, { ceph: without(c.storage.ceph, 'pool') }) : c;
 
 /** The same storage as another kind. */
-export function withKind(given: Config, p: PlanStorage, kind: ExtraKind): Config {
+export const withKind = (c: Config, p: PlanStorage, kind: ExtraKind): Config =>
+  withoutLostJobs(c, otherKind(c, p, kind));
+function otherKind(given: Config, p: PlanStorage, kind: ExtraKind): Config {
   if (kindOf(p) === kind || kindBlockedAt(given, p, kind)) return given;
   const c = p.kind === 'ceph' ? withoutPool(given) : given;
   if (p.index !== undefined) {
@@ -306,7 +309,9 @@ export function removeBlocked(c: Config, p: PlanStorage): 'last' | 'metro' | nul
 }
 
 /** Without this storage; when new VMs went there, they go to the next one that can hold them. */
-export function withoutStorage(given: Config, p: PlanStorage): Config {
+export const withoutStorage = (c: Config, p: PlanStorage): Config =>
+  withoutLostJobs(c, storageGone(c, p));
+function storageGone(given: Config, p: PlanStorage): Config {
   const c = p.kind === 'ceph' ? withoutPool(given) : given;
   if (p.index !== undefined)
     return withStorage(c, { extra: c.storage.extra.filter((_, i) => i !== p.index) });
@@ -398,7 +403,7 @@ export function idTaken(c: Config, p: PlanStorage, id: string): 'reserved' | 'du
   if (id === p.id) return null;
   if (p.main) {
     if (c.storage.extra.some((e) => e.id === id)) return 'duplicate';
-    const fixed = [...Object.values(SYSTEM_ID), ...(c.backup.solution.includes('pbs') ? ['pbs1'] : [])]; // prettier-ignore
+    const fixed = [...Object.values(SYSTEM_ID), ...(usesPbs(c) ? ['pbs1', pbsStorageId(c)] : [])];
     return fixed.includes(id) ? 'reserved' : null;
   }
   const next = withStorageId(c, p, id);
@@ -410,7 +415,9 @@ export function idTaken(c: Config, p: PlanStorage, id: string): 'reserved' | 'du
 }
 
 /** What it holds; VMs keep a place on the storage of new VMs. */
-export function withContent(c: Config, p: PlanStorage, content: StorageContent[]): Config {
+export const withContent = (c: Config, p: PlanStorage, content: StorageContent[]): Config =>
+  withoutLostJobs(c, holding(c, p, content));
+function holding(c: Config, p: PlanStorage, content: StorageContent[]): Config {
   const held = CONTENT_BY_KIND[kindOf(p)].filter((x) => content.includes(x));
   if (held.length === 0 || (p.main && !held.includes('images'))) return c;
   if (p.index !== undefined)

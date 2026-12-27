@@ -226,13 +226,13 @@ export function summaryFacts(
     {
       title: t.groups.backup,
       facts: [
-        [L.backup, backupLabel(backup, labels.backupSolution)],
+        [L.backup, backupLabel(config, labels.backupSolution)],
         ...(d.usesPbs
           ? ([[L.pbsPlacement, labels.pbsPlacement[backup.pbsPlacement]]] as [string, string][])
           : []),
         [
           L.offsiteCopy,
-          backup.solution === 'none'
+          !d.hasBackup
             ? t.dash
             : backup.offsiteCopy || (d.usesPbs && backup.pbsPlacement === 'remote')
               ? v.yes

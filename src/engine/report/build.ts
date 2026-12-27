@@ -1,3 +1,4 @@
+import { storageTargets, usesPbs } from '../../model/backupTargets.ts';
 import { textBlocks } from '../../lib/textBlocks.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { showDay } from '../../lib/days.ts';
@@ -541,7 +542,7 @@ function pageCost({ config, plan, locale, running }: Context): Block[] {
             t.notIncluded(
               b.missing.some((l) => l.id.startsWith('windows-')),
               config.backup.offsiteCopy &&
-                (config.backup.solution === 'pbs' || config.backup.solution === 'pbs+veeam') &&
+                usesPbs(config) &&
                 config.backup.pbsSubscription !== 'none',
             ),
           ),
@@ -763,7 +764,9 @@ function backup({
   const b = config.backup;
   const names = M.common.labels.backupSolution;
   const software =
-    b.solution === 'pbs+veeam' ? `${names.pbs}, ${names.veeam}` : backupLabel(b, names);
+    b.solution === 'pbs+veeam' && storageTargets(config).length === 0
+      ? `${names.pbs}, ${names.veeam}`
+      : backupLabel(config, names);
   const yes = (v: boolean) => (v ? M.engine.report.yes : M.engine.report.no);
   if (!hasBackup) return [text(imported ? M.engine.report.running.noBackupText : t.none)];
   /** The value, or that nobody confirmed it. */
@@ -796,7 +799,17 @@ function backup({
         : yes(false),
     ),
   ]);
+  // Only the backup server's are encrypted; on a storage they lie open.
   if (usesPbs) rows.push([t.encrypted, yes(b.encrypt)]);
+  if (storageTargets(config).length > 0)
+    rows.push([
+      t.direct,
+      storageTargets(config)
+        .map((p) => p.id)
+        .join(', '),
+    ]);
+  if (b.offsiteCopy && b.offsiteDiskTb)
+    rows.push([t.offsiteSize, `${M.common.num(String(b.offsiteDiskTb))} TB`]);
   // As it is now, not as planned; an overview for a customer does without.
   const now = usesPbs && level !== 'overview' && project.backupServer;
   const store = now && ownDatastore(config, now);
@@ -822,7 +835,7 @@ function backup({
   ]);
   const out: Block[] = [table(undefined, rows)];
   // The jobs of an imported cluster, each with its guests.
-  if (usesPbs && jobs.length)
+  if ((usesPbs || plan.derived.onlyStorage) && jobs.length)
     out.push(
       heading(2, t.jobs),
       table(

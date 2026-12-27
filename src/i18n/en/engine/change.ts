@@ -660,6 +660,11 @@ export const change = {
       list: '# lists the jobs with their ID',
       storage: '# removes only the entry, not the backups',
     },
+    storageJobsOff: {
+      title: (ids: string) => `Stop the backups to ${ids}`,
+      detail:
+        'Only once the new backups work and were restored as a test. The jobs go; the backups on the storage stay until you delete them.',
+    },
     veeamOff: {
       title: 'Take Veeam out of use',
       detail:
@@ -686,6 +691,7 @@ export const change = {
   },
   update: {
     jobId: '# the ID of the job that is there',
+    jobGone: '# no longer planned; its backups stay',
     keepKey: '# only if the backups are encrypted: removing the entry deletes the key',
     storageStays: '# the address of an entry cannot be changed; the backups stay on the server',
     keyBack: '# only if the backups are encrypted',

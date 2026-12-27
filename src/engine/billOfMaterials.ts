@@ -579,16 +579,17 @@ export function billOfMaterials(
     );
   }
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
-  // The copy holds what the first one holds, so it is as large.
+  // The copy holds what the first one holds, so without a size of its own it is as large.
+  const copyTb = config.backup.offsiteDiskTb ?? 0;
   // Another product stands beside the plan, with all it needs.
-  if (d.hasBackup && !d.usesOther && offsiteCopy)
+  if (d.hasBackup && (d.usesPbs || !d.usesOther) && offsiteCopy)
     add(
       'offsite',
       'other',
       1,
-      d.usesPbs ? `${t.offsite}, ${datastore}` : t.offsite,
+      d.usesPbs ? `${t.offsite}, ${copyTb ? t.datastore(num(copyTb)) : datastore}` : t.offsite,
       d.usesPbs ? t.offsiteReason : `${t.offsiteReason}; ${t.offsiteAsLarge}`,
-      d.usesPbs ? datastoreOpen : {},
+      d.usesPbs && !copyTb ? datastoreOpen : {},
     );
   // A NAS or Ethernet SAN cabled to both switches says so (storage.sharedDualUplink).
   const switched = new Set(
