@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { derive } from '../src/model/derive.ts';
 import { createDefaultConfig, createDefaultProject } from '../src/model/defaults.ts';
 import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
 import { EMPTY_LIVE, type ServerFacts } from '../src/model/serverFacts.ts';
@@ -132,5 +133,20 @@ describe('taking a server away on the page', () => {
     expect(s().config.cluster.nodeCount).toBe(4);
     s().startRemoval('Remove pve2', 2);
     expect(s().change).toMatchObject({ name: 'Remove pve2', moved: 2 });
+  });
+});
+
+describe('a QDevice with an odd number of servers', () => {
+  it('leaves no server to fail once it is gone, as the page says', () => {
+    for (const nodeCount of [3, 5, 7]) {
+      const c = createDefaultConfig();
+      Object.assign(c.cluster, { nodeCount, qdevice: 'available' });
+      const d = derive(c);
+      expect(d.qdeviceVotes).toBe(nodeCount - 1);
+      // All servers without its votes: just enough, and one less is too few.
+      expect(d.quorum).toBe(nodeCount);
+      c.cluster.qdevice = 'none';
+      expect(derive(c).toleratedNodeFailures).toBe(Math.floor((nodeCount - 1) / 2));
+    }
   });
 });

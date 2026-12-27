@@ -50,11 +50,17 @@ export const serverList: Translation<typeof en> = {
   },
   votes: {
     count: (votes, needed) => `${votes} Stimmen, ${needed} braucht der Cluster, um weiterzulaufen.`,
-    withQdevice: (n) => (n === 1 ? 'Eine davon hat das QDevice.' : `${n} davon hat das QDevice.`),
+    withQdevice: (n) => `Das QDevice hat ${n} davon.`,
     add: 'QDevice hinzufügen',
     remove: 'QDevice entfernen',
     needed: (n) =>
       `Empfohlen bei ${n} Servern: In der Mitte getrennt, hat keine Hälfte die Mehrheit.`,
     notNeeded: 'Bei einer ungeraden Zahl von Servern nicht nötig.',
+    rooms:
+      'Mit zwei Räumen auch bei einer ungeraden Zahl nützlich: Von einem dritten Ort aus hält es den Cluster am Laufen, wenn ein Raum ausfällt.',
+    odd: (servers, without) =>
+      `Fällt das QDevice aus, darf kein Server mehr ausfallen: Dann braucht es alle ${servers}. Ohne QDevice ${without === 1 ? 'dürfte 1' : `dürften ${without}`} ausfallen. Proxmox VE rät bei einer ungeraden Zahl von Servern davon ab.`,
+    oddRooms: (servers) =>
+      `Von einem dritten Ort aus hält es den Cluster am Laufen, wenn ein Raum ausfällt. Fällt aber das QDevice selbst aus, braucht es alle ${servers} Server.`,
   },
 };

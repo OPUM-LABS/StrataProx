@@ -49,12 +49,17 @@ export const serverList = {
   votes: {
     count: (votes: number, needed: number) =>
       `${votes} votes, ${needed} are needed for the cluster to go on.`,
-    withQdevice: (n: number) =>
-      n === 1 ? 'One of them has the QDevice.' : `${n} of them has the QDevice.`,
+    withQdevice: (n: number) => `The QDevice holds ${n} of them.`,
     add: 'Add a QDevice',
     remove: 'Remove the QDevice',
     needed: (n: number) =>
       `Recommended with ${n} servers: split in the middle, neither half has a majority.`,
     notNeeded: 'Not needed with an odd number of servers.',
+    rooms:
+      'Useful with two rooms, also with an odd number: from a third place, it carries the cluster when one room fails.',
+    odd: (servers: number, without: number) =>
+      `If the QDevice fails, no server may fail any more: all ${servers} are needed then. Without it, ${without} could fail. Proxmox VE advises against a QDevice with an odd number of servers.`,
+    oddRooms: (servers: number) =>
+      `From a third place, it carries the cluster when one room fails. But if the QDevice itself fails, all ${servers} servers are needed.`,
   },
 };

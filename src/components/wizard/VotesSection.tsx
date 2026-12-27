@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { qdeviceSwitch } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';
-import { derive } from '../../model/derive.ts';
+import { derive, isTwoSites } from '../../model/derive.ts';
 import { pickedIndex } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { QDeviceGuideView } from '../output/QDeviceGuideView.tsx';
@@ -27,6 +27,8 @@ export function VotesSection() {
   const { cluster } = config;
   const { nodeCount, hasQDevice, qdeviceVotes, expectedVotes, quorum } = derive(config);
   const even = nodeCount % 2 === 0;
+  // There the vote from a third place is what carries either room, as the design check has it.
+  const rooms = isTwoSites(config);
   const why = even ? c.qdeviceHintEven : c.qdeviceHintOdd(nodeCount - 1);
   return (
     <FormSection id="quorum" title={t.wizard.guide.titles.quorum} terms={['quorum', 'qdevice']}>
@@ -80,11 +82,20 @@ export function VotesSection() {
               <span
                 className={`min-w-0 flex-1 basis-60 text-[13px] ${even ? 'font-medium text-amber-800 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}`}
               >
-                {even ? v.needed(nodeCount) : v.notNeeded} <Info of="QDevice">{why}</Info>
+                {even ? v.needed(nodeCount) : rooms ? v.rooms : v.notNeeded}{' '}
+                <Info of="QDevice">{why}</Info>
               </span>
             </>
           )}
         </div>
+        {hasQDevice && !even && (
+          <p
+            className={`px-4 py-3 text-[13px] ${rooms ? '' : 'font-medium text-amber-800 dark:text-amber-300'}`}
+          >
+            {/* Without its votes, every server is needed: it holds one less than there are. */}
+            {rooms ? v.oddRooms(nodeCount) : v.odd(nodeCount, Math.floor((nodeCount - 1) / 2))}
+          </p>
+        )}
         {hasQDevice && (
           <PanelRow>
             <DeviceAddress kind="qdevice" field="cluster.qdeviceAddress" />
