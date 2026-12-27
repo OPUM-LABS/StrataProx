@@ -4,14 +4,25 @@ import { planNetwork } from '../../engine/networkGenerator.ts';
 import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeStage } from '../../lib/changeNext.ts';
+import { openPage } from '../../lib/hashNav.ts';
+import { canDeploy } from '../../lib/service.ts';
 import type { Change } from '../../model/schema.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useReadOutcome } from '../../store/takeReads.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
-import { ReadLine } from '../service/ReadLine.tsx';
+import { ReadAgain } from '../output/ReadAgain.tsx';
+import { useDeployReads } from '../service/useDeployReads.ts';
+import { useDeployment, type DeploymentLink } from '../service/useDeployment.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+
+/** Whoever may not see a deployment can still read the servers. */
+const NO_DEPLOYMENT: DeploymentLink = {
+  ...{ state: null, busy: false, error: null },
+  dismiss: () => undefined,
+  act: async () => undefined,
+};
 
 /**
  * StrataProx looks for itself: reads the servers, shows whether they are healthy and backed up
@@ -24,6 +35,9 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
   const t = useT();
   const c = t.projects.change.check;
   const { activeId } = useLibraryIndex();
+  // A deployment that is still open reaches the servers already.
+  const link = useDeployment(canDeploy);
+  useDeployReads(link.state ?? null, link.act);
   const outcome = useReadOutcome(activeId);
   const ticked = outcome?.change === change.startedAt ? outcome.ticked : null;
   const [opened] = useState(() => Date.now());
@@ -61,7 +75,11 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
       title={c.title}
       description={c.text[at === 'target' || at === 'finish' ? 'before' : at]}
     >
-      <ReadLine primary={!newest} />
+      <ReadAgain
+        link={link.error ? NO_DEPLOYMENT : link}
+        primary={!newest}
+        onServers={() => openPage({ view: 'output', tab: 'node' })}
+      />
       <div role="status" className="flex flex-col gap-3 empty:hidden">
         {ticked && (
           <Banner

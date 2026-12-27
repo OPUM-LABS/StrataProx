@@ -87,6 +87,8 @@ export class Activity {
           return last ? [{ ...item, state: 'waiting', since: r.end, question: { kind: 'password', text: '' } }] : []; // prettier-ignore
         }
         // Looks and reads that went well are only on the way to something.
+        // What went wrong and was made up for since needs nobody any more.
+        if (!ok && s.runs.some((x) => x.n > r.n && x.server === r.server && x.step === r.step && x.result === 'ok' && (x.apply || x.nothing || !r.apply))) return []; // prettier-ignore
         if (this.now() - Date.parse(r.end) > DAY || r.result === 'stopped' || (ok && !r.apply)) return []; // prettier-ignore
         return [
           {
@@ -119,12 +121,19 @@ export class Activity {
           ...{ ...own, id: `${project}-${m.id}`, kind: 'machine', state: 'waiting' },
           ...{ name: [m.vendor, m.model, m.serial].filter(Boolean).join(' '), since: m.firstSeen },
         }));
+      const installing = installed
+        .filter((m) => m.assigned && m.answeredAt && !m.reported)
+        .map((m): ActivityItem => ({
+          ...{ ...own, id: `${project}-${m.id}-installs`, kind: 'install', state: 'running' },
+          ...{ name: nameOf(m.assigned!.server), number: m.assigned!.server, since: m.answeredAt! },
+        }));
       const dhcp = deployment.dhcpSince();
       return [
         ...scripts,
         ...closed,
         ...stuck,
         ...machines,
+        ...installing,
         ...(dhcp ? [{ ...own, id: `${project}-dhcp-${dhcp.at}`, kind: 'dhcp' as const, state: 'running' as const, name: dhcp.card, since: dhcp.at }] : []), // prettier-ignore
       ];
     });

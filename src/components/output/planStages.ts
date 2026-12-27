@@ -27,10 +27,12 @@ export function stageText(
   tab: OutputTab | 'operate',
   isCluster: boolean,
   fromApp = false,
+  backup = true,
 ) {
   const v = t.output.view;
   if (tab === 'node' && fromApp) return v.mode.stage;
   if (tab === 'cluster' && !isCluster)
     return { title: v.standaloneTitle, intro: v.standaloneIntro };
+  if (tab === 'verify' && !backup) return { ...v.stages.verify, intro: v.verifyNoBackup };
   return v.stages[tab];
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { showDay } from '../../lib/days.ts';
-import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
+import { acceptedBy, rememberAcceptedBy } from '../../lib/recordedBy.ts';
 import { dueAfter, localDay } from '../../lib/routines.ts';
 import type { RiskAcceptance } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
@@ -50,7 +50,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
     if (finding && !dialog.open) {
       setReason(finding.acceptance?.reason ?? '');
       setUnderstood(false);
-      setBy(finding.acceptance?.by ?? recordedBy());
+      setBy(finding.acceptance?.by ?? acceptedBy());
       setReview('year');
       setDay('');
       dialog.showModal();
@@ -87,7 +87,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               e.preventDefault();
               return;
             }
-            if (by.trim()) rememberRecordedBy(by.trim());
+            if (by.trim()) rememberAcceptedBy(by.trim());
             onConfirm(finding, {
               reason: reason.trim(),
               ...(by.trim() ? { by: by.trim() } : {}),

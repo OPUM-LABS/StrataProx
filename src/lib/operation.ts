@@ -1,4 +1,5 @@
 import type { BackupServerFacts } from '../model/backupFacts.ts';
+import { SAID_BY_READ } from '../engine/rulesEngine.ts';
 import { backupServerLines } from '../engine/backupState.ts';
 import { backupLines, healthLines } from '../engine/changeChecks.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
@@ -66,6 +67,8 @@ function moreLines(
   if (off.length > 0)
     lines.push({
       state: switchedOn || off.length < told.length ? 'fail' : 'unknown',
+      // It was read, and nobody has said yet that it is to be on.
+      ...(switchedOn || off.length < told.length ? {} : { aside: true as const }),
       text: t.firewallOff(hosts(off)),
       help: 'firewallOff',
     });
@@ -135,15 +138,12 @@ export const unknownOf = ({ backups, health }: Operation): CheckLine[] =>
 export const problemsOf = ({ backups, health }: Operation): CheckLine[] =>
   [...backups, ...health].filter((l) => l.state === 'fail');
 
-/** Already said by the lines above. */
-const SAID = new Set(['live.ceph-health', 'live.guest-backup', 'live.corosync-link']);
-
 /** Warnings about the running servers: worn SSDs, failed services, a version at its end. */
 export const liveWarnings = (findings: readonly Finding[]): Finding[] =>
   findings.filter(
     (f) =>
       f.ruleId.startsWith('live.') &&
-      !SAID.has(f.ruleId) &&
+      !SAID_BY_READ.has(f.ruleId) &&
       f.status === 'open' &&
       f.severity !== 'info',
   );

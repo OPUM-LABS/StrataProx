@@ -576,7 +576,7 @@ export const checklist: Translation<typeof en> = {
   'backup.other': {
     title: (name) => `Die Backups mit ${name || 'deiner Backup-Lösung'} einrichten`,
     detail:
-      'StrataProx richtet dieses Produkt nicht ein. Seine Anleitung sagt, wie es an die Gäste kommt: über eine eigene Anbindung an Proxmox VE, mit einem Agenten in jedem Gast oder indem es die Dateien abholt, die ein Backup-Job von Proxmox VE auf einen Storage schreibt. Jeden Gast in einen Job aufnehmen und dem Produkt auf den Servern nicht mehr Rechte geben, als es braucht.',
+      'StrataProx richtet dieses Produkt nicht ein. Seine Anleitung sagt, wie es an die Gäste kommt: über eine eigene Anbindung an Proxmox VE, mit einem Agenten in jedem Gast oder indem es die Dateien abholt, die ein Backup-Job von Proxmox VE auf einen Storage schreibt. Jeden Gast in einen Job aufnehmen, sobald es welche gibt, und dem Produkt auf den Servern nicht mehr Rechte geben, als es braucht.',
   },
   'backup.veeam': {
     title: 'Veeam Backup & Replication anbinden',
@@ -654,7 +654,7 @@ export const checklist: Translation<typeof en> = {
     bond: {
       title: (link, host) => `Failover-Test: Ein ${link}-Kabel an ${host} fällt aus`,
       action: (link, host) =>
-        `Ein Kabel von ${link} an ${host} ziehen, während ein Gast darauf weiter nach aussen pingt.`,
+        `Ein Kabel von ${link} an ${host} ziehen, während ein Gast darauf oder der Server selbst weiter nach aussen pingt.`,
       recover: (link) =>
         `Wieder einstecken; beide Ports von ${link} müssen wieder \`MII Status: up\` zeigen.`,
     },

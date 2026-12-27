@@ -284,6 +284,10 @@ export interface DeployQuestion {
   /** A question the service may answer itself, such as the backup token's secret. */
   tag?: string;
   text: string;
+  /** When the service heard of it first. */
+  at?: string;
+  /** Seconds until its script goes on without the answer, for the one about the firewall. */
+  left?: number;
 }
 
 export interface DeployRun {
@@ -308,9 +312,13 @@ export interface DeployRun {
   nothing?: boolean;
   /** How many problems its output names, though it ran to its end. */
   problems?: number;
+  /** By name of a server: what the cluster script misses there. */
+  missing?: Record<string, string[]>;
+  /** By name of a server: its disks that were not to be used. */
+  leftDisks?: Record<string, string[]>;
   /** Disks somebody said no to when it asked whether it may use them. */
   leftOut?: number;
-  /** What the setup script left open: refused when it asked, or still waiting. */
+  /** What the script left open: refused when it asked, or still waiting. A dry run tells as well. */
   open?: OpenPart[];
   /** SHA-256 of the setup script it ran, to tell whether the design has changed since. */
   scriptHash?: string;
@@ -375,6 +383,8 @@ export interface InstallMachine {
    * can stop it. Until it asks again.
    */
   goesOn?: number;
+  /** Taken back after it was installed as this server: it asks again only once it starts from the ISO. */
+  installedAs?: number;
 }
 
 /** Installing by itself: what the ISO needs and who asked (v2.0 item 6). */
@@ -643,9 +653,15 @@ export interface ServerProgress {
   left?: Partial<Record<DeployStage, number>>;
   /** Of these, what somebody said no to; without any real problem. */
   chosen?: number;
-  /** Disks that were left out, and what the setup script left open. */
+  /** Of these, how many problems the scripts reported. */
+  problems?: number;
+  /** Disks that were left out, and what the scripts left open. */
   disks?: number;
   open?: OpenPart[];
+  /** What the cluster script, which runs on the first server, misses here. */
+  missing?: string[];
+  /** Disks of this server that were not to be used. */
+  leftDisks?: string[];
   /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
   waits: null | {
     for: 'setup' | 'create' | 'join' | 'members' | 'backup' | 'qdevice';
@@ -668,7 +684,18 @@ function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after =
  * up storage and services. A single server goes from its setup straight to its storage.
  */
 export const deployProgress = (d: Deployment): ServerProgress[] =>
-  stagesOf(d).map((p, i) => withLeft(p, d.runs, d.servers[i]!.index));
+  stagesOf(d).map((p, i) => {
+    const { index, hostname } = d.servers[i]!;
+    const script = d.runs.find((r) => r.step === 'cluster' && r.result === 'ok');
+    // A dry run asks nothing, so it does not name the disks.
+    const asked = d.runs.find((r) => r.step === 'cluster' && r.result === 'ok' && r.apply);
+    const [missing, leftDisks] = p.stage === 'done' ? [script?.missing?.[hostname], asked?.leftDisks?.[hostname]] : []; // prettier-ignore
+    return {
+      ...withLeft(p, d.runs, index),
+      ...(missing ? { missing } : {}),
+      ...(leftDisks ? { leftDisks } : {}),
+    };
+  });
 
 /**
  * Goes on now: a script runs, or its key is unlocked and a server is not through yet. One that was
@@ -690,7 +717,7 @@ function withLeft(p: ServerProgress, runs: DeployRun[], server: number): ServerP
   let disks = 0;
   // While it restarts, the next run says what is still open.
   const setup = runs.find((x) => x.server === server && x.step === 'setup' && x.result === 'ok');
-  const open = p.stage === 'connect' || setup?.reboot ? undefined : setup?.open;
+  const open = p.stage === 'connect' || setup?.reboot ? [] : [...(setup?.open ?? [])];
   for (const [stage, step] of Object.entries(SCRIPT_OF) as [DeployStage, DeployStep][]) {
     if (p.stage === stage || p.stage === 'connect' || (stage !== 'setup' && p.stage !== 'done'))
       continue;
@@ -699,13 +726,15 @@ function withLeft(p: ServerProgress, runs: DeployRun[], server: number): ServerP
     if (n) left[stage] = n;
     problems += r?.problems ?? 0;
     disks += r?.leftOut ?? 0;
+    if (stage !== 'setup') open.push(...(r?.open ?? []));
   }
   const all = Object.values(left).reduce((sum, n) => sum + n, 0);
   return {
     ...p,
     ...(all > 0 ? { left, ...(problems === 0 ? { chosen: all } : {}) } : {}),
+    ...(problems > 0 ? { problems } : {}),
     ...(disks > 0 ? { disks } : {}),
-    ...(open?.length ? { open } : {}),
+    ...(open.length > 0 ? { open } : {}),
   };
 }
 
@@ -972,6 +1001,8 @@ export interface ActivityItem {
     | 'round'
     | 'deploy'
     | 'machine'
+    /** Proxmox VE is being installed on one that has its answer. */
+    | 'install'
     | 'dhcp'
     /** The list of the VMs of another platform. */
     | 'oldVms';

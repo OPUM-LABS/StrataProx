@@ -113,9 +113,9 @@ describe('the list for the handover', () => {
     const routines = plan.operate.filter((s) => s.every);
     const once = onceSteps(plan);
     const steps = all.length - tests.length - routines.length - once.length - 1;
-    expect(open({ findings: 3, deployment: true })).toEqual([
+    expect(open({ findings: 3, deployment: 'ends' })).toEqual([
       // It ends where the servers are set up, before what is left by hand.
-      'deployment 0/0',
+      'deployment 1/2',
       `steps 0/${steps}`,
       `once 0/${once.length}`,
       `tests 0/${tests.length}`,
@@ -154,21 +154,39 @@ describe('the list for the handover', () => {
     const read = (list: unknown[]) =>
       ({ 1: { host: 'pve1', collectedAt: '', live: {}, disks: [], guests: { list } } }) as never;
     const network = planNetwork(config);
-    expect(ids(buildDeploymentPlan(config, network, 'en', read([])))).not.toContain('ha.resources');
+    const empty = buildDeploymentPlan(config, network, 'en', read([]));
+    expect(ids(empty)).not.toContain('ha.resources');
+    // Nor is there a backup to look at or to bring back: that waits, and nobody has to say it was done.
+    const states = Object.fromEntries(
+      routinesOf(empty.operate, undefined, '2026-12-21').map((r) => [r.step.id, r.state]),
+    );
+    expect(states).toMatchObject({
+      'operate.restore-test': 'waits',
+      'operate.backup-check': 'waits',
+      'operate.updates': 'never',
+    });
+    const count = (p: typeof plan, done?: Record<string, string>) =>
+      list({ plan: p, routinesDone: done }).find((x) => x.id === 'routines')!.count[1];
+    expect(count(plan) - count(empty)).toBe(2);
+    expect(count(empty, { 'operate.restore-test': '2026-12-21' })).toBe(count(empty) + 1);
+    const every = [empty.prepare, ...empty.perNode, empty.cluster, empty.verify, empty.operate].flat(); // prettier-ignore
+    const but = ticksOf(every.filter((s) => !s.waits));
+    const input = { plan: empty, ticks: but, fromApp: false, deployment: false, failing: [], due: [] }; // prettier-ignore
+    expect(planNext(input).task).toEqual({ kind: 'done' });
     expect(ids(buildDeploymentPlan(config, network, 'en', read([{ id: 100 }])))).toContain(
       'ha.resources',
     );
   });
 
   it('is done when nothing is left', () => {
-    expect(open({ ticks: ticksOf(all), signed: true, deployment: false })).toEqual([]);
+    expect(open({ ticks: ticksOf(all), signed: true, deployment: 'none' })).toEqual([]);
     expect(open({ ticks: { ...ticksOf(all), [FILED]: false }, signed: true })).toEqual([
       'filed 0/0',
     ]);
   });
 
   it('has no steps and tests for a cluster that ran before', () => {
-    expect(list({ running: true, deployment: true }).map((x) => x.id)).toEqual([
+    expect(list({ running: true, deployment: 'ends' }).map((x) => x.id)).toEqual([
       'findings',
       'routines',
       'record',

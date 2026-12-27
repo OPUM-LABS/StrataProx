@@ -50,6 +50,7 @@ export function areaOf({
       return 'operation';
     case 'deploy':
     case 'machine':
+    case 'install':
     case 'dhcp':
     case 'isoDownload':
     case 'isoUpload':
@@ -78,6 +79,7 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
       return { route: { view: 'guests', ...(i.guest ? { guest: i.guest } : {}) } };
     case 'round':
       return { route: { view: i.round === 'nics' ? 'nic-names' : i.round === 'updates' ? 'updates' : i.round === 'services' ? 'services' : i.round === 'guest' ? 'trouble' : 'restore-test' } }; // prettier-ignore
+    case 'install':
     case 'deploy':
       return {
         route: { view: 'output', tab: 'node' },

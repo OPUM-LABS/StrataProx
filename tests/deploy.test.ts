@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Projects } from '../service/projects.ts';
-import { ProjectDeployment, questionIn } from '../service/deploy.ts';
+import { ProjectDeployment, questionIn, withTime } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
 import {
   DEPLOY_FILENAME,
@@ -680,7 +680,7 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     const r = d.state()!.runs[0]!;
     expect(r).toMatchObject({ apply: true, result: 'ok', reboot: true, question: null });
     expect(JSON.stringify(r)).not.toMatch(/token|hash/);
-    expect(output()).toContain('Reboot now? [y/N] y');
+    expect(output()).toMatch(/Restart \S+ now\? .*\[y\/N\] y/);
     expect(output()).not.toContain('pve2c-s3cret');
     // Once each: nothing of the output is lost or shown twice over the two connections.
     expect(output().match(/== Checks ==/g)).toHaveLength(1);
@@ -1125,6 +1125,12 @@ describe('questions of a script', () => {
     });
     expect(questionIn(`1 disks:pve1 ${b64('sdb')}`)).toMatchObject({ kind: 'disks', host: 'pve1' });
     expect(questionIn('7 secret@PBS x')).toBeNull();
+    // The firewall goes off again by itself: the page says how long there is left, then that it did.
+    const keep = { ...questionIn(`9 confirm@firewall ${b64('On?')}`)!, at: '2026-12-27T10:00:00.000Z' }; // prettier-ignore
+    expect(keep).toMatchObject({ kind: 'confirm', tag: 'firewall', text: 'On?' });
+    const after = (s: number) => withTime(keep, Date.parse(keep.at) + s * 1000).left;
+    expect([after(0), after(60), after(300), after(3600)]).toEqual([285, 225, 0, 0]);
+    expect(withTime({ ...keep, tag: 'osd' }).left).toBeUndefined();
   });
 });
 

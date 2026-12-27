@@ -1,6 +1,6 @@
 import { derive } from '../model/derive.ts';
 import type { ProjectData } from '../model/schema.ts';
-import { currentReads, type LiveGuest } from '../model/serverFacts.ts';
+import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.ts';
 import { runningState } from '../lib/operation.ts';
 import { newestBackup, offsiteCopy, storedBackups } from './backupState.ts';
 
@@ -32,8 +32,11 @@ export type ReadyDate = Extract<
   'guests' | 'key' | 'file' | 'notes' | 'sheet' | 'rehearsal'
 >;
 
-/** `old`: it was right once. `unknown`: nothing tells, someone has to look. */
-export type ReadyState = 'ok' | 'missing' | 'old' | 'unknown';
+/**
+ * `old`: it was right once. `unknown`: nothing tells, someone has to look. `later`: its turn comes
+ * with the first guest, so it is not open.
+ */
+export type ReadyState = 'ok' | 'missing' | 'old' | 'unknown' | 'later';
 
 export interface ReadyItem {
   id: ReadyId;
@@ -43,7 +46,7 @@ export interface ReadyItem {
   /**
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
    * the last backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all,
-   * `accepted` that risk, `looked` somebody did in the other product.
+   * `accepted` that risk, `looked` somebody did in the other product, `noGuests` yet.
    */
   why?:
     | 'changed'
@@ -54,6 +57,7 @@ export interface ReadyItem {
     | 'none'
     | 'accepted'
     | 'looked'
+    | 'noGuests'
     | 'unusable'
     | 'copyFailed'
     | 'notTold'
@@ -100,6 +104,7 @@ function guestsItem(project: ProjectData, now: number): ReadyItem {
   const id = 'guests';
   if (!derive(config).hasBackup)
     return accepted(project, id, 'backup.none') ?? { id, state: 'missing', why: 'none' };
+  if (noGuestsYet(project.servers)) return { id, state: 'later', why: 'noGuests' };
   if (!derive(config).usesPbs) {
     const at = project.ready?.guests;
     if (at && !older(at, LOOKED_DAYS, now)) return { id, state: 'ok', why: 'looked', at };
@@ -170,12 +175,32 @@ function fileItem(project: ProjectData, now: number): ReadyItem {
   return item.state === 'ok' && changed ? { ...item, state: 'old', why: 'changed' } : item;
 }
 
+/** What somebody still has to do something about. */
+export const openReady = (items: readonly ReadyItem[]): ReadyItem[] =>
+  items.filter((i) => i.state !== 'ok' && i.state !== 'later');
+/** How many are open, of those whose turn it is. */
+export const countReady = (items: readonly ReadyItem[]): { open: number; total: number } => ({
+  open: openReady(items).length,
+  total: items.filter((i) => i.state !== 'later').length,
+});
+/** Nobody can bring the guests back, and somebody has said that this is all right. */
+export const withoutBackups = (items: readonly ReadyItem[]): boolean =>
+  items.some((i) => i.id === 'guests' && i.why === 'accepted');
+
 /** What is handed over with the installation: it exists on paper or on another computer. */
 const TO_HAND_OVER = new Set<ReadyId>(['key', 'file', 'notes', 'sheet']);
-export const readyToHandOver = (items: readonly ReadyItem[]): [done: number, all: number] => {
-  const own = items.filter((i) => TO_HAND_OVER.has(i.id));
-  return [own.filter((i) => i.state === 'ok').length, own.length];
-};
+export const toHandOver = (items: readonly ReadyItem[]): ReadyItem[] =>
+  items.filter((i) => TO_HAND_OVER.has(i.id));
+
+/** A rehearsal brings guests back from their backups: without either there is none. */
+function rehearsalItem(project: ProjectData, now: number): ReadyItem[] {
+  const { config } = runningState(project);
+  const at = project.ready?.rehearsal;
+  if (!at && !derive(config).hasBackup && accepted(project, 'rehearsal', 'backup.none')) return [];
+  if (!at && noGuestsYet(project.servers))
+    return [{ id: 'rehearsal', state: 'later', why: 'noGuests' }];
+  return [dated('rehearsal', at, YEAR, now)];
+}
 
 /** Everything that has to be there after a loss, in the order it would be needed. */
 export function readiness(
@@ -194,6 +219,6 @@ export function readiness(
     fileItem(project, now),
     dated('notes', ready.notes, YEAR, now),
     dated('sheet', ready.sheet, YEAR, now),
-    dated('rehearsal', ready.rehearsal, YEAR, now),
+    ...rehearsalItem(project, now),
   ];
 }

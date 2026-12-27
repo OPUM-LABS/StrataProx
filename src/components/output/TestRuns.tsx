@@ -23,8 +23,8 @@ export function TestRuns({ steps }: { steps: PlanStep[] }) {
   const passed = (s: PlanStep) => isDone(ticks, s.key);
   const failed = (s: PlanStep) => !passed(s) && results[s.key]?.result === 'failed';
   const open = steps.filter((s) => !passed(s));
-  // Those not tried yet first, then the ones to repeat.
-  const next = open.find((s) => !failed(s)) ?? open[0];
+  // What did not go well first: each test wants everything back to normal.
+  const next = open.find(failed) ?? open[0];
   const bad = steps.filter(failed).length;
   const ready = isBuilt(config, servers, ticks) || open.length < steps.length;
   return (

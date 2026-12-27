@@ -1,3 +1,4 @@
+import { countReady } from '../../engine/readiness.ts';
 import { useMemo } from 'react';
 import { provenKeys } from '../../engine/scriptSteps.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -80,7 +81,7 @@ export function useHome() {
     due: day.due.length + day.risks.length,
     planLeft:
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
-    loss: { open: day.ready.filter((i) => i.state !== 'ok').length, total: day.ready.length },
+    loss: countReady(day.ready),
   });
   return { project, card, facts, day, plan, home };
 }

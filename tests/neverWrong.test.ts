@@ -6,12 +6,14 @@ import { assumedAt, openQuestions, withAnswer } from '../src/engine/confirm.ts';
 import { simulateFailure } from '../src/engine/failures.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { openItems } from '../src/engine/openItems.ts';
+import { changePicture } from '../src/engine/changePicture.ts';
 import { pruneChange } from '../src/engine/pruneChange.ts';
 import { candidates } from '../src/engine/restoreTest.ts';
 import { registry, evaluate } from '../src/engine/rulesEngine.ts';
 import { SCOPED_RULES } from '../src/engine/rules/scope.ts';
 import { storageCapacity } from '../src/engine/storageCapacity.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
+import { untouched } from '../src/lib/untouched.ts';
 import { openRounds } from '../src/lib/openRounds.ts';
 import { problemsIn, summarizeOutput } from '../src/lib/scriptOutput.ts';
 import {
@@ -240,6 +242,39 @@ describe('a run that reports problems', () => {
       { ...run(1, 'check'), server: 0 },
     ];
     expect(backupProgress(backup, of).left).toEqual({ backup: 1 });
+  });
+
+  it('says at the server where something is missing, not only where the script ran', () => {
+    const d = deployment([{ ...run(3, 'cluster', 1), missing: { pve2: ['3 of the 4 planned OSDs (SSD).'] }, leftDisks: { pve1: ['sdb'] } }, run(2, 'setup'), run(1, 'check')]); // prettier-ignore
+    const two = { ...d, servers: [...d.servers, { ...d.servers[0]!, index: 2, hostname: 'pve2' }] };
+    const joined = { ...two, runs: [{ ...run(1, 'join'), server: 2 }, { ...run(1, 'setup'), server: 2 }, ...d.runs] }; // prettier-ignore
+    const [first, second] = deployProgress(joined);
+    expect(first).toMatchObject({ problems: 1, leftDisks: ['sdb'] });
+    expect(first!.missing).toBeUndefined();
+    expect(second).toMatchObject({ stage: 'done', missing: ['3 of the 4 planned OSDs (SSD).'] });
+  });
+
+  it('shows a changed DNS server among what changed, and does not rate a new plan', () => {
+    const before = createDefaultProject().config;
+    const after = structuredClone(before);
+    after.network.addressing.dnsServer = '192.0.2.53';
+    const { facts } = changePicture(before, after, [], {}, 'en');
+    expect(facts).toMatchObject([{ from: before.network.addressing.dnsServer, to: '192.0.2.53' }]);
+    // Of the same time, as a file is that nobody has changed here: but it is a plan.
+    expect(untouched(before)).toBe(true);
+    expect(untouched(after)).toBe(false);
+  });
+
+  it('keeps the firewall open that went off again, whatever a dry run says', () => {
+    const before = [run(2, 'setup'), run(1, 'check')];
+    const off = { ...run(3, 'cluster', 1) };
+    const dry: DeployRun = { ...run(4, 'cluster'), apply: false, nothing: true, problems: 0, open: ['firewall'] }; // prettier-ignore
+    expect(deployProgress(deployment([off, ...before]))[0]).toMatchObject({ problems: 1 });
+    const after = deployProgress(deployment([dry, off, ...before]))[0]!;
+    // Still done as a step, but with the button to run it and the reason why.
+    expect(after).toMatchObject({ stage: 'done', left: { services: 1 }, open: ['firewall'] });
+    const on = deployment([{ ...run(5, 'cluster') }, dry, off, ...before]);
+    expect(deployProgress(on)[0]).toEqual({ stage: 'done', next: false, waits: null });
   });
 
   it('names disks somebody left out as a choice, not as a problem', () => {

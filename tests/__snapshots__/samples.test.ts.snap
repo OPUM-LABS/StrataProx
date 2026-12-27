@@ -83,7 +83,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-51 of 59 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+52 of 60 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
 
@@ -647,18 +647,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -843,7 +846,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -1308,18 +1311,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -1504,7 +1510,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -2442,6 +2448,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -2695,9 +2702,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -2714,12 +2723,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -2731,7 +2741,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -2782,6 +2794,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration and storage replication use this network:
   migration: secure,network=10.10.40.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **6. Create identical ZFS pools on every server** (script) — 2 × 1.92 TB NVMe per server (mirror). Create the pool with the same name on every server, as replication needs it, then add the storage once for the whole cluster.
@@ -3088,7 +3101,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   zpool status vm-zfs
   \`\`\`
 
-- [ ] **6. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -3270,13 +3283,14 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-53 of 60 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
+53 of 61 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **3-server Ceph cannot self-heal** — Three servers run size=3/min_size=2 pools fine, but after a server failure Ceph has nowhere to re-create the third copy and stays degraded until the server returns. A 4th server allows automatic recovery. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
 - **The datastore could become tight** — The datastore has 30 TB. The kept backups usually need about 23 TB and at most about 55 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
+- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
@@ -3725,18 +3739,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -3945,7 +3962,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -4431,18 +4448,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -4651,7 +4671,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -5137,18 +5157,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -5357,7 +5380,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -6299,6 +6322,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -6488,7 +6512,6 @@ pick_osds() {
 take_osd() {
   if [ "$PICKED" != - ]; then
     if [[ " $PICKED " == *" $2 "* ]]; then return 0; fi
-    msg '  %s: /dev/%s was not chosen' "$1" "$2"
     return 1
   fi
   KIND="erase:$1" confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$1" "$2" "$3\${4:+, $4}"
@@ -6517,6 +6540,7 @@ osd() {
     return 0
   fi
   if [ "$APPLY" -eq 1 ] && ! take_osd "$node" "$dev" "$size" "$serial"; then
+    msg '  %s: /dev/%s was not chosen' "$node" "$dev"
     msg '  not created'
     LEFT_OUT=$((LEFT_OUT + 1))
     return 0
@@ -6763,9 +6787,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -6782,12 +6808,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -6799,7 +6826,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -6837,6 +6866,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration uses this network:
   migration: secure,network=10.10.40.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **5. Install Ceph on all servers** (script) — Or use the GUI wizard (Node → Ceph). Use the same repository type as for Proxmox VE.
@@ -7154,7 +7184,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ceph osd df tree
   \`\`\`
 
-- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -7162,7 +7192,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -7353,7 +7383,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-55 of 63 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
+56 of 64 checks passed · 0 critical · 0 warnings · 8 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -7818,18 +7848,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -8031,7 +8064,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -8539,18 +8572,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -8752,7 +8788,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -9260,18 +9296,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -9473,7 +9512,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -10482,6 +10521,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -10672,7 +10712,6 @@ pick_osds() {
 take_osd() {
   if [ "$PICKED" != - ]; then
     if [[ " $PICKED " == *" $2 "* ]]; then return 0; fi
-    msg '  %s: /dev/%s was not chosen' "$1" "$2"
     return 1
   fi
   KIND="erase:$1" confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$1" "$2" "$3\${4:+, $4}"
@@ -10701,6 +10740,7 @@ osd() {
     return 0
   fi
   if [ "$APPLY" -eq 1 ] && ! take_osd "$node" "$dev" "$size" "$serial"; then
+    msg '  %s: /dev/%s was not chosen' "$node" "$dev"
     msg '  not created'
     LEFT_OUT=$((LEFT_OUT + 1))
     return 0
@@ -10947,9 +10987,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -10966,12 +11008,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -10983,7 +11026,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -11021,6 +11066,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration uses this network:
   migration: secure,network=10.10.30.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **5. Create the mesh as an SDN Fabric** (script) — Datacenter → SDN → Fabrics: add the fabric and all servers with the settings listed in the plan, then Apply. Verify that every server reaches the others’ router IPs.
@@ -11358,7 +11404,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ceph osd df tree
   \`\`\`
 
-- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -11366,7 +11412,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -11568,12 +11614,13 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-48 of 54 checks passed · 0 critical · 0 warnings · 4 recommendations · 2 accepted risks
+48 of 55 checks passed · 0 critical · 0 warnings · 5 recommendations · 2 accepted risks
 
 #### Recommendations
 
 - **The datastore could become tight** — The datastore has 36 TB. The kept backups usually need about 28 TB and at most about 69 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
+- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 
@@ -12033,18 +12080,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -12253,7 +12303,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -12739,18 +12789,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -12959,7 +13012,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -13445,18 +13498,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -13665,7 +13721,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -14604,6 +14660,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -14833,9 +14890,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -14852,12 +14911,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -14869,7 +14929,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -14907,6 +14969,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs and the second fact
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration uses this network:
   migration: secure,network=10.10.40.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **5. Add the NFS storage** (script) — Add once at datacenter level; it is mounted on every server automatically.
@@ -15176,7 +15239,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   zpool status rpool
   \`\`\`
 
-- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -15184,7 +15247,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -15364,13 +15427,14 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-48 of 54 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+48 of 55 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **HA with ZFS replication may lose recent writes** — Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another server it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#pvesr_schedule_time_format))
 - **The datastore could become tight** — The datastore has 24 TB. The kept backups usually need about 17 TB and at most about 41 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
+- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Bringing everything back would take about 17 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 6 TB: about 17 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
@@ -15813,18 +15877,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -16022,7 +16089,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -16497,18 +16564,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -16706,7 +16776,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -17181,18 +17251,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -17390,7 +17463,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -18313,6 +18386,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -18572,9 +18646,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -18591,12 +18667,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -18608,7 +18685,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -18646,6 +18725,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration and storage replication use this network:
   migration: secure,network=10.10.40.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **5. Create identical ZFS pools on every server** (script) — 6 × 3.84 TB SATA/SAS SSD per server (mirror). Create the pool with the same name on every server, as replication needs it, then add the storage once for the whole cluster.
@@ -18946,7 +19026,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   zpool status vm-zfs
   \`\`\`
 
-- [ ] **6. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -18954,7 +19034,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **7. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **7. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -19138,13 +19218,14 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-60 of 67 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
+60 of 68 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
 
 #### Recommendations
 
 - **The datastore could become tight** — The datastore has 50 TB. The kept backups usually need about 43 TB and at most about 103 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
+- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
@@ -19775,18 +19856,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -19995,7 +20079,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -20483,18 +20567,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -20703,7 +20790,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -21191,18 +21278,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -21411,7 +21501,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -21899,18 +21989,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -22119,7 +22212,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -23081,6 +23174,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -23320,9 +23414,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -23339,12 +23435,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -23356,7 +23453,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -23415,6 +23514,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration uses this network:
   migration: secure,network=10.10.40.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **7. Pair the arrays with the metro mirroring** — On the arrays, before any host connects: set up the mirror link between them, create the mirrored LUN or namespace on both, and present it to every server from both arrays with the same identity. Run the witness in a third room, reachable from both arrays and not through either of them. Then set which array each host prefers. Each server prefers the array in its own room: pve1, pve2 the array in room A, pve3, pve4 the one in room B (the host's site or preferred-path setting on the array).
@@ -23737,7 +23837,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   zpool status rpool
   \`\`\`
 
-- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -23745,7 +23845,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -23927,13 +24027,14 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-52 of 61 checks passed · 0 critical · 0 warnings · 7 recommendations · 2 accepted risks
+52 of 62 checks passed · 0 critical · 0 warnings · 8 recommendations · 2 accepted risks
 
 #### Recommendations
 
 - **The datastore could become tight** — The datastore has 40 TB. The kept backups usually need about 34 TB and at most about 83 TB, with 20 % left free for garbage collection. Add disk space, shorten the retention, or check the change rate. ([docs](https://pbs.proxmox.com/docs/maintenance.html#garbage-collection))
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
+- **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
@@ -24565,18 +24666,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -24785,7 +24889,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -25273,18 +25377,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -25493,7 +25600,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -25981,18 +26088,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -26201,7 +26311,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -26689,18 +26799,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -26909,7 +27022,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -27871,6 +27984,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -28083,9 +28197,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -28102,12 +28218,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -28119,7 +28236,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -28172,6 +28291,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
   # Live migration uses this network:
   migration: secure,network=10.10.40.0/24
+  ha: shutdown_policy=migrate
   \`\`\`
 
 - [ ] **6. Connect the iSCSI targets** — Log in to the target on every server through each storage path.
@@ -28463,7 +28583,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   zpool status rpool
   \`\`\`
 
-- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **5. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -28471,7 +28591,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   ip -br link show master bond0
   \`\`\`
 
-- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
+- [ ] **6. Failover test: a bond1 cable on pve1 fails** — Pull one cable of bond1 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond1 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1
@@ -28644,7 +28764,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-33 of 36 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
+34 of 37 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -29026,18 +29146,21 @@ else
     # Planned like this, so no problem: what a dry run would change, or what is asked next.
     MARK='~'; if [ "$APPLY" -eq 1 ]; then MARK=i; fi
     if [ "$KNOWN" -eq 1 ]; then msg '%s The cards of this new server get the names of the plan, from the slowest to the fastest:' "$MARK"; else msg '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:' "$MARK"; fi
+    NAMES=''
     for p in "\${PIN[@]}"; do
       C="\${p%%:*}"
       S="$(awk -v c="$C" '$2 == c && $1 > 0 { print ", " $1 " Mb/s" }' <<< "$CARDS")"
       printf '  %s -> %s (%s%s)\\n' "$C" "\${p##*:}" "$(cat "$SYSNET/$C/address" 2>/dev/null || echo '?')" "$S"
+      NAMES="\${NAMES:+$NAMES, }$C → \${p##*:}"
     done
-    if [ "$APPLY" -eq 0 ] || confirm 'Pin these names now?'; then
+    if [ "$APPLY" -eq 0 ] || confirm "$(msg 'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.' "$NAMES")"; then
       for p in "\${PIN[@]}"; do
         run pve-network-interface-pinning generate --interface "\${p%%:*}" --target-name "\${p##*:}"
       done
       PINNED=1 REBOOT=1
     else
       OPEN_NETWORK=1
+      msg 'i The network cards keep their names for now.'
     fi
   else
     msg '! Not on this server: %s. These cards are:' "\${MISSING[*]}"
@@ -29203,7 +29326,7 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm "$(msg 'Restart %s now? The new kernel or the new names of its cards only work after it.' "$HOST")"; then
     # The service reboots once the script has ended, so its result is kept.
     if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
     # Restarting loads the network, or the next run writes it.
@@ -29894,6 +30017,7 @@ first_password() {
       msg 'i Proxmox VE wants 8 characters or more.'
     done
   fi
+  msg 'i %s has no password yet, so nobody can sign in with it' "$1"
   LATER+=("pveum passwd $1")
 }
 if json_has "$PVE_USERS" '"userid":"alice@pve"'; then
@@ -30106,9 +30230,11 @@ STRATAPROX_CONF
   done
 fi
 
-# --- Firewall: switched on
-section 'Firewall: switched on'
+# --- Firewall: on or off
+section 'Firewall: on or off'
+FW_ON=0
 if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then
+  FW_ON=1
   msg '= The firewall is switched on.'
 elif [ "$APPLY" -eq 0 ]; then
   msg 'i The firewall is still off. The script asks at its end whether to switch it on.'
@@ -30125,12 +30251,13 @@ else
     msg 'i Without an answer the firewall goes off again after %s minutes.' '5'
     # Its service loads new rules every ten seconds.
     sleep 12
-    if confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
+    if KIND=confirm@firewall confirm 'The firewall is on. Does %s still open on your computer, also after a reload? Then it stays on; without an answer it goes off again.' 'https://10.10.10.11:8006'; then KEEP=1; else KEEP=0; fi
     if ! systemctl is-active --quiet strataprox-firewall.timer; then
       msg '! Nobody confirmed the firewall within %s minutes, so it went off again. Check from which networks you and StrataProx come, then run this script again.' '5'
     else
       systemctl stop strataprox-firewall.timer
       if [ "$KEEP" -eq 1 ]; then
+        FW_ON=1
         msg '= The firewall is switched on and stays on.'
       else
         run "$FIRST" pvesh set /cluster/firewall/options --enable 0
@@ -30142,7 +30269,9 @@ fi
 
 # --- Result
 section 'Result'
-if [ "$CHANGES" -eq 0 ]; then
+if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then
+  msg 'The settings are as planned.'
+elif [ "$CHANGES" -eq 0 ]; then
   msg 'Nothing needed to change.'
 elif [ "$APPLY" -eq 1 ]; then
   msg 'Done. Tick the matching steps in the StrataProx plan.'
@@ -30348,7 +30477,7 @@ bash strataprox-collect.sh --peers 10.10.10.11,10.10.10.1
   zpool status rpool
   \`\`\`
 
-- [ ] **4. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
+- [ ] **4. Failover test: a bond0 cable on pve1 fails** — Pull one cable of bond0 on pve1 while a guest on it, or the server itself, keeps pinging out. Expect: pve1's bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. LACP drops the port from the bond; traffic moves to the other port within seconds. Plug it back in; both ports of bond0 must show \`MII Status: up\` again.
 
   \`\`\`sh
   # on pve1

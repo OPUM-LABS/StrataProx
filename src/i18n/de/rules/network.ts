@@ -166,7 +166,7 @@ export const network: Translation<typeof en> = {
       'Fällt der einzige Switch aus, verlieren alle Server gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
   },
   'spof.single-uplink': {
-    label: 'Jedes Netz erreicht beide Switches',
+    label: 'VMs, Speicher und Corosync überstehen den Ausfall eines Switches',
     title: (links) => `Nur an einem Switch: ${links}`,
     what: (traffic) =>
       traffic
@@ -174,6 +174,12 @@ export const network: Translation<typeof en> = {
         .join(', '),
     detail: (fences) =>
       `Es gibt zwei Switches, aber diese Links sind ein einzelner Port an einem davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Jedem dieser Links einen zweiten Port gleicher Geschwindigkeit geben oder das Netz auf zwei Ports verschieben, die zusammen arbeiten.`,
+  },
+  'network.management-one-switch': {
+    label: 'Die Weboberfläche übersteht den Ausfall eines Switches',
+    title: (link) => `Management nur an einem Switch: ${link}`,
+    detail:
+      'Fällt dieser Switch aus, laufen die Gäste weiter, aber Weboberfläche und SSH jedes Servers sind nicht erreichbar, bis er zurück ist. Ein zweiter Port gleicher Geschwindigkeit am anderen Switch hält den Zugang offen.',
   },
   'network.oob-none': {
     label: 'Out-of-Band-Management ist geplant',

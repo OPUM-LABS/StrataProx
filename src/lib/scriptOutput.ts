@@ -52,16 +52,41 @@ export const leftOutLines = (e: (typeof MESSAGES)['en']['engine']): string[] => 
   e.script.msg.upgradeHint,
   e.script.msg.reloadLater,
   e.script.msg.subscription,
+  e.script.msg.namesLater,
+  e.script.msg.networkNeedsNames,
+  e.clusterScript.msg.noPassword,
 ];
-const saysLeftOut = (() => {
-  let lines: Set<string> | null = null;
-  return (line: string) =>
-    (lines ??= new Set(Object.values(MESSAGES).flatMap((m) => leftOutLines(m.engine)))).has(line) ||
-    openIn(line).length > 0;
-})();
 
-/** What the setup script names as refused or still waiting, in its last line. */
-export type OpenPart = 'updates' | 'network' | 'restart';
+/** Is a line one of these messages, whatever stands for its `%s`? */
+const oneOf = (messages: string[]): ((line: string) => boolean) => {
+  const like = messages.map(
+    (m) =>
+    m.split('%s').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+'), // prettier-ignore
+  );
+  const any = new RegExp(`^(?:${like.join('|')})$`);
+  return (line) => any.test(line);
+};
+/** Made once for each set of messages: every line of an output is looked at. */
+const matcher = (messages: (e: (typeof MESSAGES)['en']['engine']) => string[]) => {
+  let is: ((line: string) => boolean) | null = null;
+  return (line: string) =>
+    (is ??= oneOf(Object.values(MESSAGES).flatMap((m) => messages(m.engine))))(line);
+};
+export const isLeftOut = matcher(leftOutLines);
+const saysLeftOut = (line: string): boolean => isLeftOut(line) || openIn(line).length > 0;
+
+/** The cluster script says that the firewall is off; with a `!` it counts as a problem too. */
+const firewallOff = matcher(({ clusterScript: { msg } }) => [
+  msg.firewallAsks,
+  msg.firewallNotOurs,
+  msg.firewallStaysOff,
+]);
+
+/**
+ * What a script names as refused or still waiting: the setup script in its last line, the cluster
+ * script where it asks about the firewall. A dry run says it too, though nothing is to change.
+ */
+export type OpenPart = 'updates' | 'network' | 'restart' | 'firewall';
 
 export function openIn(output: string): OpenPart[] {
   const found = new Set<OpenPart>();
@@ -76,6 +101,7 @@ export function openIn(output: string): OpenPart[] {
         if (named.includes(name)) found.add(part);
     }
   }
+  if (output.split('\n').some((l) => firewallOff(l.trimEnd()))) found.add('firewall');
   return [...found];
 }
 
@@ -90,15 +116,85 @@ export function nothingIn(output: string): boolean {
   return output.split('\n').some((l) => says.has(l.trimEnd()));
 }
 
+/** What the cluster script misses on each server: its problems begin with the name of one. */
+export function missingIn(output: string, hosts: readonly string[]): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
+  let last: string[] | null = null;
+  for (const raw of output.split('\n')) {
+    const line = raw.trimEnd();
+    const host = hosts.find((h) => line.startsWith(`! ${h}: `));
+    if (host) {
+      last = found[host] ??= [];
+      last.push(line.slice(host.length + 4));
+    } else if (last && /^ {2}\S/.test(line)) last.push(`${last.pop()!} ${line.trim()}`);
+    else last = null;
+  }
+  return found;
+}
+
+/** The disks of each server that somebody left out when the cluster script asked. */
+export function disksLeftIn(output: string, hosts: readonly string[]): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
+  for (const { engine } of Object.values(MESSAGES)) {
+    const [before, between, after] = engine.clusterScript.msg.osdNotPicked.split('%s') as [
+      string,
+      string,
+      string,
+    ];
+    for (const raw of output.split('\n')) {
+      const line = raw.trimEnd();
+      const host = hosts.find((h) => line.startsWith(`${before}${h}${between}`));
+      if (host && line.endsWith(after))
+        (found[host] ??= []).push(
+          line.slice(before.length + host.length + between.length, line.length - after.length),
+        );
+    }
+  }
+  return found;
+}
+
 /**
  * Without what only somebody who runs the scripts by hand has to do: in the app the steps are
  * ticked by themselves. The scripts stay as they are, or every server would count as set up by
  * an older one.
  */
 export const asRunByApp = (output: string): string =>
-  Object.values(MESSAGES)
-    .map((m) => m.engine.script.msg.tick)
-    .reduce((text, tick) => text.replaceAll(` ${tick}`, '').replaceAll(`${tick}\n`, ''), output);
+  Object.values(MESSAGES).reduce((text, { engine }) => {
+    const { tick, modeDry, modeDryApp } = engine.script.msg;
+    return joinsInApp(
+      text.replaceAll(` ${tick}`, '').replaceAll(`${tick}\n`, '').replaceAll(modeDry, modeDryApp),
+      engine.clusterScript.msg,
+    );
+  }, output);
+
+/** A dry run lists the commands to join with; in the app there is a button at each server. */
+function joinsInApp(
+  text: string,
+  {
+    joinsMissing,
+    joinsApp,
+    joinCommand,
+    runAgain,
+  }: (typeof MESSAGES)['en']['engine']['clusterScript']['msg'],
+): string {
+  const [before, after] = joinsMissing.split('%s') as [string, string];
+  const [on] = joinCommand.split('%s') as [string];
+  let listing = false;
+  return text
+    .split('\n')
+    .flatMap((line) => {
+      if (line.startsWith(before) && line.includes(after)) {
+        listing = true;
+        return [joinsApp.replace('%s', line.slice(before.length, line.indexOf(after)))];
+      }
+      if (listing && line === runAgain) {
+        listing = false;
+        return [];
+      }
+      return listing && line.startsWith(on) ? [] : [line];
+    })
+    .join('\n');
+}
 
 export function summarizeOutput(text: string): OutputSection[] {
   const sections: OutputSection[] = [];

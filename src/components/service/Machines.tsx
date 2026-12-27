@@ -84,9 +84,11 @@ export function NewMachines({
           <p className="text-sm">
             {m.goesOn !== undefined
               ? t.goesOn(servers.find((s) => s.index === m.goesOn)?.hostname ?? '')
-              : silent(m, now)
-                ? t.silent(new Date(m.lastSeen).toLocaleString(dates))
-                : t.asksAgain}
+              : m.installedAs !== undefined
+                ? t.installedAs(servers.find((s) => s.index === m.installedAs)?.hostname ?? '')
+                : silent(m, now)
+                  ? t.silent(new Date(m.lastSeen).toLocaleString(dates))
+                  : t.asksAgain}
           </p>
           <AssignForm
             machine={m}
@@ -186,11 +188,13 @@ export function MachineFacts({
   machine: m,
   hostname,
   member,
+  busy,
   act,
 }: {
   machine: InstallMachine;
   hostname: string;
   member: boolean;
+  busy: boolean;
   act: Act;
 }) {
   const t = useT().service.deploy.auto;
@@ -206,7 +210,7 @@ export function MachineFacts({
         </p>
       )}
       <div>
-        <ReleaseButton machine={m} hostname={hostname} member={member} act={act} />
+        <ReleaseButton machine={m} hostname={hostname} member={member} busy={busy} act={act} />
       </div>
     </div>
   );
@@ -217,17 +221,21 @@ export function ReleaseButton({
   machine: m,
   hostname,
   member = false,
+  busy = false,
   act,
 }: {
   machine: InstallMachine;
   hostname: string;
   /** In the cluster: installed again it cannot simply join once more. */
   member?: boolean;
+  /** A script runs on it. */
+  busy?: boolean;
   act: Act;
 }) {
   const t = useT().service.deploy.auto;
   return (
     <Button
+      disabled={busy}
       variant={m.reported ? 'secondary' : 'ghost'}
       onClick={() => {
         const ask = m.reported
@@ -237,7 +245,7 @@ export function ReleaseButton({
           : m.answeredAt
             ? t.tooLateConfirm
             : null;
-        if (ask && !window.confirm(ask(hostname))) return;
+        if (ask && !window.confirm(ask(hostname, m.serial || nameOf(m)))) return;
         void act(() => releaseMachine(m.id));
       }}
     >
@@ -318,7 +326,7 @@ function AssignForm({
       onSubmit={(e) => {
         e.preventDefault();
         const host = servers.find((s) => String(s.index) === chosen)?.hostname ?? '';
-        if (!window.confirm(t.assignConfirm(host, disks.pattern))) return;
+        if (!window.confirm(t.assignConfirm(host, disks.pattern, m.serial || nameOf(m)))) return;
         void act(async () => {
           // The answer is made from the copy the service keeps: send what changed here first.
           await serviceProjects()?.pass();

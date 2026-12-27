@@ -53,7 +53,9 @@ export const script: Translation<typeof en> = {
       '%s Die Karten dieses neuen Servers bekommen die Namen aus dem Plan, von der langsamsten zur schnellsten:',
     nicMapOrder:
       '%s Die Karten dieses neuen Servers bekommen die Namen aus dem Plan, in ihrer jetzigen Reihenfolge, denn virtuelle Karten nennen keine Geschwindigkeit. Welche welche ist, zeigen die MAC-Adressen:',
-    askPin: 'Diese Namen jetzt fest vergeben?',
+    askPin:
+      'Den Netzwerkkarten die Namen des Plans geben (%s)? Sie gelten nach dem Neustart, und das geplante Netzwerk braucht sie.',
+    namesLater: 'i Die Netzwerkkarten behalten vorerst ihre Namen.',
     nicsDiffer:
       '! Anzahl, Geschwindigkeit oder Namen der Karten weichen vom Plan ab. Die echten Namen im Schritt Netzwerk eintragen (oder den Server dort einlesen), dann dieses Skript neu herunterladen.',
     networkAfterReboot:
@@ -67,7 +69,8 @@ export const script: Translation<typeof en> = {
       '! Netzwerkkonfiguration nicht geschrieben: Sie würde Karten nennen, die es nicht gibt, und den Server vom Netz trennen.',
     reboot: 'Ein Neustart ist nötig.',
     runAgain: 'Dieses Skript danach erneut ausführen: Es macht mit dem Netzwerk weiter.',
-    askReboot: 'Jetzt neu starten?',
+    askReboot:
+      '%s jetzt neu starten? Der neue Kernel oder die neuen Namen der Karten gelten erst danach.',
     unknownOption: 'Unbekannte Option: %s',
     needRoot: 'Als root ausführen: --apply schreibt nach /etc.',
     notPve:
@@ -77,6 +80,7 @@ export const script: Translation<typeof en> = {
     wrongVersion: 'Erwartet Proxmox VE %s, gefunden: %s. --force überspringt diese Prüfung.',
     modeDry:
       'Probelauf: Es wird nichts geschrieben. Mit --apply erneut ausführen, um die Änderungen vorzunehmen.',
+    modeDryApp: 'Probelauf: Es wurde nichts geschrieben.',
     modeApply: 'Änderungen werden vorgenommen.',
     unchanged: '= %s: unverändert',
     wouldChange: '~ %s: würde sich ändern',

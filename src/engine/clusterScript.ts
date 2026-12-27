@@ -160,6 +160,8 @@ export function disksToRead(
 
 /** The unit that switches the firewall off again when nobody confirms it. */
 const FIREWALL_BACK = 'strataprox-firewall';
+/** The question whether it stays on: the app shows how much time is left. */
+export const FIREWALL_TAG = 'firewall';
 
 const SECRET = /PASS|SECRET/i;
 
@@ -707,6 +709,7 @@ export function renderClusterScript(
             `      ${msg(m.shortPassword)}`,
             '    done',
             '  fi',
+            `  ${msg(m.noPassword, '"$1"')}`,
             '  LATER+=("pveum passwd $1")',
             '}',
           ]
@@ -882,7 +885,6 @@ export function renderClusterScript(
       'take_osd() {',
       '  if [ "$PICKED" != - ]; then',
       '    if [[ " $PICKED " == *" $2 "* ]]; then return 0; fi',
-      `    ${msg(m.osdNotPicked, '"$1"', '"$2"')}`,
       '    return 1',
       '  fi',
       `  KIND="erase:$1" confirm ${sq(m.askOsd)} "$1" "$2" "$3\${4:+, $4}"`,
@@ -911,6 +913,7 @@ export function renderClusterScript(
       '    return 0',
       '  fi',
       `  if [ "$APPLY" -eq 1 ] && ! take_osd "$node" "$dev" "$size" "$serial"; then`,
+      `    ${msg(m.osdNotPicked, '"$node"', '"$dev"')}`,
       `    ${msg(m.osdSkipped)}`,
       '    LEFT_OUT=$((LEFT_OUT + 1))',
       '    return 0',
@@ -1228,7 +1231,9 @@ export function renderClusterScript(
   const admin = roleIp(plan, 'management', nodes[0]!);
   out.push(
     ...section(t.sections.firewallOn),
+    'FW_ON=0',
     `if grep -qE '^enable: *1' "$FW_FILE" 2>/dev/null; then`,
+    '  FW_ON=1',
     `  ${msg(m.firewallIsOn)}`,
     `elif [ "$APPLY" -eq 0 ]; then`,
     `  ${msg(m.firewallAsks)}`,
@@ -1245,12 +1250,13 @@ export function renderClusterScript(
     `    ${msg(m.firewallWayBack, sq(String(DEFAULT_SAFETY_MINUTES)))}`,
     '    # Its service loads new rules every ten seconds.',
     '    sleep 12',
-    `    if confirm ${sq(m.askFirewallKeep)} ${sq(`https://${admin ?? nodes[0]!.fqdn}:8006`)}; then KEEP=1; else KEEP=0; fi`,
+    `    if KIND=confirm@${FIREWALL_TAG} confirm ${sq(m.askFirewallKeep)} ${sq(`https://${admin ?? nodes[0]!.fqdn}:8006`)}; then KEEP=1; else KEEP=0; fi`,
     `    if ! systemctl is-active --quiet ${FIREWALL_BACK}.timer; then`,
     `      ${msg(m.firewallCameBack, sq(String(DEFAULT_SAFETY_MINUTES)))}`,
     '    else',
     `      systemctl stop ${FIREWALL_BACK}.timer`,
     '      if [ "$KEEP" -eq 1 ]; then',
+    '        FW_ON=1',
     `        ${msg(m.firewallKept)}`,
     '      else',
     '        run "$FIRST" pvesh set /cluster/firewall/options --enable 0',
@@ -1264,7 +1270,9 @@ export function renderClusterScript(
   // ------------------------------------------------------------------ result
   out.push(
     ...section(base.sections.done),
-    'if [ "$CHANGES" -eq 0 ]; then',
+    'if [ "$CHANGES" -eq 0 ] && [ "$FW_ON" -eq 0 ]; then',
+    `  ${msg(base.msg.settled)}`,
+    'elif [ "$CHANGES" -eq 0 ]; then',
     `  ${msg(base.msg.nothingChanged)}`,
     'elif [ "$APPLY" -eq 1 ]; then',
     `  ${msg(m.done)}`,

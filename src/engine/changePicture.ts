@@ -5,7 +5,7 @@ import { orderBefore } from '../model/serverOrder.ts';
 import type { ChangeItem } from './changePlan.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
-import { summaryFacts } from './summaryFacts.ts';
+import { addressFacts, summaryFacts } from './summaryFacts.ts';
 
 /** Before and after a change at a glance: its servers, and the facts that differ. Pure. */
 
@@ -50,7 +50,7 @@ export function changePicture(
 
   const facts = (c: ProjectConfig) =>
     new Map(
-      summaryFacts(c, planNetwork(c), locale).flatMap((g) =>
+      [...summaryFacts(c, planNetwork(c), locale), addressFacts(c, locale)].flatMap((g) =>
         g.facts.map(([label, value]) => [`${g.title}|${label}`, value] as const),
       ),
     );
@@ -90,7 +90,10 @@ export function isBuilt(
 ): boolean {
   if (config.meta.running) return true;
   const reads = Object.values(currentReads(servers));
-  return config.cluster.deployment === 'cluster'
-    ? ticks['cluster.create'] === true || reads.some((f) => f.cluster !== null)
-    : config.install.done && reads.length > 0;
+  const { deployment, nodeCount } = config.cluster;
+  if (deployment !== 'cluster') return config.install.done && reads.length > 0;
+  const created = ticks['cluster.create'] === true;
+  if (created && ticks['cluster.join'] === true) return true;
+  // The first server has created it and the others still join: it is only being built.
+  return reads.some((f) => f.cluster && (!created || f.cluster.nodes.length >= nodeCount));
 }

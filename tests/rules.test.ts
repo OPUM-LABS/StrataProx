@@ -190,6 +190,25 @@ const cases: Case[] = [
   ],
   ['every link on both switches', cleanConfig(), 'spof.single-uplink', undefined],
   [
+    'management on both switches',
+    cleanConfig({ network: { nicGroups: [{ count: 4, speed: '25G' }] } }),
+    'network.management-one-switch',
+    undefined,
+  ],
+  [
+    'management on a port of its own',
+    cleanConfig({
+      network: {
+        nicGroups: [
+          { count: 2, speed: '1G' },
+          { count: 2, speed: '25G' },
+        ],
+      },
+    }),
+    'network.management-one-switch',
+    'info',
+  ],
+  [
     'full mesh leaves one uplink',
     cleanConfig({
       network: { nicGroups: [{ count: 3, speed: '100G' }] },

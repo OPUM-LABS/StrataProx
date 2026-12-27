@@ -49,7 +49,9 @@ export function IsoPanel({
   const [offer, setOffer] = useState('');
   // As the browser reaches StrataProx, or its address on the DHCP card, until changed here.
   const [edited, setEdited] = useState<string | null>(null);
-  const url = edited ?? (installAddress ? `https://${installAddress}` : window.location.origin);
+  // One that only this computer reaches, or without encryption, is no use to a new server.
+  const here = isoUrlProblem(window.location.origin) === null ? window.location.origin : '';
+  const url = edited ?? (installAddress ? `https://${installAddress}` : here);
   const setUrl = setEdited;
   const [vlan, setVlan] = useState('');
   const [sending, setSending] = useState(false);
@@ -238,6 +240,7 @@ export function IsoPanel({
                 <input
                   id={id}
                   aria-describedby={hint}
+                  placeholder="https://"
                   className={`${inputClass} font-mono`}
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}

@@ -25,7 +25,7 @@ export function TasksView() {
           <h2 id="plan-once" className="text-lg font-semibold">
             {t.output.view.routines.once}
           </h2>
-          <PlanSteps steps={once} level={3} />
+          <PlanSteps steps={once} level={3} logged />
         </section>
       )}
       <TaskLogTable />

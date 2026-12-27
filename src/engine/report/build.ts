@@ -48,6 +48,7 @@ import {
   type DeploymentPlan,
   type PlanStep,
 } from '../deploymentPlan.ts';
+import { onceSteps } from '../../lib/handover.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
 import { approvedBy, validApproval } from '../approval.ts';
@@ -72,6 +73,7 @@ import { confirmedFacts } from '../summaryFacts.ts';
 import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
+import { CLUSTER_FW_PATH } from '../firewall.ts';
 import { MANAGEMENT_SWITCH, switchCount } from '../switchFailure.ts';
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
 import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
@@ -1094,6 +1096,10 @@ function handover(c: Context): Block[] {
   const points = evaluation.findings.filter(
     (f) => f.status === 'accepted' || f.severity !== 'info',
   );
+  // Signed with them open, the new team has to know.
+  const undone = running
+    ? []
+    : onceSteps(c.deployment()).filter((s) => !isDone(project.checklistState, s.key));
   // Filing the documents is no check; they are in the list of what is handed over.
   const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
   const licences = config.backup.repository === 'enterprise';
@@ -1129,10 +1135,13 @@ function handover(c: Context): Block[] {
       }),
     ),
     heading(2, t.openTitle),
-    points.length
-      ? list(
-          points.map((f) => `${f.title} (${f.status === 'accepted' ? t.accepted : t.openPoint})`),
-        )
+    points.length + undone.length
+      ? list([
+          ...points.map(
+            (f) => `${f.title} (${f.status === 'accepted' ? t.accepted : t.openPoint})`,
+          ),
+          ...undone.map((s) => `${s.title} (${t.toDo})`),
+        ])
       : text(running ? r.noOpen : t.noOpen),
     text(t.ownPoints),
     table(
@@ -1481,6 +1490,12 @@ function review({ config, evaluation, locale, open: asked }: Context): Block[] {
 function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
+  // It is written switched off. Once it is on, the document must not show a file that ends that.
+  const firewallOn =
+    isDone(project.checklistState, 'operate.firewall-on') ||
+    Object.values(currentReads(project.servers ?? {})).some((f) => f.firewall?.on);
+  const codeOf = (f: PlanStep['files'][number]) =>
+    f.name === CLUSTER_FW_PATH && firewallOn ? f.code.replace(/^enable: 0$/m, 'enable: 1') : f.code;
   return steps.map((s, i): Block => {
     const all = textBlocks(s.detail);
     const [first, ...rest] = all;
@@ -1493,7 +1508,7 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
     }
     if (on('files'))
       for (const f of s.files)
-        blocks.push(text(`\`${f.name}\``), code(f.code, langOf(f.download) || 'text'));
+        blocks.push(text(`\`${f.name}\``), code(codeOf(f), langOf(f.download) || 'text'));
     else if (s.files.length)
       blocks.push(text(t.files(s.files.map((f) => `\`${f.name}\``).join(', '))));
     if (s.embed === 'network-matrix') blocks.push(text(M.engine.report.seeNetwork));

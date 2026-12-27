@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import {
   acceptedPenalty,
   PENALTY,
+  scored,
   type Evaluation,
   type Finding,
 } from '../../engine/rulesEngine.ts';
@@ -186,11 +187,14 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
   const fresh = useProject((p) => untouched(p.config));
   const { notYet } = s;
   const accepted = findings
-    .filter((f) => f.status === 'accepted')
+    .filter((f) => f.status === 'accepted' && scored(f))
     .reduce((sum, f) => sum + acceptedPenalty(f.severity), 0);
+  const open = (severity: 'critical' | 'warning') =>
+    findings.filter((f) => f.status === 'open' && f.severity === severity && scored(f)).length;
+  const [critical, warning] = [open('critical'), open('warning')];
   const parts = [
-    { n: counts.critical, points: counts.critical * PENALTY.critical, text: s.critical(counts.critical, PENALTY.critical) }, // prettier-ignore
-    { n: counts.warning, points: counts.warning * PENALTY.warning, text: s.warning(counts.warning, PENALTY.warning) }, // prettier-ignore
+    { n: critical, points: critical * PENALTY.critical, text: s.critical(critical, PENALTY.critical) }, // prettier-ignore
+    { n: warning, points: warning * PENALTY.warning, text: s.warning(warning, PENALTY.warning) }, // prettier-ignore
     { n: counts.accepted, points: accepted, text: s.accepted(counts.accepted) },
   ].filter((p) => p.n > 0);
   const lost = parts.reduce((sum, p) => sum + p.points, 0);

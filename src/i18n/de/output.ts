@@ -79,7 +79,8 @@ export const output: Translation<typeof en> = {
         'StrataProx verbindet sich mit den Servern und führt die Skripte für dich aus. Jeden Probelauf siehst du zuerst.',
       cluster: 'Der Cluster entsteht aus der App',
       clusterText:
-        'Unter „Server einrichten“ richtet StrataProx die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
+        'Unter „Server einrichten“ richtet StrataProx die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein.',
+      clusterHand: 'Nur die Schritte unten bleiben von Hand.',
       leftOut: 'Der Cluster steht, etwas wurde ausgelassen',
       leftOutText:
         'StrataProx konnte nicht jeden Schritt erledigen, etwa ohne ein Passwort. Die offenen stehen unten: Erledige sie von Hand, oder führe das Skript unter „Server einrichten“ nochmals aus.',
@@ -90,6 +91,7 @@ export const output: Translation<typeof en> = {
       toServer: (host) => `Zu ${host}`,
       areReady: 'Sie sind bereit, abhaken',
       formed: 'Der Cluster und sein Speicher sind eingerichtet',
+      formedAll: 'Was StrataProx erledigt hat, ist unten abgehakt. Von Hand ist nichts mehr übrig.',
       formedText:
         'Was StrataProx erledigt hat, ist unten abgehakt. Nur die Schritte von Hand sind noch übrig.',
       byHand: 'Checkliste pro Server',
@@ -205,6 +207,7 @@ export const output: Translation<typeof en> = {
       cluster: (hosts) => `Cluster erstellen und beitreten: erledigt auf ${hosts}.`,
     },
     eyebrow: 'Bereitstellungsplan',
+    verifyNoBackup: 'Nachweisen, dass Ausfälle überstanden werden.',
     unfinished: {
       title: (n) =>
         n === 1
@@ -564,6 +567,7 @@ export const output: Translation<typeof en> = {
       how: 'So geht es',
       nothing: 'Es ist keine Anleitung hinterlegt.',
       record: 'Anderer Tag, oder etwas stimmte nicht',
+      firstGuest: 'mit der ersten VM oder dem ersten Container',
       lastBy: (day, who) => `zuletzt am ${day} von ${who}`,
       first: (day) => `fällig am ${day}`,
       responsible: (who) => `Zuständig: ${who}`,
@@ -642,6 +646,7 @@ export const output: Translation<typeof en> = {
       due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
     },
     glance: {
+      noBackups: 'ohne Backups, wie akzeptiert',
       online: (n, all) => `${n} von ${all} Servern online`,
       ready: (open, all) =>
         open === 0
@@ -705,7 +710,8 @@ export const output: Translation<typeof en> = {
         ]
           .filter(Boolean)
           .join(' und ')}`,
-      loss: (n, of) => `Bereit für einen Verlust: ${n} von ${of} Punkten sind offen`,
+      loss: (n, of) =>
+        `Bereit für einen Verlust: ${n} von ${of} Punkten ${n === 1 ? 'ist' : 'sind'} offen`,
     },
     doubt: {
       title: (at) => `So war es am ${at}`,
@@ -881,6 +887,8 @@ export const output: Translation<typeof en> = {
       notYet:
         'Noch ist nichts installiert. Die Liste öffnet sich, sobald der erste Schritt an einem Server erledigt ist.',
       ready: 'Nichts fehlt mehr: Die Installation kann übergeben werden.',
+      handedOver: (day) =>
+        `Nichts fehlt mehr: Die Installation ist übergeben, das Protokoll wurde am ${day} unterschrieben.`,
       complete: 'bereit',
       left: (n) => `${n} offen`,
       isDone: 'erledigt',
@@ -911,7 +919,7 @@ export const output: Translation<typeof en> = {
         },
         steps: {
           title: 'Schritte des Plans',
-          done: 'Alle sind abgehakt.',
+          done: 'Alle Schritte vor den Tests sind abgehakt.',
           open: (done, total) => `${done} von ${total} sind abgehakt.`,
         },
         ready: {
@@ -947,8 +955,10 @@ export const output: Translation<typeof en> = {
         deployment: {
           title: 'Zugang von StrataProx',
           done: 'Keine Bereitstellung ist offen.',
-          open: () =>
-            'Die Bereitstellung ist noch offen. Beendest du sie, wird ihr Schlüssel von den Servern entfernt.',
+          open: (done) =>
+            done > 0
+              ? 'Die Bereitstellung ist noch offen. Beendest du sie, wird ihr Schlüssel von den Servern entfernt.'
+              : 'Sie läuft noch: Schliess sie zuerst ab. Das Beenden entfernt dann ihren Schlüssel von den Servern.',
         },
         record: {
           title: 'Übergabeprotokoll',

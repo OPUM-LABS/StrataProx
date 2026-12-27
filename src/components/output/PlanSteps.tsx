@@ -6,6 +6,8 @@ import type { SetupScript } from '../../engine/setupScript.ts';
 import { EraseCommands } from './EraseCommands.tsx';
 import { useT } from '../../i18n/index.ts';
 import { keepInView, setFolded } from '../../lib/sections.ts';
+import { recordedBy } from '../../lib/recordedBy.ts';
+import { localDay } from '../../lib/routines.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -25,6 +27,8 @@ export function PlanSteps({
   steps,
   level = 2,
   now,
+  logged = false,
+  none = true,
 }: {
   steps: PlanStep[];
   level?: 2 | 3;
@@ -33,10 +37,22 @@ export function PlanSteps({
    * Those after it are folded, to read ahead, and cannot be ticked yet.
    */
   now?: string | null;
+  /** Tasks of the page “Operation”: who did them, and when, is kept in its log. */
+  logged?: boolean;
+  /** Says so when there are none. */
+  none?: boolean;
 }) {
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
+  const record = useProject((s) => s.recordRoutine);
+  const toggle = (step: PlanStep, done: boolean) => {
+    if (logged)
+      record(step.key, done ? localDay() : null, { title: step.title, who: recordedBy() });
+    // Taken back, a read may still tick it.
+    if (!logged || !done) setStep(step.key, done);
+  };
   const t = useT();
+  if (steps.length === 0 && !none) return null;
   if (steps.length === 0)
     return (
       <p className="text-sm text-slate-600 dark:text-slate-400">{t.output.view.nothingToDo}</p>
@@ -51,7 +67,7 @@ export function PlanSteps({
           level={level}
           done={isDone(state, step.key)}
           turn={now === undefined ? undefined : step.key === now ? 'now' : 'later'}
-          onToggle={(v) => setStep(step.key, v)}
+          onToggle={(v) => toggle(step, v)}
         />
       ))}
     </ol>

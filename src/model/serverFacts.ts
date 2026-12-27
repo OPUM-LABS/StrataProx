@@ -666,3 +666,11 @@ export type ServerFacts = z.infer<typeof ServerFactsSchema>;
 /** The reads that tell how the servers are set up now. */
 export const currentReads = (servers: Record<string, ServerFacts>): Record<string, ServerFacts> =>
   Object.fromEntries(Object.entries(servers).filter(([, f]) => !f.outdated));
+
+/** The servers name their guests, and there is none yet: what needs one waits for the first. */
+export function noGuestsYet(servers: Record<string, ServerFacts>): boolean {
+  const lists = Object.values(currentReads(servers)).flatMap((f) =>
+    f.guests.list === null ? [] : [f.guests.list],
+  );
+  return lists.length > 0 && lists.every((l) => l.length === 0);
+}

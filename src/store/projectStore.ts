@@ -1,3 +1,4 @@
+import { stable } from '../lib/mergeProjects.ts';
 import { withPortSettings } from '../model/nicNames.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
@@ -469,6 +470,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
         const setConfig = (fn: (c: Config) => Config, known = false) =>
           set((s) => {
             const next = withGuestLoad(fn(s.config), s.guests, s.servers, s.moves);
+            // What is written on the documents is no part of the design: nothing gets out of date by it.
+            if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
+              return { config: next };
             const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
             // No part of an open change either: cancelling that must not take it along.
             if (known)
@@ -958,6 +962,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }),
           recordTest: (stepId, result, note, at = now().toISOString()) =>
             set((s) => ({
+              // The routine asks for the same: done once, its turn is a quarter later.
+              ...(stepId === 'validate.restore' && result === 'passed'
+                ? {
+                    routinesDone: {
+                      ...s.routinesDone,
+                      'operate.restore-test': localDay(new Date(at)),
+                    },
+                  }
+                : {}),
               checklistState: { ...s.checklistState, [stepId]: result === 'passed' },
               testResults: {
                 ...s.testResults,
@@ -1434,7 +1447,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...(asRuns ? { asRuns: withCardNames(asRuns, node, renames) } : {}),
             });
           },
-          setDeployed: (deployed) => set({ deployed }),
+          setDeployed: (deployed) =>
+            set((s) => {
+              if (!deployed?.complete || s.config.meta.running) return { deployed };
+              // They are there now, with Proxmox VE. Nothing of the design changes with that.
+              const { config } = s;
+              const meta = { ...config.meta, mode: 'existing' as const };
+              const install = { ...config.install, done: true };
+              return { deployed, config: { ...config, meta, install } };
+            }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           setServices: (fn) => set((s) => ({ services: fn(s.services ?? []) })),
           // They are about the way here, not about how the cluster is built.

@@ -440,12 +440,21 @@ export const projects: Translation<typeof en> = {
   ready: {
     title: 'Bereit für einen Verlust?',
     text: 'Was du morgen bräuchtest, wäre heute Nacht der ganze Cluster weg. StrataProx prüft, was es kann; den Rest bestätigst du.',
+    nothingOpen: 'Nichts ist offen, aber es gibt keine Backups',
+    noBackupText:
+      'Mit dem, was hier ist, lassen sich die Server neu einrichten, aber nicht die Gäste: Ihre Daten wären weg. Dieses Risiko hast du akzeptiert.',
     allReady: 'Du bist bereit',
     allReadyText:
       'Alles, was es für den Neuaufbau braucht, ist da. Schau nach grösseren Änderungen wieder hin.',
-    open: (n, all) => `${n} von ${all} Punkten sind offen`,
+    open: (n, all) => `${n} von ${all} Punkten ${n === 1 ? 'ist' : 'sind'} offen`,
     openText: 'Am besten von oben nach unten: Die ersten wiegen am schwersten.',
-    states: { ok: 'in Ordnung', missing: 'fehlt', old: 'veraltet', unknown: 'nicht bekannt' },
+    states: {
+      ok: 'in Ordnung',
+      missing: 'fehlt',
+      old: 'veraltet',
+      unknown: 'nicht bekannt',
+      later: 'später',
+    },
     takeBack: 'Zurücknehmen',
     act: {
       reads: 'Den Server wählen',
@@ -473,6 +482,8 @@ export const projects: Translation<typeof en> = {
       },
       guests: {
         title: 'Ein Backup von jedem Gast',
+        noGuests:
+          'Es gibt noch keine VM und keinen Container. Das kommt mit dem ersten Gast an die Reihe.',
         ok: 'Jeder Gast ist in einem Backup-Job, und die letzten endeten gut.',
         notTold:
           'Jeder Gast ist in einem Backup-Job. Ob die letzten Backups gut endeten, ist nicht bekannt: Beim letzten Auslesen war es nicht zu sehen.',
@@ -537,6 +548,8 @@ export const projects: Translation<typeof en> = {
       },
       rehearsal: {
         title: 'Eine Übung',
+        noGuests:
+          'Sie kommt mit dem ersten Gast an die Reihe: Erst dann gibt es etwas zurückzuholen.',
         ok: (at) => `Geübt am ${at}.`,
         missing:
           'Nur eine Übung zeigt, ob alles klappt: den Cluster auf anderen Maschinen in einem eigenen Netz neu einrichten und ein paar Gäste zurückholen.',

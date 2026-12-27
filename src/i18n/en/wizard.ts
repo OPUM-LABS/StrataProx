@@ -1355,7 +1355,8 @@ ${
     alertMailto: 'Send to',
     alertMailtoHint: 'A team address rather than one person’s.',
     alertServer: 'Mail server',
-    alertServerHint: 'Port 587 with STARTTLS. Empty: the cluster script asks for it.',
+    alertServerHint:
+      'Port 587 with STARTTLS; Ceph sends its own mails over port 465 with SSL. Empty: the cluster script asks for it.',
     alertLogin:
       'The cluster script asks for the user name and password of the mail server. They go straight to Proxmox VE and are not kept here.',
     gotifyUrl: 'Address of the Gotify server',

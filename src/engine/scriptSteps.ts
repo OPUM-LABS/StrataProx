@@ -1,7 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Messages } from '../i18n/index.ts';
 import { isMember, type Deployment, type DeployRun } from '../lib/serviceTypes.ts';
-import { leftOutLines, openIn, type OpenPart } from '../lib/scriptOutput.ts';
+import { isLeftOut, openIn, type OpenPart } from '../lib/scriptOutput.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 
 /**
@@ -61,6 +61,8 @@ const WAITS_FOR: Record<OpenPart, string[]> = {
   network: ['network.pinning', 'network.deploy'],
   // “Install all updates and reboot”.
   restart: ['repos.upgrade'],
+  // It is no part of “Write the firewall rules”; the step to switch it on comes later.
+  firewall: [],
 };
 
 /** The steps a line of “Still to do by you” belongs to. */
@@ -96,7 +98,6 @@ export function stepsDoneIn(step: ScriptStep, output: string): string[] {
   const open = new Set<string>();
   for (const { engine: e } of Object.values(MESSAGES)) {
     const titles = new Map(parts(e)[step]);
-    const left = new Set(leftOutLines(e));
     let now: string[] = [];
     let later = false;
     for (const line of lines) {
@@ -106,7 +107,7 @@ export function stepsDoneIn(step: ScriptStep, output: string): string[] {
         now.forEach((id) => done.add(id));
       } else if (line === e.clusterScript.msg.later) later = true;
       else if (later) laterSteps(e, line.trim()).forEach((id) => open.add(id));
-      else if (line.startsWith('! ') || left.has(line)) now.forEach((id) => open.add(id));
+      else if (line.startsWith('! ') || isLeftOut(line)) now.forEach((id) => open.add(id));
     }
   }
   for (const part of openIn(output)) WAITS_FOR[part].forEach((id) => open.add(id));

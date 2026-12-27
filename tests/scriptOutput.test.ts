@@ -1,6 +1,12 @@
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { describe, expect, it } from 'vitest';
-import { summarizeOutput, asRunByApp } from '../src/lib/scriptOutput.ts';
+import {
+  asRunByApp,
+  disksLeftIn,
+  missingIn,
+  openIn,
+  summarizeOutput,
+} from '../src/lib/scriptOutput.ts';
 
 const OUTPUT = `Reading package lists...
 Install 2 updates now? [y/N] y
@@ -117,6 +123,34 @@ describe('the output of a script the app runs', () => {
     const { script, clusterScript } = MESSAGES.en.engine;
     const out = `Changed: /etc/hosts\n${script.msg.tick}\n${MESSAGES.de.engine.script.msg.tick}\n`;
     expect(asRunByApp(out)).toBe('Changed: /etc/hosts\n');
+    for (const { engine } of Object.values(MESSAGES)) {
+      const { msg } = engine.clusterScript;
+      const fill = (text: string, ...with_: string[]) =>
+        with_.reduce((all, w) => all.replace('%s', w), text);
+      const dry = [
+        fill(msg.joinsMissing, 'pve2 pve3', 'pve1'),
+        fill(msg.joinCommand, 'pve2', 'pvecm add 192.0.2.1'),
+        fill(msg.joinCommand, 'pve3', 'pvecm add 192.0.2.1'),
+        msg.runAgain,
+        engine.script.msg.modeDry,
+      ].join('\n');
+      expect(asRunByApp(dry)).toBe(
+        `${fill(msg.joinsApp, 'pve2 pve3')}\n${engine.script.msg.modeDryApp}`,
+      );
+    }
+    const hosts = ['pve1', 'pve2', 'pve3'];
+    expect(missingIn('! pve2: 3 of 4.\n  Not empty: sdb\n! no name\n  x\n= pve3: fine\n', hosts)).toEqual({ pve2: ['3 of 4. Not empty: sdb'] }); // prettier-ignore
+    expect(disksLeftIn('  pve3: /dev/sdb was not chosen\n  not created\n  pve3: /dev/sdc wurde nicht gewählt\n', hosts)).toEqual({ pve3: ['sdb', 'sdc'] }); // prettier-ignore
+    for (const { engine } of Object.values(MESSAGES)) {
+      const { msg, sections } = engine.clusterScript;
+      const [section] = summarizeOutput(`== ${sections.firewallOn} ==\n${msg.firewallAsks}\n`);
+      expect(section).toMatchObject({ open: true, problems: 0 });
+      for (const off of [msg.firewallAsks, msg.firewallStaysOff, msg.firewallNotOurs])
+        expect(openIn(`${off}\n`)).toEqual(['firewall']);
+      expect(openIn(`${msg.firewallKept}\n${msg.firewallIsOn}\n`)).toEqual([]);
+      const [users] = summarizeOutput(`== x ==\n${msg.noPassword.replace('%s', 'a@pve')}\n`);
+      expect(users!.open).toBe(true);
+    }
     expect(asRunByApp(`${JSON.stringify(clusterScript)}`)).toContain('"Done."');
   });
 });

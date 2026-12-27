@@ -4,6 +4,7 @@ import { isBuilt } from '../../engine/changePicture.ts';
 import { useT } from '../../i18n/index.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { BeingSetUp } from '../service/StillOpen.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 
@@ -31,6 +32,7 @@ export function OperationPage({
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{intro}</p>
       </header>
+      {built && <BeingSetUp />}
       {built || always ? (
         children
       ) : (

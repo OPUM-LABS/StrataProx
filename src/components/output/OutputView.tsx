@@ -1,3 +1,4 @@
+import { derive } from '../../model/derive.ts';
 import { DesignUnfinished, LookAheadBar } from './DesignFirst.tsx';
 import { OrderView } from './OrderView.tsx';
 import { ArrowRight, CircleCheck } from 'lucide-react';
@@ -11,7 +12,13 @@ import {
   type DoneStep,
 } from '../../engine/deploymentPlan.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
-import { chosenPath, deployGuide, installPath, readsOfBefore } from '../../lib/deployGuide.ts';
+import {
+  chosenPath,
+  deployGuide,
+  installPath,
+  leftCluster,
+  readsOfBefore,
+} from '../../lib/deployGuide.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -23,6 +30,7 @@ import { DeployView } from '../service/DeployView.tsx';
 import { useInstallState } from '../service/useInstallState.ts';
 import { DeployServers } from './DeployServers.tsx';
 import { useDeployment } from '../service/useDeployment.ts';
+import { FILED } from '../../lib/handover.ts';
 import { useDeployReads } from '../service/useDeployReads.ts';
 import { deployableBackup } from '../../engine/pbsScript.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -140,7 +148,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const toInstall = !plan.alreadyDone.some((d) => d.id === 'install.iso');
   /** Stages that differ by it; Prepare only for the installation. */
   const modeMatters = tab === 'node' || tab === 'cluster' || (tab === 'prepare' && toInstall);
-  const stage = stageText(t, tab, isCluster, fromApp);
+  const stage = stageText(t, tab, isCluster, fromApp, derive(config).hasBackup);
 
   const link = useDeployment(fromApp);
   const deployment = link.state ?? null;
@@ -160,6 +168,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       ...installs,
       network: true,
       iso: true,
+      gone: leftCluster(deployment, Object.values(servers)),
       now: install.checked,
     });
 
@@ -202,6 +211,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));
   /** Its scripts are through; a step of theirs still open was left out. */
   const ended = useProject((s) => s.deployed?.complete === true);
+  const signed = useProject((s) => s.recordSigned !== undefined);
   const ran = deployment ? (deploying?.allDone ?? false) : ended;
   const nodeLeft = openSteps(plan, state, false).filter((o) => o.stage === 'node').length;
   /** Reads the servers right where a step waits for it. */
@@ -442,7 +452,15 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               tone={formed ? 'success' : ran ? 'warning' : 'info'}
               title={formed ? m.formed : ran ? m.leftOut : m.cluster}
             >
-              <p>{formed ? m.formedText : ran ? m.leftOutText : m.clusterText}</p>
+              <p>
+                {formed
+                  ? plan.cluster.some((s) => s.kind === 'hand' && !isDone(state, s.key))
+                    ? m.formedText
+                    : m.formedAll
+                  : ran
+                    ? m.leftOutText
+                    : `${m.clusterText}${plan.cluster.some((s) => s.kind === 'hand') ? ` ${m.clusterHand}` : ''}`}
+              </p>
               {!formed && (
                 <Button className="mt-2" onClick={() => onTabChange('node')}>
                   {m.toServers}
@@ -536,7 +554,13 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           )}
           <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
           <TestRuns steps={plan.verify.filter(isTest)} />
-          <PlanSteps steps={plan.verify.filter((s) => !isTest(s))} />
+          <PlanSteps steps={plan.verify.filter((s) => !isTest(s) && s.id !== FILED)} none={false} />
+          {/* What is filed is the signed record. */}
+          <PlanSteps
+            steps={plan.verify.filter((s) => s.id === FILED)}
+            now={signed ? FILED : null}
+            none={false}
+          />
         </>
       )}
       {tab === 'order' && <OrderView />}

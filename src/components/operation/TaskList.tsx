@@ -14,6 +14,7 @@ import { toHash } from '../../lib/hashNav.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay, type Routine } from '../../lib/routines.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
+import { derive } from '../../model/derive.ts';
 import type { TaskLog } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { StepBody } from '../output/PlanSteps.tsx';
@@ -41,6 +42,7 @@ function Row({ routine }: { routine: Routine }) {
   const { step, every, last, due, state, entry } = routine;
   const v = useT().output.view;
   const { guided } = useT();
+  const usesPbs = useProject((s) => derive(s.config).usesPbs);
   const o = useT().output.operation;
   const dates = useDateLocale();
   const locale = useLocale();
@@ -64,7 +66,7 @@ function Row({ routine }: { routine: Routine }) {
   const doneBy = entry && entryTexts(entry, locale).who;
   const facts = [
     every ? v.every[every] : o.task.once,
-    last ? (doneBy ? o.task.lastBy(show(last), doneBy) : v.routines.last(show(last))) : due ? null : v.routines.never, // prettier-ignore
+    state === 'waits' ? o.task.firstGuest : last ? (doneBy ? o.task.lastBy(show(last), doneBy) : v.routines.last(show(last))) : due ? null : v.routines.never, // prettier-ignore
   ].filter(Boolean);
 
   return (
@@ -131,7 +133,7 @@ function Row({ routine }: { routine: Routine }) {
               <span className="sr-only">: {step.title}</span>
             </Button>
           </div>
-        ) : (
+        ) : state === 'waits' ? null : (
           <Button
             variant={urgent ? 'primary' : 'secondary'}
             onClick={() => record(step.key, today, { title: step.title, who: recordedBy() })}
@@ -155,9 +157,14 @@ function Row({ routine }: { routine: Routine }) {
             </a>
           )}
           <StepBody step={step} />
-          {isProvable(step.id) && step.id !== 'operate.firewall-on' && (
-            <p className="text-sm">{step.byHand ? o.byHandText : o.proofText(o.proof[step.id])}</p>
-          )}
+          {/* The jobs of another product are not read. */}
+          {isProvable(step.id) &&
+            step.id !== 'operate.firewall-on' &&
+            (usesPbs || step.id !== 'operate.backup-check') && (
+              <p className="text-sm">
+                {step.byHand ? o.byHandText : o.proofText(o.proof[step.id])}
+              </p>
+            )}
           {!step.detail && !step.commands && <p className="text-sm">{o.task.nothing}</p>}
         </Fold>
         <Fold label={o.task.record} title={step.title}>

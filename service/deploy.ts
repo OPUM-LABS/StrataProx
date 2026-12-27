@@ -11,6 +11,7 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import { basename, join } from 'node:path';
 import {
+  FIREWALL_TAG,
   PBS_FINGERPRINT_TAG,
   PBS_SECRET_TAG,
   renderClusterScript,
@@ -52,7 +53,15 @@ import { AutoInstall } from './autoInstall.ts';
 import { IsoBuilder } from './isoBuild.ts';
 import { IsoStore } from './isoStore.ts';
 import type { InstallDhcp } from './dhcp.ts';
-import { leftOutIn, nothingIn, openIn, problemsIn } from '../src/lib/scriptOutput.ts';
+import { DEFAULT_SAFETY_MINUTES } from '../src/engine/netback.ts';
+import {
+  disksLeftIn,
+  leftOutIn,
+  missingIn,
+  nothingIn,
+  openIn,
+  problemsIn,
+} from '../src/lib/scriptOutput.ts';
 import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
@@ -103,6 +112,8 @@ interface StoredRun extends DeployRun {
   hash?: string;
   /** Names the run on the server. */
   token?: string;
+  /** Its last question, and when it was heard first. */
+  asked?: { id: number; at: string };
 }
 interface Stored extends Omit<Deployment, 'open' | 'servers' | 'backup' | 'witness' | 'runs'> {
   version: 1;
@@ -181,6 +192,14 @@ export function questionIn(text: string): DeployQuestion | null {
     ...(m[4] && { tag: m[4] }),
     text: Buffer.from(m[5]!, 'base64').toString('utf8'),
   };
+}
+
+/** The firewall goes off again by itself: the clock of whoever reads this may be another one. */
+export function withTime(q: DeployQuestion, now = Date.now()): DeployQuestion {
+  if (q.tag !== FIREWALL_TAG || !q.at) return q;
+  // The script asked a few seconds after it had started the timer.
+  const over = (now - Date.parse(q.at)) / 1000 + 15;
+  return { ...q, left: Math.max(0, Math.round(DEFAULT_SAFETY_MINUTES * 60 - over)) };
 }
 
 /** The QDevice witness, when the plan has one with an address. */
@@ -280,6 +299,7 @@ export class ProjectDeployment {
           (this.stored?.servers ?? []).map(({ index, hostname }) => ({ index, hostname })),
         project: (given) => this.projectText(this.stored?.projectId, given),
         pin: (index, hostKey) => this.connect(index, hostKey),
+        forget: (index) => this.forgetServer(index),
         anybody: async (index) => {
           const { host, port } = splitAddress(this.reach(this.server(index).address))!;
           return (await scanHostKey(host, port)) !== null;
@@ -313,7 +333,10 @@ export class ProjectDeployment {
       log,
       (v) => typeof v === 'object' && v !== null && Array.isArray((v as Stored).servers),
     ) as Stored | null;
-    // Dry runs the service did not see the end of. Scripts that apply go on on the server.
+    // A read that was cut off is simply done again; the rest are dry runs the service did not see the
+    // end of. Scripts that apply go on on the server.
+    if (this.stored)
+      this.stored.runs = this.stored.runs.filter((r) => r.end || r.apply || r.step !== 'read');
     for (const r of this.stored?.runs ?? [])
       if (!r.end && !r.apply)
         Object.assign(r, { end: new Date().toISOString(), result: 'stopped' });
@@ -355,9 +378,11 @@ export class ProjectDeployment {
         (r) =>
           ({
             ...r,
+            ...(r.question && { question: withTime(r.question) }),
             ...(r.step === 'setup' ? { scriptHash: r.hash } : {}),
             hash: undefined,
             token: undefined,
+            asked: undefined,
           }) as DeployRun,
       ),
       open: this.agent !== null,
@@ -474,6 +499,13 @@ export class ProjectDeployment {
     server.hostKey = hostKey;
     this.save();
     this.log(`Deployment: ${server.hostname} connected`);
+  }
+
+  /** To be installed again: what is known of it is of before, its key too. */
+  private forgetServer(index: number) {
+    this.forgetRuns(index);
+    this.server(index).hostKey = null;
+    this.save();
   }
 
   private forgetRuns(index: number) {
@@ -769,8 +801,13 @@ export class ProjectDeployment {
         if (hasDryRun(run.step)) {
           const said = this.output(run.n, 0).toString('utf8');
           run.problems = problemsIn(said);
+          if (run.step === 'cluster') {
+            const hosts = stored.servers.map((s) => s.hostname);
+            run.missing = missingIn(said, hosts);
+            if (run.apply) run.leftDisks = disksLeftIn(said, hosts);
+          }
           if (run.apply && leftOutIn(said) > 0) run.leftOut = leftOutIn(said);
-          if (run.step === 'setup' && openIn(said).length > 0) run.open = openIn(said);
+          if (openIn(said).length > 0) run.open = openIn(said);
         }
         if (run.step === 'check')
           run.inCluster = !/ is in no cluster\.$/m.test(this.output(run.n, 0).toString('utf8'));
@@ -897,7 +934,14 @@ export class ProjectDeployment {
             const q = questionIn(asked[1]!.trim());
             const known = q && this.knownAnswer(q);
             if (q && known) void this.reply(server, run, q, known);
-            else run.question = q;
+            else {
+              // Sent again after every lost connection, also after a restart: its time runs on.
+              if (q && run.asked?.id !== q.id) {
+                run.asked = { id: q.id, at: new Date().toISOString() };
+                this.save();
+              }
+              run.question = q && { ...q, at: run.asked!.at };
+            }
           }
         },
       );

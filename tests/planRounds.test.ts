@@ -56,6 +56,14 @@ describe('tests of the Verify stage', () => {
     expect(s.detail).toContain(s.test!.expect);
   });
 
+  it('count a restore that worked for the routine too', () => {
+    const store = createProjectStore(memory(), () => NOW);
+    store.getState().recordTest('validate.restore', 'failed', '');
+    expect(store.getState().routinesDone?.['operate.restore-test']).toBeUndefined();
+    store.getState().recordTest('validate.restore', 'passed', '', '2026-12-26T12:00:00.000Z');
+    expect(store.getState().routinesDone).toEqual({ 'operate.restore-test': '2026-12-26' });
+  });
+
   it('keep their result: passed is ticked, not passed stays open, both can be taken back', () => {
     const store = createProjectStore(memory(), () => NOW);
     const [a, b] = [tests[0]!, tests[1]!];
@@ -84,7 +92,7 @@ describe('tests of the Verify stage', () => {
     expect(store.getState().testResults).toBeUndefined();
   });
 
-  it('come up again after the others when they did not pass', () => {
+  it('come up again before the others when they did not pass', () => {
     const ticks = ticksOf([...plan.prepare, ...plan.perNode.flat(), ...plan.cluster]);
     const next = (failedTests: string[], more: { key: string }[] = []) =>
       planNext({
@@ -96,7 +104,7 @@ describe('tests of the Verify stage', () => {
         failedTests,
       }).task;
     expect(next([])).toMatchObject({ step: { key: tests[0]!.key } });
-    expect(next([tests[0]!.key])).toMatchObject({ step: { key: tests[1]!.key } });
+    expect(next([tests[1]!.key])).toMatchObject({ step: { key: tests[1]!.key } });
     const rest = plan.verify.slice(1);
     expect(next([tests[0]!.key], rest)).toMatchObject({ step: { key: tests[0]!.key } });
   });

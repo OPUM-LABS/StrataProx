@@ -1359,7 +1359,8 @@ ${
     alertMailto: 'Senden an',
     alertMailtoHint: 'Lieber eine Team-Adresse als die einer Person.',
     alertServer: 'Mailserver',
-    alertServerHint: 'Port 587 mit STARTTLS. Leer: Das Cluster-Skript fragt danach.',
+    alertServerHint:
+      'Port 587 mit STARTTLS; Ceph schickt seine eigenen Mails über Port 465 mit SSL. Leer: Das Cluster-Skript fragt danach.',
     alertLogin:
       'Nach Benutzername und Passwort des Mailservers fragt das Cluster-Skript. Sie gehen direkt an Proxmox VE und werden hier nicht gespeichert.',
     gotifyUrl: 'Adresse des Gotify-Servers',

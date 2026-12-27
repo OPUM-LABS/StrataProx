@@ -4,7 +4,7 @@ import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { isProvable, provenTasks } from '../engine/readTasks.ts';
-import { readiness, type ReadyItem } from '../engine/readiness.ts';
+import { openReady, readiness, type ReadyItem } from '../engine/readiness.ts';
 import { evaluate } from '../engine/rulesEngine.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -89,8 +89,8 @@ function openForLoss(
     i.why === 'other' ||
     (i.why === 'none' && accepted.has('backup.none')) ||
     (i.id === 'offsite' && accepted.has('backup.no-offsite'));
-  return readiness(project, { now: now.getTime(), service: true })
-    .filter((i) => i.state !== 'ok' && !told(i))
+  return openReady(readiness(project, { now: now.getTime(), service: true }))
+    .filter((i) => !told(i))
     .map((i) => ({
       key: `ready:${i.id}:${i.state}`,
       text: `${t.items[i.id].title}: ${t.states[i.state]}`,

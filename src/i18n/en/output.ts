@@ -84,7 +84,8 @@ export const output = {
         'StrataProx connects to the servers and runs the scripts for you. You see every dry run first.',
       cluster: 'The cluster is formed from the app',
       clusterText:
-        'Under “Set up the servers”, StrataProx sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
+        'Under “Set up the servers”, StrataProx sets up the servers, creates the cluster, lets the other servers join and sets up the storage.',
+      clusterHand: 'Only the steps below stay by hand.',
       leftOut: 'The cluster is formed, with something left out',
       leftOutText:
         'StrataProx could not do every step, for example without a password. The open ones are below: do them by hand, or run the script again under “Set up the servers”.',
@@ -95,6 +96,7 @@ export const output = {
       toServer: (host: string) => `Go to ${host}`,
       areReady: 'They are ready, tick them',
       formed: 'The cluster and its storage are set up',
+      formedAll: 'What StrataProx did is ticked below. Nothing is left by hand.',
       formedText: 'What StrataProx did is ticked below. Only the steps by hand are left.',
       byHand: 'Checklist per server',
       byHandText:
@@ -204,6 +206,7 @@ export const output = {
       cluster: (hosts: string) => `Creating the cluster and joining it: done on ${hosts}.`,
     },
     eyebrow: 'Deployment plan',
+    verifyNoBackup: 'Prove that failures are survived.',
     unfinished: {
       title: (n: number) =>
         n === 1
@@ -553,6 +556,7 @@ export const output = {
       how: 'How to do it',
       nothing: 'No instructions were written down.',
       record: 'Another day, or something went wrong',
+      firstGuest: 'with the first VM or container',
       lastBy: (day: string, who: string) => `last done ${day} by ${who}`,
       first: (day: string) => `due ${day}`,
       responsible: (who: string) => `Responsible: ${who}`,
@@ -629,6 +633,7 @@ export const output = {
       due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
     },
     glance: {
+      noBackups: 'without backups, as accepted',
       online: (n: number, all: number) => `${n} of ${all} servers online`,
       ready: (open: number, all: number) =>
         open === 0 ? 'ready for a loss' : `${open} of ${all} points open for a loss`,
@@ -679,7 +684,8 @@ export const output = {
         ]
           .filter(Boolean)
           .join(' and ')}`,
-      loss: (n: number, of: number) => `Ready for a loss: ${n} of ${of} points are open`,
+      loss: (n: number, of: number) =>
+        `Ready for a loss: ${n} of ${of} points ${n === 1 ? 'is' : 'are'} open`,
     },
     /** After a read that failed. */
     doubt: {
@@ -850,6 +856,8 @@ export const output = {
       text: 'What is left before you hand it over. StrataProx reads most of it from the project.',
       notYet: 'Nothing is installed yet. The list opens once the first step on a server is done.',
       ready: 'Nothing is left: the installation can be handed over.',
+      handedOver: (day: string) =>
+        `Nothing is left: the installation was handed over, with the record signed on ${day}.`,
       complete: 'ready',
       left: (n: number) => `${n} left`,
       isDone: 'done',
@@ -879,7 +887,7 @@ export const output = {
         },
         steps: {
           title: 'Steps of the plan',
-          done: 'All are ticked.',
+          done: 'All steps before the tests are ticked.',
           open: (done: number, total: number) => `${done} of ${total} are ticked.`,
         },
         ready: {
@@ -913,7 +921,10 @@ export const output = {
         deployment: {
           title: 'Access of StrataProx',
           done: 'No deployment is open.',
-          open: () => 'The deployment is still open. Ending it removes its key from the servers.',
+          open: (done: number): string =>
+            done > 0
+              ? 'The deployment is still open. Ending it removes its key from the servers.'
+              : 'It is under way: finish it first. Ending it then removes its key from the servers.',
         },
         record: {
           title: 'Handover record',

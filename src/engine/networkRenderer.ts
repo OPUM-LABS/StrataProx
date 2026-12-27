@@ -564,6 +564,7 @@ export function renderDatacenterCfg(
       t.datacenterHeader,
       config.storage.primary === 'zfs-replication' ? t.migrationAndReplication : t.migrationOnly,
       `migration: secure,network=${subnet}`,
+      ...(config.cluster.haRequired ? ['ha: shutdown_policy=migrate'] : []),
     ].join('\n') + '\n'
   );
 }

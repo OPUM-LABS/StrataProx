@@ -78,7 +78,8 @@ export function openItems(
   const { solution, pbsPlacement, pbsAddress } = config.backup;
   if (!meta.running && solution.includes('pbs') && pbsPlacement !== 'vm' && !pbsAddress)
     out.push({
-      ...{ kind: 'missing', step: 'network', id: 'backupAddress' },
+      // Its address stands with the others, but whether there is one is decided under Backup.
+      ...{ kind: 'missing', step: 'backup', id: 'backupAddress' },
       field: 'network.addressing.devices',
     });
   // Between two buildings it is the part nobody can add on the day.

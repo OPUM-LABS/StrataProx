@@ -39,7 +39,8 @@ describe('what a project card says', () => {
 
     // The cluster stands with steps left, then all of them but the checks are done.
     const keys = [plan.prepare, ...plan.perNode, plan.cluster].flat().map((s) => s.key);
-    const formed = { ...p, checklistState: { 'cluster.create': true } };
+    const formed = { ...p, checklistState: { 'cluster.create': true, 'cluster.join': true } };
+    expect(card({ ...p, checklistState: { 'cluster.create': true } }).inUse).toBe(false);
     expect(card(formed)).toMatchObject({ state: 'building', inUse: true });
     const all = { ...p, checklistState: Object.fromEntries(keys.map((k) => [k, true])) };
     expect(card(all).state).toBe('running');

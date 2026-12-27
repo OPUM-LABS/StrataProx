@@ -64,8 +64,8 @@ export function ActivityButton({ making }: { making: boolean }) {
         <span className="sr-only">{[t.title, says].filter(Boolean).join(': ')}</span>
         {text && (
           <span aria-hidden className="text-xs font-semibold whitespace-nowrap">
-            <span className="max-[1400px]:hidden">{text}</span>
-            <span className="min-[1400px]:hidden">{n}</span>
+            <span className="max-[1600px]:hidden">{text}</span>
+            <span className="min-[1600px]:hidden">{n}</span>
           </span>
         )}
       </Button>
@@ -97,8 +97,16 @@ function Panel({ making, view }: { making: boolean; view: Route['view'] }) {
       const at = e.target as Element | null;
       if (!at?.closest('#activity, #activity-button')) showActivity(false);
     };
+    // Also when the focus is elsewhere, but not while a window over it is open.
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) showActivity(false);
+    };
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
   }, []);
   const close = () => {
     showActivity(false);

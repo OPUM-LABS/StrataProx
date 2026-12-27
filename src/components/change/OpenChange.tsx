@@ -13,7 +13,9 @@ import { goToSection } from '../../lib/sections.ts';
 import type { Change, ProjectData } from '../../model/schema.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
+import { DeploymentReplaces } from '../service/StillOpen.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -120,8 +122,14 @@ export function OpenChange({
     ) as Record<'before' | 'change' | 'after', { title: string; text: string; go: () => void }>),
   };
 
+  const replaced =
+    change.repair?.kind === 'server'
+      ? allNodes(change.before).find((n) => n.index === (change.repair as { node: number }).node)
+      : undefined;
+
   return (
     <>
+      {replaced && <DeploymentReplaces host={replaced.hostname} />}
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-slate-600 dark:text-slate-400">
           {c.started(date.format(new Date(change.startedAt)))}

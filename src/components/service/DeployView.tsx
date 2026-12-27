@@ -1,6 +1,9 @@
 import { BeforeYouBegin } from './BeforeYouBegin.tsx';
 import { Finished } from './Finished.tsx';
 import { isDone } from '../../engine/deploymentPlan.ts';
+import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { orderKey } from '../../lib/ordered.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -66,6 +69,7 @@ import { useVerifyReport } from '../output/useVerifyReport.ts';
 import { useNow } from '../operation/useOperation.ts';
 import {
   deployGuide,
+  leftCluster,
   guideSteps,
   INSTALL_PARTS,
   canConnect,
@@ -114,6 +118,7 @@ type Act = DeploymentLink['act'];
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
 const NO_MACHINES: InstallMachine[] = [];
+const NO_HOSTS: string[] = [];
 /** Sends what changed here first, so the service makes the scripts from the newest copy. */
 const sent = async () => {
   await serviceProjects()?.pass();
@@ -370,6 +375,8 @@ function Started({
   }, [checked, answered, path, updateInstall]);
   const restore = useProject((s) => canRestore(s));
   const already = serverState(config) === 'installed';
+  const facts = useProject((s) => s.servers);
+  const gone = leftCluster(state, Object.values(facts));
   const guide = deployGuide({
     deployment: state,
     path,
@@ -379,6 +386,7 @@ function Started({
     network: dhcp || choices.ownDhcp,
     iso,
     restore,
+    gone,
     now: checked,
   });
   // The installer pins the host key by itself: then the server below is ready to connect.
@@ -390,7 +398,6 @@ function Started({
     seen.current = news;
   }, [news, checked, act]);
   // Installed anew since it was read: what the plan knows of that server is of before.
-  const facts = useProject((s) => s.servers);
   const forgetSetup = useProject((s) => s.forgetSetup);
   useEffect(() => {
     for (const m of machines) {
@@ -409,7 +416,16 @@ function Started({
   const progress = deployProgress(state).map((p, i) =>
     usable(state.servers[i]!.index) ? p : { ...p, next: false },
   );
+  const leftOn = state.servers.flatMap((s, i) => (progress[i]!.leftDisks ? [s.hostname] : []));
   const reading = toRead(state);
+  /** Whether a read of the server could expect answers: every network was there before it. */
+  const answers = (index: number) => {
+    const read = state.runs.find((r) => r.server === index && r.step === 'read')?.n ?? 0;
+    const built = state.runs.find((r) => r.step === 'setup' && r.apply)?.n ?? 0;
+    return (
+      read > built && deployProgress(state).every((p) => !['connect', 'setup'].includes(p.stage))
+    );
+  };
   const anyNext = progress.some((p) => p.next);
   const block = useMemo(
     () =>
@@ -543,7 +559,9 @@ function Started({
           <ServerCard
             key={s.index}
             server={s}
+            firstHost={state.servers[0]!.hostname}
             first={i === 0}
+            leftOn={i === 0 ? leftOn : undefined}
             restore={restore}
             canClear={
               canClearDisks(config) &&
@@ -553,6 +571,7 @@ function Started({
             progress={progress[i]!}
             installed={usable(s.index)}
             missing={missing?.get(s.index)}
+            asked={machines.some((m) => !m.assigned)}
             machine={machines.find((m) => m.assigned?.server === s.index)}
             now={checked}
             onMachine={install.act}
@@ -560,10 +579,11 @@ function Started({
             starting={state.open ? firstStart(s.index, machines, checked) : 0}
             fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
             isoIn={machines.some((m) => m.assigned?.server === s.index && isoAgain(m, checked))}
+            gone={gone.has(s.index)}
             keyMissing={machines.some((m) => m.assigned?.server === s.index && m.keyMissing)}
             dim={anyNext && !progress[i]!.next}
             reading={reading.includes(s.index)}
-            problems={problems[s.index] ?? []}
+            problems={(problems[s.index] ?? []).filter((l) => !l.ping || answers(s.index))}
             open={state.open}
             runs={state.runs.filter((r) => r.server === s.index)}
             act={act}
@@ -662,6 +682,8 @@ function Locked({ act }: { act: Act }) {
 
 function ServerCard({
   server: s,
+  firstHost = '',
+  leftOn = NO_HOSTS,
   first,
   restore = false,
   backup = false,
@@ -670,6 +692,7 @@ function ServerCard({
   progress: p,
   installed,
   missing,
+  asked = false,
   machine,
   now = 0,
   onMachine,
@@ -678,6 +701,7 @@ function ServerCard({
   fromIso = false,
   isoIn = false,
   keyMissing = false,
+  gone = false,
   dim,
   reading: toBeRead,
   problems,
@@ -686,6 +710,10 @@ function ServerCard({
   act,
 }: {
   server: DeployServer;
+  /** The server that runs the cluster script. */
+  firstHost?: string;
+  /** Servers with disks somebody left out, for the one that runs the script. */
+  leftOn?: string[];
   first: boolean;
   /** The guests of a lost cluster come back, by a script on the first server. */
   restore?: boolean;
@@ -700,6 +728,8 @@ function ServerCard({
   installed: boolean;
   /** Not installed yet: what it waits for. */
   missing?: InstallState | undefined;
+  /** A machine waits to be assigned. */
+  asked?: boolean;
   /** The machine it became, when it was installed from the ISO. */
   machine?: InstallMachine | undefined;
   /** When the state of the machines was fetched. */
@@ -715,6 +745,8 @@ function ServerCard({
   isoIn?: boolean;
   /** Its first start is over, and it did not let StrataProx in. */
   keyMissing?: boolean;
+  /** It was in the cluster, which does not list it any more. */
+  gone?: boolean;
   /** Another server's turn: shown faded, still usable. */
   dim: boolean;
   /** A script changed it, and the read that follows has not started yet. */
@@ -765,33 +797,44 @@ function ServerCard({
               ? 'restore'
               : null;
   /** Its installation goes on only when somebody does something. */
-  const needsYou = missing === 'next' || missing === 'silent' || missing === 'occupied';
-  /** What the scripts reported, besides what somebody said no to. */
-  const reported = p.chosen
-    ? 0
-    : Object.values(p.left ?? {}).reduce((sum, n) => sum + n, 0) -
-      (p.disks ?? 0) -
-      (p.left?.setup ? (p.open?.length ?? 0) : 0);
-  const missed = [
-    ...(reported > 0 ? [order.left(reported)] : []),
-    ...(p.open ? [order.open(p.open.map((o) => order.parts[o]))] : []),
-    ...(p.disks ? [order.leftOut(p.disks)] : []),
+  const needsYou = gone || missing === 'next' || missing === 'silent' || missing === 'occupied';
+  /** What it did before is of the old machine, or it is known why it does not answer. */
+  const away = gone || (isoIn && !starting);
+  const inSetup = (p.open ?? []).filter((o) => o !== 'firewall');
+  const here = [
+    ...(p.missing ?? []).map((what) => order.missing(what)),
+    ...(p.leftDisks ? [order.leftDisks(p.leftDisks.join(', '))] : []),
   ];
-  const status = !installed
-    ? missing
-      ? t.guide.missing[missing]
-      : t.guide.notInstalled
-    : starting
-      ? t.guide.starting
-      : unknown && !connected
-        ? t.guide.needsPassword
-        : bringBack
-          ? order.next.restore
-          : p.waits
-            ? p.waits.for === 'setup' || p.waits.for === 'members'
-              ? order.waits[p.waits.for]
-              : order.waits[p.waits.for](p.waits.host)
-            : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
+  const missed = [
+    ...(p.problems ? [order.left(p.problems)] : []),
+    ...here,
+    ...(inSetup.length > 0 ? [order.open(inSetup.map((o) => order.parts[o]))] : []),
+    ...(p.open?.includes('firewall') ? [order.firewallOff] : []),
+    ...(p.disks ? [order.leftOut(p.disks, leftOn.join(', '))] : []),
+  ];
+  const status = gone
+    ? order.gone
+    : isoIn && !starting
+      ? order.fromIso
+      : !installed
+        ? missing
+          ? missing === 'next' && asked
+            ? t.guide.asked
+            : t.guide.missing[missing]
+          : t.guide.notInstalled
+        : starting
+          ? t.guide.starting
+          : unknown && !connected
+            ? t.guide.needsPassword
+            : bringBack
+              ? order.next.restore
+              : p.waits
+                ? p.waits.for === 'setup' || p.waits.for === 'members'
+                  ? order.waits[p.waits.for]
+                  : order.waits[p.waits.for](p.waits.host)
+                : p.stage === 'done' && missed.length > 0
+                  ? order.through
+                  : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
   const start = async (id: DeployStep, apply = false) => {
     await sent();
     return runStep(s.index, id, projectNow(), locale, apply);
@@ -920,7 +963,7 @@ function ServerCard({
               : 'done'
             : 'later') as GuideState,
       }))
-    : serverWay(p, first, cluster !== '', installed);
+    : serverWay(gone ? { ...p, stage: 'join' } : p, first, cluster !== '', installed);
   const track = way.map(({ id, state }) => ({
     label: t.guide.track[id === 'services' && !cluster ? 'storage' : id],
     state,
@@ -951,13 +994,26 @@ function ServerCard({
               {status}
             </p>
           )}
-          {isoIn && (
+          {gone && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              <p className="basis-full">{order.goneText(machine !== undefined)}</p>
+              {machine && onMachine && (
+                <ReleaseButton
+                  machine={machine}
+                  hostname={s.hostname}
+                  busy={running}
+                  act={onMachine}
+                />
+              )}
+            </div>
+          )}
+          {isoIn && !gone && (
             <p className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               {t.auto.isoAgain.short}
             </p>
           )}
-          {isoIn && machine && onMachine && (
+          {isoIn && !gone && machine && onMachine && (
             <div className="mt-1 flex flex-wrap items-center gap-2 pl-6 text-sm">
               <p className="basis-full">
                 {member ? t.auto.isoAgain.member(s.hostname) : t.auto.isoAgain.replaced(s.hostname)}
@@ -984,6 +1040,17 @@ function ServerCard({
               {text}
             </p>
           ))}
+          {!running && !first && here.length > 0 && (
+            <Button
+              className="mt-1.5 ml-6"
+              onClick={() => {
+                goToSection('deploy-servers');
+                goToGuide(`host ${firstHost}`);
+              }}
+            >
+              {order.toFirst(firstHost)}
+            </Button>
+          )}
         </div>
         {missing === 'next' && (
           <Button
@@ -1026,7 +1093,7 @@ function ServerCard({
         </Banner>
       )}
       {machine && missing !== 'occupied' && <MachineOf machine={machine} now={now} />}
-      {starting && <Countdown left={startLeft} total={FIRST_START} />}
+      {starting && <Countdown left={startLeft} total={FIRST_START} atMost />}
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {found && (
           <>
@@ -1142,6 +1209,7 @@ function ServerCard({
                 machine={machine}
                 hostname={s.hostname}
                 member={member}
+                busy={running}
                 act={onMachine}
               />
             </div>
@@ -1169,6 +1237,7 @@ function ServerCard({
           key={`${last.n}-disks`}
           question={last.question}
           open={open}
+          waiting={last.waiting}
           onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
         />
       )}
@@ -1177,20 +1246,22 @@ function ServerCard({
           key={`${last.n}-${last.question.id}`}
           question={last.question}
           open={open}
+          waiting={last.waiting}
           named={named.includes(`${last.n} ${last.question.host}`)}
           onNamed={(host) => setNamed((all) => [...all, `${last.n} ${host}`])}
           onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
         />
       )}
-      {read && !(aside && read.result === 'ok') && (read.n > (shown?.n ?? 0) || !read.end) && (
-        <Run key={read.n} run={read} />
-      )}
+      {read &&
+        !(away && read.result !== 'ok') &&
+        !(aside && read.result === 'ok') &&
+        (read.n > (shown?.n ?? 0) || !read.end) && <Run key={read.n} run={read} />}
       {problems.length > 0 && (
         <div aria-live="polite">
           <CheckLines lines={problems} />
         </div>
       )}
-      {shown && !(shown === last && unknown && !shown.apply) && (
+      {shown && !gone && !(shown === last && unknown && !shown.apply) && (
         <Run key={shown.n} run={shown} folded={aside} />
       )}
     </article>
@@ -1413,12 +1484,15 @@ function PasswordInstall({
 function Question({
   question: q,
   open,
+  waiting = false,
   named = false,
   onNamed,
   onAnswer,
 }: {
   question: DeployQuestion;
   open: boolean;
+  /** The server cannot be reached at the moment: an answer would not arrive. */
+  waiting?: boolean;
   /** The server's name was typed for another disk of this run: then a click is enough. */
   named?: boolean;
   onNamed?: (host: string) => void;
@@ -1435,7 +1509,9 @@ function Question({
     return () => window.clearTimeout(timer);
   }, [early]);
   const id = useId();
-  const off = !open || sending || early;
+  const off = !open || waiting || sending || early;
+  /** Only the firewall has one: it goes off again by itself. */
+  const over = q.left === 0;
   const send = (answer: string) => {
     setSending(true);
     void onAnswer(q.id, answer).finally(() => setSending(false));
@@ -1445,7 +1521,7 @@ function Question({
     <form
       role="group"
       aria-label={t.title}
-      className="flex flex-col gap-3 rounded-md border-2 border-amber-500 p-4"
+      className={`flex flex-col gap-3 rounded-md border-2 p-4 ${waiting ? 'border-slate-300 dark:border-slate-700' : 'border-amber-500'}`}
       onSubmit={(e) => {
         e.preventDefault();
         if (off) return;
@@ -1455,7 +1531,7 @@ function Question({
     >
       <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{t.title}</p>
       <label htmlFor={typed ? id : undefined} className="text-sm font-medium break-words">
-        {q.text.replace(/ \[[^\]]*\/N\]$/, '')}
+        {over ? t.over : q.text.replace(/ \[[^\]]*\/N\]$/, '')}
         {q.kind === 'erase' && (
           <>
             <span className="mt-2 block font-normal">{t.keep}</span>
@@ -1476,7 +1552,13 @@ function Question({
           className={`${inputClass} max-w-sm font-mono`}
         />
       )}
+      {Boolean(q.left) && (
+        <p className="text-sm tabular-nums">
+          {t.time(`${Math.floor(q.left! / 60)}:${String(q.left! % 60).padStart(2, '0')}`)}
+        </p>
+      )}
       {!open && <p className="text-sm">{t.locked}</p>}
+      {open && waiting && <p className="text-sm">{t.waiting}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
@@ -1487,9 +1569,15 @@ function Question({
             (q.kind === 'secret' && text.trim() === '')
           }
         >
-          {q.kind === 'erase' ? t.eraseButton : q.kind === 'confirm' ? t.yes : t.send}
+          {over
+            ? t.goOn
+            : q.kind === 'erase'
+              ? t.eraseButton
+              : q.kind === 'confirm'
+                ? t.yes
+                : t.send}
         </Button>
-        {q.kind !== 'text' && (
+        {q.kind !== 'text' && !over && (
           <Button disabled={off} onClick={() => send(q.kind === 'secret' ? '' : 'n')}>
             {q.kind === 'secret' ? t.later : q.kind === 'erase' ? t.keepButton : t.no}
           </Button>
@@ -1676,6 +1764,8 @@ function End({
   const plan = useDeploymentPlan();
   const ticks = useProject((x) => x.checklistState);
   const setDeployed = useProject((x) => x.setDeployed);
+  const tickSteps = useProject((x) => x.tickSteps);
+  const locale = useLocale();
   /** What would be left for the hand: the output that names it goes with the deployment. */
   const undone = plan.cluster.filter((x) => x.kind === 'script' && !isDone(ticks, x.key));
   const confirm = [
@@ -1700,7 +1790,12 @@ function End({
       const still = await endDeployment(force);
       setLeft(still);
       if (made) void startReads([made], into).catch(() => undefined);
-      if (still.length === 0) setDeployed({ at: new Date().toISOString(), complete: ready });
+      if (still.length > 0) return;
+      setDeployed({ at: new Date().toISOString(), complete: ready });
+      // What the cluster is made of is there: nobody has to say so line by line.
+      const { config } = projectStore.getState();
+      const wanted = toOrder(billOfMaterials(config, planNetwork(config), locale));
+      if (ready && wanted.length > 0) tickSteps([orderKey(wanted)]);
     });
   const body = (
     <>

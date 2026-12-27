@@ -96,6 +96,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
+ha: shutdown_policy=migrate
 
 # Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
@@ -216,6 +217,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
+ha: shutdown_policy=migrate
 
 # Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
@@ -308,6 +310,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration and storage replication use this network:
 migration: secure,network=10.10.40.0/24
+ha: shutdown_policy=migrate
 
 -
 # /etc/hosts — add on every server
@@ -434,6 +437,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.30.0/24
+ha: shutdown_policy=migrate
 
 # Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
@@ -574,6 +578,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.30.0/24
+ha: shutdown_policy=migrate
 
 # Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
@@ -680,6 +685,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.30.0/24
+ha: shutdown_policy=migrate
 
 # Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
@@ -797,6 +803,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
+ha: shutdown_policy=migrate
 
 # Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
@@ -1031,6 +1038,7 @@ pvecm status
 # /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
+ha: shutdown_policy=migrate
 
 -
 # /etc/hosts — add on every server

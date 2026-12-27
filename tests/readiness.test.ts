@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
-import { readiness, READY_IDS, type ReadyId } from '../src/engine/readiness.ts';
+import {
+  countReady,
+  openReady,
+  readiness,
+  READY_IDS,
+  withoutBackups,
+  type ReadyId,
+} from '../src/engine/readiness.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { nightReport } from '../src/lib/nightly.ts';
@@ -118,6 +125,24 @@ describe('ready for a loss', () => {
       expect(check(p, id)).toMatchObject({ state: 'ok', why: 'accepted' });
   });
 
+  it('waits with backups and a rehearsal until there is a guest', () => {
+    const p = running();
+    const open = () => openReady(readiness(p, { now: NOW, service: true })).map((i) => i.id);
+    expect(open()).toContain('rehearsal');
+    for (const f of Object.values(p.servers)) f.guests.list = [];
+    expect(check(p, 'guests')).toEqual({ id: 'guests', state: 'later', why: 'noGuests' });
+    expect(check(p, 'rehearsal')?.state).toBe('later');
+    expect(open()).not.toContain('rehearsal');
+    expect(countReady(readiness(p, { now: NOW, service: true })).total).toBe(READY_IDS.length - 2);
+    // Without backups, on purpose, there is nothing to rehearse at all.
+    p.config.backup.solution = 'none';
+    p.riskAcceptances['backup.none'] = {
+      ...{ reason: 'A lab', acceptedAt: '2026-12-20T10:00:00.000Z', fingerprint: 'x' },
+    };
+    expect(check(p, 'rehearsal')).toBeUndefined();
+    expect(withoutBackups(readiness(p, { now: NOW, service: true }))).toBe(true);
+  });
+
   it('wants the backups to survive the loss of the cluster', () => {
     const p = running();
     expect(check(p, 'offsite')?.state).toBe('missing');
@@ -199,7 +224,7 @@ describe('ready for a loss', () => {
     for (const locale of ['en', 'de'] as const) {
       const { items, states } = MESSAGES[locale].projects.ready;
       for (const id of READY_IDS) expect(items[id]).toHaveProperty('missing');
-      expect(Object.keys(states).sort()).toEqual(['missing', 'ok', 'old', 'unknown']);
+      expect(Object.keys(states).sort()).toEqual(['later', 'missing', 'ok', 'old', 'unknown']);
     }
   });
 });

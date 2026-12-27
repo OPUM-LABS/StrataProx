@@ -19,6 +19,7 @@ export function usePlanTicks(
   const servers = useProject((s) => s.servers);
   const tick = useProject((s) => s.tickSteps);
   const ticks = useProject((s) => s.checklistState);
+  const acceptances = useProject((s) => s.riskAcceptances);
   const network = useNetworkPlan();
   const plan = useDeploymentPlan();
   const locale = useLocale();
@@ -62,9 +63,23 @@ export function usePlanTicks(
     if (projectStore.getState().servers !== servers) return;
     const keys = [...plan.perNode.flat(), ...plan.cluster].map((s) => s.key);
     const finished = read.of === deployment?.createdAt ? read.steps : new Map<number, string[]>();
-    tick(provenKeys(keys, report.passing, deployment, finished));
+    const proven = provenKeys(keys, report.passing, deployment, finished);
+    // Only root, and somebody answers for it: decided once, not again as a step.
+    const rootOnly = config.security.admins.length === 0 && acceptances['operations.only-root'];
+    tick(rootOnly ? [...proven, ...keys.filter((k) => k === 'security.admins')] : proven);
     // With the ticks: after a reset, what is proven is ticked again.
-  }, [config.meta.running, servers, plan, report, deployment, read, ticks, tick]);
+  }, [
+    config.meta.running,
+    config.security.admins,
+    acceptances,
+    servers,
+    plan,
+    report,
+    deployment,
+    read,
+    ticks,
+    tick,
+  ]);
 
   return report;
 }

@@ -6,7 +6,15 @@ import type { Interval, TaskLog } from '../model/schema.ts';
  * last time something was wrong, so it stays on top until it is done well. `done`: a single one
  * that is over.
  */
-export type RoutineState = 'problem' | 'overdue' | 'today' | 'never' | 'later' | 'done';
+export type RoutineState =
+  | 'problem'
+  | 'overdue'
+  | 'today'
+  | 'never'
+  | 'later'
+  /** For the first guest. */
+  | 'waits'
+  | 'done';
 
 export interface Routine {
   step: PlanStep;
@@ -38,7 +46,7 @@ export function dueAfter(last: string, every: Interval): string {
   return day(new Date(Date.UTC(y, month, Math.min(d, end))));
 }
 
-const ORDER: RoutineState[] = ['problem', 'overdue', 'today', 'never', 'later', 'done'];
+const ORDER: RoutineState[] = ['problem', 'overdue', 'today', 'never', 'later', 'waits', 'done'];
 
 /** The newest entry of each task; of the same day, the one recorded last. */
 export function newestEntries(log: readonly TaskLog[]): Map<string, TaskLog> {
@@ -72,7 +80,9 @@ export function routinesOf(
           : last && !every
             ? 'done'
             : !due
-              ? 'never'
+              ? step.waits
+                ? 'waits'
+                : 'never'
               : due < today
                 ? 'overdue'
                 : due === today

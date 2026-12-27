@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { isDone, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { goToElement } from '../../lib/focusField.ts';
-import { toHash, openPage } from '../../lib/hashNav.ts';
+import { goToStep } from '../../lib/goToStep.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import type { OutputTab } from '../../lib/routes.ts';
 import { FILED, onceSteps } from '../../lib/handover.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -44,11 +44,7 @@ export function Finished({ children }: { children: ReactNode }) {
   const storage = left.some((s) => s.phase === 'storage');
   const ready = deployed.complete && !storage;
   const handedOver = isDone(ticks, FILED);
-  const go = (tab: OutputTab, s: PlanStep) =>
-    goToElement(toHash({ view: 'output', tab }), [
-      `[data-section="plan-${s.key}"]`,
-      `[data-plan-step="${s.key}"]`,
-    ]);
+  const go = (tab: OutputTab, s: PlanStep) => goToStep(tab, s.key);
   return (
     <>
       <section

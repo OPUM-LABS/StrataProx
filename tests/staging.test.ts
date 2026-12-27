@@ -13,6 +13,7 @@ import type { VerifyReport } from '../src/engine/verifyServers.ts';
 import { checkSummary, weightOf } from '../src/components/output/checkSummary.ts';
 import { isoUrlProblem } from '../src/lib/isoUrl.ts';
 import { planNext } from '../src/lib/planNext.ts';
+import { serverState } from '../src/lib/serverState.ts';
 import { sharedProject } from '../src/lib/shareLink.ts';
 import { createDefaultConfig, createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
@@ -103,6 +104,8 @@ describe('after the end', () => {
     });
     const deployed = { at: '2026-12-24T23:00:00Z', complete: true };
     store.getState().setDeployed(deployed);
+    // They are there now: nobody buys or installs them any more.
+    expect(serverState(store.getState().config)).toBe('installed');
     expect(pickProjectData(store.getState()).deployed).toEqual(deployed);
     expect(sharedProject(pickProjectData(store.getState())).deployed).toBeUndefined();
     store.getState().loadProject(createDefaultProject());

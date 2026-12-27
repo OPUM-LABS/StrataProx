@@ -1,3 +1,4 @@
+import { countReady, withoutBackups } from '../../engine/readiness.ts';
 import { ArrowRight, CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -51,7 +52,7 @@ function Glance({ day }: { day: Day }) {
   }, [servers]);
   const wrong = problemsOf(day.state);
   const health = wrong.filter((l) => day.state.health.includes(l));
-  const open = day.ready.filter((i) => i.state !== 'ok').length;
+  const { open, total } = countReady(day.ready);
   const read = new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' });
   const status: Level = day.doubt
     ? 'unknown'
@@ -117,7 +118,7 @@ function Glance({ day }: { day: Day }) {
               ? 'warn'
               : 'good'
         }
-        lines={[g.ready(open, day.ready.length)]}
+        lines={[g.ready(open, total), withoutBackups(day.ready) && g.noBackups]}
       />
     </ul>
   );
@@ -190,7 +191,7 @@ function Today({ day }: { day: Day }) {
   const { card, dialog } = useRisks();
   const unread = state.readAt === '';
   const wrong = problems.length + warnings.length;
-  const notReady = ready.filter((i) => i.state !== 'ok').length;
+  const loss = countReady(ready);
   const { counts } = evaluation;
   /** Nothing of it is urgent, but it is not finished either. */
   const open = [
@@ -200,8 +201,8 @@ function Today({ day }: { day: Day }) {
     ...(counts.critical + counts.warning > 0
       ? [{ text: o.open.design(counts.critical, counts.warning), route: { view: 'health' } as Route }] // prettier-ignore
       : []),
-    ...(notReady > 0
-      ? [{ text: o.open.loss(notReady, ready.length), route: { view: 'loss' } as Route }]
+    ...(loss.open > 0
+      ? [{ text: o.open.loss(loss.open, loss.total), route: { view: 'loss' } as Route }]
       : []),
   ];
   const quiet = wrong === 0 && due.length === 0 && risks.length === 0;

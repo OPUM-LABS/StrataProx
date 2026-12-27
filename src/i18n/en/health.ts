@@ -165,7 +165,7 @@ export const health = {
       guests: 'About the guests',
     },
     clear: {
-      step: 'Nothing to fix in this step.',
+      step: 'The check finds nothing to fix in this step.',
     },
     ports: 'Ports per server',
     portsHint:

@@ -54,7 +54,9 @@ export const script = {
       '%s The cards of this new server get the names of the plan, from the slowest to the fastest:',
     nicMapOrder:
       '%s The cards of this new server get the names of the plan, in their present order, as virtual cards state no speed. The MAC addresses show which is which:',
-    askPin: 'Pin these names now?',
+    askPin:
+      'Give the network cards the names of the plan (%s)? They count after the restart, and the planned network needs them.',
+    namesLater: 'i The network cards keep their names for now.',
     nicsDiffer:
       '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.',
     networkAfterReboot:
@@ -68,13 +70,14 @@ export const script = {
       '! Network configuration not written: it would name cards that do not exist and cut this server off.',
     reboot: 'A reboot is needed.',
     runAgain: 'Run this script again afterwards: it continues with the network.',
-    askReboot: 'Reboot now?',
+    askReboot: 'Restart %s now? The new kernel or the new names of its cards only work after it.',
     unknownOption: 'Unknown option: %s',
     needRoot: 'Run as root: --apply writes to /etc.',
     notPve: 'This is not a Proxmox VE host (pveversion not found). --force skips this check.',
     wrongHost: 'This script is for %s, but this host is %s. --force skips this check.',
     wrongVersion: 'Expected Proxmox VE %s, found: %s. --force skips this check.',
     modeDry: 'Dry run: nothing is written. Run again with --apply to make the changes.',
+    modeDryApp: 'Dry run: nothing was written.',
     modeApply: 'Applying the changes.',
     unchanged: '= %s: unchanged',
     wouldChange: '~ %s: would change',

@@ -233,9 +233,10 @@ export const report: Translation<typeof en> = {
       services: (names) =>
         `Dann die Dienste, einer nach dem anderen: ${names}. Die Tabelle der Dienste hat die VMs in ihrer Reihenfolge. Geh weiter, sobald die Anmeldung erscheint; was schon läuft, braucht nichts.`,
       title: 'Alles einschalten',
-      network: 'Die USV und die Switches einschalten und ein paar Minuten warten.',
-      networkStorage:
-        'Die USV, die Switches und den zentralen Speicher einschalten und warten, bis der Speicher antwortet.',
+      network: (ups) =>
+        `Die ${ups ? 'USV und die ' : ''}Switches einschalten und ein paar Minuten warten.`,
+      networkStorage: (ups) =>
+        `Die ${ups ? 'USV, die ' : ''}Switches und den zentralen Speicher einschalten und warten, bis der Speicher antwortet.`,
       router: {
         router: 'Den Internet-Router einschalten.',
         firewall: 'Die Firewall einschalten und warten, bis sie antwortet.',
@@ -829,6 +830,7 @@ export const report: Translation<typeof en> = {
     openTitle: 'Offene Punkte',
     noOpen: 'Der Plan hat keine offenen Warnungen und keine akzeptierten Risiken.',
     openPoint: 'offen',
+    toDo: 'noch zu tun',
     accepted: 'akzeptiertes Risiko',
     ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',
     ownHead: ['Punkt', 'Wer', 'Bis wann'],

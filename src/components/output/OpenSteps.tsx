@@ -1,7 +1,6 @@
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { goToElement } from '../../lib/focusField.ts';
+import { goToStep } from '../../lib/goToStep.ts';
 import { openSteps, openVerify, type OpenStep } from '../../lib/handover.ts';
-import { toHash } from '../../lib/routes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import type { GoToPlan } from './usePlanTask.ts';
 
@@ -22,13 +21,9 @@ export function OpenSteps({
       : openSteps(plan, ticks, tests);
   if (open.length === 0) return null;
   const go = ({ stage, step, node }: OpenStep) => {
-    // Chooses the server first: only its steps are on the page.
+    goToStep(stage, step.key);
+    // Of one server: only its steps are on the page.
     onGo(stage, undefined, node);
-    goToElement(
-      toHash({ view: 'output', tab: stage }),
-      [`[data-section="plan-${step.key}"]`, `[data-plan-step="${step.key}"]`, `[data-guide="${step.key}"]`], // prettier-ignore
-      true,
-    );
   };
   return (
     <ul className={`gap-x-8 text-sm ${open.length > 8 ? 'md:columns-2' : ''}`}>

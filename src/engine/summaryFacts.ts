@@ -26,6 +26,20 @@ export interface FactGroup {
   facts: [string, string][];
 }
 
+/** What the documents say elsewhere, and a comparison would miss. */
+export function addressFacts(config: ProjectConfig, locale: Locale = 'en'): FactGroup {
+  const M = MESSAGES[locale];
+  const { sheet } = M.engine.install;
+  const { gateway, dnsServer } = config.network.addressing;
+  return {
+    title: M.common.steps.network.title,
+    facts: [
+      [sheet.gateway, gateway],
+      [sheet.dns, dnsServer],
+    ],
+  };
+}
+
 /** Architecture facts shown in the Summary tab and in exports. */
 export function summaryFacts(
   config: ProjectConfig,

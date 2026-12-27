@@ -177,6 +177,7 @@ const FIXED: Record<string, string> = {
   'Use pve or your LDAP/AD realm, not pam': 'pve oder dein LDAP/AD-Realm verwenden, nicht pam',
   'Enter IPv4 addresses or subnets, e.g. 10.10.10.0/24, 192.0.2.7':
     'IPv4-Adressen oder Subnetze eingeben, z. B. 10.10.10.0/24, 192.0.2.7',
+  'Enter an email address': 'E-Mail-Adresse eingeben',
   'Enter a whole number': 'Ganze Zahl eingeben',
   'At most 24 characters': 'Höchstens 24 Zeichen',
   'Letters, digits, spaces and . _ ( ) / & , + - only':

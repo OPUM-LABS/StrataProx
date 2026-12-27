@@ -446,11 +446,20 @@ export const projects = {
   ready: {
     title: 'Ready for a loss?',
     text: 'What you would need tomorrow if the whole cluster were gone tonight. StrataProx checks what it can; the rest you confirm.',
+    nothingOpen: 'Nothing is open, but there are no backups',
+    noBackupText:
+      'With what is here the servers can be set up again, but not the guests: their data would be gone. You accepted that risk.',
     allReady: 'You are ready',
     allReadyText: 'Everything a rebuild needs is there. Look again after larger changes.',
-    open: (n: number, all: number) => `${n} of ${all} things are open`,
+    open: (n: number, all: number) => `${n} of ${all} things ${n === 1 ? 'is' : 'are'} open`,
     openText: 'Best from top to bottom: the first ones weigh the most.',
-    states: { ok: 'in order', missing: 'missing', old: 'out of date', unknown: 'not known' },
+    states: {
+      ok: 'in order',
+      missing: 'missing',
+      old: 'out of date',
+      unknown: 'not known',
+      later: 'later',
+    },
     takeBack: 'Take back',
     act: {
       reads: 'Choose the server',
@@ -479,6 +488,7 @@ export const projects = {
       },
       guests: {
         title: 'A backup of every guest',
+        noGuests: 'There is no VM or container yet. This is looked at with the first one.',
         ok: 'Every guest is in a backup job, and the last ones ended well.',
         notTold:
           'Every guest is in a backup job. Whether the last backups ended well is not known: the last read does not say.',
@@ -543,6 +553,8 @@ export const projects = {
       },
       rehearsal: {
         title: 'A rehearsal',
+        noGuests:
+          'Its turn comes with the first VM or container: only then is there something to restore.',
         ok: (at: string) => `Rehearsed on ${at}.`,
         missing:
           'Only a rehearsal shows whether it all works: set the cluster up again on spare machines, in a network of its own, and restore a few guests.',

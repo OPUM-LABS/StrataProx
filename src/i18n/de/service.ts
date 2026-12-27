@@ -131,6 +131,11 @@ export const service: Translation<typeof en> = {
         running: (name) => `${name} wird vorbereitet`,
         failed: (name) => `${name} liess sich nicht vorbereiten`,
       },
+      install: {
+        running: (name) => `Proxmox VE wird auf ${name} installiert`,
+        done: (name) => name,
+        failed: (name) => name,
+      },
       machine: {
         running: (name) => `Welcher Server wird das? ${name}`,
         done: (name) => name,
@@ -712,6 +717,10 @@ export const service: Translation<typeof en> = {
           title: (host) => `das ISO oder den USB-Stick von ${host} entfernen`,
           text: 'Er ist installiert, aber wieder vom ISO gestartet. Er startet von selbst neu und macht weiter, sobald das ISO weg ist oder die Disk in der Boot-Reihenfolge an erster Stelle steht.',
         },
+        reinstall: {
+          title: (host) => `${host} neu installieren`,
+          text: 'Er wurde aus dem Cluster genommen. „Neu installieren“ in seinem Kasten macht die neue Maschine zu diesem Server. Solange die Bereitstellung offen ist, macht StrataProx den Rest.',
+        },
         connect: {
           title: (host) => `${host} verbinden`,
           text: 'StrataProx prüft, ob der Server es hereinlässt und noch leer ist.',
@@ -754,11 +763,11 @@ export const service: Translation<typeof en> = {
         },
         left: {
           title: (host) => `lösen, was auf ${host} noch offen ist`,
-          text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Sie stehen rot bei diesem Server. Löse sie und führe das Skript noch einmal aus.',
+          text: 'Das letzte Skript lief bis zum Ende, meldete aber Probleme: Etwas aus dem Plan fehlt. Der Kasten dieses Servers nennt sie. Löse sie und führe das Skript noch einmal aus, zuerst als Probelauf.',
         },
         leftOut: {
           title: (host) => `über das Ausgelassene auf ${host} entscheiden`,
-          text: 'Du hast Nein gesagt, als das Skript fragte; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führe das Skript erneut aus: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
+          text: 'Du hast Nein gesagt, als das Skript fragte; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führe das Skript erneut aus, zuerst als Probelauf: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
         },
         finish: {
           title: () => 'das Ergebnis ansehen und die Bereitstellung beenden',
@@ -830,6 +839,7 @@ export const service: Translation<typeof en> = {
         occupied: 'Schau nach seiner Maschine: Sie ist von ihrer Disk gestartet, nicht vom ISO',
         installing: 'Proxmox VE wird installiert; es geht von selbst weiter',
       },
+      asked: 'Als Nächstes: seine Maschine zuweisen, sie hat sich gemeldet',
       toMachines: 'Zu den Maschinen',
       prepare: 'Installation vorbereiten',
       starting:
@@ -858,12 +868,14 @@ export const service: Translation<typeof en> = {
         `Seit ${at} hat sie sich nicht gemeldet. Schau auf ihren Bildschirm oder in ihre Fernwartung. Eine Anmeldung: Sie ist von ihrer Disk mit einer älteren Installation gestartet; stell das ISO in der Boot-Reihenfolge an die erste Stelle und starte sie neu. „Installation aborted“: Tippe dort exit.`,
       askedInVain: (at) =>
         `Sie hat am ${at} nochmals gefragt, aber StrataProx konnte ihr die Antwort nicht geben. Nimm sie zurück und weise sie neu zu.`,
+      installedAs: (host) =>
+        `Proxmox VE ist schon darauf${host ? `, als ${host}` : ''}. Um sie neu zu installieren, weise sie zu und starte sie noch einmal vom ISO; bis dahin geschieht nichts mit ihr.`,
       goesOn: (host) =>
         `Du hast sie zurückgenommen, während sie sich${host ? ` als ${host}` : ''} installierte: Das geht weiter, denn StrataProx kann es von hier aus nicht anhalten. Um es anzuhalten, schalte die Maschine aus. Zuweisen kannst du sie schon; starte sie danach nochmals vom ISO.`,
       goesOnAssigned:
         'Ihre frühere Installation läuft vielleicht noch. Starte die Maschine nochmals vom ISO: Dann bekommt sie die neue Antwort.',
-      tooLateConfirm: (host) =>
-        `Diese Maschine hat ihre Antwort schon und installiert sich als ${host}. Das Zurücknehmen hält das nicht an, und ihre Boot-Disks werden gelöscht. Um es anzuhalten, schalte die Maschine aus. Trotzdem zurücknehmen?`,
+      tooLateConfirm: (host, serial) =>
+        `Diese Maschine (${serial}) hat ihre Antwort schon und installiert sich als ${host}. Das Zurücknehmen hält das nicht an, und ihre Boot-Disks werden gelöscht. Um es anzuhalten, schalte die Maschine aus. Trotzdem zurücknehmen?`,
       installAgain: 'Neu installieren',
       againConfirm: (host) =>
         `${host} neu installieren? Die Maschine ist dann wieder als neu aufgeführt; weise sie zu und starte sie vom ISO. Ihre Boot-Disks werden dabei gelöscht.`,
@@ -1028,8 +1040,8 @@ export const service: Translation<typeof en> = {
       bySerial: 'Seriennummer',
       byModel: 'Modell',
       examples: 'Beispiele, nicht von dieser Maschine gelesen:',
-      assignConfirm: (host, disks) =>
-        `Auf ${disks} dieser Maschine wird alles gelöscht, und sie wird zu ${host}. Sie beginnt von selbst damit, vielleicht sofort. Sind das ihre Boot-Disks und nicht die für Daten?`,
+      assignConfirm: (host, disks, machine) =>
+        `Auf ${disks} dieser Maschine (${machine}) wird alles gelöscht, und sie wird zu ${host}. Sie beginnt von selbst damit, vielleicht sofort. Sind das ihre Boot-Disks und nicht die für Daten?`,
       disksHow: {
         title: 'Wie finde ich heraus, welche Disks das sind?',
         text: `Das Installationsprogramm sagt StrataProx nicht, welche Disks eine Maschine hat. Schau darum einmal nach, am besten vor der Installation:
@@ -1041,6 +1053,7 @@ export const service: Translation<typeof en> = {
       assign: 'Zuweisen',
       release: 'Zurücknehmen',
       forget: 'Vergessen',
+      leftAtMost: (minutes) => `meist ein paar Minuten, höchstens ${minutes}`,
       left: (minutes) => `noch ${minutes} min`,
       expired:
         'Die Zuweisung ist abgelaufen, bevor die Maschine gefragt hat. Nimm sie zurück und weise sie neu zu.',
@@ -1058,7 +1071,7 @@ export const service: Translation<typeof en> = {
         replaced: (host) =>
           `Steht an der Stelle von ${host} eine andere Maschine, oder sind ihre Disks neu? Dann wird sie neu installiert:`,
         member: (host) =>
-          `Steht an der Stelle von ${host} eine andere Maschine? Der Cluster und Ceph kennen noch die alte. „Änderung“ hat die Schritte in ihrer Reihenfolge: die alte herausnehmen, die neue installieren, sie beitreten lassen.`,
+          `Steht an der Stelle von ${host} eine andere Maschine? Der Cluster und Ceph kennen noch die alte. „Änderung“ hat die Schritte, um die alte herauszunehmen. Danach richtet „Neu installieren“ hier die neue ein.`,
         toChange: 'Den Server ersetzen …',
       },
       reported: (at, disks) =>
@@ -1072,6 +1085,14 @@ export const service: Translation<typeof en> = {
       backupText:
         'Auf dem Backup-Server installiert der Block den Schlüssel nur, wenn er ein Proxmox Backup Server ist und ausser dem geplanten keinen Datastore hat.',
       backupScript: 'Auf dem Backup-Server erlauben',
+    },
+    stillOpen: {
+      title: 'StrataProx richtet diesen Cluster noch ein',
+      text: 'Was hier falsch aussieht oder fehlt, ist vielleicht nur noch nicht da. Lass Updates und Änderungen, bis der letzte Server fertig ist.',
+      go: 'Zu den Servern',
+      replace: (host) => `Die Bereitstellung ist noch offen und kann ${host} wieder einrichten`,
+      replaceText: (host) =>
+        `Nimm den alten Server mit den Schritten hier heraus, bis „${host} vorbereiten“. Ab da macht es die Bereitstellung: „Neu installieren“ im Kasten von ${host}, dann seine Skripte, der Cluster und die Disks, ohne einen Befehl. Hak die Schritte hier danach ab.`,
     },
     order: {
       title: 'Die Reihenfolge',
@@ -1106,12 +1127,22 @@ export const service: Translation<typeof en> = {
         n === 1
           ? 'Etwas fehlt: Das Skript meldete 1 Problem'
           : `Etwas fehlt: Das Skript meldete ${n} Probleme`,
-      leftOut: (n) =>
-        n === 1
-          ? 'Du hast 1 Disk ausgelassen. Um sie doch zu verwenden, das Skript erneut ausführen'
-          : `Du hast ${n} Disks ausgelassen. Um sie doch zu verwenden, das Skript erneut ausführen`,
+      leftOut: (n, hosts) =>
+        `Du hast ${n === 1 ? '1 Disk' : `${n} Disks`} ausgelassen${hosts && ` (${hosts})`}. Um sie doch zu verwenden, beginne hier mit dem Probelauf: Das Skript fragt noch einmal`,
+      gone: 'Nicht mehr im Cluster',
+      goneText: (listed) =>
+        listed
+          ? 'Der Cluster führt ihn nicht mehr. Mit „Neu installieren“ wird die neue Maschine zu diesem Server: StrataProx installiert sie, richtet sie ein und lässt sie beitreten.'
+          : 'Der Cluster führt ihn nicht mehr. Installiere Proxmox VE auf der neuen Maschine, dann verbinde sie wieder.',
+      fromIso: 'Vom ISO gestartet, nicht von seiner Disk',
+      leftDisks: (names) => `Von Ceph nicht verwendet, weil du sie ausgelassen hast: ${names}`,
+      missing: (what) => `Hier fehlt: ${what}`,
+      toFirst: (host) => `Zum Skript, auf ${host}`,
+      firewallOff:
+        'Die Firewall ist aus. Um sie einzuschalten, beginne hier mit dem Probelauf: Das Skript fragt danach noch einmal',
+      through: 'Durch, mit etwas Offenem',
       open: (parts) =>
-        `Noch offen: ${parts.join(', ')}. Führe das Einrichtungsskript erneut aus: Es fragt noch einmal`,
+        `Noch offen: ${parts.join(', ')}. Beginne mit dem Probelauf des Einrichtungsskripts: Das Skript fragt danach noch einmal`,
       parts: { updates: 'die Updates', network: 'das neue Netzwerk', restart: 'der Neustart' },
       waits: {
         setup:
@@ -1220,6 +1251,11 @@ export const service: Translation<typeof en> = {
       keep: '„Nicht löschen“ lässt alles darauf, wie es ist. Das Skript geht ohne sie weiter, und du kannst diesen Schritt später erneut ausführen: Dann fragt es noch einmal.',
       keepButton: 'Nicht löschen',
       locked: 'Zum Antworten den Schlüssel entsperren.',
+      waiting:
+        'Im Moment keine Verbindung zu diesem Server, eine Antwort käme nicht an. StrataProx versucht es weiter; du kannst antworten, sobald er zurück ist.',
+      time: (left) => `Noch Zeit zum Antworten: ${left}`,
+      over: 'Die Zeit zum Antworten ist um: Die Firewall ging von selbst wieder aus. Mit jeder Antwort geht das Skript weiter; danach kannst du sie in einem neuen Lauf einschalten.',
+      goOn: 'Weiter',
       pbsSecret:
         'StrataProx hat das Secret des Backup-Tokens nicht mehr: Er behält es nur, bis es gebraucht ist, und nicht über einen Neustart. Wähle „Für später lassen“, lösche den Token pve@pbs!cluster in der Weboberfläche des Backup-Servers, führe sein Skript erneut aus, dann diesen Schritt.',
     },

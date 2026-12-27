@@ -577,7 +577,7 @@ export const checklist = {
   'backup.other': {
     title: (name: string) => `Set up the backups with ${name || 'your backup solution'}`,
     detail:
-      'StrataProx does not set this product up. Its manual says how it gets at the guests: through its own connection to Proxmox VE, with an agent inside each guest, or by collecting the files a backup job of Proxmox VE writes to a storage. Put every guest into a job, and give the product no more rights on the servers than it needs.',
+      'StrataProx does not set this product up. Its manual says how it gets at the guests: through its own connection to Proxmox VE, with an agent inside each guest, or by collecting the files a backup job of Proxmox VE writes to a storage. Put every guest into a job as soon as there are some, and give the product no more rights on the servers than it needs.',
   },
   'backup.veeam': {
     title: 'Connect Veeam Backup & Replication',
@@ -653,7 +653,7 @@ export const checklist = {
     bond: {
       title: (link: string, host: string) => `Failover test: a ${link} cable on ${host} fails`,
       action: (link: string, host: string) =>
-        `Pull one cable of ${link} on ${host} while a guest on it keeps pinging out.`,
+        `Pull one cable of ${link} on ${host} while a guest on it, or the server itself, keeps pinging out.`,
       recover: (link: string) =>
         `Plug it back in; both ports of ${link} must show \`MII Status: up\` again.`,
     },

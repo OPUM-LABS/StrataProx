@@ -10,7 +10,7 @@ import { powerFiles } from './power.ts';
 import { renderClusterScript } from './clusterScript.ts';
 import { renderPbsScript } from './pbsScript.ts';
 import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
-import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { currentReads, noGuestsYet, type ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { pbsStore } from '../model/derive.ts';
@@ -66,6 +66,8 @@ export interface PlanStep extends ChecklistStep {
   own?: true;
   /** Only a person completes it. */
   byHand?: true;
+  /** There is no guest yet: its turn comes with the first one. */
+  waits?: true;
   /** Who does this step (v1.25): a script, the check after the setup, or you. */
   kind: StepKind;
   /** File name of the script that carries it out, for `kind: 'script'`. */
@@ -76,6 +78,9 @@ export type StepKind = 'script' | 'check' | 'hand';
 
 /** Steps that only look whether something is right; the check reads it from the servers. */
 const CHECKED = new Set(['network.bonds', 'network.mtu', 'repos.time', 'cluster.verify']);
+
+/** Tasks that look at guests or their backups. */
+const FOR_GUESTS = new Set(['operate.backup-check', 'operate.restore-test']);
 
 const carriedOut = (step: PlanStep, scripts: (SetupScript | null)[]): void => {
   const script = scripts.find((s) => s?.covers.includes(step.id));
@@ -377,15 +382,16 @@ export function buildDeploymentPlan(
 
   // HA is set per VM, and a restore needs a backup of one: as long as the servers say that there is
   // none, there is nothing to do.
-  const lists = Object.values(currentReads(servers)).flatMap((f) => f.guests.list ?? null);
-  const told = Object.values(currentReads(servers)).some((f) => f.guests.list !== null);
-  const noGuests = told && lists.every((g) => g === null);
+  const noGuests = noGuestsYet(servers);
   const tasks = adjustedSteps(
     config,
     byStage('operate')
       .filter((s) => !(noGuests && s.id === 'ha.resources'))
       .sort((a, b) => turnOf(a) - turnOf(b))
-      .map((s) => plain(s)),
+      .map((s) => ({
+        ...plain(s),
+        ...(noGuests && FOR_GUESTS.has(s.id) ? { waits: true as const } : {}),
+      })),
   );
   const done = leaveOutDone(config, servers, {
     nodes,

@@ -137,7 +137,7 @@ export type HomeEvent = {
   at: string;
   who: string;
 } & (
-  | { kind: 'created' | 'deployed' }
+  | { kind: 'created' | 'deployed' | 'handedOver' }
   | { kind: 'approved' }
   | { kind: 'changeBegun' | 'changeDone'; name: string }
   | { kind: 'task'; title: string; ok: boolean }
@@ -159,6 +159,7 @@ export function homeEvents(p: ProjectData, edits: readonly HomeEvent[] = []): Ho
   const out: HomeEvent[] = [
     { kind: 'created', at: meta.createdAt, who: '' },
     ...(p.deployed?.complete ? [{ kind: 'deployed', at: p.deployed.at, who: '' } as const] : []),
+    ...(p.recordSigned ? [{ kind: 'handedOver', at: p.recordSigned, who: '' } as const] : []),
     ...(p.approval
       ? [{ kind: 'approved', at: p.approval.at, who: approvedBy(p.approval) } as const]
       : []),

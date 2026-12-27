@@ -7,7 +7,7 @@ import { disksToRead, plannedOsds, renderClusterScript } from '../src/engine/clu
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { renderClusterFw } from '../src/engine/firewall.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { leftOutIn } from '../src/lib/scriptOutput.ts';
+import { leftOutIn, openIn } from '../src/lib/scriptOutput.ts';
 import { stepsDoneIn } from '../src/engine/scriptSteps.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
@@ -527,6 +527,10 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     it('stays on when somebody still gets in, and is not asked for again', () => {
       const b = ready();
       expect(asks(b)).toBe(true);
+      // Nothing to change, but not done either: the page keeps its button for it.
+      const dry = b.run([]).out;
+      if (!dry.includes('would run')) expect(dry).not.toContain('Nothing needed to change.');
+      expect(openIn(dry)).toEqual(['firewall']);
       const r = b.run(['--apply'], YES);
       expect(r.out).toContain(m.firewallKept);
       expect(b.file(FW)).toMatch(/^enable: 1$/m);

@@ -1,7 +1,7 @@
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { handoverPackage, handoverRecord, packageName } from '../../engine/handoverPackage.ts';
-import { readiness, readyToHandOver } from '../../engine/readiness.ts';
+import { openReady, readiness, toHandOver } from '../../engine/readiness.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -18,6 +18,7 @@ import {
   onceSteps,
   type HandoverId,
 } from '../../lib/handover.ts';
+import { deployProgress } from '../../lib/serviceTypes.ts';
 import { localDay, routinesOf } from '../../lib/routines.ts';
 import { toHash } from '../../lib/routes.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -27,6 +28,7 @@ import { createZip } from '../../lib/zip.ts';
 import { useBrand } from '../../store/branding.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { saveWord, wordPicture } from '../docs/saveWord.ts';
+import { HandoverReady } from '../operation/ReadyPanel.tsx';
 import { TaskList } from '../operation/TaskList.tsx';
 import { useNow } from '../operation/useOperation.ts';
 import { useDeployment } from '../service/useDeployment.ts';
@@ -61,19 +63,27 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const fromApp = useDeployMode() === 'app';
   // Asked whichever way is chosen now: one that was begun still has its key on the servers.
   const { state } = useDeployment(canDeploy && !running);
-  const deployment = state ? true : state === null && canDeploy && fromApp ? false : null;
-  const installed = isInstalled(plan, ticks, running);
-  const purpose = useProject((s) => s.config.meta.purpose);
+  const through = state ? deployProgress(state).every((p) => p.stage === 'done') : false;
+  const deployment = state
+    ? through
+      ? ('ends' as const)
+      : ('under' as const)
+    : state === null && canDeploy && fromApp
+      ? ('none' as const)
+      : null;
+  const installed = isInstalled(
+    plan,
+    ticks,
+    running,
+    state?.servers.some((s) => s.fingerprint) ?? false,
+  );
   const project = useProject((s) => s);
   const now = useNow();
-  // A lab that is thrown away needs no paper on the wall; the page Operation offers it all the same.
-  const ready = useMemo<[number, number]>(
-    () =>
-      (purpose ?? 'production') === 'production'
-        ? readyToHandOver(readiness(pickProjectData(project), { now, service: hasService }))
-        : [0, 0],
-    [purpose, project, now],
-  );
+  // The same points as on Home and under Operation, so that all three say the same.
+  const ready = useMemo<[number, number]>(() => {
+    const own = toHandOver(readiness(pickProjectData(project), { now, service: hasService }));
+    return [own.length - openReady(own).length, own.length];
+  }, [project, now]);
   const list = handoverList({
     ...{ plan, ticks, routinesDone, running, change, deployment, ready },
     signed: signed !== undefined,
@@ -103,20 +113,21 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     const files = await handoverPackage(project, { locale, brand, picture: wordPicture });
     downloadBytes(packageName(project.config.meta.name, locale), createZip(files), 'application/zip'); // prettier-ignore
   };
-  /** What is left of an item, by name; what can be done right here is in it. */
-  const onTrip: GoToPlan = (...to) => {
-    rememberTrip();
-    onGo(...to);
-  };
   // Done just now they stay, to be undone where they were pressed.
   const today = localDay();
-  const never = routinesOf(plan.operate, routinesDone, today, log).filter(
-    (r) => r.every && (r.last ? r.last === today : !isDone(ticks, r.step.key)),
-  );
+  const never = routinesOf(plan.operate, routinesDone, today, log)
+    .filter(
+      (r) =>
+        r.every && r.state !== 'waits' && (r.last ? r.last === today : !isDone(ticks, r.step.key)),
+    )
+    // In the order of the plan: one that was just done stays where it was pressed.
+    .sort((a, b) => plan.operate.indexOf(a.step) - plan.operate.indexOf(b.step));
+  /** What is left of an item, by name; what can be done right here is in it. */
   const parts: Partial<Record<HandoverId, ReactNode>> = {
-    steps: <OpenSteps onGo={onTrip} />,
-    tests: <OpenSteps onGo={onTrip} tests />,
-    once: <PlanSteps steps={onceSteps(plan)} level={3} />,
+    steps: <OpenSteps onGo={onGo} />,
+    tests: <OpenSteps onGo={onGo} tests />,
+    once: <PlanSteps steps={onceSteps(plan)} level={3} logged />,
+    ready: <HandoverReady onLeave={rememberTrip} />,
     findings: (
       <ul className="list-disc pl-4 text-sm">
         {findings
@@ -129,7 +140,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     routines: never.length > 0 && <TaskList routines={never} />,
   };
   /** Their parts hold all there is to do: no other page is needed. */
-  const HERE: readonly HandoverId[] = ['once', 'routines'];
+  const HERE: readonly HandoverId[] = ['ready', 'once', 'routines'];
   const go: Record<HandoverId, () => void> = {
     change: () => goToElement(toHash({ view: 'change' }), []),
     steps: () => onGo('overview'),
@@ -142,7 +153,8 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
     deployment: () => {
       // It is ended where the servers are set up from the app.
       setDeployMode('app');
-      onGo('node', 'deploy-end');
+      if (through) onGo('node', 'deploy-end');
+      else onGo('node');
     },
     record: () => setSigned(localDay()),
     filed: () => setStep(FILED, true),
@@ -156,7 +168,15 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
       id="plan-handover"
       title={t.title}
       locked={installed ? undefined : t.notYet}
-      description={!installed ? undefined : left === 0 ? t.ready : t.text}
+      description={
+        !installed
+          ? undefined
+          : left > 0
+            ? t.text
+            : signed
+              ? t.handedOver(showDay(signed, dates))
+              : t.ready
+      }
       aside={installed && <span>{left === 0 ? t.complete : t.left(left)}</span>}
     >
       <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">

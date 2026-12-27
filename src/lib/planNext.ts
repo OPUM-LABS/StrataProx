@@ -73,7 +73,8 @@ export function planNext({
     node,
     cluster: own(plan.cluster),
     verify: [...plan.perNode.flat(), ...plan.cluster].filter(isCheck).concat(plan.verify),
-    operate: plan.operate,
+    // What waits for the first guest keeps nobody from handing over.
+    operate: plan.operate.filter((s) => !s.waits || ticked(s)),
   };
   const done = (id: GuidedStage) => (id === 'node' ? setUp : steps[id].every(ticked));
 
@@ -94,7 +95,8 @@ export function planNext({
     if (setUp && broken.length > 0) return { kind: 'failing', keys: broken };
     if (at === 'node' && fromApp) return { kind: 'deploy' };
     const left = steps[at].filter((s) => !ticked(s));
-    const step = left.find((s) => !failedTests.includes(s.key)) ?? left[0]!;
+    // One that failed is made up for before the next one takes something else away.
+    const step = left.find((s) => failedTests.includes(s.key)) ?? left[0]!;
     if (step.kind === 'check') return { kind: 'check' };
     // From the app a script has run; what it left open is a step like the others.
     if (step.kind === 'script' && !fromApp) {

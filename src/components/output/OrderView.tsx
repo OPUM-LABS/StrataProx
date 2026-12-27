@@ -88,7 +88,7 @@ export function OrderView() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm">
-          {o.count(wanted.length)}
+          {wanted.length > 0 && isOrdered(wanted, ticks) ? o.isOrdered : o.count(wanted.length)}
           {config.meta.running && ` ${o.running}`}
         </p>
         {wanted.length > 0 && !prices && (

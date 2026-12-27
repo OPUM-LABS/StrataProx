@@ -250,7 +250,7 @@ function Open({ data }: { data: HomeData }) {
   const states = t.service.deploy.guide.states;
   const building = card.state === 'building';
   return (
-    <Box title={o.title}>
+    <Box title={building ? o.stands : o.title}>
       {building && (
         <ol className="flex flex-col gap-2 text-sm">
           {plan.stages.map((s, i) => (

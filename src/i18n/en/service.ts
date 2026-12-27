@@ -134,6 +134,11 @@ export const service = {
         running: (name: string) => `Preparing ${name}`,
         failed: (name: string) => `${name} could not be prepared`,
       },
+      install: {
+        running: (name: string) => `Installing Proxmox VE on ${name}`,
+        done: (name: string) => name,
+        failed: (name: string) => name,
+      },
       machine: {
         running: (name: string) => `Which server does this become? ${name}`,
         done: (name: string) => name,
@@ -708,6 +713,10 @@ export const service = {
           title: (host: string) => `remove the ISO or USB stick from ${host}`,
           text: 'It is installed, but started from the ISO again. It restarts by itself and goes on once the ISO is gone, or the disk is first in its boot order.',
         },
+        reinstall: {
+          title: (host: string) => `install ${host} again`,
+          text: 'It was taken out of the cluster. “Install again” in its box makes the new machine this server. As long as the deployment is open, StrataProx does the rest.',
+        },
         connect: {
           title: (host: string) => `connect ${host}`,
           text: 'StrataProx checks that the server lets it in and is still empty.',
@@ -750,11 +759,11 @@ export const service = {
         },
         left: {
           title: (host: string) => `solve what is left on ${host}`,
-          text: 'Its last script ran to its end, but reported problems: something of the plan is missing. They are in red at that server. Solve them, then run the script again.',
+          text: 'Its last script ran to its end, but reported problems: something of the plan is missing. The box of that server names them. Solve them, then run the script again: first its dry run.',
         },
         leftOut: {
           title: (host: string) => `decide about what you left out, on ${host}`,
-          text: 'You said no when the script asked; the box of that server names what it was. To make up for it, run the script again: it asks once more. If disks are to stay out, plan fewer per server in the design.',
+          text: 'You said no when the script asked; the box of that server names what it was. To make up for it, run the script again, first its dry run: it asks once more. If disks are to stay out, plan fewer per server in the design.',
         },
         finish: {
           title: () => 'look at the result and end the deployment',
@@ -826,6 +835,7 @@ export const service = {
         occupied: 'Look at its machine: it started from its disk, not from the ISO',
         installing: 'Proxmox VE is being installed; it goes on by itself',
       },
+      asked: 'Next: assign its machine, which has asked',
       toMachines: 'To the machines',
       prepare: 'Prepare the installation',
       starting:
@@ -854,12 +864,14 @@ export const service = {
         `Nothing heard from it since ${at}. Look at its screen or its remote maintenance. A login screen: it started from its disk with an older installation, so put the ISO first in the boot order and restart it. “Installation aborted”: type exit there.`,
       askedInVain: (at: string) =>
         `It asked again at ${at}, but StrataProx could not give it its answer. Take it back and assign it again.`,
+      installedAs: (host: string) =>
+        `Proxmox VE is on it already${host ? `, as ${host}` : ''}. To install it anew, assign it and start it from the ISO again; until then nothing happens to it.`,
       goesOn: (host: string) =>
         `You took it back while it was installing${host ? ` as ${host}` : ''}: that goes on, as StrataProx cannot stop it from here. To stop it, switch the machine off. You can assign it already; then start it from the ISO again.`,
       goesOnAssigned:
         'Its earlier installation may still be running. Start the machine from the ISO again: then it gets the new answer.',
-      tooLateConfirm: (host: string) =>
-        `This machine already has its answer and is installing as ${host}. Taking it back does not stop that, and its boot disks are erased. To stop it, switch the machine off. Take it back all the same?`,
+      tooLateConfirm: (host: string, serial: string) =>
+        `This machine (${serial}) already has its answer and is installing as ${host}. Taking it back does not stop that, and its boot disks are erased. To stop it, switch the machine off. Take it back all the same?`,
       installAgain: 'Install again',
       againConfirm: (host: string) =>
         `Install ${host} again? The machine is listed as new; assign it and restart it from the ISO. Its boot disks are erased then.`,
@@ -1025,8 +1037,8 @@ export const service = {
       bySerial: 'Serial number',
       byModel: 'Model',
       examples: 'Examples, not read from this machine:',
-      assignConfirm: (host: string, disks: string) =>
-        `Everything on ${disks} of this machine is erased, and it becomes ${host}. It starts with that by itself, maybe at once. Are these its boot disks, not the ones for data?`,
+      assignConfirm: (host: string, disks: string, machine: string) =>
+        `Everything on ${disks} of this machine (${machine}) is erased, and it becomes ${host}. It starts with that by itself, maybe at once. Are these its boot disks, not the ones for data?`,
       disksHow: {
         title: 'How do I find out which disks these are?',
         text: `The installer does not tell StrataProx which disks a machine has. So look once, best before the installation:
@@ -1039,6 +1051,7 @@ export const service = {
       release: 'Take back',
       forget: 'Forget',
       left: (minutes: number) => `${minutes} min left`,
+      leftAtMost: (minutes: number) => `mostly a few minutes, at most ${minutes}`,
       expired: 'The assignment ran out before the machine asked. Take it back and assign it again.',
       installing: (minutes: number) =>
         minutes < 1 ? 'Installing, just started …' : `Installing for ${minutes} min …`,
@@ -1052,7 +1065,7 @@ export const service = {
         replaced: (host: string) =>
           `Is it another machine in the place of ${host}, or are its disks new? Then it is installed again:`,
         member: (host: string) =>
-          `Is it another machine in the place of ${host}? The cluster and Ceph still know the old one. “Change” has the steps, in their order: take the old one out, install the new one, let it join.`,
+          `Is it another machine in the place of ${host}? The cluster and Ceph still know the old one. “Change” has the steps to take the old one out. After that, “Install again” here sets up the new one.`,
         toChange: 'Replace the server …',
       },
       reported: (at: string, disks: string) =>
@@ -1066,6 +1079,14 @@ export const service = {
       backupText:
         'On the backup server the block installs the key only if it is a Proxmox Backup Server with no datastore besides the planned one.',
       backupScript: 'Allow it on the backup server',
+    },
+    stillOpen: {
+      title: 'StrataProx is still setting this cluster up',
+      text: 'What looks wrong or missing here may simply not be there yet. Leave updates and changes until the last server is done.',
+      go: 'To the servers',
+      replace: (host: string) => `The deployment is still open and can set ${host} up again`,
+      replaceText: (host: string) =>
+        `Take the old server out with the steps here, up to “Prepare ${host}”. From there the deployment does it: “Install again” in the box of ${host}, then its scripts, the cluster and the disks, without a command. Tick the steps here afterwards.`,
     },
     order: {
       title: 'The order',
@@ -1100,12 +1121,22 @@ export const service = {
         n === 1
           ? 'Something is missing: the script reported 1 problem'
           : `Something is missing: the script reported ${n} problems`,
-      leftOut: (n: number) =>
-        n === 1
-          ? 'You left out 1 disk. Run the script again to use it after all'
-          : `You left out ${n} disks. Run the script again to use them after all`,
+      leftOut: (n: number, hosts: string) =>
+        `You left out ${n === 1 ? '1 disk' : `${n} disks`}${hosts && ` (${hosts})`}. To use ${n === 1 ? 'it' : 'them'} after all, start with the dry run here: the script asks once more`,
+      gone: 'No longer in the cluster',
+      goneText: (listed: boolean): string =>
+        listed
+          ? 'The cluster does not list it any more. With “Install again” the new machine becomes this server: StrataProx installs it, sets it up and lets it join.'
+          : 'The cluster does not list it any more. Install Proxmox VE on the new machine, then connect it again.',
+      fromIso: 'Started from the ISO, not from its disk',
+      leftDisks: (names: string) => `Not used by Ceph, as you left them out: ${names}`,
+      missing: (what: string) => `Missing here: ${what}`,
+      toFirst: (host: string) => `To the script, on ${host}`,
+      firewallOff:
+        'The firewall is off. To switch it on, start with the dry run here: the script then asks once more',
+      through: 'Through, with something left',
       open: (parts: string[]) =>
-        `Still open: ${parts.join(', ')}. Run the setup script again: it asks once more`,
+        `Still open: ${parts.join(', ')}. Start with the dry run of the setup script: the script then asks once more`,
       parts: { updates: 'the updates', network: 'the new network', restart: 'the restart' },
       waits: {
         setup: 'Done for now. The cluster follows when the other servers are set up, too',
@@ -1212,6 +1243,11 @@ export const service = {
       keep: '“Do not erase” leaves everything on it as it is. The script goes on without it, and you can run this step again later: it then asks once more.',
       keepButton: 'Do not erase',
       locked: 'Unlock the key to answer.',
+      waiting:
+        'No connection to this server at the moment, so an answer would not arrive. StrataProx keeps trying; you can answer as soon as it is back.',
+      time: (left: string) => `Time left to answer: ${left}`,
+      over: 'The time to answer is over: the firewall has gone off again by itself. Either answer lets the script go on; after that you can switch it on in another run.',
+      goOn: 'Go on',
       pbsSecret:
         'StrataProx no longer has the secret of the backup token: it keeps it only until it is used, and not over a restart. Choose “Leave for later”, delete the token pve@pbs!cluster in the web interface of the backup server, run its script again, then this step.',
     },
@@ -1317,7 +1353,7 @@ export const service = {
       button: 'End and remove the key',
       confirm: 'End the deployment? Its key and the output of all runs are deleted.',
       running: (hosts: string) =>
-        `A script is still marked as running on ${hosts}. If that server was reinstalled or is gone, it never answers again: ending the deployment stops waiting for it.`,
+        `A script is running on ${hosts}: let it finish first. Only if that server was reinstalled or is gone will it never answer; ending the deployment then stops waiting for it.`,
       confirmOpen: (steps: string) => `Still open, and by hand from then on:\n${steps}`,
       confirmRunning: (hosts: string) =>
         `End the deployment? A script is still marked as running on ${hosts}; StrataProx stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,

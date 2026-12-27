@@ -283,7 +283,7 @@ export function on(c: Context): Block[] {
   const guests = starts(c, new Set(guestOrder(c.project.services ?? [])));
   const router = routerOf(c.config);
   const items: string[] = [
-    central(c) ? t.networkStorage : t.network,
+    (central(c) ? t.networkStorage : t.network)(c.open.has('ups') || c.config.power.ups !== 'none'),
     ...(router && isRouterDevice(router) ? [t.router[router.kind]] : []),
     t.others,
     cluster ? (ceph && withoutMonitor(c)?.length !== 0 ? t.serversMonitor : t.servers) : t.server,

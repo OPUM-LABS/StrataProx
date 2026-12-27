@@ -71,8 +71,11 @@ export const isInstalled = (
   plan: DeploymentPlan,
   ticks: Record<string, boolean>,
   running: boolean,
+  /** A deployment from the app has a server connected: Proxmox VE is on it. */
+  connected = false,
 ): boolean =>
   running ||
+  connected ||
   plan.alreadyDone.some((d) => d.reason === 'cluster') ||
   [...plan.perNode.flat(), ...plan.cluster].some((s) => isDone(ticks, s.key));
 
@@ -92,8 +95,8 @@ export function handoverList({
   routinesDone: Record<string, string> | undefined;
   /** Open critical findings and warnings. */
   findings: number;
-  /** A deployment from the app is still open; null where there can be none. */
-  deployment: boolean | null;
+  /** One from the app is open and `under` way, or only still to be ended; null where there can be none. */
+  deployment: 'under' | 'ends' | 'none' | null;
   /** Kept outside the cluster for the day it is lost: done, of all; none = not asked for. */
   ready: [number, number];
   /** The handover record is signed. */
@@ -104,7 +107,9 @@ export function handoverList({
   change: boolean;
 }): HandoverItem[] {
   const tests = plan.verify.filter(isTest);
-  const routines = plan.operate.filter((s) => s.every);
+  // Without a guest there is no backup to look at or to restore: that waits for the first one.
+  const known = (key: string) => !!routinesDone?.[key] || isDone(ticks, key);
+  const routines = plan.operate.filter((s) => s.every && (!s.waits || known(s.key)));
   // The tests, what comes after the deployment and filing the documents are items of their own.
   const steps = [...plan.prepare, ...plan.perNode.flat(), ...plan.cluster];
   const once = onceSteps(plan);
@@ -122,17 +127,14 @@ export function handoverList({
     // Where the servers are set up, the deployment ends before what is left by hand.
     ...(deployment === null || running
       ? []
-      : [{ id: 'deployment' as const, done: !deployment, count: none }]),
+      : [all('deployment', [deployment === 'none' ? 2 : deployment === 'ends' ? 1 : 0, 2])]),
     ...(running ? [] : [all('steps', of(steps, ticked))]),
     ...(running || once.length === 0 ? [] : [all('once', of(once, ticked))]),
     ...(running || tests.length === 0 ? [] : [all('tests', of(tests, ticked))]),
     { id: 'findings', done: findings === 0, count: [findings, findings] },
     ...(ready[1] === 0 ? [] : [all('ready', ready)]),
     // Known to someone: done once, or ticked as one was before it kept a date.
-    all(
-      'routines',
-      of(routines, (k) => !!routinesDone?.[k] || ticked(k)),
-    ),
+    ...(routines.length === 0 ? [] : [all('routines', of(routines, known))]),
   ];
   // The record holds the results of the tests, and what is filed is the signed record.
   const first = list.find((i) => !i.done && ['change', 'steps', 'tests'].includes(i.id))?.id;

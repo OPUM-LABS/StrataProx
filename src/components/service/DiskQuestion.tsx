@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { DeployQuestion } from '../../lib/serviceTypes.ts';
 import { usedDisksOf, type DiskContent } from '../../lib/usedDisks.ts';
@@ -16,10 +16,13 @@ export const OSD_TAG = 'osd';
 export function DiskQuestion({
   question: q,
   open,
+  waiting = false,
   onAnswer,
 }: {
   question: DeployQuestion;
   open: boolean;
+  /** The server cannot be reached at the moment. */
+  waiting?: boolean;
   onAnswer: (id: number, text: string) => Promise<void>;
 }) {
   const t = useT().service.deploy.disks;
@@ -33,7 +36,7 @@ export function DiskQuestion({
   const [name, setName] = useState('');
   const [sending, setSending] = useState(false);
   const id = useId();
-  const off = !open || sending;
+  const off = !open || waiting || sending;
   const size = (bytes: number) => {
     const [n, unit] = bytes >= 1e12 ? [bytes / 1e12, 'TB'] : [bytes / 1e9, 'GB'];
     return `${n.toLocaleString(locale, { maximumFractionDigits: n >= 10 ? 0 : 1 })} ${unit}`;
@@ -48,6 +51,12 @@ export function DiskQuestion({
           : c.kind === 'partitions'
             ? t.holds.partitions(c.count)
             : t.holds[c.kind];
+  // It opens where the button was, and what stands above can grow: whoever asked for it sees it,
+  // and not under the bar at the top, with the box of the next server below.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!osd) form.current?.scrollIntoView({ block: 'nearest' });
+  }, [osd]);
   const send = (answer: string) => {
     setSending(true);
     void onAnswer(q.id, answer).finally(() => setSending(false));
@@ -60,9 +69,10 @@ export function DiskQuestion({
   };
   return (
     <form
+      ref={form}
       role="group"
       aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-3 rounded-md border-2 border-amber-500 p-4"
+      className="scroll-mt-[calc(var(--header-h,4rem)+var(--guide-room,0px)+1rem)] flex flex-col gap-3 rounded-md border-2 border-amber-500 p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!off && chosen.size > 0 && name.trim() === q.host)
@@ -119,6 +129,7 @@ export function DiskQuestion({
         </div>
       )}
       {!open && <p className="text-sm">{shared.locked}</p>}
+      {open && waiting && <p className="text-sm">{shared.waiting}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"

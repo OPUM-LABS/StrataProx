@@ -38,6 +38,7 @@ export const home = {
     doneText: 'StrataProx says here when something does.',
   },
   open: {
+    stands: 'Where the plan stands',
     title: 'Still open',
     none: 'Nothing else.',
     asOf: (when: string) => `As of the last read, ${when}. It may have changed since.`,
@@ -67,6 +68,7 @@ export const home = {
     today: 'Today',
     yesterday: 'Yesterday',
     created: 'The project was created',
+    handedOver: 'The installation was handed over: the record is signed',
     deployed: 'StrataProx set the servers up',
     approved: 'The plan was checked and approved',
     changeBegun: (name: string) => `Change begun: ${name}`,

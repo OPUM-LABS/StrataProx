@@ -5,6 +5,7 @@ import {
   deployGuide,
   firstStart,
   isoAgain,
+  leftCluster,
   installChoice,
   installPath,
   readsOfBefore,
@@ -256,6 +257,41 @@ describe('the guide through a deployment', () => {
       'finish',
       'left',
       'node1',
+    ]);
+  });
+
+  it('does not end while a server is being replaced', () => {
+    const both = [machine(1, installed), machine(2, installed)];
+    const cluster = { server: 1, step: 'cluster' as const, apply: true };
+    const list = runs(
+      { server: 1, step: 'check' },
+      { server: 2, step: 'check' },
+      { server: 1, step: 'setup', apply: true },
+      { server: 2, step: 'setup', apply: true },
+      cluster,
+      { server: 2, step: 'join', apply: true },
+      cluster,
+    );
+    const d = deployment([true, true], list);
+    expect(nowAt(guide({ deployment: d, machines: both }))[0]).toBe('finish');
+    // Another machine in its place starts from the ISO.
+    const asks = [both[0]!, machine(2, { ...installed, lastSeen: ago(1) })];
+    const hangs = guide({ deployment: d, machines: asks });
+    expect(nowAt(hangs)).toEqual(['cluster', 'isoAgain', 'node2']);
+    expect(hangs.allDone).toBe(false);
+    // Taken out of the cluster, as a read since shows.
+    const read = (nodes: string[], minutes: number) => ({
+      collectedAt: ago(minutes),
+      cluster: { name: 'test', nodes },
+    });
+    expect(leftCluster(d, [read(['node1', 'node2'], 5)])).toEqual(new Set());
+    expect(leftCluster(d, [read(['node1'], 40)])).toEqual(new Set());
+    const gone = leftCluster(d, [read(['node1', 'node2'], 20), read(['node1'], 5)]);
+    expect(gone).toEqual(new Set([2]));
+    expect(nowAt(guide({ deployment: d, machines: both, gone }))).toEqual([
+      'cluster',
+      'reinstall',
+      'node2',
     ]);
   });
 

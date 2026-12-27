@@ -46,6 +46,9 @@ export function goToElement(
     return;
   }
   let attempts = 0;
+  // A page with much on it takes a moment, more so on a busy computer. Whoever goes on is left alone.
+  const until = Date.now() + 5000;
+  const target = window.location.hash;
   const tryFocus = () => {
     // A section and its control can share the field: take the innermost, which carries the
     // finding's outline.
@@ -57,7 +60,8 @@ export function goToElement(
       innermost(selectors[0]!) ??
       (attempts >= 12 ? selectors.map(innermost).find((e) => e !== undefined) : undefined);
     if (!el) {
-      if (attempts++ < 40) setTimeout(tryFocus, 25);
+      if (Date.now() < until && window.location.hash === target)
+        setTimeout(tryFocus, attempts++ < 40 ? 25 : 100);
       return;
     }
     // Open every fold around the field: its section (shown on the next render), then details.
@@ -70,6 +74,9 @@ export function goToElement(
     }
     const inner = unfold && el.querySelector('details');
     if (inner) inner.open = true;
+    // A part of a list (ui/GuidePart.tsx) is folded by its button.
+    if (unfold && el.dataset.guide)
+      el.querySelector<HTMLElement>(':scope > h3 > button[aria-expanded="false"]')?.click();
     // What is taller than the window starts at its top, like a section.
     const tall = el.hasAttribute('data-section') || el.offsetHeight > window.innerHeight * 0.7;
     el.scrollIntoView({ behavior: scrollBehavior(), block: tall ? 'start' : 'center' });

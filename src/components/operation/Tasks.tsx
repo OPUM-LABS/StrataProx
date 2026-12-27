@@ -35,8 +35,12 @@ export function Tasks({
   const remove = useProject((s) => s.deleteTask);
   const { switchedOff } = useDeploymentPlan();
   const [adding, setAdding] = useState(false);
-  const open = rest.filter((r) => r.state !== 'done');
-  const over = rest.filter((r) => r.state === 'done');
+  // What is recorded here stays where it is, with its “Undo” under the mouse, until the page is left.
+  const [order] = useState(() => rest.flatMap((r) => (r.state === 'done' ? [] : [r.step.key])));
+  const at = (r: Routine) => (order.indexOf(r.step.key) + order.length + 1) % (order.length + 1);
+  const isOver = (r: Routine) => r.state === 'done' && !order.includes(r.step.key);
+  const open = rest.filter((r) => !isOver(r)).sort((a, b) => at(a) - at(b));
+  const over = rest.filter(isOver);
   const calendar = () =>
     downloadText(
       `${fileSlug(name)}-${o.calendarName}.ics`,

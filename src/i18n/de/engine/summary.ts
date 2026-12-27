@@ -139,9 +139,7 @@ export const summary: Translation<typeof en> = {
       detail: (failures) =>
         `Übersteht ${failures} ${failures === 1 ? 'Serverausfall' : 'Serverausfälle'} mit Quorum.`,
       accepted: (n) =>
-        n === 1
-          ? '1 Risiko der Planung ist akzeptiert.'
-          : `${n} Risiken der Planung sind akzeptiert.`,
+        n === 1 ? '1 kritisches Risiko ist akzeptiert.' : `${n} kritische Risiken sind akzeptiert.`,
     },
   },
 };

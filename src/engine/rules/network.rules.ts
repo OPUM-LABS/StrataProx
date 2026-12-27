@@ -1,4 +1,5 @@
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
+import { isHomelab } from '../../model/derive.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
@@ -10,6 +11,7 @@ import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
 import {
   routerDual,
   routerSwitch,
+  managementOnOne,
   singleSwitchLinks,
   storageNetwork,
   switchCount,
@@ -162,6 +164,25 @@ export const networkRules: Rule[] = [
         ),
         inputs: { links: single.map((l) => l.link).join(', '), redundantSwitches: true },
       };
+    },
+  },
+  {
+    // The guests go on, but nobody can look at them or do anything until the switch is back.
+    id: 'network.management-one-switch',
+    ports: true,
+    category: 'network',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.bond,
+    evaluate: ({ config, d, t }) => {
+      // In a homelab one walks to the server.
+      if (switchCount(config) < 2 || d.totalNics < 2 || isHomelab(config)) return null;
+      const plan = planNetwork(config);
+      const link = managementOnOne(config, plan);
+      // Said already, with what else is on it.
+      if (!link || singleSwitchLinks(config, plan).some((l) => l.link === link)) return null;
+      const x = t.network['network.management-one-switch'];
+      return { severity: 'info', title: x.title(link), detail: x.detail, inputs: { link } };
     },
   },
   {

@@ -5,7 +5,7 @@ import { buildDeploymentPlan, planProgress } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { evaluate } from './rulesEngine.ts';
-import { summaryFacts } from './summaryFacts.ts';
+import { addressFacts, summaryFacts } from './summaryFacts.ts';
 import { whatChanged } from './whatChanged.ts';
 
 /**
@@ -28,7 +28,8 @@ export interface CompareGroup {
 type Facts = { title: string; facts: [string, string][] }[];
 
 function keyNumbers(project: ProjectData, locale: Locale): Facts {
-  const t = MESSAGES[locale].projects.compareView;
+  const M = MESSAGES[locale];
+  const t = M.projects.compareView;
   const { config, riskAcceptances, checklistState, servers } = project;
   const plan = planNetwork(config);
   const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers, project.guests);
@@ -49,6 +50,7 @@ function keyNumbers(project: ProjectData, locale: Locale): Facts {
       ],
     },
     ...summaryFacts(config, plan, locale),
+    addressFacts(config, locale),
   ];
 }
 

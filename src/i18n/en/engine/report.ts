@@ -219,9 +219,10 @@ export const report = {
       services: (names: string) =>
         `Then the services, one after the other: ${names}. The table of the services has the VMs in their order. Go on once the login shows; what is there already needs nothing.`,
       title: 'Switching everything on',
-      network: 'Switch on the UPS and the switches, and wait a few minutes.',
-      networkStorage:
-        'Switch on the UPS, the switches and the central storage, and wait until the storage answers.',
+      network: (ups: boolean) =>
+        `Switch on ${ups ? 'the UPS and ' : ''}the switches, and wait a few minutes.`,
+      networkStorage: (ups: boolean) =>
+        `Switch on ${ups ? 'the UPS, ' : ''}the switches and the central storage, and wait until the storage answers.`,
       router: {
         router: 'Switch on the internet router.',
         firewall: 'Switch on the firewall, and wait until it answers.',
@@ -788,6 +789,7 @@ export const report = {
     openTitle: 'Open points',
     noOpen: 'The plan has no open warnings and no accepted risks.',
     openPoint: 'open',
+    toDo: 'still to do',
     accepted: 'accepted risk',
     ownPoints: 'Further open points, with who settles them and by when:',
     ownHead: ['Point', 'Who', 'By when'],

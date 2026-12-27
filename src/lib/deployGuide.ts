@@ -1,9 +1,11 @@
 import type { InstallConfig } from '../model/schema.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
 import {
   ANSWER_MINUTES,
   backupProgress,
   deployProgress,
   guestsRestored,
+  isMember,
   letsIn,
   type Deployment,
   type DeployStage,
@@ -58,6 +60,7 @@ export type GuideAction =
   | 'installing'
   | 'firstBoot'
   | 'isoAgain'
+  | 'reinstall'
   | 'connect'
   | 'setup'
   | 'create'
@@ -86,6 +89,8 @@ export interface GuideInput {
   iso: boolean;
   /** The project has guests of a lost cluster to bring back. */
   restore?: boolean;
+  /** Servers that were in the cluster and are not any more, by their index (`leftCluster`). */
+  gone?: ReadonlySet<number>;
   now: number;
 }
 
@@ -239,6 +244,27 @@ export const isoAgain = (m: InstallMachine, now: number): boolean =>
   Date.parse(m.lastSeen) > Date.parse(m.firstBootAt ?? m.reported.at) &&
   !silent(m, now);
 
+/**
+ * Servers that joined, but that the cluster does not list any more in a read since: they were taken
+ * out to be replaced, and what the runs tell is of the old one.
+ */
+export function leftCluster(
+  { servers, runs }: Deployment,
+  reads: readonly Pick<ServerFacts, 'collectedAt' | 'cluster'>[],
+): Set<number> {
+  const newest = reads
+    .filter((f) => f.cluster !== null)
+    .sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0];
+  return new Set(
+    servers.flatMap(({ index, hostname }) => {
+      const join = runs.find((r) => r.server === index && r.step === 'join' && r.result === 'ok');
+      const since = join?.end && newest && Date.parse(newest.collectedAt) > Date.parse(join.end);
+      const out = since && isMember(runs, index) && !newest.cluster!.nodes.includes(hostname);
+      return out ? [index] : [];
+    }),
+  );
+}
+
 /** The first one not done is now, those after it come later. */
 function inOrder<T extends string>(ids: readonly T[], done: (id: T) => boolean) {
   const now = ids.find((id) => !done(id));
@@ -306,17 +332,26 @@ export function deployGuide(i: GuideInput): Guide {
       .map((s) => s.index),
   );
   const usable = (index: number) => i.path === 'have' || installed.has(index);
+  /** Neither the one that hangs at its ISO nor one that was taken out is a server of the cluster. */
+  const hangs = machines.find((m) => m.assigned && m.firstBootAt && isoAgain(m, i.now));
+  const away = (index: number) =>
+    hangs?.assigned?.server === index || (i.gone?.has(index) ?? false);
   const connected = servers.filter((s) => usable(s.index) && letsIn(s, runs)).length;
   const setUp = progress.filter(
     (p, n) => usable(servers[n]!.index) && p.stage !== 'connect' && p.stage !== 'setup',
   ).length;
   const members = progress.filter(
     (p, n) =>
-      usable(servers[n]!.index) && (p.stage === 'done' || (n === 0 && p.stage === 'services')),
+      usable(servers[n]!.index) &&
+      !away(servers[n]!.index) &&
+      (p.stage === 'done' || (n === 0 && p.stage === 'services')),
   ).length;
   const total = servers.length;
   const allInstalled = servers.every((s) => usable(s.index));
-  const storageDone = progress.every((p) => p.stage === 'done') && backupDone && witnessDone;
+  const storageDone =
+    progress.every((p, n) => p.stage === 'done' && !away(servers[n]!.index)) &&
+    backupDone &&
+    witnessDone;
 
   const done: Record<GuideStepId, boolean> = {
     start: d.open,
@@ -331,7 +366,8 @@ export function deployGuide(i: GuideInput): Guide {
   const count: Partial<Record<GuideStepId, [number, number]>> = {
     ...(i.path === 'iso' ? { install: [installed.size, total] } : {}),
     connect: [connected, total],
-    setup: [setUp, total],
+    // Something refused still counts as set up, so the way goes on, but not as all of it.
+    setup: [setUp - progress.filter((p) => p.stage !== 'setup' && p.left?.setup).length, total],
     cluster: [members, total],
   };
   const ids = guideSteps({
@@ -390,6 +426,11 @@ export function deployGuide(i: GuideInput): Guide {
       if (boots) return [isoAgain(boots, i.now) ? 'isoAgain' : 'firstBoot', of(boots)];
       const next = [...toInstall(servers, installed, machines)].find(([, s]) => s === 'next');
       return ['machines', next ? name(next[0]) : ''];
+    }
+    if (!running && step !== 'connect' && step !== 'setup') {
+      const gone = servers.find((s) => i.gone?.has(s.index));
+      if (gone) return ['reinstall', gone.hostname];
+      if (hangs) return ['isoAgain', name(hangs.assigned!.server)];
     }
     if (step === 'finish') {
       const at = progress.findIndex((p) => p.left);

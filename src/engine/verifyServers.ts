@@ -40,6 +40,8 @@ export interface CheckLine {
   key?: string;
   /** What it means and what to do, for a red line of a running cluster. */
   help?: HelpId;
+  /** Another server did not answer it; until that one is set up too, it cannot. */
+  ping?: true;
   /** StrataProx cannot look there at all, so nothing failed. */
   aside?: true;
   /** Where the design says how it should be. */
@@ -417,8 +419,10 @@ export function verifyServers(
       add(lines, jumbo.length > 0 ? key('network.mtu') : null, 'unknown', t.noPings);
     else {
       const failed = live.pings.filter((p) => !p.ok);
-      for (const p of failed)
+      for (const p of failed) {
         add(lines, p.mtu > 1500 ? key('network.mtu') : null, 'fail', t.pingFailed(p.target, p.mtu));
+        lines.at(-1)!.ping = true;
+      }
       const ok = live.pings.filter((p) => p.ok);
       if (ok.length > 0) add(lines, null, 'pass', t.pingsOk(ok.length));
       if (ok.some((p) => p.mtu > 1500))

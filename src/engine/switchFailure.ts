@@ -123,6 +123,16 @@ export function singleSwitchLinks(
     .filter((l) => l.traffic.length > 0);
 }
 
+/** The link the web interface and SSH hang on, when it reaches only one of two switches. */
+export function managementOnOne(config: ProjectConfig, plan: NetworkPlan): string | null {
+  const link = plan.assignments.find((a) => a.role === 'management')?.link;
+  const reached = link ? switchesOf(switchCabling(config, plan), link) : [];
+  // A management switch of its own is planned that way.
+  return link && switchCount(config) > 1 && reached.length === 1 && reached[0] !== MANAGEMENT_SWITCH
+    ? link
+    : null;
+}
+
 /**
  * The links of the storage traffic (Ceph, NAS, Ethernet SAN, ZFS replication), and the one
  * among them that the VMs use too, if any.

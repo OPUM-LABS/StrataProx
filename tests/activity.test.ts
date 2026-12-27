@@ -116,7 +116,9 @@ describe('what the service says it does', () => {
       run(4, { server: 0, step: 'backup' }),
       run(3, { end: '2026-12-24T11:30:00Z', result: 'ok' }),
       run(2, { end: '2026-12-24T11:20:00Z', result: 'ok', apply: false }),
-      run(1, { end: '2026-12-24T11:10:00Z', result: 'failed', detail: 'why' }),
+      run(1, { end: '2026-12-24T11:10:00Z', result: 'failed', detail: 'why', step: 'cluster' }),
+      // Made up for by the run after it.
+      run(1, { end: '2026-12-24T11:05:00Z', result: 'lost' }),
       run(0, { end: '2026-12-22T11:10:00Z', result: 'failed' }),
     ])); // prettier-ignore
     expect(short(list)).toEqual([

@@ -152,6 +152,8 @@ export interface InstallHost {
   project: (given: string) => string;
   /** Pins the host key the installer reported. */
   pin: (index: number, hostKey: string) => void;
+  /** The server is installed again: nothing done on it counts any more. */
+  forget: (index: number) => void;
   /** Whether anything answers over SSH at the address of the server. */
   anybody: (index: number) => Promise<boolean>;
   /** Whether the server answers over SSH with the key that was pinned. */
@@ -256,6 +258,7 @@ export class AutoInstall {
         firstBootAt: startedAt(m),
         ...(m.keyMissing ? { keyMissing: true } : {}),
         ...(m.goesOn === undefined ? {} : { goesOn: m.goesOn }),
+        ...(m.installedAs === undefined ? {} : { installedAs: m.installedAs }),
         ...(this.occupied.get(m.id) === m.lastSeen && !m.answeredAt ? { occupied: true } : {}),
       })),
     };
@@ -327,9 +330,11 @@ export class AutoInstall {
     const machine = s.machines.find((m) => m.id === id);
     if (!machine) throw new ServiceError('notFound');
     // Also an installed one, to install it again: nothing of the last time counts any more.
+    if (machine.assigned && machine.reported) this.host.forget(machine.assigned.server);
     if (machine.assigned)
       Object.assign(machine, {
         goesOn: machine.answeredAt && !machine.reported ? machine.assigned.server : undefined,
+        installedAs: machine.reported ? machine.assigned.server : undefined,
         assigned: null,
         project: undefined,
         answeredAt: null,
@@ -487,6 +492,7 @@ export class AutoInstall {
     machine.lastSeen = at;
     // The installer asks, so nothing is being installed.
     machine.goesOn = undefined;
+    machine.installedAs = undefined;
     const a = machine.assigned;
     const due = a && !machine.answeredAt && this.now() - Date.parse(a.at) < ANSWER_FOR;
     if (!a || !due || !machine.project || !s.passwordHash) {

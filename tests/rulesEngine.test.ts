@@ -96,7 +96,7 @@ describe('risk acceptance', () => {
     // Somebody answers for it: it no longer waits, but it is said.
     expect(haReadiness(twoNodeCeph, derive(twoNodeCeph), e)).toMatchObject({
       status: 'ready',
-      detail: expect.stringContaining('1 risk about the design is accepted.') as string,
+      detail: expect.stringContaining('1 critical risk is accepted.') as string,
     });
   });
 

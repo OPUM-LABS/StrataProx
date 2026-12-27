@@ -22,6 +22,9 @@ import { allNodes } from '../src/engine/networkRenderer.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 
+/** Servers that were taken back after they were installed. */
+const forgotten: number[] = [];
+
 describe('the root password hash', () => {
   it('is the one of mkpasswd and openssl', () => {
     // The example of the specification, and `openssl passwd -6 -salt abc pw`.
@@ -57,6 +60,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
         allNodes(project.config).map((n) => ({ index: n.index, hostname: n.hostname })),
       project: (given) => given,
       pin: (index, key) => pinned.push([index, key]),
+      forget: () => undefined,
       up: async () => up,
       anybody: async () => false,
       letIn: async () => lets,
@@ -352,6 +356,7 @@ describe('a server that does not take the key by itself', () => {
     let now = Date.UTC(2027, 0, 4, 9);
     let lets = false;
     let other = false;
+    forgotten.length = 0;
     const auto = new AutoInstall(
       dir,
       {
@@ -359,6 +364,7 @@ describe('a server that does not take the key by itself', () => {
         servers: () => [{ index: node!.index, hostname: node!.hostname }],
         project: (given) => given,
         pin: () => undefined,
+        forget: (index) => void forgotten.push(index),
         up: async () => true,
         anybody: async () => other,
         letIn: async () => lets,
@@ -413,8 +419,14 @@ describe('a server that does not take the key by itself', () => {
     const later = await look(2);
     expect(later.keyMissing).toBeUndefined();
     expect(later.firstBootAt).toBe(given.firstBootAt);
+    expect(forgotten).toEqual([]);
     auto.release(id);
     expect(auto.state().machines[0]!.keyMissing).toBeUndefined();
+    // The server is to be installed again: until then it is none, and the deployment does not end.
+    expect(forgotten).toEqual([node!.index]);
+    expect(auto.state().machines[0]!.installedAs).toBe(node!.index);
+    ask();
+    expect(auto.state().machines[0]!.installedAs).toBeUndefined();
     rmSync(dir, { recursive: true, force: true });
   });
 });
@@ -433,6 +445,7 @@ describe('a machine that asks before it is assigned', { timeout: 30_000 }, () =>
         servers: () => allNodes(project.config),
         project: (given) => given,
         pin: () => undefined,
+        forget: (index) => void forgotten.push(index),
         up: async () => false,
         anybody: async () => false,
         letIn: async () => null,

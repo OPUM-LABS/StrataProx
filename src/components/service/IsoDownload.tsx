@@ -36,16 +36,23 @@ export function IsoDownload({
   used: boolean;
 }) {
   const [built, setBuilt] = useState<Built | null>(null);
+  const ready = built !== null;
   useEffect(() => {
+    if (ready) return;
     let gone = false;
-    isoState().then(
-      (s) => !gone && setBuilt(s.building?.running ? null : s.built),
-      // The part that builds it says what is wrong.
-      () => undefined,
-    );
+    const look = () =>
+      void isoState().then(
+        (s) => !gone && setBuilt(s.building?.running ? null : s.built),
+        // The part that builds it says what is wrong.
+        () => undefined,
+      );
+    look();
+    // It may be built while this stands here already.
+    const timer = window.setInterval(look, 5000);
     return () => {
       gone = true;
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [ready]);
   return built && <IsoLink built={built} used={used} />;
 }

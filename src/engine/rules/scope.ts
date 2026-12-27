@@ -57,6 +57,7 @@ const APPLIES: Record<string, Applies> = {
   'corosync.no-dedicated-link': cluster,
   'corosync.single-link': cluster,
   'spof.single-uplink': twoSwitches,
+  'network.management-one-switch': twoSwitches,
   'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),
   'network.lacp-unsupported': twoSwitches,
   'network.mlag-without-lacp': twoSwitches,
@@ -136,8 +137,14 @@ const ram: Missing = ({ cluster: { compute: c } }) =>
       ? 'cluster.compute.plannedRamGb'
       : null;
 
+const mailTo: Missing = (c) =>
+  channelsOf(c).includes('smtp') && !c.notifications.mailto ? 'notifications.mailto' : null;
+
 /** The field a check would need and nobody has filled in; null = it had all it needs. */
 const NEEDS: Record<string, Missing> = {
+  // A way that leads nowhere reports nothing.
+  'operations.no-alerts': mailTo,
+  'operations.ceph-alerts': mailTo,
   'compute.ram-fit': ram,
   'compute.ha-headroom': ram,
   'compute.room-headroom': ram,

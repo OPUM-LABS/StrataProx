@@ -2,8 +2,9 @@ import { useMemo, type ReactNode } from 'react';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import type { VerifyReport } from '../../engine/verifyServers.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { goToElement, goToField } from '../../lib/focusField.ts';
-import { toHash, type OutputTab } from '../../lib/routes.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { goToStep } from '../../lib/goToStep.ts';
+import type { OutputTab } from '../../lib/routes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -46,11 +47,7 @@ export function CheckResult({
         : plan.cluster.some((s) => s.key === key)
           ? 'cluster'
           : null;
-  const toStep = (key: string) =>
-    goToElement(toHash({ view: 'output', tab: tabOf(key)! }), [
-      `[data-section="plan-${key}"]`,
-      `[data-plan-step="${key}"]`,
-    ]);
+  const toStep = (key: string) => goToStep(tabOf(key)!, key);
   const sum = useMemo(() => checkSummary(report, now), [report, now]);
   if (!sum.read) return null;
   const { differs, unknown, unread, old, fits } = sum;

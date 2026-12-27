@@ -1,6 +1,7 @@
 import { isTest, prepareGroup } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { FILED } from '../../lib/handover.ts';
 import { chosenPath } from '../../lib/deployGuide.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { planNext, stepTitleIn, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
@@ -116,6 +117,13 @@ export function usePlanTask({
             title: task.step.title,
             text: g.routineText,
             go: () => onGo(at, 'plan-routines'),
+          };
+        // The last line of the list for the handover: what comes before it stands there too.
+        if (task.step.id === FILED)
+          return {
+            title: t.output.export.handover.title,
+            text: t.output.export.handover.text,
+            go: () => onGo('export', 'plan-handover'),
           };
         if (isTest(task.step))
           return {

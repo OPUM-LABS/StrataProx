@@ -350,6 +350,9 @@ describe('gaps on a running cluster', () => {
         s.storage.cephStatus.health.status = 'HEALTH_WARN';
       })?.title,
     ).toBe('Ceph reports HEALTH_WARN');
+    // It is broken now, which says nothing about the design.
+    const ill = project((s) => (s.storage.cephStatus.health.status = 'HEALTH_WARN'));
+    expect(check(ill).score).toBe(check(project()).score);
   });
 
   it('does not check what a file of the older script lacks', () => {

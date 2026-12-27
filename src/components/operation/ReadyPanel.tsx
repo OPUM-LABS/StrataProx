@@ -1,9 +1,17 @@
-import { Check, CircleHelp, Clock, Download, X } from 'lucide-react';
+import { Check, CircleHelp, Clock, Download, Hourglass, X } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
-import { readiness, type ReadyDate, type ReadyItem } from '../../engine/readiness.ts';
+import {
+  countReady,
+  openReady,
+  readiness,
+  toHandOver,
+  withoutBackups,
+  type ReadyDate,
+  type ReadyItem,
+} from '../../engine/readiness.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { localDay } from '../../lib/routines.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -24,6 +32,7 @@ const ICON = {
   missing: { icon: X, className: 'text-red-600 dark:text-red-400' },
   old: { icon: Clock, className: 'text-amber-600 dark:text-amber-400' },
   unknown: { icon: CircleHelp, className: 'text-slate-500 dark:text-slate-400' },
+  later: { icon: Hourglass, className: 'text-slate-500 dark:text-slate-400' },
 } as const;
 /** So many guests are named. */
 const NAMED = 6;
@@ -32,22 +41,58 @@ const GUIDE =
 const link =
   'text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
 
+const useReady = () => {
+  const now = useNow();
+  const project = useProject((s) => s);
+  return useMemo(
+    () => readiness(pickProjectData(project), { now, service: hasService }),
+    [project, now],
+  );
+};
+
 /**
  * What would be missing if the cluster were lost today (engine/readiness.ts): each thing with
  * its state and the one thing to do about it; the first open one is the next.
  */
 export function ReadyPanel() {
   const t = useT().projects.ready;
+  const items = useReady();
+  const { open, total } = countReady(items);
+  const bare = withoutBackups(items);
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="status">
+        <Banner
+          tone={open > 0 ? 'warning' : bare ? 'info' : 'success'}
+          title={open > 0 ? t.open(open, total) : bare ? t.nothingOpen : t.allReady}
+        >
+          <p>{open > 0 ? t.openText : bare ? t.noBackupText : t.allReadyText}</p>
+        </Banner>
+      </div>
+      <ReadyRows items={items} />
+    </div>
+  );
+}
+
+/** Those that are handed over with the installation, to do where the list for it stands. */
+export function HandoverReady({ onLeave }: { onLeave: () => void }) {
+  return <ReadyRows items={toHandOver(useReady())} onLeave={onLeave} />;
+}
+
+function ReadyRows({
+  items,
+  onLeave,
+}: {
+  items: ReadyItem[];
+  /** Before another page opens, so that there is a way back. */
+  onLeave?: () => void;
+}) {
+  const t = useT().projects.ready;
   const dates = useDateLocale();
-  const now = useNow();
   const project = useProject((s) => s);
   const setReady = useProject((s) => s.setReady);
-  const items = useMemo(
-    () => readiness(pickProjectData(project), { now, service: hasService }),
-    [project, now],
-  );
-  const open = items.filter((i) => i.state !== 'ok');
-  const next = open[0]?.id;
+  const updateReport = useProject((s) => s.updateReport);
+  const next = openReady(items)[0]?.id;
 
   const { config, guests, servers } = project;
   const listed = useMemo(
@@ -108,7 +153,7 @@ export function ReadyPanel() {
         return go(i.state === 'old' ? t.act.look : t.act.reads, () => goToPart('history'), i.id);
       case 'guests':
         if (i.why === 'looked') return takeBack('guests');
-        if (ok) return null;
+        if (ok || i.state === 'later') return null;
         if (i.why === 'none')
           return go(t.act.setting, () => goToField('backup', 'backup.solution'), i.id);
         if (i.why === 'other' || i.why === 'veeam') return confirm('guests', t.act.guests);
@@ -118,13 +163,16 @@ export function ReadyPanel() {
         return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
       case 'file':
         return (
-          <Button
-            variant={next === 'file' ? 'primary' : undefined}
-            icon={<Download className="h-4 w-4" aria-hidden />}
-            onClick={download}
-          >
-            {t.act.file}
-          </Button>
+          <>
+            <Button
+              variant={next === 'file' ? 'primary' : undefined}
+              icon={<Download className="h-4 w-4" aria-hidden />}
+              onClick={download}
+            >
+              {t.act.file}
+            </Button>
+            {ok && takeBack('file')}
+          </>
         );
       case 'key':
         return ok ? takeBack('key') : confirm('key', t.act.key);
@@ -133,13 +181,22 @@ export function ReadyPanel() {
       case 'sheet':
         return (
           <>
-            <a className={link} href={toHash({ view: 'trouble' })}>
+            <button
+              type="button"
+              className={`${link} cursor-pointer`}
+              onClick={() => {
+                onLeave?.();
+                updateReport({ level: 'emergency' });
+                openPage({ view: 'docs' });
+              }}
+            >
               {t.act.sheetGo}
-            </a>
+            </button>
             {ok ? takeBack('sheet') : confirm('sheet', t.act.sheet)}
           </>
         );
       case 'rehearsal':
+        if (i.state === 'later') return null;
         return (
           <>
             <a className={link} href={GUIDE} target="_blank" rel="noreferrer">
@@ -152,38 +209,28 @@ export function ReadyPanel() {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div role="status">
-        <Banner
-          tone={open.length === 0 ? 'success' : 'warning'}
-          title={open.length === 0 ? t.allReady : t.open(open.length, items.length)}
-        >
-          <p>{open.length === 0 ? t.allReadyText : t.openText}</p>
-        </Banner>
-      </div>
-      <ul className="flex flex-col divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-        {items.map((i) => {
-          const { icon: Icon, className } = ICON[i.state];
-          return (
-            <li
-              key={i.id}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 text-sm"
-            >
-              <span className="flex min-w-0 flex-1 basis-72 items-start gap-2">
-                <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
-                <span className="min-w-0">
-                  <span className="font-medium">{t.items[i.id].title}</span>
-                  <span className="sr-only">, {t.states[i.state]}</span>
-                  <span className="block break-words text-slate-600 dark:text-slate-400">
-                    <InlineCode text={detail(i)} />
-                  </span>
+    <ul className="flex flex-col divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+      {items.map((i) => {
+        const { icon: Icon, className } = ICON[i.state];
+        return (
+          <li
+            key={i.id}
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 text-sm"
+          >
+            <span className="flex min-w-0 flex-1 basis-72 items-start gap-2">
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
+              <span className="min-w-0">
+                <span className="font-medium">{t.items[i.id].title}</span>
+                <span className="sr-only">, {t.states[i.state]}</span>
+                <span className="block break-words text-slate-600 dark:text-slate-400">
+                  <InlineCode text={detail(i)} />
                 </span>
               </span>
-              <span className="flex flex-wrap items-center gap-2">{action(i)}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+            </span>
+            <span className="flex flex-wrap items-center gap-2">{action(i)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

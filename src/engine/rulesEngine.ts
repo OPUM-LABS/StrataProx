@@ -61,6 +61,14 @@ const SEVERITY_ORDER: Record<Severity, number> = { critical: 0, warning: 1, info
 
 /** Score penalties for open findings; accepted risks count half. */
 export const PENALTY: Record<Severity, number> = { critical: 25, warning: 8, info: 0 };
+/** What the read shows as broken right now says nothing about the design. */
+export const SAID_BY_READ = new Set([
+  'live.ceph-health',
+  'live.guest-backup',
+  'live.corosync-link',
+]);
+export const scored = (f: Pick<Finding, 'ruleId'>): boolean => !SAID_BY_READ.has(f.ruleId);
+
 /** An accepted risk costs half, in whole points, so the sum on the page adds up. */
 export const acceptedPenalty = (severity: Severity): number => Math.ceil(PENALTY[severity] / 2);
 
@@ -283,13 +291,14 @@ export function evaluate(
   };
   let penalty = 0;
   for (const f of findings) {
+    const points = scored(f);
     if (f.status === 'accepted') {
       counts.accepted++;
-      penalty += acceptedPenalty(f.severity);
+      if (points) penalty += acceptedPenalty(f.severity);
       continue;
     }
     counts[f.severity]++;
-    penalty += PENALTY[f.severity];
+    if (points) penalty += PENALTY[f.severity];
     if (f.severity !== 'info') byStep[f.step][f.severity]++;
   }
 

@@ -272,7 +272,9 @@ describe('the guide of an open change', () => {
   it('knows a cluster that is there from a plan', () => {
     const c = cleanConfig();
     expect(isBuilt(c, {}, {})).toBe(false);
-    expect(isBuilt(c, {}, { 'cluster.create': true })).toBe(true);
+    // The others still join: it is only being built.
+    expect(isBuilt(c, {}, { 'cluster.create': true })).toBe(false);
+    expect(isBuilt(c, {}, { 'cluster.create': true, 'cluster.join': true })).toBe(true);
     expect(isBuilt(cleanConfig({ meta: { running: true } }), {}, {})).toBe(true);
   });
 });

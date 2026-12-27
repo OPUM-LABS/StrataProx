@@ -39,6 +39,7 @@ export const home: Translation<typeof en> = {
     doneText: 'StrataProx sagt es hier, wenn sich das ändert.',
   },
   open: {
+    stands: 'Wo der Plan steht',
     title: 'Noch offen',
     none: 'Sonst nichts.',
     asOf: (when) => `Stand des letzten Auslesens, ${when}. Seither kann es sich geändert haben.`,
@@ -68,6 +69,7 @@ export const home: Translation<typeof en> = {
     today: 'Heute',
     yesterday: 'Gestern',
     created: 'Das Projekt wurde angelegt',
+    handedOver: 'Die Installation wurde übergeben: Das Protokoll ist unterschrieben',
     deployed: 'StrataProx hat die Server eingerichtet',
     approved: 'Der Plan wurde geprüft und freigegeben',
     changeBegun: (name) => `Änderung begonnen: ${name}`,

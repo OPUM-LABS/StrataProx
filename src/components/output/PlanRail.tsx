@@ -2,10 +2,11 @@ import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts'
 import { Check } from 'lucide-react';
 import { useMemo } from 'react';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
-import { stageProgress, type WorkStage } from '../../engine/deploymentPlan.ts';
+import { isDone, stageProgress, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { FILED } from '../../lib/handover.ts';
 import { isOrdered } from '../../lib/ordered.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -18,6 +19,9 @@ interface PlanRailProps {
   onSelect: (tab: OutputTab) => void;
 }
 
+/** What is done one after the other, with its number. */
+const WORK_STAGES = OUTPUT_TABS.filter((x) => !['overview', 'order', 'export'].includes(x));
+
 /** The plan's stages in order with their progress; what is no step of it sits apart. */
 export function PlanRail({ current, onSelect }: PlanRailProps) {
   const plan = useDeploymentPlan();
@@ -28,6 +32,9 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   const running = useProject((s) => s.config.meta.running);
   const mode = useDeployMode();
   const fromApp = canDeploy && !running && mode === 'app';
+  // While one from the app is open its stage ends with it, whatever is ticked.
+  const ended = useProject((s) => s.deployed !== undefined);
+  const deploying = fromApp && !ended;
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const network = useNetworkPlan();
@@ -36,6 +43,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
     [config, network, locale],
   );
   const ordered = isOrdered(wanted, state);
+  const signed = useProject((s) => s.recordSigned !== undefined);
 
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
@@ -44,12 +52,16 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
         {OUTPUT_TABS.filter((x) => !(running && x === 'export')).map((tab) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];
-          /** To read or to pass on: nothing in it gets done, so it has no number. */
-          const apart = tab === 'overview' || tab === 'export';
-          const work = !apart && tab !== 'order';
+          /** No stage of the setup, so it has no number: those are the same as on Home and Overview. */
+          const apart = tab === 'overview' || tab === 'export' || tab === 'order';
+          const work = !apart;
           const p = work ? stageProgress(plan, tab as WorkStage, state) : null;
           const complete =
-            tab === 'order' ? ordered : p !== null && p.total > 0 && p.done === p.total;
+            tab === 'order'
+              ? ordered
+              : tab === 'export'
+                ? signed && isDone(state, FILED)
+                : p !== null && p.total > 0 && p.done === p.total && !(tab === 'node' && deploying);
           const sub =
             tab === 'overview'
               ? t.output.view.overviewRail
@@ -92,7 +104,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
                   ) : apart ? (
                     <Icon className="h-3.5 w-3.5" aria-hidden />
                   ) : (
-                    OUTPUT_TABS.indexOf(tab)
+                    WORK_STAGES.indexOf(tab) + 1
                   )}
                 </span>
                 <span className="min-w-0">
