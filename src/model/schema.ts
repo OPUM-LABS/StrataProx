@@ -986,6 +986,13 @@ export const StorageUplinkSchema = z.object({
 });
 export type StorageUplink = z.infer<typeof StorageUplinkSchema>;
 
+/** What is in a SAN or NAS, `12 × 8 TB, RAID 6`: noted for people, nothing is worked out from it. */
+export const ArrayDisksSchema = z
+  .string()
+  .trim()
+  .max(80, { error: 'At most 80 characters' })
+  .regex(/^[^|\r\n]*$/, { error: 'Without |' });
+
 export const ExtraStorageSchema = z.object({
   /** Storage ID in Proxmox (`pvesm`), e.g. `nas-iso`. */
   id: StorageIdSchema,
@@ -1012,6 +1019,8 @@ export const ExtraStorageSchema = z.object({
   diskNodes: DiskNodesSchema.optional(),
   /** Usable size in TB of a SAN or NAS; on the boot disks, of one server. */
   sizeTb: z.number().min(0).max(100_000).optional(),
+  /** The disks in a SAN or NAS, as somebody noted them. */
+  arrayDisks: ArrayDisksSchema.optional(),
   /** Data it has to hold, in TB (Ceph: `ceph.plannedDataTb`). */
   dataTb: z.number().min(0).max(100_000).optional(),
   /** Missing = as `sharedDualUplink` and `sharedUplink` say. */
@@ -1083,6 +1092,8 @@ export const StorageSchema = z.object({
   local: LocalStorageSchema.default(() => ({ ...DEFAULT_LOCAL })),
   /** Usable capacity of the main SAN or NAS, as its vendor states it, in TB; 0 = not given. */
   sharedCapacityTb: z.number().min(0).max(100_000).default(0),
+  /** The disks in the main SAN or NAS, as somebody noted them. */
+  arrayDisks: ArrayDisksSchema.optional(),
   /** Data the guests hold, in TB, on a main storage other than Ceph; 0 = not specified. */
   plannedDataTb: z.number().min(0).max(100_000).default(0),
   /** Storages next to the main one (v1.13 item 3). Older projects have none. */

@@ -7,7 +7,7 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { zfsHelps } from '../../engine/zfsAdvice.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { isInUse } from '../../lib/inUse.ts';
-import { decimalParser } from '../../lib/parsers.ts';
+import { decimalParser, zodParser } from '../../lib/parsers.ts';
 import {
   derive,
   isMetro,
@@ -25,6 +25,7 @@ import {
   type PlanStorage,
 } from '../../model/extraStorage.ts';
 import {
+  ArrayDisksSchema,
   METRO_VENDORS,
   SAN_PORT_SPEEDS,
   type MetroVendor,
@@ -34,6 +35,7 @@ import {
   kindOf,
   mainBlocked,
   removeBlocked,
+  withArrayDisks,
   withBlockProtocol,
   withContent,
   withCopies,
@@ -85,6 +87,7 @@ const FAMILY: Record<SanProtocol, Record<'scsi' | 'nvme', SanProtocol>> = {
   'nvme-fc': { scsi: 'fc', nvme: 'nvme-fc' },
 };
 const parseTb = decimalParser(0, 100_000, { unit: 'TB', emptyAs: 0 });
+const parseArrayDisks = zodParser(ArrayDisksSchema);
 const optional = (n: number) => (n === 0 ? '' : String(n));
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
 
@@ -117,9 +120,7 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
       className="rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900"
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-1">
-        {(local || p.kind === 'ceph') && (
-          <span aria-hidden className={`h-4 w-4 shrink-0 rounded-xs border-2 ${storageTone(at)}`} />
-        )}
+        <span aria-hidden className={`h-4 w-4 shrink-0 rounded-xs border-2 ${storageTone(at)}`} />
         <StorageName p={p} />
         {p.main ? (
           <span className="inline-flex items-center gap-1 rounded-sm bg-accent-500/14 px-2 py-0.5 text-xs font-medium text-slate-900 dark:text-slate-100">
@@ -242,6 +243,21 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
                   onCommit={(tb) => change((c) => withSize(c, p, tb))}
                   className="max-w-40"
                   mono
+                />
+              )}
+            </Field>
+          )}
+          {(p.kind === 'shared-block' || p.kind === 'shared-file') && (
+            <Field field="storage.arrayDisks" label={l.arrayDisks} hint={l.arrayDisksHint}>
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={d.arrayDisks}
+                  parse={parseArrayDisks}
+                  // Only noted: nothing on the servers depends on it.
+                  onCommit={(text) => change((c) => withArrayDisks(c, p.id, text), true)}
+                  placeholder={l.arrayDisksExample}
                 />
               )}
             </Field>

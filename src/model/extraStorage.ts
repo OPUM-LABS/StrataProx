@@ -295,6 +295,8 @@ export interface StorageDetails {
   diskNodes: Record<string, DiskSet>;
   /** SAN or NAS: usable; on the boot disks: of one server (ZFS: one disk). 0 = not given. */
   sizeTb: number;
+  /** SAN or NAS: the disks in it, as somebody noted them; '' = nobody did. */
+  arrayDisks: string;
   /** Data it has to hold; 0 = not given. */
   dataTb: number;
   ssd: SsdClass | undefined;
@@ -307,6 +309,8 @@ export function storageDetails(config: ProjectConfig, p: PlanStorage): StorageDe
   const shared: StorageUplink = { dual: s.sharedDualUplink, pick: s.sharedUplink };
   const e = p.index === undefined ? undefined : s.extra[p.index];
   const base = {
+    arrayDisks:
+      p.kind === 'shared-file' || p.kind === 'shared-block' ? ((e ?? s).arrayDisks ?? '') : '',
     ssd: e?.ssd ?? s.dataSsd,
     uplink: e?.uplink ?? shared,
     room: e ? e.room : config.rooms.storage,

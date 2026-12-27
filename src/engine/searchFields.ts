@@ -423,6 +423,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     ...primary('shared-block', 'shared-file'),
   },
   {
+    field: 'storage.arrayDisks',
+    step: 'storage',
+    label: (t) => t.storage.list.arrayDisks,
+    words: 'san nas disks raid shelf spare hot spare platten',
+    ...primary('shared-block', 'shared-file'),
+  },
+  {
     field: 'storage.ceph.osdsPerNode',
     step: 'storage',
     label: (t) => t.storage.ceph.osdsPerNode,

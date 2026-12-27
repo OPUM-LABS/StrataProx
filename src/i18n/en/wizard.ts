@@ -765,7 +765,7 @@ export const wizard = {
       licensing: 'Licences',
       ports: 'Server ports',
       storage: 'Storages',
-      disks: 'What is in each server',
+      disks: 'Where the storages are',
       backup: 'Where the backups go',
       retention: 'What is backed up, and when',
       operate: 'Maintenance',

@@ -92,7 +92,13 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   storage: ({ storage: s }) => [
     [s.primary, s.mainName, s.mainNodes, s.mainContent, s.extra],
     [s.sharedBlockProtocol, s.sharedFileProtocol, s.multipathPaths, s.sanMirror.mode],
-    [s.sharedCapacityTb, s.plannedDataTb, s.ceph.plannedDataTb, s.ceph.replicas],
+    [
+      s.sharedCapacityTb,
+      s.arrayDisks ?? '',
+      s.plannedDataTb,
+      s.ceph.plannedDataTb,
+      s.ceph.replicas,
+    ],
     [s.ceph, s.zfs, s.local, s.bootDisk, s.bootDiskGb, s.bootSsd, s.dataSsd],
   ],
   disks: ({ storage: s }) => [

@@ -523,6 +523,7 @@ export const report: Translation<typeof en> = {
   },
 
   capacity: {
+    disksIn: (id) => `Disks in ${id}`,
     servers: 'Server',
     perServer: 'Jeder Server',
     hardware: (cores, ram) =>

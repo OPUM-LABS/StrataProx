@@ -41,6 +41,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const ids = new Map<string, string>();
   const main = mainStorageId(config);
   delete storage.mainName;
+  delete storage.arrayDisks;
   delete storage.ceph.pool;
   delete network.bridge;
   if (network.guestVlans) network.guestVlans = network.guestVlans.map((v) => ({ ...v, name: '' }));
@@ -54,7 +55,9 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   ids.set(main, mainStorageId(c));
   storage.extra = storage.extra.map((s, i) => {
     ids.set(s.id, `storage-${i + 1}`);
-    return { ...s, id: `storage-${i + 1}` };
+    const plain = { ...s, id: `storage-${i + 1}` };
+    delete plain.arrayDisks;
+    return plain;
   });
   const hosts = allNodes(c);
   const renamed = new Map(allNodes(config).map((n, i) => [n.hostname, hosts[i]!.hostname]));

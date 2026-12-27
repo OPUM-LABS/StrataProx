@@ -77,6 +77,8 @@ const GOES = [
     'network.addressing.domain',
     'storage.mainName.id',
     'storage.extra[].id',
+    'storage.arrayDisks',
+    'storage.extra[].arrayDisks',
     'storage.ceph.pool',
   ],
   ...['network.bridge', 'network.bridges[].name', 'network.bridges[].note'],
@@ -142,7 +144,7 @@ function named(): ProjectConfig {
     {
       ...{ id: 'zebra-nas', kind: 'shared-file', fileProtocol: 'nfs', blockProtocol: 'iscsi' },
       ...{ sanPortSpeed: '32G', multipathPaths: 2, content: ['backup'], room: 'a' },
-      addresses: ['192.0.2.50'],
+      ...{ addresses: ['192.0.2.50'], arrayDisks: '12 × 8 TB from Zebra' },
     } as ProjectConfig['storage']['extra'][number],
   ];
   const job = { schedule: '21:00', all: true, guests: [], retention: null };

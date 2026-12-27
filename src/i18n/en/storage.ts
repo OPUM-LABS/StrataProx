@@ -294,16 +294,22 @@ export const storage = {
     copies: 'Copy the VMs to another server',
     copiesHint:
       'ZFS replication, every 15 minutes: if a server fails, the VMs start on another one with the last copy.',
+    arrayDisks: 'Disks in it (optional)',
+    arrayDisksHint:
+      'As a note for people. It stands in the picture, the order list and the documents. StrataProx works nothing out from it: only the device knows its usable space.',
+    arrayDisksExample: 'e.g. 12 × 8 TB, RAID 6, 1 spare',
     cacheNotNeeded: 'No extra disk for a cache needed',
     address: 'Address',
     portal: (n: number) => `Address of path ${n}`,
     addressHint: 'The same as under Networking → Names & addresses.',
   },
   disks: {
+    inServers: 'In the servers',
+    beside: 'Beside them, for all servers',
     every: 'In each server',
     one: 'In the server',
     everyHint:
-      'Counts for all servers. Where one has other disks, say so at that server, below under “What is in each server”.',
+      'Counts for all servers. Where one has other disks, say so at that server, below under “Where the storages are”.',
     other: 'Other disks',
     otherOn: (host: string) => `Other disks in ${host}`,
     close: 'Close',

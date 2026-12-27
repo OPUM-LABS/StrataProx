@@ -19,7 +19,13 @@ import {
   twoRoomsInUse,
   isHomelab,
 } from '../../model/derive.ts';
-import { hasCeph, holdsDisks, isLocal, planStorages } from '../../model/extraStorage.ts';
+import {
+  hasCeph,
+  holdsDisks,
+  isLocal,
+  planStorages,
+  storageDetails,
+} from '../../model/extraStorage.ts';
 import { PRICES_AS_OF, TIER_NAME, formatEuro, licensing } from '../../model/licensing.ts';
 import {
   REPORT_CHAPTERS,
@@ -730,6 +736,11 @@ function capacity({ config, plan, locale, running }: Context): Block[] {
     const extra = config.storage.primary === 'ceph' ? '' : ' (Ceph)';
     rows.push([t.storage + extra, `${tb(cap.usableTb)}, ${t.storageText(tb(cap.recommendedTb))}`]);
     if (cap.plannedTb !== null) rows.push([planned + extra, tb(cap.plannedTb)]);
+  }
+  // Whoever has to replace a disk in one looks for this.
+  for (const p of planStorages(config)) {
+    const { arrayDisks } = storageDetails(config, p);
+    if (arrayDisks) rows.push([t.disksIn(p.id), arrayDisks]);
   }
   return [table(undefined, rows)];
 }

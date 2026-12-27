@@ -92,6 +92,7 @@ export function mainAsExtra(c: Config): ExtraStorage {
     ...(d.disks && p.kind !== 'ceph' ? { disks: d.disks } : {}),
     ...(p.kind !== 'ceph' && Object.keys(d.diskNodes).length ? { diskNodes: d.diskNodes } : {}),
     ...(d.sizeTb && !d.disks ? { sizeTb: d.sizeTb } : {}),
+    ...(d.arrayDisks ? { arrayDisks: d.arrayDisks } : {}),
     ...(p.kind !== 'ceph' && d.dataTb ? { dataTb: d.dataTb } : {}),
     ...(onEthernet(p) ? { uplink: d.uplink } : {}),
     ...(s.dataSsd ? { ssd: s.dataSsd } : {}),
@@ -181,7 +182,8 @@ function asMain(c: Config, e: ExtraStorage): Config {
       ...(e.diskNodes ? { nodes: e.diskNodes } : {}),
     };
   let next = withStorage(c, patch);
-  next.storage = without(next.storage, 'mainName', 'mainNodes', 'mainContent', 'dataSsd');
+  next.storage = without(next.storage, 'mainName', 'mainNodes', 'mainContent', 'dataSsd', 'arrayDisks'); // prettier-ignore
+  if (e.arrayDisks) next.storage.arrayDisks = e.arrayDisks;
   if (e.nodes && isLocal(e)) next.storage.mainNodes = e.nodes;
   if (e.ssd ?? s.dataSsd) next.storage.dataSsd = e.ssd ?? s.dataSsd;
   if (e.content.join() !== 'images,rootdir') next.storage.mainContent = e.content;
@@ -271,7 +273,7 @@ function otherKind(given: Config, p: PlanStorage, kind: ExtraKind): Config {
   if (p.index !== undefined) {
     const e = changeKind(c, p.index, kind);
     const local = isLocal(e);
-    const next = without(e, 'place', 'sizeTb', 'diskNodes', 'layout', 'replicated');
+    const next = without(e, 'place', 'sizeTb', 'arrayDisks', 'diskNodes', 'layout', 'replicated');
     if (!local) delete next.disks;
     else if (kind === 'local-zfs')
       next.disks = { ...(e.disks ?? STARTING), disks: Math.max(2, e.disks?.disks ?? 2) };
@@ -447,6 +449,19 @@ export function withSize(c: Config, p: PlanStorage, sizeTb: number): Config {
   if (p.kind === 'zfs-replication') return withStorage(c, { zfs: { ...s.zfs, systemDiskTb: Math.min(100, sizeTb) } }); // prettier-ignore
   if (isLocal(p)) return withStorage(c, { local: { ...s.local, sizeTb: Math.min(10_000, sizeTb) } }); // prettier-ignore
   return withStorage(c, { sharedCapacityTb: sizeTb });
+}
+
+/**
+ * The disks in a SAN or NAS, as text; '' = nothing noted. By its name, as the design from before
+ * an open change gets the note too, where the storage may stand elsewhere or not be there.
+ */
+export function withArrayDisks(c: Config, id: string, text: string): Config {
+  const p = planStorages(c).find((x) => x.id === id);
+  if (p?.kind !== 'shared-file' && p?.kind !== 'shared-block') return c;
+  const note = text ? { arrayDisks: text } : {};
+  if (p.index !== undefined)
+    return withExtra(c, p.index, { ...without(c.storage.extra[p.index]!, 'arrayDisks'), ...note });
+  return { ...c, storage: { ...without(c.storage, 'arrayDisks'), ...note } };
 }
 
 /** The data it has to hold; 0 = not given. */

@@ -300,16 +300,22 @@ export const storage: Translation<typeof en> = {
     copies: 'Die VMs auf einen anderen Server kopieren',
     copiesHint:
       'ZFS-Replikation, alle 15 Minuten: Fällt ein Server aus, starten die VMs auf einem anderen mit der letzten Kopie.',
+    arrayDisks: 'Disks darin (optional)',
+    arrayDisksHint:
+      'Eine Notiz für Menschen. Sie steht im Bild, in der Bestellliste und in den Dokumenten. StrataProx rechnet nicht damit: Den nutzbaren Platz kennt nur das Gerät selbst.',
+    arrayDisksExample: 'z. B. 12 × 8 TB, RAID 6, 1 Spare',
     cacheNotNeeded: 'Keine zusätzliche Disk für einen Cache nötig',
     address: 'Adresse',
     portal: (n) => `Adresse von Pfad ${n}`,
     addressHint: 'Dieselbe wie unter Netzwerk → Namen & Adressen.',
   },
   disks: {
+    inServers: 'In den Servern',
+    beside: 'Daneben, für alle Server',
     every: 'In jedem Server',
     one: 'Im Server',
     everyHint:
-      'Gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server, unten bei „Was in jedem Server ist“.',
+      'Gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server, unten bei „Wo die Speicher sind“.',
     other: 'Andere Disks',
     otherOn: (host) => `Andere Disks in ${host}`,
     close: 'Schliessen',

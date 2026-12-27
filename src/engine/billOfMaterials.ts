@@ -59,6 +59,7 @@ import {
   isLocal,
   onHba,
   planStorages,
+  type PlanStorage,
   storageDetails,
   storageNodes,
 } from '../model/extraStorage.ts';
@@ -608,7 +609,13 @@ export function billOfMaterials(
     switched.has(id) ? `${reason}; ${t.bothSwitches}` : reason;
   const mainId = planStorages(config)[0]!.id;
   const { sharedCapacityTb } = config.storage;
-  const usable = sharedCapacityTb ? t.usable(num(sharedCapacityTb)) : t.sizeOpen;
+  const noted = (p: PlanStorage) => {
+    const { arrayDisks } = storageDetails(config, p);
+    return arrayDisks ? ` (${arrayDisks})` : '';
+  };
+  const usable =
+    (sharedCapacityTb ? t.usable(num(sharedCapacityTb)) : t.sizeOpen) +
+    noted(planStorages(config)[0]!);
   const usableOpen: Pick<BomLine, 'open'> = sharedCapacityTb
     ? {}
     : { open: { step: 'storage', field: 'storage.sharedCapacityTb' } };
@@ -644,7 +651,8 @@ export function billOfMaterials(
   for (const p of planStorages(config).filter((x) => !x.main)) {
     const holds = p.content.map((c) => MESSAGES[locale].storage.step.extra.contents[c]).join(', ');
     const { sizeTb, disks, place } = storageDetails(config, p);
-    const sized = (item: string) => (sizeTb ? `${item}, ${t.usable(num(sizeTb))}` : item);
+    const sized = (item: string) =>
+      (sizeTb ? `${item}, ${t.usable(num(sizeTb))}` : item) + noted(p);
     if (p.kind === 'shared-block')
       add(`san-${p.id}`, 'other', 1, sized(t.san), cabled(p.id, t.forStorage(p.id, holds)));
     else if (p.kind === 'shared-file')

@@ -18,6 +18,7 @@ import { SetCells } from './DiskCells.tsx';
 import { EXAMPLE, selectClass } from './diskSets.ts';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { ServerDisks } from './ServerDisks.tsx';
+import { SharedDevice } from './SharedDevice.tsx';
 import { storageTone } from './storageTone.ts';
 
 interface InServer {
@@ -34,6 +35,10 @@ export function DisksSection() {
   const t = useT();
   /** The server whose own disks are being entered. */
   const [open, setOpen] = useState<number | null>(null);
+  const d = t.storage.disks;
+  const shared: InServer[] = planStorages(config).flatMap((p, at) =>
+    p.kind === 'shared-file' || p.kind === 'shared-block' ? [{ p, at }] : [],
+  );
   const inServers: InServer[] = planStorages(config).flatMap((p, at) =>
     p.kind === 'ceph' || p.kind === 'zfs-replication' || isLocal(p)
       ? storageDetails(config, p).place === 'own'
@@ -57,6 +62,7 @@ export function DisksSection() {
   return (
     <FormSection id="disks" title={t.wizard.guide.titles.disks}>
       <div data-field="storage.ceph.nodes" className="flex flex-col gap-2">
+        {shared.length > 0 && <h3 className="text-sm font-semibold">{d.inServers}</h3>}
         {[...groups.values()].map((nodes) => (
           <Alike
             key={nodes[0]!.index}
@@ -70,6 +76,16 @@ export function DisksSection() {
       <div>
         <InventoryButton />
       </div>
+      {shared.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{d.beside}</h3>
+          <ul className="flex flex-col gap-2">
+            {shared.map(({ p, at }) => (
+              <SharedDevice key={p.id} p={p} at={at} />
+            ))}
+          </ul>
+        </div>
+      )}
     </FormSection>
   );
 }

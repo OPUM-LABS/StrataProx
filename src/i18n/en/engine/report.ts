@@ -500,6 +500,7 @@ export const report = {
   },
 
   capacity: {
+    disksIn: (id: string) => `Disks in ${id}`,
     servers: 'Servers',
     perServer: 'Each server',
     hardware: (cores: number, ram: string) =>

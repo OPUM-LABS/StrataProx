@@ -247,7 +247,7 @@ function wizardSections(config: ProjectConfig): Section[] {
       'storage',
       'disks',
       g('disks'),
-      'disks of the servers other disks server front bays inventory disk list disks der server andere disks liste',
+      'disks of the servers what is in each server nas san other disks server front bays inventory disk list disks der server andere disks liste',
     ],
     ['network', 'ports', g('ports')],
     [
