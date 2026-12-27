@@ -359,6 +359,8 @@ export interface ProjectState extends ProjectData {
   setRestoreTests: (tests: RestoreTests | undefined) => void;
   /** The deployment from the app has ended; undefined = one begins again. */
   setDeployed: (deployed: ProjectData['deployed']) => void;
+  /** What the scripts ran with, by hand. */
+  setRanWith: (ranWith: ProjectData['ranWith']) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
 }
@@ -415,6 +417,7 @@ export function pickProjectData(
     ...(state.follows ? { follows: state.follows } : {}),
     ...(state.rebuild ? { rebuild: state.rebuild } : {}),
     ...(state.deployed ? { deployed: state.deployed } : {}),
+    ...(state.ranWith && Object.keys(state.ranWith).length > 0 ? { ranWith: state.ranWith } : {}),
     ...(state.ready ? { ready: state.ready } : {}),
     ...(state.followsBackup ? { followsBackup: state.followsBackup } : {}),
     ...(state.devices ? { devices: state.devices } : {}),
@@ -1003,6 +1006,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               taskLog: undefined,
               // It is set up from the beginning: the design is a plan again.
               deployed: undefined,
+              ranWith: undefined,
             });
           },
           recordTest: (stepId, result, note, at = now().toISOString()) =>
@@ -1362,6 +1366,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               rebuild: undefined,
               deployed: undefined,
+              ranWith: undefined,
               ready: undefined,
               followsBackup: undefined,
               devices: undefined,
@@ -1439,6 +1444,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               rebuild: undefined,
               held: undefined,
               deployed: undefined,
+              ranWith: undefined,
               ready: undefined,
               followsBackup: undefined,
               devices: undefined,
@@ -1473,6 +1479,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               rebuild: undefined,
               held: undefined,
               deployed: undefined,
+              ranWith: undefined,
               ready: undefined,
               followsBackup: undefined,
               devices: undefined,
@@ -1525,8 +1532,19 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const { config } = s;
               const meta = { ...config.meta, mode: 'existing' as const };
               const install = { ...config.install, done: true };
-              return { deployed, config: { ...config, meta, install } };
+              // Cancelling a change that was open meanwhile must not take that back.
+              const { change } = s;
+              const before = change && {
+                ...change.before,
+                meta: { ...change.before.meta, mode: 'existing' as const },
+                install: { ...change.before.install, done: true },
+              };
+              return {
+                ...{ deployed, config: { ...config, meta, install }, ranWith: undefined },
+                ...(change && before ? { change: { ...change, before } } : {}),
+              };
             }),
+          setRanWith: (ranWith) => set({ ranWith }),
           setRestoreTests: (restoreTests) => set({ restoreTests }),
           setServices: (fn) => set((s) => ({ services: fn(s.services ?? []) })),
           // They are about the way here, not about how the cluster is built.

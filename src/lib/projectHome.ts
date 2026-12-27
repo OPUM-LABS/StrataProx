@@ -240,7 +240,7 @@ export function editDays(all: readonly Version[]): EditDay[] {
 }
 
 /** Told by an event of its own, or kept by the page itself. */
-const TOLD = new Set(['history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'approval', 'config.meta']); // prettier-ignore
+const TOLD = new Set(['history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'ranWith', 'approval', 'config.meta']); // prettier-ignore
 export const editedKeys = (keys: readonly string[]): string[] => keys.filter((k) => !TOLD.has(k));
 
 // ------------------------------------------------------------------ the cluster as read

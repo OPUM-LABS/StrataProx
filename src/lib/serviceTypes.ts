@@ -343,6 +343,8 @@ export interface DeployRun {
   open?: OpenPart[];
   /** SHA-256 of the setup script it ran, to tell whether the design has changed since. */
   scriptHash?: string;
+  /** The same for the cluster and the backup server's script: of the design alone. */
+  designHash?: string;
   at: string;
   /** null while it runs. */
   end: string | null;

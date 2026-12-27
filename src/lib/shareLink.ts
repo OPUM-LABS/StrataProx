@@ -152,6 +152,7 @@ export function sharedProject(
   delete data.follows;
   delete data.rebuild;
   delete data.deployed;
+  delete data.ranWith;
   delete data.ready;
   delete data.followsBackup;
   delete data.devices;

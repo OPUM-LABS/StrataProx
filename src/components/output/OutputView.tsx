@@ -1,3 +1,4 @@
+import { HandDrift } from './HandDrift.tsx';
 import { useShown } from '../../store/asItRuns.ts';
 import { derive } from '../../model/derive.ts';
 import { DesignUnfinished, LookAheadBar } from './DesignFirst.tsx';
@@ -323,6 +324,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
             </button>
           </p>
         )}
+
+        {tab !== 'export' && tab !== 'order' && (!fromApp || link.state === null) && <HandDrift />}
 
         {tab !== 'export' && !closed && <FoldAll />}
 

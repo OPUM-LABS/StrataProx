@@ -656,9 +656,21 @@ export const wizard = {
       backup: (was: string, now: string) => `Backup server: ${was}, now ${now}`,
       wrongText:
         'Its scripts refuse to run like this. Put it back as it was, or end the deployment and start a new one.',
-      againTitle: (hosts: string) => `The setup script of ${hosts} has changed since it ran`,
+      againTitle: (scripts: string) => `Changed since it ran: ${scripts}`,
       againText:
         'The design was changed, or StrataProx was updated. A dry run shows whether anything is different on the server; it changes nothing.',
+      script: {
+        setup: (host: string) => `the setup script of ${host}`,
+        cluster: () => 'the cluster script',
+        backup: () => 'the script of the backup server',
+      },
+      /** Of a deployment by hand. */
+      handText: (file: string) =>
+        `The design was changed, or StrataProx was updated. Download the script again and run it once more: \`bash ${file}\` shows what is different and changes nothing, with \`--apply\` it makes the changes.`,
+      leaves:
+        'The cluster script adds what is new. What the design no longer has, it leaves in place: remove that by hand.',
+      download: 'Download the script',
+      ranAgain: 'It has run again',
     },
     /** The card after the last step. */
     overview: {

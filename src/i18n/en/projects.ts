@@ -221,6 +221,7 @@ export const projects = {
       },
       ...{ restoreTests: 'Tests of the backups', ready: 'Ready for a loss' },
       ...{ deployed: 'End of the deployment', rebuild: 'Set up again after a loss' },
+      ranWith: 'Scripts that ran',
       ...{ moves: 'VMs that move here', services: 'Services' },
     },
     areas: {
@@ -966,7 +967,16 @@ export const projects = {
     firstEdits: 'Say first what the edits in the design are.',
     notBuilt: 'This cluster does not seem to be built yet',
     notBuiltText:
-      'As long as no guests run on it, simply edit the design: the deployment plan follows by itself. A change is for a cluster in use. If yours is, open the sections below.',
+      'As long as no guests run on it, simply edit the design: the deployment plan follows by itself. A change is for a cluster in use.',
+    /** It is formed, but its deployment has not ended. */
+    notEnded: 'The deployment has not ended yet',
+    notEndedText:
+      'Something is to be different from what was planned? Edit the design: StrataProx then says which scripts have to run again. A change is for a cluster that is finished. If a server or a disk has failed, that can be planned here now.',
+    toEnd: 'To “End the deployment”',
+    inUseAlready: 'It is in use already',
+    inUseConfirm:
+      'Is everything set up, and the cluster in use?\n\nThe steps of the deployment are ticked then, and the design changes only by a change. Nothing happens on the servers.',
+    firstDeploy: 'Once the cluster is set up. Until then, edit the design.',
     editDesign: 'Edit the design',
     kinds: {
       osd: 'A Ceph disk',

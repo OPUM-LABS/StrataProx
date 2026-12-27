@@ -649,9 +649,20 @@ export const wizard: Translation<typeof en> = {
       backup: (was, now) => `Backup-Server: ${was}, jetzt ${now}`,
       wrongText:
         'So verweigern ihre Skripte die Ausführung. Stell es wieder so ein, wie es war, oder beende die Bereitstellung und starte eine neue.',
-      againTitle: (hosts) => `Das Setup-Skript von ${hosts} hat sich seit dem letzten Mal geändert`,
+      againTitle: (scripts) => `Seit dem letzten Mal geändert: ${scripts}`,
       againText:
         'Die Planung wurde geändert, oder StrataProx wurde aktualisiert. Ein Probelauf zeigt, ob auf dem Server etwas anders ist; er ändert nichts.',
+      script: {
+        setup: (host) => `das Setup-Skript von ${host}`,
+        cluster: () => 'das Cluster-Skript',
+        backup: () => 'das Skript des Backup-Servers',
+      },
+      handText: (file) =>
+        `Die Planung wurde geändert, oder StrataProx wurde aktualisiert. Lade das Skript noch einmal herunter und lass es noch einmal laufen: \`bash ${file}\` zeigt, was anders ist, und ändert nichts, mit \`--apply\` ändert es das.`,
+      leaves:
+        'Das Cluster-Skript fügt hinzu, was neu ist. Was die Planung nicht mehr hat, lässt es stehen: Entferne das von Hand.',
+      download: 'Skript herunterladen',
+      ranAgain: 'Es lief noch einmal',
     },
     overview: {
       title: 'Deine Planung',

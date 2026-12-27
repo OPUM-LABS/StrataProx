@@ -10,7 +10,8 @@ import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes } from '../src/engine/networkRenderer.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
-import { mismatches, setUpOtherwise } from '../src/lib/designDrift.ts';
+import { lookFirst, mismatches, setUpOtherwise } from '../src/lib/designDrift.ts';
+import { scriptOfDesign } from '../src/engine/scriptOfDesign.ts';
 import { deployProgress, type Deployment, type DeployRun } from '../src/lib/serviceTypes.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { evaluate, registry } from '../src/engine/rulesEngine.ts';
@@ -392,7 +393,9 @@ describe('what a change means for an open deployment', () => {
       changed.notifications.mailto = 'it@example.com';
       expect(await setUpOtherwise(changed, d)).toEqual([]);
       changed.network.jumboFramesStorage = false;
-      expect(await setUpOtherwise(changed, d)).toEqual([{ index: 1, hostname: 'pve1' }]);
+      expect(await setUpOtherwise(changed, d)).toEqual([
+        { step: 'setup', index: 1, hostname: 'pve1' },
+      ]);
       // Its setup is not done yet: it runs that script anyway, so nobody has to be told.
       const at = structuredClone(d);
       at.servers[0]!.fingerprint = 'SHA256:x';
@@ -403,8 +406,38 @@ describe('what a change means for an open deployment', () => {
       const dry = start(c, [run({ scriptHash: hash(locale), apply: false })]);
       expect(await setUpOtherwise(changed, dry)).toEqual([]);
     }
+    // The cluster script, whichever server was read and in whichever language it ran.
+    const single = structuredClone(c);
+    single.cluster = { ...single.cluster, deployment: 'standalone', nodeCount: 1 };
+    const ran = start(single, [
+      run({ n: 2, step: 'cluster', designHash: scriptOfDesign(single, 'cluster') }),
+      run({ inCluster: false }),
+    ]);
+    ran.cluster = '';
+    ran.servers = [{ ...ran.servers[0]!, fingerprint: 'SHA256:x' }];
+    ran.backup = null;
+    expect(deployProgress(ran)[0]!.stage).toBe('done');
+    expect(await setUpOtherwise(single, ran)).toEqual([]);
+    const other = structuredClone(single);
+    other.notifications.mailto = 'it@example.com';
+    expect(await setUpOtherwise(other, ran)).toEqual([
+      { step: 'cluster', index: 1, hostname: ran.servers[0]!.hostname },
+    ]);
     // From before the service told it.
     expect(await setUpOtherwise(c, start(c, [run({})]))).toEqual([]);
+  });
+});
+
+describe('what is looked at again', () => {
+  it('is one script on a server at a time, the cluster last', () => {
+    const at = (step: 'setup' | 'cluster' | 'backup', index: number) => ({
+      ...{ step, index, hostname: `pve${index}` },
+    });
+    const list = [at('setup', 1), at('setup', 2), at('backup', 0), at('cluster', 1)];
+    expect(lookFirst(list)).toEqual(list.slice(0, 2));
+    expect(lookFirst(list.slice(2))).toEqual([list[2]]);
+    expect(lookFirst(list.slice(3))).toEqual([list[3]]);
+    expect(lookFirst([])).toEqual([]);
   });
 });
 

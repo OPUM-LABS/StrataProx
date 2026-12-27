@@ -1,3 +1,5 @@
+import { scriptOfDesign } from '../src/engine/scriptOfDesign.ts';
+import { plannedIn } from '../service/deploy.ts';
 import { Servers } from '../service/servers.ts';
 /// <reference types="node" />
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -1435,6 +1437,18 @@ describe.skipIf(!SSHD)('preparing the QDevice witness over SSH', { timeout: 60_0
     d.witnessReady();
     expect(d.state()!.witness).toMatchObject({ prepared: true });
     expect(cluster()).toContain(`WITNESS_KEY='${found.hostKey}'`);
+
+    // What it got from the design is kept, without the key and the reads. Nothing runs here.
+    const still = d as unknown as Record<'refresh' | 'show', () => Promise<unknown>>;
+    still.refresh = () => Promise.resolve(null);
+    still.show = () => Promise.resolve({ code: 1, output: '' });
+    await d.run(1, 'cluster', text, 'de');
+    const [run] = d.state()!.runs;
+    expect(run).toMatchObject({
+      step: 'cluster',
+      designHash: scriptOfDesign(plannedIn(text).project.config, 'cluster'),
+    });
+    expect(run!.scriptHash).toBeUndefined();
   });
 });
 

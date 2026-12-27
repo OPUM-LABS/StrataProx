@@ -191,6 +191,7 @@ describe('a project in the store', () => {
       follows: '0123456789abcdef',
       rebuild: { of: 'prod', at: AT },
       deployed: { at: AT, complete: true },
+      ranWith: { cluster: '0123456789abcdef' },
       ready: {},
       followsBackup: '0123456789abcdef',
       devices: [

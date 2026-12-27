@@ -1,7 +1,8 @@
+import { HandDrift } from '../output/HandDrift.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useDeployMode } from '../../lib/deployMode.ts';
-import { mismatches, setUpOtherwise } from '../../lib/designDrift.ts';
+import { lookFirst, mismatches, setUpOtherwise, type RunOtherwise } from '../../lib/designDrift.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
@@ -20,13 +21,14 @@ export function DeploymentDrift() {
   const { activeId } = useLibraryIndex();
   const running = useProject((s) => s.config.meta.running);
   const mode = useDeployMode();
-  if (!canDeploy || running || mode !== 'app') return null;
+  if (running) return null;
+  if (!canDeploy || mode !== 'app') return <HandDrift />;
   return <OfProject key={activeId} />;
 }
 
 function OfProject() {
   const { state, act } = useDeployment(true);
-  return state ? <Drift deployment={state} act={act} /> : null;
+  return state ? <Drift deployment={state} act={act} /> : <HandDrift />;
 }
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
@@ -48,7 +50,7 @@ export function Drift({
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const wrong = useMemo(() => mismatches(config, deployment), [config, deployment]);
-  const [again, setAgain] = useState<{ index: number; hostname: string }[]>([]);
+  const [again, setAgain] = useState<RunOtherwise[]>([]);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -88,9 +90,10 @@ export function Drift({
     setStarting(true);
     try {
       await serviceProjects()?.pass();
-      for (const s of again) await runStep(s.index, 'setup', projectNow(), locale, false);
+      const now = lookFirst(again);
+      for (const s of now) await runStep(s.index, s.step, projectNow(), locale, false);
       await act(async () => undefined);
-      toDeployment(`[data-guide="host ${first.hostname}"]`);
+      toDeployment(`[data-guide="host ${now[0]!.hostname}"]`);
     } catch (e) {
       setError(T.service.failures[e instanceof ServiceFailure ? e.code : 'offline']);
     } finally {
@@ -98,8 +101,12 @@ export function Drift({
     }
   };
   return (
-    <Banner tone="info" title={t.againTitle(again.map((s) => s.hostname).join(', '))}>
+    <Banner
+      tone="info"
+      title={t.againTitle(again.map((s) => t.script[s.step](s.hostname)).join(', '))}
+    >
       <p>{t.againText}</p>
+      {again.some((s) => s.step === 'cluster') && <p>{t.leaves}</p>}
       {error && (
         <p role="alert" className="mt-1 font-medium">
           {error}

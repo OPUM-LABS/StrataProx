@@ -32,9 +32,13 @@ import {
 } from '../../engine/changePlan.ts';
 import { cardRows, renamesOf } from '../../engine/nicRename.ts';
 import { allNodes, nodeInfo } from '../../engine/networkRenderer.ts';
-import { useT } from '../../i18n/index.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
+import { canDeploy } from '../../lib/service.ts';
+import { sayInUse } from '../../store/endSetup.ts';
+import { useDeployment } from '../service/useDeployment.ts';
 import { isInUse } from '../../lib/inUse.ts';
-import { goToField } from '../../lib/focusField.ts';
+import { goToElement, goToField } from '../../lib/focusField.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
 import { ChangeSchema, type Repair } from '../../model/schema.ts';
 import { useProjectSync } from '../../store/serviceProjects.ts';
@@ -82,8 +86,10 @@ export function StartChange({
   const c = useT().projects.change;
   const there = useProject(isInUse);
   const built = there || isBuilt(config, servers, ticks);
-  // First what the edits are: a change starts from the cluster as it runs.
-  const locked = pending ? c.firstEdits : undefined;
+  // First what the edits are: a change starts from the cluster as it runs. And before the
+  // deployment has ended, its scripts carry out whatever the design says.
+  const failed = pending ? c.firstEdits : undefined;
+  const locked = failed ?? (there ? undefined : c.firstDeploy);
   return (
     <>
       {pending && (
@@ -100,26 +106,52 @@ export function StartChange({
           </span>
         </Banner>
       )}
-      {!built && !pending && (
-        <Banner tone="info" title={c.notBuilt}>
-          <p>{c.notBuiltText}</p>
-          <Button
-            className="mt-2"
-            variant="primary"
-            icon={<Pencil className="h-4 w-4" aria-hidden />}
-            onClick={onEditTarget}
-          >
-            {c.editDesign}
-          </Button>
-        </Banner>
-      )}
-      <Repairs initial={initial} locked={locked} folded={!built && !initial} />
+      {!there && !pending && <NotInUse formed={built} onEditTarget={onEditTarget} />}
+      <Repairs initial={initial} locked={failed} folded={!built && !initial} />
       <CommonChanges locked={locked} folded={!built} />
       <PreparedList locked={locked} />
       <Moving />
       <OwnChange locked={locked} folded={!built} />
       <ChangeHistory />
     </>
+  );
+}
+
+/** The cluster is not there yet: whatever is to be different belongs into the design. */
+function NotInUse({ formed, onEditTarget }: { formed: boolean; onEditTarget: () => void }) {
+  const c = useT().projects.change;
+  const locale = useLocale();
+  const plan = useDeploymentPlan();
+  const { state } = useDeployment(canDeploy);
+  return (
+    <Banner tone="info" title={formed ? c.notEnded : c.notBuilt}>
+      <p>{formed ? c.notEndedText : c.notBuiltText}</p>
+      <span className="mt-2 flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          icon={<Pencil className="h-4 w-4" aria-hidden />}
+          onClick={onEditTarget}
+        >
+          {c.editDesign}
+        </Button>
+        {/* While one from the app is open, its key is still on the servers. */}
+        {state ? (
+          <Button
+            onClick={() =>
+              goToElement(toHash({ view: 'output', tab: 'node' }), ['[data-section="deploy-end"]'])
+            }
+          >
+            {c.toEnd}
+          </Button>
+        ) : (
+          (state === null || !canDeploy) && (
+            <Button onClick={() => window.confirm(c.inUseConfirm) && sayInUse(plan, locale)}>
+              {c.inUseAlready}
+            </Button>
+          )
+        )}
+      </span>
+    </Banner>
   );
 }
 

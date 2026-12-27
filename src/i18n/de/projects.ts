@@ -219,6 +219,7 @@ export const projects: Translation<typeof en> = {
       },
       ...{ restoreTests: 'Tests der Backups', ready: 'Bereit für einen Verlust' },
       ...{ deployed: 'Ende der Bereitstellung', rebuild: 'Nach einem Verlust neu aufgesetzt' },
+      ranWith: 'Skripte, die liefen',
       ...{ moves: 'VMs, die hierher umziehen', services: 'Dienste' },
     },
     areas: {
@@ -967,7 +968,15 @@ export const projects: Translation<typeof en> = {
     firstEdits: 'Sag zuerst, was die Bearbeitungen in der Planung sind.',
     notBuilt: 'Dieser Cluster scheint noch nicht gebaut zu sein',
     notBuiltText:
-      'Solange keine Gäste darauf laufen, bearbeite einfach die Planung: Der Bereitstellungsplan folgt von selbst. Eine Änderung ist für einen Cluster in Betrieb. Ist deiner das, öffne die Abschnitte unten.',
+      'Solange keine Gäste darauf laufen, bearbeite einfach die Planung: Der Bereitstellungsplan folgt von selbst. Eine Änderung ist für einen Cluster in Betrieb.',
+    notEnded: 'Die Bereitstellung ist noch nicht beendet',
+    notEndedText:
+      'Etwas soll anders werden als geplant? Bearbeite die Planung: StrataProx sagt dann, welche Skripte noch einmal laufen müssen. Eine Änderung ist für einen fertigen Cluster. Ist ein Server oder eine Disk ausgefallen, lässt sich das jetzt schon hier planen.',
+    toEnd: 'Zu „Bereitstellung beenden“',
+    inUseAlready: 'Er ist schon in Betrieb',
+    inUseConfirm:
+      'Ist alles eingerichtet und der Cluster in Betrieb?\n\nDie Schritte der Bereitstellung werden dann abgehakt, und die Planung ändert sich nur noch mit einer Änderung. Auf den Servern passiert nichts.',
+    firstDeploy: 'Sobald der Cluster eingerichtet ist. Bis dahin bearbeite die Planung.',
     editDesign: 'Die Planung bearbeiten',
     kinds: {
       osd: 'Eine Ceph-Disk',

@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { handScripts, hasRun, noted } from '../../lib/handDrift.ts';
+import { useHandDrift } from './useHandDrift.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { isInUse, isSetUp } from '../../lib/inUse.ts';
 import { canDeploy } from '../../lib/service.ts';
@@ -26,16 +28,35 @@ export function Settle() {
 }
 
 function WhenDone() {
-  const plan = useDeploymentPlan();
-  const ticks = useProject((s) => s.checklistState);
-  if (!isSetUp(plan, ticks)) return null;
-  return canDeploy ? <UnlessOpen /> : <End />;
+  return canDeploy ? <UnlessOpen /> : <ByHand />;
 }
 
 /** Its key is still on the servers while one from the app is open. */
 function UnlessOpen() {
   const { state } = useDeployment(true);
-  return state === null ? <End /> : null;
+  return state === null ? <ByHand /> : null;
+}
+
+/** Notes what each script ran with, and ends once all is done and nothing has to run again. */
+function ByHand() {
+  const plan = useDeploymentPlan(false);
+  const ticks = useProject((s) => s.checklistState);
+  const config = useProject((s) => s.config);
+  const ranWith = useProject((s) => s.ranWith);
+  const note = useProject((s) => s.setRanWith);
+  /** The scripts that were through before the last tick. */
+  const before = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    const scripts = handScripts(plan);
+    const through = new Set(scripts.filter((s) => hasRun(s, ticks)).map((s) => s.key));
+    // When the page opens, what is through already is no news.
+    const next = noted(scripts, ticks, config, ranWith ?? {}, before.current ?? through);
+    before.current = through;
+    if (next !== (ranWith ?? next)) note(next);
+    else if (!ranWith && Object.keys(next).length > 0) note(next);
+  }, [plan, ticks, config, ranWith, note]);
+  const again = useHandDrift();
+  return isSetUp(plan, ticks) && again.length === 0 ? <End /> : null;
 }
 
 function End() {

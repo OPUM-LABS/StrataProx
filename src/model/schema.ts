@@ -2129,6 +2129,13 @@ export const ProjectDataSchema = z.preprocess(
      */
     /** The deployment from the app ended: when, and whether every script ran to its end. */
     deployed: z.object({ at: isoDate, complete: z.boolean() }).optional(),
+    /**
+     * By hand, until the deployment has ended: what the design gave each script when its steps
+     * were ticked, as a fingerprint (lib/handDrift.ts).
+     */
+    ranWith: z
+      .record(z.string().regex(/^(setup@\d{1,3}|cluster|backup)$/), z.string().max(16))
+      .optional(),
     rebuild: z
       .object({
         of: z.string().max(80),

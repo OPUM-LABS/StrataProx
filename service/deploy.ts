@@ -1,3 +1,4 @@
+import { scriptOfDesign } from '../src/engine/scriptOfDesign.ts';
 import {
   appendFileSync,
   closeSync,
@@ -743,6 +744,9 @@ export class ProjectDeployment {
       refused: null,
       detail: '',
       hash,
+      ...(known === 'cluster' || known === 'backup'
+        ? { designHash: scriptOfDesign(plannedIn(project).project.config, known) }
+        : {}),
       token: randomBytes(8).toString('hex'),
     };
     if (known === 'read') run.restarting = stored.runs.find((r) => r.server === index)?.reboot;
