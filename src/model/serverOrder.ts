@@ -108,8 +108,16 @@ export function renumberServers(config: ProjectConfig, order: readonly number[])
     storage.ceph.mons = storage.ceph.mons
       .map((n) => order.indexOf(n) + 1 || n)
       .sort((a, b) => a - b);
-  for (const e of storage.extra)
+  for (const e of storage.extra) {
     if (e.nodes) e.nodes = e.nodes.map((n) => order.indexOf(n) + 1 || n).sort((a, b) => a - b);
+    if (e.diskNodes) e.diskNodes = turn(e.diskNodes)!;
+  }
+  if (storage.mainNodes)
+    storage.mainNodes = storage.mainNodes
+      .map((n) => order.indexOf(n) + 1 || n)
+      .sort((a, b) => a - b);
+  if (storage.zfs.nodes) storage.zfs.nodes = turn(storage.zfs.nodes)!;
+  if (storage.local.nodes) storage.local.nodes = turn(storage.local.nodes)!;
   if (network.nodePorts) network.nodePorts = turn(network.nodePorts)!;
   if (network.nodeNicNames) network.nodeNicNames = turn(network.nodeNicNames)!;
   if (next.racks)
@@ -155,8 +163,11 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   if (network.nodeNicNames) network.nodeNicNames = keep(network.nodeNicNames);
   network.naming.own = keep(network.naming.own);
   // A later server with the number must not come with them. A storage that was only there is gone.
+  if (storage.zfs.nodes) storage.zfs.nodes = keep(storage.zfs.nodes);
+  if (storage.local.nodes) storage.local.nodes = keep(storage.local.nodes);
   storage.extra = storage.extra
     .map((e) => (e.nodes ? { ...e, nodes: e.nodes.filter((n) => n <= count) } : e))
+    .map((e) => (e.diskNodes ? { ...e, diskNodes: keep(e.diskNodes) } : e))
     .filter((e) => e.nodes?.length !== 0);
   if (storage.mainNodes) {
     storage.mainNodes = storage.mainNodes.filter((n) => n <= count);

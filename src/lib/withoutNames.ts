@@ -40,6 +40,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const ids = new Map<string, string>();
   const main = mainStorageId(config);
   delete storage.mainName;
+  delete storage.ceph.pool;
   delete network.bridge;
   if (network.guestVlans) network.guestVlans = network.guestVlans.map((v) => ({ ...v, name: '' }));
   const bridges = new Map((network.bridges ?? []).map((b, i) => [b.name, `vmbr${i + 1}`]));

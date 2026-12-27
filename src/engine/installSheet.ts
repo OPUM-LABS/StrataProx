@@ -1,9 +1,9 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
-import { hasCeph, storageNodes } from '../model/extraStorage.ts';
+import { bootDiskGb, disksOn, planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import { formatTb, osdLayout } from './cephCapacity.ts';
+import { formatTb } from './cephCapacity.ts';
 import { nodeCidr, nodeInfo } from './networkRenderer.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 
@@ -55,8 +55,7 @@ export function managementInWords(
 export function bootDisksInWords(config: ProjectConfig, locale: Locale): string {
   const t = MESSAGES[locale].engine.install.sheet;
   const { storage } = config;
-  const onBoot = storage.primary === 'zfs-replication' && storage.zfs.place !== 'own';
-  const gb = onBoot ? storage.zfs.systemDiskTb * 1000 : storage.bootDiskGb;
+  const { gb } = bootDiskGb(config);
   const num = MESSAGES[locale].common.num;
   const size = gb >= 1000 ? num(formatTb(gb / 1000)) : gb > 0 ? `${num(String(gb))} GB` : '';
   return t.boot[storage.bootDisk](size);
@@ -64,15 +63,13 @@ export function bootDisksInWords(config: ProjectConfig, locale: Locale): string 
 
 /** The disks that hold data later and must not be chosen in the installer; '' = there are none. */
 export function dataDisksInWords(config: ProjectConfig, node: number, locale: Locale): string {
-  const { storage } = config;
   const size = (tb: number) => MESSAGES[locale].common.num(formatTb(tb));
-  if (hasCeph(config) && storageNodes(config).includes(node)) {
-    const l = osdLayout(config, node);
-    return `${l.osdsPerNode} × ${size(l.osdSizeTb)}`;
+  const sets = new Map<number, number>();
+  for (const p of planStorages(config)) {
+    const set = disksOn(config, p, node);
+    if (set) sets.set(set.sizeTb, (sets.get(set.sizeTb) ?? 0) + set.disks);
   }
-  return storage.primary === 'zfs-replication' && storage.zfs.place === 'own'
-    ? `${storage.zfs.disksPerNode} × ${size(storage.zfs.diskSizeTb)}`
-    : '';
+  return [...sets].map(([tb, n]) => `${n} × ${size(tb)}`).join(' + ');
 }
 
 /** The screens of the installer with the answers for this server, in their order. */

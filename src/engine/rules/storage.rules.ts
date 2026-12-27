@@ -25,9 +25,10 @@ import {
   formatTb,
   pct,
 } from '../cephCapacity.ts';
-import { storageCapacity } from '../storageCapacity.ts';
+import { spaceOf } from '../storageCapacity.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import {
+  bootDiskGb,
   disksStay,
   hasCeph,
   holdsDisks,
@@ -36,6 +37,7 @@ import {
   kindBlocked,
   onEthernet,
   planStorages,
+  storageDetails,
 } from '../../model/extraStorage.ts';
 
 export const storageRules: Rule[] = [
@@ -306,6 +308,7 @@ export const storageRules: Rule[] = [
             severity: 'info',
             title: t.storage['storage.zfs-hdd'].title,
             detail: t.storage['storage.zfs-hdd'].detail,
+            ...(config.storage.primary === 'zfs-replication' ? {} : { field: 'storage.extra' }),
             inputs: { media: 'hdd' },
           }
         : null,
@@ -412,10 +415,8 @@ export const storageRules: Rule[] = [
     step: 'storage',
     field: 'storage.zfs.place',
     docs: DOCS.zfs,
-    evaluate: ({ config: { storage }, t }) =>
-      storage.primary === 'zfs-replication' &&
-      storage.zfs.place === 'system' &&
-      storage.bootDisk === 'hw-raid'
+    evaluate: ({ config, config: { storage }, t }) =>
+      bootDiskGb(config).on && storage.bootDisk === 'hw-raid'
         ? {
             severity: 'warning',
             title: t.storage['storage.zfs-hw-raid'].title,
@@ -461,12 +462,12 @@ export const storageRules: Rule[] = [
     id: 'storage.local-zfs-boot',
     category: 'storage',
     step: 'storage',
-    field: 'storage.local.type',
+    field: 'storage.local.place',
     docs: DOCS.storageTypes,
-    evaluate: ({ config: { storage, meta }, t }) =>
-      storage.primary === 'local' &&
-      storage.local.type === 'lvm-thin' &&
-      storage.local.place === 'system' &&
+    evaluate: ({ config, config: { storage, meta }, t }) =>
+      planStorages(config).some(
+        (p) => p.kind === 'local-lvm' && storageDetails(config, p).place === 'system',
+      ) &&
       storage.bootDisk === 'zfs-mirror' &&
       !meta.running
         ? {
@@ -484,20 +485,30 @@ export const storageRules: Rule[] = [
     field: 'storage.plannedDataTb',
     docs: DOCS.storage,
     evaluate: ({ config, t }) => {
-      const cap = storageCapacity(config);
-      if (!cap || cap.plannedTb === null || cap.plannedTb <= cap.recommendedTb) return null;
+      // The fullest of them; every card says it of its own storage.
+      const tight = planStorages(config)
+        .flatMap((p) => {
+          const cap = spaceOf(config, p);
+          return cap?.plannedTb && cap.plannedTb > cap.recommendedTb
+            ? [{ p, cap, plannedTb: cap.plannedTb }]
+            : [];
+        })
+        .sort((a, b) => b.cap.plannedFill! - a.cap.plannedFill!)[0];
+      if (!tight) return null;
+      const { p, cap } = tight;
       const r = t.storage['storage.capacity'];
-      const planned = formatTb(cap.plannedTb);
-      const full = cap.plannedTb > cap.usableTb;
+      const planned = formatTb(tight.plannedTb);
+      const full = tight.plannedTb > cap.usableTb;
       return {
         severity: full ? 'critical' : 'warning',
-        title: full ? r.titleNoFit(planned) : r.titleHeadroom(planned),
+        title: `${p.main ? '' : `${p.id}: `}${full ? r.titleNoFit(planned) : r.titleHeadroom(planned)}`,
+        ...(p.main ? {} : { field: 'storage.extra' }),
         detail: (full ? r.detailNoFit : r.detailHeadroom)(
           formatTb(cap.usableTb),
           formatTb(cap.recommendedTb),
           cap.replicated,
         ),
-        inputs: { kind: cap.kind, planned: cap.plannedTb, usable: cap.usableTb },
+        inputs: { kind: cap.kind, planned: tight.plannedTb, usable: cap.usableTb },
       };
     },
   },
@@ -507,18 +518,21 @@ export const storageRules: Rule[] = [
     step: 'storage',
     field: 'storage.multipathPaths',
     docs: DOCS.multipath,
-    evaluate: ({ config, t }) =>
+    evaluate: ({ config, t }) => {
       // A mirrored SAN has a finding of its own.
-      config.storage.primary === 'shared-block' &&
-      !isMetro(config.storage) &&
-      config.storage.multipathPaths < 2
-        ? {
-            severity: 'warning',
-            title: t.storage['storage.multipath'].title,
-            detail: t.storage['storage.multipath'].detail,
-            inputs: { paths: config.storage.multipathPaths },
-          }
-        : null,
+      const single = planStorages(config).filter(
+        (p) => p.kind === 'shared-block' && p.paths < 2 && !(p.main && isMetro(config.storage)),
+      );
+      if (!single.length) return null;
+      const r = t.storage['storage.multipath'];
+      return {
+        severity: 'warning',
+        title: single[0]!.main ? r.title : `${single.map((p) => p.id).join(', ')}: ${r.title}`,
+        detail: r.detail,
+        inputs: { paths: single[0]!.paths },
+        ...(single[0]!.main ? {} : { field: 'storage.extra' }),
+      };
+    },
   },
   {
     id: 'storage.shared-lvm',
@@ -838,8 +852,9 @@ export const storageRules: Rule[] = [
     field: 'storage.sharedDualUplink',
     docs: DOCS.storageTypes,
     evaluate: ({ config, t }) => {
-      if (switchCount(config) < 2 || storageDualHomed(config)) return null;
-      const ids = switchedStorages(config).map((p) => p.id);
+      if (switchCount(config) < 2) return null;
+      const single = switchedStorages(config).filter((p) => !storageDualHomed(config, p));
+      const ids = single.map((p) => p.id);
       if (!ids.length) return null;
       return {
         severity: 'warning',

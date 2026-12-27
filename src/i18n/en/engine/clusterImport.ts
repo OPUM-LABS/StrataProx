@@ -177,7 +177,7 @@ export const clusterImport = {
   sharedCapacity: 'The usable capacity of the SAN or NAS.',
   boot: (text: string) => `Boot disk: ${text}`,
   systemStorage: (id: string, n: number) =>
-    `${n} guest${s(n)} on “${id}”, the installer’s own storage. The plan does not list it next to the main storage.`,
+    `${n} guest${s(n)} on “${id}”, the installer’s own storage. The plan does not list it.`,
   secondCeph: (id: string) => `“${id}” is another Ceph pool; the plan holds one.`,
   otherStorage: (id: string, type: string) => `“${id}” (${type}) has no counterpart in the plan.`,
   extra: (list: string) => `More storages: ${list}`,

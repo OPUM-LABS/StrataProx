@@ -110,6 +110,7 @@ export const bom: Translation<typeof en> = {
   media: { nvme: 'NVMe-SSD', ssd: 'SATA/SAS-SSD', hdd: 'HDD' },
   osd: (media, sizeTb) => `${media}, ${sizeTb} TB (Ceph-OSD)`,
   zfsDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (ZFS-Pool)`,
+  localDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (lokaler Speicher)`,
   osdEven: (perNode) => `${perNode} pro Server`,
   osdServers: (servers) => `auf ${servers} Server${servers === 1 ? '' : 'n'}`,
   switch: 'Switch',
@@ -190,6 +191,7 @@ export const bom: Translation<typeof en> = {
     bootKitReason: 'für das Betriebssystem; vom eigenen Controller gespiegelt',
     osd: (media, sizeTb) => `${media}, ${sizeTb} TB`,
     zfsDisk: (media, sizeTb) => `${media}, ${sizeTb} TB`,
+    localDisk: (media, sizeTb) => `${media}, ${sizeTb} TB`,
     osdEven: () => 'für die Daten; direkt angeschlossen (HBA), nicht über einen RAID-Controller',
     osdServers: () => 'für die Daten; direkt angeschlossen (HBA), nicht über einen RAID-Controller',
     device: {

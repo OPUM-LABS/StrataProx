@@ -98,6 +98,8 @@ describe('import of a running cluster', () => {
       plannedDataTb: 2.3,
       // Not told by this read: the older one, as a new server can only go up from it.
       release: 'squid',
+      // Commands about the pool need its own name, not that of the storage.
+      pool: 'vmdata',
     });
     expect(mainStorageId(config)).toBe('ceph_vms');
     // Another main storage gets the plan's own name again.
@@ -415,5 +417,31 @@ describe('the collector for the import', SCRIPT_TEST, () => {
     expect(text).toContain('“fast” exists only on pve1, pve2');
     expect(r.project.config.storage.mainNodes).toEqual([1, 2]);
     expect(text).not.toContain('ZFS on the boot disks');
+  });
+
+  it('lists the installer’s own storage beside the main one when guests are on it', () => {
+    const r = importCluster(
+      fakeCluster((s) => {
+        s.guestConfigs = s.guestConfigs.replace('ceph_vms:', 'local-lvm:');
+        s.storage.storageCfg = s.storage.storageCfg.replace(
+          /rbd: ceph_vms\n([\s\S]*?)content [^\n]*/,
+          'rbd: ceph_vms\n$1content images',
+        );
+        s.storage.storageCfg += '\n\nlvmthin: local-lvm\n\tthinpool data\n\tvgname pve\n\tcontent rootdir,images\n'; // prettier-ignore
+      }),
+      newProject(),
+    );
+    if (!r.ok) throw new Error(r.error);
+    const { config } = r.project;
+    expect(mainStorageId(config)).toBe('ceph_vms');
+    expect(config.storage.mainContent).toEqual(['images']);
+    // The pool has a name of its own.
+    expect(config.storage.ceph.pool).toBe('vmdata');
+    expect(config.storage.extra).toContainEqual(
+      expect.objectContaining({ id: 'local-lvm', kind: 'local-lvm', place: 'system' }),
+    );
+    const findings = evaluate(config, {}, undefined, 'en', r.project.servers).findings;
+    expect(findings.map((f) => f.ruleId)).not.toContain('storage.extra-id');
+    expect(r.lines.map((l) => l.text).join('\n')).not.toContain('The plan does not list it');
   });
 });

@@ -171,7 +171,7 @@ export const clusterImport: Translation<typeof en> = {
   sharedCapacity: 'Die nutzbare Kapazität des SAN oder NAS.',
   boot: (text) => `Boot-Disk: ${text}`,
   systemStorage: (id, n) =>
-    `${n} ${n === 1 ? 'Gast' : 'Gäste'} auf „${id}“, dem Storage des Installers. Der Plan führt ihn nicht neben dem Haupt-Storage auf.`,
+    `${n} ${n === 1 ? 'Gast' : 'Gäste'} auf „${id}“, dem Storage des Installers. Der Plan führt ihn nicht auf.`,
   secondCeph: (id) => `„${id}“ ist ein weiterer Ceph-Pool; der Plan kennt einen.`,
   otherStorage: (id, type) => `„${id}“ (${type}) hat im Plan keine Entsprechung.`,
   extra: (list) => `Weitere Storages: ${list}`,

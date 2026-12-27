@@ -62,7 +62,7 @@ import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, n
 import { peerPairs } from './cables.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
-import { hasCeph, onEthernet, planStorages, isLocal } from '../model/extraStorage.ts';
+import { disksStay, hasCeph, isLocal, onEthernet, planStorages } from '../model/extraStorage.ts';
 
 /**
  * Layout model for the live topology diagram. Pure: positions are computed here (and
@@ -483,9 +483,10 @@ export function buildTopology(
   const storageNames = ethernet.length > 1 ? ethernet.map((p) => p.id).join(', ') : '';
   // A NAS and an Ethernet SAN hang off the switches like any other host: their cables run up
   // a channel between the lane labels and the lanes. Switch B's cables lie inside A's.
-  const switchedIds = new Set(switchedStorages(config).map((p) => p.id));
-  const storageAt = storageSwitches(config).toReversed();
-  const cableCount = switchedIds.size * storageAt.length;
+  const switchedAt = new Map(
+    switchedStorages(config).map((p) => [p.id, storageSwitches(config, p).toReversed()]),
+  );
+  const cableCount = [...switchedAt.values()].flat().length;
   const channel = cableCount ? cableCount * 5 + 4 : 0;
 
   /** A mesh has the colour of what runs over it, as every other link. */
@@ -1362,9 +1363,9 @@ export function buildTopology(
     (p) => !p.main && (p.kind === 'shared-file' || p.kind === 'shared-block' || p.kind === 'ceph'),
   );
   /** Extras wired to the servers (Ceph, FC/SAS); the switched ones take the channel. */
-  const busExtras = pathExtras.filter((p) => !switchedIds.has(p.id));
+  const busExtras = pathExtras.filter((p) => !switchedAt.has(p.id));
   /** Boxes of the switched storages, top to bottom, for their cables to the switches. */
-  const switchedBoxes: TopoBox[] = [];
+  const switchedBoxes: { box: TopoBox; at: number[] }[] = [];
   const band = busExtras.length ? 4 + busExtras.length * 6 : 0;
   const busY = (k: number) => bottom + 6 + k * 6;
   let y = bottom + 16 + band;
@@ -1433,7 +1434,7 @@ export function buildTopology(
     y += 20;
   }
 
-  if (storage.primary === 'zfs-replication' && d.isCluster) {
+  if (storage.primary === 'zfs-replication' && d.isCluster && !disksStay(config)) {
     const a = drawnNodes[0]!;
     // Within a group there is nothing to draw a line between.
     const others = grouped ? 1 : drawnNodes.length;
@@ -1635,7 +1636,8 @@ export function buildTopology(
     });
     const paths = block ? Math.min(storage.multipathPaths, 2) : 1;
     const main = storages.find((p) => p.main);
-    if (main && switchedIds.has(main.id)) switchedBoxes.push(boxes.at(-1)!);
+    const at = main && switchedAt.get(main.id);
+    if (at) switchedBoxes.push({ box: boxes.at(-1)!, at });
     else {
       // Under one room's servers only: the others reach it along a bus per path.
       const all = w >= span().w;
@@ -1724,7 +1726,7 @@ export function buildTopology(
             };
       boxes.push(box);
       if (k < 0) {
-        switchedBoxes.push(box);
+        switchedBoxes.push({ box, at: switchedAt.get(p.id) ?? [] });
         y = box.y + box.h + 6;
         return;
       }
@@ -1782,14 +1784,14 @@ export function buildTopology(
   // left it enters, so none crosses another of them.
   if (cableCount) {
     const x1 = PAD + gutter - 6;
-    const cables = switchedBoxes.flatMap((box) => storageAt.map((si, i) => ({ box, si, i })));
+    const cables = switchedBoxes.flatMap(({ box, at }) => at.map((si, i) => ({ box, at, si, i })));
     const entryRank = cables.map(
       (cable, c) => cables.slice(c + 1).filter((o) => o.si === cable.si).length,
     );
-    cables.forEach(({ box, si, i }, c) => {
+    cables.forEach(({ box, at, si, i }, c) => {
       const sw = switchAt.get(si)!;
       const x = x1 - 4 - c * 5;
-      const from = box.y + box.h / 2 - ((storageAt.length - 1) * 8) / 2 + i * 8;
+      const from = box.y + box.h / 2 - ((at.length - 1) * 8) / 2 + i * 8;
       const entry = sw.x + 5 + entryRank[c]! * 4;
       edges.push({
         id: `sw${si}-storage-${box.id}`,

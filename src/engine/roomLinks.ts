@@ -1,3 +1,4 @@
+import { planStorages, storageDetails } from '../model/extraStorage.ts';
 import {
   backupRoom,
   isMetro,
@@ -103,9 +104,12 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
       device === 'qdevice'
         ? qdeviceRoom(config)
         : device === 'nas' || device === 'san'
-          ? storageRoom(config)
+          ? storageDetails(
+              config,
+              planStorages(config).find((p) => p.id === run.storage)!,
+            ).room
           : backupRoom(config);
-    const at = deviceSwitches(config, device, run.count);
+    const at = deviceSwitches(config, device, run.count, run.storage);
     const crossing = Array.from({ length: run.count }, (_, i) => at[i % at.length]!).filter((sw) =>
       apart(from, roomOf(sw)),
     ).length;

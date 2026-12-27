@@ -1,7 +1,6 @@
 /** English texts — namespace "storage". Keys are referenced as t.storage.<key>. */
 export const storage = {
   step: {
-    primaryLabel: 'Where do VM disks live?',
     suits: {
       'zfs-replication':
         'Suits 2 to 5 servers, small budgets, and VMs that may lose the last minutes when a server fails.',
@@ -29,13 +28,9 @@ export const storage = {
         'NFS or SMB/CIFS export used by all servers. Simple, but the NAS must itself be highly available.',
     },
     extra: {
-      title: 'Additional storage',
-      intro:
-        'Storages next to the main one, each with its own content: e.g. an NFS share for ISOs and backups next to Ceph, or local ZFS for scratch VMs next to a SAN.',
-      none: 'No additional storage: the main storage holds everything.',
+      title: 'Further storages',
       add: 'Add storage',
       remove: (id: string) => `Remove ${id}`,
-      kind: 'Type',
       kinds: {
         'shared-file': 'NAS',
         'shared-block': 'SAN',
@@ -43,14 +38,6 @@ export const storage = {
         'local-zfs': 'Local ZFS',
         'local-lvm': 'Local LVM-thin',
         'local-dir': 'Local directory',
-      },
-      kindsShort: {
-        'shared-file': 'NAS',
-        'shared-block': 'SAN',
-        ceph: 'Ceph',
-        'local-zfs': 'ZFS',
-        'local-lvm': 'LVM-thin',
-        'local-dir': 'Directory',
       },
       kindDesc: {
         'shared-file': 'An NFS or SMB share all servers mount',
@@ -65,16 +52,13 @@ export const storage = {
         cephCluster: 'Ceph needs a cluster of servers.',
       },
       id: 'Storage ID',
-      idHint: 'The name in Proxmox VE (Datacenter → Storage).',
       idFormat: 'a lowercase letter, then lowercase letters, digits and dashes (at most 32)',
       idProblem: {
-        reserved: (id: string) => `${id} is already used by Proxmox VE or the main storage.`,
+        reserved: (id: string) => `${id} is already used by Proxmox VE or another storage.`,
         duplicate: (id: string) => `${id} is used twice.`,
       },
       content: 'Holds',
       servers: 'Exists on',
-      contentHint:
-        'Block storage (SAN, Ceph, ZFS, LVM-thin) holds only disks of VMs and containers.',
       contents: {
         images: 'VM disks',
         rootdir: 'Container disks',
@@ -83,8 +67,6 @@ export const storage = {
         backup: 'Backups',
         snippets: 'Snippets',
       },
-      max: (n: number) => `At most ${n} additional storages.`,
-      count: (n: number) => (n === 1 ? '1 additional storage' : `${n} additional storages`),
     },
     metro: {
       arrays: 'Arrays',
@@ -226,8 +208,6 @@ export const storage = {
     },
     bootSize: 'Size of one boot disk (GB)',
     bootSizeHint: 'Proxmox VE itself needs little; 480 GB leaves room for logs and ISO files.',
-    bootSizeSystem:
-      'The VMs are on the boot disks: their size is entered with the VM storage below.',
     bootLabel: 'Proxmox VE boot disk',
     bootMirror: 'ZFS RAID1 mirror',
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',
@@ -273,12 +253,85 @@ export const storage = {
     pve8After: '(generated in the plan).',
     corosyncOff: 'Keep Corosync off the mesh-only links.',
   },
+  /** The storages as a list of equal ones (v2.2). */
+  list: {
+    kinds: {
+      'local-zfs': 'ZFS in each server',
+      'local-lvm': 'LVM-thin in each server',
+      'local-dir': 'Directory in each server',
+      ceph: 'Ceph across the servers',
+      'shared-block': 'SAN',
+      'shared-file': 'NAS',
+    },
+    kindQuestion: 'What kind of storage?',
+    changeKind: 'Change type',
+    cancel: 'Cancel',
+    newVms: 'New VMs go here',
+    newVmsHint:
+      'StrataProx suggests this storage for new VMs, and checks high availability by it. Proxmox VE itself knows no such mark: every VM can be on any storage.',
+    makeMain: 'Use for new VMs',
+    noMain: {
+      metro: 'A mirrored pair of SANs has to stay the storage of new VMs.',
+    },
+    noRemove: {
+      last: 'New VMs need a storage. Add another one for them first, or change the type of this one.',
+      metro:
+        'A mirrored pair of SANs has to stay the storage of new VMs. Set it to one array first.',
+    },
+    rename: (id: string) => `Rename ${id}`,
+    nameDone: 'Done',
+    nameSystem: 'The installer gives this name; it is the same on every server.',
+    nameThere:
+      'The storage is set up under this name, and Proxmox VE cannot rename one. Add a new one and move the VMs there if the name matters.',
+    sizeOpen: 'Size not given',
+    usable: (tb: string) => `${tb} usable`,
+    planned: (data: string, tb: string, state: 'ok' | 'over' | 'full') =>
+      `${data} of ${tb} planned${state === 'full' ? ': does not fit' : state === 'over' ? ': too little reserve' : ''}`,
+    atMost: (tb: string) => `Plan for at most ${tb}`,
+    max: (n: number) => `At most ${n} storages.`,
+    staysLocal:
+      'The VMs on it are only on the server they run on: if that fails, they stand still until it is back.',
+    copies: 'Copy the VMs to another server',
+    copiesHint:
+      'ZFS replication, every 15 minutes: if a server fails, the VMs start on another one with the last copy.',
+    cacheNotNeeded: 'No extra disk for a cache needed',
+    address: 'Address',
+    portal: (n: number) => `Address of path ${n}`,
+    addressHint: 'The same as under Networking → Names & addresses.',
+    toDisks: 'To its disks',
+  },
+  disks: {
+    every: 'In every server',
+    one: 'In the server',
+    everyHint:
+      'What is entered here counts for all servers. Where one has other disks, say so at that server.',
+    perServer: 'Server by server',
+    other: 'Other disks',
+    otherOn: (host: string) => `Other disks in ${host}`,
+    close: 'Close',
+    differs: 'has other disks',
+    same: (n: number) => `${n} servers alike:`,
+    otherIn: 'Other disks in …',
+    asOthers: 'As the others',
+    system: 'System',
+    boot: { 'zfs-mirror': '2 disks, mirrored', 'hw-raid': 'Hardware RAID 1', single: '1 disk' },
+    alsoHolds: (id: string) => `also holds ${id}`,
+    sizeShared: (id: string) =>
+      `The VMs on ${id} are on the same disks: the size counts for both. Proxmox VE itself needs some of it, too.`,
+    media: { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' },
+    grade: { enterprise: 'Enterprise', consumer: 'Consumer', unknown: 'Class open' },
+    gradeAria: (id: string) => `Class of the SSDs: ${id}`,
+    consumerNote: 'wears out faster',
+    countAria: (id: string, where: string) => `Disks for ${id}, ${where}`,
+    sizeAria: (id: string, where: string) => `Size of a disk for ${id} in TB, ${where}`,
+    mediaAria: (id: string, where: string) => `Kind of disks for ${id}, ${where}`,
+    enter: 'Enter the disks',
+    notGiven: 'disks not given',
+    group: (n: number, size: string, kind: string) => `${n} × ${size} ${kind}`,
+  },
   /** Disks and space of a main storage other than Ceph. */
   capacity: {
-    zfsTitle: 'ZFS disks & capacity',
-    zfsDescription: 'Every server gets the same pool.',
     localTitle: 'Local disks & capacity',
-    localDescription: 'Every server has a storage with the same name, but its own VMs on it.',
     localType: 'Kind of storage',
     localTypes: { 'lvm-thin': 'LVM-thin', dir: 'Directory' },
     localPlaces: { own: 'on disks of its own', system: 'on the boot disks' },
@@ -288,18 +341,12 @@ export const storage = {
     },
     localSize: 'Usable space per server (TB, optional)',
     localSizeHint: 'What Proxmox VE shows as the size of the storage.',
-    sharedTitle: 'Capacity',
-    sharedDescription: {
-      san: 'Optional: checks that the planned data fits on the SAN.',
-      nas: 'Optional: checks that the planned data fits on the NAS.',
-    },
     place: 'Where are the VMs stored?',
     placeOwn: 'Disks of their own',
     placeOwnDesc: 'Separate from the system: easier to extend and to replace.',
     placeSystem: 'On the boot disks',
     placeSystemDesc: 'No extra disks. For small setups; VMs and system share the space.',
     disks: 'Disks per server',
-    disksHint: 'Not counting the boot disks.',
     oddDisks: 'Mirrors need pairs: one disk stays unused.',
     layout: 'Pool layout',
     layouts: { mirror: 'Mirror', raidz1: 'RAIDZ1', raidz2: 'RAIDZ2' },
@@ -314,11 +361,10 @@ export const storage = {
     sharedMetroHint: 'Of one array: both hold the same data.',
     rawSub: (servers: number, pool: string) =>
       servers === 1 ? `${pool} in the pool` : `${servers} servers, each pool ${pool}`,
+    rawMixed: (servers: number) => `${servers} servers with different pools`,
     usableReplicated: 'with one replica per VM',
     usableTwoRooms: 'each room holds every VM',
     usableAlone: 'for VMs',
-    planAtMostSub: (percent: string) => `${percent} of usable`,
-    barScale: (safe: string) => `plan up to ${safe} · rest is reserve`,
     noteTwoRooms:
       'The servers stand in two rooms. So that everything goes on when one is lost, each room must have space for all VMs: the smaller one sets the limit.',
     noteReplica:
@@ -333,14 +379,8 @@ export const storage = {
       `${n} × ${size} ${media} per server (${layout === 'Mirror' ? 'mirror' : layout})`,
   },
   ceph: {
-    title: 'Ceph disks & capacity',
-    description:
-      'The default OSD layout applies to every server unless a server has its own below. The calculator uses a replicated pool with the host failure domain.',
-    osdsPerNodeDefault: 'OSD disks per server (default)',
     osdsPerNode: 'OSD disks per server',
-    osdsHint: 'One OSD per data disk; not counting the boot disks.',
     diskSize: 'Disk size (TB)',
-    diskSizeHint: 'As printed on the drive, e.g. 1.92, 3.84 or 7.68.',
     diskType: 'Disk type',
     replicas: 'Copies per object (pool size)',
     replicas3: '3 (size 3 / min 2)',
@@ -356,10 +396,6 @@ export const storage = {
     usable: 'Usable',
     usableSub: (copies: number, tib: string) => `÷ ${copies} copies · ${tib}`,
     planAtMost: 'Plan for at most',
-    planAtMostSub: (percent: string, tib: string) => `${percent} of usable · ${tib}`,
-    plannedData: 'Planned data',
-    notSpecified: 'not specified',
-    ofUsable: (percent: string) => `${percent} of usable`,
     barScale: (safe: string, nearfull: string, full: string) =>
       `safe ${safe} · nearfull ${nearfull} · full ${full}`,
     noSelfHealing: (nodes: number, copies: number) =>
@@ -367,21 +403,5 @@ export const storage = {
     stranded: (tb: string) =>
       `${tb} of raw capacity on the larger servers can never be used: each server holds at most one copy of every object.`,
     perNodeTitle: 'Servers with different disks',
-    customisedCount: (custom: number, nodes: number) => `${custom} of ${nodes} customised`,
-    allDefault: 'all servers use the default',
-    colNode: 'Server',
-    colOsds: 'OSD disks',
-    colSize: 'Size (TB)',
-    colType: 'Type',
-    colRaw: 'Raw',
-    colActions: 'Actions',
-    osdsOn: (host: string) => `OSD disks on ${host}`,
-    sizeOn: (host: string) => `Disk size on ${host} in TB`,
-    typeOn: (host: string) => `Disk type on ${host}`,
-    defaultLayout: (layout: string) => `Default · ${layout}`,
-    useDefaultFor: (host: string) => `Use default disks for ${host}`,
-    customiseFor: (host: string) => `Customise disks of ${host}`,
-    useDefault: 'Use default',
-    customise: 'Customise',
   },
 };

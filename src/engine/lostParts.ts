@@ -219,9 +219,10 @@ export function lostParts(
       }
       if (hasCeph(config) && roleDown('cephPublic')) cephDown(config, lost);
       // A NAS or Ethernet SAN on Switch A alone is cut off with it.
-      if (storageSwitches(config).every((i) => down.includes(i)) && switchCount(config) > 1)
+      if (switchCount(config) > 1)
         for (const p of switchedStorages(config))
-          if (p.main) storageStops(config, lost, ['shared']);
+          if (!storageSwitches(config, p).every((i) => down.includes(i))) continue;
+          else if (p.main) storageStops(config, lost, ['shared']);
           else extraStops(config, lost, p);
       // The storage network carries every NAS and every iSCSI or NVMe/TCP/RoCE SAN.
       if (roleDown('storage'))

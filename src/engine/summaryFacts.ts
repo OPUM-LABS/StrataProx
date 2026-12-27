@@ -14,8 +14,20 @@ import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
-import { describeZfs, storageCapacity, mainStorageLabel } from './storageCapacity.ts';
-import { hasCeph, contentOf, planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import {
+  describeDisks,
+  describeZfs,
+  mainStorageLabel,
+  spaceOf,
+  storageCapacity,
+} from './storageCapacity.ts';
+import {
+  contentOf,
+  hasCeph,
+  planStorages,
+  storageDetails,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { routingFact } from './router.ts';
 import { storageNetwork } from './switchFailure.ts';
@@ -132,6 +144,11 @@ export function summaryFacts(
           L.extra(e.id),
           describeExtra(e, locale) +
             onlyOn(
+              config,
+              planStorages(config).find((p) => p.index === i),
+              locale,
+            ) +
+            sizeOf(
               config,
               planStorages(config).find((p) => p.index === i),
               locale,
@@ -409,6 +426,21 @@ function computeFacts(config: ProjectConfig, locale: Locale): [string, string][]
 function onlyOn(config: ProjectConfig, p: PlanStorage | undefined, locale: Locale): string {
   const hosts = p && storageHosts(config, p);
   return hosts ? ` (${MESSAGES[locale].engine.summary.values.onlyOn(hosts)})` : '';
+}
+
+/** `; 4 × 1.92 TB SSD per server; 7.68 TB usable`, as far as somebody has said it. */
+function sizeOf(config: ProjectConfig, p: PlanStorage | undefined, locale: Locale): string {
+  if (!p || p.kind === 'ceph') return '';
+  const m = MESSAGES[locale];
+  const { disks } = storageDetails(config, p);
+  const space = spaceOf(config, p);
+  return [
+    disks && (p.kind === 'local-zfs' ? describeZfs(config, locale, p) : describeDisks(disks, locale)), // prettier-ignore
+    space && m.engine.bom.usable(m.common.num(String(space.usableTb))),
+  ]
+    .filter(Boolean)
+    .map((x) => `; ${x}`)
+    .join('');
 }
 
 /** An extra storage in one line: its type, protocol or paths, and what it holds. */

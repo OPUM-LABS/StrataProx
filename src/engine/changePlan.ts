@@ -18,7 +18,10 @@ import {
 import {
   hasCeph,
   holdsDisks,
+  cephPoolName,
+  iscsiId,
   mainStorageId,
+  sanVolumeGroup,
   planStorages,
   type PlanStorage,
   storageNodes,
@@ -61,6 +64,8 @@ import {
   diffStorage,
   type ClassifiedStorageChange,
   type UnplannedStorage,
+  mainStays,
+  sameMain,
 } from './storageChange.ts';
 import {
   allRows,
@@ -443,7 +448,8 @@ const qdeviceMoved = (before: ProjectConfig, after: ProjectConfig) =>
   after.cluster.qdeviceAddress !== '' &&
   before.cluster.qdeviceAddress !== after.cluster.qdeviceAddress;
 
-export function diffProjects(before: ProjectConfig, after: ProjectConfig): ChangeDiff {
+export function diffProjects(was0: ProjectConfig, is0: ProjectConfig): ChangeDiff {
+  const { before, after } = sameMain(was0, is0);
   const items: ChangeItem[] = [];
   const unplanned: UnplannedArea[] = [];
   const was = allNodes(before);
@@ -452,7 +458,7 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
   const net = diffNetwork(before, after);
   items.push(...net.changes.map((c) => ({ kind: 'network' as const, ...c })));
   unplanned.push(...net.unplanned);
-  const sto = diffStorage(before, after);
+  const sto = diffStorage(was0, is0);
   items.push(...sto.changes.map((c) => ({ kind: 'storage' as const, ...c })));
   unplanned.push(...sto.unplanned);
   const settings = diffSettings(before, after);
@@ -672,7 +678,7 @@ function links(plan: NetworkPlan, n: NodeInfo): string {
 }
 
 export function buildChangePlan(
-  target: ProjectConfig,
+  design: ProjectConfig,
   change: Change,
   locale: Locale = 'en',
   /** The servers as read, in the change's order: the steps then name what is there. */
@@ -682,8 +688,9 @@ export function buildChangePlan(
 ): ChangePlan {
   const real = changeNames(reads);
   const t = MESSAGES[locale].engine.change;
-  const before = change.before;
-  const diff = diffProjects(before, target);
+  const diff = diffProjects(change.before, design);
+  // The steps are those for one and the same storage of new VMs; a step of its own names the new.
+  const { before, after: target } = sameMain(change.before, design);
   const plan = planNetwork(target);
   const nodes = allNodes(target);
   const first = nodes[0]!;
@@ -2375,18 +2382,19 @@ export function buildChangePlan(
     if (space && space.state === 'over' && space.full)
       return [step('change.ceph.replicas', 'storage', x.refusedTitle(to), x.refused)];
     const more = to > from;
+    const pool = cephPoolName(target) ?? CEPH_POOL;
     const s = step('change.ceph.replicas', 'storage', x.title(from, to), x.detail(more), [
       `ceph df   ${x.df(to)}`,
       `ceph osd pool ls detail   ${x.pools}`,
       ...(more
         ? [`ceph config set osd osd_mclock_profile high_client_ops   ${t.cephAdd.clientsFirst}`]
         : []),
-      `ceph osd pool set ${CEPH_POOL} size ${to}`,
-      `ceph osd pool set ${CEPH_POOL} min_size ${CEPH_MIN_SIZE}`,
+      `ceph osd pool set ${pool} size ${to}`,
+      `ceph osd pool set ${pool} min_size ${CEPH_MIN_SIZE}`,
       x.otherPools,
       `ceph -s   ${t.cephAdd.watch}`,
       ...(more ? [t.cephAdd.reset, 'ceph config rm osd osd_mclock_profile'] : []),
-      `ceph osd pool get ${CEPH_POOL} size   ${x.check(to)}`,
+      `ceph osd pool get ${pool} size   ${x.check(to)}`,
     ]);
     if (space && space.state === 'over') s.detail += ` ${x.tight}`;
     return [s];
@@ -2421,12 +2429,12 @@ export function buildChangePlan(
     // Next to a storage of the same kind: a name of its own.
     const replacing = items.some((c) => c.area === 'blockProtocol' || c.area === 'fileProtocol');
     const suffix = st.primary === 'shared-block' ? st.sharedBlockProtocol : st.sharedFileProtocol;
+    const mainId = mainStorageId(target);
     const rename = (s: string) =>
       replacing
         ? s
-            .replaceAll('nas-vm ', `nas-vm-${suffix} `)
-            .replaceAll('vg-san', `vg-san-${suffix}`)
-            .replaceAll('san-lvm ', `san-lvm-${suffix} `)
+            .replaceAll(`${mainId} `, `${mainId}-${suffix} `)
+            .replaceAll(sanVolumeGroup(mainId), `${sanVolumeGroup(mainId)}-${suffix}`)
         : s;
     const ids =
       st.primary === 'shared-block'
@@ -2526,6 +2534,7 @@ export function buildChangePlan(
    * or NAS itself; each step says so.
    */
   function retireSteps(): PlanStep[] {
+    if (mainStays(before, target)) return [];
     const moves = diff.items.flatMap((i) =>
       i.kind === 'storage' && i.class === 'move' && i.change.area !== 'extra' ? [i.change] : [],
     );
@@ -2536,7 +2545,11 @@ export function buildChangePlan(
     const b = before.storage;
     const commands =
       b.primary === 'ceph'
-        ? [empty, `ceph df   ${x.cephDf}`, `pveceph pool destroy ${CEPH_POOL} --remove_storages`]
+        ? [
+            empty,
+            `ceph df   ${x.cephDf(cephPoolName(before) ?? from)}`,
+            `pveceph pool destroy ${cephPoolName(before) ?? from} --remove_storages`,
+          ]
         : b.primary === 'zfs-replication'
           ? [
               empty,
@@ -2558,8 +2571,8 @@ export function buildChangePlan(
               ? [
                   empty,
                   `pvesm remove ${from}`,
-                  `vgremove vg-san   ${x.vg}`,
-                  ...(b.sharedBlockProtocol === 'iscsi' ? ['pvesm remove san-iscsi'] : []),
+                  `vgremove ${sanVolumeGroup(from)}   ${x.vg}`,
+                  ...(b.sharedBlockProtocol === 'iscsi' ? [`pvesm remove ${iscsiId(from)}`] : []),
                   ...(isNvme(b.sharedBlockProtocol)
                     ? [
                         `nvme disconnect -n <SUBSYSTEM-NQN>   ${x.nvmeDisconnect}`,
@@ -2713,6 +2726,22 @@ export function buildChangePlan(
             ],
           ),
         );
+      } else if (c.area === 'copies') {
+        const s = source.find((y) => y.id === 'storage.zfs-replication');
+        settings.push(
+          c.on && s
+            ? step('change.copies', 'storage', s.title, s.detail, s.commands ? [s.commands] : [])
+            : step('change.copies', 'storage', x.copiesOffTitle, x.copiesOffDetail, [
+                `pvesr list   ${t.moves.jobs}`,
+                `pvesr delete <VMID>-0   ${t.moves.jobDelete}`,
+              ]),
+        );
+      } else if (c.area === 'mark') {
+        settings.push(
+          step('change.mark', 'storage', x.markTitle(c.to), x.markDetail(c.from), [
+            `pvesm status --storage ${c.to}   ${t.shared.active}`,
+          ]),
+        );
       } else if (c.area === 'extraPaths') {
         const p = after.find((y) => y.id === c.id);
         const nvme = p !== undefined && isNvme(p.blockProtocol);
@@ -2801,12 +2830,12 @@ export function buildChangePlan(
         ]),
       );
     }
-    const vg = `vg-${id}`;
+    const vg = sanVolumeGroup(id);
     const commands =
       p.kind === 'ceph'
         ? [
-            `ceph df   ${x.cephDf(id)}`,
-            `pveceph pool destroy ${id} --remove_storages   ${x.cephStays}`,
+            `ceph df   ${x.cephDf(cephPoolName(before) ?? id)}`,
+            `pveceph pool destroy ${cephPoolName(before) ?? id} --remove_storages   ${x.cephStays}`,
           ]
         : p.kind === 'shared-file'
           ? [`pvesm remove ${id}   ${t.retire.nas}`]
@@ -2814,7 +2843,7 @@ export function buildChangePlan(
             ? [
                 `pvesm remove ${id}`,
                 `vgremove ${vg}   ${t.retire.vg}`,
-                ...(p.blockProtocol === 'iscsi' ? [`pvesm remove ${id}-iscsi`] : []),
+                ...(p.blockProtocol === 'iscsi' ? [`pvesm remove ${iscsiId(id)}`] : []),
                 ...(isNvme(p.blockProtocol)
                   ? onEvery(`nvme disconnect -n <SUBSYSTEM-NQN>   ${t.retire.nvmeDisconnect}`)
                   : onEvery(`multipath -f <${id}-mpath>   ${x.unmap}`)),

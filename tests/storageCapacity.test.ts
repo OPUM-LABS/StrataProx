@@ -101,7 +101,7 @@ describe('ZFS disks in the plan', () => {
   });
 
   it('creates the pool in its layout, under the name the storage has', () => {
-    expect(zpoolCreate(zfs(3).storage.zfs, 'vm-zfs')).toBe(
+    expect(zpoolCreate('mirror', 4, 'vm-zfs')).toBe(
       'zpool create -o ashift=12 vm-zfs \\\n' +
         '  mirror /dev/disk/by-id/<DISK-1> /dev/disk/by-id/<DISK-2> \\\n' +
         '  mirror /dev/disk/by-id/<DISK-3> /dev/disk/by-id/<DISK-4>',

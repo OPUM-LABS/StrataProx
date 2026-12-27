@@ -506,17 +506,11 @@ export function verifyServers(
       const id = mainStorageId(config);
       const pools = f.setup?.zpools;
       // An imported cluster may call its storage and pool otherwise.
-      if (id === ZFS_POOL && pools) {
-        const pool = pools.find((p) => p.name === ZFS_POOL);
-        if (!pool) add(lines, step, 'fail', t.poolMissing(ZFS_POOL));
-        else if (!pool.health) add(lines, step, 'unknown', t.poolHealthUnknown(ZFS_POOL));
-        else
-          add(
-            lines,
-            step,
-            pool.health === 'ONLINE' ? 'pass' : 'fail',
-            t.pool(ZFS_POOL, pool.health),
-          );
+      const pool = pools?.find((p) => p.name === id);
+      if (pools && (pool || id === ZFS_POOL)) {
+        if (!pool) add(lines, step, 'fail', t.poolMissing(id));
+        else if (!pool.health) add(lines, step, 'unknown', t.poolHealthUnknown(id));
+        else add(lines, step, pool.health === 'ONLINE' ? 'pass' : 'fail', t.pool(id, pool.health));
       }
       const storage = storages?.find((s) => s.id === id);
       if (storages === null) add(lines, step, 'unknown', t.storageUnknown);

@@ -1,5 +1,5 @@
 import { ssdClasses } from './ssdWear.ts';
-import type { SsdClass } from '../model/schema.ts';
+import type { DiskSet, SsdClass } from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
@@ -50,7 +50,17 @@ import {
   switchedStorages,
 } from './switchFailure.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
-import { hasCeph, onHba, planStorages, isLocal, storageNodes } from '../model/extraStorage.ts';
+import {
+  bootDiskGb,
+  cephStorage,
+  disksOn,
+  hasCeph,
+  isLocal,
+  onHba,
+  planStorages,
+  storageDetails,
+  storageNodes,
+} from '../model/extraStorage.ts';
 
 /**
  * What to order for the plan (PLAN.md v1.6 item 3): counts, each with the
@@ -210,19 +220,23 @@ export function billOfMaterials(
       spread(perServer),
       { perServer: perServer },
     );
-  const { bootDisk, zfs: bootZfs } = config.storage;
+  const { bootDisk, local } = config.storage;
+  /** LVM-thin or a directory on disks nobody has described: one line says that they are needed. */
+  const unknownLocal =
+    config.storage.primary === 'local' &&
+    local.place === 'own' &&
+    (!local.media || local.sizeTb === 0);
   const ssd = ssdClasses(config);
   /** The class in the name, so nobody orders the wrong kind. */
   const classed = (item: string, c: SsdClass | undefined) =>
     c ? `${item}, ${t.ssdClass[c]}` : item;
   // With the guests on the boot disks, their size is that of the storage.
-  const onBoot = config.storage.primary === 'zfs-replication' && bootZfs.place === 'system';
-  const bootGb = onBoot ? bootZfs.systemDiskTb * 1000 : config.storage.bootDiskGb;
+  const { gb: bootGb, on: onBoot } = bootDiskGb(config);
   const bootSize = bootGb === 0 ? t.sizeOpen : bootGb >= 1000 ? `${num(bootGb / 1000)} TB` : `${num(bootGb)} GB`; // prettier-ignore
   const bootOpen: Pick<BomLine, 'open'> =
     bootGb > 0
       ? {}
-      : { open: { step: 'storage', field: onBoot ? 'storage.zfs.systemDiskTb' : 'storage.bootDiskGb' } }; // prettier-ignore
+      : { open: { step: 'storage', field: onBoot?.main ? 'storage.zfs.systemDiskTb' : 'storage.bootDiskGb' } }; // prettier-ignore
   const bootSsd = classed(t.bootSsd(bootSize), ssd.boot);
   if (bootDisk === 'zfs-mirror')
     add('boot', 'servers', 2 * n, bootSsd, t.bootMirror, { ...inServers(2), ...bootOpen });
@@ -264,7 +278,7 @@ export function billOfMaterials(
         total,
         classed(
           t.osd(t.media[g.media], MESSAGES[locale].common.num(String(g.sizeTb))),
-          g.media === 'hdd' ? undefined : ssd.data,
+          g.media === 'hdd' ? undefined : storageDetails(config, cephStorage(config)!).ssd,
         ),
         even ? t.osdEven(g.perNode[0]!) : t.osdServers(g.perNode.length),
         { perServer: g.perServer },
@@ -272,19 +286,41 @@ export function billOfMaterials(
     }
   }
 
-  if (config.storage.primary === 'zfs-replication' && config.storage.zfs.place === 'own') {
-    const { zfs } = config.storage;
-    add(
-      'zfs',
-      'disks',
-      zfs.disksPerNode * storageNodes(config).length,
-      classed(
-        t.zfsDisk(t.media[zfs.media], MESSAGES[locale].common.num(String(zfs.diskSizeTb))),
-        zfs.media === 'hdd' ? undefined : ssd.data,
-      ),
-      t.osdEven(zfs.disksPerNode),
-      inServers(zfs.disksPerNode, storageNodes(config)),
-    );
+  // ---- Disks: the ZFS pools and other storages on disks of the servers, by kind and size
+  for (const p of planStorages(config)) {
+    if (p.kind === 'ceph' || (p.main && unknownLocal)) continue;
+    const { disks, ssd: grade } = storageDetails(config, p);
+    if (!disks) continue;
+    const groups = new Map<string, { set: DiskSet; perServer: number[] }>();
+    for (const [i, node] of nodes.entries()) {
+      const set = disksOn(config, p, node.index);
+      if (!set) continue;
+      const key = `${set.media}-${set.sizeTb}`;
+      const g = groups.get(key) ?? { set, perServer: nodes.map(() => 0) };
+      g.perServer[i] = set.disks;
+      groups.set(key, g);
+    }
+    const usual = `${disks.media}-${disks.sizeTb}`;
+    for (const [key, { set, perServer }] of groups) {
+      const base = p.main ? (isLocal(p) ? 'local' : 'zfs') : `local-${p.id}`;
+      const some = perServer.filter((c) => c > 0);
+      const even = some.every((c) => c === some[0]);
+      const reason = even ? t.osdEven(some[0]!) : t.osdServers(some.length);
+      const size = num(set.sizeTb);
+      add(
+        key === usual ? base : `${base}-${key}`,
+        'disks',
+        some.reduce((a, b) => a + b, 0),
+        classed(
+          p.kind === 'local-lvm' || p.kind === 'local-dir'
+            ? t.localDisk(t.media[set.media], size)
+            : t.zfsDisk(t.media[set.media], size),
+          set.media === 'hdd' ? undefined : grade,
+        ),
+        p.main ? reason : t.forStorage(p.id, reason),
+        { perServer },
+      );
+    }
   }
 
   // ---- Network: the switches with the ports they need, then every cable
@@ -321,7 +357,10 @@ export function billOfMaterials(
       runs.reduce((n, run) => {
         if (run.use !== 'device' || !run.device) return n;
         // Those of a firewall go to the first two.
-        const homes = run.device === 'router' ? [0] : deviceSwitches(config, run.device, run.count);
+        const homes =
+          run.device === 'router'
+            ? [0]
+            : deviceSwitches(config, run.device, run.count, run.storage);
         return n + Array.from({ length: run.count }, (_, i) => homes[i % homes.length]!).filter(at).length; // prettier-ignore
       }, 0);
     const others = devices((i) => i < 2);
@@ -550,9 +589,11 @@ export function billOfMaterials(
       d.usesPbs ? datastoreOpen : {},
     );
   // A NAS or Ethernet SAN cabled to both switches says so (storage.sharedDualUplink).
-  const switched = storageDualHomed(config)
-    ? new Set(switchedStorages(config).map((p) => p.id))
-    : new Set<string>();
+  const switched = new Set(
+    switchedStorages(config)
+      .filter((p) => storageDualHomed(config, p))
+      .map((p) => p.id),
+  );
   const cabled = (id: string, reason: string) =>
     switched.has(id) ? `${reason}; ${t.bothSwitches}` : reason;
   const mainId = planStorages(config)[0]!.id;
@@ -580,7 +621,7 @@ export function billOfMaterials(
   }
   if (config.storage.primary === 'shared-file')
     add('nas', 'other', 1, `${t.nas}, ${usable}`, cabled(mainId, t.sharedReason), usableOpen);
-  if (config.storage.primary === 'local' && config.storage.local.place === 'own')
+  if (unknownLocal)
     add(
       'local',
       'disks',
@@ -592,11 +633,13 @@ export function billOfMaterials(
   // Extra storages (v1.13 item 4): another array or NAS, or disks for local storage.
   for (const p of planStorages(config).filter((x) => !x.main)) {
     const holds = p.content.map((c) => MESSAGES[locale].storage.step.extra.contents[c]).join(', ');
+    const { sizeTb, disks, place } = storageDetails(config, p);
+    const sized = (item: string) => (sizeTb ? `${item}, ${t.usable(num(sizeTb))}` : item);
     if (p.kind === 'shared-block')
-      add(`san-${p.id}`, 'other', 1, t.san, cabled(p.id, t.forStorage(p.id, holds)));
+      add(`san-${p.id}`, 'other', 1, sized(t.san), cabled(p.id, t.forStorage(p.id, holds)));
     else if (p.kind === 'shared-file')
-      add(`nas-${p.id}`, 'other', 1, t.nas, cabled(p.id, t.forStorage(p.id, holds)));
-    else if (isLocal(p))
+      add(`nas-${p.id}`, 'other', 1, sized(t.nas), cabled(p.id, t.forStorage(p.id, holds)));
+    else if (isLocal(p) && place === 'own' && !disks)
       add(
         `local-${p.id}`,
         'disks',

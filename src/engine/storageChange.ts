@@ -1,6 +1,16 @@
 import { hostName } from '../model/naming.ts';
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
-import { holdsDisks, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts';
+import {
+  holdsDisks,
+  isLocal,
+  planStorages,
+  storageDetails,
+  storageNodes,
+  zfsReplication,
+  type PlanStorage,
+  type StorageDetails,
+} from '../model/extraStorage.ts';
+import { kindOf, withMain } from '../model/storageEdit.ts';
 import { derive, isMetro } from '../model/derive.ts';
 import { CEPH_FULL, osdLayout } from './cephCapacity.ts';
 import { mainSpace, plannedDataTb } from './storageCapacity.ts';
@@ -45,6 +55,10 @@ export type StorageChange =
     }
   /** What an extra storage holds. */
   | { area: 'extraContent'; id: string; from: StorageContent[]; to: StorageContent[] }
+  /** Whether the guests on ZFS are copied to another server. */
+  | { area: 'copies'; on: boolean }
+  /** Another storage is the one of new VMs; both are there before and after. */
+  | { area: 'mark'; from: string; to: string }
   /** The number of paths to an extra SAN. */
   | { area: 'extraPaths'; id: string; from: number; to: number };
 
@@ -66,7 +80,13 @@ export interface ClassifiedStorageChange {
 
 /** Storage differences StrataProx does not plan, each with its reason. */
 export type UnplannedStorage =
-  'storageNetwork' | 'sanMirror' | 'extraReplaced' | 'storageServers' | 'zfsDisks' | 'localDisks';
+  | 'storageNetwork'
+  | 'sanMirror'
+  | 'extraReplaced'
+  | 'storageRenamed'
+  | 'storageServers'
+  | 'zfsDisks'
+  | 'localDisks';
 
 export interface StorageDiff {
   changes: ClassifiedStorageChange[];
@@ -79,6 +99,8 @@ export function classOf(change: StorageChange): StorageClass {
     case 'mirror':
     case 'extraContent':
     case 'extraPaths':
+    case 'mark':
+    case 'copies':
       return 'settings';
     case 'extra':
       // Taking away a storage with guest disks moves them first; anything else moves nothing.
@@ -119,11 +141,67 @@ export function spaceCheck(before: ProjectConfig, after: ProjectConfig): SpaceCh
   };
 }
 
-export function diffStorage(before: ProjectConfig, after: ProjectConfig): StorageDiff {
+/**
+ * Both designs with the same storage as the one of new VMs, as far as it is there in both. Which
+ * one that is means nothing to Proxmox VE: without this, choosing another one would look as if
+ * the old one had to go and the new one had to be set up.
+ */
+export function sameMain(
+  before: ProjectConfig,
+  after: ProjectConfig,
+): { before: ProjectConfig; after: ProjectConfig; mark: { from: string; to: string } | null } {
+  const was = planStorages(before)[0]!;
+  const is = planStorages(after)[0]!;
+  if (was.id === is.id) return { before, after, mark: null };
+  const at = (c: ProjectConfig, main: PlanStorage) =>
+    planStorages(c).find((p) => !p.main && p.id === main.id && kindOf(p) === kindOf(main))?.index;
+  const mark = { from: was.id, to: is.id };
+  const kept = at(after, was);
+  // A mirrored pair of SANs is only known as the storage of new VMs: it stays there.
+  if (kept !== undefined && !isMetro(after.storage))
+    return { before, after: withMain(after, kept, { force: true, inUse: true }), mark };
+  const known = at(before, is);
+  return known !== undefined && !isMetro(before.storage)
+    ? { before: withMain(before, known, { force: true, inUse: true }), after, mark }
+    : { before, after, mark: null };
+}
+
+const protocolOf = (p: PlanStorage) =>
+  p.kind === 'shared-file' ? p.fileProtocol : p.kind === 'shared-block' ? p.blockProtocol : '';
+
+/** Whether the storage new VMs went to stays, next to the new one: then nothing takes it away. */
+export const mainStays = (before: ProjectConfig, after: ProjectConfig): boolean => {
+  const was = planStorages(before)[0]!;
+  return planStorages(after).some(
+    (p) => p.id === was.id && kindOf(p) === kindOf(was) && protocolOf(p) === protocolOf(was),
+  );
+};
+
+export function diffStorage(was: ProjectConfig, is: ProjectConfig): StorageDiff {
+  const { before, after, mark } = sameMain(was, is);
   const b = before.storage;
   const a = after.storage;
-  const changes: StorageChange[] = [];
+  const changes: StorageChange[] = mark ? [{ area: 'mark', ...mark }] : [];
   const unplanned: UnplannedStorage[] = [];
+  const main = [planStorages(before)[0]!, planStorages(after)[0]!] as const;
+  const details = [storageDetails(before, main[0]), storageDetails(after, main[1])] as const;
+  if (main[0].kind === main[1].kind) {
+    if (main[0].content.join() !== main[1].content.join())
+      changes.push({ area: 'extraContent', id: main[1].id, from: main[0].content, to: main[1].content }); // prettier-ignore
+    const copied = [before, after].map(
+      (c) => c.cluster.deployment === 'cluster' && zfsReplication(c),
+    );
+    if (
+      main[0].kind === 'zfs-replication' &&
+      copied.every((x) => x === 'yes' || x === 'no') &&
+      copied[0] !== copied[1]
+    )
+      // prettier-ignore
+      changes.push({ area: 'copies', on: copied[1] === 'yes' });
+    // On other disks it is another one anyway.
+    if (main[0].id !== main[1].id && details[0].place === details[1].place)
+      unplanned.push('storageRenamed');
+  }
 
   if (b.primary !== a.primary) changes.push({ area: 'primary', from: b.primary, to: a.primary });
   else if (a.primary === 'shared-block') {
@@ -155,7 +233,9 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
 
   // Another pool under the same VMs; the size of the boot disks is only a number to plan with.
   const pool = ({ storage: { zfs } }: ProjectConfig) =>
-    zfs.place === 'system' ? 'system' : JSON.stringify({ ...zfs, systemDiskTb: 0 });
+    zfs.place === 'system'
+      ? 'system'
+      : JSON.stringify({ ...zfs, systemDiskTb: 0, replicated: undefined });
   if (
     b.primary === 'zfs-replication' &&
     a.primary === 'zfs-replication' &&
@@ -165,7 +245,9 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
   if (
     b.primary === 'local' &&
     a.primary === 'local' &&
-    (b.local.type !== a.local.type || b.local.place !== a.local.place)
+    (b.local.type !== a.local.type ||
+      b.local.place !== a.local.place ||
+      !sameDisks(details[0], details[1]))
   )
     unplanned.push('localDisks');
 
@@ -221,6 +303,13 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
   };
 }
 
+/** The same disks and layout, as far as both designs say them. */
+const sameDisks = (a: StorageDetails, b: StorageDetails): boolean =>
+  !a.disks ||
+  !b.disks ||
+  JSON.stringify([a.layout, a.disks, a.diskNodes]) ===
+    JSON.stringify([b.layout, b.disks, b.diskNodes]);
+
 /**
  * Extra storages (v1.13 item 6), matched by storage ID: added, removed, or holding other
  * content or another number of SAN paths. The same ID on another kind or protocol is another
@@ -235,20 +324,28 @@ function extraChanges(
   const extras = (c: ProjectConfig) => planStorages(c).filter((p) => !p.main);
   const was = extras(before);
   const is = extras(after);
+  const old1 = planStorages(before)[0]!;
   for (const p of is) {
     const old = was.find((x) => x.id === p.id);
+    // It was the one of new VMs until now, and is set up already.
+    if (!old && p.id === old1.id && kindOf(p) === kindOf(old1)) continue;
     if (!old) {
       changes.push({ area: 'extra', op: 'add', id: p.id, kind: p.kind, disks: holdsDisks(p) });
       continue;
     }
-    const protocol = (x: PlanStorage) =>
-      x.kind === 'shared-file' ? x.fileProtocol : x.kind === 'shared-block' ? x.blockProtocol : '';
-    if (old.kind !== p.kind || protocol(old) !== protocol(p)) {
+    if (old.kind !== p.kind || protocolOf(old) !== protocolOf(p)) {
       if (!unplanned.includes('extraReplaced')) unplanned.push('extraReplaced');
       continue;
     }
     if (old.content.join() !== p.content.join())
       changes.push({ area: 'extraContent', id: p.id, from: old.content, to: p.content });
+    const now = storageDetails(after, p);
+    const then = storageDetails(before, old);
+    // Its place or its disks; that somebody has said now which they are is no change.
+    if (isLocal(p) && (then.place !== now.place || !sameDisks(then, now))) {
+      const what = p.kind === 'local-zfs' ? 'zfsDisks' : 'localDisks';
+      if (!unplanned.includes(what)) unplanned.push(what);
+    }
     if (p.kind === 'shared-block' && old.paths !== p.paths)
       changes.push({ area: 'extraPaths', id: p.id, from: old.paths, to: p.paths });
   }

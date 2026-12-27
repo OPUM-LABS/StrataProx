@@ -224,8 +224,18 @@ function wizardSections(config: ProjectConfig): Section[] {
     ['cluster', 'migration', g('migration')],
     ['cluster', 'licensing', g('licensing')],
     ['cluster', 'windows', g('windows')],
-    ['storage', 'boot', g('boot')],
-    ['storage', 'storage', g('storage')],
+    [
+      'storage',
+      'storage',
+      g('storage'),
+      'vm storage additional storage datastore capacity vm-speicher weiterer speicher kapazität platz',
+    ],
+    [
+      'storage',
+      'disks',
+      g('disks'),
+      'boot disks system osd zfs pool disk size boot-disks grösse festplatte ssd nvme',
+    ],
     ['network', 'ports', g('ports')],
     [
       'network',

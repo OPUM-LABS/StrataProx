@@ -790,6 +790,23 @@ export const OsdLayoutSchema = z.object({
 });
 export type OsdLayout = z.infer<typeof OsdLayoutSchema>;
 
+/** The disks one server gives a storage; behind a RAID controller, its volume as one disk. */
+export const DiskSetSchema = z.object({
+  disks: z.number().int().min(1).max(MAX_OSDS_PER_NODE),
+  /** Size of one disk in decimal TB. */
+  sizeTb: z
+    .number()
+    .min(0.1, { error: 'At least 0.1 TB' })
+    .max(10_000, { error: 'At most 10,000 TB' }),
+  media: CephMediaSchema,
+});
+export type DiskSet = z.infer<typeof DiskSetSchema>;
+/**
+ * Servers whose disks differ, keyed by node number. Entries for servers beyond the server count
+ * are kept but ignored.
+ */
+const DiskNodesSchema = z.record(NodeKeySchema, DiskSetSchema);
+
 export const CephReleaseSchema = z.enum(['squid', 'tentacle']);
 export type CephRelease = z.infer<typeof CephReleaseSchema>;
 
@@ -810,6 +827,11 @@ export const CephSchema = z.object({
    * first three (cephCapacity.ts `cephMonitors`).
    */
   mons: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES).optional(),
+  /** What the pool is called on a cluster that was read; missing = like its storage. */
+  pool: z
+    .string()
+    .regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/)
+    .optional(),
   /** The release a running cluster has; missing = the one a new cluster gets (`cephRelease`). */
   release: CephReleaseSchema.optional(),
 });
@@ -841,6 +863,8 @@ export const ZfsSchema = z.object({
    * cluster that was read can say otherwise (extraStorage.ts `zfsReplication`).
    */
   replicated: z.boolean().optional(),
+  /** Servers with other disks than the ones above (v2.2). */
+  nodes: DiskNodesSchema.optional(),
 });
 export type ZfsConfig = z.infer<typeof ZfsSchema>;
 
@@ -851,6 +875,10 @@ export const LocalStorageSchema = z.object({
   place: z.enum(['own', 'system']),
   /** Usable space on one server, in TB; 0 = not specified. */
   sizeTb: z.number().min(0).max(10_000),
+  /** `own`: what kind of disk it is; missing = not known (v2.2). */
+  media: CephMediaSchema.optional(),
+  /** Servers with another disk (v2.2). */
+  nodes: DiskNodesSchema.optional(),
 });
 export type LocalStorage = z.infer<typeof LocalStorageSchema>;
 export const DEFAULT_LOCAL: LocalStorage = { type: 'lvm-thin', place: 'system', sizeTb: 0 };
@@ -942,6 +970,13 @@ export const StorageIdSchema = z
 /** Node numbers (1-based). Those beyond the node count are ignored (see `storageNodes`). */
 const StorageNodesSchema = z.array(z.number().int().min(1).max(MAX_NODES)).min(1).max(MAX_NODES);
 
+/** The switches a NAS or Ethernet SAN is connected to: two, or one; null = the usual ones. */
+export const StorageUplinkSchema = z.object({
+  dual: z.boolean(),
+  pick: UplinkSwitchSchema.nullable(),
+});
+export type StorageUplink = z.infer<typeof StorageUplinkSchema>;
+
 export const ExtraStorageSchema = z.object({
   /** Storage ID in Proxmox (`pvesm`), e.g. `nas-iso`. */
   id: StorageIdSchema,
@@ -959,6 +994,23 @@ export const ExtraStorageSchema = z.object({
   addresses: StorageAddressesSchema,
   /** Servers a local storage exists on (v1.36); absent = all of them. */
   nodes: StorageNodesSchema.optional(),
+  // What the main storage always had, for every storage (v2.2). Missing = not given.
+  /** On the servers' disks: `system` = the pool or volume of the installer, on the boot disks. */
+  place: z.enum(['own', 'system']).optional(),
+  layout: ZfsSchema.shape.layout.optional(),
+  disks: DiskSetSchema.optional(),
+  /** Servers with other disks. */
+  diskNodes: DiskNodesSchema.optional(),
+  /** Usable size in TB of a SAN or NAS; on the boot disks, of one server. */
+  sizeTb: z.number().min(0).max(100_000).optional(),
+  /** Data it has to hold, in TB (Ceph: `ceph.plannedDataTb`). */
+  dataTb: z.number().min(0).max(100_000).optional(),
+  /** Missing = as `sharedDualUplink` and `sharedUplink` say. */
+  uplink: StorageUplinkSchema.optional(),
+  /** Missing = as `dataSsd` says. */
+  ssd: SsdClassSchema.optional(),
+  /** ZFS that was the storage of new VMs: whether its guests were copied to another server. */
+  replicated: z.boolean().optional(),
 });
 export type ExtraStorage = z.infer<typeof ExtraStorageSchema>;
 export const MAX_EXTRA_STORAGES = 6;
@@ -972,6 +1024,8 @@ export const StorageSchema = z.object({
   mainName: z.object({ primary: PrimaryStorageSchema, id: StorageIdSchema }).optional(),
   /** Servers the main storage exists on when it is local or ZFS (v1.36); absent = all. */
   mainNodes: StorageNodesSchema.optional(),
+  /** What the main storage holds (v2.2); missing = disks of VMs and containers. */
+  mainContent: z.array(z.enum(STORAGE_CONTENTS)).min(1).optional(),
   sharedBlockProtocol: z.enum(SAN_PROTOCOLS),
   /**
    * Speed of one HBA port for Fibre Channel or SAS. Ignored for iSCSI; a speed the protocol

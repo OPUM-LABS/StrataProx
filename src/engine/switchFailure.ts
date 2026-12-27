@@ -1,4 +1,10 @@
-import { hasCeph, onEthernet, planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import {
+  hasCeph,
+  onEthernet,
+  planStorages,
+  storageDetails,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import {
   backupRoom,
   isMetro,
@@ -183,8 +189,15 @@ export const qdeviceSwitches = (config: ProjectConfig): number[] =>
   qdeviceDualHomed(config) ? pairOf(config, config.cluster.qdeviceUplink) : [qdeviceSwitch(config)];
 export const backupSwitches = (config: ProjectConfig, host: 'pbs' | 'veeam'): number[] =>
   dualHomed(config, host) ? pairOf(config, config.backup.uplink) : [backupSwitch(config)];
-export const storageSwitches = (config: ProjectConfig): number[] =>
-  storageDualHomed(config) ? pairOf(config, config.storage.sharedUplink) : [storageSwitch(config)];
+/** Those of one storage; without one, of the storage of new VMs. */
+export function storageSwitches(
+  config: ProjectConfig,
+  p: PlanStorage = planStorages(config)[0]!,
+): number[] {
+  return storageDualHomed(config, p)
+    ? pairOf(config, storageDetails(config, p).uplink.pick)
+    : [storageSwitch(config, p)];
+}
 /**
  * The switches the cables of a storage, the QDevice or a backup server go to by turns. A SAN has
  * several cables also where nobody asked for a second way.
@@ -193,12 +206,17 @@ export function deviceSwitches(
   config: ProjectConfig,
   device: 'nas' | 'san' | 'qdevice' | 'pbs' | 'veeam',
   cables: number,
+  /** Which NAS or SAN, by its ID. */
+  storage?: string,
 ): number[] {
   const at =
     device === 'qdevice'
       ? qdeviceSwitches(config)
       : device === 'nas' || device === 'san'
-        ? storageSwitches(config)
+        ? storageSwitches(
+            config,
+            planStorages(config).find((p) => p.id === storage),
+          )
         : backupSwitches(config, device);
   return cables > 1 && at.length === 1 && switchCount(config) > 1 ? pairFrom(config, at[0]!) : at;
 }
@@ -219,10 +237,18 @@ export const routerDual = (config: ProjectConfig): boolean => {
 };
 
 /** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
-export const storageSwitch = (config: ProjectConfig): number =>
-  picked(config, config.storage.sharedDualUplink, config.storage.sharedUplink) ??
-  switchIn(config, storageRoom(config)) ??
-  0;
+export function storageSwitch(
+  config: ProjectConfig,
+  p: PlanStorage = planStorages(config)[0]!,
+): number {
+  const { uplink, room } = storageDetails(config, p);
+  const own = p.index !== undefined && config.storage.extra[p.index]?.uplink !== undefined;
+  return (
+    picked(config, uplink.dual, uplink.pick) ??
+    switchIn(config, own ? room : storageRoom(config)) ??
+    0
+  );
+}
 
 /**
  * NAS and Ethernet SANs (iSCSI, NVMe/TCP), main or extra: reached over the switches. A metro
@@ -231,9 +257,11 @@ export const storageSwitch = (config: ProjectConfig): number =>
 export const switchedStorages = (config: ProjectConfig): PlanStorage[] =>
   planStorages(config).filter((p) => onEthernet(p) && !(p.main && isMetro(config.storage)));
 
-/** Whether those storages have ports on both switches (`storage.sharedDualUplink`). */
-export const storageDualHomed = (config: ProjectConfig): boolean =>
-  config.storage.sharedDualUplink && switchCount(config) > 1;
+/** Whether such a storage has ports on two switches. */
+export const storageDualHomed = (
+  config: ProjectConfig,
+  p: PlanStorage = planStorages(config)[0]!,
+): boolean => storageDetails(config, p).uplink.dual && switchCount(config) > 1;
 
 /** Whether the QDevice also has a NIC on the last switch (`cluster.qdeviceDualUplink`). */
 export const qdeviceDualHomed = (config: ProjectConfig): boolean =>
@@ -357,11 +385,18 @@ export function simulateSwitchFailure(
       .join(', ');
   // A NAS or Ethernet SAN with ports on both switches keeps serving; on one, Switch A takes
   // it with it.
-  const stored = switchedStorages(config).map((p) => p.id);
-  if (stored.length && switchCount(config) > 1) {
-    const at = storageSwitches(config);
-    if (reach(at) === 'left') add('info', t.storageOtherSwitch(stored.join(', '), leftOf(at)));
-    if (reach(at) === 'cut') add('critical', t.storageHostDown(stored.join(', '), letter));
+  if (switchCount(config) > 1) {
+    // Those on the same switches are named together.
+    const byWay = new Map<string, { at: number[]; ids: string[] }>();
+    for (const p of switchedStorages(config)) {
+      const at = storageSwitches(config, p);
+      const key = at.toSorted().join();
+      byWay.set(key, { at, ids: [...(byWay.get(key)?.ids ?? []), p.id] });
+    }
+    for (const { at, ids } of byWay.values()) {
+      if (reach(at) === 'left') add('info', t.storageOtherSwitch(ids.join(', '), leftOf(at)));
+      if (reach(at) === 'cut') add('critical', t.storageHostDown(ids.join(', '), letter));
+    }
   }
   // Out-of-band management on the cluster switches: the BMCs on this one are out of reach.
   const oob = oobPlan(config, locale);

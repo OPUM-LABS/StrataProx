@@ -106,6 +106,7 @@ export const bom = {
   media: { nvme: 'NVMe SSD', ssd: 'SATA/SAS SSD', hdd: 'HDD' },
   osd: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (Ceph OSD)`,
   zfsDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (ZFS pool)`,
+  localDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (local storage)`,
   osdEven: (perNode: number) => `${perNode} per server`,
   osdServers: (servers: number) => `on ${servers} server${servers === 1 ? '' : 's'}`,
   switch: 'Switch',
@@ -186,6 +187,7 @@ export const bom = {
     bootKitReason: 'for the operating system; mirrored by its own controller',
     osd: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB`,
     zfsDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB`,
+    localDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB`,
     osdEven: () => 'for the data; connected directly (HBA), not through a RAID controller',
     osdServers: () => 'for the data; connected directly (HBA), not through a RAID controller',
     device: {

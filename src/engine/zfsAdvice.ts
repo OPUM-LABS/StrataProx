@@ -1,7 +1,8 @@
-import { planStorages, ZFS_POOL } from '../model/extraStorage.ts';
+import { disksOn, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { computeSizing } from './computeSizing.ts';
-import { storageCapacity } from './storageCapacity.ts';
+import { consumerZfsPools } from './ssdWear.ts';
+import { spaceOf } from './storageCapacity.ts';
 
 /**
  * Which ZFS caches help this plan (v1.39): RAM first, and the extra devices only where they
@@ -27,12 +28,16 @@ export const zfsForGuests = (c: ProjectConfig): boolean =>
   c.storage.primary === 'zfs-replication' ||
   planStorages(c).some((p) => !p.main && p.kind === 'local-zfs');
 
-export const zfsOnHdd = ({ storage: s }: ProjectConfig): boolean =>
-  s.primary === 'zfs-replication' && s.zfs.place === 'own' && s.zfs.media === 'hdd';
+const onZfs = (c: ProjectConfig): PlanStorage[] =>
+  planStorages(c).filter((p) => p.kind === 'zfs-replication' || p.kind === 'local-zfs');
+/** The first pool on hard disks: there, a cache can be worth it. */
+const hddPool = (c: ProjectConfig): PlanStorage | undefined =>
+  onZfs(c).find((p) => storageNodes(c, p).some((n) => disksOn(c, p, n)?.media === 'hdd'));
+export const zfsOnHdd = (c: ProjectConfig): boolean => hddPool(c) !== undefined;
 
 /** Rule of thumb of the Proxmox VE documentation: 2 GiB, plus 1 GiB per TiB of storage. */
 function ruleGb(c: ProjectConfig): number | null {
-  const tb = c.storage.primary === 'zfs-replication' ? storageCapacity(c)?.poolTb : null;
+  const tb = onZfs(c).reduce((sum, p) => sum + (spaceOf(c, p)?.poolTb ?? 0), 0);
   return tb ? Math.ceil(2 + (tb * 1e12) / 2 ** 40) : null;
 }
 
@@ -50,32 +55,31 @@ export function zfsAdvice(c: ProjectConfig): CacheAdvice[] {
             : { verdict: 'ok', reason: 'enough' }),
           ram: { plannedGb: planned, ruleGb: rule },
         };
-  if (zfsOnHdd(c))
+  const slow = hddPool(c);
+  if (slow)
     return [
       ram,
       {
         part: 'slog',
         verdict: 'maybe',
         reason: 'hdd',
-        command: `zpool add ${ZFS_POOL} log mirror /dev/disk/by-id/<SSD-1> /dev/disk/by-id/<SSD-2>`,
+        command: `zpool add ${slow.id} log mirror /dev/disk/by-id/<SSD-1> /dev/disk/by-id/<SSD-2>`,
       },
       {
         part: 'special',
         verdict: 'maybe',
         reason: 'hdd',
-        command: `zpool add ${ZFS_POOL} special mirror /dev/disk/by-id/<SSD-1> /dev/disk/by-id/<SSD-2>`,
+        command: `zpool add ${slow.id} special mirror /dev/disk/by-id/<SSD-1> /dev/disk/by-id/<SSD-2>`,
       },
       {
         part: 'l2arc',
         verdict: 'maybe',
         reason: 'hdd',
-        command: `zpool add ${ZFS_POOL} cache /dev/disk/by-id/<SSD>`,
+        command: `zpool add ${slow.id} cache /dev/disk/by-id/<SSD>`,
       },
     ];
   // On the boot disks, their class counts.
-  const { primary, zfs, dataSsd, bootSsd } = c.storage;
-  const onBoot = primary === 'zfs-replication' && zfs.place === 'system';
-  const weak = (onBoot ? bootSsd : dataSsd) === 'consumer';
+  const weak = (consumerZfsPools(c)?.length ?? 0) > 0;
   return [
     ram,
     { part: 'slog', verdict: weak ? 'maybe' : 'no', reason: weak ? 'weakSsd' : 'ssd' },
@@ -83,6 +87,10 @@ export function zfsAdvice(c: ProjectConfig): CacheAdvice[] {
     { part: 'l2arc', verdict: 'no', reason: 'ssd' },
   ];
 }
+
+/** Whether there is anything to do for the cache: more RAM, or a disk that can be worth it. */
+export const zfsHelps = (c: ProjectConfig): boolean =>
+  zfsAdvice(c).some((a) => a.verdict === 'more' || a.verdict === 'maybe');
 
 /**
  * Sets the limit for the RAM of ZFS where there is none: as the installer does, 10 % of the

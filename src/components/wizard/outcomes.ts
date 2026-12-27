@@ -8,7 +8,7 @@ import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
-import { mainSpace, mainStorageLabel, storageCapacity } from '../../engine/storageCapacity.ts';
+import { mainSpace, mainStorageLabel } from '../../engine/storageCapacity.ts';
 import {
   computeSizing,
   formatGb,
@@ -127,16 +127,13 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
         ];
 
   const primary: Outcome[] = [];
-  const space = storageCapacity(config);
-  if (space) primary.push({ tone: 'good', text: spaceText(space, t) });
   if (storage.primary === 'ceph') {
     const cap = cephCapacity(config);
-    primary.push({ tone: 'good', text: spaceText(cap, t) });
     primary.push({ tone: 'neutral', text: o.cephCopies(cap.size) });
-  } else if (storage.primary === 'zfs-replication' && d.isCluster) {
+  } else if (storage.primary === 'zfs-replication' && d.isCluster && !disksStay(config)) {
     primary.push({ tone: 'neutral', text: o.replicationCopies });
     if (cluster.haRequired) primary.push({ tone: 'warn', text: o.replicationLoss });
-  } else if (storage.primary === 'local') {
+  } else if (storage.primary === 'local' || storage.primary === 'zfs-replication') {
     if (d.isCluster) primary.push({ tone: 'warn', text: o.localDown });
   } else if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
     primary.push({ tone: 'neutral', text: o.sharedSpof });

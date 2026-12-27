@@ -108,6 +108,12 @@ export const change: Translation<typeof en> = {
   extra: {
     checkDetail:
       'Jeder Server muss ihn als aktiv sehen, bevor etwas darauf kommt; ein Server ohne ihn könnte Gäste mit Disks darauf nicht ausführen.',
+    copiesOffTitle: 'Die VMs nicht mehr auf einen anderen Server kopieren',
+    copiesOffDetail:
+      'Die Replikations-Jobs fallen weg und mit ihnen die Kopien auf den anderen Servern. Danach liegen die VMs nur noch auf dem Server, auf dem sie laufen: HA kann sie nicht woanders starten.',
+    markTitle: (id) => `Neue VMs kommen ab jetzt auf ${id}`,
+    markDetail: (from) =>
+      `Auf den Servern ändert sich nichts: Beide Speicher sind da. StrataProx schlägt für neue VMs diesen vor. Die Gäste auf ${from} bleiben, wo sie sind.`,
     contentTitle: (id) => `Ändern, was ${id} hält`,
     contentDetail:
       'Nichts wird verschoben: Proxmox VE bietet den Speicher ab jetzt nur für anderen Inhalt an.',
@@ -166,7 +172,7 @@ export const change: Translation<typeof en> = {
         'Erst wenn kein Gast mehr darauf ist. Der Speicher verlässt Proxmox VE; die Daten auf dem SAN oder NAS bleiben, bis du sie dort löschst.',
     },
     empty: '# nichts mehr übrig',
-    cephDf: '# vm-pool: STORED 0',
+    cephDf: (pool) => `# ${pool}: STORED 0`,
     noJobs: '# kein Replikationsjob mehr',
     zfsOwnKeep: '# der Pool auf jedem Server bleibt',
     zfsKeep: '# für Gäste aus; der Pool bleibt',
@@ -744,7 +750,7 @@ export const change: Translation<typeof en> = {
       } as Record<string, string>;
       switch (c.area) {
         case 'primary':
-          return `Primärer Speicher: ${primary[c.from]} → ${primary[c.to]}`;
+          return `Speicher für neue VMs: ${primary[c.from]} → ${primary[c.to]}`;
         case 'blockProtocol':
         case 'fileProtocol':
           return `Protokoll: ${proto[c.from]} → ${proto[c.to]}`;
@@ -762,6 +768,12 @@ export const change: Translation<typeof en> = {
           return `${c.op === 'add' ? 'Speicher hinzugefügt' : 'Speicher entfernt'}: ${c.id} (${kindName(c.kind, primary)})`;
         case 'extraContent':
           return `${c.id} hält: ${contentNames(c.from)} → ${contentNames(c.to)}`;
+        case 'copies':
+          return c.on
+            ? 'ZFS: Die VMs werden auf einen anderen Server kopiert'
+            : 'ZFS: Die VMs werden nicht mehr auf einen anderen Server kopiert';
+        case 'mark':
+          return `Neue VMs kommen auf: ${c.from} → ${c.to}`;
         case 'extraPaths':
           return `Pfade zu ${c.id}: ${c.from} → ${c.to}`;
       }
@@ -1031,7 +1043,7 @@ export const change: Translation<typeof en> = {
     rooms:
       'Switches, Speicher, Backup-Server oder QDevice ziehen in einen anderen Raum um. Ein Gerät nach dem anderen, und im laufenden Betrieb nur, was einen redundanten Partner hat.',
     cephExtra:
-      'Die Kopien oder Disks des weiteren Ceph-Speichers. StrataProx plant sie nur für Ceph als Hauptspeicher; vor dem Senken oder Erhöhen den freien Platz prüfen.',
+      'Die Kopien oder Disks von Ceph neben dem Speicher für neue VMs. StrataProx plant sie nur, solange neue VMs auf Ceph kommen; vor dem Senken oder Erhöhen den freien Platz prüfen.',
     cephNetwork:
       'Die Adressen der Server im öffentlichen oder im Cluster-Netz von Ceph ändern sich (anderes Subnetz oder erste Host-ID): damit ändert sich die Adresse jedes Monitors, was die Ceph-Dokumentation als Umzug der Monitore behandelt. StrataProx plant das nicht; die Adressen behalten oder der Ceph-Anleitung mit Konsolenzugang folgen.',
     rename:
@@ -1045,7 +1057,9 @@ export const change: Translation<typeof en> = {
     extraReplaced:
       'Ein weiterer Speicher behält seine ID, wechselt aber Typ oder Protokoll: Das ist ein anderer Speicher unter altem Namen. Zuerst den alten entfernen (Gäste und Backups vorher umgezogen), dann den neuen unter einer eigenen ID hinzufügen.',
     localDisks:
-      'Der lokale Speicher der Server (LVM-thin oder Verzeichnis, und auf welchen Disks). Den Umbau plant StrataProx nicht: den neuen als weiteren Speicher hinzufügen, die Gäste umziehen, dann den alten entfernen.',
+      'Der lokale Speicher der Server (LVM-thin oder Verzeichnis, und auf welchen Disks). Den Umbau plant StrataProx nicht: einen neuen Speicher hinzufügen, die Gäste umziehen, dann den alten entfernen.',
+    storageRenamed:
+      'Der Name eines Speichers: Proxmox VE kann keinen umbenennen. Einen neuen Speicher unter dem neuen Namen hinzufügen, die Gäste umziehen, dann den alten entfernen; oder den bisherigen Namen behalten.',
     zfsDisks:
       'Der ZFS-Pool der Server (seine Disks, sein Aufbau oder der Ort der VMs). Den Umbau eines Pools plant StrataProx nicht. Ein Mirror lässt sich um weitere Paare erweitern; ein anderer Aufbau bedeutet einen neuen Pool und den Umzug der Gäste.',
     sanMirror:

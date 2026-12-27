@@ -113,10 +113,10 @@ export const storage = {
       'Ceph spread over two rooms needs a stretch setup: four copies, two per room, and a tiebreaker monitor in a third room. StrataProx does not plan it: losing a room here can stop Ceph, and recovery crosses the rooms. Keep Ceph in one room. For two rooms, ZFS replication needs no extra hardware and loses at most a few minutes of data; a mirrored SAN pair loses none and costs more.',
   },
   'storage.extra-id': {
-    label: 'Every additional storage has its own ID',
+    label: 'Every storage has its own name',
     title: (ids: string) => `Storage ID taken: ${ids}`,
     detail:
-      'Proxmox VE refuses a storage ID that already exists. Give each additional storage an ID that the installer (local, local-lvm, local-zfs), the main storage, the backup server and the other additional storages do not use.',
+      'Proxmox VE refuses a storage ID that already exists. Give each storage a name that neither the installer (local, local-lvm, local-zfs), the backup server nor another storage uses.',
   },
   'storage.extra-ceph': {
     label: 'At most one Ceph, on a cluster',
@@ -241,7 +241,7 @@ export const storage = {
     label: 'The boot disks have the planned storage',
     title: 'No LVM-thin on ZFS boot disks',
     detail:
-      'With a ZFS mirror on the boot disks, the installer creates local-zfs and no local-lvm. Choose local ZFS as the main storage, or give LVM-thin disks of its own.',
+      'With a ZFS mirror on the boot disks, the installer creates local-zfs and no local-lvm. Choose ZFS instead, or give LVM-thin disks of its own.',
   },
   'storage.capacity': {
     label: 'The storage has room for the planned data',

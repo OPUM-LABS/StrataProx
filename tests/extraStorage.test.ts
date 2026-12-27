@@ -47,7 +47,7 @@ describe('several storages in the model and the wizard (v1.13 item 3)', () => {
     expect(ids(c)).not.toContain('storage.extra-id');
     const storage = summaryFacts(c, planNetwork(c)).find((g) => g.title === 'Storage')!;
     expect(storage.facts).toContainEqual([
-      'Additional: nas',
+      'Storage nas',
       'NAS (NFS): ISO images, Container templates, Backups',
     ]);
   });
@@ -75,7 +75,7 @@ describe('several storages in the model and the wizard (v1.13 item 3)', () => {
     expect(roundTrip(two).storage.extra).toEqual(two.storage.extra);
     const storage = summaryFacts(two, planNetwork(two)).find((g) => g.title === 'Storage')!;
     expect(storage.facts).toContainEqual([
-      'Additional: san2',
+      'Storage san2',
       'SAN (NVMe/TCP, 4 paths): VM disks, Container disks',
     ]);
   });

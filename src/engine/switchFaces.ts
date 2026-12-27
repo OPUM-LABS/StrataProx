@@ -216,7 +216,7 @@ function cablesOf(
     // A mirrored SAN has one array in each room, both of the main storage.
     const pair = isMetro(config.storage) && run.storage === main;
     // Two cables or more reach two switches.
-    const homes = deviceSwitches(config, run.device!, run.count);
+    const homes = deviceSwitches(config, run.device!, run.count, run.storage);
     for (let i = 0; i < run.count; i++) {
       const array = pair ? (i < run.count / 2 ? 'A' : 'B') : '';
       const n = pair ? i % (run.count / 2) : i;

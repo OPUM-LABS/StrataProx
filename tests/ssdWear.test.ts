@@ -4,8 +4,8 @@ import { diffProjects } from '../src/engine/changePlan.ts';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
-import { asksDataSsd, consumerPools, dataSsdPlace } from '../src/engine/ssdWear.ts';
-import { newExtraStorage } from '../src/model/extraStorage.ts';
+import { asksDataSsd, consumerPools, onOwnSsds } from '../src/engine/ssdWear.ts';
+import { newExtraStorage, planStorages } from '../src/model/extraStorage.ts';
 import { createDefaultConfig } from '../src/model/defaults.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 
@@ -69,17 +69,22 @@ describe('wear of SSDs (v1.38)', () => {
     expect(consumerPools(c)).toEqual(['rpool']);
   });
 
-  it('asks for the kind once, with the first disks that are SSDs for the VMs', () => {
+  it('asks for the class of every storage on SSDs in the servers', () => {
     const extra = (x: ProjectConfig) => {
       const nas = newExtraStorage(x, 'shared-file');
       x.storage.extra = [{ ...nas, id: 'scratch', kind: 'local-zfs' }];
     };
-    const place = (patch: (c: ProjectConfig) => void) => dataSsdPlace(make(patch));
-    expect(place(zfs)).toBe('main');
-    expect(place((x) => (zfs(x), extra(x)))).toBe('main');
-    expect(place((x) => void (x.storage.primary = 'ceph'))).toBe('ceph');
-    expect(place((x) => void (x.storage.primary = 'shared-block'))).toBeNull();
-    expect(place((x) => ((x.storage.primary = 'shared-block'), extra(x)))).toBe('extra');
+    const asked = (patch: (c: ProjectConfig) => void) => {
+      const c = make(patch);
+      return planStorages(c)
+        .filter((p) => onOwnSsds(c, p))
+        .map((p) => p.id);
+    };
+    expect(asked(zfs)).toEqual(['vm-zfs']);
+    expect(asked((x) => (zfs(x), extra(x)))).toEqual(['vm-zfs', 'scratch']);
+    expect(asked((x) => void (x.storage.primary = 'ceph'))).toEqual(['vm-pool']);
+    expect(asked((x) => void (x.storage.primary = 'shared-block'))).toEqual([]);
+    expect(asked((x) => ((x.storage.primary = 'shared-block'), extra(x)))).toEqual(['scratch']);
   });
 
   it('names LVM-thin only for a single server', () => {

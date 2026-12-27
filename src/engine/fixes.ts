@@ -205,7 +205,11 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     const n = first(more, (x) => x <= MAX_OSDS_PER_NODE && solved(next(x)));
     return n ? next(n) : null;
   },
-  enterpriseSsd: (c) => withStorage(c, { dataSsd: 'enterprise' }),
+  enterpriseSsd: (c) =>
+    withStorage(c, {
+      dataSsd: 'enterprise',
+      extra: c.storage.extra.map((e) => (e.ssd ? { ...e, ssd: 'enterprise' as const } : e)),
+    }),
   enterpriseBoot: (c) => withStorage(c, { bootSsd: 'enterprise' }),
   ssdMedia: (c) =>
     c.storage.ceph.nodes
@@ -224,7 +228,13 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   twoPaths: (c) => withStorage(c, { multipathPaths: 2 }),
   witness: (c) => withStorage(c, { sanMirror: { ...c.storage.sanMirror, witness: true } }),
   frr: (c) => withStorage(c, { meshMode: 'frr-openfabric' }),
-  storageBoth: (c) => withStorage(c, { sharedDualUplink: true }),
+  storageBoth: (c) =>
+    withStorage(c, {
+      sharedDualUplink: true,
+      extra: c.storage.extra.map((e) =>
+        e.uplink ? { ...e, uplink: { ...e.uplink, dual: true } } : e,
+      ),
+    }),
   pbs: (c) => withBackup(c, { solution: 'pbs', pbsPlacement: 'dedicated' }),
   // On running servers it is there already or not: the design is corrected, nothing is built.
   otherBackup: (c) => (c.meta.running ? null : withBackup(c, { solution: 'other' })),

@@ -88,7 +88,8 @@ const APPLIES: Record<string, Applies> = {
   'storage.local-ha': ha,
   'storage.local-single': cluster,
   'storage.local-zfs-boot': zfs,
-  'storage.capacity': (c) => c.storage.primary !== 'ceph',
+  'storage.capacity': (c) =>
+    c.storage.primary !== 'ceph' || c.storage.extra.some((e) => e.kind !== 'ceph' && e.dataTb),
   'storage.multipath': san,
   'storage.shared-lvm': san,
   'spof.nas': (c) => c.storage.primary === 'shared-file',
@@ -158,15 +159,17 @@ const NEEDS: Record<string, Missing> = {
   'ceph.capacity': (c) =>
     c.storage.ceph.plannedDataTb === 0 ? 'storage.ceph.plannedDataTb' : null,
   'storage.capacity': (c) =>
-    c.storage.plannedDataTb === 0
-      ? 'storage.plannedDataTb'
-      : storageCapacity(c) === null
-        ? c.storage.primary === 'local'
-          ? 'storage.local.sizeTb'
-          : c.storage.primary === 'zfs-replication'
-            ? 'storage.zfs.systemDiskTb'
-            : 'storage.sharedCapacityTb'
-        : null,
+    c.storage.primary === 'ceph'
+      ? null
+      : c.storage.plannedDataTb === 0
+        ? 'storage.plannedDataTb'
+        : storageCapacity(c) === null
+          ? c.storage.primary === 'local'
+            ? 'storage.local.sizeTb'
+            : c.storage.primary === 'zfs-replication'
+              ? 'storage.zfs.systemDiskTb'
+              : 'storage.sharedCapacityTb'
+          : null,
   'backup.datastore-size': (c) =>
     c.backup.pbsDiskTb === 0
       ? 'backup.pbsDiskTb'

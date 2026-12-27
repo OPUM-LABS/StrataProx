@@ -1,9 +1,10 @@
 import { channelsOf } from './notifications.ts';
-import { zfsForGuests } from './zfsAdvice.ts';
+import { zfsHelps } from './zfsAdvice.ts';
 import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
-import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
+import { hasCeph, onEthernet, planStorages, storageDetails } from '../model/extraStorage.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { ProjectConfig } from '../model/schema.ts';
+import { kindOf, PRIMARY_OF } from '../model/storageEdit.ts';
 import type { WizardStep } from '../lib/routes.ts';
 
 /**
@@ -30,13 +31,19 @@ const pbs = { via: 'backup.solution', on: usesPbs };
 const ceph = { via: 'storage.primary', on: hasCeph };
 const primary = (...kinds: ProjectConfig['storage']['primary'][]) => ({
   via: 'storage.primary',
-  on: (c: ProjectConfig) => kinds.includes(c.storage.primary),
+  on: (c: ProjectConfig) => planStorages(c).some((p) => kinds.includes(PRIMARY_OF[kindOf(p)])),
 });
 const zfs = primary('zfs-replication');
-const zfsOwn = {
+const zfsOn = (place: 'own' | 'system') => ({
   via: 'storage.zfs.place',
-  on: (c: ProjectConfig) => zfs.on(c) && c.storage.zfs.place === 'own',
-};
+  on: (c: ProjectConfig) =>
+    planStorages(c).some(
+      (p) =>
+        (p.kind === 'zfs-replication' || p.kind === 'local-zfs') &&
+        storageDetails(c, p).place === place,
+    ),
+});
+const zfsOwn = zfsOn('own');
 const cluster = {
   via: 'cluster.deployment',
   on: (c: ProjectConfig) => c.cluster.deployment === 'cluster',
@@ -373,7 +380,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'storage.primary',
     step: 'storage',
-    label: (t) => t.storage.step.primaryLabel,
+    label: (t) => t.storage.list.kindQuestion,
     words: 'storage ceph san nas zfs lvm local lokal shared datastore disk festplatte speicher',
   },
   {
@@ -495,15 +502,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'storage',
     label: (t) => `ZFS: ${t.storage.capacity.systemDisk}`,
     words: 'pool rpool boot',
-    via: 'storage.zfs.place',
-    on: (c) => zfs.on(c) && c.storage.zfs.place === 'system',
-  },
-  {
-    field: 'storage.local.type',
-    step: 'storage',
-    label: (t) => t.storage.capacity.localType,
-    words: 'local lvm-thin directory lokal verzeichnis',
-    ...primary('local'),
+    ...zfsOn('system'),
   },
   {
     field: 'storage.local.place',
@@ -577,7 +576,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words:
       'arc l2arc slog zil log special device vdev metadata ram memory arbeitsspeicher cache zfs_arc_max',
     via: 'storage.primary',
-    on: zfsForGuests,
+    on: zfsHelps,
   },
   {
     field: 'storage.dedicatedStorageNetwork',

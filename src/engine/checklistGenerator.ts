@@ -9,9 +9,17 @@ import {
   cephStorage,
   hasCeph,
   planStorages,
-  ZFS_POOL,
   type PlanStorage,
+  disksOn,
+  iscsiId,
+  isLocal,
+  mainContent,
   mainStorageId,
+  nasShare,
+  sanVolumeGroup,
+  storageDetails,
+  storageNodes,
+  zfsReplication,
 } from '../model/extraStorage.ts';
 import type { Derived } from '../model/derive.ts';
 import {
@@ -31,7 +39,7 @@ import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { cephCapacity, describeHosts, describeLayout, cephRelease } from './cephCapacity.ts';
-import { describeZfs, zpoolCreate } from './storageCapacity.ts';
+import { describeZfs, otherDisks, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
@@ -679,11 +687,12 @@ const STEPS: StepDef[] = [
     build: (x) => {
       const t = x.t['storage.zfs-pools'];
       const { zfs, bootDisk } = x.c.storage;
+      const main = planStorages(x.c)[0]!;
       if (zfs.place === 'own')
         return {
           title: t.title,
           detail: t.detailOwn(describeZfs(x.c, x.locale), x.d.isCluster),
-          commands: `${zpoolCreate(zfs, ZFS_POOL)}   ${t.everyNode}\nzpool status ${ZFS_POOL}\npvesm add zfspool ${ZFS_POOL} --pool ${ZFS_POOL} --sparse 1 --content images,rootdir   ${t.once}`,
+          commands: poolCommands(x, main, true),
         };
       // The installer made the pool with the mirrored boot disks.
       if (bootDisk === 'zfs-mirror')
@@ -704,7 +713,12 @@ const STEPS: StepDef[] = [
       const { type, place } = x.c.storage.local;
       const id = mainStorageId(x.c);
       if (place === 'own') {
-        const own = localDisks(x, type === 'dir' ? 'local-dir' : 'local-lvm', id, 'images,rootdir');
+        const own = localDisks(
+          x,
+          type === 'dir' ? 'local-dir' : 'local-lvm',
+          id,
+          mainContent(x.c).join(','),
+        );
         return { title: t.titleOwn(id), detail: t.detailOwn[type], commands: own };
       }
       return {
@@ -755,7 +769,8 @@ const STEPS: StepDef[] = [
   {
     id: 'storage.zfs-replication',
     phase: 'storage',
-    when: (x) => x.c.storage.primary === 'zfs-replication' && x.d.isCluster,
+    when: (x) =>
+      x.c.storage.primary === 'zfs-replication' && x.d.isCluster && zfsReplication(x.c) !== 'no',
     build: (x) => {
       const t = x.t['storage.zfs-replication'];
       const rooms = isTwoSites(x.c)
@@ -826,7 +841,7 @@ const STEPS: StepDef[] = [
     build: ({ t, c }) => ({
       title: t['storage.iscsi'].title,
       detail: t['storage.iscsi'].detail,
-      commands: `pvesm add iscsi san-iscsi --portal ${c.storage.sharedAddresses[0] || '<PORTAL-IP>'} --target <IQN> --content none\niscsiadm -m session`,
+      commands: `pvesm add iscsi ${iscsiId(mainStorageId(c))} --portal ${c.storage.sharedAddresses[0] || '<PORTAL-IP>'} --target <IQN> --content none\niscsiadm -m session`,
     }),
   },
   {
@@ -939,10 +954,10 @@ const STEPS: StepDef[] = [
     id: 'storage.nvme-lvm',
     phase: 'storage',
     when: (x) => nvmeSan(x.c) !== null,
-    build: ({ t }) => ({
+    build: ({ t, c }) => ({
       title: t['storage.nvme-lvm'].title,
       detail: t['storage.nvme-lvm'].detail,
-      commands: `ls -l /dev/disk/by-id/ | grep nvme-eui   ${t['storage.nvme-lvm'].euiComment}\npvcreate /dev/disk/by-id/nvme-eui.<EUI>\nvgcreate vg-san /dev/disk/by-id/nvme-eui.<EUI>\npvesm add lvm san-lvm --vgname vg-san --shared 1 --content images,rootdir`,
+      commands: `ls -l /dev/disk/by-id/ | grep nvme-eui   ${t['storage.nvme-lvm'].euiComment}\npvcreate /dev/disk/by-id/nvme-eui.<EUI>\n${mainSanCommands(c, '/dev/disk/by-id/nvme-eui.<EUI>')}`,
     }),
   },
   {
@@ -971,11 +986,10 @@ const STEPS: StepDef[] = [
     id: 'storage.shared-lvm',
     phase: 'storage',
     when: (x) => x.c.storage.primary === 'shared-block' && !isNvme(x.c.storage.sharedBlockProtocol),
-    build: ({ t }) => ({
+    build: ({ t, c }) => ({
       title: t['storage.shared-lvm'].title,
       detail: t['storage.shared-lvm'].detail,
-      commands:
-        'pvcreate /dev/mapper/<mpath>\nvgcreate vg-san /dev/mapper/<mpath>\npvesm add lvm san-lvm --vgname vg-san --shared 1 --content images,rootdir',
+      commands: `pvcreate /dev/mapper/<mpath>\n${mainSanCommands(c, '/dev/mapper/<mpath>')}`,
     }),
   },
   {
@@ -989,8 +1003,8 @@ const STEPS: StepDef[] = [
       detail: x.t['storage.nas'].detail,
       commands:
         x.c.storage.sharedFileProtocol === 'nfs'
-          ? `pvesm add nfs nas-vm --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --export /export/pve --content images,rootdir`
-          : `pvesm add cifs nas-vm --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --share pve --username <user> --password --content images,rootdir`,
+          ? `pvesm add nfs ${mainStorageId(x.c)} --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --export /export/${nasShare(mainStorageId(x.c))} --content ${mainContent(x.c).join(',')}`
+          : `pvesm add cifs ${mainStorageId(x.c)} --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --share ${nasShare(mainStorageId(x.c))} --username <user> --password --content ${mainContent(x.c).join(',')}`,
     }),
   },
 
@@ -2078,6 +2092,14 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
   const content = p.content.join(',');
   const holds = p.content.map((c) => x.contents[c]).join(', ');
   const base = { id: `storage.extra.${p.id}`, phase: 'storage' as const };
+  const { place, disks } = storageDetails(x.c, p);
+  if (isLocal(p) && place === 'system')
+    return {
+      ...base,
+      title: t.systemTitle(p.id),
+      detail: t.systemDetail(holds),
+      commands: systemStorage(x, p, content),
+    };
   switch (p.kind) {
     case 'shared-file': {
       const nfs = p.fileProtocol === 'nfs';
@@ -2086,8 +2108,8 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
         title: t.nasTitle(p.id, nfs ? 'NFS' : 'SMB/CIFS'),
         detail: t.nasDetail(holds),
         commands: nfs
-          ? `pvesm add nfs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --export /export/${p.id} --content ${content}`
-          : `pvesm add cifs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --share ${p.id} --username <user> --password --content ${content}`,
+          ? `pvesm add nfs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --export /export/${nasShare(p.id)} --content ${content}`
+          : `pvesm add cifs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --share ${nasShare(p.id)} --username <user> --password --content ${content}`,
       };
     }
     case 'shared-block':
@@ -2097,7 +2119,9 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
         ...base,
         title: t.zfsTitle(p.id),
         detail: t.zfsDetail(holds),
-        commands: `zpool create -o ashift=12 ${p.id} mirror /dev/disk/by-id/<DISK-1> /dev/disk/by-id/<DISK-2>   ${t.everyNode}\npvesm add zfspool ${p.id} --pool ${p.id} --sparse 1 --content ${content}   ${t.once}`,
+        commands: disks
+          ? poolCommands(x, p, false)
+          : `zpool create -o ashift=12 ${p.id} mirror /dev/disk/by-id/<DISK-1> /dev/disk/by-id/<DISK-2>   ${t.everyNode}\npvesm add zfspool ${p.id} --pool ${p.id} --sparse 1 --content ${content}   ${t.once}`,
       };
     case 'local-lvm':
       return {
@@ -2118,6 +2142,39 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
   }
 }
 
+/** The volume group on the main SAN and the storage on it. */
+const mainSanCommands = (c: ProjectConfig, device: string): string => {
+  const id = mainStorageId(c);
+  const vg = sanVolumeGroup(id);
+  return `vgcreate ${vg} ${device}\npvesm add lvm ${id} --vgname ${vg} --shared 1 --content ${mainContent(c).join(',')}`;
+};
+
+/** A ZFS pool on every server, with other disks where a server has others, and its storage. */
+function poolCommands(x: Ctx, p: PlanStorage, status: boolean): string {
+  const t = x.t['storage.zfs-pools'];
+  const { layout, disks } = storageDetails(x.c, p);
+  const others = otherDisks(x.c, p);
+  const usual = storageNodes(x.c, p).length > others.length;
+  const host = (n: number) => x.nodes[n - 1]?.hostname ?? hostName(x.c, n);
+  return [
+    ...(usual
+      ? [
+          `${zpoolCreate(layout, disks!.disks, p.id)}   ${others.length ? t.otherNodes : t.everyNode}`,
+        ]
+      : []),
+    ...others.map(
+      (n) =>
+        `${zpoolCreate(layout, disksOn(x.c, p, n)!.disks, p.id)}   # ${x.t['storage.extra'].onNodes(host(n))}`,
+    ),
+    ...(status ? [`zpool status ${p.id}`] : []),
+    `pvesm add zfspool ${p.id} --pool ${p.id} --sparse 1 --content ${p.content.join(',')}   ${t.once}`,
+  ].join('\n');
+}
+
+/** What the installer made on the boot disks, set to hold what is planned. */
+const systemStorage = (x: Ctx, p: PlanStorage, content: string): string =>
+  `pvesm set ${p.id} --content ${content}   ${x.t['storage.extra'].once}\npvesm status --storage ${p.id}   ${x.t['storage.extra'].everyNode}`;
+
 /** LVM-thin or a directory on a disk of every server, then the storage itself. */
 function localDisks(x: Ctx, kind: 'local-lvm' | 'local-dir', id: string, content: string) {
   const t = x.t['storage.extra'];
@@ -2135,7 +2192,7 @@ function extraSan(
 ): Omit<ChecklistStep, 'id' | 'phase'> {
   const t = x.t['storage.extra'];
   const proto = p.blockProtocol;
-  const vg = `vg-${p.id}`;
+  const vg = sanVolumeGroup(p.id);
   const lvm = (dev: string) =>
     [
       `pvcreate ${dev}   ${t.oneNode}`,
@@ -2180,7 +2237,7 @@ function extraSan(
   }
   const hostSide =
     proto === 'iscsi'
-      ? `pvesm add iscsi ${p.id}-iscsi --portal ${p.addresses[0] || `<${p.id.toUpperCase()}-PORTAL>`} --target <IQN> --content none\niscsiadm -m session`
+      ? `pvesm add iscsi ${iscsiId(p.id)} --portal ${p.addresses[0] || `<${p.id.toUpperCase()}-PORTAL>`} --target <IQN> --content none\niscsiadm -m session`
       : proto === 'fc'
         ? `cat /sys/class/fc_host/host*/port_name   ${x.t['storage.fc'].wwpnComment}`
         : `cat /sys/class/scsi_host/host*/host_sas_address   ${x.t['storage.sas'].addressComment}`;

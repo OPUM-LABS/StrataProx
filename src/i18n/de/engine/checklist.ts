@@ -346,6 +346,7 @@ export const checklist: Translation<typeof en> = {
     detailOwn: (disks: string, cluster: boolean) =>
       `${disks}. Den Pool auf jedem Server unter demselben Namen anlegen${cluster ? ', das braucht die Replikation' : ''}, dann den Speicher einmal für den ganzen Cluster hinzufügen.`,
     everyNode: '# auf jedem Server',
+    otherNodes: '# auf den anderen Servern',
     once: '# einmal',
     title: 'Identische ZFS-Pools auf jedem Server anlegen',
     detail: (cluster: boolean) =>
@@ -493,6 +494,9 @@ export const checklist: Translation<typeof en> = {
     lvmTitle: (id) => `${id} anlegen, ein LVM-Thin-Pool auf jedem Server`,
     lvmDetail: (holds) =>
       `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+    systemTitle: (id) => `${id} auf den Boot-Disks nutzen`,
+    systemDetail: (holds) =>
+      `Der Installer hat ihn auf den Boot-Disks jedes Servers angelegt. Darauf liegen ${holds}. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
     everyNode: '# auf jedem Server',
     onNodes: (hosts) => `auf ${hosts}`,
     oneNode: '# auf NUR einem Server',

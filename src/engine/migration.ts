@@ -1,5 +1,5 @@
 import type { ProjectConfig } from '../model/schema.ts';
-import { plannedDataTb } from './storageCapacity.ts';
+import { guestsDataTb } from './storageCapacity.ts';
 
 /**
  * Moving the VMs from VMware with the importer of Proxmox VE, or from Hyper-V by exporting
@@ -26,7 +26,7 @@ export const fromHyperv = (config: ProjectConfig): boolean => config.migration.s
 
 /** The data that move: of the VMs on the list, else what the design reckons with. */
 export const migrationTb = (config: ProjectConfig): number | null =>
-  config.migration.gb ? config.migration.gb / 1000 : plannedDataTb(config);
+  config.migration.gb ? config.migration.gb / 1000 : guestsDataTb(config);
 
 /**
  * What to reckon with: disks, the old hosts and the import itself leave a quarter to a half of the

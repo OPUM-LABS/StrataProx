@@ -3,7 +3,6 @@ import type { Translation } from '../types.ts';
 
 export const storage: Translation<typeof en> = {
   step: {
-    primaryLabel: 'Wo liegen die VM-Disks?',
     suits: {
       'zfs-replication':
         'Passt zu 2 bis 5 Servern, kleinem Budget und VMs, die beim Ausfall eines Servers die letzten Minuten verlieren dürfen.',
@@ -31,13 +30,9 @@ export const storage: Translation<typeof en> = {
         'NFS- oder SMB/CIFS-Freigabe für alle Server. Einfach, aber das NAS muss selbst hochverfügbar sein.',
     },
     extra: {
-      title: 'Weiterer Speicher',
-      intro:
-        'Speicher neben dem Hauptspeicher, jeder mit eigenem Inhalt: z. B. eine NFS-Freigabe für ISOs und Backups neben Ceph, oder lokales ZFS für Scratch-VMs neben einem SAN.',
-      none: 'Kein weiterer Speicher: Der Hauptspeicher nimmt alles auf.',
+      title: 'Weitere Speicher',
       add: 'Speicher hinzufügen',
       remove: (id) => `${id} entfernen`,
-      kind: 'Typ',
       kinds: {
         'shared-file': 'NAS',
         'shared-block': 'SAN',
@@ -45,14 +40,6 @@ export const storage: Translation<typeof en> = {
         'local-zfs': 'Lokales ZFS',
         'local-lvm': 'Lokales LVM-thin',
         'local-dir': 'Lokales Verzeichnis',
-      },
-      kindsShort: {
-        'shared-file': 'NAS',
-        'shared-block': 'SAN',
-        ceph: 'Ceph',
-        'local-zfs': 'ZFS',
-        'local-lvm': 'LVM-thin',
-        'local-dir': 'Verzeichnis',
       },
       kindDesc: {
         'shared-file': 'Eine NFS- oder SMB-Freigabe, die alle Server einbinden',
@@ -67,16 +54,13 @@ export const storage: Translation<typeof en> = {
         cephCluster: 'Ceph braucht einen Cluster aus mehreren Servern.',
       },
       id: 'Speicher-ID',
-      idHint: 'Der Name in Proxmox VE (Rechenzentrum → Storage).',
       idFormat: 'ein Kleinbuchstabe, dann Kleinbuchstaben, Ziffern und Bindestriche (höchstens 32)',
       idProblem: {
-        reserved: (id) => `${id} ist bereits von Proxmox VE oder dem Hauptspeicher belegt.`,
+        reserved: (id) => `${id} ist bereits von Proxmox VE oder einem anderen Speicher belegt.`,
         duplicate: (id) => `${id} ist doppelt vergeben.`,
       },
       content: 'Enthält',
       servers: 'Vorhanden auf',
-      contentHint:
-        'Blockspeicher (SAN, Ceph, ZFS, LVM-thin) nimmt nur Disks von VMs und Containern auf.',
       contents: {
         images: 'VM-Disks',
         rootdir: 'Container-Disks',
@@ -85,8 +69,6 @@ export const storage: Translation<typeof en> = {
         backup: 'Backups',
         snippets: 'Snippets',
       },
-      max: (n) => `Höchstens ${n} weitere Speicher.`,
-      count: (n) => (n === 1 ? '1 weiterer Speicher' : `${n} weitere Speicher`),
     },
     metro: {
       arrays: 'Arrays',
@@ -233,7 +215,6 @@ export const storage: Translation<typeof en> = {
     },
     bootSize: 'Grösse einer Boot-Disk (GB)',
     bootSizeHint: 'Proxmox VE selbst braucht wenig; 480 GB lassen Platz für Logs und ISO-Dateien.',
-    bootSizeSystem: 'Die VMs liegen auf den Boot-Disks: Ihre Grösse steht unten beim VM-Speicher.',
     bootLabel: 'Proxmox-VE-Boot-Disk',
     bootMirror: 'ZFS-RAID1-Mirror',
     bootMirrorDesc: 'Zwei Disks, im Installer auswählbar. Übersteht einen Disk-Ausfall.',
@@ -279,12 +260,83 @@ export const storage: Translation<typeof en> = {
     pve8After: 'ausrollen (im Plan erzeugt).',
     corosyncOff: 'Corosync nicht über die reinen Mesh-Verbindungen führen.',
   },
+  list: {
+    kinds: {
+      'local-zfs': 'ZFS in jedem Server',
+      'local-lvm': 'LVM-thin in jedem Server',
+      'local-dir': 'Verzeichnis in jedem Server',
+      ceph: 'Ceph über die Server verteilt',
+      'shared-block': 'SAN',
+      'shared-file': 'NAS',
+    },
+    kindQuestion: 'Welche Art von Speicher?',
+    changeKind: 'Typ ändern',
+    cancel: 'Abbrechen',
+    newVms: 'Hierhin kommen neue VMs',
+    newVmsHint:
+      'StrataProx schlägt diesen Speicher für neue VMs vor und prüft die Hochverfügbarkeit danach. Proxmox VE selbst kennt keine solche Markierung: Jede VM kann auf jedem Speicher liegen.',
+    makeMain: 'Für neue VMs nutzen',
+    noMain: {
+      metro: 'Ein gespiegeltes Paar von SANs muss der Speicher für neue VMs bleiben.',
+    },
+    noRemove: {
+      last: 'Neue VMs brauchen einen Speicher. Füge zuerst einen anderen für sie hinzu, oder ändere den Typ von diesem.',
+      metro:
+        'Ein gespiegeltes Paar von SANs muss der Speicher für neue VMs bleiben. Stelle es zuerst auf ein Array um.',
+    },
+    rename: (id) => `${id} umbenennen`,
+    nameDone: 'Fertig',
+    nameSystem: 'Diesen Namen vergibt der Installer; er ist auf jedem Server gleich.',
+    nameThere:
+      'Der Speicher ist unter diesem Namen eingerichtet, und Proxmox VE kann keinen umbenennen. Ist dir der Name wichtig, füge einen neuen hinzu und zieh die VMs dorthin um.',
+    sizeOpen: 'Grösse nicht angegeben',
+    usable: (tb) => `${tb} nutzbar`,
+    planned: (data, tb, state) =>
+      `${data} von ${tb} geplant${state === 'full' ? ': passt nicht' : state === 'over' ? ': zu wenig Reserve' : ''}`,
+    atMost: (tb) => `Höchstens ${tb} einplanen`,
+    max: (n) => `Höchstens ${n} Speicher.`,
+    staysLocal:
+      'Die VMs darauf liegen nur auf dem Server, auf dem sie laufen: Fällt er aus, stehen sie, bis er zurück ist.',
+    copies: 'Die VMs auf einen anderen Server kopieren',
+    copiesHint:
+      'ZFS-Replikation, alle 15 Minuten: Fällt ein Server aus, starten die VMs auf einem anderen mit der letzten Kopie.',
+    cacheNotNeeded: 'Keine zusätzliche Disk für einen Cache nötig',
+    address: 'Adresse',
+    portal: (n) => `Adresse von Pfad ${n}`,
+    addressHint: 'Dieselbe wie unter Netzwerk → Namen & Adressen.',
+    toDisks: 'Zu seinen Disks',
+  },
+  disks: {
+    every: 'In jedem Server',
+    one: 'Im Server',
+    everyHint:
+      'Was hier steht, gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server.',
+    perServer: 'Server für Server',
+    other: 'Andere Disks',
+    otherOn: (host) => `Andere Disks in ${host}`,
+    close: 'Schliessen',
+    differs: 'hat andere Disks',
+    same: (n) => `${n} gleiche Server:`,
+    otherIn: 'Andere Disks in …',
+    asOthers: 'Wie die anderen',
+    system: 'System',
+    boot: { 'zfs-mirror': '2 Disks, gespiegelt', 'hw-raid': 'Hardware-RAID 1', single: '1 Disk' },
+    alsoHolds: (id) => `darauf liegt auch ${id}`,
+    sizeShared: (id) =>
+      `Die VMs von ${id} liegen auf denselben Disks: Die Grösse gilt für beides. Auch Proxmox VE selbst braucht etwas davon.`,
+    media: { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' },
+    grade: { enterprise: 'Enterprise', consumer: 'Consumer', unknown: 'Klasse offen' },
+    gradeAria: (id) => `Klasse der SSDs: ${id}`,
+    consumerNote: 'nutzt sich schneller ab',
+    countAria: (id, where) => `Disks für ${id}, ${where}`,
+    sizeAria: (id, where) => `Grösse einer Disk für ${id} in TB, ${where}`,
+    mediaAria: (id, where) => `Art der Disks für ${id}, ${where}`,
+    enter: 'Disks eingeben',
+    notGiven: 'Disks nicht angegeben',
+    group: (n, size, kind) => `${n} × ${size} ${kind}`,
+  },
   capacity: {
-    zfsTitle: 'ZFS-Disks & Kapazität',
-    zfsDescription: 'Jeder Server bekommt den gleichen Pool.',
     localTitle: 'Lokale Disks & Kapazität',
-    localDescription:
-      'Jeder Server hat einen Speicher mit dem gleichen Namen, aber seine eigenen VMs darauf.',
     localType: 'Art des Speichers',
     localTypes: { 'lvm-thin': 'LVM-thin', dir: 'Verzeichnis' },
     localPlaces: { own: 'auf eigenen Disks', system: 'auf den Boot-Disks' },
@@ -294,11 +346,6 @@ export const storage: Translation<typeof en> = {
     },
     localSize: 'Nutzbarer Platz pro Server (TB, optional)',
     localSizeHint: 'Was Proxmox VE als Grösse des Speichers anzeigt.',
-    sharedTitle: 'Kapazität',
-    sharedDescription: {
-      san: 'Optional: prüft, ob die geplanten Daten auf das SAN passen.',
-      nas: 'Optional: prüft, ob die geplanten Daten auf das NAS passen.',
-    },
     place: 'Wo liegen die VMs?',
     placeOwn: 'Auf eigenen Disks',
     placeOwnDesc: 'Getrennt vom System: einfacher zu erweitern und zu ersetzen.',
@@ -306,7 +353,6 @@ export const storage: Translation<typeof en> = {
     placeSystemDesc:
       'Keine zusätzlichen Disks. Für kleine Umgebungen; VMs und System teilen sich den Platz.',
     disks: 'Disks pro Server',
-    disksHint: 'Boot-Disks nicht mitgezählt.',
     oddDisks: 'Mirrors brauchen Paare: Eine Disk bleibt ungenutzt.',
     layout: 'Pool-Aufbau',
     layouts: { mirror: 'Mirror', raidz1: 'RAIDZ1', raidz2: 'RAIDZ2' },
@@ -321,11 +367,10 @@ export const storage: Translation<typeof en> = {
     sharedMetroHint: 'Von einem Array: Beide enthalten dieselben Daten.',
     rawSub: (servers, pool) =>
       servers === 1 ? `${pool} im Pool` : `${servers} Server, je Pool ${pool}`,
+    rawMixed: (servers) => `${servers} Server mit verschiedenen Pools`,
     usableReplicated: 'mit einem Replikat pro VM',
     usableTwoRooms: 'jeder Raum fasst alle VMs',
     usableAlone: 'für VMs',
-    planAtMostSub: (percent) => `${percent} der nutzbaren Kapazität`,
-    barScale: (safe) => `bis ${safe} einplanen · Rest ist Reserve`,
     noteTwoRooms:
       'Die Server stehen in zwei Räumen. Damit alles weiterläuft, wenn einer ausfällt, braucht jeder Raum Platz für alle VMs: Der kleinere bestimmt die Grenze.',
     noteReplica:
@@ -339,14 +384,8 @@ export const storage: Translation<typeof en> = {
     pool: (n, size, media, layout) => `${n} × ${size} ${media} pro Server (${layout})`,
   },
   ceph: {
-    title: 'Ceph-Disks & Kapazität',
-    description:
-      'Das Standard-OSD-Layout gilt für jeden Server, sofern unten kein eigenes festgelegt ist. Die Berechnung geht von einem replizierten Pool mit Failure Domain „host“ aus.',
-    osdsPerNodeDefault: 'OSD-Disks pro Server (Standard)',
     osdsPerNode: 'OSD-Disks pro Server',
-    osdsHint: 'Ein OSD pro Datendisk; Boot-Disks nicht mitgezählt.',
     diskSize: 'Disk-Grösse (TB)',
-    diskSizeHint: 'Wie auf dem Laufwerk angegeben, z. B. 1,92, 3,84 oder 7,68.',
     diskType: 'Disk-Typ',
     replicas: 'Kopien pro Objekt (Pool-Size)',
     replicas3: '3 (Size 3 / Min 2)',
@@ -362,31 +401,11 @@ export const storage: Translation<typeof en> = {
     usable: 'Nutzbar',
     usableSub: (copies, tib) => `÷ ${copies} Kopien · ${tib}`,
     planAtMost: 'Höchstens einplanen',
-    planAtMostSub: (percent, tib) => `${percent} der nutzbaren Kapazität · ${tib}`,
-    plannedData: 'Geplante Daten',
-    notSpecified: 'nicht angegeben',
-    ofUsable: (percent) => `${percent} der nutzbaren Kapazität`,
     barScale: (safe, nearfull, full) => `sicher ${safe} · nearfull ${nearfull} · full ${full}`,
     noSelfHealing: (nodes, copies) =>
       `Mit ${nodes} Servern und ${copies} Kopien kann ein ausgefallener Server nicht anderswo wiederhergestellt werden; die Daten bleiben degradiert, bis er zurückkehrt.`,
     stranded: (tb) =>
       `${tb} Brutto-Kapazität auf den grösseren Servern sind nie nutzbar: Jeder Server hält höchstens eine Kopie jedes Objekts.`,
     perNodeTitle: 'Server mit abweichenden Disks',
-    customisedCount: (custom, nodes) => `${custom} von ${nodes} angepasst`,
-    allDefault: 'alle Server nutzen den Standard',
-    colNode: 'Server',
-    colOsds: 'OSD-Disks',
-    colSize: 'Grösse (TB)',
-    colType: 'Typ',
-    colRaw: 'Brutto',
-    colActions: 'Aktionen',
-    osdsOn: (host) => `OSD-Disks auf ${host}`,
-    sizeOn: (host) => `Disk-Grösse auf ${host} in TB`,
-    typeOn: (host) => `Disk-Typ auf ${host}`,
-    defaultLayout: (layout) => `Standard · ${layout}`,
-    useDefaultFor: (host) => `Standard-Disks für ${host} verwenden`,
-    customiseFor: (host) => `Disks von ${host} anpassen`,
-    useDefault: 'Standard verwenden',
-    customise: 'Anpassen',
   },
 };

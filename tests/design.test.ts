@@ -153,7 +153,7 @@ describe('a section in one line', () => {
     expect(open.sort()).toEqual(
       [
         ...['purpose', 'mode', 'servers', 'ha', 'compute', 'ports', 'switch-ports', 'networks'],
-        ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
+        ...['storage', 'disks', 'backup', 'alerts', 'admins'],
         ...['racks', 'power'],
       ].sort(),
     );
@@ -191,10 +191,11 @@ describe('the order of the steps', () => {
     cluster: ['ClusterStep', 'MigrationSection', 'LicensingSection', 'WindowsSection'],
     storage: [
       'StorageStep',
-      'CephCapacitySection',
-      'StorageCapacitySection',
-      'ExtraStorageSection',
-      'SsdQuestion',
+      'StoragesSection',
+      'StorageCard',
+      'DisksSection',
+      'SsdWearSection',
+      'ZfsCacheSection',
     ],
     network: [
       'NetworkStep',
@@ -252,10 +253,7 @@ describe('the order of the steps', () => {
     const read = (name: string) => readFileSync(`src/components/wizard/${name}.tsx`, 'utf8');
     const ORDER = {
       ClusterStep: ['compute', 'features', 'ha', 'migration', 'licensing', 'windows'],
-      StorageStep: [
-        ...['boot', 'storage', 'storage-capacity', 'ceph-capacity'],
-        ...['extra-storage', 'ssd-wear', 'zfs-cache'],
-      ],
+      StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
     };
     const c = createDefaultConfig();
@@ -449,13 +447,12 @@ describe('the summary after the last step', () => {
     const c = createDefaultConfig();
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
-      ...['purpose', 'mode', 'servers', 'compute', 'ha', 'storage', 'ceph-capacity', 'ports'],
+      ...['purpose', 'mode', 'servers', 'compute', 'ha', 'storage', 'disks', 'ports'],
       ...['switch-ports', 'networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';
-    expect(lines(c).map((l) => l.id)).toEqual(expect.arrayContaining(['boot', 'storage-capacity']));
-    expect(lines(c).map((l) => l.id)).not.toContain('ceph-capacity');
+    expect(lines(c).find((l) => l.id === 'disks')?.text).toContain('single');
     // Nobody asks how far the servers of a running cluster are.
     c.meta.running = true;
     expect(lines(c).map((l) => l.id)).not.toContain('mode');

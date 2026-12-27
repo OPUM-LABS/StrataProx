@@ -1,5 +1,4 @@
-import { plannedDataTb } from './storageCapacity.ts';
-import { hasCeph } from '../model/extraStorage.ts';
+import { guestsDataTb } from './storageCapacity.ts';
 import type { ProjectConfig, Retention } from '../model/schema.ts';
 
 /**
@@ -63,17 +62,14 @@ export interface BackupSize {
 
 /**
  * The data the backups hold: the backup setting, else what the guests in them have (`guestsTb`,
- * backupGuests.ts), else the planned data of the storage. The checks go without the guests: what
+ * backupGuests.ts), else the planned data of the storages. The checks go without the guests: what
  * nobody entered is no reason to call a datastore too small.
  */
 export function backupDataTb(config: ProjectConfig, guestsTb = 0): number | null {
   const own = config.backup.dataTb;
   if (own > 0) return own;
   if (guestsTb > 0) return guestsTb;
-  const main = plannedDataTb(config);
-  if (main !== null) return main;
-  const ceph = hasCeph(config) ? config.storage.ceph.plannedDataTb : 0;
-  return ceph > 0 ? ceph : null;
+  return guestsDataTb(config);
 }
 
 /** Null when the data size is unknown or nothing is ever pruned. */

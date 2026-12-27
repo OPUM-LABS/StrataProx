@@ -181,8 +181,8 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
   if (plan.derived.hasQDevice) add('qdevice', 'qdevice', qdeviceDualHomed(config) ? 2 : 1, '1G');
   const link = plan.assignments.find((a) => a.role === 'storage')?.link;
   const storageSpeed = plan.links.find((l) => l.name === link)?.members[0]?.speed ?? top;
-  const both = storageDualHomed(config) ? 2 : 1;
   for (const p of planStorages(config).filter(onEthernet)) {
+    const both = storageDualHomed(config, p) ? 2 : 1;
     if (p.kind === 'shared-file') add('nas', `nas-${p.id}`, both, storageSpeed, p.id);
     if (p.kind === 'shared-block') {
       const arrays = p.main && isMetro(config.storage) ? 2 : 1;

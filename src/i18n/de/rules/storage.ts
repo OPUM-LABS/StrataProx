@@ -113,10 +113,10 @@ export const storage: Translation<typeof en> = {
       'Ceph über zwei Räume braucht ein Stretch-Setup: vier Kopien, zwei pro Raum, und einen Tiebreaker-Monitor in einem dritten Raum. StrataProx plant das nicht: Der Verlust eines Raums kann Ceph hier stoppen, und die Wiederherstellung läuft über die Räume. Lass Ceph in einem Raum. Für zwei Räume braucht die ZFS-Replikation keine weitere Hardware und verliert höchstens einige Minuten an Daten; ein gespiegeltes SAN-Paar verliert keine und kostet mehr.',
   },
   'storage.extra-id': {
-    label: 'Jeder weitere Speicher hat eine eigene ID',
+    label: 'Jeder Speicher hat einen eigenen Namen',
     title: (ids) => `Speicher-ID vergeben: ${ids}`,
     detail:
-      'Proxmox VE lehnt eine bereits vorhandene Speicher-ID ab. Gib jedem weiteren Speicher eine ID, die weder der Installer (local, local-lvm, local-zfs) noch der Hauptspeicher, der Backup-Server oder die anderen weiteren Speicher verwenden.',
+      'Proxmox VE lehnt eine bereits vorhandene Speicher-ID ab. Gib jedem Speicher einen Namen, den weder der Installer (local, local-lvm, local-zfs) noch der Backup-Server oder ein anderer Speicher verwendet.',
   },
   'storage.extra-ceph': {
     label: 'Höchstens ein Ceph, auf einem Cluster',
@@ -242,7 +242,7 @@ export const storage: Translation<typeof en> = {
     label: 'Die Boot-Disks haben den geplanten Speicher',
     title: 'Kein LVM-thin auf ZFS-Boot-Disks',
     detail:
-      'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Lokales ZFS als Hauptspeicher wählen oder LVM-thin eigene Disks geben.',
+      'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Wähle stattdessen ZFS, oder gib LVM-thin eigene Disks.',
   },
   'storage.capacity': {
     label: 'Der Speicher hat Platz für die geplanten Daten',

@@ -1,4 +1,4 @@
-import { hasCeph, ZFS_POOL } from '../model/extraStorage.ts';
+import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isRouterPair, routerOf } from '../model/router.ts';
@@ -104,11 +104,11 @@ export function failoverTests(
             t.zfsDisk.action(host(s.node)),
             [
               t.on(host(s.node)),
-              `zpool status ${ZFS_POOL}`,
-              `zpool offline ${ZFS_POOL} <DISK>`,
-              `zpool status ${ZFS_POOL}`,
+              `zpool status ${mainStorageId(config)}`,
+              `zpool offline ${mainStorageId(config)} <DISK>`,
+              `zpool status ${mainStorageId(config)}`,
             ],
-            t.zfsDisk.recover(ZFS_POOL),
+            t.zfsDisk.recover(mainStorageId(config)),
           );
         else if (ceph)
           add(

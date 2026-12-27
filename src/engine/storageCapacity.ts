@@ -1,20 +1,26 @@
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { siteOf } from '../model/derive.ts';
-import type { ProjectConfig, ZfsConfig } from '../model/schema.ts';
-import { storageNodes } from '../model/extraStorage.ts';
-import { cephCapacity, formatTb } from './cephCapacity.ts';
+import { hostName } from '../model/naming.ts';
+import type { DiskSet, ProjectConfig, ZfsConfig } from '../model/schema.ts';
+import {
+  disksOn,
+  holdsDisks,
+  planStorages,
+  storageDetails,
+  storageNodes,
+  zfsReplication,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
+import { cephCapacity, formatTb, maxData } from './cephCapacity.ts';
 
 /**
- * Space of the main storage when it is not Ceph (see cephCapacity.ts for that): ZFS pools on
- * the servers from their disks, a SAN or NAS from the usable capacity its vendor states. Pure.
+ * Space of a storage that is not Ceph (see cephCapacity.ts for that): ZFS pools on the servers
+ * from their disks, a SAN or NAS from the usable capacity its vendor states. Pure.
  */
 
 /** Planning target for every storage: room for growth and snapshots, and ZFS slows down above. */
 export const TARGET_FILL = 0.8;
-
-/** Fewest disks each pool layout makes sense with. */
-export const MIN_DISKS: Record<ZfsConfig['layout'], number> = { mirror: 2, raidz1: 3, raidz2: 4 };
 
 /**
  * Share of the raw space VM disks can use. A mirror keeps half. With RAIDZ a VM disk is stored
@@ -36,8 +42,9 @@ export interface StorageCapacity {
   kind: 'zfs' | 'local' | 'san' | 'nas';
   /** All disks together; null for a SAN or NAS, whose disks are the vendor's business. */
   rawTb: number | null;
-  /** ZFS: what the pool of one server holds. */
+  /** ZFS: what the pool of one server holds; the smallest where they differ (`mixed`). */
   poolTb: number | null;
+  mixed?: true;
   /** ZFS on a cluster: every VM is stored a second time, on another server. */
   replicated: boolean;
   /** The copy of each VM stands in the other room, so each room holds all of them. */
@@ -50,24 +57,38 @@ export interface StorageCapacity {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 
 /** The guests' data as planned for the main storage, in TB, or null. */
 export function plannedDataTb(config: ProjectConfig): number | null {
-  const { primary, ceph, plannedDataTb: other } = config.storage;
-  const tb = primary === 'ceph' ? ceph.plannedDataTb : other;
-  return tb > 0 ? tb : null;
+  const { dataTb } = storageDetails(config, planStorages(config)[0]!);
+  return dataTb > 0 ? dataTb : null;
+}
+
+/** The guests' data on all storages together, in TB, or null when none says it. */
+export function guestsDataTb(config: ProjectConfig): number | null {
+  const tb = sum(
+    planStorages(config)
+      .filter(holdsDisks)
+      .map((p) => storageDetails(config, p).dataTb),
+  );
+  return tb > 0 ? round(tb) : null;
 }
 
 /** Space of a main storage other than Ceph; null for Ceph, or when its size is not given. */
-export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
-  const { primary, zfs, local, sharedCapacityTb, bootDisk } = config.storage;
-  if (primary === 'ceph') return null;
+export const storageCapacity = (config: ProjectConfig): StorageCapacity | null =>
+  spaceOf(config, planStorages(config)[0]!);
+
+/** Space of any storage other than Ceph; null for Ceph, or when its size is not given. */
+export function spaceOf(config: ProjectConfig, p: PlanStorage): StorageCapacity | null {
+  if (p.kind === 'ceph') return null;
+  const s = storageDetails(config, p);
   const of = (
     part: Pick<StorageCapacity, 'kind' | 'rawTb' | 'poolTb' | 'replicated' | 'twoRooms'>,
     usableTb: number,
   ): StorageCapacity | null => {
     if (usableTb <= 0) return null;
-    const plannedTb = plannedDataTb(config);
+    const plannedTb = s.dataTb > 0 ? s.dataTb : null;
     return {
       ...part,
       usableTb: round(usableTb),
@@ -76,40 +97,66 @@ export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
       plannedFill: plannedTb === null ? null : plannedTb / usableTb,
     };
   };
-  const n = storageNodes(config).length;
-  if (primary === 'local')
-    return of({ kind: 'local', rawTb: null, poolTb: null, replicated: false }, local.sizeTb * n);
-  if (primary !== 'zfs-replication')
+  const alone = { rawTb: null, poolTb: null, replicated: false };
+  if (p.kind === 'shared-block' || p.kind === 'shared-file')
+    return of({ ...alone, kind: p.kind === 'shared-block' ? 'san' : 'nas' }, s.sizeTb);
+  const servers = storageNodes(config, p);
+  const n = servers.length;
+  const sets = servers.map((node) => disksOn(config, p, node));
+  if (p.kind === 'local-lvm' || p.kind === 'local-dir')
     return of(
-      {
-        kind: primary === 'shared-block' ? 'san' : 'nas',
-        rawTb: null,
-        poolTb: null,
-        replicated: false,
-      },
-      sharedCapacityTb,
+      { ...alone, kind: 'local' },
+      s.disks ? sum(sets.map((d) => (d ? d.disks * d.sizeTb : 0))) : s.sizeTb * n,
     );
-  const replicated = n > 1;
-  const own = zfs.place === 'own';
-  const rawPerServer = own
-    ? zfs.disksPerNode * zfs.diskSizeTb
-    : zfs.systemDiskTb * (bootDisk === 'single' ? 1 : 2);
-  const poolTb = own
-    ? rawPerServer * zfsEfficiency(zfs.layout, zfs.disksPerNode)
-    : zfs.systemDiskTb;
-  const inRoom = ([0, 1] as const).map(
-    (site) => storageNodes(config).filter((node) => siteOf(config, node) === site).length,
+  const replicated = p.kind === 'zfs-replication' && n > 1 && zfsReplication(config) !== 'no';
+  const own = s.place === 'own';
+  if (own && !s.disks) return null;
+  const raw = sets.map((d) =>
+    own ? d!.disks * d!.sizeTb : s.sizeTb * (config.storage.bootDisk === 'single' ? 1 : 2),
+  );
+  const pools = sets.map((d, i) => (own ? raw[i]! * zfsEfficiency(s.layout, d!.disks) : s.sizeTb));
+  const rooms = ([0, 1] as const).map((site) =>
+    pools.filter((_, i) => siteOf(config, servers[i]!) === site),
   );
   // Over two rooms the copy of every VM stands in the other one, so each room holds all of them.
-  const twoRooms = replicated && inRoom.every((count) => count > 0);
+  const twoRooms = replicated && rooms.every((r) => r.length > 0);
+  const same = pools.every((tb) => tb === pools[0]);
   return of(
     {
-      ...{ kind: 'zfs', rawTb: round(rawPerServer * n), poolTb: round(poolTb), replicated },
+      ...{ kind: 'zfs', rawTb: round(sum(raw)), poolTb: round(Math.min(...pools)), replicated },
       ...(twoRooms ? { twoRooms: true as const } : {}),
+      ...(same ? {} : { mixed: true as const }),
     },
-    twoRooms ? poolTb * Math.min(...inRoom) : (poolTb * n) / (replicated ? 2 : 1),
+    twoRooms
+      ? Math.min(...rooms.map(sum))
+      : // A copy never stands on the server of the original.
+        replicated
+        ? maxData(pools, 2)
+        : sum(pools),
   );
 }
+
+/** What the ZFS pools of these servers hold together, in TB. */
+export const poolsOn = (
+  config: ProjectConfig,
+  p: PlanStorage,
+  servers: readonly number[],
+): number =>
+  sum(
+    servers.map((node) => {
+      const { place, layout, sizeTb } = storageDetails(config, p);
+      if (place === 'system') return sizeTb;
+      const d = disksOn(config, p, node);
+      return d ? d.disks * d.sizeTb * zfsEfficiency(layout, d.disks) : 0;
+    }),
+  );
+
+/** Usable and recommended space of any storage, Ceph too; null when it is not given. */
+export const anySpace = (
+  config: ProjectConfig,
+  p: PlanStorage,
+): Pick<StorageCapacity, 'usableTb' | 'recommendedTb' | 'plannedTb' | 'plannedFill'> | null =>
+  p.kind === 'ceph' ? cephCapacity(config) : spaceOf(config, p);
 
 /** Usable and recommended space of the main storage, whatever it is; null when not given. */
 export function mainSpace(
@@ -125,29 +172,56 @@ export const mainStorageLabel = (config: ProjectConfig, m: Messages): string =>
     : m.common.labels.primaryStorage[config.storage.primary];
 
 /** `4 × 1.92 TB SATA/SAS SSD per server, mirrors`, or that the VMs are on the boot disks. */
-export function describeZfs(config: ProjectConfig, locale: Locale = 'en'): string {
+export function describeZfs(
+  config: ProjectConfig,
+  locale: Locale = 'en',
+  p: PlanStorage = planStorages(config)[0]!,
+): string {
   const m = MESSAGES[locale];
   const t = m.storage.capacity;
-  const { zfs } = config.storage;
-  return zfs.place === 'system'
-    ? t.onBootDisks
-    : t.pool(
-        zfs.disksPerNode,
-        m.common.num(formatTb(zfs.diskSizeTb)),
-        m.common.labels.cephMedia[zfs.media],
-        t.layouts[zfs.layout],
-      );
+  const { place, layout, disks } = storageDetails(config, p);
+  if (place === 'system' || !disks) return t.onBootDisks;
+  const usual = t.pool(
+    disks.disks,
+    m.common.num(formatTb(disks.sizeTb)),
+    m.common.labels.cephMedia[disks.media],
+    t.layouts[layout],
+  );
+  const others = storageNodes(config, p).filter((n) => !sameDisks(disksOn(config, p, n), disks));
+  return others.length === 0
+    ? usual
+    : [
+        usual,
+        ...others.map((n) => `${hostName(config, n)}: ${describeDisks(disksOn(config, p, n)!, locale)}`), // prettier-ignore
+      ].join('; ');
 }
 
+const sameDisks = (a: DiskSet | null, b: DiskSet | null) =>
+  a?.disks === b?.disks && a?.sizeTb === b?.sizeTb && a?.media === b?.media;
+
+/** `4 × 1.92 TB SATA/SAS SSD`. */
+export function describeDisks(d: DiskSet, locale: Locale = 'en'): string {
+  const m = MESSAGES[locale];
+  return `${d.disks} × ${m.common.num(formatTb(d.sizeTb))} ${m.common.labels.cephMedia[d.media]}`;
+}
+
+/** The servers whose disks for a storage differ from those of the others. */
+export const otherDisks = (config: ProjectConfig, p: PlanStorage): number[] => {
+  const { disks } = storageDetails(config, p);
+  return disks
+    ? storageNodes(config, p).filter((n) => !sameDisks(disksOn(config, p, n), disks))
+    : [];
+};
+
 /** `zpool create` for the pool of one server, with a placeholder per disk. */
-export function zpoolCreate(zfs: ZfsConfig, pool: string): string {
+export function zpoolCreate(layout: ZfsConfig['layout'], count: number, pool: string): string {
   const disk = (i: number) => `/dev/disk/by-id/<DISK-${i + 1}>`;
-  const disks = Array.from({ length: zfs.disksPerNode }, (_, i) => disk(i));
+  const disks = Array.from({ length: count }, (_, i) => disk(i));
   const vdevs =
-    zfs.layout === 'mirror'
+    layout === 'mirror'
       ? Array.from({ length: Math.floor(disks.length / 2) }, (_, i) =>
           ['mirror', disks[2 * i], disks[2 * i + 1]].join(' '),
         )
-      : [[zfs.layout, ...disks].join(' ')];
+      : [[layout, ...disks].join(' ')];
   return `zpool create -o ashift=12 ${pool} \\\n  ${vdevs.join(' \\\n  ')}`;
 }

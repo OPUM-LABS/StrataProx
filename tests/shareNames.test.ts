@@ -68,7 +68,12 @@ const GOES = [
   ...['network.sdn.zoneId', 'network.sdn.vnets[].id', 'network.sdn.vnets[].alias'],
   ...['network.naming.pattern', 'network.naming.own{}', 'network.naming.devicePattern'],
   ...['network.naming.devices{}', 'network.addressing.nodeNamePrefix'],
-  ...['network.addressing.domain', 'storage.mainName.id', 'storage.extra[].id'],
+  ...[
+    'network.addressing.domain',
+    'storage.mainName.id',
+    'storage.extra[].id',
+    'storage.ceph.pool',
+  ],
   ...['network.bridge', 'network.bridges[].name', 'network.bridges[].note'],
   'network.guestVlans[].name',
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
@@ -117,6 +122,7 @@ function named(): ProjectConfig {
   network.addressing.nodeNamePrefix = 'zebra';
   network.addressing.domain = 'zebra.example';
   storage.mainName = { primary: storage.primary, id: 'zebra-vms' };
+  storage.ceph.pool = 'zebra-pool';
   c.network.bridge = 'zebra';
   c.network.guestVlans = [{ vlan: 230, name: 'Zebra desk', subnet: '192.0.2.0/24' }];
   c.network.bridges = [{ name: 'zebrawan', note: 'Zebra', vlanAware: false, subnet: '' }];

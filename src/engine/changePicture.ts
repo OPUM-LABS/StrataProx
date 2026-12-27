@@ -1,3 +1,4 @@
+import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import type { Change, ProjectConfig } from '../model/schema.ts';
@@ -5,6 +6,7 @@ import { orderBefore } from '../model/serverOrder.ts';
 import type { ChangeItem } from './changePlan.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
+import { sameMain } from './storageChange.ts';
 import { addressFacts, summaryFacts } from './summaryFacts.ts';
 
 /** Before and after a change at a glance: its servers, and the facts that differ. Pure. */
@@ -54,8 +56,12 @@ export function changePicture(
         g.facts.map(([label, value]) => [`${g.title}|${label}`, value] as const),
       ),
     );
-  const a = facts(before);
-  const b = facts(target);
+  // Another storage for new VMs changes no storage: only that is said.
+  const same = sameMain(before, target);
+  const a = facts(same.before);
+  const b = facts(same.after);
+  const t = MESSAGES[locale].engine.summary;
+  const mark = same.mark && [{ group: t.groups.storage, label: t.labels.primary, ...same.mark }];
   return {
     before: orderBefore(was.length, moved)
       .map((i) => was[i - 1]!)
@@ -65,17 +71,20 @@ export function changePicture(
         fate: repair?.node === n.index ? 'failed' : fate(n.index) === 'gone' ? 'gone' : 'stays',
       })),
     after: is.map((n) => ({ host: n.hostname, fate: fate(n.index) })),
-    facts: [...new Set([...a.keys(), ...b.keys()])]
-      .filter((k) => a.get(k) !== b.get(k))
-      .map((k) => {
-        const at = k.indexOf('|');
-        return {
-          group: k.slice(0, at),
-          label: k.slice(at + 1),
-          from: a.get(k) ?? null,
-          to: b.get(k) ?? null,
-        };
-      }),
+    facts: [
+      ...(mark ?? []),
+      ...[...new Set([...a.keys(), ...b.keys()])]
+        .filter((k) => a.get(k) !== b.get(k))
+        .map((k) => {
+          const at = k.indexOf('|');
+          return {
+            group: k.slice(0, at),
+            label: k.slice(at + 1),
+            from: a.get(k) ?? null,
+            to: b.get(k) ?? null,
+          };
+        }),
+    ],
   };
 }
 

@@ -8,7 +8,7 @@ import {
   storageRoom,
   switchRoom,
 } from '../model/derive.ts';
-import { hasCeph, planStorages, storageNodes } from '../model/extraStorage.ts';
+import { disksOn, isLocal, planStorages } from '../model/extraStorage.ts';
 import { nameableDevices, withName } from '../model/naming.ts';
 import type {
   ProjectConfig,
@@ -18,7 +18,6 @@ import type {
   ServerRoom,
 } from '../model/schema.ts';
 import { fibreChannel } from './cables.ts';
-import { osdLayout } from './cephCapacity.ts';
 import { allNodes } from './networkRenderer.ts';
 import { deviceLabel } from './deviceList.ts';
 import { powerPlan } from './power.ts';
@@ -89,16 +88,12 @@ export function suggestedServerUnits(config: ProjectConfig, node: number): numbe
     if (media === 'hdd') large += count;
     else small += count;
   };
-  if (hasCeph(config)) {
-    const layout = osdLayout(config, node);
-    add(layout.osdsPerNode, layout.media);
+  for (const p of planStorages(config)) {
+    // The disk of LVM-thin or a directory counts once somebody has said what it is.
+    if (p.main && isLocal(p) && !storage.local.media) continue;
+    const set = disksOn(config, p, node);
+    if (set) add(set.disks, set.media);
   }
-  if (
-    storage.primary === 'zfs-replication' &&
-    storage.zfs.place === 'own' &&
-    storageNodes(config).includes(node)
-  )
-    add(storage.zfs.disksPerNode, storage.zfs.media);
   if (large > 12 || small > 24) return 4;
   return large > 0 || small > 10 || backup.features.gpuPassthrough ? 2 : 1;
 }

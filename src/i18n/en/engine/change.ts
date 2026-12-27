@@ -110,6 +110,12 @@ export const change = {
   extra: {
     checkDetail:
       'Every server must see it as active before anything is put on it; a server without it could not run guests whose disks are there.',
+    copiesOffTitle: 'Stop copying the VMs to another server',
+    copiesOffDetail:
+      'The replication jobs go, and with them the copies on the other servers. From then on the VMs are only on the server they run on: HA cannot start them elsewhere.',
+    markTitle: (id: string) => `New VMs go on ${id} from now on`,
+    markDetail: (from: string) =>
+      `Nothing changes on the servers: both storages are there. StrataProx suggests this one for new VMs. The guests on ${from} stay where they are.`,
     contentTitle: (id: string) => `Change what ${id} holds`,
     contentDetail:
       'Nothing moves: Proxmox VE only offers the storage for other content from now on.',
@@ -168,7 +174,7 @@ export const change = {
         'Only once no guest is left on it. The storage leaves Proxmox VE; the data on the SAN or NAS stays until you delete it there.',
     },
     empty: '# nothing left',
-    cephDf: '# vm-pool: STORED 0',
+    cephDf: (pool: string) => `# ${pool}: STORED 0`,
     noJobs: '# no replication job left',
     zfsOwnKeep: '# the pool on each server stays',
     zfsKeep: '# off for guests; the pool stays',
@@ -741,7 +747,7 @@ export const change = {
       } as Record<string, string>;
       switch (c.area) {
         case 'primary':
-          return `Primary storage: ${primary[c.from]} → ${primary[c.to]}`;
+          return `Storage of new VMs: ${primary[c.from]} → ${primary[c.to]}`;
         case 'blockProtocol':
         case 'fileProtocol':
           return `Protocol: ${proto[c.from]} → ${proto[c.to]}`;
@@ -759,6 +765,12 @@ export const change = {
           return `${c.op === 'add' ? 'Storage added' : 'Storage removed'}: ${c.id} (${kindName(c.kind, primary)})`;
         case 'extraContent':
           return `${c.id} holds: ${contentNames(c.from)} → ${contentNames(c.to)}`;
+        case 'copies':
+          return c.on
+            ? 'ZFS: the VMs are copied to another server'
+            : 'ZFS: the VMs are no longer copied to another server';
+        case 'mark':
+          return `New VMs go on: ${c.from} → ${c.to}`;
         case 'extraPaths':
           return `Paths to ${c.id}: ${c.from} → ${c.to}`;
       }
@@ -1035,7 +1047,7 @@ export const change = {
     rooms:
       'Switches, storage, the backup server or the QDevice move to another room. Move one device at a time, and only what has a redundant partner while guests run.',
     cephExtra:
-      'The copies or disks of the additional Ceph storage. StrataProx plans these only for Ceph as the main storage; watch the free space before you lower or raise them.',
+      'The copies or disks of Ceph next to the storage of new VMs. StrataProx plans these only while new VMs go on Ceph; watch the free space before you lower or raise them.',
     cephNetwork:
       "The servers' addresses on Ceph's public or cluster network change (another subnet or first host ID): every monitor's address changes with them, which the Ceph documentation treats as a migration of the monitors. StrataProx does not plan it; keep the addresses, or follow the Ceph guide with console access.",
     rename:
@@ -1049,7 +1061,9 @@ export const change = {
     extraReplaced:
       'An extra storage keeps its ID but changes its type or protocol: that is another storage under the old name. Remove the old one first (its guests and backups moved away), then add the new one under an ID of its own.',
     localDisks:
-      'The local storage of the servers (LVM-thin or a directory, and the disks it is on). StrataProx does not plan rebuilding it: add the new one as additional storage, move the guests, then remove the old one.',
+      'The local storage of the servers (LVM-thin or a directory, and the disks it is on). StrataProx does not plan rebuilding it: add a new storage, move the guests, then remove the old one.',
+    storageRenamed:
+      'The name of a storage: Proxmox VE cannot rename one. Add a new storage under the new name, move the guests, then remove the old one; or keep the name it has.',
     zfsDisks:
       'The ZFS pool of the servers (its disks, its layout or where the VMs are). StrataProx does not plan rebuilding a pool. A mirror can grow by further pairs; another layout means a new pool and moving the guests.',
     sanMirror:

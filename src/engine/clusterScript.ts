@@ -16,7 +16,16 @@ export const PBS_FINGERPRINT_TAG = 'pbs-fingerprint';
 import { qdeviceSetupCommand } from '../model/derive.ts';
 import { renderSdnCommands } from './sdnGenerator.ts';
 import { zpoolCreate } from './storageCapacity.ts';
-import { cephStorage, hasCeph, ZFS_POOL } from '../model/extraStorage.ts';
+import {
+  cephPoolName,
+  cephStorage,
+  disksOn,
+  hasCeph,
+  planStorages,
+  storageDetails,
+  storageNodes,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -74,7 +83,7 @@ export const STORAGE_SCRIPT_FILENAME = 'strataprox-storage.sh';
 export const CEPH_POOL = 'vm-pool';
 
 /** The Ceph pool of this plan: `vm-pool` for the main storage, else the extra storage's ID. */
-const cephPool = (config: ProjectConfig) => cephStorage(config)?.id ?? CEPH_POOL;
+const cephPool = (config: ProjectConfig) => cephPoolName(config) ?? CEPH_POOL;
 
 export interface PlannedOsd {
   node: number;
@@ -95,20 +104,60 @@ const diskSize = (bytes: number) =>
 
 const diskLabel = (d: ServerDisk) => `${d.model ? `${d.model}, ` : ''}${diskSize(d.sizeBytes)}`;
 
-export function plannedOsds(
+export const plannedOsds = (
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
-): PlannedOsd[] {
-  if (!hasCeph(config)) return [];
-  return allNodes(config).flatMap((n) => {
-    const facts = servers[String(n.index)];
-    if (!facts) return [];
-    const layout = osdLayout(config, n.index);
-    return facts.disks
-      .filter((d) => !d.used && media(d) === layout.media)
-      .slice(0, layout.osdsPerNode)
-      .map((disk) => ({ node: n.index, hostname: n.hostname, disk }));
+): PlannedOsd[] => {
+  const ceph = cephStorage(config);
+  if (!ceph) return [];
+  return allNodes(config).flatMap((n) =>
+    (diskPlan(config, servers, n.index).get(ceph.id) ?? []).map((disk) => ({
+      node: n.index,
+      hostname: n.hostname,
+      disk,
+    })),
+  );
+};
+
+/** The storages the script makes on empty disks of the servers: Ceph and every ZFS pool. */
+export const poolsToMake = (config: ProjectConfig): PlanStorage[] =>
+  planStorages(config).filter(
+    (p) =>
+      (p.kind === 'zfs-replication' || p.kind === 'local-zfs') && storageDetails(config, p).disks,
+  );
+
+/** Sizes a disk is sold as and has differ a little. */
+const sizeFits = (d: ServerDisk, tb: number) => Math.abs(d.sizeBytes / 1e12 - tb) <= tb * 0.1;
+
+/**
+ * Which free disks of a server go to which storage, by its ID. Where only one wants a kind of
+ * disk, it takes them in name order; where several do, their size tells them apart, and no disk
+ * is given away twice.
+ */
+function diskPlan(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  node: number,
+): Map<string, ServerDisk[]> {
+  const ceph = cephStorage(config);
+  const wants = [...(ceph ? [ceph] : []), ...poolsToMake(config)].flatMap((p) => {
+    const set = disksOn(config, p, node);
+    return set ? [{ id: p.id, set }] : [];
   });
+  const free = (servers[String(node)]?.disks ?? []).filter((d) => !d.used);
+  const taken = new Set<ServerDisk>();
+  return new Map(
+    wants.map(({ id, set }) => {
+      const alone = wants.filter((w) => w.set.media === set.media).length === 1;
+      const got = free
+        .filter(
+          (d) => !taken.has(d) && media(d) === set.media && (alone || sizeFits(d, set.sizeTb)),
+        )
+        .slice(0, set.disks);
+      got.forEach((d) => taken.add(d));
+      return [id, got];
+    }),
+  );
 }
 
 /**
@@ -127,18 +176,17 @@ export function otherOsdDisks(
   };
 }
 
-/** Disks of each server's ZFS pool: free ones of the planned type; only if there are enough. */
+/** Disks of each server for one ZFS pool: free ones of the planned kind; only if there are enough. */
 export function plannedZfsDisks(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
+  p: PlanStorage,
 ): Record<string, ServerDisk[]> {
-  const { zfs } = config.storage;
   return Object.fromEntries(
     allNodes(config).flatMap((n) => {
-      const free = (servers[String(n.index)]?.disks ?? [])
-        .filter((d) => !d.used && media(d) === zfs.media)
-        .slice(0, zfs.disksPerNode);
-      return free.length === zfs.disksPerNode ? [[n.hostname, free]] : [];
+      const free = diskPlan(config, servers, n.index).get(p.id) ?? [];
+      const wanted = disksOn(config, p, n.index)?.disks;
+      return wanted && free.length === wanted ? [[n.hostname, free]] : [];
     }),
   );
 }
@@ -151,9 +199,10 @@ export function disksToRead(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
 ): string[] | null {
-  const { primary, zfs } = config.storage;
-  if (!hasCeph(config) && !(primary === 'zfs-replication' && zfs.place === 'own')) return null;
+  const pools = poolsToMake(config);
+  if (!hasCeph(config) && pools.length === 0) return null;
   return allNodes(config)
+    .filter((n) => hasCeph(config) || pools.some((p) => storageNodes(config, p).includes(n.index)))
     .filter((n) => !servers[String(n.index)])
     .map((n) => n.hostname);
 }
@@ -990,10 +1039,9 @@ export function renderClusterScript(
   }
 
   // ------------------------------------------------------------------ zfs pools
-  const { zfs, primary } = config.storage;
-  if (primary === 'zfs-replication' && zfs.place === 'own') {
-    covers.push('storage.zfs-pools');
-    const disks = plannedZfsDisks(config, servers);
+  const pools = poolsToMake(config);
+  if (pools.length > 0) {
+    covers.push(...pools.map((p) => (p.main ? 'storage.zfs-pools' : `storage.extra.${p.id}`)));
     out.push(
       ...section(t.sections.zfs),
       '# by_id NODE DISK: the lasting name of a disk, so the pool survives a new disk order.',
@@ -1014,15 +1062,21 @@ export function renderClusterScript(
       '    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev${serial:+ ($serial)}")',
       '  done',
       '}',
-      'POOLS=0',
     );
-    for (const n of nodes) {
+  }
+  for (const p of pools) {
+    const disks = plannedZfsDisks(config, servers, p);
+    const { layout } = storageDetails(config, p);
+    const there = storageNodes(config, p);
+    const on = nodes.filter((n) => there.includes(n.index));
+    out.push('POOLS=0');
+    for (const n of on) {
       const own = disks[n.hostname];
-      const exists = `grep -qx ${ZFS_POOL} <<< "$(on ${n.hostname} zpool list -H -o name 2>/dev/null)"`;
+      const exists = `grep -qx ${p.id} <<< "$(on ${n.hostname} zpool list -H -o name 2>/dev/null)"`;
       if (!own) {
         out.push(
           `if ${exists}; then`,
-          `  ${msg(m.zpoolExists, n.hostname, ZFS_POOL)}`,
+          `  ${msg(m.zpoolExists, n.hostname, p.id)}`,
           '  POOLS=$((POOLS + 1))',
           'else',
           `  ${msg(servers[String(n.index)] ? m.zfsFewDisks : m.zfsNoRead, n.hostname)}`,
@@ -1030,12 +1084,12 @@ export function renderClusterScript(
         );
         continue;
       }
-      const create = zpoolCreate(zfs, ZFS_POOL)
+      const create = zpoolCreate(layout, own.length, p.id)
         .replace(/\s*\\\n\s*/g, ' ')
         .replace(/\/dev\/disk\/by-id\/<DISK-(\d+)>/g, (_, i) => `"\${DISKS[${Number(i) - 1}]}"`);
       out.push(
         `if ${exists}; then`,
-        `  ${msg(m.zpoolExists, n.hostname, ZFS_POOL)}`,
+        `  ${msg(m.zpoolExists, n.hostname, p.id)}`,
         '  POOLS=$((POOLS + 1))',
         `elif zfs_disks ${n.hostname} ${own.map((d) => sq(`${d.serial}:${d.name}`)).join(' ')}; then`,
         `  if [ "$APPLY" -eq 0 ] || KIND=erase:${n.hostname} confirm ${sq(m.askZpool)} ${n.hostname} "\${SHOW[*]}"; then`,
@@ -1048,12 +1102,14 @@ export function renderClusterScript(
       );
     }
     out.push(
-      `if storage_exists ${ZFS_POOL}; then`,
-      `  ${msg(m.storageExists, ZFS_POOL)}`,
-      'elif [ "$POOLS" -eq "${#NODES[@]}" ]; then',
-      `  run "$FIRST" pvesm add zfspool ${ZFS_POOL} --pool ${ZFS_POOL} --sparse 1 --content images,rootdir`,
+      `if storage_exists ${p.id}; then`,
+      `  ${msg(m.storageExists, p.id)}`,
+      p.nodes
+        ? `elif [ "$POOLS" -eq ${on.length} ]; then`
+        : 'elif [ "$POOLS" -eq "${#NODES[@]}" ]; then',
+      `  run "$FIRST" pvesm add zfspool ${p.id} --pool ${p.id} --sparse 1 --content ${p.content.join(',')}${p.nodes ? ` --nodes ${on.map((n) => n.hostname).join(',')}` : ''}`,
       'else',
-      `  ${msg(m.zfsStorageLater, ZFS_POOL)}`,
+      `  ${msg(m.zfsStorageLater, p.id)}`,
       'fi',
     );
   }

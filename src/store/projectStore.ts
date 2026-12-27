@@ -220,6 +220,8 @@ export interface ProjectState extends ProjectData {
   /** The cable of these ports, in every server that shares them with server `node`. */
   /** Another edit of the switches (model/switchEdit.ts); `quiet` = nothing on the servers changes. */
   changeSwitches: (edit: (c: Config) => Config, quiet?: boolean) => void;
+  /** An edit of model/storageEdit.ts. */
+  changeStorages: (edit: (c: Config) => Config, quiet?: boolean) => void;
   setPortCables: (refs: readonly string[], patch: CableChoice, node?: number) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
@@ -800,6 +802,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
           changeSwitches: (edit, quiet = false) => setConfig(edit, quiet),
+          changeStorages: (edit, quiet = false) => setConfig(edit, quiet),
           setPortCables: (refs, patch, node) =>
             setConfig((c) => withPortCables(c, refs, patch, node), true),
           updateStorage: (patch) =>

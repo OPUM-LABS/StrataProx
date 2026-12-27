@@ -22,7 +22,7 @@ describe('the search', () => {
   it('finds settings by label, by the other language and by related words', () => {
     expect(first(en, 'jumbo')).toBe('field-network.jumboFramesStorage');
     expect(first(en, 'mtu')).toBe('field-network.jumboFramesStorage');
-    expect(first(de, 'boot disks')).toMatch(/boot/i);
+    expect(first(de, 'boot disks')).toBe('section-disks');
     expect(search(en, 'arbeitsspeicher').map((e) => e.id)).toContain(
       'field-cluster.compute.ramPerNodeGb',
     );
@@ -67,7 +67,7 @@ describe('the search', () => {
     const ceph = list.find((e) => e.id === 'field-storage.ceph.replicas')!;
     expect(ceph.off).toBe(true);
     expect(ceph.target).toMatchObject({ via: ['storage.primary'] });
-    expect(list.find((e) => e.id === 'field-storage.local.type')!.off).toBeUndefined();
+    expect(list.find((e) => e.id === 'field-storage.local.place')!.off).toBeUndefined();
   });
 
   describe('the pages of the app', () => {

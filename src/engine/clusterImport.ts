@@ -19,7 +19,7 @@ import {
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { withChannels } from './notifications.ts';
 import { z } from 'zod';
-import { BackupSchema } from '../model/schema.ts';
+import { BackupSchema, CephSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
@@ -684,6 +684,12 @@ class Importer {
       storage.primary = plain ? 'local' : kind === 'local-zfs' ? 'zfs-replication' : kind;
       if (StorageIdSchema.safeParse(s.id).success)
         storage.mainName = { primary: storage.primary, id: s.id };
+      const holds = STORAGE_CONTENTS.filter(
+        (c) => contentOf(s).includes(c) && CONTENT_BY_KIND[kind].includes(c),
+      );
+      // Only said where it is not what the design gives it anyway.
+      if (holds.includes('images') && holds.join() !== 'images,rootdir')
+        storage.mainContent = holds;
       this.add('found', 'storage', t.main(t.kinds[kind], s.id), to);
       const { nodes } = this.nodesOf(s);
       if (nodes && kind.startsWith('local')) storage.mainNodes = nodes;
@@ -761,7 +767,9 @@ class Importer {
               contentOf(s).includes(c) && CONTENT_BY_KIND[kind].includes(c),
           )
         : [];
-      if (system && main) {
+      const local = kind?.startsWith('local') === true;
+      const onBoot = system && local && content.length > 0;
+      if (system && main && (!onBoot || storage.extra.length >= MAX_EXTRA_STORAGES)) {
         this.add('unclear', 'storage', t.systemStorage(s.id, guests), extraTo);
       } else if (kind === 'ceph' && storage.primary === 'ceph') {
         this.add('unclear', 'storage', t.secondCeph(s.id), extraTo);
@@ -769,7 +777,7 @@ class Importer {
         kind === null ||
         content.length === 0 ||
         !StorageIdSchema.safeParse(s.id).success ||
-        reservedIds(config).includes(s.id) ||
+        (reservedIds(config).includes(s.id) && !onBoot) ||
         storage.extra.length >= MAX_EXTRA_STORAGES
       ) {
         if (!system) this.add('unclear', 'storage', t.otherStorage(s.id, s.type), extraTo);
@@ -785,7 +793,11 @@ class Importer {
           content,
           room: 'a',
           addresses: kind === 'shared-file' ? this.addressesOf(s) : (san?.addresses ?? []),
-          ...(kind.startsWith('local') ? this.nodesOf(s) : {}),
+          ...(local ? this.nodesOf(s) : {}),
+          ...(onBoot ? { place: 'system' as const } : {}),
+          ...(!local && kind !== 'ceph' && this.sizeOf(s.id) > 0
+            ? { sizeTb: this.sizeOf(s.id) }
+            : {}),
         };
         storage.extra.push(entry);
         taken.push(`${s.id} (${t.kinds[kind]})`);
@@ -869,6 +881,9 @@ class Importer {
   private ceph(s: Section) {
     const { config, setup, t } = this;
     const c = config.storage.ceph;
+    // `pool` is only written where it is not the usual one, `rbd`.
+    const called = CephSchema.shape.pool.safeParse(s.props.pool ?? 'rbd');
+    if (called.success && called.data && called.data !== s.id) c.pool = called.data;
     const to = { step: 'storage', field: 'storage.ceph.osdsPerNode' } as const;
     const osds = setup.ceph?.osds ?? [];
     const layoutOf = (host: string): { layout: OsdLayout; mixed: boolean } | null => {

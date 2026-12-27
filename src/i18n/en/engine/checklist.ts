@@ -351,6 +351,7 @@ export const checklist = {
     detailOwn: (disks: string, cluster: boolean) =>
       `${disks}. Create the pool with the same name on every server${cluster ? ', as replication needs it' : ''}, then add the storage once for the whole cluster.`,
     everyNode: '# on every server',
+    otherNodes: '# on the other servers',
     once: '# once',
     title: 'Create identical ZFS pools on every server',
     detail: (cluster: boolean) =>
@@ -496,6 +497,9 @@ export const checklist = {
     lvmTitle: (id: string) => `Create ${id}, an LVM-thin pool on every server`,
     lvmDetail: (holds: string) =>
       `It holds ${holds}. Create the volume group and thin pool with the same names on every server (or Node → Disks → LVM-Thin), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another server.`,
+    systemTitle: (id: string) => `Use ${id} on the boot disks`,
+    systemDetail: (holds: string) =>
+      `The installer made it on the boot disks of every server. It holds ${holds}. It is local: HA cannot restart guests from it on another server.`,
     everyNode: '# on every server',
     oneNode: '# on ONE server',
     once: '# once, at datacenter level',

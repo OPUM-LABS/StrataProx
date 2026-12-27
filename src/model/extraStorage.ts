@@ -1,11 +1,16 @@
 import { sanPortSpeed, usesHba } from './derive.ts';
 import {
   MAX_EXTRA_STORAGES,
+  type DiskSet,
   type ExtraKind,
   type ExtraStorage,
   type PrimaryStorage,
   type ProjectConfig,
+  type ServerRoom,
+  type SsdClass,
   type StorageContent,
+  type StorageUplink,
+  type ZfsConfig,
 } from './schema.ts';
 
 /**
@@ -50,25 +55,35 @@ export const ZFS_POOL = 'vm-zfs';
 /** Local disks of their own as the main storage; on the boot disk it is the installer's. */
 export const LOCAL_ID = { 'lvm-thin': 'vm-lvm', dir: 'vm-dir' } as const;
 
+/** What the installer makes on the boot disks: its name there is fixed. */
+export const SYSTEM_ID: Record<LocalKind, string> = {
+  'local-zfs': 'local-zfs',
+  'local-lvm': 'local-lvm',
+  'local-dir': 'local',
+};
+
 /** IDs the installer, the main storage and the backup server already use. */
 export function reservedIds(config: ProjectConfig): string[] {
-  const own: Record<ProjectConfig['storage']['primary'], string[]> = {
-    ceph: ['vm-pool'],
-    'shared-block': ['san-lvm', 'san-iscsi'],
-    'shared-file': ['nas-vm'],
-    'zfs-replication': [ZFS_POOL],
-    local: Object.values(LOCAL_ID),
-  };
-  const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
-  return [
-    'local',
-    'local-lvm',
-    'local-zfs',
-    ...own[config.storage.primary],
-    mainStorageId(config),
-    ...pbs,
+  const { storage } = config;
+  const main = mainStorageId(config);
+  const own = [
+    main,
+    // With iSCSI, the connection to the SAN is an entry of its own.
+    ...(storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'iscsi'
+      ? [iscsiId(main)]
+      : []),
   ];
+  const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
+  return [...Object.values(SYSTEM_ID), ...own, ...pbs];
 }
+
+/** The iSCSI connection below a SAN's storage, in Proxmox VE. */
+export const iscsiId = (id: string): string => (id === MAIN_ID['shared-block'] ? 'san-iscsi' : `${id}-iscsi`); // prettier-ignore
+/** The volume group on a SAN. */
+export const sanVolumeGroup = (id: string): string =>
+  id === MAIN_ID['shared-block'] ? 'vg-san' : `vg-${id}`;
+/** The folder or share of a NAS, as far as the design suggests one. */
+export const nasShare = (id: string): string => (id === MAIN_ID['shared-file'] ? 'pve' : id);
 
 /** Why a kind cannot be added (or chosen for entry `index`), or null. */
 export function kindBlocked(
@@ -149,8 +164,12 @@ export const contentOf = (entry: ExtraStorage): StorageContent[] =>
 
 /** What is wrong with entry `index`'s ID, or null. */
 export function idProblem(config: ProjectConfig, index: number): 'reserved' | 'duplicate' | null {
-  const id = config.storage.extra[index]?.id;
-  if (id === undefined) return null;
+  const entry = config.storage.extra[index];
+  if (!entry) return null;
+  const { id } = entry;
+  // The installer's own storage has the installer's name.
+  if (entry.place === 'system' && isLocal(entry) && id === SYSTEM_ID[entry.kind])
+    return mainStorageId(config) === id ? 'duplicate' : null;
   if (reservedIds(config).includes(id)) return 'reserved';
   if (config.storage.extra.some((e, i) => i < index && e.id === id)) return 'duplicate';
   return null;
@@ -230,7 +249,7 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
     blockProtocol: s.sharedBlockProtocol,
     sanPortSpeed: s.sanPortSpeed,
     paths: s.multipathPaths,
-    content: ['images', 'rootdir'],
+    content: mainContent(config),
     addresses: s.sharedAddresses,
     ...(s.primary === 'local' || s.primary === 'zfs-replication' ? on(config, s.mainNodes) : {}),
   };
@@ -256,7 +275,115 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
   return [main, ...extra];
 }
 
-/** Whether the plan runs Ceph, as its main storage or as an extra one. */
+/** What the storage of new VMs holds. */
+export function mainContent({ storage: s }: ProjectConfig): StorageContent[] {
+  const all = CONTENT_BY_KIND[s.primary === 'local' ? (s.local.type === 'dir' ? 'local-dir' : 'local-lvm') : s.primary === 'zfs-replication' ? 'local-zfs' : s.primary]; // prettier-ignore
+  const held = all.filter((c) => s.mainContent?.includes(c));
+  return held.length > 0 ? held : ['images', 'rootdir'];
+}
+
+/** What the design says about one storage, wherever the project file keeps it. */
+export interface StorageDetails {
+  /** On the servers' disks: disks of their own, or the boot disks. */
+  place: 'own' | 'system';
+  layout: ZfsConfig['layout'];
+  /** What each server gives it; null = not given, or it is not on disks of the servers. */
+  disks: DiskSet | null;
+  /** Servers whose disks differ. */
+  diskNodes: Record<string, DiskSet>;
+  /** SAN or NAS: usable; on the boot disks: of one server (ZFS: one disk). 0 = not given. */
+  sizeTb: number;
+  /** Data it has to hold; 0 = not given. */
+  dataTb: number;
+  ssd: SsdClass | undefined;
+  uplink: StorageUplink;
+  room: ServerRoom;
+}
+
+export function storageDetails(config: ProjectConfig, p: PlanStorage): StorageDetails {
+  const s = config.storage;
+  const shared: StorageUplink = { dual: s.sharedDualUplink, pick: s.sharedUplink };
+  const e = p.index === undefined ? undefined : s.extra[p.index];
+  const base = {
+    ssd: e?.ssd ?? s.dataSsd,
+    uplink: e?.uplink ?? shared,
+    room: e ? e.room : config.rooms.storage,
+  };
+  if (p.kind === 'ceph') {
+    const { ceph } = s;
+    const nodes = Object.entries(ceph.nodes ?? {});
+    return {
+      ...base,
+      ...{ place: 'own', layout: 'mirror', sizeTb: 0, dataTb: ceph.plannedDataTb },
+      disks: { disks: ceph.osdsPerNode, sizeTb: ceph.osdSizeTb, media: ceph.media },
+      diskNodes: Object.fromEntries(
+        nodes.map(([k, o]) => [k, { disks: o.osdsPerNode, sizeTb: o.osdSizeTb, media: o.media }]),
+      ),
+    };
+  }
+  if (e) {
+    const onDisks = isLocal(p);
+    const place = (onDisks && e.place) || 'own';
+    return {
+      ...base,
+      place,
+      layout: e.layout ?? 'mirror',
+      disks: (onDisks && place === 'own' && e.disks) || null,
+      diskNodes: (onDisks && place === 'own' && e.disks && e.diskNodes) || {},
+      sizeTb: e.sizeTb ?? 0,
+      dataTb: e.dataTb ?? 0,
+    };
+  }
+  if (p.kind === 'zfs-replication') {
+    const { zfs } = s;
+    const own = zfs.place === 'own';
+    return {
+      ...base,
+      ...{ place: zfs.place, layout: zfs.layout, dataTb: s.plannedDataTb },
+      disks: own ? { disks: zfs.disksPerNode, sizeTb: zfs.diskSizeTb, media: zfs.media } : null,
+      diskNodes: (own && zfs.nodes) || {},
+      sizeTb: own ? 0 : zfs.systemDiskTb,
+    };
+  }
+  if (isLocal(p)) {
+    const { local } = s;
+    const own = local.place === 'own' && local.sizeTb > 0;
+    return {
+      ...base,
+      ...{ place: local.place, layout: 'mirror', dataTb: s.plannedDataTb, sizeTb: local.sizeTb },
+      disks: own ? { disks: 1, sizeTb: Math.max(0.1, local.sizeTb), media: local.media ?? 'ssd' } : null, // prettier-ignore
+      diskNodes: (own && local.nodes) || {},
+    };
+  }
+  return {
+    ...base,
+    ...{ place: 'own', layout: 'mirror', disks: null, diskNodes: {} },
+    ...{ sizeTb: s.sharedCapacityTb, dataTb: s.plannedDataTb },
+  };
+}
+
+/**
+ * Size of one boot disk in GB, 0 = not given. With guests on ZFS on them it is asked with that
+ * storage (`on`).
+ */
+export function bootDiskGb(config: ProjectConfig): { gb: number; on: PlanStorage | null } {
+  const on =
+    planStorages(config).find(
+      (p) =>
+        (p.kind === 'zfs-replication' || p.kind === 'local-zfs') &&
+        storageDetails(config, p).place === 'system',
+    ) ?? null;
+  const gb = on ? storageDetails(config, on).sizeTb * 1000 : config.storage.bootDiskGb;
+  return { gb: Math.round(gb), on };
+}
+
+/** Its disks in one server; null = none there, or nobody has said which. */
+export function disksOn(config: ProjectConfig, p: PlanStorage, node: number): DiskSet | null {
+  if (!storageNodes(config, p).includes(node)) return null;
+  const { disks, diskNodes } = storageDetails(config, p);
+  return disks && (diskNodes[String(node)] ?? disks);
+}
+
 /**
  * Whether the guests' ZFS disks are copied to another server. A plan does it; of a cluster that
  * was read it may not be known, or not be so.
@@ -274,6 +401,7 @@ export const disksStay = (config: ProjectConfig): boolean =>
   config.storage.primary === 'local' ||
   (config.storage.primary === 'zfs-replication' && zfsReplication(config) === 'no');
 
+/** Whether the plan runs Ceph, as its main storage or as an extra one. */
 export const hasCeph = (config: ProjectConfig): boolean =>
   planStorages(config).some((p) => p.kind === 'ceph');
 
@@ -288,6 +416,10 @@ export const onHba = (p: PlanStorage): boolean =>
 /** The plan's Ceph storage, main or extra (its ID is the pool's name), or undefined. */
 export const cephStorage = (config: ProjectConfig): PlanStorage | undefined =>
   planStorages(config).find((p) => p.kind === 'ceph');
+
+/** The name of the Ceph pool: that of its storage, unless a cluster that was read has another. */
+export const cephPoolName = (config: ProjectConfig): string | null =>
+  config.storage.ceph.pool ?? cephStorage(config)?.id ?? null;
 
 /** A storage on the servers' own disks without copies: local ZFS, LVM-thin or a directory. */
 export const isLocal = <T extends { kind: string }>(p: T): p is T & { kind: LocalKind } =>
