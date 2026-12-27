@@ -38,6 +38,11 @@ last 24 hours. A read started in the design waits under **Read your servers** un
 holds as long as the tab stays open. The same panel shows downloads, new VMs, and the scripts of a deployment. When something needs you, such as a script with a
 question or a collector that is too old, [the bell](projects.md#what-happens-at-night) turns yellow.
 
+**“Stop”** beside a running read ends it, also on the server. Nothing was changed there, and what was read last stays. In
+a cluster, the servers behind the connected one may finish their part. If another read still goes on there, the next one
+waits for it by itself. A read that nobody stops ends after 15 minutes at the latest. If you started the collector
+yourself in a shell, press Ctrl+C.
+
 ## The server does not accept the key, or its collector is too old
 
 Under the message, enter the root password and choose **“Set it up again”**. There is no need to remove the server, and

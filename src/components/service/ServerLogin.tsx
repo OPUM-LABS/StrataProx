@@ -24,6 +24,7 @@ export function ServerLogin({
   start = '',
   password,
   wrong,
+  more,
 }: {
   /** Of the address. */
   label: string;
@@ -41,6 +42,8 @@ export function ServerLogin({
   /** As in the form for the password. */
   password?: string;
   wrong?: string;
+  /** Beside its button. */
+  more?: ReactNode;
 }) {
   const t = useT();
   const c = t.projects.importCluster;
@@ -125,6 +128,7 @@ export function ServerLogin({
               onSubmit={(given) => onSubmit(found, given)}
               {...(password ? { label: password } : {})}
               {...(wrong ? { wrong } : {})}
+              more={more}
             >
               {proof}
               {children}

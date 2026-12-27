@@ -1,3 +1,4 @@
+import { untilHangup } from '../src/engine/untilHangup.ts';
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -253,6 +254,11 @@ export function deployStep(
 const runInput = (args: string) =>
   `bash -c 'f=$(mktemp) && cat > "$f" && bash "$f"${args ? ` ${args}` : ''}; r=$?; rm -f "$f"; exit $r'`;
 
+/** The same for one that only reads: it ends when StrataProx hangs up. */
+const runReading = (args: string) =>
+  `bash -c 'f=$(mktemp) && cat > "$f" || exit 1
+${untilHangup(READ_MS / 1000, `bash "$f" ${args}`)}rm -f "$f"; exit "$code"'`;
+
 /**
  * The same with `sh`, as a small Linux has no bash. Someone else than root becomes it by `sudo`:
  * the first line of the input is the password then, and it only ever goes on through a pipe.
@@ -288,8 +294,10 @@ export function runWithPassword(
   /** Beside the cluster: the script runs with `sh`, as root or as the account itself. */
   machine: '' | 'root' | 'account' = '',
   timeout = READ_MS,
+  /** It changes nothing, so it may be cut off at any time. */
+  reads = false,
 ): Promise<PasswordRun> {
-  const command = machine ? runWithSh(machine === 'root' ? target.user : 'root') : runInput(scriptArgs); // prettier-ignore
+  const command = reads ? runReading(scriptArgs) : machine ? runWithSh(machine === 'root' ? target.user : 'root') : runInput(scriptArgs); // prettier-ignore
   const input = machine === 'root' && target.user !== 'root' ? `${password}\n${script}` : script;
   return withPassword(dataDir, target, password, command, input, signal, onOutput, timeout);
 }

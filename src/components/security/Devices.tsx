@@ -27,6 +27,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { FormWindow } from '../ui/FormWindow.tsx';
 import { Account, ConnectDevice, HAND } from './ConnectDevice.tsx';
 import { HandDeviceRow } from './HandDeviceRow.tsx';
+import { StopRead } from '../service/StopRead.tsx';
 import { EnterNas } from './EnterNas.tsx';
 
 const NONE: Noted[] = [];
@@ -323,6 +324,7 @@ function Device({
               <span aria-live="polite">{s.reading ? r.running : s.last ? r.again : r.now}</span>
             </Button>
           )}
+          {canEdit && s.reading && <StopRead name={name} server={s.id} />}
           {isAdmin && !removing && (
             <Button
               variant="danger"
@@ -346,6 +348,9 @@ function Device({
             }}
           />
         </FormWindow>
+      )}
+      {s.stopped && !s.reading && (
+        <p className={muted}>{T.service.reads.stoppedAt(time(s.stopped))}</p>
       )}
       {s.error && !s.reading && (
         <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">

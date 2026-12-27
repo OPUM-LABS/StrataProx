@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { readConnected } from '../../lib/readConnected.ts';
-import { connectServer, readClusterWithPassword } from '../../lib/serviceApi.ts';
+import { connectServer, readClusterWithPassword, ServiceFailure } from '../../lib/serviceApi.ts';
 import type { CollectorText } from '../../store/takeReads.ts';
 import { ServerLogin } from './ServerLogin.tsx';
+import { StopRead } from './StopRead.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 
@@ -22,22 +23,29 @@ export function ReadCluster({
   const t = useT();
   const c = t.projects.importCluster;
   const [stay, setStay] = useState(stays);
+  const [running, setRunning] = useState<{ name: string; server?: string } | null>(null);
   return (
     <div className="flex flex-col gap-3">
       <p className={muted}>{c.liveText}</p>
       <ServerLogin
         label={c.address}
         action={c.readCluster}
+        more={running && <StopRead {...running} />}
         onSubmit={async ({ address, hostKey }, password) => {
           if (!stay) {
-            const r = await readClusterWithPassword(address, hostKey, password);
+            setRunning({ name: address });
+            const r = await readClusterWithPassword(address, hostKey, password).finally(() =>
+              setRunning(null),
+            );
             if ('output' in r) return r.output;
             onLoad([{ source: address, text: r.text }]);
             return null;
           }
           const made = await connectServer(address, hostKey, password);
           if ('output' in made) return made.output;
-          const r = await readConnected(made.id);
+          setRunning({ name: address, server: made.id });
+          const r = await readConnected(made.id).finally(() => setRunning(null));
+          if (r === 'stopped') throw new ServiceFailure('stopped');
           if ('error' in r) {
             const { kinds } = t.service.reading;
             return r.error ? `${kinds[r.error.kind]} ${r.error.detail}`.trim() : kinds.failed;

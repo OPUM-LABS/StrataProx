@@ -3,6 +3,7 @@ import { currentZone } from './settings.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { dayOf, summarize, type DaySummary } from '../src/engine/readHistory.ts';
 import { parseCollected } from '../src/engine/collector.ts';
@@ -156,6 +157,10 @@ export class Servers {
   private readonly now: () => number;
   private readonly user: string;
   private readonly running = new Map<string, AbortController>();
+  private readonly pause: number;
+  private readonly patience: number;
+  /** Reads that somebody stopped, until the next one of the same server. */
+  private readonly stopped = new Map<string, string>();
   private list: Stored[];
   private settings: Settings;
   /** Called with every good read, so the projects that follow the server take it. */
@@ -173,13 +178,20 @@ export class Servers {
       user = 'root',
       onRead = () => undefined,
       onNight = () => undefined,
+      pause = 5000,
+      patience = 15 * 60_000,
     }: {
       now?: () => number;
       user?: string;
       onRead?: (id: string, text: string) => void;
       onNight?: () => Promise<void> | void;
+      /** Between two attempts while another read goes on there, and how long in all. */
+      pause?: number;
+      patience?: number;
     } = {},
   ) {
+    this.pause = pause;
+    this.patience = patience;
     this.onRead = onRead;
     this.onNight = onNight;
     this.dataDir = dataDir;
@@ -402,6 +414,7 @@ export class Servers {
         ...{ id: s.id, address: s.address, last: s.last, error: s.error },
         fingerprint: s.hostKey && fingerprintOf(s.hostKey),
         reading: this.running.has(s.id),
+        ...(this.stopped.has(s.id) ? { stopped: this.stopped.get(s.id)! } : {}),
         outdated: s.collector !== '' && s.collector !== lineOf(s),
         ...(s.machine ? { machine: s.machine } : {}),
         ...(s.nas ? { nas: s.nas } : {}),
@@ -691,7 +704,13 @@ export class Servers {
         COLLECTOR_SCRIPT,
         stop.signal,
         look ? '--look-all' : '--cluster --stdout',
+        ...([undefined, undefined, undefined, true] as const),
       );
+      if (stop.signal.aborted) {
+        this.log(`Read of ${name} stopped`);
+        ended?.('stopped');
+        throw new ServiceError('stopped');
+      }
       if (r.failure?.kind === 'denied') throw new ServiceError('password');
       if (r.failure?.kind === 'hostKey' || r.failure?.kind === 'unreachable')
         throw new ServiceError('noAnswer');
@@ -736,6 +755,7 @@ export class Servers {
     if (server.manual) return Promise.resolve();
     const stop = new AbortController();
     this.running.set(id, stop);
+    this.stopped.delete(id);
     const ended = this.activity?.begin({
       ...{ kind: 'read', server: id, name: server.last?.name || server.address },
       of: server.machine ? 'device' : server.last?.backup ? 'backup' : 'cluster',
@@ -743,22 +763,21 @@ export class Servers {
     server.peers = peers;
     const { host, port } = splitAddress(server.address)!;
     readKey(this.dataDir);
-    return readServer(
-      this.dataDir,
-      {
-        id,
-        host,
-        port,
-        hostKey: server.hostKey,
-        user: ((server.nas || server.firewall) && server.signIn) || this.user,
-      },
-      peers,
-      stop.signal,
-    )
+    const target = {
+      ...{ id, host, port, hostKey: server.hostKey },
+      user: ((server.nas || server.firewall) && server.signIn) || this.user,
+    };
+    return this.whenFree(() => readServer(this.dataDir, target, peers, stop.signal), stop.signal)
       .then((r) => {
         // Removed in the meantime.
         if (!this.list.includes(server)) return ended?.(null);
         const at = new Date(this.now()).toISOString();
+        if (stop.signal.aborted && !('text' in r)) {
+          // No failure: what was read last stays, and so does what was wrong before.
+          this.stopped.set(id, at);
+          this.log(`Read ${server.address}: stopped`);
+          return ended?.('stopped');
+        }
         const text =
           'text' in r
             ? server.machine
@@ -800,6 +819,39 @@ export class Servers {
         this.log(`Read ${server.address}: ${String(e)}`);
       })
       .finally(() => this.running.delete(id));
+  }
+
+  /**
+   * One that was stopped, or that a restart of StrataProx cut off, can go on there for a moment. That
+   * is nobody's mistake, so the next one waits for it.
+   */
+  private async whenFree(
+    once: () => ReturnType<typeof readServer>,
+    signal: AbortSignal,
+  ): ReturnType<typeof readServer> {
+    for (const until = Date.now() + this.patience; ;) {
+      const r = await once();
+      const taken = 'detail' in r && r.detail.startsWith('A read is running already');
+      if (!taken || signal.aborted || Date.now() > until) return r;
+      await sleep(this.pause, undefined, { signal }).catch(() => undefined);
+      if (signal.aborted) return r;
+    }
+  }
+
+  /** Whether there was one to stop: it can have ended a moment ago, which is as good. */
+  stopRead(id: string): boolean {
+    this.get(id);
+    const running = this.running.get(id);
+    running?.abort();
+    return running !== undefined;
+  }
+  /** The same for a cluster that is read with its password. */
+  stopCluster(address: string): boolean {
+    const at = splitAddress(address);
+    if (!at) throw new ServiceError('address');
+    const running = this.running.get(`cluster ${at.host}:${at.port}`);
+    running?.abort();
+    return running !== undefined;
   }
 
   /** The newest good read, as the collector printed it. */

@@ -146,7 +146,7 @@ describe('every action', () => {
       ...cases(source('customerApi.ts')).map((c) => `/api/customers/${c}`),
       ...cases(source('backupApi.ts')).map((c) => `/api/backup/${c}`),
       ...[...source('api.ts').matchAll(/path === '(\/api\/[a-z/]+)'/g)].map((m) => m[1]!),
-      ...['read', 'look', 'remove', 'connect', 'disconnect'].map((a) => `/api/servers/${PVE}/${a}`),
+      ...['read', 'stop', 'look', 'remove', 'connect', 'disconnect'].map((a) => `/api/servers/${PVE}/${a}`),
       ...['check', 'accept', 'take-back'].map((a) => `/api/security/${PVE}/${a}`),
       ...['guests', 'rounds'].flatMap((w) => ['run', 'forget'].map((a) => `/api/${w}/${NORD}/${a}`)), // prettier-ignore
       ...['', '/remove', '/restore'].map((a) => `/api/projects/${NORD}${a}`),
@@ -172,7 +172,7 @@ describe('every action', () => {
     const forms = [...source('api.ts').matchAll(/\/\^\\\/api\\\/([a-z]+)/g)].map((m) => m[1]);
     // `customer-logo` is only read.
     expect([...new Set(forms)].sort()).toEqual(['backup', 'customer', 'customers', 'deploy', 'guests', 'projects', 'rounds', 'security', 'servers']); // prettier-ignore
-    expect(source('api.ts')).toContain('(read|look|remove|history|connect|disconnect)');
+    expect(source('api.ts')).toContain('(read|stop|look|remove|history|connect|disconnect)');
     expect(source('api.ts')).toContain('(check|accept|take-back)');
   });
 

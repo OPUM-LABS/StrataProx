@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -208,6 +208,72 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
     expect(activity.list(false)).toMatchObject([{ state: 'failed', detail: 'no such thing', of: 'cluster' }]); // prettier-ignore
     expect(entry().error).toMatchObject({ kind: 'failed', detail: 'no such thing' });
     writeFileSync(path, current);
+  });
+
+  /** In place of the collector: says that it runs, and would go on for a minute. */
+  const slowly = () => {
+    const marks = join(dir, 'marks');
+    rmSync(marks, { force: true });
+    writeFileSync(
+      join(ssh.root, DIR, 'collect.sh'),
+      `trap 'echo cleaned >> "${marks}"' EXIT\necho "$$" > "${marks}"\nsleep 60\necho finished >> "${marks}"\n`,
+    );
+    return () => (existsSync(marks) ? readFileSync(marks, 'utf8') : '').split('\n').filter(Boolean);
+  };
+  const until = async (what: () => boolean) => {
+    for (let i = 0; i < 100 && !what(); i++) await new Promise((r) => setTimeout(r, 100));
+    expect(what()).toBe(true);
+  };
+  const alive = (pid: string) => spawnSync('kill', ['-0', pid]).status === 0;
+
+  it('can be stopped, there too, and what was read last stays', async () => {
+    const path = join(ssh.root, DIR, 'collect.sh');
+    const current = ssh.file(`${DIR}/collect.sh`);
+    const [good, error] = [entry().last, entry().error];
+    const marks = slowly();
+    const activity = new Activity();
+    servers.activity = activity;
+    const read = servers.read(id, []);
+    await until(() => marks().length === 1);
+    expect(servers.stopRead(id)).toBe(true);
+    await read;
+    expect(entry()).toMatchObject({ reading: false, last: good, error });
+    expect(entry().stopped).toBeDefined();
+    expect(activity.list(false)).toMatchObject([{ kind: 'read', state: 'stopped' }]);
+    // Nothing goes on there either, and it has tidied up.
+    await until(() => !alive(marks()[0]!));
+    expect(marks().slice(1)).toEqual(['cleaned']);
+    // It had ended a moment ago: as good.
+    expect(servers.stopRead(id)).toBe(false);
+    expect(() => servers.stopRead('0'.repeat(16))).toThrow('notFound');
+    writeFileSync(path, current);
+    await servers.read(id, []);
+    expect(entry()).toMatchObject({ error: null });
+    expect(entry().stopped).toBeUndefined();
+  });
+
+  it('waits for another read there instead of blaming anybody, and can be stopped then too', async () => {
+    const flock = (body: string) => ssh.stub(join(dir, 'bin'), 'flock', body);
+    const patient = new Servers(data, () => {}, { user: userInfo().username, pause: 300 });
+    const now = () => patient.state().servers[0]!;
+    const count = join(dir, 'asked');
+    // Free at the third time.
+    flock(`echo x >> "${count}"; [ "$(wc -l < "${count}")" -ge 3 ]`);
+    await patient.read(id, []);
+    expect(now().error).toBeNull();
+    expect(readFileSync(count, 'utf8').split('\n')).toHaveLength(4);
+    flock('exit 1');
+    const read = patient.read(id, []);
+    await new Promise((r) => setTimeout(r, 800));
+    patient.stopRead(id);
+    await read;
+    expect(now()).toMatchObject({ reading: false, error: null });
+    // Only when it never ends, it is said.
+    const short = new Servers(data, () => {}, { user: userInfo().username, pause: 50, patience: 100 }); // prettier-ignore
+    await short.read(id, []);
+    expect(short.state().servers[0]!.error?.detail).toBe('A read is running already.');
+    flock('exit 0');
+    await servers.read(id, []);
   });
 
   it('refuses a changed host key and keeps the last good read', async () => {

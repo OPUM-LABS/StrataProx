@@ -233,6 +233,8 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
   if (server) {
     const of = { customer: customers.ofServer(server), about: serverName(servers, server) };
     if (act === 'read') return { event: 'serverRead', ...of };
+    if (act === 'stop')
+      return { event: 'readStopped', ...of, after: ({ stopped }) => (stopped ? {} : null) };
     if (act === 'look') return { event: 'serverLooked', ...of };
     if (act === 'remove') return { event: 'connectionRemoved', ...of };
     if (act === 'connect') return { event: 'connectionRenewed', ...of, after: only('id') };
@@ -249,6 +251,12 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
       return null;
     case '/api/servers/cluster':
       return { event: 'clusterRead', about: address };
+    case '/api/servers/cluster/stop':
+      return {
+        event: 'readStopped',
+        about: address,
+        after: ({ stopped }) => (stopped ? {} : null),
+      };
     case '/api/servers/look':
       return { event: 'serverLooked', about: address };
     case '/api/servers/connect':

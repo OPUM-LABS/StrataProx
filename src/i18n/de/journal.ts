@@ -114,6 +114,7 @@ export const journal: Translation<typeof en> = {
     connectionRemoved: (a) => `Hat eine Verbindung entfernt${about(a)}`,
     deviceEntered: (a) => `Hat ein Gerät von Hand eingetragen${about(a)}`,
     serverLooked: (a) => `Hat nachgeschaut, wie es den Servern gerade geht${about(a)}`,
+    readStopped: (a) => `Hat das Auslesen eines Servers angehalten${about(a)}`,
     serverRead: (a) => `Hat einen Server auslesen lassen${about(a)}`,
     clusterRead: (a) => `Hat einen Cluster einmal mit dessen Passwort ausgelesen${about(a)}`,
     oldVmsRead: (a) => `Hat die Liste der VMs von der alten Plattform gelesen${about(a)}`,

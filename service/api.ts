@@ -46,6 +46,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   otherHostKey: 409,
   known: 409,
   busy: 409,
+  stopped: 409,
   notFound: 404,
   exists: 409,
   short: 400,
@@ -515,7 +516,7 @@ async function answer(
     if (round && !rounds) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
     const [, id, action, day] =
-      /^\/api\/servers\/([0-9a-f]{16})\/(read|look|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
+      /^\/api\/servers\/([0-9a-f]{16})\/(read|stop|look|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
         path,
       ) ?? [];
     const holes = /^\/api\/security(?:\/([0-9a-f]{16})(?:\/(check|accept|take-back))?)?$/.exec(
@@ -668,6 +669,8 @@ async function answer(
         200,
         await servers.readCluster(text('address'), text('hostKey'), text('password')),
       );
+    if (path === '/api/servers/cluster/stop')
+      return json(200, { stopped: servers.stopCluster(text('address')) });
     // The same for how it is just now: any server that answers will do.
     if (path === '/api/servers/look')
       return json(
@@ -704,6 +707,7 @@ async function answer(
       void servers.read(id, peers);
       return json(202, {});
     }
+    if (id && action === 'stop') return json(200, { stopped: servers.stopRead(id) });
     if (id && action === 'look') return json(200, await servers.look(id));
     if (id && action === 'connect')
       return json(200, await servers.reconnect(id, text('password'), text('user')));

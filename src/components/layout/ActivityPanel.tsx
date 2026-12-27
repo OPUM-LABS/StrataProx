@@ -1,4 +1,4 @@
-import { Bell, BellRing, Check, CheckCheck, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Network, TriangleAlert, X } from 'lucide-react'; // prettier-ignore
+import { Bell, BellRing, Check, CheckCheck, CircleAlert, CircleCheck, CircleHelp, CircleSlash, LoaderCircle, Network, TriangleAlert, X } from 'lucide-react'; // prettier-ignore
 import { useEffect, useRef, type ReactNode } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -8,7 +8,7 @@ import { goToPart } from '../../lib/places.ts';
 import { setDeployMode } from '../../lib/deployMode.ts';
 import { goToElement } from '../../lib/focusField.ts';
 import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
-import { hasService } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import type { ActivityItem } from '../../lib/serviceTypes.ts';
 import { hideActivity, markAllRead, markRead, showActivity, useActivity } from '../../store/activity.ts'; // prettier-ignore
@@ -16,6 +16,7 @@ import { useLoadedReads } from '../../store/loadedReads.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { StopRead } from '../service/StopRead.tsx';
 import { ReadNow } from './ReadNow.tsx';
 import { useNews } from './useNews.ts';
 
@@ -315,6 +316,7 @@ const ICONS: Record<ActivityItem['state'], ReactNode> = {
   waiting: <CircleHelp className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden />,
   running: <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />,
   done: <CircleCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />,
+  stopped: <CircleSlash className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />,
   failed: <CircleAlert className="h-4 w-4 text-red-600 dark:text-red-400" aria-hidden />,
 };
 
@@ -332,7 +334,9 @@ function Item({
   const { run } = T.guided;
   const dates = useDateLocale();
   const marks = useActivity();
-  const fresh = !foreign && isNew(i, marks);
+  const canEdit = useMayEdit();
+  // Whoever stopped it knows.
+  const fresh = !foreign && i.state !== 'stopped' && isNew(i, marks);
   const built = useProject((s) => s.config.meta.running === true || isBuilt(s.config, s.servers, s.checklistState)); // prettier-ignore
   // Read for the design, and nobody has decided on it yet: it waits there.
   const undecided = useLoadedReads(useLibraryIndex().activeId).some((l) => !l.applied);
@@ -348,12 +352,17 @@ function Item({
           : i.kind === 'deploy'
             ? t.script(i.name, t.steps[i.step ?? 'check'], i.apply === true)
             : i.kind === 'round' && i.does && i.state !== 'failed'
-              ? i.state === 'done'
+              ? i.state === 'done' || i.state === 'stopped'
                 ? `${i.name}: ${run.ok[i.does]}`
                 : run.doing[i.does](i.name)
               : i.kind === 'guest' && i.phase === 'preview'
                 ? t.what.preview[i.state === 'failed' ? 'failed' : 'running'](i.name)
-                : t.what[i.kind][i.state === 'waiting' ? 'running' : i.state](i.name);
+                : i.state === 'stopped'
+                  ? t.what[i.kind === 'readOnce' ? 'readOnce' : 'read'].stopped(i.name)
+                  : t.what[i.kind][i.state === 'waiting' ? 'running' : i.state](i.name);
+  const stoppable =
+    i.state === 'running' &&
+    (i.kind === 'readOnce' ? isAdmin : i.kind === 'read' && (isAdmin || (canEdit && !foreign)));
   const at = new Date(i.end ?? i.since);
   const today = at.toDateString() === new Date().toDateString();
   const time = at.toLocaleString(dates, today ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }); // prettier-ignore
@@ -403,6 +412,7 @@ function Item({
           </div>
         )}
       </div>
+      {stoppable && <StopRead name={i.name} server={i.server} className="shrink-0" />}
       {place && (
         <Button
           variant={i.state === 'waiting' ? 'primary' : 'secondary'}

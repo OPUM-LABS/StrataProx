@@ -115,6 +115,7 @@ export const journal = {
     connectionRemoved: (a: string) => `Removed a connection${about(a)}`,
     deviceEntered: (a: string) => `Entered a device by hand${about(a)}`,
     serverLooked: (a: string) => `Looked how the servers are just now${about(a)}`,
+    readStopped: (a: string) => `Stopped reading a server${about(a)}`,
     serverRead: (a: string) => `Had a server read${about(a)}`,
     clusterRead: (a: string) => `Read a cluster once, with its password${about(a)}`,
     oldVmsRead: (a: string) => `Read the list of VMs from the old platform${about(a)}`,

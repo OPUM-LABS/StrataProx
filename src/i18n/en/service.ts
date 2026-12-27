@@ -82,11 +82,13 @@ export const service = {
     },
     what: {
       read: {
+        stopped: (name: string) => `Reading ${name} was stopped`,
         running: (name: string) => `Reading ${name}`,
         done: (name: string) => `${name} was read`,
         failed: (name: string) => `${name} could not be read`,
       },
       readOnce: {
+        stopped: (name: string) => `Reading the cluster of ${name} was stopped`,
         running: (name: string) => `Reading the cluster of ${name}`,
         done: (name: string) => `The cluster of ${name} was read`,
         failed: (name: string) => `The cluster of ${name} could not be read`,
@@ -169,6 +171,9 @@ export const service = {
   },
   /** Reading the servers of the open project, from any page. */
   reads: {
+    stop: 'Stop',
+    stopOf: (name: string) => `Stop reading ${name}`,
+    stoppedAt: (at: string) => `Stopped at ${at}. What was read last stays.`,
     title: 'Read the servers',
     text: 'Reading changes nothing on them.',
     at: (when: string) => `Read on ${when}`,
@@ -507,6 +512,7 @@ export const service = {
     unlock: 'Password and code are needed once more.',
     inUse: 'Another project still uses this connection. Reload the page to see which one.',
     address: 'This is not a name or an IPv4 address.',
+    stopped: 'The read was stopped. Nothing was changed.',
     noAnswer: 'No SSH server answers there.',
     otherHostKey:
       'The server shows another fingerprint than the one you confirmed. If it was installed again, connect it once more with “Connect a server”.',

@@ -272,6 +272,9 @@ export const connectDeployServer = (server: number, hostKey: string) =>
 export const readClusterWithPassword = async (address: string, hostKey: string, password: string) =>
   (await (await ask('servers/cluster', { address, hostKey, password })).json()) as
     { text: string } | { output: string };
+/** What was read last stays. */
+export const stopRead = (id: string) => ask(`servers/${id}/stop`, {});
+export const stopClusterRead = (address: string) => ask('servers/cluster/stop', { address });
 /** How the servers of a connection are just now (engine/lookNow.ts); nothing of it is kept. */
 export const lookAt = async (id: string) =>
   (await (await ask(`servers/${id}/look`, {})).json()) as

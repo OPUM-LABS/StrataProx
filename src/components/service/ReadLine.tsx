@@ -12,6 +12,7 @@ import { openReadWindow } from '../../store/readWindow.ts';
 import { useReadOutcome } from '../../store/takeReads.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { Button } from '../ui/Button.tsx';
+import { StopRead } from './StopRead.tsx';
 import { useReading } from './useReading.ts';
 import { useSettingUp } from './useSettingUp.ts';
 
@@ -88,6 +89,12 @@ export function ReadLine({
             <span aria-live="polite">{busy ? r.running : at ? r.again : r.now}</span>
           </Button>
         )}
+        {/* In the panel each has its own beside it. */}
+        {canEdit &&
+          !told &&
+          [cluster, backup]
+            .filter((s) => s?.reading)
+            .map((s) => <StopRead key={s!.id} name={s!.last?.name || s!.address} server={s!.id} />)}
       </div>
       {canEdit && reading.outdated && !told && (
         <p className="text-amber-800 dark:text-amber-300">

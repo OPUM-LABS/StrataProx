@@ -34,17 +34,21 @@ export function PasswordForm({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Somebody stopped it: that is no error. */
+  const [stopped, setStopped] = useState(false);
   const [output, setOutput] = useState<string | null>(null);
   const id = useId();
   const submit = async () => {
     setBusy(true);
     setError(null);
+    setStopped(false);
     setOutput(null);
     try {
       setOutput(await onSubmit(password));
     } catch (e) {
       const code = e instanceof ServiceFailure ? e.code : 'offline';
-      setError(code === 'password' && wrong ? wrong : t.failures[code]);
+      if (code === 'stopped') setStopped(true);
+      else setError(code === 'password' && wrong ? wrong : t.failures[code]);
     } finally {
       setPassword('');
       setBusy(false);
@@ -78,6 +82,11 @@ export function PasswordForm({
         </Button>
         {more}
       </div>
+      {stopped && (
+        <p role="status" className="text-sm">
+          {t.failures.stopped}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           <InlineCode text={error} />

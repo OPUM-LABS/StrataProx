@@ -180,6 +180,7 @@ describe('somebody of one customer', () => {
       [`/api/projects/${SUED}/remove`, { base: 1 }],
       [`/api/projects/${SUED}/restore`, { base: 1, revision: 1 }],
       [`/api/servers/${SUED_PVE}/read`, {}],
+      [`/api/servers/${SUED_PVE}/stop`, {}],
       [`/api/security/${SUED_PVE}/check`, {}],
       [`/api/security/${SUED_PVE}/accept`, { hole: 'x' }],
     ] as const) {
@@ -287,6 +288,7 @@ describe('somebody who only looks', () => {
       [`/api/projects/${NORD}`, { base: 1, text }],
       [`/api/projects/${NORD}/remove`, { base: 1 }],
       [`/api/servers/${NORD_PVE}/read`, {}],
+      [`/api/servers/${NORD_PVE}/stop`, {}],
       [`/api/security/${NORD_PVE}/check`, {}],
       [`/api/projects/${NEW}`, { base: null, text, customer: nord }],
     ] as const)

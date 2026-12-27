@@ -29,6 +29,7 @@ import { ByHand } from './ByHand.tsx';
 import { PasswordForm } from './PasswordForm.tsx';
 import { ServerLogin } from './ServerLogin.tsx';
 import { useConnectedServers } from './useConnectedServers.ts';
+import { StopRead } from './StopRead.tsx';
 import { startReads } from './useReading.ts';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
@@ -240,6 +241,7 @@ function ServerRow({
 }) {
   const canEdit = useMayEdit();
   const t = useT().service.reading;
+  const { stoppedAt } = useT().service.reads;
   const [removing, setRemoving] = useState(false);
   const others = otherUsers(s);
   // What the block puts right: the key, or the collector it starts.
@@ -271,6 +273,7 @@ function ServerRow({
               <span aria-live="polite">{s.reading ? t.running : s.last ? t.again : t.now}</span>
             </Button>
           )}
+          {canEdit && s.reading && <StopRead name={s.last?.name || s.address} server={s.id} />}
           {canEdit && onUse && s.last && !s.reading && (
             <Button icon={<Download className="h-4 w-4" />} onClick={onUse}>
               {t.use}
@@ -283,6 +286,7 @@ function ServerRow({
           )}
         </div>
       </div>
+      {s.stopped && !s.reading && <p className={muted}>{stoppedAt(time(s.stopped))}</p>}
       {s.error && !s.reading && (
         <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">
           {t.failedAt(time(s.error.at))} {t.kinds[s.error.kind]}

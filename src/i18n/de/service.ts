@@ -79,11 +79,13 @@ export const service: Translation<typeof en> = {
     },
     what: {
       read: {
+        stopped: (name) => `Das Auslesen von ${name} wurde angehalten`,
         running: (name) => `${name} wird ausgelesen`,
         done: (name) => `${name} wurde ausgelesen`,
         failed: (name) => `${name} liess sich nicht auslesen`,
       },
       readOnce: {
+        stopped: (name) => `Das Auslesen des Clusters von ${name} wurde angehalten`,
         running: (name) => `Der Cluster von ${name} wird ausgelesen`,
         done: (name) => `Der Cluster von ${name} wurde ausgelesen`,
         failed: (name) => `Der Cluster von ${name} liess sich nicht auslesen`,
@@ -165,6 +167,9 @@ export const service: Translation<typeof en> = {
     },
   },
   reads: {
+    stop: 'Anhalten',
+    stopOf: (name) => `Auslesen von ${name} anhalten`,
+    stoppedAt: (at) => `Angehalten: ${at}. Was zuletzt ausgelesen wurde, bleibt.`,
     title: 'Server auslesen',
     text: 'Das Auslesen ändert nichts an ihnen.',
     at: (when) => `Ausgelesen am ${when}`,
@@ -510,6 +515,7 @@ export const service: Translation<typeof en> = {
     address: 'Das ist kein Name und keine IPv4-Adresse.',
     otherHostKey:
       'Der Server zeigt einen anderen Fingerabdruck als den bestätigten. Wurde er neu installiert, verbinde ihn über „Server verbinden“ noch einmal.',
+    stopped: 'Das Auslesen wurde angehalten. Geändert wurde nichts.',
     noAnswer: 'Dort antwortet kein SSH-Server.',
     known:
       'Dieser Server ist schon verbunden. Ist er nicht in der Liste, schau unter „Für andere Projekte verbunden“.',

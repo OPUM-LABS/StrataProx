@@ -280,6 +280,8 @@ while [ "$1" != sh ]; do shift; done; exec "$@"`); // prettier-ignore
     expect(mayAsk('member', false, '/api/servers/connect')).toBe(false);
     const id = servers.state().servers[0]!.id;
     expect(mayAsk('member', false, `/api/servers/${id}/read`)).toBe(true);
+    expect(mayAsk('member', false, `/api/servers/${id}/stop`)).toBe(true);
+    expect(mayAsk('member', false, '/api/servers/cluster/stop')).toBe(false);
   });
 
   it('takes everything away again', async () => {

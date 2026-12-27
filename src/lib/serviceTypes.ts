@@ -13,6 +13,8 @@ export interface ServiceServer {
   address: string;
   fingerprint: string;
   reading: boolean;
+  /** When somebody stopped its latest read. */
+  stopped?: string;
   /** The newest read that worked; kept when a later one fails. */
   last: {
     at: string;
@@ -93,6 +95,8 @@ export type ServiceErrorCode =
   | 'known'
   | 'notFound'
   | 'busy'
+  /** Somebody stopped it before it was over. */
+  | 'stopped'
   | 'input'
   /** Deployments (item 5). */
   | 'exists'
@@ -1026,7 +1030,7 @@ export interface ActivityItem {
     | 'backupCopy'
     | 'restore';
   /** `waiting`: nothing goes on until somebody answers. */
-  state: 'waiting' | 'running' | 'done' | 'failed';
+  state: 'waiting' | 'running' | 'done' | 'failed' | 'stopped';
   /** A host, a guest or a file. */
   name: string;
   /** The project it belongs to, or the connection (`server`) that a project uses. */

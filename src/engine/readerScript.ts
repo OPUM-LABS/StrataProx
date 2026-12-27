@@ -1,4 +1,5 @@
 import { COLLECTOR_SCRIPT } from './collectorScript.ts';
+import { untilHangup } from './untilHangup.ts';
 
 /**
  * Lets the self-hosted service read a server over SSH (PLAN.md v2.0 item 3): installs the
@@ -40,7 +41,7 @@ args=(--stdout)
 nodes=("$root"/etc/pve/nodes/*/)
 [ "\${#nodes[@]}" -gt 1 ] && args+=(--cluster)
 [ -n "$peers" ] && args+=(--peers "$peers")
-timeout 840 bash "$here/collect.sh" "\${args[@]}" < /dev/null 9>&-
+${untilHangup(840, 'bash "$here/collect.sh" "${args[@]}"')}exit "$code"
 `;
 
 /**
