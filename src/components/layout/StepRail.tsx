@@ -57,7 +57,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
       : rail[id];
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
-      {current && <DesignUndo current={current} />}
+      {(current || page === 'health') && <DesignUndo current={current ?? 'health'} />}
       <ol
         ref={listRef}
         className="flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col"

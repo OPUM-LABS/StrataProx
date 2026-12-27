@@ -1126,6 +1126,14 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Undo for every edit of the design, and a question before a switch goes** (2026-12-27) — An empty
+  room was only on the screen, so “Undo” after removing it took back an older edit under Networking.
+  It is part of the design now (`rooms.both`), and a test makes every edit the pages can make and
+  undoes it (`tests/designUndo.test.ts`); it fails when a page gets an edit that is not in it. The
+  solutions and accepted risks of the Design check can be undone, too, and a read of the servers ends
+  the way back only for what it changed. When the last edit was made on another page, the button says
+  so: “Undo in Networking”. Fewer switches: when one that goes was set up, StrataProx asks which one,
+  and shows for each what is lost (`RemoveSwitches`, `switchParts`).
 - ✅ **Rooms & power: every UPS by itself** (2026-12-27) — From the first look at the new page: the UPS
   stood in the card of a room and had one size for both. Now each is an entry of its own below the
   rooms (`UpsList`), with its room, size, minutes, address and outlets (`UpsUnitSchema`), and can be

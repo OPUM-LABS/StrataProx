@@ -1,4 +1,11 @@
-import { ArrowRight, Plus, TriangleAlert } from 'lucide-react';
+import {
+  ArrowRight,
+  FoldVertical,
+  Plus,
+  TriangleAlert,
+  UnfoldVertical,
+  WandSparkles,
+} from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { deviceLabel } from '../../engine/deviceList.ts';
 import { rackDevices, rackPlan, type Rack } from '../../engine/rackPlan.ts';
@@ -8,7 +15,7 @@ import { MIN_BAND, rackRows } from '../../lib/rackRows.ts';
 import { usesPbs } from '../../model/backupTargets.ts';
 import { derive } from '../../model/derive.ts';
 import { withName } from '../../model/naming.ts';
-import { roomFixed } from '../../model/roomEdit.ts';
+import { roomFixed, withoutRoom, withSecondRoom } from '../../model/roomEdit.ts';
 import { POWER_ROOMS } from '../../model/ups.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -33,14 +40,13 @@ const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
  */
 export function RoomsSection() {
   const config = useProject((s) => s.config);
-  const updateRooms = useProject((s) => s.updateRooms);
+  const change = useProject((s) => s.changeRooms);
   const updateRacks = useProject((s) => s.updateRacks);
   const locale = useLocale();
   const t = useT();
   const r = t.rooms;
   const plan = useMemo(() => rackPlan(config, locale), [config, locale]);
   const devices = useMemo(() => rackDevices(config, locale), [config, locale]);
-  const [added, setAdded] = useState(false);
   const [every, setEvery] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [moved, setMoved] = useState('');
@@ -59,7 +65,8 @@ export function RoomsSection() {
   const { names } = config.rooms;
   const used = new Set(devices.map((d) => d.room));
   const shown = POWER_ROOMS.filter(
-    (room, i) => used.has(room) || names[i] !== '' || config.racks?.rooms?.[room] || added,
+    (room, i) =>
+      used.has(room) || names[i] !== '' || config.racks?.rooms?.[room] || config.rooms.both,
   );
   const d = derive(config);
   const thirdRoom = d.hasQDevice && config.rooms.qdevice === 'c';
@@ -114,14 +121,8 @@ export function RoomsSection() {
                 {...(used.has(room)
                   ? {}
                   : {
-                      onRemove: () => {
-                        setAdded(false);
-                        const next: typeof names = [...names];
-                        next[POWER_ROOMS.indexOf(room)] = '';
-                        if (names.join() !== next.join()) updateRooms({ names: next });
-                        const { [room]: racks, ...others } = config.racks?.rooms ?? {};
-                        if (racks) updateRacks({ rooms: others });
-                      },
+                      // An empty room means nothing to the servers.
+                      onRemove: () => change((c) => withoutRoom(c, room), true),
                     })}
               />
             ))}
@@ -177,17 +178,32 @@ export function RoomsSection() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {shown.length === 1 && (
-          <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAdded(true)}>
+          <Button
+            icon={<Plus className="h-4 w-4" aria-hidden />}
+            onClick={() => change(withSecondRoom, true)}
+          >
             {r.addRoom}
           </Button>
         )}
         {plan && byHand && (
-          <Button variant="ghost" onClick={() => updateRacks({ place: undefined })}>
+          <Button
+            icon={<WandSparkles className="h-4 w-4" aria-hidden />}
+            onClick={() => updateRacks({ place: undefined })}
+          >
             {t.wizard.racks.giveBack}
           </Button>
         )}
         {bands && (
-          <Button variant="ghost" onClick={() => setEvery(!every)}>
+          <Button
+            icon={
+              every ? (
+                <FoldVertical className="h-4 w-4" aria-hidden />
+              ) : (
+                <UnfoldVertical className="h-4 w-4" aria-hidden />
+              )
+            }
+            onClick={() => setEvery(!every)}
+          >
             {every ? t.wizard.racks.bandsOn(MIN_BAND) : t.wizard.racks.bandsOff}
           </Button>
         )}

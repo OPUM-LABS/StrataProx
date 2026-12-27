@@ -5,6 +5,7 @@ export const app: Translation<typeof en> = {
   wizardSteps: 'Schritte der Planung',
   undo: {
     undo: 'Rückgängig',
+    undoIn: (step) => `Rückgängig in ${step}`,
     redo: 'Wiederholen',
     nothing: 'Nichts rückgängig zu machen, seit das Projekt hier geöffnet wurde',
     undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,

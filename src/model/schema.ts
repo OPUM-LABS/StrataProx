@@ -354,6 +354,8 @@ export const RoomsSchema = z.object({
   oob: ServerRoomSchema.default('a'),
   /** A firewall or router of its own; missing = A. */
   router: ServerRoomSchema.optional(),
+  /** Both rooms are there, also while nothing stands in one of them (v2.2). */
+  both: z.literal(true).optional(),
   /** Room D, the offsite copy's: another room in the same building, or outside it. */
   offsite: z.enum(['building', 'external']).default('external'),
   /**

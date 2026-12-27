@@ -833,8 +833,36 @@ export const wizard = {
     asOneMore: (names: string) => `Also with ${names}.`,
     asOneHint:
       'MLAG or stacking. The two ports of a bond can then go to both and work at once. Otherwise the second one takes over when the first fails, which works with any two switches.',
-    fewerConfirm: (n: number) =>
-      `${n === 1 ? 'A device you added is' : `${n} devices you added are`} plugged into a switch that goes. Remove it all the same?`,
+    /** Before switches go that somebody has set up. */
+    going: {
+      which: (n: number) => (n === 1 ? 'Which switch goes?' : `Which ${n} switches go?`),
+      one: (name: string) => `Remove ${name}?`,
+      inUse: (ports: number) =>
+        ports === 0
+          ? 'Nothing is plugged in.'
+          : ports === 1
+            ? '1 port in use.'
+            : `${ports} ports in use.`,
+      lost: (list: string) => `You have set: ${list}.`,
+      nothing: 'Nothing was set on it.',
+      maintenance: 'Remote maintenance runs over it.',
+      needed: 'The design cannot do without this one.',
+      parts: {
+        name: 'its name',
+        ports: 'its ports',
+        cables: 'where the cables are plugged in',
+        devices: 'devices you added',
+        uplinks: 'cables that belong on this one',
+        abilities: 'what it can do',
+        rack: 'its place in the rack',
+        room: 'its room',
+        watts: 'its watts',
+      },
+      after:
+        'All of that goes with it, and what was plugged into it is arranged on the others. “Undo” on the left brings it back.',
+      remove: (names: string) => (names ? `Remove ${names}` : 'Remove'),
+      keep: 'Keep all',
+    },
     how: 'Drag a cable to another port, or click a port. On a port in use, the two change places.',
     howSeveral: (key: string) =>
       `To change several at once, hold ${key} and click them, hold Shift for a range, or draw a frame around them.`,
@@ -874,8 +902,6 @@ export const wizard = {
     startOver: 'Start over',
     startOverHint: 'Suggested ports, arranged by StrataProx. The devices you added stay.',
     remove: 'Remove this switch',
-    removeConfirm: (name: string) =>
-      `Remove ${name}? What was plugged into it is arranged anew, and the devices you added to it go too.`,
     addItem: 'Add a device',
     portAria: (port: string, what: string) => `Port ${port}: ${what}`,
     free: 'free',

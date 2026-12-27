@@ -18,8 +18,8 @@ import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { buildTopology } from '../src/engine/topology.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
-import { maintenanceOf, withAbility, withMaintenance, withoutSwitch, withPortsOn, withSwitchCount, withSwitchRoom, type Maintenance } from '../src/model/switchEdit.ts'; // prettier-ignore
-import { actsAsOneWith, allSwitches, canLacp, canVlan, letterOf, MAX_SWITCHES, networkSwitches, onlyForMaintenance, pairFrom, switchKey, THIRD_SWITCH, uplinkOf } from '../src/model/switches.ts'; // prettier-ignore
+import { canGo, maintenanceOf, switchParts, withAbility, withMaintenance, withoutSwitch, withoutSwitches, withPortsOn, withSwitchCount, withSwitchRoom, type Maintenance } from '../src/model/switchEdit.ts'; // prettier-ignore
+import { actsAsOneWith, allSwitches, canLacp, canVlan, letterOf, MAX_SWITCHES, networkSwitches, onlyForMaintenance, pairFrom, switchId, switchKey, THIRD_SWITCH, uplinkOf } from '../src/model/switches.ts'; // prettier-ignore
 import { fakeCluster } from './clusterFixture.ts';
 
 /** Three servers with a NAS on ports of its own. */
@@ -333,5 +333,34 @@ describe('a cluster that is read', () => {
     const { plugs, order } = readPlugs(c, planNetwork(c), r.project.servers);
     expect(plugs.filter((p) => order[p.planned] !== p.name)).toEqual([]);
     expect(exportMarkdown(r.project)).toContain('san-a');
+  });
+});
+
+describe('a switch that goes', () => {
+  const start = () => withSwitchCount(createDefaultProject(new Date(0)).config, 4);
+  it('tells what somebody set on it, and nothing on one nobody touched', () => {
+    const c = start();
+    expect(switchParts(c, 3)).toEqual([]);
+    c.network.naming.devices = { 'switch-3': 'core-4' };
+    c.racks = { use: 'existing', place: { 'switch-3': { rack: 0, at: 9 } } };
+    c.power.watts = { 'switch-3': 90 };
+    c.switchFaces = {
+      faces: { d: { groups: [{ count: 8, speed: '10G', name: '' }], place: { x: 1 } } },
+      own: [{ id: 'port.1', on: 'd', name: 'AP', note: '' }],
+    } as never;
+    const id = switchId(3);
+    c.switchFaces = JSON.parse(JSON.stringify(c.switchFaces).replaceAll('"d"', `"${id}"`)); // prettier-ignore
+    expect(switchParts(c, 3)).toEqual(['name', 'ports', 'cables', 'devices', 'rack', 'watts']);
+    expect(switchParts(c, 1)).toEqual([]);
+  });
+
+  it('can be any of them; those behind it keep what is theirs', () => {
+    const c = start();
+    c.network.naming.devices = { 'switch-1': 'second', 'switch-3': 'fourth' };
+    const next = withoutSwitches(c, [1]);
+    expect(allSwitches(next)).toHaveLength(3);
+    expect(Object.values(next.network.naming.devices ?? {})).toEqual(['fourth']);
+    expect(allSwitches(withoutSwitches(c, [1, 3]))).toHaveLength(2);
+    expect(canGo(withSwitchCount(c, 1), 0)).toBe(false);
   });
 });

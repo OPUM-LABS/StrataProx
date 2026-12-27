@@ -164,9 +164,8 @@ export function RoomCard({
           <p className={muted}>{t.rooms.ups.draws(t.common.num(String(watts)))}</p>
         )}
         {plan && (
-          <div data-field="racks.rooms" className="flex flex-wrap items-center gap-1">
+          <div data-field="racks.rooms" className="flex flex-wrap items-center gap-2">
             <Button
-              variant="ghost"
               className="px-2! py-1!"
               icon={<Plus className="h-4 w-4" aria-hidden />}
               disabled={list.length >= MAX_RACKS}
@@ -182,7 +181,6 @@ export function RoomCard({
               {s.addRack}
             </Button>
             <Button
-              variant="ghost"
               className="px-2! py-1!"
               icon={<Plus className="h-4 w-4" aria-hidden />}
               disabled={full}
@@ -191,7 +189,6 @@ export function RoomCard({
               {s.addOwn}
             </Button>
             <Button
-              variant="ghost"
               className="px-2! py-1!"
               icon={<Ban className="h-4 w-4" aria-hidden />}
               disabled={full}

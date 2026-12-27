@@ -4,14 +4,20 @@ import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 /**
  * The way back in the design: what was changed on its pages, edit by edit, until the project is
  * closed or the page is loaded again. It watches the project and holds on to the parts an edit
- * replaced; undoing puts exactly those back. What came another way is never undone: a read of the
- * servers, another project or a change of the cluster ends the history, and an edit on another
- * page ends it for the parts it touched.
+ * replaced; undoing puts exactly those back. So whatever a page of the design lets people add, change
+ * or remove has to be in the project, never only on the screen: undoing would take back an older
+ * edit instead. What came another way is never undone: another project or a change of the cluster
+ * ends the history; a read of the servers, somebody else who saves, or an edit on another page end
+ * it for the parts they touched.
  */
+
+/** The pages of the design: its steps, and the check of all of them, which also changes it. */
+export type DesignPage = WizardStep | 'health';
 
 /** Beside the design itself, what an edit of it can change along with it. */
 const ALONG = [
   ...['asRuns', 'change', 'guests', 'riskAcceptances', 'checklistState', 'testResults', 'services'],
+  ...['devices', 'moves'],
 ] as (keyof ProjectData)[];
 
 type Store = {
@@ -30,7 +36,7 @@ interface Part {
 interface Edit {
   /** By part: `config.network`, `guests`. */
   parts: Map<string, Part>;
-  step: WizardStep;
+  step: DesignPage;
   at: number;
   /** What exactly was changed, to take typing or counting up for one edit. */
   what: string;
@@ -42,8 +48,8 @@ export interface HistoryView {
   /** Edits since the start, or since everything was discarded. */
   count: number;
   /** The page the next one to undo, or to do again, was made on. */
-  undo: WizardStep | null;
-  redo: WizardStep | null;
+  undo: DesignPage | null;
+  redo: DesignPage | null;
 }
 
 const EMPTY: HistoryView = { count: 0, undo: null, redo: null };
@@ -91,13 +97,14 @@ function joined(first: ReadonlyMap<string, Part>, then: ReadonlyMap<string, Part
   return out;
 }
 
+/** An edit of the design; the ticks of a deployment that runs meanwhile are none. */
 const isDesign = (parts: ReadonlyMap<string, Part>) =>
-  [...parts.keys()].some((k) => k.startsWith('config.'));
+  [...parts.keys()].some((k) => k.startsWith('config.') || k === 'riskAcceptances' || k === 'devices'); // prettier-ignore
 
 export function createDesignHistory(
   store: Store,
   /** The page of the design that is open; null = another page. */
-  step: () => WizardStep | null,
+  step: () => DesignPage | null,
   now: () => Date = () => new Date(),
 ) {
   let done: Edit[] = [];
@@ -105,6 +112,8 @@ export function createDesignHistory(
   let view = EMPTY;
   /** It is this history that changes the project. */
   let busy = false;
+  /** When something came that is no edit; what follows from it comes right after. */
+  let outsideAt = -Infinity;
   const listeners = new Set<() => void>();
   const since = () => done.slice(done.findLastIndex((e) => e.all) + 1);
   const tell = () => {
@@ -125,10 +134,8 @@ export function createDesignHistory(
 
   const stop = store.subscribe((to, from) => {
     if (busy || to === from) return;
-    // Another project, a read of the servers, a change of the cluster that begins or ends, or the
-    // end of its deployment.
+    // Another project, a change of the cluster that begins or ends, or the end of its deployment.
     if (
-      to.servers !== from.servers ||
       to.history !== from.history ||
       to.deployed !== from.deployed ||
       !to.change !== !from.change ||
@@ -137,12 +144,14 @@ export function createDesignHistory(
       (from.asRuns && !to.asRuns)
     )
       return clear();
+    const at = now().getTime();
+    // A read, or the project as somebody else saved it: both bring the servers anew.
+    if (to.servers !== from.servers) outsideAt = at;
     if (to.config === from.config && ALONG.every((k) => to[k] === from[k])) return;
     const parts = changed(from, to);
     if (parts.size === 0) return;
-    const page = step();
+    const page = at - outsideAt < AT_ONCE_MS ? null : step();
     const last = done.at(-1);
-    const at = now().getTime();
     if (page && last && at - last.at < AT_ONCE_MS) {
       last.parts = joined(last.parts, parts);
       last.what = '';
@@ -187,7 +196,7 @@ export function createDesignHistory(
     }
     return true;
   };
-  const move = (from: Edit[], to: Edit[], side: 'before' | 'after'): WizardStep | null => {
+  const move = (from: Edit[], to: Edit[], side: 'before' | 'after'): DesignPage | null => {
     const edit = from.pop();
     if (!edit) return null;
     if (!put(edit, side)) {

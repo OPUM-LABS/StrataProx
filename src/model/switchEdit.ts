@@ -208,6 +208,48 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
   return tidy(roomsWith(next, (i) => roomOfSwitch(c, was.get(i) ?? i)));
 }
 
+export type SwitchPart =
+  | 'name'
+  | 'ports'
+  | 'cables'
+  | 'devices'
+  | 'uplinks'
+  | 'abilities'
+  | 'maintenance'
+  | 'rack'
+  | 'room'
+  | 'watts';
+
+/** What somebody set on this switch: gone with it, however little is plugged in. */
+export function switchParts(c: Config, index: number): SwitchPart[] {
+  const id = switchId(index);
+  const key = switchKey(index);
+  const { network, racks, switchFaces, backup, cluster, storage } = c;
+  const face = switchFaces?.faces[id];
+  const pick = index < 2 ? uplinkOf(index) : id;
+  const picks = [...Object.values(network.portSwitch ?? {}), backup.uplink, cluster.qdeviceUplink, storage.sharedUplink, ...storage.extra.map((e) => e.uplink?.pick)]; // prettier-ignore
+  const said: Record<SwitchPart, boolean> = {
+    name: !!network.naming.devices?.[key],
+    ports: !!face,
+    cables: Object.keys(face?.place ?? {}).length > 0,
+    devices: !!switchFaces?.own?.some((o) => o.on === id),
+    uplinks: picks.some((x) => x === pick || x === id),
+    abilities: !!network.switch.own?.[id],
+    maintenance: network.oob.placement !== 'none' && maintenanceOf(c) === index,
+    rack: [racks?.place, racks?.units, racks?.feeds].some((r) => r?.[key] !== undefined),
+    room: roomOfSwitch(c, index) !== roomOfSwitch(c, 0),
+    watts: c.power.watts?.[key] !== undefined,
+  };
+  return (Object.keys(said) as SwitchPart[]).filter((k) => said[k]);
+}
+
+/** Whether the design can do without this one. */
+export const canGo = (c: Config, index: number): boolean => withoutSwitch(c, index) !== c;
+
+/** Without all of these. From the last one on, as those behind a switch move up. */
+export const withoutSwitches = (c: Config, list: readonly number[]): Config =>
+  [...list].sort((a, b) => b - a).reduce(withoutSwitch, c);
+
 /** So many switches: further ones at the end, or without the last ones. */
 export function withSwitchCount(c: Config, count: number): Config {
   let next = c;

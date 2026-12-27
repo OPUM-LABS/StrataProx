@@ -1,4 +1,6 @@
 import {
+  Check,
+  WandSparkles,
   Plus,
   RotateCcw,
   Settings2,
@@ -38,7 +40,7 @@ import {
   SwitchPortGroupSchema,
   type SwitchPortGroup,
 } from '../../model/schema.ts';
-import { maintenanceOf, withoutSwitch, withSwitchCount } from '../../model/switchEdit.ts';
+import { maintenanceOf, switchParts, withSwitchCount } from '../../model/switchEdit.ts';
 import { allSwitches, MAX_SWITCHES, switchIndex } from '../../model/switches.ts';
 import { switchesInOrder, type SwitchPlace } from '../../engine/rackPlan.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -53,6 +55,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { RemoveSwitches } from './RemoveSwitches.tsx';
 import { SwitchFront, type Choice } from './SwitchFront.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
 import { SwitchPortsCard } from './SwitchPortsCard.tsx';
@@ -84,12 +87,18 @@ export function SwitchPortsSection() {
   const order = useMemo(() => switchesInOrder(config, locale), [config, locale]);
   const racked = config.racks !== undefined && config.racks.use !== 'none';
   const [moved, setMoved] = useState('');
+  /** How many are to go, while it is asked which ones. */
+  const [going, setGoing] = useState(0);
+  const inUse = useMemo(
+    () => new Map(faces.map((f) => [switchIndex(f.id), portsInUse(f)])),
+    [faces],
+  );
   const setCount = (count: number) => {
-    // What somebody wrote down about the devices on a switch that goes would be lost.
-    const own = (c: typeof config) => c.switchFaces?.own?.length ?? 0;
-    const lost = own(config) - own(withSwitchCount(config, count));
-    if (lost > 0 && !window.confirm(s.fewerConfirm(lost))) return;
-    change((c) => withSwitchCount(c, count));
+    const last = allSwitches(config).slice(count);
+    // Remote maintenance alone is what every design starts with.
+    const setUp = last.some((i) => switchParts(config, i).some((p) => p !== 'maintenance'));
+    if (setUp) setGoing(last.length);
+    else change((c) => withSwitchCount(c, count));
   };
   return (
     <FormSection
@@ -135,6 +144,7 @@ export function SwitchPortsSection() {
         onChange={(on) => updateNetwork({ lldp: on || undefined })}
       />
       <Outcomes items={outcomes.switches} />
+      {going > 0 && <RemoveSwitches count={going} inUse={inUse} onClose={() => setGoing(0)} />}
       <p aria-live="polite" className="sr-only">
         {moved}
       </p>
@@ -352,8 +362,14 @@ function Face({
           </Info>
           {!face.guessed && (
             <Button
-              variant="ghost"
-              className="text-xs!"
+              className="px-2! py-1! text-xs!"
+              icon={
+                face.byUser ? (
+                  <WandSparkles className="h-3.5 w-3.5" aria-hidden />
+                ) : (
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                )
+              }
               onClick={() => set(face.byUser ? arranged(all, face.id) : asDrawn(all, face))}
             >
               {face.byUser ? s.giveBack : s.isSo}
@@ -372,8 +388,8 @@ function FaceSettings({ face }: { face: SwitchFace }) {
   const s = t.wizard.faces;
   const set = useProject((x) => x.setSwitchFaces);
   const config = useProject((x) => x.config);
-  const edit = useProject((x) => x.changeSwitches);
   const [open, setOpen] = useState(false);
+  const [going, setGoing] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const { groups } = face;
   const all = () => withDrawn(projectStore.getState().config.switchFaces, face);
@@ -455,15 +471,22 @@ function FaceSettings({ face }: { face: SwitchFace }) {
               className="w-fit"
               icon={<Trash2 className="h-4 w-4" aria-hidden />}
               onClick={() => {
-                if (!window.confirm(s.removeConfirm(face.title))) return;
                 close();
-                edit((c) => withoutSwitch(c, switchIndex(face.id)));
+                setGoing(true);
               }}
             >
               {s.remove}
             </Button>
           )}
         </FloatingCard>
+      )}
+      {going && (
+        <RemoveSwitches
+          count={1}
+          only={switchIndex(face.id)}
+          inUse={new Map([[switchIndex(face.id), portsInUse(face)]])}
+          onClose={() => setGoing(false)}
+        />
       )}
     </div>
   );

@@ -1,8 +1,9 @@
 import { ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { useRoute, type WizardStep } from '../../lib/hashNav.ts';
+import { useRoute } from '../../lib/hashNav.ts';
 import { APPLE } from '../../lib/platform.ts';
+import type { DesignPage } from '../../store/designHistory.ts';
 import { designHistory, useDesignHistory } from '../../store/useDesignHistory.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
@@ -11,7 +12,7 @@ import { EditsWindow } from './EditsWindow.tsx';
 const TEXT = 'textarea, select, [contenteditable], input:not([type="radio"], [type="checkbox"])';
 
 /** One step back or forth in the design, or all of them; also by keyboard. */
-export function DesignUndo({ current }: { current: WizardStep }) {
+export function DesignUndo({ current }: { current: DesignPage }) {
   const t = useT();
   const s = t.app.undo;
   const { count, undo, redo } = useDesignHistory();
@@ -19,16 +20,20 @@ export function DesignUndo({ current }: { current: WizardStep }) {
   const [said, setSaid] = useState('');
   /** The design before the edits, while the window with them is open. */
   const [before, setBefore] = useState<ProjectConfig | null>(null);
-  const title = (step: WizardStep) => t.common.steps[step].title;
+  const title = useCallback(
+    (page: DesignPage) => (page === 'health' ? t.health.title : t.common.steps[page].title),
+    [t],
+  );
   const go = useCallback(
     (back: boolean) => {
       const step = back ? designHistory.undo() : designHistory.redo();
       if (!step) return;
-      setSaid((back ? s.undone : s.redone)(t.common.steps[step].title));
+      setSaid((back ? s.undone : s.redone)(title(step)));
       // Where it can be seen.
-      if (step !== current) navigate({ view: 'wizard', step });
+      if (step !== current)
+        navigate(step === 'health' ? { view: 'health' } : { view: 'wizard', step });
     },
-    [current, navigate, s, t],
+    [current, navigate, s, title],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,7 +58,7 @@ export function DesignUndo({ current }: { current: WizardStep }) {
         icon={<Undo2 className="h-3.5 w-3.5" aria-hidden />}
         onClick={() => go(true)}
       >
-        {s.undo}
+        {undo && undo !== current ? s.undoIn(title(undo)) : s.undo}
       </Button>
       <Button
         variant="ghost"

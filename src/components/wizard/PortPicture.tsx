@@ -1,4 +1,4 @@
-import { Cable, TriangleAlert } from 'lucide-react';
+import { Cable, TriangleAlert, WandSparkles } from 'lucide-react';
 import { portCable } from '../../engine/cables.ts';
 import {
   useCallback,
@@ -243,7 +243,11 @@ function Ports({
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className={muted}>{own ? s.byYou : s.byApp}</span>
           {own && (
-            <Button variant="ghost" className="text-xs!" onClick={() => setLayout(undefined)}>
+            <Button
+              className="px-2! py-1! text-xs!"
+              icon={<WandSparkles className="h-3.5 w-3.5" aria-hidden />}
+              onClick={() => setLayout(undefined)}
+            >
               {s.giveBack}
             </Button>
           )}

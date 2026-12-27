@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readCollectorFile } from '../src/engine/collector.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { suggestedGroups, switchFaces, withGroups } from '../src/engine/switchFaces.ts';
-import type { WizardStep } from '../src/lib/routes.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectDataSchema } from '../src/model/schema.ts';
-import { createDesignHistory } from '../src/store/designHistory.ts';
+import { createDesignHistory, type DesignPage } from '../src/store/designHistory.ts';
 import { createProjectStore, pickProjectData } from '../src/store/projectStore.ts';
 import { fakeCluster } from './clusterFixture.ts';
 
@@ -19,7 +18,7 @@ function setup(running = false) {
   // Imported, with questions that are still open.
   if (running) Object.assign(project.config.meta, { running: true, unread: ['power.no-ups'] });
   store.getState().loadProject(project);
-  const open = { at: 'network' as WizardStep | null };
+  const open = { at: 'network' as DesignPage | null };
   const history = createDesignHistory(store, () => open.at, now);
   /** The design without the time of its last change. */
   const design = () => {
@@ -144,7 +143,7 @@ describe('the way back in the design', () => {
     });
   });
 
-  it('ends with another project, a read of the servers and a change of the cluster', () => {
+  it('ends with another project and a change of the cluster, not with a read of the servers', () => {
     const { s, history, wait } = setup(true);
     const [read] = readCollectorFile(JSON.stringify(fakeCluster()[0]!));
     const facts = read!.parse.ok ? read!.parse.value : (null as never);
@@ -153,10 +152,13 @@ describe('the way back in the design', () => {
       s().updateSwitch({ vlan8021q: !s().config.network.switch.vlan8021q });
       expect(history.view().count).toBe(1);
     };
+    // Nobody loses the way back because the servers were read meanwhile.
     edit();
     s().storeServer(1, facts);
-    expect(history.view().count).toBe(0);
+    expect(history.view().count).toBe(1);
     s().forgetServer(1);
+    history.undo();
+    expect(history.view().count).toBe(0);
     edit();
     s().startChange('New switches', { fromEdits: true });
     expect(history.view().count).toBe(0);

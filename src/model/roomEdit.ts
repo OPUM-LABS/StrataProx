@@ -20,6 +20,23 @@ const upsAt = (c: Config, key: string) => {
   return r && { room: r.room, at: r.names.indexOf(key) };
 };
 
+/** The second room, still empty. */
+export const withSecondRoom = (c: Config): Config => ({ ...c, rooms: { ...c.rooms, both: true } });
+
+/** Without an empty room: its name and its racks go with it. */
+export function withoutRoom(c: Config, room: ServerRoom): Config {
+  const rooms = { ...c.rooms };
+  delete rooms.both;
+  const names: typeof rooms.names = [...rooms.names];
+  names[room === 'a' ? 0 : 1] = '';
+  const next: Config = { ...c, rooms: { ...rooms, names } };
+  if (!c.racks?.rooms?.[room]) return next;
+  const { rooms: racked, ...racks } = c.racks;
+  const left = { ...racked };
+  delete left[room];
+  return { ...next, racks: { ...racks, ...(Object.keys(left).length > 0 ? { rooms: left } : {}) } };
+}
+
 /** Why a device cannot go to the other room, or null. */
 export function roomFixed(c: Config, key: string): 'ups' | 'fc' | 'pair' | 'mirror' | null {
   const ups = upsAt(c, key);

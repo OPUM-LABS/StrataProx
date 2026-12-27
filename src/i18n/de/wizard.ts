@@ -815,8 +815,35 @@ export const wizard: Translation<typeof en> = {
     asOneMore: (names) => `Auch mit ${names}.`,
     asOneHint:
       'MLAG oder Stacking. Die zwei Ports eines Bonds können dann an beide gehen und gleichzeitig arbeiten. Sonst springt der zweite ein, wenn der erste ausfällt; das geht mit zwei beliebigen Switches.',
-    fewerConfirm: (n) =>
-      `${n === 1 ? 'Ein Gerät, das du hinzugefügt hast, steckt' : `${n} Geräte, die du hinzugefügt hast, stecken`} in einem Switch, der wegfällt. Trotzdem entfernen?`,
+    going: {
+      which: (n) => (n === 1 ? 'Welcher Switch fällt weg?' : `Welche ${n} Switches fallen weg?`),
+      one: (name) => `${name} entfernen?`,
+      inUse: (ports) =>
+        ports === 0
+          ? 'Nichts ist eingesteckt.'
+          : ports === 1
+            ? '1 Port belegt.'
+            : `${ports} Ports belegt.`,
+      lost: (list) => `Eingestellt hast du: ${list}.`,
+      nothing: 'Daran wurde nichts eingestellt.',
+      maintenance: 'Die Fernwartung läuft über ihn.',
+      needed: 'Ohne diesen geht es in der Planung nicht.',
+      parts: {
+        name: 'seinen Namen',
+        ports: 'seine Ports',
+        cables: 'wo die Kabel stecken',
+        devices: 'Geräte, die du hinzugefügt hast',
+        uplinks: 'Kabel, die an diesen gehören',
+        abilities: 'was er kann',
+        rack: 'seinen Platz im Rack',
+        room: 'seinen Raum',
+        watts: 'seine Watt',
+      },
+      after:
+        'All das geht mit ihm, und was in ihm steckte, wird auf die anderen verteilt. „Rückgängig“ links holt es zurück.',
+      remove: (names) => (names ? `${names} entfernen` : 'Entfernen'),
+      keep: 'Alle behalten',
+    },
     how: 'Zieh ein Kabel an einen anderen Port, oder klick einen Port an. Auf einem belegten Port tauschen die beiden den Platz.',
     howSeveral: (key) =>
       `Um mehrere auf einmal zu ändern, halte ${key} und klick sie an, halte Shift für einen Bereich, oder zieh einen Rahmen um sie.`,
@@ -859,8 +886,6 @@ export const wizard: Translation<typeof en> = {
     startOverHint:
       'Vorgeschlagene Ports, von StrataProx angeordnet. Die Geräte, die du hinzugefügt hast, bleiben.',
     remove: 'Diesen Switch entfernen',
-    removeConfirm: (name) =>
-      `${name} entfernen? Was in ihm steckte, wird neu angeordnet, und die Geräte, die du dort hinzugefügt hast, gehen mit.`,
     addItem: 'Gerät hinzufügen',
     portAria: (port, what) => `Port ${port}: ${what}`,
     free: 'frei',

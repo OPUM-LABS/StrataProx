@@ -4,6 +4,8 @@ export const app = {
   /** The way back in the design. */
   undo: {
     undo: 'Undo',
+    /** The last edit was made on another page: it says so before anybody clicks. */
+    undoIn: (step: string) => `Undo in ${step}`,
     redo: 'Redo',
     nothing: 'Nothing to undo since the project was opened here',
     undoOf: (step: string) => `Undo the last change under ${step}`,
