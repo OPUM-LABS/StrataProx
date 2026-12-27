@@ -28,6 +28,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ApprovalSection } from './ApprovalSection.tsx';
+import { HelpSection } from './HelpSection.tsx';
 import { OwnLogo } from './OwnLogo.tsx';
 import { OpenQuestions } from './OpenQuestions.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
@@ -175,6 +176,8 @@ export function DocsView() {
           </FormSection>
 
           <OpenQuestions />
+
+          <HelpSection key={settings.level} folded={settings.level !== 'emergency'} />
 
           {chapterOn(settings, 'security', running) && (
             <FormSection id="docs-set-security" title={d.security}>

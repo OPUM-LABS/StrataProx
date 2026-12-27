@@ -47,6 +47,7 @@ export function DocsRail({ current }: { current: 'docs' | 'output' }) {
           ...(askedQuestions(config, (id) => chapterOn(settings, id, running)).length > 0
             ? [{ id: 'docs-confirm', title: d.questions.nav }]
             : []),
+          { id: 'docs-set-help', title: d.help.title },
           ...(chapterOn(settings, 'security', running)
             ? [{ id: 'docs-set-security', title: d.security }]
             : []),

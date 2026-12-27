@@ -767,6 +767,23 @@ export const output = {
       setting: 'Go to setting',
       planned: (value: string) => `In the design: ${value}`,
     },
+    help: {
+      title: 'Who helps',
+      intro:
+        'Whom to call when something fails, and where things are. It stands on the emergency sheet and on the page “Emergency”, in no other document. What you leave empty is a line to write on.',
+      name: 'Name',
+      phone: 'Phone',
+      role: 'Who that is',
+      rolePlaceholder: 'e.g. Internet provider',
+      add: 'Add someone',
+      remove: (role: string) => `Remove: ${role}`,
+      placesTitle: 'Where it is kept',
+      placesHint:
+        'Only the place, such as “safe, 2nd floor”. Never a password: the sheet hangs next to the servers.',
+      none: 'Nobody has been entered yet. In an emergency you would look for the numbers first.',
+      enter: 'Enter who helps',
+      change: 'Change',
+    },
     approval: {
       title: 'Checked and approved',
       intro:

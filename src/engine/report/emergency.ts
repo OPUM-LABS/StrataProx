@@ -1,7 +1,7 @@
 import { MESSAGES } from '../../i18n/messages.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
-import type { ProjectConfig } from '../../model/schema.ts';
+import { HELPERS, type HelpPlace, type ProjectConfig } from '../../model/schema.ts';
 import { planDevices } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
 import { oobPlan } from '../oobPlan.ts';
@@ -72,22 +72,27 @@ export function first(c: Context): Block[] {
   ];
 }
 
+/** What was entered, and room to write for the rest. */
 export function contacts(c: Context): Block[] {
   const t = texts(c).contacts;
   const { config, plan } = c;
-  const blank = (what: string, cells: number) => [what, ...Array<string>(cells).fill(BLANK)];
+  const { people = {}, others = [], places = {} } = config.report.help ?? {};
+  const said = (text = '') => text.trim() || BLANK;
+  const place = (id: HelpPlace) => [t.places[id], said(places[id])];
   return [
     fillIn(
-      table(
-        t.head,
-        t.people.map((p) => blank(p, 2)),
-      ),
+      table(t.head, [
+        ...HELPERS.map((h) => [t.people[h], said(people[h]?.name), said(people[h]?.phone)]),
+        ...others
+          .filter((o) => o.name.trim() || o.phone.trim())
+          .map((o) => [said(o.role), said(o.name), said(o.phone)]),
+      ]),
     ),
     fillIn(
       table(t.placesHead, [
-        blank(t.passwords, 1),
-        ...(plan.derived.usesPbs && config.backup.encrypt ? [blank(t.backupKey, 1)] : []),
-        blank(t.spare, 1),
+        place('passwords'),
+        ...(plan.derived.usesPbs && config.backup.encrypt ? [place('backupKey')] : []),
+        place('spare'),
       ]),
     ),
   ];

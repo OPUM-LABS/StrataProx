@@ -1612,6 +1612,27 @@ export const SECURITY_FRAMEWORKS = ['iso27001', 'grundschutz', 'nis2', 'dsv'] as
 export type SecurityFramework = (typeof SECURITY_FRAMEWORKS)[number];
 
 /** What the Documentation page was set to; only the documents use it, never the plan. */
+/** Who is asked for on the emergency sheet; others are entered with what they do. */
+export const HELPERS = ['responsible', 'deputy', 'partner', 'maker'] as const;
+export type Helper = (typeof HELPERS)[number];
+export const HELP_PLACES = ['passwords', 'backupKey', 'spare'] as const;
+export type HelpPlace = (typeof HELP_PLACES)[number];
+export const MAX_OTHER_HELP = 6;
+const helpText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .overwrite((s) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' '));
+const HelperSchema = z.object({ name: helpText(120).default(''), phone: helpText(60).default('') });
+/** Whom to call and where things are, for the emergency sheet; missing = to write on the paper. */
+export const HelpSchema = z.object({
+  people: z.partialRecord(z.enum(HELPERS), HelperSchema).default({}),
+  others: z.array(HelperSchema.extend({ role: helpText(80).default('') })).max(MAX_OTHER_HELP).default([]), // prettier-ignore
+  /** Where they are kept, never what they are. */
+  places: z.partialRecord(z.enum(HELP_PLACES), helpText(200)).default({}),
+});
+export type Help = z.infer<typeof HelpSchema>;
+
 export const ReportSchema = z.object({
   level: z.enum(REPORT_LEVELS).default('overview'),
   /** Language of the documents; null = the app's. */
@@ -1625,6 +1646,7 @@ export const ReportSchema = z.object({
   chapters: z
     .partialRecord(z.enum(REPORT_LEVELS), z.partialRecord(z.enum(REPORT_CHAPTERS), z.boolean()))
     .default({}),
+  help: HelpSchema.optional(),
 });
 export type ReportConfig = z.infer<typeof ReportSchema>;
 export const DEFAULT_REPORT: ReportConfig = {

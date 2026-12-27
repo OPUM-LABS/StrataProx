@@ -111,17 +111,19 @@ export const report: Translation<typeof en> = {
     },
     contacts: {
       head: ['Wer', 'Name', 'Telefon'],
-      people: [
-        'Verantwortlich',
-        'Stellvertretung',
-        'Dienstleister',
-        'Support des Server-Herstellers',
-      ],
+      people: {
+        responsible: 'Verantwortlich',
+        deputy: 'Stellvertretung',
+        partner: 'Dienstleister',
+        maker: 'Support des Server-Herstellers',
+      },
       placesHead: ['Was', 'Wo es liegt'],
-      passwords: 'Passwörter (root, Fernwartung)',
-      backupKey:
-        'Schlüssel der verschlüsselten Backups: Ohne ihn lässt sich kein Backup wiederherstellen',
-      spare: 'Ersatzdisks und Ersatzteile',
+      places: {
+        passwords: 'Passwörter (root, Fernwartung)',
+        backupKey:
+          'Schlüssel der verschlüsselten Backups: Ohne ihn lässt sich kein Backup wiederherstellen',
+        spare: 'Ersatzdisks und Ersatzteile',
+      },
     },
     addresses: {
       head: ['Server', 'Weboberfläche', 'Fernwartung', 'Seriennummer'],

@@ -1,3 +1,4 @@
+import type { Helper, HelpPlace } from '../../../model/schema.ts';
 import type { OrgTopic, SecurityTopic } from '../../../engine/securityConcept.ts';
 import type { ReportChapter, ReportLevel, SecurityFramework } from '../../../model/schema.ts';
 
@@ -109,11 +110,18 @@ export const report = {
     },
     contacts: {
       head: ['Who', 'Name', 'Phone'],
-      people: ['Responsible', 'Deputy', 'Service partner', 'Support of the server maker'],
+      people: {
+        responsible: 'Responsible',
+        deputy: 'Deputy',
+        partner: 'Service partner',
+        maker: 'Support of the server maker',
+      } as Record<Helper, string>,
       placesHead: ['What', 'Where it is kept'],
-      passwords: 'Passwords (root, remote maintenance)',
-      backupKey: 'Key of the encrypted backups: without it no backup can be restored',
-      spare: 'Spare disks and parts',
+      places: {
+        passwords: 'Passwords (root, remote maintenance)',
+        backupKey: 'Key of the encrypted backups: without it no backup can be restored',
+        spare: 'Spare disks and parts',
+      } as Record<HelpPlace, string>,
     },
     addresses: {
       head: ['Server', 'Web interface', 'Remote maintenance', 'Serial number'],

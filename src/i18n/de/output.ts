@@ -792,6 +792,23 @@ export const output: Translation<typeof en> = {
       setting: 'Zur Einstellung',
       planned: (value) => `In der Planung: ${value}`,
     },
+    help: {
+      title: 'Wer hilft',
+      intro:
+        'Wen man anruft, wenn etwas ausfällt, und wo etwas liegt. Es steht auf dem Notfallblatt und auf der Seite „Notfall“, in keinem anderen Dokument. Was du leer lässt, wird eine Zeile zum Beschriften.',
+      name: 'Name',
+      phone: 'Telefon',
+      role: 'Wer das ist',
+      rolePlaceholder: 'z. B. Internetanbieter',
+      add: 'Jemanden hinzufügen',
+      remove: (role) => `Entfernen: ${role}`,
+      placesTitle: 'Wo es liegt',
+      placesHint:
+        'Nur der Ort, etwa „Tresor, 2. Stock“. Nie ein Passwort: Das Blatt hängt bei den Servern.',
+      none: 'Es ist noch niemand eingetragen. Im Notfall würdest du zuerst die Nummern suchen.',
+      enter: 'Eintragen, wer hilft',
+      change: 'Ändern',
+    },
     approval: {
       title: 'Geprüft und freigegeben',
       intro:

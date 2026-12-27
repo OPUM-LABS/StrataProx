@@ -77,6 +77,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
 
   c.rooms.names = ['', '', '', ''];
   c.report = { ...c.report, customer: '', company: '', intro: '' };
+  delete c.report.help;
   if (c.order) {
     // Models, articles and who gets the order are the user's own words.
     delete c.order.own;

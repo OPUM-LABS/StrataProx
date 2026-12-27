@@ -7,6 +7,7 @@ import type { Block } from '../../engine/report/model.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { toHash, type Route, openPage } from '../../lib/hashNav.ts';
+import { goToElement } from '../../lib/focusField.ts';
 import { goToPart } from '../../lib/places.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { serverUpdates } from '../../engine/updateRound.ts';
@@ -71,6 +72,9 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
   const servers = useServerViews().filter((x) => x.address);
   const sheet = useSheet();
   const ill = useServices().some(notWell) && guest === undefined;
+  const { help } = t.output.docs;
+  const entered = useProject((x) => x.config.report.help);
+  const anybody = [...Object.values(entered?.people ?? {}), ...(entered?.others ?? [])].some((p) => p.name.trim() || p.phone.trim()); // prettier-ignore
   const updateReport = useProject((x) => x.updateReport);
   const print = () => {
     updateReport({ level: 'emergency' });
@@ -176,6 +180,20 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
         {part('emServices')}
         <Fold title={sheet.get('emOff')?.title ?? ''}>{part('emOff')}</Fold>
         <Fold title={sheet.get('emOn')?.title ?? ''}>{part('emOn')}</Fold>
+      </FormSection>
+      <FormSection id="trouble-help" title={help.title}>
+        {anybody ? part('emContacts') : <p className="text-sm">{help.none}</p>}
+        {canEdit && (
+          <div>
+            <Button
+              onClick={() =>
+                goToElement(toHash({ view: 'docs' }), ['[data-section="docs-set-help"]'])
+              }
+            >
+              {anybody ? help.change : help.enter}
+            </Button>
+          </div>
+        )}
       </FormSection>
       <FormSection id="trouble-addresses" title={s.addresses}>
         {part('emAddresses')}

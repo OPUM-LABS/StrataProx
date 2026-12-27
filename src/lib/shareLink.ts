@@ -75,6 +75,8 @@ function forOthers(config: ProjectConfig): ProjectConfig {
     delete a.note;
   }
   delete c.operations.own;
+  // Whom to call, and where the passwords are kept.
+  delete c.report.help;
   // What the old platform costs is nobody else’s business, like the prices of the order.
   delete c.migration?.oldPerYear;
   // Nor where it is, and who signs in there.

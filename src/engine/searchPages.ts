@@ -304,6 +304,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
       'last week yesterday earlier restore letzte woche gestern früher all list versions undo older deleted snapshot snapshots undo wrong alle liste rückgängig falsch ältere gelöscht versionen',
   },
   {
+    ...{ id: 'help', title: (t) => t.output.docs.help.title, place: (t) => t.output.docs.title },
+    ...{ route: { view: 'docs' }, at: ['docs-set-help'] },
+    words:
+      'who helps contact contacts phone number call responsible deputy support emergency sheet safe passwords kept spare wer hilft kontakt kontakte telefon nummer anrufen verantwortlich stellvertretung notfallblatt notfall tresor passwörter ersatzteile',
+  },
+  {
     ...{ id: 'approval', title: (t) => t.output.docs.approval.title, place: (t) => t.output.docs.title }, // prettier-ignore
     ...{ route: { view: 'docs' }, at: ['docs-approval'] },
     words: 'approve approval sign release warranty responsibility liability freigabe freigeben gewähr garantie verantwortung haftung unterschrift geprüft', // prettier-ignore

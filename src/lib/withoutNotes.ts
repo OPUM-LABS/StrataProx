@@ -18,12 +18,16 @@ function blank(value: unknown): unknown {
 
 /**
  * A project for somebody who looks at it from outside, such as the customer it is about: without
- * names of colleagues, their notes, and what was offered or ordered. Pure.
+ * names of colleagues, whom to call, their notes, and what was offered or ordered. Pure.
  */
 export function withoutNotes(project: ProjectData): ProjectData {
   const p = blank(project) as ProjectData;
   // Without the order nobody could see that it ended because of one.
   if (!validApproval(project)) delete p.approval;
-  for (const c of [p.config, p.asRuns, p.change?.before, p.approval?.config]) if (c) delete c.order;
+  for (const c of [p.config, p.asRuns, p.change?.before, p.approval?.config]) {
+    if (!c) continue;
+    delete c.order;
+    delete c.report.help;
+  }
   return p;
 }
