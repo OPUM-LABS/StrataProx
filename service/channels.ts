@@ -240,6 +240,13 @@ export class Channels {
     return one.id;
   }
 
+  /** Of a backup: what is here with the same ID is replaced, the others are added. */
+  takeBack(theirs: unknown) {
+    if (!Array.isArray(theirs)) throw new ServiceError('input');
+    const here = new Set(this.stored.map((c) => c.id));
+    for (const c of theirs as Stored[]) this.save({ ...c, id: here.has(c.id) ? c.id : undefined });
+  }
+
   remove(id: string) {
     const { kind } = this.get(id);
     writePrivate(this.file, JSON.stringify(this.stored.filter((c) => c.id !== id)));
@@ -267,6 +274,12 @@ export class Channels {
     }
     this.remember(c.id, { last: { at: new Date(this.now()).toISOString(), ...result } });
     return result;
+  }
+
+  /** Something about StrataProx itself that cannot wait for the night, to each of them. */
+  async tell(text: (locale: 'en' | 'de') => { title: string; text: string }) {
+    for (const c of this.stored)
+      await this.send(c, { ...text(c.locale), wrong: true, counts: null });
   }
 
   /** After the nightly read; each one hears what is new for it. One that fails hears it tomorrow. */

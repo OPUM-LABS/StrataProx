@@ -35,7 +35,7 @@ export function groupActivity(
 /** The part of StrataProx it comes from, by the name of its page. */
 export function areaOf({
   kind,
-}: ActivityItem): 'connections' | 'security' | 'deployment' | 'guests' | 'operation' {
+}: ActivityItem): 'connections' | 'security' | 'deployment' | 'guests' | 'operation' | 'backup' {
   switch (kind) {
     case 'read':
     case 'readOnce':
@@ -48,6 +48,10 @@ export function areaOf({
       return 'guests';
     case 'round':
       return 'operation';
+    case 'backup':
+    case 'backupCopy':
+    case 'restore':
+      return 'backup';
     case 'deploy':
     case 'machine':
     case 'install':
@@ -94,6 +98,10 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
       return { route: { view: 'output', tab: 'node' }, at: '[data-guide="machines"]' };
     case 'oldVms':
       return { route: { view: 'moves' } };
+    case 'backup':
+    case 'backupCopy':
+    case 'restore':
+      return { route: { view: 'backups' } };
     // They end on the page they were started on.
     case 'readOnce':
     case 'connect':

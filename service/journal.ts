@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Deed, JournalEntry, JournalEvent } from '../src/lib/journalEvents.ts';
 import { writePrivate } from './privateFile.ts';
@@ -117,9 +117,9 @@ export class Journal {
     this.recent.clear();
   }
 
-  private readMonth(month: string): Map<string, JournalEntry> {
+  private readMonth(month: string, path = this.path(month)): Map<string, JournalEntry> {
     const out = new Map<string, JournalEntry>();
-    for (const line of readFileSync(this.path(month), 'utf8').split('\n')) {
+    for (const line of readFileSync(path, 'utf8').split('\n')) {
       if (!line) continue;
       try {
         const e = JSON.parse(line) as JournalEntry;
@@ -130,6 +130,29 @@ export class Journal {
       }
     }
     return out;
+  }
+
+  /** Entries of a backup that are missing here, by month. One that is here counts as it is here. */
+  private missingIn(dir: string): Map<string, JournalEntry[]> {
+    const from = join(dir, 'journal');
+    const out = new Map<string, JournalEntry[]>();
+    const first = new Date(this.now() - KEEP).toISOString().slice(0, 7);
+    for (const f of existsSync(from) ? readdirSync(from) : []) {
+      const month = FILE.exec(f)?.[1];
+      if (!month || month < first) continue;
+      const here = existsSync(this.path(month)) ? this.readMonth(month) : new Map();
+      const missing = [...this.readMonth(month, join(from, f)).values()].filter((e) => !here.has(e.id)); // prettier-ignore
+      if (missing.length > 0) out.set(month, missing);
+    }
+    return out;
+  }
+  countMissing = (dir: string): number =>
+    [...this.missingIn(dir).values()].reduce((n, list) => n + list.length, 0);
+  takeBack(dir: string): void {
+    for (const [month, list] of this.missingIn(dir))
+      appendFileSync(this.path(month), list.map((e) => `\n${JSON.stringify(e)}`).join(''), {
+        mode: 0o600,
+      });
   }
 
   /** Of the last `days`, the newest first. */

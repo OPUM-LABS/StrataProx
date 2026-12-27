@@ -34,6 +34,17 @@ export function pngIn(base64: unknown): Logo | null {
   return { png: data.toString('base64'), width, height };
 }
 
+const isStored = (v: unknown): v is Stored => {
+  const s = v as Partial<Stored> | null;
+  return (
+    !!s &&
+    typeof s.licence === 'string' &&
+    (s.logo === null || pngIn(s.logo?.png) !== null) &&
+    (s.color === '' || (typeof s.color === 'string' && isColor(s.color))) &&
+    typeof s.credit === 'boolean'
+  );
+};
+
 export class Branding {
   private readonly file: string;
   private readonly keys: readonly string[];
@@ -49,17 +60,7 @@ export class Branding {
     this.file = join(dataDir, 'branding.json');
     this.keys = keys;
     this.now = now;
-    const read = readPrivate(this.file, log, (v) => {
-      const s = v as Partial<Stored> | null;
-      return (
-        !!s &&
-        typeof s.licence === 'string' &&
-        (s.logo === null || pngIn(s.logo?.png) !== null) &&
-        (s.color === '' || isColor(s.color)) &&
-        typeof s.credit === 'boolean'
-      );
-    });
-    this.stored = (read as Stored | null) ?? NONE;
+    this.stored = (readPrivate(this.file, log, isStored) as Stored | null) ?? NONE;
     this.licence = checkedLicence(this.stored.licence, keys);
   }
 
@@ -98,6 +99,14 @@ export class Branding {
   removeLicence() {
     this.save({ ...this.stored, licence: '' });
     this.licence = null;
+  }
+
+  /** Of a backup, licence and look together. One that has ended stays without effect. */
+  takeBack(theirs: unknown) {
+    if (!isStored(theirs)) throw new ServiceError('input');
+    const { licence, logo, color, credit } = theirs;
+    this.save({ licence, logo: logo && pngIn(logo.png), color, credit });
+    this.licence = checkedLicence(licence, this.keys);
   }
 
   /** Only what is given changes; `logo` null = without one. */

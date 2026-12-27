@@ -35,7 +35,7 @@ export const app = {
     title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
     data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',
     dataService:
-      'StrataProx keeps your projects in its data folder, with older versions of each. Back up that folder: an update can still go wrong.',
+      'StrataProx keeps your projects in its data folder, with older versions of each. Set up the backup of StrataProx: an update can still go wrong.',
     commands:
       'Generated commands, scripts and configs can contain mistakes. Read them, try them on a test system first, and have a working backup of your servers.',
     ok: 'Understood',

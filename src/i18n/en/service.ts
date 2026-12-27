@@ -54,6 +54,7 @@ export const service = {
       security: 'Security',
       deployment: 'Deployment plan',
       guests: 'VMs & containers',
+      backup: 'Backup of StrataProx',
       operation: 'Operation',
     },
     script: (host: string, step: string, real: boolean) =>
@@ -89,6 +90,21 @@ export const service = {
         running: (name: string) => `Reading the cluster of ${name}`,
         done: (name: string) => `The cluster of ${name} was read`,
         failed: (name: string) => `The cluster of ${name} could not be read`,
+      },
+      backup: {
+        running: () => 'Backing StrataProx up',
+        done: () => 'StrataProx was backed up',
+        failed: () => 'StrataProx was not backed up',
+      },
+      backupCopy: {
+        running: (name: string) => `Copying the backups to ${name}`,
+        done: (name: string) => `The backups were copied to ${name}`,
+        failed: (name: string) => `The backups were not copied to ${name}`,
+      },
+      restore: {
+        running: () => 'Restoring a backup of StrataProx',
+        done: () => 'A backup of StrataProx was restored',
+        failed: () => 'The backup of StrataProx was not restored',
       },
       oldVms: {
         running: (name: string) => `Reading the VMs of ${name}`,
@@ -475,6 +491,20 @@ export const service = {
     unreadable: 'The read of that day could not be opened.',
   },
   failures: {
+    backupKey: 'Set a passphrase for the backups first.',
+    backupFolder:
+      'StrataProx cannot write to this folder. It has to be there, belong to StrataProx and lie outside its own data. In a container it is a folder of the container.',
+    backupBusy: 'A backup or a restore is under way. Try again in a moment.',
+    backupFile: 'This is no backup of StrataProx.',
+    backupDamaged: 'This backup is damaged or not whole, so nothing was taken from it.',
+    backupNewer: 'This backup was made by a newer StrataProx. Update this one first.',
+    backupBefore:
+      'Nothing was restored: the backup of how it is now did not work, and without it there is no way back. Look at the room and the folder of the backups.',
+    backupCopy:
+      'The other computer did not answer as it should. Try again, or set it up once more.',
+    backupShell:
+      'The password is right, but the key could not be put there. Put the line below there by hand.',
+    unlock: 'Password and code are needed once more.',
     inUse: 'Another project still uses this connection. Reload the page to see which one.',
     address: 'This is not a name or an IPv4 address.',
     noAnswer: 'No SSH server answers there.',
@@ -1398,11 +1428,8 @@ export const service = {
       },
       backup: {
         title: 'Back StrataProx up',
-        container:
-          'On your Proxmox VE server, under Datacenter → Backup, add this container to a job. Projects, login and certificate are in it.',
-        docker:
-          'Everything is in the volume `data`. In the folder of compose.yaml, `docker compose exec -T strataprox tar cz -C /data . > strataprox-data.tar.gz` writes it to one file. It holds the login, so keep it private.',
-        tick: 'It is backed up',
+        text: 'Set a passphrase, and StrataProx backs itself up every night: projects, connections, people and settings.',
+        tick: 'It is backed up another way',
       },
       certificate: {
         title: 'Use your own certificate',
@@ -1523,8 +1550,8 @@ export const service = {
     unlock: {
       action: 'Unlock',
       text: (minutes: number) =>
-        `You are asked only once: then you can change people and the certificate, until nothing was changed for ${minutes} minutes.`,
-      open: 'People and certificate are unlocked.',
+        `You are asked only once: then you can change people, the certificate and backups, until nothing was changed for ${minutes} minutes.`,
+      open: 'People, certificate and backups are unlocked.',
       left: (time: string) =>
         `They lock by themselves in ${time}; every change starts the time again.`,
       lock: 'Lock now',

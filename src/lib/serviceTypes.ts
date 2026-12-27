@@ -72,6 +72,21 @@ export interface ServiceState {
 }
 
 export type ServiceErrorCode =
+  /** The backup of StrataProx itself: no passphrase set, nothing can be written there. */
+  | 'backupKey'
+  | 'backupFolder'
+  | 'backupBusy'
+  /** No backup at all, not whole, or of a newer StrataProx. */
+  | 'backupFile'
+  | 'backupDamaged'
+  | 'backupNewer'
+  /** The one before a restore did not work, so nothing was restored. */
+  | 'backupBefore'
+  /** The other computer: the copy did not work, or its account may start nothing. */
+  | 'backupCopy'
+  | 'backupShell'
+  /** Password and code are needed once more. */
+  | 'unlock'
   | 'otherHostKey'
   | 'address'
   | 'noAnswer'
@@ -1005,7 +1020,11 @@ export interface ActivityItem {
     | 'install'
     | 'dhcp'
     /** The list of the VMs of another platform. */
-    | 'oldVms';
+    | 'oldVms'
+    /** Of StrataProx itself: made, copied to another computer, put back. */
+    | 'backup'
+    | 'backupCopy'
+    | 'restore';
   /** `waiting`: nothing goes on until somebody answers. */
   state: 'waiting' | 'running' | 'done' | 'failed';
   /** A host, a guest or a file. */

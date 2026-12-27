@@ -36,7 +36,7 @@ export class SshServer {
   }
 
   /** `setEnv` reaches the forced command, as the client can set nothing. */
-  async start(setEnv: Record<string, string>) {
+  async start(setEnv: Record<string, string>, more: string[] = []) {
     const config = join(this.root, 'sshd_config');
     const env = Object.entries(setEnv).map(([k, v]) => `"${k}=${v}"`);
     writeFileSync(
@@ -52,6 +52,7 @@ export class SshServer {
         'StrictModes no',
         `PidFile ${this.root}/sshd.pid`,
         `SetEnv ${env.join(' ')}`,
+        ...more,
         '',
       ].join('\n'),
     );

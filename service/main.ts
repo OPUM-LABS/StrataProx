@@ -3,7 +3,10 @@ import { createServer, get } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locale } from '../src/i18n/types.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
 import { Activity } from './activity.ts';
+import { Backups } from './backups.ts';
+import { Restore } from './restore.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
 import { IsoStore } from './isoStore.ts';
@@ -31,6 +34,7 @@ import { Certificates } from './tls.ts';
  * STRATAPROX_DATA (folder for the login and the certificate), STRATAPROX_PORT,
  * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas),
  * STRATAPROX_ISOS (folder of the Proxmox VE ISOs, by default `isos` in the data folder),
+ * STRATAPROX_BACKUPS (folder of the backups of StrataProx itself, by default `backups` there),
  * STRATAPROX_VERSION (set in the image: which build this is; the package has the file `version`).
  */
 
@@ -53,13 +57,17 @@ function packed(): string {
   }
 }
 
-function serve() {
+async function serve() {
   try {
     checkDataFormat(dataDir, log);
   } catch (e) {
     console.error((e as Error).message);
     process.exit(1);
   }
+  const build = process.env.STRATAPROX_VERSION || packed();
+  const backups = new Backups(dataDir, log, { folder: process.env.STRATAPROX_BACKUPS, build });
+  // Before anything of this version writes into the data.
+  await backups.beforeUpdate();
   const login = new Login(dataDir);
   // First, as it sets the time zone for everything after it.
   const settings = new ServiceSettings(dataDir);
@@ -119,6 +127,23 @@ function serve() {
   if (rounds) rounds.activity = activity;
   if (deployments) deployments.activity = activity;
   const journal = new Journal(dataDir);
+  backups.activity = activity;
+  backups.onProblem = ({ problem }) => {
+    const text = (locale: Locale) => {
+      const t = MESSAGES[locale].selfBackup;
+      return { title: t.message.title, text: `${t.problems[problem!]}\n\n${t.message.text}` };
+    };
+    void mail.tell(text).then(() => channels.tell(text)).catch((e: unknown) => log(`Message about the backup: ${String(e)}`)); // prettier-ignore
+  };
+  const restore = new Restore(
+    backups,
+    {
+      ...{ login, projects, customers, servers, settings, mail, channels, branding, security },
+      ...{ certificates, journal, deployments },
+    },
+    log,
+  );
+  setInterval(() => void backups.tick().catch((e: unknown) => log(`Backup: ${String(e)}`)), 60_000).unref(); // prettier-ignore
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
@@ -137,6 +162,8 @@ function serve() {
         oldVms,
         security,
         activity,
+        backups,
+        restore,
       },
       ...{ certificates, settings, customers, journal, log },
     }),
@@ -147,10 +174,7 @@ function serve() {
     process.exit(1);
   });
   server.listen(port, () => {
-    const version = process.env.STRATAPROX_VERSION || packed();
-    log(
-      `StrataProx${version ? ` ${version}` : ''} answers on port ${port} (HTTPS), mode: ${mode}.`,
-    );
+    log(`StrataProx${build ? ` ${build}` : ''} answers on port ${port} (HTTPS), mode: ${mode}.`);
     const { own, fingerprint } = certificates.current;
     log(`${own ? 'Certificate made by StrataProx itself' : 'Certificate'}, SHA-256 ${fingerprint}`);
     if (!login.exists) log(`No login yet. Setup code: ${setupCode(dataDir)}`);
@@ -171,6 +195,7 @@ function serve() {
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.on(signal, () => {
       servers.stop();
+      restore.close();
       journal.close();
       deployments?.close();
       guests?.close();
@@ -195,7 +220,7 @@ function health() {
 
 switch (process.argv[2] ?? 'serve') {
   case 'serve':
-    serve();
+    void serve();
     break;
   case 'setup-code':
     if (hasLogin(dataDir)) log('The login is set up already. Forget it with “reset-login”.');

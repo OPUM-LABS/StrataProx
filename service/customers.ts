@@ -184,6 +184,55 @@ export class Customers {
     }
   }
 
+  /** What a backup of StrataProx has of the customers; null = nothing that can be read. */
+  static in(dir: string): Pick<File, 'customers' | 'projects' | 'servers'> | null {
+    try {
+      const read: unknown = JSON.parse(readFileSync(join(dir, 'customers.json'), 'utf8'));
+      return isFile(read) ? read : null;
+    } catch {
+      return null;
+    }
+  }
+  /** Whether what is here is the same: name, mail and picture. */
+  same(theirs: Kept): boolean {
+    const now = this.data.customers.find((c) => c.id === theirs.id);
+    const of = (c: Kept | undefined) => JSON.stringify([c?.name, c?.mail ?? null, c?.logo ?? null]);
+    return of(now) === of(theirs);
+  }
+
+  /** Takes a customer out of a backup, under the same ID; one that is here gets what it had then. */
+  takeBack(dir: string, theirs: Kept) {
+    const { id } = theirs;
+    if (id !== OWN_CUSTOMER && !/^[0-9a-f]{12}$/.test(id)) throw new ServiceError('input');
+    const here = this.data.customers.some((c) => c.id === id);
+    if (!here && this.data.customers.length >= MAX_CUSTOMERS) throw new ServiceError('input');
+    let name = '';
+    if (id !== OWN_CUSTOMER) {
+      // Another one may be called the same by now.
+      const taken = (n: string) =>
+        this.data.customers.some((c) => c.id !== id && fold(c.name) === fold(n));
+      const base = String(theirs.name).slice(0, 70);
+      name = base;
+      for (let n = 2; taken(name); n++) name = `${base} (${n})`;
+      name = this.nameFrom(name, id);
+    }
+    const createdAt = String(theirs.createdAt ?? '');
+    const next: Kept = { id, name, createdAt };
+    this.save({
+      ...this.data,
+      customers: here
+        ? this.data.customers.map((c) => (c.id === id ? next : c))
+        : [...this.data.customers, next],
+    });
+    if (theirs.mail) this.setMail(id, theirs.mail);
+    if (!theirs.logo) return rmSync(join(this.logos, id), { force: true });
+    try {
+      this.setLogo(id, readFileSync(join(dir, 'customer-logos', id)).toString('base64'));
+    } catch {
+      // The picture is not in it, or is none: the name is shown.
+    }
+  }
+
   /** The customer goes; whatever still belongs to them has to be gone before (offboard.ts). */
   remove(id: string) {
     if (id === OWN_CUSTOMER) throw new ServiceError('input');

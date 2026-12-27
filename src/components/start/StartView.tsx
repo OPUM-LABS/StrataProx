@@ -19,6 +19,7 @@ import { MetaSchema } from '../../model/schema.ts';
 import type { FirstAnswers } from '../../store/newProject.ts';
 import { ForCustomer } from '../projects/ForCustomer.tsx';
 import { FirstStepsHint } from '../access/FirstSteps.tsx';
+import { goToElement } from '../../lib/focusField.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import type { CollectorText } from '../../store/takeReads.ts';
@@ -66,6 +67,7 @@ export function StartView({
   onBack: () => void;
 }) {
   const t = useT().projects.start;
+  const { lost } = useT().selfBackup;
   const access = useAccess();
   const next = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -98,6 +100,21 @@ export function StartView({
           >
             {t.toCustomers}
           </a>
+        </p>
+      )}
+
+      {first && hasService && isAdmin && (
+        <p className="text-sm">
+          {lost.title}{' '}
+          <button
+            type="button"
+            className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+            onClick={() =>
+              goToElement(toHash({ view: 'backups' }), ['[data-section="backup-files"]'])
+            }
+          >
+            {lost.go}
+          </button>
         </p>
       )}
 

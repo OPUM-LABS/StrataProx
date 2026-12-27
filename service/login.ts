@@ -10,6 +10,7 @@ import {
   type UserInfo,
   type UserRole,
 } from '../src/lib/serviceTypes.ts';
+import type { RestorePerson } from '../src/lib/backupTypes.ts';
 import { parseRights, type Rights } from '../src/lib/rights.ts';
 import { noteLimits } from './dataFormat.ts';
 import { writePrivate } from './privateFile.ts';
@@ -512,6 +513,78 @@ export class Login {
       return { code, until: new Date(invite.until).toISOString() };
     });
   }
+
+  /** Who could sign in when a backup of StrataProx was made, without the first account. */
+  static in(dir: string): RestorePerson[] {
+    return Login.kept(dir).map(({ name, role, invite }) => ({
+      ...{ name, role, state: 'new' as const, ready: !invite },
+    }));
+  }
+  private static kept(dir: string): StoredUser[] {
+    try {
+      const read = JSON.parse(readFileSync(join(dir, 'users.json'), 'utf8')) as { users?: unknown };
+      return (Array.isArray(read.users) ? (read.users as StoredUser[]) : []).flatMap((u) => {
+        const before = BEFORE[u?.role as string];
+        const role = before ? 'member' : u?.role;
+        const rights = role === 'admin' ? {} : (before ?? parseRights(u?.rights ?? {}));
+        const whole = [u?.name, u?.salt, u?.hash, u?.secret].every((x) => typeof x === 'string');
+        return whole && NAME.test(u.name) && isRole(role) && rights ? [{ ...u, role, rights }] : [];
+      });
+    } catch {
+      return [];
+    }
+  }
+  /** Nobody but the first account is here: only then may the logins of a backup count again. */
+  get alone(): boolean {
+    return this.invited().length === 0;
+  }
+  /** Whether somebody signs in with this name already. */
+  taken = (name: string): boolean => this.names().some((n) => fold(n) === fold(name));
+
+  /**
+   * Brings people of a backup back. Their password of then never counts beside logins that are in
+   * use: they are invited, with a code that is shown only this once. `login` only where nobody else
+   * is here yet. Somebody who is here stays as they are.
+   */
+  takeBack(
+    who: Who,
+    token: string,
+    dir: string,
+    wanted: Readonly<Record<string, 'login' | 'invite'>>,
+    /** What of their rights still means something here. */
+    rightsHere: (rights: Rights) => Rights,
+  ): { invited: { name: string; code: string; until: string }[]; taken: number } | LoginError {
+    return this.whileUnlocked(token, (by) => {
+      const { alone } = this;
+      const users = this.invited();
+      const invited: { name: string; code: string; until: string }[] = [];
+      const names: string[] = [];
+      for (const { name, role, rights, createdAt, ...old } of Login.kept(dir)) {
+        const how = Object.hasOwn(wanted, name) ? wanted[name] : undefined;
+        if (!how || users.length >= MAX_USERS) continue;
+        if (this.taken(name) || names.some((n) => fold(n) === fold(name))) continue;
+        const own = { name, role, rights: rightsHere(rights), createdAt: String(createdAt ?? '') };
+        if (how === 'login' && alone && !old.invite && old.hash && old.secret) {
+          const { salt, hash, secret, recovery, expert } = old;
+          users.push({
+            ...{ version: 1, id: random(), salt, hash, secret, ...own },
+            ...{ ...(recovery && { recovery }), ...(expert && { expert }) },
+          });
+        } else {
+          const { code, invite } = this.invitation();
+          users.push({ ...EMPTY, id: random(), ...own, invite });
+          invited.push({ name, code, until: new Date(invite.until).toISOString() });
+        }
+        names.push(name);
+      }
+      if (names.length > 0) this.saveUsers(users);
+      for (const name of names) this.signIns.add('userAdded', who, by.name, name);
+      return { invited, taken: names.length };
+    });
+  }
+
+  /** How many seconds the session is still unlocked; 0 = password and code are asked first. */
+  unlockedSeconds = (token: string): number => Math.ceil(this.unlockedFor(token) / 1000);
 
   /** A change of someone else; the sessions they had end. `next` = null takes them away. */
   private changeUser<T extends object>(

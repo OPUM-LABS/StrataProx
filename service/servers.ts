@@ -69,6 +69,22 @@ interface Settings extends ReadSchedule {
   lastNight: string;
 }
 
+/** One in a backup that can be taken as it is. */
+const isKept = (v: unknown): v is Stored => {
+  const s = v as Partial<Stored> | null;
+  return (
+    !!s &&
+    typeof s === 'object' &&
+    typeof s.id === 'string' &&
+    /^[0-9a-f]{16}$/.test(s.id) &&
+    typeof s.address === 'string' &&
+    typeof s.collector === 'string' &&
+    (s.hostKey === '' || (typeof s.hostKey === 'string' && isHostKey(s.hostKey))) &&
+    // Of one that was entered by hand it is a name.
+    (s.manual === true || splitAddress(s.address) !== null)
+  );
+};
+
 /** What the key on a NAS shows, as it is kept. */
 function nasRead(text: string, address: string, at: string) {
   const got = nasFactsOf(text);
@@ -310,6 +326,71 @@ export class Servers {
   }
 
   has = (id: string): boolean => this.list.some((s) => s.id === id);
+
+  /** What a backup of StrataProx has of the connections (restore.ts). */
+  static in(dir: string): Stored[] {
+    try {
+      const read: unknown = JSON.parse(readFileSync(join(dir, 'servers.json'), 'utf8'));
+      return Array.isArray(read) ? read.filter(isKept) : [];
+    } catch {
+      return [];
+    }
+  }
+  private static nightsIn = (dir: string): string[] =>
+    existsSync(dir) ? readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n)) : [];
+
+  /** Here under another ID: its address is connected already. */
+  sameAddress = (address: string): string | null =>
+    this.list.find((s) => s.address === address)?.id ?? null;
+
+  /** Kept nights of a connection that are in the backup and not here. */
+  missingNights(dir: string, id: string): string[] {
+    const here = new Set(Servers.nightsIn(this.dayDir(id)));
+    return Servers.nightsIn(join(dir, 'reads', id)).filter((n) => !here.has(n));
+  }
+
+  /**
+   * Takes a connection out of a backup. One that is here stays as it is, with the host key somebody
+   * confirmed last, and only gets the nights it lacks.
+   */
+  takeBack(dir: string, theirs: Stored) {
+    const { id } = theirs;
+    if (!isKept(theirs)) throw new ServiceError('input');
+    const from = join(dir, 'reads', id);
+    const nights = this.missingNights(dir, id);
+    const into = this.dayDir(id);
+    if (nights.length > 0) mkdirSync(into, { recursive: true, mode: 0o700 });
+    for (const n of nights) writeBinaryPrivate(join(into, n), readFileSync(join(from, n)));
+    const days = (at: string): DaySummary[] => {
+      try {
+        const read: unknown = JSON.parse(readFileSync(join(at, 'days.json'), 'utf8'));
+        return Array.isArray(read) ? (read as DaySummary[]).filter((d) => typeof d?.day === 'string') : []; // prettier-ignore
+      } catch {
+        return [];
+      }
+    };
+    if (nights.length > 0) {
+      // Of the same day, what is here counts.
+      const all = new Map([...days(from), ...days(into)].map((d) => [d.day, d]));
+      const sorted = [...all.values()].sort((a, b) => a.day.localeCompare(b.day));
+      writePrivate(join(into, 'days.json'), JSON.stringify(sorted));
+    }
+    if (this.has(id)) return;
+    const read = join(dir, 'reads', `${id}.json`);
+    if (existsSync(read)) writePrivate(this.path(id), readFileSync(read, 'utf8'));
+    this.list = [...this.list, theirs];
+    this.save();
+    this.log(`Connection taken from a backup: ${theirs.address}`);
+  }
+
+  /** The key that reads the servers: that of the backup, as long as nothing is connected here. */
+  takeKey(dir: string) {
+    if (this.list.length > 0) throw new ServiceError('exists');
+    // The public one last: without it the pair is made anew.
+    rmSync(join(this.dataDir, 'read_key.pub'), { force: true });
+    for (const n of ['read_key', 'read_key.pub'])
+      writePrivate(join(this.dataDir, n), readFileSync(join(dir, n), 'utf8'));
+  }
   private path = (id: string) => join(this.dataDir, 'reads', `${id}.json`);
 
   state(): ServiceState {

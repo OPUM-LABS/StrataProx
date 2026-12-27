@@ -16,6 +16,7 @@ const OWN: readonly Route['view'][] = [
   'compare',
   'access',
   'log',
+  'backups',
 ];
 
 /**

@@ -14,6 +14,7 @@ import { nightReport } from '../src/lib/nightly.ts';
 import { sharedProject } from '../src/lib/shareLink.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
+import type { BackupStanding } from '../src/lib/backupTypes.ts';
 import type { ProjectData } from '../src/model/schema.ts';
 import { createProjectStore, pickProjectData } from '../src/store/projectStore.ts';
 import { fakeCluster } from './clusterFixture.ts';
@@ -51,6 +52,21 @@ describe('ready for a loss', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it('asks for the backup of StrataProx itself, but only whoever can set it up', () => {
+    const p = running();
+    const self = (x: BackupStanding | null) =>
+      readiness(p, { now: NOW, service: true, self: x }).find((i) => i.id === 'self');
+    expect(self(null)).toBeUndefined();
+    expect(self('here')).toEqual({ id: 'self', state: 'missing', why: 'here' });
+    expect(self('missing')).toEqual({ id: 'self', state: 'missing' });
+    // The first one is still to come: nothing to do about it.
+    const later = readiness(p, { now: NOW, service: true, self: 'later' });
+    expect(openReady(later).map((i) => i.id)).not.toContain('self');
+    for (const l of ['en', 'de'] as const)
+      for (const x of ['title', 'ok', 'here', 'missing', 'old', 'later'] as const)
+        expect(MESSAGES[l].projects.ready.items.self[x]).toMatch(/StrataProx|heute|tonight/);
+  });
+
   it('is ready when everything is there', () => {
     const p = running();
     p.config.backup.offsiteCopy = true;
@@ -61,7 +77,7 @@ describe('ready for a loss', () => {
       sheet: '2026-12-21',
       rehearsal: '2026-12-21',
     };
-    const items = readiness(p, { now: NOW, service: true });
+    const items = readiness(p, { now: NOW, service: true, self: 'ok' });
     expect(items.map((i) => [i.id, i.state])).toEqual(READY_IDS.map((id) => [id, 'ok']));
   });
 
@@ -133,7 +149,9 @@ describe('ready for a loss', () => {
     expect(check(p, 'guests')).toEqual({ id: 'guests', state: 'later', why: 'noGuests' });
     expect(check(p, 'rehearsal')?.state).toBe('later');
     expect(open()).not.toContain('rehearsal');
-    expect(countReady(readiness(p, { now: NOW, service: true })).total).toBe(READY_IDS.length - 2);
+    expect(countReady(readiness(p, { now: NOW, service: true, self: 'ok' })).total).toBe(
+      READY_IDS.length - 2,
+    );
     // Without backups, on purpose, there is nothing to rehearse at all.
     p.config.backup.solution = 'none';
     p.riskAcceptances['backup.none'] = {

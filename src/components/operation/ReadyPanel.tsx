@@ -17,6 +17,7 @@ import { localDay } from '../../lib/routines.ts';
 import { goToPart } from '../../lib/places.ts';
 import { hasService } from '../../lib/service.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
+import { useActivity } from '../../store/activity.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { openReadWindow } from '../../store/readWindow.ts';
@@ -43,10 +44,11 @@ const link =
 
 const useReady = () => {
   const now = useNow();
+  const { self } = useActivity();
   const project = useProject((s) => s);
   return useMemo(
-    () => readiness(pickProjectData(project), { now, service: hasService }),
-    [project, now],
+    () => readiness(pickProjectData(project), { now, service: hasService, self }),
+    [project, now, self],
   );
 };
 
@@ -161,6 +163,10 @@ function ReadyRows({
         return listed ? go(t.act.look, () => goToPart('guest-backups'), i.id) : null;
       case 'offsite':
         return ok ? null : go(t.act.setting, () => goToField('backup', 'backup.offsiteCopy'), i.id);
+      case 'self':
+        return ok || i.state === 'later'
+          ? null
+          : go(t.act.self, () => openPage({ view: 'backups' }), i.id);
       case 'file':
         return (
           <>

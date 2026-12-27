@@ -156,11 +156,13 @@ of the folder is a backup.
 | `journal/`                      | [Who did what](login.md#who-did-what), a file for each month                            |
 | `mail.json`, `channels.json`    | Where the nightly report goes, with password and tokens                                 |
 | `security/`                     | The lists of [known vulnerabilities](security.md), and what was found                   |
+| `backup.json`, `backup_key`     | How [StrataProx backs itself up](back-up-strataprox.md), and the key for the copy       |
+| `backups/`                      | Its backups, unless they go elsewhere                                                   |
 | `format`                        | How the folder is written, so an older StrataProx does not start on data of a newer one |
 
 - **A file that cannot be read** is set aside (`….damaged-<time>`) and named in the log. A project then
   comes back from its newest older version.
-- **After an older backup was put back,** newer projects and versions stay in the browsers that have them.
+- **After an older copy of the folder was put back,** newer projects and versions stay in the browsers that have them.
   A browser that meets a StrataProx with other data (replaced, or another one at the same address)
   deletes none of its copies: it lists them to move in.
 - **The certificate of the mail server** has to be valid. For one signed by your own authority, name its

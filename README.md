@@ -203,6 +203,8 @@ docker compose logs strataprox              # shows the setup code
   the customers and projects you choose. The rights of a colleague can be copied. Two people can work in one project at the
   same time. Each customer has a page with their logo, what needs you and what happened last, and can get a report by
   email of their own.
+- **Its own backup, self-hosted only:** StrataProx backs itself up every night into an encrypted file, with a copy on another
+  computer, and brings back all of it or [only what you choose](service/docs/back-up-strataprox.md).
 - **Log, self-hosted only:** who did what and when, for a year, also what somebody tried and may not do.
 - **Expert view:** for whoever knows Proxmox VE well: commands open, no score, and explanations only when
   asked for

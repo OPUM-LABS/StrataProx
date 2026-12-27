@@ -11,6 +11,7 @@ export const JOURNAL = {
   servers: ['script', 'scriptAnswered', 'scriptStopped', 'guestCreated', 'guestTried', 'roundStep'],
   staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady'], // prettier-ignore
   security: ['holesOn', 'holesOff', 'holeAccepted', 'holeTakenBack'],
+  backups: ['backupMade', 'backupFetched', 'backupUploaded', 'backupOpened', 'backupRestored', 'backupDeleted', 'backupOn', 'backupOff', 'backupPassphrase', 'backupTarget', 'backupTargetOff'], // prettier-ignore
   settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'licenceAdded', 'licenceRemoved', 'brandChanged', 'schedule', 'zone', 'certificate', 'certificateOwn'], // prettier-ignore
 } as const;
 

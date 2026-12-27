@@ -1,5 +1,5 @@
 import type { Activity } from './activity.ts';
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
 import type { InstallAnswer } from './autoInstall.ts';
@@ -155,6 +155,18 @@ export class Deployments {
     } finally {
       this.creating = false;
     }
+  }
+
+  /** Of a backup, for a project without one. It is locked until somebody enters its passphrase. */
+  takeBack(dir: string, id: string) {
+    if (!ID.test(id)) throw new ServiceError('input');
+    if (this.made.has(id)) throw new ServiceError('exists');
+    const to = join(this.root, id);
+    cpSync(join(dir, 'deploy', id), to, { recursive: true });
+    if (this.load(id).state()) return;
+    this.made.delete(id);
+    rmSync(to, { recursive: true, force: true });
+    throw new ServiceError('input');
   }
 
   /** Ends a deployment; it is forgotten once nothing is left of it. */

@@ -46,6 +46,8 @@ export function pageName(route: Route, t: Messages, guests: readonly Guest[] = [
       return t.service.access.title;
     case 'log':
       return t.journal.title;
+    case 'backups':
+      return t.selfBackup.title;
     case 'deploy':
       return t.service.deploy.title;
     case 'operation':

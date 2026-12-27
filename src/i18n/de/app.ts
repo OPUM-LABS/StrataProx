@@ -39,7 +39,7 @@ export const app: Translation<typeof en> = {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
     data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',
     dataService:
-      'StrataProx behält deine Projekte in seinem Datenordner, jedes mit älteren Versionen. Sichere diesen Ordner: Bei einem Update kann trotzdem etwas schiefgehen.',
+      'StrataProx behält deine Projekte in seinem Datenordner, jedes mit älteren Versionen. Richte das Backup von StrataProx ein: Bei einem Update kann trotzdem etwas schiefgehen.',
     commands:
       'Erzeugte Befehle, Skripte und Konfigurationen können Fehler enthalten. Lies sie durch, probiere sie zuerst auf einem Testsystem aus und halte ein funktionierendes Backup deiner Server bereit.',
     ok: 'Verstanden',

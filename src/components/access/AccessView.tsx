@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { accessState, endSessions } from '../../lib/accessApi.ts';
 import { goToSection } from '../../lib/sections.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { toHash } from '../../lib/routes.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { FIRST_USER, type AccessState } from '../../lib/serviceTypes.ts';
@@ -30,6 +31,7 @@ const SHOWN = 10;
 /** Who can sign in to this StrataProx, who is and who was signed in (self-hosted only). */
 export function AccessView() {
   const t = useT().service.access;
+  const backup = useT().selfBackup;
   const why = useAccessError();
   const [state, setState] = useState<AccessState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +141,13 @@ export function AccessView() {
           {state.me.role === 'admin' && <MailPanel />}
           {state.me.role === 'admin' && <ChannelsPanel />}
           {state.me.role === 'admin' && <BrandingPanel />}
+          {state.me.role === 'admin' && (
+            <FormSection id="access-backup" title={backup.title} description={backup.intro}>
+              <div>
+                <Button onClick={() => openPage({ view: 'backups' })}>{backup.toBackup}</Button>
+              </div>
+            </FormSection>
+          )}
           {state.certificate && (
             <CertificateSection
               certificate={state.certificate}

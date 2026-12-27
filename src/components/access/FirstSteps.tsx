@@ -4,13 +4,13 @@ import { useT } from '../../i18n/index.ts';
 import { accessState, setSteps, setZone } from '../../lib/accessApi.ts';
 import { browserZone, firstSteps, stepsLeft, type FirstStepId } from '../../lib/firstSteps.ts';
 import { goToSection } from '../../lib/sections.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { hasService } from '../../lib/service.ts';
 import type { AccessState } from '../../lib/serviceTypes.ts';
 import { toHash } from '../../lib/routes.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { InlineCode } from '../ui/InlineCode.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 
 /** What a new StrataProx itself needs once: at the top of “Settings” until it is done or hidden. */
@@ -58,15 +58,21 @@ export function FirstSteps({
       ),
     },
     backup: {
-      title: t.backup.title,
-      text: <InlineCode text={state.docker ? t.backup.docker : t.backup.container} />,
+      ...t.backup,
       go: (
-        <Button
-          variant={now === 'backup' ? 'primary' : 'secondary'}
-          onClick={() => run(setSteps({ backup: true }))}
-        >
-          {t.backup.tick}
-        </Button>
+        <span className="flex flex-wrap gap-2">
+          <Button
+            variant={now === 'backup' ? 'primary' : 'secondary'}
+            icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+            onClick={() => openPage({ view: 'backups' })}
+          >
+            {t.go}
+            <span className="sr-only">: {t.backup.title}</span>
+          </Button>
+          <Button variant="ghost" onClick={() => run(setSteps({ backup: true }))}>
+            {t.backup.tick}
+          </Button>
+        </span>
       ),
     },
     certificate: {

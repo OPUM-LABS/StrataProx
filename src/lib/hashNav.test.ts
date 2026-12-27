@@ -13,6 +13,7 @@ describe('hash navigation', () => {
     ['#/design/storage', { view: 'wizard', step: 'storage' }],
     ['#/access', { view: 'access' }],
     ['#/log', { view: 'log' }],
+    ['#/backups', { view: 'backups' }],
     ['#/design/operations', { view: 'wizard', step: 'operations' }],
     // Links from before the page was called Design.
     ['#/wizard/storage', { view: 'wizard', step: 'storage' }],

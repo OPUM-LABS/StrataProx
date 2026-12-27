@@ -9,20 +9,20 @@ import { useActivityGroups } from './useActivityGroups.ts';
 /** What the bell says: the groups of the panel, what needs somebody, and what of it is news. */
 export function useNews(making: boolean) {
   const groups = useActivityGroups(making);
-  const { seen, read, unsent, known } = useActivity();
+  const { seen, read, unsent, backup: own, known } = useActivity();
   const { state } = useConnections();
   const canEdit = useMayEdit();
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
   const all = useMemo(
-    () => (state && known ? noticesOf(state.servers, unsent) : null),
-    [state, known, unsent],
+    () => (state && known ? noticesOf(state.servers, unsent, own) : null),
+    [state, known, unsent, own],
   );
   const notices = useMemo(() => {
-    const own = new Set([follows, backup, ...(devices ?? []).map((d) => d.connection)]);
+    const mine = new Set([follows, backup, ...(devices ?? []).map((d) => d.connection)]);
     // Of the open project, and of StrataProx itself. Whoever only looks can do nothing about it.
-    return (all ?? []).filter((n) => n.server === undefined || (!making && canEdit && own.has(n.server))); // prettier-ignore
+    return (all ?? []).filter((n) => n.server === undefined || (!making && canEdit && mine.has(n.server))); // prettier-ignore
   }, [all, follows, backup, devices, making, canEdit]);
   useEffect(() => {
     if (all) forgetMarks(all);

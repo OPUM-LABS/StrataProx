@@ -1,3 +1,4 @@
+import type { BackupResult, BackupStanding } from './backupTypes.ts';
 import type { JournalState } from './journalEvents.ts';
 import type { KnownAttack } from '../engine/handDevices.ts';
 import { projectLibrary } from '../store/projectLibrary.ts';
@@ -82,7 +83,12 @@ export const postJson = async <T = object>(path: string, body: object): Promise<
 export const journal = (days: number) => readJson<JournalState>(`journal?days=${days}`);
 
 export const activityNow = async () =>
-  (await (await ask('activity')).json()) as { items: ActivityItem[]; unsent?: Unsent[] };
+  (await (await ask('activity')).json()) as {
+    items: ActivityItem[];
+    unsent?: Unsent[];
+    backup?: BackupResult | null;
+    self?: BackupStanding | null;
+  };
 export const serviceState = async () => (await (await ask('servers')).json()) as ServiceState;
 export const scanServer = async (address: string) =>
   (await (await ask('servers/scan', { address })).json()) as {

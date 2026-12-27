@@ -7,7 +7,7 @@ import { isNew, type Notice } from '../../lib/notices.ts';
 import { goToPart } from '../../lib/places.ts';
 import { setDeployMode } from '../../lib/deployMode.ts';
 import { goToElement } from '../../lib/focusField.ts';
-import { toHash, type Route } from '../../lib/hashNav.ts';
+import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
 import { hasService } from '../../lib/service.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
 import type { ActivityItem } from '../../lib/serviceTypes.ts';
@@ -192,17 +192,25 @@ function Notices({ notices, unread }: { notices: readonly Notice[]; unread: Read
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">
         {notices.map((x) => {
           const fresh = unread.has(x.id);
-          const title = n[x.kind](x.kind === 'unsent' ? x.name || n.email : x.name);
+          const own = T.selfBackup;
+          const title =
+            x.kind === 'backup'
+              ? own.notice
+              : n[x.kind](x.kind === 'unsent' ? x.name || n.email : x.name);
           const text =
-            x.kind === 'outdated'
-              ? n.outdatedText
-              : x.kind === 'unread'
-                ? T.service.reading.kinds[x.error!]
-                : n.unsentText;
+            x.kind === 'backup'
+              ? own.problems[x.problem!]
+              : x.kind === 'outdated'
+                ? n.outdatedText
+                : x.kind === 'unread'
+                  ? T.service.reading.kinds[x.error!]
+                  : n.unsentText;
           const go = () => {
             markRead([x.id]);
             showActivity(false);
-            if (x.kind !== 'unsent') goToPart(x.device ? 'connected-devices' : 'connected-servers');
+            if (x.kind === 'backup') openPage({ view: 'backups' });
+            else if (x.kind !== 'unsent')
+              goToPart(x.device ? 'connected-devices' : 'connected-servers');
             else {
               const at = x.id === 'n:unsent:mail' ? 'op-mail' : 'op-channels';
               goToElement(toHash({ view: 'access' }), [`[data-section="${at}"]`]);
@@ -230,7 +238,11 @@ function Notices({ notices, unread }: { notices: readonly Notice[]; unread: Read
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button variant={fresh ? 'primary' : 'secondary'} onClick={go}>
-                    {x.kind === 'unsent' ? n.toSettings : T.service.reads.toConnection}
+                    {x.kind === 'backup'
+                      ? own.toBackup
+                      : x.kind === 'unsent'
+                        ? n.toSettings
+                        : T.service.reads.toConnection}
                   </Button>
                   {fresh && (
                     <Button variant="ghost" onClick={() => markRead([x.id])}>

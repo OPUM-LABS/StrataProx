@@ -1,3 +1,4 @@
+import type { BackupProblem, BackupResult } from './backupTypes.ts';
 import type { ActivityItem, ReadErrorKind, ServiceServer, Unsent } from './serviceTypes.ts';
 
 /**
@@ -7,10 +8,12 @@ import type { ActivityItem, ReadErrorKind, ServiceServer, Unsent } from './servi
 export interface Notice {
   /** Without a time: the same trouble of the next night is not news again. */
   id: string;
-  kind: 'outdated' | 'unread' | 'unsent';
+  kind: 'outdated' | 'unread' | 'unsent' | 'backup';
   /** A server, or where a message should have gone. */
   name: string;
   at?: string;
+  /** Why StrataProx itself was not backed up. */
+  problem?: BackupProblem;
   /** Why a server was not read. */
   error?: ReadErrorKind;
   server?: string;
@@ -21,8 +24,12 @@ export interface Notice {
 export function noticesOf(
   servers: readonly ServiceServer[],
   unsent: readonly Unsent[] = [],
+  backup: BackupResult | null = null,
 ): Notice[] {
   return [
+    ...(backup?.problem
+      ? [{ id: `n:backup:${backup.problem}`, kind: 'backup' as const, name: '', at: backup.at, problem: backup.problem }] // prettier-ignore
+      : []),
     ...servers.flatMap((s): Notice[] => {
       const of = {
         ...{ name: s.last?.name || s.address, server: s.id },

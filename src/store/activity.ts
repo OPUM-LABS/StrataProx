@@ -3,6 +3,7 @@ import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { hasService } from '../lib/service.ts';
 import { activityNow, ASKED } from '../lib/serviceApi.ts';
 import { stillRead, type Notice } from '../lib/notices.ts';
+import type { BackupResult, BackupStanding } from '../lib/backupTypes.ts';
 import type { ActivityItem, Unsent } from '../lib/serviceTypes.ts';
 
 /** What StrataProx does and has done, asked for on every page; and the panel that shows it. */
@@ -19,6 +20,10 @@ export interface ActivityView {
   items: readonly ActivityItem[];
   /** Messages that did not get through. */
   unsent: readonly Unsent[];
+  /** The backup of StrataProx itself that did not work. */
+  backup: BackupResult | null;
+  /** How well StrataProx itself is backed up; null for whoever cannot do anything about it. */
+  self: BackupStanding | null;
   /** The service has answered. */
   known: boolean;
   open: boolean;
@@ -54,7 +59,7 @@ const readIds = (where: string): ReadonlySet<string> => {
 };
 
 let view: ActivityView = {
-  ...{ items: [], unsent: [], known: false, open: false },
+  ...{ items: [], unsent: [], backup: null, self: null, known: false, open: false },
   ...{ seen: readSeen(), hidden: readIds(HIDDEN), read: readIds(READ) },
 };
 const listeners = new Set<() => void>();
@@ -71,10 +76,16 @@ let timer = 0;
 async function look() {
   window.clearTimeout(timer);
   try {
-    const { items, unsent = [] } = await activityNow();
+    const { items, unsent = [], backup = null, self = null } = await activityNow();
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    if (!view.known || !same(items, view.items) || !same(unsent, view.unsent))
-      set({ items, unsent, known: true });
+    if (
+      !view.known ||
+      !same(items, view.items) ||
+      !same(unsent, view.unsent) ||
+      !same(backup, view.backup) ||
+      self !== view.self
+    )
+      set({ items, unsent, backup, self, known: true });
   } catch {
     // Not reachable for a moment: what is known stays.
   }

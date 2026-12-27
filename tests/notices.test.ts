@@ -23,6 +23,14 @@ describe('what the bell says', () => {
     expect(all.map((n) => n.device ?? false)).toEqual([false, true, false]);
   });
 
+  it('is that the backup of StrataProx itself did not work', () => {
+    const at = '2026-12-25T03:30:00Z';
+    expect(noticesOf([], [], { at, problem: 'room' })).toEqual([
+      { id: 'n:backup:room', kind: 'backup', name: '', at, problem: 'room' },
+    ]);
+    expect(noticesOf([], [], { at, problem: null })).toEqual([]);
+  });
+
   it('is important until it is read, and minor when it only ended well', () => {
     const notices = noticesOf([server('1', { outdated: true })]);
     const groups = { waiting: [], finished: [item('a'), item('b', { state: 'failed', kind: 'guest' })] }; // prettier-ignore

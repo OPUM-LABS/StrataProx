@@ -20,6 +20,8 @@ import {
   secondFactorPage,
   setupPage,
 } from './pages.ts';
+import type { Backups } from './backups.ts';
+import type { Restore } from './restore.ts';
 import type { Branding } from './branding.ts';
 import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
@@ -74,6 +76,9 @@ export interface ServiceOptions {
   oldVms?: OldVms | null;
   security?: Security | null;
   activity?: Activity | null;
+  /** Of StrataProx itself; missing in most tests. */
+  backups?: Backups | null;
+  restore?: Restore | null;
   /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
@@ -147,6 +152,8 @@ export function createListener({
   oldVms = null,
   security = null,
   activity = null,
+  backups = null,
+  restore = null,
   certificates = null,
   settings = null,
   customers,
@@ -347,12 +354,44 @@ export function createListener({
         if (req.method === 'HEAD') return void res.end();
         return void built.stream.pipe(res);
       }
+      const [, saved] = /^\/api\/backup\/file\/([a-z0-9.-]{1,80})$/.exec(path) ?? [];
+      if ((saved || path === '/api/backup/upload') && backups && user.role === 'admin') {
+        // Can be some gigabytes: streamed, never held in memory.
+        try {
+          if (saved && read) {
+            const { size, stream } = backups.download(saved);
+            res.writeHead(200, {
+              ...HEADERS,
+              'Content-Type': 'application/octet-stream',
+              'Content-Length': String(size),
+              'Content-Disposition': `attachment; filename="${saved}"`,
+            });
+            if (req.method === 'HEAD') return void res.end();
+            note({ event: 'backupFetched', about: saved });
+            stream.on('error', () => res.destroy());
+            return void stream.pipe(res);
+          }
+          if (!saved && !read) {
+            const name = await backups.upload(req, Number(req.headers['content-length'] ?? 0));
+            note({ event: 'backupUploaded', about: name });
+            return send(res, 200, JSON.stringify({ name }), { 'Content-Type': 'application/json' });
+          }
+        } catch (e) {
+          const code = e instanceof ServiceError ? e.code : 'input';
+          return send(res, code === 'notFound' ? 404 : 400, JSON.stringify({ error: code }), {
+            'Content-Type': 'application/json',
+            Connection: 'close',
+          });
+        }
+        return send(res, 404);
+      }
       const access = /^\/api\/access(?:\/([a-z/]+))?$/.exec(path);
       if (access) {
         const body = read ? null : await bodyOf(req, MAX_CERTIFICATE);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const what = access[1] ?? '';
-        const context = { login, certificates, settings, session, who, host };
+        const backedUp = backups?.plan.on ?? false;
+        const context = { login, certificates, settings, session, who, host, backedUp };
         const r = await accessApi(context, what, body);
         if (r && !read) {
           log(`Access, ${what} (${r.status}): ${address}`);
@@ -380,6 +419,10 @@ export function createListener({
                     session,
                     who,
                   }
+                : null,
+            backup:
+              user.role === 'admin' && backups && restore
+                ? { ...{ backups, restore, login, session, who }, by: shownName(user) }
                 : null,
             by: login.several || user.shown ? shownName(user) : '',
             me: { name: user.name, role: user.role, ...(user.shown && { shown: user.shown }) },

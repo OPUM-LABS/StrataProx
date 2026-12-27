@@ -52,6 +52,7 @@ export const service: Translation<typeof en> = {
       security: 'Sicherheit',
       deployment: 'Bereitstellungsplan',
       guests: 'VMs & Container',
+      backup: 'Backup von StrataProx',
       operation: 'Betrieb',
     },
     script: (host, step, real) => `${host}: ${step}${real ? '' : ' (schaut nur)'}`,
@@ -86,6 +87,21 @@ export const service: Translation<typeof en> = {
         running: (name) => `Der Cluster von ${name} wird ausgelesen`,
         done: (name) => `Der Cluster von ${name} wurde ausgelesen`,
         failed: (name) => `Der Cluster von ${name} liess sich nicht auslesen`,
+      },
+      backup: {
+        running: () => 'StrataProx wird gesichert',
+        done: () => 'StrataProx wurde gesichert',
+        failed: () => 'StrataProx wurde nicht gesichert',
+      },
+      backupCopy: {
+        running: (name) => `Die Backups werden nach ${name} kopiert`,
+        done: (name) => `Die Backups wurden nach ${name} kopiert`,
+        failed: (name) => `Die Backups wurden nicht nach ${name} kopiert`,
+      },
+      restore: {
+        running: () => 'Ein Backup von StrataProx wird zurückgespielt',
+        done: () => 'Ein Backup von StrataProx wurde zurückgespielt',
+        failed: () => 'Das Backup von StrataProx wurde nicht zurückgespielt',
       },
       oldVms: {
         running: (name) => `Liest die VMs von ${name}`,
@@ -473,6 +489,22 @@ export const service: Translation<typeof en> = {
     unreadable: 'Der Stand dieses Tages liess sich nicht öffnen.',
   },
   failures: {
+    backupKey: 'Leg zuerst eine Passphrase für die Backups fest.',
+    backupFolder:
+      'StrataProx kann nicht in diesen Ordner schreiben. Er muss da sein, StrataProx gehören und ausserhalb seiner eigenen Daten liegen. In einem Container ist es ein Ordner des Containers.',
+    backupBusy: 'Ein Backup oder ein Zurückspielen läuft gerade. Versuch es gleich noch einmal.',
+    backupFile: 'Das ist kein Backup von StrataProx.',
+    backupDamaged:
+      'Dieses Backup ist beschädigt oder nicht ganz, darum wurde nichts daraus genommen.',
+    backupNewer:
+      'Dieses Backup stammt von einem neueren StrataProx. Aktualisiere zuerst dieses hier.',
+    backupBefore:
+      'Es wurde nichts zurückgespielt: Das Backup vom jetzigen Stand hat nicht geklappt, und ohne es gibt es keinen Weg zurück. Schau nach dem Platz und dem Ordner der Backups.',
+    backupCopy:
+      'Der andere Computer hat nicht wie erwartet geantwortet. Versuch es noch einmal oder richte ihn neu ein.',
+    backupShell:
+      'Das Passwort stimmt, aber der Schlüssel liess sich dort nicht ablegen. Füge die Zeile unten von Hand ein.',
+    unlock: 'Passwort und Code sind noch einmal nötig.',
     inUse:
       'Ein anderes Projekt nutzt diese Verbindung noch. Lade die Seite neu, um zu sehen, welches.',
     address: 'Das ist kein Name und keine IPv4-Adresse.',
@@ -1418,11 +1450,8 @@ export const service: Translation<typeof en> = {
       },
       backup: {
         title: 'StrataProx sichern',
-        container:
-          'Nimm diesen Container auf deinem Proxmox-VE-Server unter Rechenzentrum → Backup in einen Job auf. Projekte, Anmeldung und Zertifikat sind darin.',
-        docker:
-          'Alles liegt im Volume `data`. Im Ordner von compose.yaml schreibt es `docker compose exec -T strataprox tar cz -C /data . > strataprox-data.tar.gz` in eine Datei. Sie enthält die Anmeldung, bewahre sie also geschützt auf.',
-        tick: 'Es ist gesichert',
+        text: 'Leg eine Passphrase fest, und StrataProx sichert sich jede Nacht: Projekte, Verbindungen, Personen und Einstellungen.',
+        tick: 'Es ist anders gesichert',
       },
       certificate: {
         title: 'Eigenes Zertifikat verwenden',
@@ -1543,8 +1572,8 @@ export const service: Translation<typeof en> = {
     unlock: {
       action: 'Entsperren',
       text: (minutes) =>
-        `Du wirst nur einmal gefragt: Danach kannst du Personen und Zertifikat ändern, bis ${minutes} Minuten lang nichts geändert wurde.`,
-      open: 'Personen und Zertifikat sind entsperrt.',
+        `Du wirst nur einmal gefragt: Danach kannst du Personen, Zertifikat und Backups ändern, bis ${minutes} Minuten lang nichts geändert wurde.`,
+      open: 'Personen, Zertifikat und Backups sind entsperrt.',
       left: (time) =>
         `In ${time} sperren sie sich von selbst; jede Änderung lässt die Zeit neu beginnen.`,
       lock: 'Jetzt sperren',

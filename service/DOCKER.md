@@ -35,7 +35,7 @@ The commands on this page are for the folder with `compose.yaml`.
 
 ## Update
 
-[Back up](#back-up) first, then:
+If a passphrase for the [backup](#back-up) is set, the new version makes one before it changes anything.
 
 ```bash
 docker compose pull && docker compose up -d
@@ -46,14 +46,13 @@ Projects and login stay; everyone signs in again. To go back to an older version
 
 ## Back up
 
-StrataProx can go on running:
+In StrataProx, open **Backup of StrataProx** in the menu: set a passphrase and switch the nightly backup on.
+[How it works, and how to restore](docs/back-up-strataprox.md)
 
-```bash
-(umask 077; docker compose exec -T strataprox tar cz -C /data . > strataprox-data.tar.gz)
-```
+The backups go into the volume `strataprox_backups`. Better is a folder on another disk or a NAS, writable by user
+1000: write `STRATAPROX_BACKUPS=/mnt/nas/strataprox` into `.env`. StrataProx can also copy each one to another computer.
 
-Copy the file to another computer and keep it private: the login and the key of the certificate are in
-it. [Put a backup back](docs/docker-reference.md#put-a-backup-back)
+Without StrataProx you can copy its data folder as well: [the commands](docs/docker-reference.md#copy-the-data-folder)
 
 ## Change a setting
 
@@ -90,4 +89,5 @@ needs a second compose file: [the steps, with two examples](docs/dhcp.md#with-do
 `docker compose down` stops it and keeps the data.
 
 > [!CAUTION]
-> `docker compose down -v` also deletes all projects and the login. Only a backup brings them back.
+> `docker compose down -v` also deletes all projects, the login and the backups in the volume. Only a backup at another
+> place brings them back.

@@ -22,12 +22,16 @@ Then go on with [the first login](README.md#2-sign-in-for-the-first-time).
 
 ## Update
 
-[Back up](#back-up) first, then do step 2 again. Login, projects and settings stay; everyone signs in
+Do step 2 again. If a passphrase for the [backup](#back-up) is set, the new version makes one before it changes anything. Login, projects and settings stay; everyone signs in
 again.
 
 ## Back up
 
-On Proxmox VE, under **Datacenter → Backup**, add the container to a job. Projects, login and
+In StrataProx, open **Backup of StrataProx** in the menu: set a passphrase and switch the nightly backup on. Give it
+another place than this container: a copy on another computer, or a mount point.
+[How it works, and how to restore](docs/back-up-strataprox.md)
+
+You can also back up the whole container: on Proxmox VE, under **Datacenter → Backup**, add it to a job. Projects, login and
 certificate are in it. To go back, restore the container.
 
 ## Allow it to set up new servers

@@ -9,6 +9,7 @@ import { reviewDue } from '../../lib/risks.ts';
 import { dueNow, localDay } from '../../lib/routines.ts';
 import { hasService } from '../../lib/service.ts';
 import { byUrgency, verdictOf } from '../../lib/verdict.ts';
+import { useActivity } from '../../store/activity.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import {
   useClusterState,
@@ -28,6 +29,7 @@ export function useToday() {
   const failedAt = useFailedRead(state.readAt);
   const project = useProject((s) => s);
   const now = useNow();
+  const { self } = useActivity();
   const t = useT();
   const counts = useOperationCounts('operation');
   const attacked = counts.security?.attacked ?? 0;
@@ -40,7 +42,7 @@ export function useToday() {
         : [];
     const problems = byUrgency([...problemsOf(state), ...holes, ...forecast]);
     const warnings = liveWarnings(evaluation.findings);
-    const ready = readiness(pickProjectData(project), { now, service: hasService });
+    const ready = readiness(pickProjectData(project), { now, service: hasService, self });
     const risks = evaluation.findings.filter((f) => reviewDue(f, today));
     const unknown = unknownOf(state).length;
     const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
@@ -54,6 +56,6 @@ export function useToday() {
         due: due.length + risks.length,
       }),
     };
-  }, [routines, state, evaluation, forecast, failedAt, project, now, attacked, counts, t]);
+  }, [routines, state, evaluation, forecast, failedAt, project, now, self, attacked, counts, t]);
 }
 export type Day = ReturnType<typeof useToday>;

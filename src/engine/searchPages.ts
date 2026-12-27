@@ -356,6 +356,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'own logo licence license branding brand corporate colour color company report documents support lizenz firmenlogo eigenes farbe briefkopf unterstützen', // prettier-ignore
   },
   {
+    ...{ id: 'backups', title: (t) => t.selfBackup.title, place: settings },
+    ...{ route: { view: 'backups' }, needs: 'admin' },
+    words:
+      'backup restore strataprox itself own data export passphrase retention schedule sftp copy sichern sicherung zurückspielen wiederherstellen aufbewahrung zeitplan passphrase kopie',
+  },
+  {
     ...{ id: 'log', title: (t) => t.journal.title, place: settings, route: { view: 'log' } },
     ...{ at: ['journal'], needs: 'admin' },
     words:

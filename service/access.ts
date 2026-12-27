@@ -17,6 +17,8 @@ export interface AccessContext {
   who: Who;
   /** The name or address the page was opened with. */
   host: string;
+  /** StrataProx backs itself up by the schedule. */
+  backedUp?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface AccessContext {
  * a while (login.ts). A wrong one is no 401: the session goes on.
  */
 export async function accessApi(
-  { login, certificates, settings, session, who, host }: AccessContext,
+  { login, certificates, settings, session, who, host, backedUp = false }: AccessContext,
   path: string,
   /** null = only reads. */
   body: string | null,
@@ -49,7 +51,10 @@ export async function accessApi(
       ...login.access(session),
       ...{ passwordMin: PASSWORD_MIN, unlockMinutes: UNLOCK_MS / 60_000, zone: currentZone() },
       ...{ docker: gateway !== null, addressHidden: gateway === who.address },
-      steps: (role === 'admin' && settings?.steps) || { backup: false, hidden: true },
+      steps:
+        role === 'admin' && settings
+          ? { ...settings.steps, backup: settings.steps.backup || backedUp }
+          : { backup: false, hidden: true },
       certificate: (role === 'admin' && certificates?.state(host)) || null,
     };
     return json(200, state);

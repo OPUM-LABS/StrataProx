@@ -31,7 +31,7 @@ RUN apt-get update \
   && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
   && apt-get purge -y curl libcap2-bin && apt-get autoremove -y \
   && rm -rf /var/lib/apt/lists/* \
-  && install -d -o node -g node -m 0700 /data /isos
+  && install -d -o node -g node -m 0700 /data /isos /backups
 WORKDIR /opt/strataprox
 COPY --from=build /src/dist ./app
 COPY --from=build /src/dist-service/strataprox.mjs /src/LICENSE ./
@@ -40,6 +40,8 @@ COPY --chmod=755 service/docker-entrypoint.sh /usr/local/bin/strataprox-start
 ARG VERSION=
 ENV STRATAPROX_DATA=/data STRATAPROX_ISOS=/isos STRATAPROX_VERSION=$VERSION NODE_ENV=production
 USER node
+# /backups is none of them: without compose.yaml's volume, the backups go into /data, never into
+# a nameless volume that goes with the container.
 VOLUME /data /isos
 EXPOSE 8443
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s \

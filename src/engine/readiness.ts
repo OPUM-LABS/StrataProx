@@ -1,6 +1,7 @@
 import { derive } from '../model/derive.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.ts';
+import type { BackupStanding } from '../lib/backupTypes.ts';
 import { runningState } from '../lib/operation.ts';
 import { newestBackup, offsiteCopy, storedBackups } from './backupState.ts';
 
@@ -17,6 +18,8 @@ export const READY_IDS = [
   /** A copy of the backups that the loss does not take along. */
   'offsite',
   'key',
+  /** The backup of StrataProx itself, with every project and every kept night. */
+  'self',
   /** The rescue file, outside the cluster. */
   'file',
   /** Passwords, firewall rules, users: what StrataProx never has. */
@@ -46,7 +49,7 @@ export interface ReadyItem {
   /**
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
    * the last backup, `notTold` how it ended, `veeam` or `other`: its jobs are not read, `none` no backup at all,
-   * `accepted` that risk, `looked` somebody did in the other product, `noGuests` yet.
+   * `here` StrataProx backs itself up only onto its own disk, `accepted` that risk, `looked` somebody did in the other product, `noGuests` yet.
    */
   why?:
     | 'changed'
@@ -61,7 +64,8 @@ export interface ReadyItem {
     | 'unusable'
     | 'copyFailed'
     | 'notTold'
-    | 'sameBuilding';
+    | 'sameBuilding'
+    | 'here';
   /** Guests without a backup, or servers whose last backup failed. */
   names?: string[];
 }
@@ -175,6 +179,9 @@ function fileItem(project: ProjectData, now: number): ReadyItem {
   return item.state === 'ok' && changed ? { ...item, state: 'old', why: 'changed' } : item;
 }
 
+const selfItem = (self: BackupStanding): ReadyItem =>
+  self === 'here' ? { id: 'self', state: 'missing', why: 'here' } : { id: 'self', state: self };
+
 /** What somebody still has to do something about. */
 export const openReady = (items: readonly ReadyItem[]): ReadyItem[] =>
   items.filter((i) => i.state !== 'ok' && i.state !== 'later');
@@ -205,7 +212,16 @@ function rehearsalItem(project: ProjectData, now: number): ReadyItem[] {
 /** Everything that has to be there after a loss, in the order it would be needed. */
 export function readiness(
   project: ProjectData,
-  { now, service }: { now: number; service: boolean },
+  {
+    now,
+    service,
+    self = null,
+  }: {
+    now: number;
+    service: boolean;
+    /** How StrataProx itself is backed up; null = there is no telling, or it is not theirs to do. */
+    self?: BackupStanding | null;
+  },
 ): ReadyItem[] {
   const { config } = runningState(project);
   const ready = project.ready ?? {};
@@ -216,6 +232,7 @@ export function readiness(
     ...(derive(config).usesPbs && config.backup.encrypt
       ? [dated('key', ready.key, Infinity, now)]
       : []),
+    ...(self ? [selfItem(self)] : []),
     fileItem(project, now),
     dated('notes', ready.notes, YEAR, now),
     dated('sheet', ready.sheet, YEAR, now),

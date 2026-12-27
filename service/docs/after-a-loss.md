@@ -10,8 +10,7 @@ set up like the old ones. They do not have to be the same machines.
 
 - The lost project, from one of these:
   - StrataProx itself, if it is still there.
-  - Its backup, put back into a new one: [Docker](docker-reference.md#put-a-backup-back) or
-    [Debian container](../DEBIAN.md#back-up). It has every kept night.
+  - Its backup, [restored in a new one](back-up-strataprox.md#after-strataprox-was-lost). It has every kept night.
   - The rescue file, opened in a new one under **Projects → New project → A project file**. It has only the last read.
 - The backups of the guests and, if they are encrypted, their key.
 - New or erased servers.
@@ -78,16 +77,17 @@ does not read them: when the bell says that it is too old, set the connection up
 
 **Operation → Backup & loss** shows under “Ready for a loss?” what would be missing today, from top to bottom:
 
-| What                                    | Who checks it                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------- |
-| A state to go back to                   | StrataProx: does the project follow a server, and was it read?                  |
-| A backup of every guest                 | StrataProx, from the last read. The jobs of Veeam it cannot see.                |
-| Backups that survive the loss           | StrataProx, from the design: a copy at another place?                           |
-| The key of the backups on paper         | You. Without it, encrypted backups cannot be read.                              |
-| A rescue file                           | You download it there. After a month or a change of the design, take a new one. |
-| Passwords, certificates, second factors | You. StrataProx never has them, nor the values of API tokens.                   |
-| The emergency sheet on paper            | You. Print it again once a year, or when servers or addresses change.           |
-| A rehearsal                             | You, once a year.                                                               |
+| What                                    | Who checks it                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A state to go back to                   | StrataProx: does the project follow a server, and was it read?                                         |
+| A backup of every guest                 | StrataProx, from the last read. The jobs of Veeam it cannot see.                                       |
+| Backups that survive the loss           | StrataProx, from the design: a copy at another place?                                                  |
+| The key of the backups on paper         | You. Without it, encrypted backups cannot be read.                                                     |
+| The backup of StrataProx itself         | StrataProx, for administrators: [does it back itself up](back-up-strataprox.md), and to another place? |
+| A rescue file                           | You download it there. After a month or a change of the design, take a new one.                        |
+| Passwords, certificates, second factors | You. StrataProx never has them, nor the values of API tokens.                                          |
+| The emergency sheet on paper            | You. Print it again once a year, or when servers or addresses change.                                  |
+| A rehearsal                             | You, once a year.                                                                                      |
 
 - **The nightly report** tells the open points too, if you have set up the email or
   [another way](projects.md#messages-by-another-way). For the same point it sends no second one.
@@ -95,7 +95,7 @@ does not read them: when the bell says that it is too old, set the connection up
 - **The rescue file** is the project with its last read. It has names and addresses in it, but no passwords.
   Keep it off the cluster, for example with the printed key.
 - **It does not replace a backup of StrataProx,** which also has every kept night. If StrataProx runs on the
-  cluster, keep that backup elsewhere.
+  cluster, keep that [backup](back-up-strataprox.md) elsewhere.
 - **The offsite copy** must be one that nobody can delete from the cluster. An attacker tries that first.
 
 ## Rehearse it

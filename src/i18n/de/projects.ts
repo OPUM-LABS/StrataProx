@@ -467,6 +467,7 @@ export const projects: Translation<typeof en> = {
       notes: 'Ist aufgeschrieben',
       guide: 'So geht das Üben',
       sheet: 'Es hängt dort',
+      self: 'Backup einrichten',
       sheetGo: 'Zum Blatt',
       rehearsal: 'Heute geübt',
     },
@@ -522,6 +523,15 @@ export const projects: Translation<typeof en> = {
         ok: (at) => `Bestätigt am ${at}. Druck ihn neu aus, falls der Schlüssel je ändert.`,
         missing: (storage) =>
           `Ohne ihn ist kein verschlüsseltes Backup lesbar, und StrataProx hat ihn nie. Auf einem Server: \`proxmox-backup-client key paperkey /etc/pve/priv/storage/${storage || '<STORAGE>'}.enc --output-format text\`.${storage ? '' : ' <STORAGE> ist der Name deines Backup-Storage.'}`,
+      },
+      self: {
+        title: 'Das Backup von StrataProx selbst',
+        ok: 'StrataProx sichert sich jede Nacht, und ein Verlust seiner Disk nimmt die Backups nicht mit.',
+        here: 'StrataProx sichert sich, aber nur auf seine eigene Disk. Geht sie verloren, sind auch die Backups weg. Eine Kopie auf einem anderen Computer übersteht das.',
+        missing:
+          'Geht auch StrataProx verloren, sind alle Projekte und alle behaltenen Nächte weg. Es kann sich jede Nacht selbst sichern, mit einer Kopie auf einem anderen Computer.',
+        old: 'Das letzte Backup von StrataProx oder seine Kopie hat nicht geklappt.',
+        later: 'Das erste folgt heute Nacht.',
       },
       file: {
         title: 'Eine Rettungsdatei ausserhalb des Clusters',

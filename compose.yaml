@@ -18,12 +18,16 @@ services:
       STRATAPROX_MODE: ${STRATAPROX_MODE:-read}
       # Time zone of the nightly read, such as Europe/Zurich. One chosen in StrataProx counts more.
       TZ: ${TZ:-UTC}
+      STRATAPROX_BACKUPS: /backups
     volumes:
-      # Projects, login and certificate: this is what a backup needs.
+      # Projects, login and certificate. StrataProx backs them up itself: Settings → Backup of StrataProx.
       - data:/data
       # Proxmox VE ISOs, kept for every project (deploy mode). A folder of your own instead,
       # writable by user 1000: STRATAPROX_ISOS=/srv/proxmox-isos in .env
       - ${STRATAPROX_ISOS:-isos}:/isos
+      # Backups of StrataProx. A folder on another disk is better, writable by user 1000:
+      # STRATAPROX_BACKUPS=/mnt/nas/strataprox in .env
+      - ${STRATAPROX_BACKUPS:-backups}:/backups
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
@@ -31,3 +35,4 @@ services:
 volumes:
   data:
   isos:
+  backups:

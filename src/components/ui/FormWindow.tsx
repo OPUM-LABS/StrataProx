@@ -27,7 +27,9 @@ export function FormWindow({
       ref.current!.showModal();
       // In the form, not on the button that closes it; a finger would call up the keyboard.
       if (!window.matchMedia('(pointer: coarse)').matches)
-        ref.current!.querySelector<HTMLElement>('input, select, textarea')?.focus();
+        ref
+          .current!.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea')
+          ?.focus();
     }
     return () => {
       // Taken away instead of closed, after saving: then the browser does not do this.

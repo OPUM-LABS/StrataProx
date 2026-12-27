@@ -472,6 +472,7 @@ export const projects = {
       notes: 'It is written down',
       guide: 'How to rehearse',
       sheet: 'It hangs there',
+      self: 'Set up the backup',
       sheetGo: 'To the sheet',
       rehearsal: 'Rehearsed today',
     },
@@ -527,6 +528,15 @@ export const projects = {
         ok: (at: string) => `Confirmed on ${at}. Print it again if the key is ever changed.`,
         missing: (storage: string) =>
           `Without it, no encrypted backup can be read, and StrataProx never has it. On a server: \`proxmox-backup-client key paperkey /etc/pve/priv/storage/${storage || '<STORAGE>'}.enc --output-format text\`.${storage ? '' : ' <STORAGE> is the name of your backup storage.'}`,
+      },
+      self: {
+        title: 'The backup of StrataProx itself',
+        ok: 'StrataProx backs itself up every night, and a loss of its disk does not take the backups along.',
+        here: 'StrataProx backs itself up, but only onto its own disk. If that is lost, so are the backups. A copy on another computer survives.',
+        missing:
+          'If StrataProx is lost too, every project and every kept night is gone. It can back itself up every night, with a copy on another computer.',
+        old: 'The last backup of StrataProx, or its copy, did not work.',
+        later: 'The first one is made tonight.',
       },
       file: {
         title: 'A rescue file outside the cluster',

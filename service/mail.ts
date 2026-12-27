@@ -149,6 +149,14 @@ export class NightMail {
     return result;
   }
 
+  /** Something about StrataProx itself that cannot wait for the night. */
+  async tell(text: (locale: 'en' | 'de') => { title: string; text: string }) {
+    const s = this.stored;
+    if (!s) return;
+    const { title, text: body } = text(s.locale);
+    await this.send(s, title, body);
+  }
+
   /** After the nightly read. Nothing is sent when there is nothing new, unless asked for. */
   async night(
     servers: ServiceServer[],

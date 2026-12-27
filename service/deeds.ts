@@ -154,6 +154,43 @@ function serverName(servers: Asked['servers'], id: string): string {
   return s ? s.last?.name || s.address : '';
 }
 
+/** Of StrataProx itself; never the passphrase. */
+function backupDeed(path: string, given: Given): Said {
+  const about = text(given, 'name');
+  switch (path) {
+    case 'plan':
+      return { event: given.on === true ? 'backupOn' : 'backupOff', detail: text(given, 'at') };
+    case 'passphrase':
+      return { event: 'backupPassphrase' };
+    case 'make':
+      return { event: 'backupMade', after: ({ name }) => ({ about: String(name) }) };
+    case 'remove':
+      return { event: 'backupDeleted', about };
+    case 'open':
+      return { event: 'backupOpened', about };
+    case 'restore':
+      return {
+        event: 'backupRestored',
+        about,
+        after: (r) => ('before' in r ? { detail: String(r.before) } : null),
+      };
+    case 'target':
+      return { event: 'backupTarget', about: text(given, 'address') };
+    case 'target/off':
+      return { event: 'backupTargetOff' };
+    case 'target/fetch':
+      return { event: 'backupUploaded', about };
+    // Only looks, or does what the schedule does as well.
+    case 'close':
+    case 'target/scan':
+    case 'target/copy':
+    case 'target/list':
+      return null;
+    default:
+      return undefined;
+  }
+}
+
 /** `path` = that of a POST under `/api`. */
 export function deedOf(asked: Asked, path: string, given: Given): Said {
   const { servers, customers, guests, rounds, projects, security, channels } = asked;
@@ -202,6 +239,8 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
     if (act === 'disconnect') return { event: 'connectionEnded', ...of, after: only('ok') };
     return undefined;
   }
+  const [, own] = /^\/api\/backup\/([a-z/]+)$/.exec(path) ?? [];
+  if (own) return backupDeed(own, given);
   const address = text(given, 'address');
   switch (path) {
     case '/api/security':

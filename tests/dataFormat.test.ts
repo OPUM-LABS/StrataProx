@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkDataFormat, DATA_FORMAT, PLAIN_FORMAT } from '../service/dataFormat.ts';
-import { MESSAGES } from '../src/i18n/messages.ts';
 import { SCHEMA_VERSION } from '../src/model/schema.ts';
 
 const text = (path: string) => readFileSync(path, 'utf8');
@@ -50,17 +49,6 @@ describe('the format of the data folder', () => {
 });
 
 describe('the image', () => {
-  it('has the same backup command in the app and in the guide', () => {
-    const guide = text('service/DOCKER.md');
-    for (const l of ['en', 'de'] as const) {
-      const command = /`(docker compose exec[^`]+)`/.exec(
-        MESSAGES[l].service.access.first.backup.docker,
-      )?.[1];
-      expect(command).toMatch(/ tar cz -C \/data \. > /);
-      expect(guide).toContain(command);
-    }
-  });
-
   it('gives the container the same three rights with both compose files, and none without', () => {
     const rights = /cap_add: \[NET_BIND_SERVICE, NET_ADMIN, NET_RAW\]/;
     for (const f of ['compose.host.yaml', 'compose.macvlan.yaml']) {

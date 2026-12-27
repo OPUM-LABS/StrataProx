@@ -1,4 +1,4 @@
-import { LogOut, Moon, ScrollText, Settings, Sun } from 'lucide-react';
+import { Archive, LogOut, Moon, ScrollText, Settings, Sun } from 'lucide-react';
 import {
   LOCALE_LABEL,
   LOCALES,
@@ -84,6 +84,12 @@ export function AppMenu({ onAccess, onSettings }: { onAccess: () => void; onSett
                 <Settings className="h-4 w-4" aria-hidden />
                 {t.service.access.title}
               </button>
+              {isAdmin && (
+                <a className={ITEM} href={toHash({ view: 'backups' })} onClick={() => close(false)}>
+                  <Archive className="h-4 w-4" aria-hidden />
+                  {t.selfBackup.title}
+                </a>
+              )}
               {isAdmin && (
                 <a className={ITEM} href={toHash({ view: 'log' })} onClick={() => close(false)}>
                   <ScrollText className="h-4 w-4" aria-hidden />

@@ -8,6 +8,7 @@ import type { Deed, JournalState } from '../src/lib/journalEvents.ts';
 import type { Projects } from './projects.ts';
 import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
+import { backupApi, type BackupContext } from './backupApi.ts';
 import type { Branding } from './branding.ts';
 import type { Channels } from './channels.ts';
 import type { NightMail } from './mail.ts';
@@ -84,6 +85,16 @@ const STATUS: Record<ServiceError['code'], number> = {
   licence: 400,
   licenceEnded: 400,
   logo: 400,
+  backupKey: 409,
+  backupFolder: 400,
+  backupBusy: 409,
+  backupFile: 400,
+  backupDamaged: 422,
+  backupNewer: 409,
+  backupBefore: 507,
+  backupCopy: 502,
+  backupShell: 409,
+  unlock: 403,
 };
 
 type Given = Record<string, unknown>;
@@ -411,6 +422,8 @@ export interface Asked {
   scope: Scope;
   /** For administrators: what customers are changed with. */
   customerContext?: CustomerContext | null;
+  /** The same for the backup of StrataProx itself. */
+  backup?: BackupContext | null;
   /** The log of who did what, and how something of this person comes into it. */
   journal?: Journal | null;
   note?: (deed: Deed, refused?: boolean) => void;
@@ -480,6 +493,13 @@ async function answer(
       );
       return r && json('error' in r ? 400 : 200, r);
     }
+    const saved = /^\/api\/backup(?:\/([a-z/]+))?$/.exec(path);
+    if (saved) {
+      if (!scope.admin || !asked.backup) return null;
+      const given = body === null ? null : givenIn(body);
+      const r = await backupApi(asked.backup, saved[1] ?? '', given);
+      return r && json('error' in r ? 400 : 200, r);
+    }
     const picture = /^\/api\/customer-logo\/(own|[0-9a-f]{12})$/.exec(path)?.[1];
     if (picture) {
       const logo = body === null && scope.seesCustomer(picture) ? customers.logoOf(picture) : null;
@@ -528,6 +548,8 @@ async function answer(
                 (!i.server || scope.server(i.server)) && (!i.project || scope.project(i.project)),
             ),
           unsent: scope.admin ? [...(mail?.unsent() ?? []), ...(channels?.unsent() ?? [])] : [],
+          backup: scope.admin ? (asked.backup?.backups.trouble() ?? null) : null,
+          self: scope.admin ? (asked.backup?.backups.standing() ?? null) : null,
         });
       if (path === '/api/servers') {
         const { servers: list, key, ...state } = servers.state();

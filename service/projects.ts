@@ -7,9 +7,11 @@ import {
   rmSync,
   statSync,
 } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
+import type { RestoreState } from '../src/lib/backupTypes.ts';
+import { isEmptyProject } from '../src/lib/emptyProject.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport, type NightItem } from '../src/lib/nightly.ts';
 import { handDevices, lookAgain } from '../src/engine/handDevices.ts';
@@ -435,6 +437,85 @@ export class Projects {
     return r;
   }
 
+  /** What a backup of StrataProx has of a project, next to what is here (restore.ts). */
+  besides(id: string, file: string): { state: RestoreState; name: string; savedAt: string } | null {
+    const theirs = savedIn(file);
+    if (!ID.test(id) || !theirs) return null;
+    const { name, savedAt } = infoOf(id, theirs);
+    const now = this.read(id);
+    const state = ((): RestoreState => {
+      if (!now) return this.wasDeleted(id) || this.gone().includes(id) ? 'gone' : 'new';
+      if (sameProject(now.text, theirs.text)) return 'same';
+      const [mine, other] = [tagOf(now), tagOf(theirs)];
+      if (other && now.tags?.includes(other)) return 'older';
+      return mine && theirs.tags?.includes(mine) ? 'newer' : 'different';
+    })();
+    return { state, name, savedAt };
+  }
+
+  /**
+   * Takes a project out of a backup: `file` is its file there, `history` the folder with its older
+   * versions. One that is here gets it as its newest version, so the one of now can be put back.
+   */
+  takeBack(id: string, file: string, history: string, by = '', change = (text: string) => text) {
+    const theirs = savedIn(file);
+    if (!ID.test(id) || !theirs) throw new ServiceError('input');
+    const text = change(theirs.text);
+    const now = this.read(id);
+    if (now) {
+      const r = this.save(id, now.revision, text, { by });
+      if ('revision' in r && now.revision !== r.revision) this.keep(id, now, true);
+      return;
+    }
+    if (!parseProjectFile(text).ok) throw new ServiceError('input');
+    const into = join(this.history, id);
+    rmSync(into, { recursive: true, force: true });
+    for (const n of existsSync(history)
+      ? readdirSync(history).filter((x) => REVISION.test(x))
+      : []) {
+      const kept = savedIn(join(history, n));
+      if (!kept) continue;
+      mkdirSync(into, { recursive: true, mode: 0o700 });
+      writePrivate(join(into, n), JSON.stringify({ ...kept, text: change(kept.text) }));
+    }
+    // Past every number a browser may still know it by.
+    const saved: Saved = {
+      ...theirs,
+      text,
+      revision: theirs.revision + 1,
+      tags: tagged(theirs.tags),
+    };
+    writePrivate(this.file(id), JSON.stringify(saved));
+    this.older.delete(id);
+    this.put(id, saved);
+    this.changes++;
+    this.log(`Project taken from a backup: ${this.index.get(id)!.name}`);
+  }
+
+  /** The same beside the one that is here, under another name; it follows no server. Its new ID. */
+  takeBeside(file: string, suffix: string, by = ''): string {
+    const theirs = savedIn(file);
+    const parsed = theirs && parseProjectFile(theirs.text);
+    if (!parsed?.ok) throw new ServiceError('input');
+    const { project } = parsed;
+    const { meta } = project.config;
+    meta.name = `${meta.name.slice(0, 80 - suffix.length - 1).trim()} ${suffix}`;
+    // Two would take the same reads and send the same messages.
+    delete project.follows;
+    delete project.followsBackup;
+    const id = randomUUID();
+    this.save(id, null, serializeProject(project), { by });
+    return id;
+  }
+
+  /** Whether nobody has put anything into any of them. */
+  allEmpty = (): boolean =>
+    this.ids().every((id) => {
+      const saved = this.read(id);
+      const parsed = saved && parseProjectFile(saved.text);
+      return !!parsed?.ok && isEmptyProject(parsed.project);
+    });
+
   /** Deleted projects that are still kept, the newest first. */
   deletedProjects(): DeletedProject[] {
     const out: DeletedProject[] = [];
@@ -493,6 +574,16 @@ export class Projects {
     this.changes++;
     this.log(`Project brought back: ${this.index.get(id)!.name}`);
     return { id };
+  }
+}
+
+/** A saved project in a file; null when it cannot be read. */
+function savedIn(file: string): Saved | null {
+  try {
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as Saved;
+    return typeof saved.text === 'string' && Number.isInteger(saved.revision) && typeof saved.savedAt === 'string' ? saved : null; // prettier-ignore
+  } catch {
+    return null;
   }
 }
 
