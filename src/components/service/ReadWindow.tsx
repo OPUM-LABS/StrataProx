@@ -12,7 +12,7 @@ import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { projectStore } from '../../store/projectStore.ts';
 import { closeReadWindow, useReadWindow } from '../../store/readWindow.ts';
-import { forgetOutcome, takeIn, useReadOutcome, type CollectorText } from '../../store/takeReads.ts'; // prettier-ignore
+import { forgetOutcome, offerRead, useReadOutcome, type CollectorText } from '../../store/takeReads.ts'; // prettier-ignore
 import { CheckLines } from '../output/CheckLines.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
@@ -48,7 +48,7 @@ function Window({ into }: { into: Into }) {
   // For the project it was opened for, also when it is closed before a read has ended.
   const load = (items: CollectorText[]) => {
     forgetOutcome();
-    takeIn(activeId, items, into, locale);
+    offerRead(activeId, items, into, locale);
   };
   const fold = 'cursor-pointer font-medium';
   return (

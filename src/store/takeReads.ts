@@ -3,12 +3,15 @@ import { provenSteps } from '../engine/changeChecks.ts';
 import { buildChangePlan } from '../engine/changePlan.ts';
 import { readCollectorFile } from '../engine/collector.ts';
 import { isDone } from '../engine/deploymentPlan.ts';
-import { nodeInfo } from '../engine/networkRenderer.ts';
+import { allNodes, nodeInfo } from '../engine/networkRenderer.ts';
+import { isOtherCluster } from '../engine/otherCluster.ts';
 import { matchNode } from '../engine/serverImport.ts';
 import type { CheckLine } from '../engine/verifyServers.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import type { Into } from '../lib/pendingReads.ts';
 import type { Change } from '../model/schema.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { askForeign } from './foreignRead.ts';
 import { addReads } from './loadedReads.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
@@ -121,6 +124,49 @@ export function takeIn(
   };
   set(outcome);
   return outcome;
+}
+
+/**
+ * Takes a read in, but asks first when it is of another cluster: it would replace the facts of these
+ * servers, and what is built on them. `then` follows once it is in, `left` when it stays out.
+ */
+export function offerRead(
+  project: string,
+  items: readonly CollectorText[],
+  into: Into,
+  locale: Locale,
+  { then, left }: { then?: () => void; left?: () => void } = {},
+): void {
+  const take = () => {
+    takeIn(project, items, into, locale);
+    then?.();
+  };
+  const now = projectStore.getState();
+  const reads = items.flatMap(({ text }) =>
+    readCollectorFile(text).flatMap(({ parse }) => (parse.ok ? [parse.value] : [])),
+  );
+  const other =
+    projectLibrary().getIndex().activeId === project &&
+    isOtherCluster(now, reads, into === 'design');
+  if (!other) return take();
+  const own = Object.values(currentReads(now.servers));
+  const about = (list: readonly ServerFacts[]) => ({
+    cluster: list.find((f) => f.cluster?.name)?.cluster?.name ?? '',
+    hosts: list.map((f) => f.host).sort(),
+  });
+  askForeign({
+    project,
+    read: about(reads),
+    own:
+      own.length > 0
+        ? about(own)
+        : {
+            cluster: now.config.cluster.clusterName,
+            hosts: allNodes(now.config).map((n) => n.hostname),
+          },
+    take,
+    leave: () => left?.(),
+  });
 }
 
 /** Another read begins: what the one before said is no longer of interest. */

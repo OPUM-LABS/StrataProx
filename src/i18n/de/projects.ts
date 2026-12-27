@@ -98,17 +98,23 @@ export const projects: Translation<typeof en> = {
   removeConfirm: (name) =>
     `Das Projekt „${name}“ löschen? Es ist dann aus diesem Browser entfernt; vorher exportieren, falls es noch gebraucht wird.`,
   versions: {
+    menu: 'Versionen dieses Projekts',
+    save: 'Jetzt eine Version sichern',
+    saveName: 'Name der Version',
+    savePlaceholder: 'z. B. Vor den neuen Switches',
+    savedAs: (name) => `Behalten als „${name}“. Du findest sie in dieser Liste.`,
     by: (name) => `von ${name}`,
     compare: 'Mit jetzt vergleichen',
     title: (name) => `Versionen von „${name}“`,
     close: 'Schliessen',
     intro:
-      'StrataProx behält die neusten Versionen jedes Projekts, dann eine für alle zehn Minuten, jede Stunde und jeden Tag, 30 Tage lang. Jene vor einem Zurücksetzen, einem Wiederherstellen oder dem Ende einer Änderung bleiben länger. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
+      'StrataProx behält die neusten Versionen jedes Projekts, dann eine für alle zehn Minuten, jede Stunde und jeden Tag, 30 Tage lang. Die vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder dem Auslesen anderer Server bleiben länger, und am längsten die, die du mit einem Namen sicherst. Stellst du eine wieder her, wird sie zur aktuellen Version. Die ersetzte bleibt in dieser Liste, so lässt sich auch das rückgängig machen.',
     loading: 'Wird geladen …',
     none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
     named: (name) => `damals „${name}“ benannt`,
     byRead: 'Server vom nächtlichen Auslesen aktualisiert',
-    marked: 'Vor einem Zurücksetzen, einem Wiederherstellen oder dem Ende einer Änderung',
+    marked:
+      'Vor einem Zurücksetzen, einer Wiederherstellung, dem Ende einer Änderung oder anderen Servern',
     openCopy: 'Als Kopie hinzufügen',
     restore: 'Wiederherstellen',
     restoreConfirm: (at) =>

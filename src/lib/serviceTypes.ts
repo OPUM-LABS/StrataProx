@@ -239,8 +239,10 @@ export interface ProjectInfo {
   byRead?: boolean;
   /** Who saved it, when several people can sign in. */
   by?: string;
-  /** The state before a reset, a restore or the end of a change. */
+  /** The state before a reset, a restore, the end of a change or other servers. */
   marked?: boolean;
+  /** What somebody called this version. */
+  label?: string;
   /** Names this revision: after a backup was put back, a number can stand for another one. */
   tag?: string;
   /** Whose it is. */

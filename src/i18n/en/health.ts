@@ -109,6 +109,8 @@ export const health = {
     } satisfies Record<CountedFix, (from: number, to: number) => string>,
     /** What the list of parts does not say. */
     notes: {
+      fourthServer:
+        'The QDevice is there because of the even number: four servers have four votes, and if the network splits in the middle, neither half may go on. Its vote is the fifth.',
       fasterPorts: 'The switches need ports of this speed too.',
       storagePorts: 'The switches need free ports of this speed too.',
       lacp: 'Two switches need MLAG or stacking for it.',

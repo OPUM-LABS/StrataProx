@@ -90,6 +90,11 @@ export const projectRevision = async (id: string, revision: number) => {
   if (r.status !== 200) throw new Offline();
   return r.value as StoredProject;
 };
+/** Keeps the project as it is now under a name. */
+export const nameVersion = async (id: string, name: string) => {
+  const r = await ask(`/${id}/mark`, { name });
+  if (r.status !== 200) throw new Offline();
+};
 /** Deleted projects the service still keeps. */
 export const deletedProjects = async () =>
   ((await ask('/deleted')).value as { deleted: DeletedProject[] }).deleted;

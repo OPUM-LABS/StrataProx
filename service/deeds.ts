@@ -37,11 +37,12 @@ function projectDeed(asked: Asked, path: string, given: Given): Said {
     const one = projects.deletedProjects().find((d) => d.key === key);
     return one && of(one.id, what === 'purge' ? 'projectPurged' : 'projectBack', one.name);
   }
-  const [, id, action] = /^([0-9a-f-]{36})(?:\/(remove|restore))?$/.exec(path) ?? [];
+  const [, id, action] = /^([0-9a-f-]{36})(?:\/(remove|restore|mark))?$/.exec(path) ?? [];
   if (!id) return undefined;
   if (action === 'remove') return of(id, 'projectDeleted');
   if (action === 'restore')
     return { ...of(id, 'versionRestored'), detail: String(Number(given.revision)) };
+  if (action === 'mark') return { ...of(id, 'versionNamed'), detail: text(given, 'name') };
   const next = parseProjectFile(text(given, 'text'));
   const name = next.ok ? next.project.config.meta.name : projects.nameOf(id);
   if (!projects.ids().includes(id))

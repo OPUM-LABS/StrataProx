@@ -339,7 +339,7 @@ function projectApi(
     return json(200, {});
   }
   const [, id, action, n] =
-    /^([0-9a-f-]{36})(?:\/(remove|revisions|restore)(?:\/(\d{1,9}))?)?$/.exec(path) ?? [];
+    /^([0-9a-f-]{36})(?:\/(remove|revisions|restore|mark)(?:\/(\d{1,9}))?)?$/.exec(path) ?? [];
   if (!id || (n && action !== 'revisions')) return null;
   const isNew = !p.ids().includes(id);
   const right = scope.project(id);
@@ -372,6 +372,7 @@ function projectApi(
       throw new ServiceError('denied');
   }
 
+  if (action === 'mark') return json(200, p.mark(id, textIn(given, 'name')));
   if (base !== null && !Number.isInteger(base)) throw new ServiceError('input');
   const r =
     action === 'remove'

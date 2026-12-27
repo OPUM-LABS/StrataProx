@@ -7,6 +7,7 @@ import type { ProjectInfo } from '../../lib/serviceTypes.ts';
 import { parseProjectFile } from '../../model/projectFile.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import {
+  nameVersion,
   projectRevision,
   projectRevisions,
   serviceProjectApi,
@@ -14,6 +15,7 @@ import {
 } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
 
 /** Settings named in one line. */
 const TOLD = 12;
@@ -42,6 +44,7 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
     timeStyle: 'medium',
   });
   const [revisions, setRevisions] = useState<ProjectInfo[] | null>(null);
+  const [label, setLabel] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
@@ -148,6 +151,41 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
         {message && <Banner tone={message.tone} title={message.text} />}
         <section className="flex flex-col gap-2">
           <p className="text-slate-600 dark:text-slate-400">{t.intro}</p>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = label.trim();
+              if (!name) return;
+              run('save', async () => {
+                // What was changed a moment ago belongs to it.
+                await serviceProjects()?.pass();
+                await nameVersion(id, name);
+                setLabel('');
+                return t.savedAs(name);
+              });
+            }}
+          >
+            <Field label={t.saveName} className="min-w-52 flex-1">
+              {(field) => (
+                <input
+                  id={field}
+                  maxLength={80}
+                  placeholder={t.savePlaceholder}
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  className={inputClass}
+                />
+              )}
+            </Field>
+            <Button
+              type="submit"
+              busy={busy === 'save'}
+              disabled={busy !== null || label.trim() === ''}
+            >
+              {t.save}
+            </Button>
+          </form>
           {revisions === null ? (
             <p className="text-slate-600 dark:text-slate-400">{t.loading}</p>
           ) : revisions.length === 0 ? (
@@ -156,7 +194,8 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
             <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
               {revisions.map((r, i) => (
                 <li key={r.revision} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-44">
+                    {r.label && <span className="block font-semibold">{r.label}</span>}
                     <span className="block">{date.format(new Date(r.savedAt))}</span>
                     {r.name !== name && (
                       <span className="block text-xs text-slate-600 dark:text-slate-400">

@@ -301,7 +301,7 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   {
     ...{ id: 'projects', title: (t) => t.projects.page.title, route: { view: 'projects' } },
     words:
-      'last week yesterday earlier restore letzte woche gestern früher all list versions undo older deleted alle liste ältere gelöscht versionen',
+      'last week yesterday earlier restore letzte woche gestern früher all list versions undo older deleted snapshot snapshots undo wrong alle liste rückgängig falsch ältere gelöscht versionen',
   },
   {
     ...{ id: 'approval', title: (t) => t.output.docs.approval.title, place: (t) => t.output.docs.title }, // prettier-ignore

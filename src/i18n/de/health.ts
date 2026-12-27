@@ -105,6 +105,8 @@ export const health: Translation<typeof en> = {
       battery: (from, to) => `Eine Batterie für ${to} Minuten statt ${from}`,
     },
     notes: {
+      fourthServer:
+        'Das QDevice ist wegen der geraden Zahl dabei: Vier Server haben vier Stimmen, und teilt sich das Netz in der Mitte, darf keine Hälfte weitermachen. Seine Stimme ist die fünfte.',
       fasterPorts: 'Auch die Switches brauchen Ports mit dieser Geschwindigkeit.',
       storagePorts: 'Auch die Switches brauchen freie Ports mit dieser Geschwindigkeit.',
       lacp: 'Zwei Switches brauchen dafür MLAG oder Stacking.',

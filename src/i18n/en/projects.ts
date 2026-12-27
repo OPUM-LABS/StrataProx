@@ -99,17 +99,22 @@ export const projects = {
   stored: 'Saved in this browser only. Export a project to keep or share it.',
   /** Older versions and deleted projects, as the self-hosted service keeps them. */
   versions: {
+    menu: 'Versions of this project',
+    save: 'Save a version now',
+    saveName: 'Name of the version',
+    savePlaceholder: 'e.g. Before the new switches',
+    savedAs: (name: string) => `Kept as “${name}”. You find it in this list.`,
     by: (name: string) => `by ${name}`,
     compare: 'Compare with now',
     title: (name: string) => `Versions of “${name}”`,
     close: 'Close',
     intro:
-      'StrataProx keeps the newest versions of each project, then one for every ten minutes, every hour and every day, for 30 days. Those before a reset, a restore or the end of a change stay longer. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
+      'StrataProx keeps the newest versions of each project, then one for every ten minutes, every hour and every day, for 30 days. Those before a reset, a restore, the end of a change or a read of other servers stay longer, and those you save with a name longest. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
     loading: 'Loading…',
     none: 'No older versions yet: they come with the next changes.',
     named: (name: string) => `named “${name}” then`,
     byRead: 'Servers updated by the nightly read',
-    marked: 'Before a reset, a restore or the end of a change',
+    marked: 'Before a reset, a restore, the end of a change or other servers',
     openCopy: 'Add as a copy',
     restore: 'Restore',
     restoreConfirm: (at: string) =>

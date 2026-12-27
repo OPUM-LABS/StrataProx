@@ -104,6 +104,7 @@ export const journal: Translation<typeof en> = {
     projectAdded: (a) => `Hat ein Projekt hinzugefügt${about(a)}`,
     projectChanged: (a) => `Hat ${a} geändert`,
     projectDeleted: (a) => `Hat ein Projekt gelöscht${about(a)}`,
+    versionNamed: (a, d) => `Hat eine Version von ${a} behalten: ${d}`,
     versionRestored: (a, d) => `Ist zu Version ${d} von ${a} zurückgegangen`,
     projectBack: (a) => `Hat ein gelöschtes Projekt zurückgeholt${about(a)}`,
     projectPurged: (a) => `Hat ein Projekt endgültig gelöscht${about(a)}`,

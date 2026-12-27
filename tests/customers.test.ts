@@ -179,6 +179,7 @@ describe('somebody of one customer', () => {
       [`/api/projects/${SUED}`, { base: null, text }],
       [`/api/projects/${SUED}/remove`, { base: 1 }],
       [`/api/projects/${SUED}/restore`, { base: 1, revision: 1 }],
+      [`/api/projects/${SUED}/mark`, { name: 'x' }],
       [`/api/servers/${SUED_PVE}/read`, {}],
       [`/api/servers/${SUED_PVE}/stop`, {}],
       [`/api/security/${SUED_PVE}/check`, {}],

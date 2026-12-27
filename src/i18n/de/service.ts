@@ -167,6 +167,18 @@ export const service: Translation<typeof en> = {
     },
   },
   reads: {
+    foreign: {
+      title: 'Ein anderer Cluster als der in diesem Projekt',
+      read: 'Was ausgelesen wurde',
+      own: 'Was dieses Projekt hat',
+      cluster: (name) => `Cluster „${name}“`,
+      cards: 'Die Namen sind gleich, aber keine einzige Netzwerkkarte: Es sind andere Maschinen.',
+      text: 'Übernimmst du es, ersetzt es, was StrataProx von diesen Servern weiss. Sicherheit, Betrieb und das nächtliche Auslesen handeln dann vom anderen Cluster.',
+      leave: 'Nicht übernehmen',
+      take: 'Er gehört hierher, übernehmen',
+      stays:
+        'Übernimmst du es nicht, ändert sich in diesem Projekt nichts. Ein verbundener Server bleibt unter „Verbindungen“, wo ihn das richtige Projekt übernehmen kann.',
+    },
     stop: 'Anhalten',
     stopOf: (name) => `Auslesen von ${name} anhalten`,
     stoppedAt: (at) => `Angehalten: ${at}. Was zuletzt ausgelesen wurde, bleibt.`,

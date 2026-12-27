@@ -171,6 +171,18 @@ export const service = {
   },
   /** Reading the servers of the open project, from any page. */
   reads: {
+    foreign: {
+      title: 'Another cluster than the one in this project',
+      read: 'What was read',
+      own: 'What this project has',
+      cluster: (name: string) => `Cluster “${name}”`,
+      cards: 'The names are the same, but not one of the network cards: these are other machines.',
+      text: 'If you take it in, it replaces what StrataProx knows of these servers, and Security, Operation and the nightly reads are about the other cluster from then on.',
+      leave: 'Leave it out',
+      take: 'It belongs here, take it in',
+      stays:
+        'Leaving it out changes nothing in this project. A connected server stays under “Connections”, where the right project can take it.',
+    },
     stop: 'Stop',
     stopOf: (name: string) => `Stop reading ${name}`,
     stoppedAt: (at: string) => `Stopped at ${at}. What was read last stays.`,

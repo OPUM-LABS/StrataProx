@@ -106,6 +106,7 @@ export const journal = {
     projectAdded: (a: string) => `Added a project${about(a)}`,
     projectChanged: (a: string) => `Changed ${a}`,
     projectDeleted: (a: string) => `Deleted a project${about(a)}`,
+    versionNamed: (a: string, d: string) => `Kept a version of ${a}: ${d}`,
     versionRestored: (a: string, d: string) => `Went back to version ${d} of ${a}`,
     projectBack: (a: string) => `Brought back a deleted project${about(a)}`,
     projectPurged: (a: string) => `Deleted a project for good${about(a)}`,

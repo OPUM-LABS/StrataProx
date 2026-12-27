@@ -57,16 +57,21 @@ the nightly report does not remind you of it until that day.
 
 ## Get something back
 
-| What happened                            | Where it is                                                                                                                                    |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| I want an older version                  | The clock on the project's card on the **Projects** page: restore it, or add it as a copy. Restoring makes a new version, so it can be undone. |
-| I deleted a project                      | At the end of the **Projects** page. The last 50 are kept.                                                                                     |
-| Someone else changed it at the same time | Both changes count. A message says what the other one changed.                                                                                 |
-| StrataProx could not be reached          | Go on working: the browser keeps a copy and sends the changes later.                                                                           |
-| This browser had projects before         | The page lists them, to move in or delete. They are not sent by themselves.                                                                    |
+| What happened                            | Where it is                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I want an older version                  | **Projects → Versions of this project** at the top of every page, or the clock on the project's card: restore it, or add it as a copy. Restoring makes a new version, so it can be undone. |
+| I deleted a project                      | At the end of the **Projects** page. The last 50 are kept.                                                                                                                                 |
+| Someone else changed it at the same time | Both changes count. A message says what the other one changed.                                                                                                                             |
+| StrataProx could not be reached          | Go on working: the browser keeps a copy and sends the changes later.                                                                                                                       |
+| This browser had projects before         | The page lists them, to move in or delete. They are not sent by themselves.                                                                                                                |
 
 **How long are older versions kept?** The newest five always. Then one per ten minutes, per hour and per
-day, for 30 days. Those before a reset, a restore or the end of a change stay longer.
+day, for 30 days. Those before a reset, a restore, the end of a change or a read of other servers stay longer: the last 20.
+**“Save a version now”** in the same window keeps the project under a name; the last 50 of these stay.
+
+**The wrong cluster was read into a project?** StrataProx asks before it takes in servers that are not those of the project.
+If it is in already, restore the version before. To keep what you changed since, choose the right servers under
+**Operation → Cluster status → History of the servers** instead and read them again.
 
 The whole cluster is gone? See [After a loss](after-a-loss.md).
 

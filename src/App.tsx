@@ -22,6 +22,7 @@ import { AccessView } from './components/access/AccessView.tsx';
 import { ProjectsView } from './components/projects/ProjectsView.tsx';
 import { CustomersView } from './components/customers/CustomersView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
+import { ForeignRead } from './components/layout/ForeignRead.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
@@ -598,6 +599,7 @@ export default function App() {
       <ActivityPanel making={making} view={route.view} />
       <ReadWindow key={`window ${activeId}`} />
       <Followers key={activeId} view={route.view} />
+      <ForeignRead />
       <WayBack key={`way ${activeId}`} route={route} />
       <PageTitle route={route} making={making} />
       <PageFileDrop onFiles={dropFiles} />

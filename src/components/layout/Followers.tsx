@@ -8,7 +8,7 @@ import { newestRead, serviceState } from '../../lib/serviceApi.ts';
 import { useActivity } from '../../store/activity.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
-import { takeIn } from '../../store/takeReads.ts';
+import { offerRead } from '../../store/takeReads.ts';
 import { useGuestJob } from '../guests/useGuestJob.ts';
 import { usePlanTicks } from '../output/usePlanTicks.ts';
 import { useDeployment } from '../service/useDeployment.ts';
@@ -46,15 +46,24 @@ async function take(server: string, project: string, into: Into, locale: Locale)
   try {
     const [text, { servers }] = await Promise.all([newestRead(server), serviceState()]);
     const from = servers.find((s) => s.id === server);
-    takeIn(project, [{ source: from?.address ?? '', text }], into, locale);
-    if (projectLibrary().getIndex().activeId !== project) return;
-    // From now on StrataProx puts its nightly reads into this project.
-    const { follows, setFollows, setFollowsBackup } = projectStore.getState();
-    if (from?.last?.backup) {
-      // Connected before anybody knew what it is.
-      if (follows === server) setFollows(null);
-      setFollowsBackup(server);
-    } else setFollows(server);
+    const open = () => projectLibrary().getIndex().activeId === project;
+    offerRead(project, [{ source: from?.address ?? '', text }], into, locale, {
+      then: () => {
+        if (!open()) return;
+        // From now on StrataProx puts its nightly reads into this project.
+        const { follows, setFollows, setFollowsBackup } = projectStore.getState();
+        if (from?.last?.backup) {
+          // Connected before anybody knew what it is.
+          if (follows === server) setFollows(null);
+          setFollowsBackup(server);
+        } else setFollows(server);
+      },
+      left: () => {
+        // It was tied to the project when it was connected.
+        const { follows, setFollows } = projectStore.getState();
+        if (open() && follows === server) setFollows(null);
+      },
+    });
   } catch {
     // It stays with the connection, where it can be taken by hand.
   }

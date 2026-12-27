@@ -149,7 +149,7 @@ describe('every action', () => {
       ...['read', 'stop', 'look', 'remove', 'connect', 'disconnect'].map((a) => `/api/servers/${PVE}/${a}`),
       ...['check', 'accept', 'take-back'].map((a) => `/api/security/${PVE}/${a}`),
       ...['guests', 'rounds'].flatMap((w) => ['run', 'forget'].map((a) => `/api/${w}/${NORD}/${a}`)), // prettier-ignore
-      ...['', '/remove', '/restore'].map((a) => `/api/projects/${NORD}${a}`),
+      ...['', '/remove', '/restore', '/mark'].map((a) => `/api/projects/${NORD}${a}`),
       `/api/guests/${NORD}/scan`,
       '/api/security',
     ].filter((p) => !['/api/activity', '/api/journal', '/api/security/count', '/api/security/attacks'].includes(p)); // prettier-ignore

@@ -15,6 +15,8 @@ import { isEmptyProject } from '../src/lib/emptyProject.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport, type NightItem } from '../src/lib/nightly.ts';
 import { handDevices, lookAgain } from '../src/engine/handDevices.ts';
+import { machinesChanged } from '../src/engine/otherCluster.ts';
+import type { ProjectData } from '../src/model/schema.ts';
 import { applyRead, dayOf, same, type DaySummary } from '../src/engine/readHistory.ts';
 import type { HandDevice } from '../src/model/schema.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
@@ -38,8 +40,10 @@ import { ServiceError } from './servers.ts';
 
 /** Of the revisions kept: the newest ones, whenever they were saved. */
 export const KEPT_NEWEST = 5;
-/** Those before a reset, a restore or the end of a change. */
+/** Those before a reset, a restore, the end of a change or other servers. */
 export const KEPT_MARKED = 20;
+/** Those somebody saved on purpose, with a name. */
+export const KEPT_NAMED = 50;
 const MINUTE = 60_000;
 /** Then the last one of every ten minutes for three hours, of every hour for a day, of every day. */
 const KEPT_STEPS = [
@@ -66,8 +70,10 @@ interface Saved {
   byRead?: true;
   /** Who saved it, when several people can sign in. */
   by?: string;
-  /** The state before a reset, a restore or the end of a change: kept longer. */
+  /** The state before a reset, a restore, the end of a change or other servers: kept longer. */
   marked?: true;
+  /** What somebody called this version, to find it again: it stays longest. */
+  label?: string;
   /** One tag per revision so far, this one's last; missing = saved before there were tags. */
   tags?: string[];
 }
@@ -356,7 +362,12 @@ export class Projects {
     const dir = join(this.history, id);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     // The tags are with the current one.
-    const kept: Saved = { ...saved, ...(marked && { marked: true as const }), tags: undefined };
+    // It can have been named while it was the current one.
+    const label = saved.label ?? this.readKept(id, fileOf(saved.revision))?.label;
+    const kept: Saved = {
+      ...{ ...saved, ...(marked && { marked: true as const }), ...(label && { label }) },
+      tags: undefined,
+    };
     writePrivate(join(dir, fileOf(saved.revision)), JSON.stringify(kept));
     const all = [
       infoOf(id, kept),
@@ -369,6 +380,20 @@ export class Projects {
       id,
       all.filter((r) => stay.has(r.revision)),
     );
+  }
+
+  /** Keeps the project as it is now under a name, to come back to it. */
+  mark(id: string, name: string): { revision: number } {
+    if (!ID.test(id)) throw new ServiceError('input');
+    const label = name.trim();
+    // eslint-disable-next-line no-control-regex
+    if (!label || label.length > 80 || /[\u0000-\u001f]/.test(label))
+      throw new ServiceError('input');
+    const now = this.read(id);
+    if (!now) throw new ServiceError('notFound');
+    this.keep(id, { ...now, label }, false);
+    this.log(`Version ${now.revision} kept: ${this.nameOf(id)}`);
+    return { revision: now.revision };
   }
 
   /** A time that sorts as text and stays unique, unless the clock was far off. */
@@ -608,12 +633,13 @@ const stored = (id: string, saved: Saved): StoredProject => ({
  * older ones only the last of every step of time stays.
  */
 export function keptRevisions(
-  all: readonly Pick<ProjectInfo, 'revision' | 'savedAt' | 'marked'>[],
+  all: readonly Pick<ProjectInfo, 'revision' | 'savedAt' | 'marked' | 'label'>[],
   now: number,
 ): Set<number> {
   const newest = [...all].sort((a, b) => b.revision - a.revision);
   const stay = new Set(newest.slice(0, KEPT_NEWEST).map((r) => r.revision));
   for (const r of newest.filter((x) => x.marked).slice(0, KEPT_MARKED)) stay.add(r.revision);
+  for (const r of newest.filter((x) => x.label).slice(0, KEPT_NAMED)) stay.add(r.revision);
   for (const step of KEPT_STEPS) {
     const seen = new Set<number>();
     for (const r of newest) {
@@ -627,17 +653,32 @@ export function keptRevisions(
   return stay;
 }
 
-/** Whether a save replaces the design as a whole or ends a change: the state before it matters. */
+/**
+ * Whether a save replaces the design as a whole, ends a change, or is about other servers than
+ * before: the state before it matters.
+ */
 function landmark(before: string, after: string): boolean {
   const of = (text: string) => {
     const { project } = JSON.parse(text) as {
-      project?: { config?: { meta?: { createdAt?: string } }; history?: unknown[] };
+      project?: Partial<Pick<ProjectData, 'follows' | 'followsBackup' | 'servers' | 'history'>> & {
+        config?: { meta?: { createdAt?: string } };
+      };
     };
-    return { made: project?.config?.meta?.createdAt, changes: project?.history?.length ?? 0 };
+    return {
+      made: project?.config?.meta?.createdAt,
+      changes: project?.history?.length ?? 0,
+      reads: `${project?.follows ?? ''} ${project?.followsBackup ?? ''}`,
+      servers: project?.servers ?? {},
+    };
   };
   try {
     const [a, b] = [of(before), of(after)];
-    return a.made !== b.made || a.changes !== b.changes;
+    return (
+      a.made !== b.made ||
+      a.changes !== b.changes ||
+      a.reads !== b.reads ||
+      machinesChanged(a.servers, b.servers)
+    );
   } catch {
     return false;
   }
@@ -690,6 +731,7 @@ function infoOf(id: string, saved: Saved): ProjectInfo {
     ...(saved.byRead && { byRead: true }),
     ...(saved.by && { by: saved.by }),
     ...(saved.marked && { marked: true }),
+    ...(saved.label && { label: saved.label }),
     ...(saved.tags && { tag: tagOf(saved) }),
   };
 }

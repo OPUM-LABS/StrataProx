@@ -25,7 +25,7 @@ const LOOK = [
   /^\/api\/security\/(attacks|count)$/,
 ];
 const EDIT = [
-  new RegExp(`^/api/projects/${ID}(/(remove|restore))?$`),
+  new RegExp(`^/api/projects/${ID}(/(remove|restore|mark))?$`),
   /^\/api\/projects\/deleted\/[0-9A-Za-z-]{1,80}\/restore$/,
   new RegExp(`^/api/servers/${SERVER}/(read|stop|look)$`),
   new RegExp(`^/api/security/${SERVER}/(check|accept|take-back)$`),

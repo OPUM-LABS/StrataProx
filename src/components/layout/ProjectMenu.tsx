@@ -1,4 +1,5 @@
-import { Building2, Check, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
+import { Building2, Check, FolderOpen, History, LayoutGrid, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
@@ -6,6 +7,8 @@ import { hasService, isAdmin } from '../../lib/service.ts';
 import { mayMake, useAccess } from '../../store/access.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
+import { ProjectVersionsDialog } from '../projects/ProjectVersionsDialog.tsx';
 import { Button } from '../ui/Button.tsx';
 import { useMenu } from '../ui/useMenu.ts';
 
@@ -41,6 +44,8 @@ export function ProjectMenu({
   const t = useT();
   const p = t.projects;
   const access = useAccess();
+  const canEdit = useMayEdit();
+  const [versions, setVersions] = useState<{ id: string; name: string } | null>(null);
   const customerOf = (id: string) => {
     const c = access.customers.find((x) => x.id === access.projects[id]?.customer);
     return access.customers.length > 1 && c ? customerName(c, t) : '';
@@ -130,6 +135,19 @@ export function ProjectMenu({
                 {p.create}
               </button>
             )}
+            {hasService && !making && canEdit && (
+              <button
+                type="button"
+                className={ITEM}
+                onClick={() => {
+                  close(false);
+                  setVersions({ id: index.activeId, name: liveName });
+                }}
+              >
+                <History className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
+                {p.versions.menu}
+              </button>
+            )}
             <a href={toHash({ view: 'projects' })} className={ITEM} onClick={() => close(false)}>
               <LayoutGrid className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
               {p.all(index.projects.length)}
@@ -143,6 +161,7 @@ export function ProjectMenu({
           </div>
         </div>
       )}
+      {versions && <ProjectVersionsDialog {...versions} onClose={() => setVersions(null)} />}
     </div>
   );
 }
