@@ -35,17 +35,19 @@ export function useClusterState(): Operation {
   const backupServer = useProject((s) => s.backupServer);
   const services = useProject((s) => s.services);
   const guests = useProject((s) => s.guests);
+  const updateRound = useProject((s) => s.updateRound);
+  const nicRound = useProject((s) => s.nicRound);
   const locale = useLocale();
   const now = useNow();
   return useMemo(() => {
     // A read made just now is newer than the last tick of the clock.
     const at = Math.max(now, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0));
     return operationOf(
-      { config, servers, change, asRuns, checklistState, backupServer, services, guests },
+      { config, servers, change, asRuns, checklistState, backupServer, services, guests, updateRound, nicRound }, // prettier-ignore
       at,
       locale,
     );
-  }, [config, servers, change, asRuns, checklistState, backupServer, services, guests, now, locale]); // prettier-ignore
+  }, [config, servers, change, asRuns, checklistState, backupServer, services, guests, updateRound, nicRound, now, locale]); // prettier-ignore
 }
 
 /** When a later attempt to read the cluster failed: what the last read said may not hold any more. */

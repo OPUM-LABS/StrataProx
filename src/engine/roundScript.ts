@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { runningState } from '../lib/operation.ts';
@@ -12,7 +13,7 @@ import { NIC_SCRIPT, nicRenameScript } from './nicRenameScript.ts';
 import { candidates, listCommand, restoreCommands, startCommands } from './restoreTest.ts';
 import { START_WAIT, startupLines, type StartupLine } from './services.ts';
 import { sq } from './setupScript.ts';
-import { partsOf, serverUpdates, setNoout, sharesDisks, usesHa, type RoundGuest } from './updateRound.ts'; // prettier-ignore
+import { currentServer, partsOf, serverUpdates, setNoout, sharesDisks, usesHa, type RoundGuest } from './updateRound.ts'; // prettier-ignore
 
 /**
  * What StrataProx runs itself in the rounds through the servers: the same as the commands these
@@ -77,7 +78,8 @@ export function roundScript(
   const host = serverUpdates(config, project.servers).find((s) => s.node === task.server)?.host;
   if (!host || !HOST.test(host)) return null;
   const say = messages(locale);
-  if (step === 'restart') return { host, script: restart(host, partsOf(config).length === 2, say) };
+  if (step === 'restart')
+    return { host, script: restart(host, partsOf(config).length === 2, hasCeph(config), say) };
   const body = bodyOf(project, config, task, host, locale, say);
   return body === null ? null : { host, script: detached(host, body, say) };
 }
@@ -101,7 +103,8 @@ function bodyOf(
   s: Say,
 ): string | null {
   if (step === 'noout')
-    return setNoout(config) ? `${setNoout(config)} && ${s.say(s.m.noout)}` : null;
+    return setNoout(config) ? `${mayStop(s)}${setNoout(config)} && ${s.say(s.m.noout)}` : null;
+  if (step === 'lists') return lists(allNodes(config).length > 1, s);
   if (step === 'noout-off') return setNoout(config) ? 'ceph osd unset noout && ceph -s' : null;
   if (kind === 'services') {
     const lines = startupLines({ ...project, config }).filter((l) => l.node === host && !l.ha);
@@ -371,16 +374,70 @@ ${lines.map((l) => `place ${l.tool} ${l.id} ${l.order}`).join('\n')}
 
 // ------------------------------------------------------------------ the work itself
 
+/**
+ * Asks Ceph whether the disks of this server may go away now. While it still copies what another
+ * server missed, taking a second one away can stop every VM.
+ */
+const mayStop = ({
+  m,
+  say,
+}: Say) => `osds=$(timeout 30 ceph osd ls-tree "$HOST" 2>/dev/null | tr '\\n' ' ')
+if [ -n "\${osds// /}" ] && ! timeout 30 ceph osd ok-to-stop $osds > /dev/null 2>&1; then ${say(m.cephNotYet)}; exit ${ROUND_BLOCKED}; fi
+`;
+
+/** Every server asks its package sources what is new; nothing is installed. */
+const lists = (
+  cluster: boolean,
+  { m, say, bad }: Say,
+) => `apt-get update || ${bad(m.listsFailed, '"$HOST"')}
+${
+  cluster
+    ? `while read -r name addr; do
+  [ -n "$name" ] || continue
+  echo "== $name"
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "root@$addr" apt-get update < /dev/null || ${bad(m.listsFailed, '"$name"')}
+done <<< "$(pvesh get /cluster/status --output-format json | perl -MJSON::PP -0777 -e '
+  my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") } or exit;
+  for (@$d) { print "$_->{name} ", ($_->{ip} || $_->{name}), "\\n" if $_->{type} eq "node" && !$_->{local} && $_->{online} }')"
+`
+    : ''
+}[ "$BAD" = 0 ] && ${say(m.listsNew)}
+exit "$BAD"`;
+
+/**
+ * What a whole server is made of, from the part its round is at: it can go on where it stopped.
+ * null = it is not its turn. After the updates the server says whether it has to restart.
+ */
+export function serverSteps(project: Project, server: number): (RoundStep | 'check')[] | null {
+  const { config } = runningState(project);
+  const round = project.updateRound;
+  if (!round || round.for === 'maintenance' || currentServer(round) !== server) return null;
+  const parts = partsOf(config);
+  const of = { empty: ['empty'], update: ['update', 'restart'], check: ['check'], back: ['back'] } as const; // prettier-ignore
+  const left = parts.slice(parts.indexOf(round.part)).flatMap((p) => [...of[p]]);
+  const ceph = setNoout(config) !== '';
+  return [
+    ...(ceph && left.includes('update') ? (['noout'] as const) : []),
+    ...left,
+    ...(ceph ? (['noout-off'] as const) : []),
+  ];
+}
+
+/** Before `yes` or `no`: whether the server has to restart after its updates. */
+export const RESTART_MARK = 'strataprox-restart';
+/** Nothing waited: it is no news that updates were installed. */
+export const NOTHING_MARK = 'strataprox-nothing-new';
 const update = ({ m, say }: Say) => `export DEBIAN_FRONTEND=noninteractive
 apt-get update || { ${say(m.noLists)}; exit 1; }
 plan=$(apt-get -s full-upgrade) || { ${say(m.broken)}; exit ${ROUND_BLOCKED}; }
+grep -q '^Inst ' <<< "$plan" || echo "${NOTHING_MARK}"
 if grep -q '^Remv proxmox-ve ' <<< "$plan"; then ${say(m.removesPve)}; exit ${ROUND_BLOCKED}; fi
 # Settings files somebody changed stay as they are.
 apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade || { ${say(m.updateFailed)}; exit 1; }
 echo
 newest=$(ls "$ROOT"/boot/vmlinuz-* 2>/dev/null | sed 's,.*/vmlinuz-,,' | sort -V | tail -n 1)
-if [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ]; then ${say(m.newKernel, '"$newest"')}
-else ${say(m.sameKernel)}; fi`;
+if [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ]; then ${say(m.newKernel, '"$newest"')}; echo "${RESTART_MARK} yes"
+else ${say(m.sameKernel)}; echo "${RESTART_MARK} no"; fi`;
 
 const prepare = (script: string, { m, say }: Say) => `FILE=$ROOT/root/${NIC_SCRIPT}
 KEPT=$ROOT/root/strataprox-nic-names
@@ -402,18 +459,21 @@ bash "$FILE" --apply && exit 0
 exit 1`;
 
 /** Not detached: it only says that the server shall restart, and which start this one was. */
-function restart(host: string, alone: boolean, s: Say): string {
+function restart(host: string, alone: boolean, ceph: boolean, s: Say): string {
   const { m, say } = s;
   return `#!/bin/bash
 ${HEAD}
 ${rightServer(host, s)}
 ${HELPERS}
 ! systemctl is-active -q strataprox-round.service || { ${say(m.busy)}; exit ${ROUND_BLOCKED}; }
-${alone ? '' : `now=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}systemd-run -q --collect --on-active=3 systemctl reboot || exit 1
+${alone ? '' : `now=$(here | tr '\\n' ' ')\n[ -z "$now" ] || { ${say(m.stillRuns, '"$(named "$now")"')}; exit ${ROUND_BLOCKED}; }\n`}${ceph ? mayStop(s) : ''}systemd-run -q --collect --on-active=3 systemctl reboot || exit 1
 ${say(m.restarts)}
 echo "strataprox-boot $(cat "$ROOT/proc/sys/kernel/random/boot_id")"
 `;
 }
+
+/** For `backAgainScript` where nothing restarts: no start of a server is called so. */
+export const NO_BOOT = '00000000-0000-0000-0000-000000000000';
 
 /** Whether the server has started anew and is well enough to be read; 7 = not yet. */
 export const backAgainScript = (host: string, boot: string, cluster: boolean): string => {

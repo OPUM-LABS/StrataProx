@@ -333,6 +333,9 @@ export const change: Translation<typeof en> = {
     linksOk: 'Jede Corosync-Verbindung steht.',
     cephUnknown: 'Der Zustand von Ceph liess sich nicht lesen.',
     cephOk: 'Ceph ist gesund (HEALTH_OK).',
+    cephNoout:
+      'Ceph ist gesund. Bis diese Runde vorbei ist, lässt es seine Daten liegen (noout): Darum hat StrataProx gebeten.',
+    cephNooutLeft: 'Ceph soll seine Daten immer noch liegen lassen (noout).',
     cephExpected: (what) => `Ceph meldet den Ausfall. Steht da noch etwas anderes? ${what}`,
     cephDuring: (what) =>
       `Ceph ist im Moment nicht gesund. Das ist normal, solange es Daten verschiebt: ${what}`,

@@ -21,6 +21,8 @@ export const guided: Translation<typeof en> = {
     goOn: 'Du kannst die Seite verlassen: Es läuft weiter.',
     again: 'Nochmals versuchen',
     do: {
+      lists: () => 'Jetzt nach Updates sehen',
+      server: (host) => `${host} jetzt aktualisieren`,
       order: (host) => `Reihenfolge auf ${host} jetzt setzen`,
       noout: () => 'Ceph jetzt Bescheid geben',
       'noout-off': () => 'Jetzt zurücknehmen',
@@ -41,6 +43,8 @@ export const guided: Translation<typeof en> = {
       'guest-force': () => 'Hart ausschalten und wieder starten',
     },
     doing: {
+      lists: () => 'Jeder Server sieht nach Updates …',
+      server: (host) => `${host} wird aktualisiert …`,
       order: (host) => `Die Reihenfolge auf ${host} wird gesetzt …`,
       noout: () => 'Ceph erhält Bescheid …',
       'noout-off': () => 'Ceph erhält Bescheid …',
@@ -63,7 +67,12 @@ export const guided: Translation<typeof en> = {
     waits: (host) =>
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
     reads: 'Er ist wieder da. Jetzt werden die Server eingelesen …',
+    readsEnd: 'Alles ist erledigt. Noch einmal auslesen, damit die Seiten es zeigen …',
+    readsLists: 'Sie haben nachgesehen. Jetzt werden die Server ausgelesen …',
+    readsNow: 'Installiert, ein Neustart ist nicht nötig. Jetzt werden die Server ausgelesen …',
     ok: {
+      lists: 'Die Server haben nach Updates gesehen.',
+      server: 'Er ist aktualisiert und gesund.',
       order: 'Die Reihenfolge ist gesetzt.',
       noout: 'Ceph lässt die Daten, wo sie sind.',
       'noout-off': 'Ceph darf wieder Daten verschieben.',
@@ -84,6 +93,8 @@ export const guided: Translation<typeof en> = {
       'guest-force': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
     },
     result: {
+      unwell:
+        'Er ist aktualisiert und läuft, aber nicht alles an ihm ist in Ordnung oder bekannt. Die Prüfung unten nennt es; seine Gäste bleiben weg, bis du weitermachst.',
       blocked: 'Es ging nicht durch. Warum, steht in dem, was der Server sagt.',
       failed: 'Es hat bei einem Fehler angehalten. Wo, steht in dem, was der Server sagt.',
       lost: 'Die Verbindung ist abgebrochen, aber der Server macht vielleicht selbst weiter. Versuch es gleich nochmals: StrataProx findet den laufenden Schritt dann wieder.',
@@ -93,6 +104,12 @@ export const guided: Translation<typeof en> = {
       notBack:
         'Er kam innert 20 Minuten nicht zurück. Schau auf seine Konsole. Läuft er wieder, mach weiter und lies ihn im nächsten Schritt ein.',
     },
+    nothingNew: 'Es wartete nichts: Es gab nichts zu installieren.',
+    settles: (host) =>
+      `${host} ist zurück. StrataProx wartet, bis alles auf ihm wieder gesund ist, höchstens 15 Minuten.`,
+    checks: (host) => `StrataProx prüft, ob ${host} gesund ist …`,
+    stepwise: 'Oder Schritt für Schritt',
+    goOnWith: (host) => `Weiter mit ${host}`,
     newKey: 'StrataProx meldet sich zum ersten Mal an diesem Server an.',
     back: (to) => `Zurück: ${to}`,
     backNote:
@@ -132,6 +149,10 @@ export const guided: Translation<typeof en> = {
       comesBack: '%s kommt zurück von %s',
       notBack: '%s ist noch auf %s.',
       allBack: 'Alle Gäste sind zurück.',
+      cephNotYet:
+        'Ceph kopiert noch, was ein anderer Server verpasst hat, darum darf jetzt kein Server weg. Es wurde nichts gemacht. Warte, bis es gesund ist, dann versuch es noch einmal.',
+      listsFailed: '%s konnte seine Paketlisten nicht laden.',
+      listsNew: 'Jeder Server hat nach Updates gesehen.',
       noLists: 'Die Paketlisten liessen sich nicht laden. Es wurde nichts eingespielt.',
       broken: 'So kann apt die Updates nicht einspielen. Es wurde nichts eingespielt.',
       removesPve:
@@ -273,6 +294,30 @@ export const guided: Translation<typeof en> = {
     begin: 'Runde beginnen',
     beginAnyway: 'Trotzdem beginnen',
     notWell: 'Etwas ist noch rot.',
+    whole: {
+      short: 'Ein Klick macht alles.',
+      text: 'Ein Klick macht alles: Die Gäste ziehen weg, die Updates werden installiert, der Server startet neu, wenn er muss, StrataProx prüft ihn und holt die Gäste zurück. Es hält an, sobald etwas nicht stimmt.',
+      alone:
+        'Ein Klick macht alles: Die Updates werden installiert, der Server startet neu, wenn er muss, und StrataProx prüft ihn. Alle Gäste stehen still, während er neu startet.',
+      confirm: (names) =>
+        `Diese Gäste sind aus, während der Server aktualisiert wird: ${names}\n\nWeiter?`,
+      confirmAlone: 'Alle Gäste stehen still, während dieser Server neu startet.\n\nWeiter?',
+      stopped:
+        'Hier hat es angehalten. Löse es, dann geht es weiter: Was erledigt ist, wird nicht noch einmal gemacht.',
+    },
+    nothing: {
+      title: 'Nichts wartet: Alle Server sind aktuell',
+      text: 'Es gibt nichts zu tun. Die Server durchzugehen, würde nur ohne Grund Gäste verschieben.',
+      anyway: 'Die Server trotzdem durchgehen',
+    },
+    rest: {
+      title: (hosts) => `Auf ${hosts} wartet nichts`,
+      text: 'Sie müssen nicht durchgegangen werden.',
+      leaveOut: 'Auslassen',
+    },
+    asOf: (at) => `Stand des Auslesens vom ${at}.`,
+    lookedText:
+      'Jeder Server sieht selbst nach Updates, meist einmal am Tag. Was seither herauskam, steht noch nicht in der Tabelle.',
     parts: {
       empty: 'Gäste wegbringen',
       update: 'Aktualisieren und neu starten',
@@ -319,6 +364,7 @@ export const guided: Translation<typeof en> = {
       restartMaybe: 'Starte ihn neu, wenn ein neuer Kernel installiert wurde:',
       alone: 'Alle Gäste stehen, während er neu startet.',
       done: 'Aktualisiert, und er läuft wieder',
+      doneNoRestart: 'Die Updates sind installiert',
     },
     check: {
       text: 'Lies jetzt die Server aus; StrataProx sagt dann, ob es diesem gut geht.',

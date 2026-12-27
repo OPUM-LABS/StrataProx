@@ -7,10 +7,10 @@ import { KnownHosts } from '../service/knownHosts.ts';
 import { mayAsk } from '../service/roles.ts';
 import { RoundRunner, type RoundRun } from '../service/rounds.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
-import { startRound } from '../src/engine/updateRound.ts';
+import { setNoout, startRound } from '../src/engine/updateRound.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
-import { fakeCluster } from './clusterFixture.ts';
+import { fakeCluster, type Raw } from './clusterFixture.ts';
 import { SCRIPT_TEST } from './helpers.ts';
 import { roundSandbox } from './roundSandbox.ts';
 import { asked } from './asked.ts';
@@ -36,6 +36,8 @@ describe('running the steps of a round', SCRIPT_TEST, () => {
     order: [1, 2, 3],
     guests: [],
   };
+  /** The cluster of these tests has Ceph: the steps for it are among them. */
+  const ceph = setNoout(project.config) !== '';
   const given: RoundRun = {
     ...{ project: serializeProject(project), kind: 'updates', step: 'update', server: 1 },
     ...{ address: '192.0.2.1', hostKey: HOST_KEY, password: 'right one', locale: 'en' },
@@ -57,7 +59,7 @@ if [ -e '${box.root}/restarting' ] && less '${data}/away'; then echo 'ssh: conne
 [ ! -e '${box.root}/restarting' ] || { echo 22222222-2222-4222-8222-222222222222 > '${box.root}/proc/sys/kernel/random/boot_id'; }
 for a; do last=$a; done
 echo "$last" | grep -oE '\\-\\-(follow|stdout).*r=' >> '${data}/args'
-case "$last" in *--stdout*) cat > /dev/null; echo '{"strataprox":"collector"}'; exit ;; esac
+case "$last" in *--stdout*) cat > /dev/null; cat '${data}/read.json' 2>/dev/null || echo '{"strataprox":"collector"}'; exit ;; esac
 export PATH='${box.bin}':$PATH STRATAPROX_ROOT='${box.root}' STRATAPROX_PATH='${box.env.STRATAPROX_PATH}' STRATAPROX_WAIT=10
 if less '${data}/drops'; then
   bash -c "$last" | head -n 1
@@ -71,8 +73,15 @@ exit $r`,
     process.env.PATH = `${bin}:${path}`;
   });
   beforeEach(() => {
-    for (const f of ['drops', 'away', 'args']) rmSync(file(f), { force: true });
+    for (const f of ['drops', 'away', 'args', 'read.json']) rmSync(file(f), { force: true });
+    for (const f of ['copying', 'boot/vmlinuz-6.17.4-1-pve']) rmSync(box.at(f), { force: true });
+    box.tool('uname', 'echo 6.17.2-1-pve');
+    writeFileSync(box.at('plan'), 'Inst pve-manager [9.1.1] (9.1.2 Proxmox:9 [all])\n');
     rmSync(box.at('restarting'), { force: true });
+    writeFileSync(
+      box.at('proc/sys/kernel/random/boot_id'),
+      '11111111-1111-4111-8111-111111111111\n',
+    );
     box.clear();
     rounds.forget(PROJECT);
   });
@@ -155,6 +164,88 @@ exit $r`,
     expect(rounds.read(PROJECT)).toContain('collector');
     expect(readFileSync(file('args'), 'utf8')).toContain('--stdout');
     expect(existsSync(file('away')) && readFileSync(file('away'), 'utf8').trim()).toBe('0');
+  });
+
+  /** The servers as the collector would print them now, all well and up to date. */
+  const reads = (change: (raw: Raw, i: number) => void = () => undefined) => {
+    let i = 0;
+    const servers = fakeCluster((raw: Raw) => {
+      raw.collectedAt = new Date().toISOString();
+      raw.system.kernel = '6.17.4-1-pve';
+      raw.operations = { ...raw.operations, updates: { ok: true, looked: Date.now() / 1000, plan: '', kernels: 'vmlinuz-6.17.4-1-pve', pinned: false } }; // prettier-ignore
+      for (const n of raw.storage.cephOsdTree?.nodes ?? [])
+        if (n.type === 'osd') Object.assign(n, { status: 'up', reweight: 1 });
+      change(raw, i++);
+    });
+    writeFileSync(file('read.json'), JSON.stringify({ strataprox: 'collector-bundle', version: 1, collectedAt: new Date().toISOString(), name: 'lab', errors: [], servers })); // prettier-ignore
+  };
+  it('does a whole server at one go, and leaves nothing behind', async () => {
+    reads();
+    const seen = new Set<string>();
+    const timer = setInterval(() => {
+      const s = rounds.state(PROJECT);
+      if (s) seen.add(`${s.at} ${s.phase}`);
+    }, 3);
+    await rounds.run(PROJECT, { ...given, step: 'server' });
+    clearInterval(timer);
+    const job = rounds.state(PROJECT)!;
+    expect(job).toMatchObject({ step: 'server', result: 'ok', restart: true, read: true });
+    expect(job.output).not.toMatch(/strataprox-(boot|restart|nothing)/);
+    // It restarted once, after the updates, and Ceph was told before and after.
+    const log = box.log().join('\n');
+    expect(log.match(/^later$/gm)).toHaveLength(1);
+    expect(log.indexOf('force-confold')).toBeLessThan(log.indexOf('later'));
+    expect([...seen].join()).toMatch(/restart wait/);
+    if (ceph) {
+      expect(log.indexOf('ceph osd set noout')).toBeLessThan(log.indexOf('force-confold'));
+      expect(log.indexOf('ceph osd unset noout')).toBeGreaterThan(log.indexOf('later'));
+    }
+    // Only the server whose turn it is.
+    expect(code({ step: 'server', server: 2 })).toBe('input');
+  });
+
+  it('does not restart a server that has no new kernel', async () => {
+    reads();
+    box.tool('uname', 'echo 6.17.4-1-pve');
+    writeFileSync(box.at('plan'), '');
+    await rounds.run(PROJECT, { ...given, step: 'server' });
+    expect(rounds.state(PROJECT)).toMatchObject({ result: 'ok', restart: false, nothing: true });
+    expect(box.log()).not.toContain('later');
+    // The same for the single step: nobody has to say that it runs.
+    await rounds.run(PROJECT, given);
+    expect(rounds.state(PROJECT)).toMatchObject({ result: 'ok', restart: false, read: true });
+  });
+
+  it('stops where something is not right, and goes on from there', async () => {
+    reads((raw, i) => {
+      if (i === 0) raw.operations.updates.plan = 'Inst held [1] (2 Debian:13 [all])';
+    });
+    await rounds.run(PROJECT, { ...given, step: 'server' });
+    expect(rounds.state(PROJECT)).toMatchObject({ result: 'unwell', at: 'check', read: true });
+    // Its guests stay away, and the commands for that were not sent.
+    expect(box.log().join()).not.toContain('unset noout');
+    reads();
+    box.clear();
+    const at = { ...project, updateRound: { ...project.updateRound!, part: 'check' as const } };
+    await rounds.run(PROJECT, { ...given, step: 'server', project: serializeProject(at) });
+    expect(rounds.state(PROJECT)!.result).toBe('ok');
+    expect(box.log().join()).not.toMatch(/full-upgrade|later/);
+    writeFileSync(box.at('plan'), 'Remv proxmox-ve [9.0.0]\n');
+    await rounds.run(PROJECT, { ...given, step: 'server' });
+    expect(rounds.state(PROJECT)).toMatchObject({ result: 'blocked', at: 'update' });
+    expect(box.log()).not.toContain('later');
+  });
+
+  it('never restarts a server while Ceph still needs its disks', async () => {
+    if (!ceph) return;
+    reads();
+    writeFileSync(box.at('copying'), '');
+    await rounds.run(PROJECT, { ...given, step: 'server' });
+    expect(rounds.state(PROJECT)).toMatchObject({ result: 'blocked', at: 'noout' });
+    expect(rounds.state(PROJECT)!.output).toContain('Ceph still makes copies');
+    await rounds.run(PROJECT, { ...given, step: 'restart' });
+    expect(rounds.state(PROJECT)!.result).toBe('blocked');
+    expect(box.log()).not.toContain('later');
   });
 
   it('is there only where StrataProx may change servers', async () => {

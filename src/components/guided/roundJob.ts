@@ -15,17 +15,32 @@ export interface RoundJobs {
 
 const POLL_MS = 1500;
 
+/** Its server is through with it: it is back, or its updates needed no restart. */
+const isBack = (job: RoundJob) =>
+  ['restart', 'server', 'lists'].includes(job.step) ||
+  (job.step === 'update' && job.restart === false);
+
 /**
  * The step StrataProx runs for this project. After a restart the servers were read: that goes into
- * the project, and `onBack` is told since when the server is a new one.
+ * the project, and `onBack` is told since when the server is a new one. `goesOn` names other steps
+ * that need nobody once they went through: `onBack` is told of them as well.
  */
-export function useRoundJob(onBack: (job: RoundJob) => void): RoundJobs {
+export function useRoundJob(
+  onBack: (job: RoundJob) => void,
+  goesOn: (job: RoundJob) => boolean = () => false,
+  /** A whole server stopped on the way: told once, and the step stays to be looked at. */
+  onStop: (job: RoundJob) => void = () => undefined,
+): RoundJobs {
   const [job, setJob] = useState<RoundJob | null>(null);
   const { load } = useServerReads();
   const taken = useRef('');
   const told = useRef(onBack);
+  const passes = useRef(goesOn);
+  const stops = useRef(onStop);
   useEffect(() => {
     told.current = onBack;
+    passes.current = goesOn;
+    stops.current = onStop;
   });
   const refresh = useCallback(async () => {
     if (!canDeploy) return;
@@ -46,7 +61,20 @@ export function useRoundJob(onBack: (job: RoundJob) => void): RoundJobs {
     return () => window.clearInterval(timer);
   }, [running, refresh]);
   useEffect(() => {
-    if (job?.step !== 'restart' || job.result !== 'ok' || taken.current === job.startedAt) return;
+    if (!job || job.result === null || taken.current === job.startedAt) return;
+    if (job.result !== 'ok') {
+      if (job.step !== 'server') return;
+      taken.current = job.startedAt;
+      stops.current(job);
+      // What it found belongs into the project all the same.
+      if (job.read)
+        void roundRead().then(
+          (text) => load([{ source: job.host, text }]),
+          () => undefined,
+        );
+      return;
+    }
+    if (!isBack(job) && !passes.current(job)) return;
     taken.current = job.startedAt;
     void (async () => {
       try {
@@ -78,7 +106,9 @@ export const useRunning = (): RoundJobs | null => {
 
 /** Who still runs on a server that should be empty, as it said itself at the last try. */
 export const stillOn = (jobs: RoundJobs | null, server: number): string[] =>
-  jobs?.job?.step === 'empty' && jobs.job.server === server && jobs.job.result !== null
+  (jobs?.job?.at ?? jobs?.job?.step) === 'empty' &&
+  jobs?.job?.server === server &&
+  jobs.job.result !== null
     ? stillRunning(jobs.job.output)
     : [];
 

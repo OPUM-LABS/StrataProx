@@ -52,6 +52,8 @@ export const journal = {
     'guest-start': 'start a guest',
     'guest-reboot': 'restart a guest',
     'guest-force': 'switch a guest off hard and start it again',
+    lists: 'look for updates',
+    server: 'update the whole server',
     noout: 'tell Ceph that a server will be missing',
     'noout-off': 'tell Ceph that all are back',
     empty: 'move the guests away',

@@ -59,7 +59,11 @@ esac`,
   tool('ha-manager', `${note('ha-manager')}\nif [ "$3" = enable ]; then for f in '${N}/'$4/qemu-server/*.conf; do id=$(basename "$f" .conf); ! grep -q "vm: $id" '${root}/etc/pve/ha/resources.cfg' || mv "$f" '${N}/pve3/qemu-server/'; done; fi
 if [ "$3" = disable ] && [ ! -e '${root}/keeps' ]; then for f in '${N}/pve3/qemu-server/'*.conf; do id=$(basename "$f" .conf); ! grep -q "vm: $id" '${root}/etc/pve/ha/resources.cfg' || mv "$f" '${N}/'$4/qemu-server/; done; fi`); // prettier-ignore
   tool('hostname', `cat '${root}/name'`);
-  tool('ceph', note('ceph'));
+  // `copying` = Ceph still needs the disks of this server.
+  tool(
+    'ceph',
+    `${note('ceph')}\ncase "$*" in 'osd ls-tree '*) printf '0\\n1\\n' ;; 'osd ok-to-stop '*) [ ! -e '${root}/copying' ] ;; esac`,
+  );
   tool('sleep', 'exec /bin/sleep 0.02');
   tool('uname', 'echo 6.17.2-1-pve');
   // One unit at a time, as systemd does it.

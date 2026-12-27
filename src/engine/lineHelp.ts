@@ -12,6 +12,7 @@ export const LINE_HELP = {
   serviceOff: 'now',
   linksDown: 'today',
   ceph: 'now',
+  noout: 'today',
   ha: 'today',
   storageOff: 'now',
   cephFullNow: 'now',

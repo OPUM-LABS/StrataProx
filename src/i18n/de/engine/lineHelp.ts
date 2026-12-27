@@ -28,6 +28,11 @@ export const lineHelp: Translation<typeof en> = {
         'Ceph hat weniger Kopien als geplant, oder etwas anderes stimmt nicht. Bei HEALTH_WARN laufen die Gäste weiter. Bei HEALTH_ERR können einige stillstehen.',
       todo: 'Starte jetzt keinen Server neu. In Proxmox VE nennt Rechenzentrum → Ceph den Grund; `ceph osd tree down` listet ausgefallene Disks. Ist eine Disk tot, ersetz sie. Ist ein Server aus, bring ihn zuerst zurück.',
     },
+    noout: {
+      means:
+        'Jemand hat Ceph gesagt, es soll seine Daten liegen lassen (noout), wie vor einem Neustart, und das nicht zurückgenommen. Alles läuft, aber fällt jetzt ein Server oder eine Disk aus, stellt Ceph die Kopien nicht wieder her.',
+      todo: 'Sind alle Server zurück? Dann nimm es zurück: `ceph osd unset noout`. Unter „Updates“ macht StrataProx das für dich.',
+    },
     ha: {
       means:
         'HA konnte einen Gast nicht starten oder verschieben und versucht es nicht von selbst noch einmal.',

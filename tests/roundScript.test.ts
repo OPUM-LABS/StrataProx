@@ -166,6 +166,23 @@ describe('the steps on a server', SCRIPT_TEST, () => {
     expect(next.guests.map((g) => [g.id, g.how])).toEqual([[100, 'move'], [101, 'stop']]); // prettier-ignore
   });
 
+  it('let every server look for updates, and name the one that cannot', () => {
+    const { box, run } = server(project());
+    const nodes = [['pve1', 1], ['pve2', 0], ['pve3', 0]].map(([name, local], i) => ({ type: 'node', name, local, online: 1, ip: `192.0.2.${i + 11}` })); // prettier-ignore
+    box.tool('pvesh', `echo '${JSON.stringify([{ type: 'cluster', name: 'lab' }, ...nodes])}'`);
+    box.tool('ssh', `echo "ssh $*" >> '${box.at('log')}'; [ ! -e '${box.at('deaf')}' ]`);
+    // No round has to be open for it.
+    const r = run({ step: 'lists' });
+    expect([r.status, r.err]).toEqual([0, '']);
+    expect(r.out).toContain('Every server has looked for updates.');
+    expect(box.log().filter((l) => /apt-get update/.test(l)).map((l) => /192\.0\.2\.\d+/.exec(l)?.[0])).toEqual([undefined, '192.0.2.12', '192.0.2.13']); // prettier-ignore
+    expect(box.log().join()).not.toContain('upgrade');
+    writeFileSync(box.at('deaf'), '');
+    const bad = run({ step: 'lists' });
+    expect(bad.status).toBe(1);
+    expect(bad.out).toContain('! pve3 could not load its package lists.');
+  });
+
   it('install the updates, but never without Proxmox VE itself', () => {
     const { box, run } = server(open([]));
     const r = run({ step: 'update' });

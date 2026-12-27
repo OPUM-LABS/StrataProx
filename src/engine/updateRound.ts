@@ -4,6 +4,7 @@ import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, ProjectData, UpdateRound } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { operationOf, problemsOf, runningState } from '../lib/operation.ts';
+import { healthLines, NOOUT } from './changeChecks.ts';
 import { readGuests } from './guestLoad.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { HelpId } from './lineHelp.ts';
@@ -114,7 +115,7 @@ export function beforeRound(
     ProjectData,
     'config' | 'servers' | 'change' | 'asRuns' | 'checklistState' | 'backupServer'
   > &
-    Partial<Pick<ProjectData, 'services' | 'guests'>>,
+    Partial<Pick<ProjectData, 'services' | 'guests' | 'updateRound'>>,
   now: number,
   locale: Locale,
   /** Also what matters only for installing updates. */
@@ -223,6 +224,22 @@ export function nextPart<R extends UpdateRound>(r: R, config: ProjectConfig, now
   delete after.checkSince;
   delete after.still;
   return after;
+}
+
+/** The round after all parts of the server at hand. */
+export function serverDone(r: UpdateRound, config: ProjectConfig, now: Date): UpdateRound {
+  const node = currentServer(r);
+  let next = r;
+  while (node !== null && currentServer(next) === node) next = nextPart(next, config, now);
+  return next;
+}
+
+/** Servers still to come on which nothing waits; none once something of the one at hand is done. */
+export function needless(r: UpdateRound, config: ProjectConfig, servers: Servers): number[] {
+  if (r.for === 'maintenance' || r.part !== firstPart(config)) return [];
+  const list = serverUpdates(config, servers);
+  const left = r.order.filter((n) => !r.done[String(n)] && !r.skipped.includes(n));
+  return left.filter((n) => list.some((s) => s.node === n && isUpToDate(s)));
 }
 
 /** Where one step back leads: to a part of a server, or to before the round (`null`). */
@@ -445,6 +462,52 @@ export function afterUpdate(
   if (u) say(u.restart === '', t.restarted, t.restart(u.restart), '', 'updatesLeft');
   return [...lines, ...serverWell(f, config, locale)];
 }
+
+/**
+ * Whether a server that StrataProx has just updated and read is well, and the cluster with it:
+ * what Ceph reported before the round is no news, and its noout is ours. `settles`: what is wrong
+ * goes away by itself, as while disks and links come back; it is worth another look.
+ */
+export function judgeUpdated(
+  project: Pick<ProjectData, 'config' | 'servers'>,
+  /** The project before the round went on. */
+  before: Pick<ProjectData, 'servers'>,
+  node: number,
+  round: UpdateRound,
+  locale: Locale,
+): { well: boolean; settles: boolean } {
+  const { config, servers } = project;
+  const key = String(node);
+  const read = servers[key];
+  // The cluster was read, but this one did not answer.
+  if (!read || read.collectedAt === before.servers[key]?.collectedAt)
+    return { well: false, settles: true };
+  // Read by this very step: its clock may differ from ours.
+  const since = new Date(0).toISOString();
+  const lines = [
+    ...afterUpdate({ ...round, since }, node, config, servers, locale),
+    ...clusterLines(config, servers, locale),
+  ];
+  const known = new Set(problemsIn(before.servers));
+  const news = problemsIn(servers).filter((p) => p !== NOOUT && !known.has(p));
+  const wrong = lines.filter(
+    (l) => l.state !== 'pass' && !(l.help === 'ceph' && news.length === 0),
+  );
+  return {
+    well: wrong.length === 0,
+    // What nobody can tell now, nobody can tell in five minutes either.
+    settles: wrong.some((l) => l.state === 'fail') && !wrong.some((l) => l.help === 'updatesLeft'),
+  };
+}
+/** As of the last read, Ceph is told to leave its data alone. */
+export const nooutSet = (servers: Servers): boolean => problemsIn(servers).includes(NOOUT);
+const problemsIn = (servers: Servers) =>
+  Object.values(currentReads(servers)).flatMap((f) => f.cephCluster?.problems ?? []);
+/** Quorum, links and Ceph; what storages and HA say has its own place. */
+const clusterLines = (config: ProjectConfig, servers: Servers, locale: Locale) =>
+  healthLines(config, currentReads(servers), locale, { daily: true, round: true }).filter(
+    (l) => l.help === 'notQuorate' || l.help === 'linksDown' || l.help === 'ceph',
+  );
 
 export const setNoout = (config: ProjectConfig) =>
   !alone(config) && hasCeph(config) ? 'ceph osd set noout' : '';

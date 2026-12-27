@@ -31,6 +31,11 @@ export const lineHelp = {
         'Ceph has fewer copies than planned, or something else is wrong. With HEALTH_WARN the guests go on. With HEALTH_ERR some of them can stand still.',
       todo: 'Restart no server now. In Proxmox VE, Datacenter → Ceph names the reason; `ceph osd tree down` lists disks that failed. If a disk is dead, replace it. If a server is off, bring it back first.',
     },
+    noout: {
+      means:
+        'Somebody told Ceph to leave its data where it is (noout), as before a restart, and did not take it back. Everything runs, but if a server or disk fails now, Ceph does not make its copies again.',
+      todo: 'Are all servers back? Then take it back: `ceph osd unset noout`. Under “Updates”, StrataProx does it for you.',
+    },
     ha: {
       means: 'HA could not start or move a guest, and does not try again by itself.',
       todo: 'In Datacenter → HA, look at the guest that is in the state “error”. Solve the reason (often a missing disk or too little RAM), set its request to “disabled”, then to “started”.',

@@ -553,7 +553,8 @@ export interface GuestScan {
  * `restore`, `start`, `ask` and `remove` belong to the test of a restore.
  */
 export const ROUND_STEPS = {
-  updates: ['noout', 'empty', 'update', 'restart', 'back', 'noout-off'],
+  // `server`: all of it for one server, one after the other. `lists`: what is there to install.
+  updates: ['lists', 'server', 'noout', 'empty', 'update', 'restart', 'back', 'noout-off'],
   nics: ['noout', 'empty', 'update', 'prepare', 'restart', 'undo', 'back', 'done', 'noout-off'],
   restore: ['list', 'restore', 'start', 'ask', 'remove'],
   // In which order Proxmox VE starts the guests of the services.
@@ -572,15 +573,22 @@ export interface RoundJob {
   host: string;
   /** Whose backups were looked for. */
   guest?: number;
-  /** Of a restart: `wait` until it is back, then `read`. */
-  phase: 'run' | 'wait' | 'read';
+  /** Of a restart: `wait` until it is back, then `read`. After updates without one: `read`. */
+  phase: 'run' | 'wait' | 'read' | 'settle';
+  /** Of a whole server: what it is at. `check` = it was read, and is being judged. */
+  at?: RoundStep | 'check';
   /**
    * null while it runs. `blocked`: nothing was done, or something is left to look at. `lost`: the
    * connection broke for good, the server may go on. `notBack`: it did not come back in time.
+   * `unwell`: it is back, but not everything is right or known.
    */
-  result: 'ok' | 'blocked' | 'failed' | 'lost' | 'password' | 'noAnswer' | 'notBack' | null;
+  result:
+    'ok' | 'blocked' | 'failed' | 'lost' | 'password' | 'noAnswer' | 'notBack' | 'unwell' | null;
   output: string;
-  /** The read after the restart, to be fetched. */
+  /** Of updates: whether the server has to restart now, and whether there was anything to install. */
+  restart?: boolean;
+  nothing?: boolean;
+  /** The read after the restart, or after updates that need none, to be fetched. */
   read: boolean;
   startedAt: string;
   endedAt?: string;

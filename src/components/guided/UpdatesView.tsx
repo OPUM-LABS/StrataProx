@@ -1,14 +1,18 @@
 import { ArrowDown } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   afterUpdate,
   beforeRound,
   checkCommands,
   currentServer,
+  isUpToDate,
+  needless,
   needsRestart,
   nextPart,
+  nooutSet,
   partBefore,
   partsOf,
+  serverDone,
   serverUpdates,
   skipServer,
   stepBack,
@@ -23,10 +27,12 @@ import {
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { openPage } from '../../lib/hashNav.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { runningState } from '../../lib/operation.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
 import { goToGuide } from '../../lib/scroll.ts';
+import type { RoundJob, RoundStep } from '../../lib/serviceTypes.ts';
 import type { ProjectConfig, UpdateRound } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
@@ -49,6 +55,10 @@ import { MayRun, RunStep } from './RunStep.tsx';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const STEPS = ['before', 'servers', 'after'] as const;
+const PART_OF: Partial<Record<RoundStep | 'check', RoundPart>> = {
+  ...{ empty: 'empty', update: 'update', restart: 'update', check: 'check', back: 'back' },
+  'noout-off': 'back',
+};
 
 /**
  * Updates, one server after the other (engine/updateRound.ts), or with `only` one server that is
@@ -99,13 +109,53 @@ export function UpdatesView({ only }: { only?: number }) {
     goToGuide(node === null ? 'updates-after' : `updates-${node}-${after.part}`);
   };
 
-  const jobs = useRoundJob((job) => {
-    // What is read from its restart on is about the updated server.
-    if (job.kind === 'updates' && round?.part === 'update' && job.server === now) next(new Date(job.startedAt)); // prettier-ignore
-  });
+  /** The server StrataProx has just updated and read: when it is well, nobody has to say so. */
+  const [fresh, setFresh] = useState<number | null>(null);
+  /** The part of the round a step is all of. */
+  const isPart = (job: RoundJob) =>
+    job.kind === 'updates' && job.server === now && round?.part === PART_OF[job.step];
+  const jobs = useRoundJob(
+    (job) => {
+      if (job.kind === 'updates' && job.step === 'server') {
+        if (!round || job.server !== now) return;
+        const after = serverDone(round, config, new Date());
+        setRound(after);
+        const node = currentServer(after);
+        return goToGuide(node === null ? 'updates-after' : `updates-${node}-${after.part}`);
+      }
+      if (!isPart(job)) return;
+      if (job.step !== 'restart' && job.step !== 'update') return next();
+      // What is read from its restart on is about the updated server.
+      setFresh(job.read ? job.server : null);
+      next(new Date(job.startedAt));
+    },
+    (job) => (job.step === 'empty' || job.step === 'back') && isPart(job),
+    (job) => {
+      const part = job.at && PART_OF[job.at];
+      if (!round || job.kind !== 'updates' || job.server !== now || !part) return;
+      // Never back: what somebody has done by hand meanwhile stays done.
+      const parts = partsOf(config);
+      if (parts.indexOf(part) > parts.indexOf(round.part))
+        setRound({ ...round, part, since: job.startedAt, ...(part === 'check' && { checkSince: job.startedAt }) }); // prettier-ignore
+    },
+  );
+  /** At one press: the server is the step, not the part of it. */
+  const wholeNow = (host: string) => {
+    const { job } = jobs;
+    if (job?.step === 'server' && job.server === now && job.result === null)
+      return { title: run.doing.server(host), text: run.goOn };
+    const begun = round!.part !== partsOf(config)[0];
+    return { title: begun ? run.goOnWith(host) : run.do.server(host), text: u.whole.short };
+  };
+  const spare = round && !out ? needless(round, config, servers) : [];
+  const current = list.every((s) => s.updates && isUpToDate(s));
+  /** Somebody wants to go through them although nothing waits. */
+  const [anyway, setAnyway] = useState(false);
+  const nothing = !round && !out && current && !anyway;
   const before = round && partBefore(round, config);
   const back = () => {
     if (!round) return;
+    setFresh(null);
     const to = stepBack(round, config, new Date());
     setRound(to ?? undefined);
     goToGuide(to ? `updates-${currentServer(to)}-${to.part}` : 'updates-before');
@@ -126,102 +176,139 @@ export function UpdatesView({ only }: { only?: number }) {
         <MayRun />
         {round && !out && only !== undefined && <Banner tone="warning" title={m.otherRound} />}
         {!out && <WaitingUpdates />}
-        <StepGuide
-          title={t.guide}
-          steps={STEPS.map((id) => ({
-            id,
-            label: t.steps[id],
-            state: stateOf(id),
-            ...(id === 'servers' && progress ? { note: progress } : {}),
-          }))}
-          now={
-            at === 'servers'
-              ? {
-                  title: t.nowServer(hostOf(now!), t.parts[round!.part]),
-                  text: t.nowText[round!.part],
-                }
-              : t.now[at]
-          }
-          go={() => goToGuide(at === 'servers' ? `updates-${now}-${round!.part}` : `updates-${at}`)}
-        />
-
-        <GuidePart id="updates-before" label="1" title={t.steps.before} state={stateOf('before')}>
-          <Before
-            config={config}
-            started={round !== undefined}
-            only={out ? (round?.order[0] ?? only) : undefined}
-          />
-        </GuidePart>
-
-        <GuidePart
-          id="updates-servers"
-          label="2"
-          title={t.steps.servers}
-          state={stateOf('servers')}
-          {...(round ? {} : { locked: t.locked.servers })}
-        >
-          {round?.order.map((node, i) => {
-            const skipped = round.skipped.includes(node);
-            const done = round.done[String(node)] !== undefined;
-            const state: StepState = done || skipped ? 'done' : node === now ? 'now' : 'later';
-            return (
-              <GuidePart
-                key={node}
-                id={`updates-${node}`}
-                label={`2.${i + 1}`}
-                title={hostOf(node)}
-                state={skipped ? 'open' : state}
-                startsOpen={state === 'now'}
-                {...(state === 'later' ? { locked: t.locked.server } : {})}
-                {...(skipped ? { note: t.skipped } : {})}
-              >
-                {skipped && (
-                  <div>
-                    <Button onClick={() => setRound(takeIn(round, node))}>{run.takeIn}</Button>
-                  </div>
-                )}
-                {state === 'now' && (
-                  <ServerPart
-                    round={round}
-                    config={config}
-                    server={list.find((s) => s.node === node) ?? { node, host: hostOf(node), updates: null }} // prettier-ignore
-                    onNext={() => next(new Date(), stillOn(jobs, node))}
-                    onPlan={setRound}
-                    back={<BackStep to={backTo} onBack={back} />}
-                    onSkip={() => setRound(skipServer(round, config, new Date()))}
-                  />
-                )}
-              </GuidePart>
-            );
-          })}
-        </GuidePart>
-
-        <GuidePart
-          id="updates-after"
-          label="3"
-          title={t.steps.after}
-          state={stateOf('after')}
-          {...(at === 'after' ? {} : { locked: t.locked.after })}
-        >
-          {round && at === 'after' && (
-            <After
-              round={round}
-              config={config}
-              hostOf={hostOf}
-              back={<BackStep to={backTo} onBack={back} />}
-              onDone={() => openPage({ view: 'operation' })}
+        {nothing && (
+          <Banner tone="success" title={t.nothing.title}>
+            <p>{t.nothing.text}</p>
+            <Button className="mt-2" onClick={() => setAnyway(true)}>
+              {t.nothing.anyway}
+            </Button>
+          </Banner>
+        )}
+        {!round && <NooutLeft config={config} />}
+        {round && spare.length > 0 && jobs.job?.result !== null && (
+          <Banner tone="info" title={t.rest.title(spare.map(hostOf).join(', '))}>
+            <p>{t.rest.text}</p>
+            <Button
+              className="mt-2"
+              onClick={() => setRound({ ...round, skipped: [...round.skipped, ...spare] })}
+            >
+              {t.rest.leaveOut}
+            </Button>
+          </Banner>
+        )}
+        {nothing ? null : (
+          <>
+            <StepGuide
+              title={t.guide}
+              steps={STEPS.map((id) => ({
+                id,
+                label: t.steps[id],
+                state: stateOf(id),
+                ...(id === 'servers' && progress ? { note: progress } : {}),
+              }))}
+              now={
+                at === 'servers'
+                  ? canDeploy && !out
+                    ? wholeNow(hostOf(now!))
+                    : {
+                        title: t.nowServer(hostOf(now!), t.parts[round!.part]),
+                        text: t.nowText[round!.part],
+                      }
+                  : t.now[at]
+              }
+              go={() =>
+                goToGuide(at === 'servers' ? `updates-${now}-${round!.part}` : `updates-${at}`)
+              }
             />
-          )}
-        </GuidePart>
 
-        {round && at !== 'after' && (
-          <GiveUp
-            kind="updates"
-            hostOf={hostOf}
-            round={round}
-            config={config}
-            onGo={() => setRound(undefined)}
-          />
+            <GuidePart
+              id="updates-before"
+              label="1"
+              title={t.steps.before}
+              state={stateOf('before')}
+            >
+              <Before
+                config={config}
+                started={round !== undefined}
+                only={out ? (round?.order[0] ?? only) : undefined}
+              />
+            </GuidePart>
+
+            <GuidePart
+              id="updates-servers"
+              label="2"
+              title={t.steps.servers}
+              state={stateOf('servers')}
+              {...(round ? {} : { locked: t.locked.servers })}
+            >
+              {round?.order.map((node, i) => {
+                const skipped = round.skipped.includes(node);
+                const done = round.done[String(node)] !== undefined;
+                const state: StepState = done || skipped ? 'done' : node === now ? 'now' : 'later';
+                return (
+                  <GuidePart
+                    key={node}
+                    id={`updates-${node}`}
+                    label={`2.${i + 1}`}
+                    title={hostOf(node)}
+                    state={skipped ? 'open' : state}
+                    startsOpen={state === 'now'}
+                    {...(state === 'later' ? { locked: t.locked.server } : {})}
+                    {...(skipped ? { note: t.skipped } : {})}
+                  >
+                    {skipped && (
+                      <div>
+                        <Button onClick={() => setRound(takeIn(round, node))}>{run.takeIn}</Button>
+                      </div>
+                    )}
+                    {state === 'now' && (
+                      <ServerPart
+                        round={round}
+                        config={config}
+                        server={list.find((s) => s.node === node) ?? { node, host: hostOf(node), updates: null }} // prettier-ignore
+                        fresh={fresh === node}
+                        onNext={() => {
+                          setFresh(null);
+                          next(new Date(), stillOn(jobs, node));
+                        }}
+                        onPlan={setRound}
+                        back={<BackStep to={backTo} onBack={back} />}
+                        onSkip={() => setRound(skipServer(round, config, new Date()))}
+                      />
+                    )}
+                  </GuidePart>
+                );
+              })}
+            </GuidePart>
+
+            <GuidePart
+              id="updates-after"
+              label="3"
+              title={t.steps.after}
+              state={stateOf('after')}
+              {...(at === 'after' ? {} : { locked: t.locked.after })}
+            >
+              {round && at === 'after' && (
+                <After
+                  round={round}
+                  config={config}
+                  hostOf={hostOf}
+                  back={<BackStep to={backTo} onBack={back} />}
+                  onDone={() => openPage({ view: 'operation' })}
+                />
+              )}
+            </GuidePart>
+
+            {round && at !== 'after' && (
+              <GiveUp
+                kind="updates"
+                hostOf={hostOf}
+                round={round}
+                config={config}
+                onGo={() => setRound(undefined)}
+              />
+            )}
+          </>
         )}
       </div>
     </RoundJobContext>
@@ -248,15 +335,16 @@ function Before({
   const asRuns = useProject((s) => s.asRuns);
   const checklistState = useProject((s) => s.checklistState);
   const backupServer = useProject((s) => s.backupServer);
+  const round = useProject((s) => s.updateRound);
   const lines = useMemo(() => {
     const now = Math.max(clock, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0)); // prettier-ignore
     return beforeRound(
-      { config: edited, servers, change, asRuns, checklistState, backupServer },
+      { config: edited, servers, change, asRuns, checklistState, backupServer, updateRound: round },
       now,
       locale,
       only === undefined,
     );
-  }, [edited, servers, change, asRuns, checklistState, backupServer, clock, locale, only]);
+  }, [edited, servers, change, asRuns, checklistState, backupServer, round, clock, locale, only]);
   const start = useCallback(
     () =>
       only === undefined
@@ -283,7 +371,7 @@ function Before({
           guests={planned.guests.filter((g) => planned.order.some((n) => hosts.get(n) === g.node))}
         />
       )}
-      {first !== undefined && (
+      {first !== undefined && (!canDeploy || only !== undefined) && (
         <Noout kind="updates" config={config} node={first} host={hosts.get(first) ?? ''} />
       )}
       {!started && (
@@ -338,6 +426,7 @@ function ServerPart({
   round,
   config,
   server,
+  fresh,
   onNext,
   onPlan,
   onSkip,
@@ -346,6 +435,8 @@ function ServerPart({
   round: UpdateRound;
   config: ProjectConfig;
   server: ServerUpdates;
+  /** Read by StrataProx itself right after its updates. */
+  fresh: boolean;
   onNext: () => void;
   onPlan: (round: UpdateRound) => void;
   onSkip: () => void;
@@ -355,32 +446,52 @@ function ServerPart({
   const out = round.for === 'maintenance';
   const t = out ? { ...updates, parts: { ...updates.parts, update: m.work } } : updates;
   const parts = partsOf(config);
-  const at = parts.indexOf(round.part);
+  const jobs = useRunning();
+  // While StrataProx does all of it, the round itself waits where it began.
+  const busy = jobs?.job?.step === 'server' && jobs.job.server === server.node && jobs.job.result === null ? jobs.job.at : undefined; // prettier-ignore
+  const at = Math.max(parts.indexOf(round.part), parts.indexOf((busy && PART_OF[busy]) ?? round.part)); // prettier-ignore
   const stateOf = (p: RoundPart): StepState => {
     const d = parts.indexOf(p) - at;
     return d < 0 ? 'done' : d === 0 ? 'now' : 'later';
   };
   const props = { round, config, server, onNext };
   const where = { kind: 'updates' as const, node: server.node, host: server.host };
+  const part = (
+    <>
+      {round.part === 'empty' && <Empty {...props} {...where} onPlan={onPlan} />}
+      {round.part === 'update' && (out ? <Work {...props} /> : <Update {...props} />)}
+      {round.part === 'check' && <CheckServer {...props} fresh={fresh} />}
+      {round.part === 'back' && <Back {...props} {...where} />}
+    </>
+  );
   return (
     <div
       data-guide={`updates-${server.node}-${round.part}`}
       className="flex scroll-mt-40 flex-col gap-3"
     >
       <Track steps={parts.map((p) => ({ label: t.parts[p], state: stateOf(p) }))} />
-      <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
-      {round.part === 'empty' && <Empty {...props} {...where} onPlan={onPlan} />}
-      {round.part === 'update' && (out ? <Work {...props} /> : <Update {...props} />)}
-      {round.part === 'check' && <CheckServer {...props} />}
-      {round.part === 'back' && <Back {...props} {...where} />}
-      <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-        {back}
-        {at === 0 && (
-          <Button variant="ghost" onClick={onSkip}>
-            {t.skip}
-          </Button>
-        )}
-      </div>
+      {jobs && !out ? (
+        <Whole round={round} config={config} server={server}>
+          <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
+          {part}
+        </Whole>
+      ) : (
+        <>
+          <h4 className="text-sm font-semibold">{t.parts[round.part]}</h4>
+          {part}
+        </>
+      )}
+      {/* Not while StrataProx is at it: there is no way back in the middle. */}
+      {!busy && (
+        <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+          {back}
+          {at === 0 && (
+            <Button variant="ghost" onClick={onSkip}>
+              {t.skip}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -391,6 +502,69 @@ type PartProps = {
   server: ServerUpdates;
   onNext: () => void;
 };
+
+/** All of a server at one press, and each step of it for whoever wants to go slowly. */
+function Whole({
+  round,
+  config,
+  server: { node, host, updates: u },
+  children,
+}: Pick<PartProps, 'round' | 'config' | 'server'> & { children: ReactNode }) {
+  const { updates: t, run } = useT().guided;
+  const jobs = useRunning();
+  const alone = !partsOf(config).includes('empty');
+  const begun = round.part !== partsOf(config)[0];
+  const mine = round.guests.filter((g) => g.node === host);
+  const off = mine.filter((g) => g.how === 'stop').map((g) => `${g.name} (${g.id})`);
+  const { job } = jobs!;
+  const mineNow = job?.step === 'server' && job.server === node;
+  const stopped = mineNow && job.result !== null;
+  const runs = mineNow && job.result === null;
+  return (
+    <>
+      {!runs && (
+        <Texts
+          lines={[
+            ...(u && u.total > 0 ? [t.update.waits(u.total, u.security)] : []),
+            ...(alone || begun
+              ? []
+              : [mine.length === 0 ? t.empty.none : t.empty.text(mine.length)]),
+            stopped ? t.whole.stopped : alone ? t.whole.alone : t.whole.text,
+          ]}
+        />
+      )}
+      <RunStep
+        kind="updates"
+        step="server"
+        node={node}
+        host={host}
+        primary
+        label={begun ? run.goOnWith(host) : undefined}
+        confirm={
+          begun
+            ? undefined
+            : alone
+              ? t.whole.confirmAlone
+              : off.length > 0
+                ? t.whole.confirm(off.join(', '))
+                : undefined
+        }
+        byHand={run.stepwise}
+        opens={stopped}
+      >
+        {children}
+      </RunStep>
+    </>
+  );
+}
+
+/** Ceph is still told to leave its data alone, and no round is open any more. */
+function NooutLeft({ config }: { config: ProjectConfig }) {
+  const servers = useProject((s) => s.servers);
+  const first = serverUpdates(config, servers)[0];
+  if (!first || !nooutSet(servers)) return null;
+  return <Noout kind="updates" config={config} node={first.node} host={first.host} off />;
+}
 
 /** The server is empty: whatever has to be done on it, done by hand. */
 function Work({ round, server, onNext }: PartProps) {
@@ -413,10 +587,7 @@ function Update({ config, server, onNext }: PartProps) {
   const { node, host } = server;
   const installed = wentThrough(jobs, 'update', node);
   // The server itself says it best.
-  const told = installed
-    ? /vmlinuz|\(\S+-pve\)/.test(jobs?.job?.output.split('\n').slice(-3).join() ?? '')
-    : null;
-  const wanted = told ?? restart;
+  const wanted = (installed ? jobs?.job?.restart : undefined) ?? restart;
   return (
     <>
       <Texts
@@ -457,15 +628,15 @@ function Update({ config, server, onNext }: PartProps) {
         )}
       </div>
       <Next
-        label={t.update.done}
+        label={wanted === false ? t.update.doneNoRestart : t.update.done}
         onNext={onNext}
-        quiet={jobs !== null && !(installed && wanted === false)}
+        quiet={jobs !== null}
       />
     </>
   );
 }
 
-function CheckServer({ round, config, server, onNext }: PartProps) {
+function CheckServer({ round, config, server, fresh, onNext }: PartProps & { fresh: boolean }) {
   const expert = useExpert();
   const t = useT().guided.updates;
   const locale = useLocale();
@@ -474,6 +645,15 @@ function CheckServer({ round, config, server, onNext }: PartProps) {
   const bad = lines.some((l) => l.state === 'fail');
   // Reading comes first; a look of one's own counts too.
   const read = lines.some((l) => l.state === 'pass');
+  // StrataProx has updated and read it, and all is well: there is nothing for anybody to say.
+  const goesOn = fresh && lines.length > 0 && lines.every((l) => l.state === 'pass');
+  const go = useRef(onNext);
+  useEffect(() => {
+    go.current = onNext;
+  });
+  useEffect(() => {
+    if (goesOn) go.current();
+  }, [goesOn]);
   return (
     <>
       <p className="text-sm">{t.check.text}</p>
@@ -536,13 +716,18 @@ function After({
           <ReadLine />
         </>
       )}
-      <Noout
-        kind="updates"
-        config={config}
-        node={round.order[0]!}
-        host={hostOf(round.order[0]!)}
-        off
-      />
+      {/* With each server, StrataProx has taken it back itself. */}
+      {canDeploy && !out ? (
+        <NooutLeft config={config} />
+      ) : (
+        <Noout
+          kind="updates"
+          config={config}
+          node={round.order[0]!}
+          host={hostOf(round.order[0]!)}
+          off
+        />
+      )}
       <Texts
         lines={[
           ...(others && !out ? [t.finish.others] : []),

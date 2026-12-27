@@ -9,6 +9,7 @@ export const LINE_GO: Partial<Record<HelpId, { part: Part } | { route: Route }>>
   notQuorate: { route: { view: 'trouble' } },
   storageOff: { route: { view: 'trouble' } },
   ceph: { route: { view: 'change' } },
+  noout: { route: { view: 'updates' } },
   cephFullNow: { route: { view: 'ceph' } },
   cephFull: { route: { view: 'ceph' } },
   cephTight: { route: { view: 'ceph' } },

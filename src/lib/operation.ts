@@ -32,6 +32,8 @@ interface Running {
   backupServer?: BackupServerFacts | undefined;
   services?: Service[] | undefined;
   guests?: ProjectData['guests'];
+  updateRound?: ProjectData['updateRound'];
+  nicRound?: ProjectData['nicRound'];
 }
 
 /**
@@ -129,7 +131,10 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
     ],
     health: readAt
       ? [
-          ...healthLines(state.config, reads, locale, { daily: true }),
+          ...healthLines(state.config, reads, locale, {
+            daily: true,
+            round: !!(project.updateRound ?? project.nicRound),
+          }),
           ...fillLines(state.config, reads, locale),
           ...serviceLines(state, now, locale),
           ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),

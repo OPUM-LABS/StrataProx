@@ -100,6 +100,9 @@ export function backupLines(
   return [...lines, ...storedLines(list, all, now, locale, config.backup.schedule)];
 }
 
+/** What Ceph reports while it is told to leave its data where it is. */
+export const NOOUT = 'noout flag(s) set';
+
 /**
  * Quorum, links, Ceph, HA and storages. With something `failed`, only the rest must be well.
  * `during` a change a server that has not joined yet is not missed, and Ceph may be moving data.
@@ -112,11 +115,14 @@ export function healthLines(
     failed,
     during,
     daily = false,
+    round = false,
   }: {
     failed?: Repair | undefined;
     during?: Change;
     /** How the cluster is, not whether a change went well: a server may be still to join. */
     daily?: boolean;
+    /** A round through the servers is open: until its end Ceph is told to leave its data alone. */
+    round?: boolean;
   } = {},
 ): CheckLine[] {
   const t = MESSAGES[locale].engine.change.checks;
@@ -172,10 +178,19 @@ export function healthLines(
   }
   if (hasCeph(config)) {
     const health = worstHealth(all);
-    const problems = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
+    const told = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
+    const problems = told.filter((p) => p !== NOOUT);
+    /** Nothing else is the matter than what somebody asked Ceph for. */
+    const onlyNoout = health === 'HEALTH_WARN' && told.length > 0 && problems.length === 0;
     const what = problems.length > 0 ? `: ${problems.join('; ')}` : '';
     if (!health) lines.push({ state: 'unknown', text: t.cephUnknown });
     else if (health === 'HEALTH_OK') lines.push({ state: 'pass', text: t.cephOk });
+    else if (onlyNoout)
+      lines.push(
+        round
+          ? { state: 'pass', text: t.cephNoout }
+          : { state: 'fail', help: 'noout', text: t.cephNooutLeft },
+      );
     else if (failed && failed.kind !== 'boot-disk' && health === 'HEALTH_WARN')
       // Whether it is only the failed part is for a person to tell.
       lines.push({ state: 'unknown', text: t.cephExpected(`${health}${what}`) });

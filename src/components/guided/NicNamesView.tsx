@@ -1,3 +1,4 @@
+import type { RoundJob } from '../../lib/serviceTypes.ts';
 import { ArrowDown, TriangleAlert } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
@@ -88,10 +89,15 @@ export function NicNamesView({ onBack }: { onBack: () => void }) {
     const node = currentServer(after);
     goToGuide(node === null ? 'nics-after' : `nics-${node}-${after.part}`);
   };
-  const jobs = useRoundJob((job) => {
-    // Its restart is part of this one: what is read from here on is about the new names.
-    if (job.kind === 'nics' && round?.part === 'update' && job.server === now) next(new Date(job.startedAt)); // prettier-ignore
-  });
+  const isPart = (job: RoundJob, part = job.step === 'restart' ? 'update' : job.step) =>
+    job.kind === 'nics' && job.server === now && round?.part === part;
+  const jobs = useRoundJob(
+    (job) => {
+      // Its restart is part of this one: what is read from here on is about the new names.
+      if (isPart(job)) next(job.step === 'restart' ? new Date(job.startedAt) : new Date());
+    },
+    (job) => (job.step === 'empty' || job.step === 'back') && isPart(job),
+  );
   /** The names somebody chose, for the way back to them. */
   const [typed, setTyped] = useState<Record<string, string>>({});
   const header = (

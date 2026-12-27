@@ -20,6 +20,8 @@ export const guided = {
     goOn: 'You can leave this page: it goes on.',
     again: 'Try again',
     do: {
+      lists: () => 'Look for updates now',
+      server: (host: string) => `Update ${host} now`,
       order: (host: string) => `Set the order on ${host} now`,
       noout: () => 'Tell Ceph now',
       'noout-off': () => 'Take it back now',
@@ -40,6 +42,8 @@ export const guided = {
       'guest-force': () => 'Switch it off hard and start it again',
     },
     doing: {
+      lists: () => 'Every server looks for updates …',
+      server: (host: string) => `Updating ${host} …`,
       order: (host: string) => `Setting the order on ${host} …`,
       noout: () => 'Telling Ceph …',
       'noout-off': () => 'Telling Ceph …',
@@ -62,7 +66,12 @@ export const guided = {
     waits: (host: string) =>
       `${host} restarts. StrataProx waits until it is back, 20 minutes at most.`,
     reads: 'It is back. Now the servers are read …',
+    readsEnd: 'All is done. One last read, so that the pages show it …',
+    readsLists: 'They have looked. Now the servers are read …',
+    readsNow: 'Installed, and no restart is needed. Now the servers are read …',
     ok: {
+      lists: 'The servers have looked for updates.',
+      server: 'It is updated and well.',
       order: 'The order is set.',
       noout: 'Ceph leaves the data where it is.',
       'noout-off': 'Ceph may move data again.',
@@ -83,6 +92,8 @@ export const guided = {
       'guest-force': 'It started again. Look whether its login shows.',
     },
     result: {
+      unwell:
+        'It is updated and runs, but not everything about it is right or known. The check below names it; its guests stay away until you go on.',
       blocked: 'It did not go through. What the server says tells why.',
       failed: 'It stopped at an error. What the server says tells where.',
       lost: 'The connection broke, but the server may go on by itself. Try again in a moment: StrataProx then finds the step that runs.',
@@ -92,6 +103,12 @@ export const guided = {
       notBack:
         'It did not come back within 20 minutes. Look at its console. When it runs again, go on and read it in the next step.',
     },
+    nothingNew: 'Nothing was waiting: there was nothing to install.',
+    settles: (host: string) =>
+      `${host} is back. StrataProx waits until everything on it is well again, 15 minutes at most.`,
+    checks: (host: string) => `StrataProx checks whether ${host} is well …`,
+    stepwise: 'Or go step by step',
+    goOnWith: (host: string) => `Go on with ${host}`,
     newKey: 'StrataProx signs in to this server for the first time.',
     back: (to: string) => `Back: ${to}`,
     backNote: 'Going back changes nothing on the servers. Every step can be run again.',
@@ -129,6 +146,10 @@ export const guided = {
       comesBack: 'Moving %s back from %s',
       notBack: '%s is still on %s.',
       allBack: 'All guests are back.',
+      cephNotYet:
+        'Ceph still makes copies of what another server missed, so no server may go away now. Nothing was done. Wait until it is well, then try again.',
+      listsFailed: '%s could not load its package lists.',
+      listsNew: 'Every server has looked for updates.',
       noLists: 'The package lists could not be loaded. Nothing was installed.',
       broken: 'apt cannot install the updates like this. Nothing was installed.',
       removesPve:
@@ -266,6 +287,29 @@ export const guided = {
     begin: 'Start the round',
     beginAnyway: 'Start all the same',
     notWell: 'Something is still red.',
+    whole: {
+      short: 'One click does all of it.',
+      text: 'One click does all of it: the guests move away, the updates are installed, the server restarts if it has to, StrataProx checks it and brings the guests back. It stops at whatever is not right.',
+      alone:
+        'One click does all of it: the updates are installed, the server restarts if it has to, and StrataProx checks it. All guests stop while it restarts.',
+      confirm: (names: string) =>
+        `These guests are off while the server is updated: ${names}\n\nGo on?`,
+      confirmAlone: 'All guests stop while this server restarts.\n\nGo on?',
+      stopped: 'It stopped here. Solve it, then go on: what is done is not done again.',
+    },
+    nothing: {
+      title: 'Nothing waits: all servers are up to date',
+      text: 'There is nothing to do. Going through the servers would only move guests for no reason.',
+      anyway: 'Go through the servers all the same',
+    },
+    rest: {
+      title: (hosts: string) => `Nothing waits on ${hosts}`,
+      text: 'They need not be gone through.',
+      leaveOut: 'Leave them out',
+    },
+    asOf: (at: string) => `As of the read on ${at}.`,
+    lookedText:
+      'Each server looks for updates by itself, usually once a day. What came out since then is not in the table yet.',
     parts: {
       empty: 'Move its guests away',
       update: 'Update and restart',
@@ -312,6 +356,7 @@ export const guided = {
       restartMaybe: 'Restart it when a new kernel was installed:',
       alone: 'All guests stop while it restarts.',
       done: 'Updated, and it runs again',
+      doneNoRestart: 'The updates are installed',
     },
     check: {
       text: 'Read the servers now; StrataProx then says whether this one is well.',

@@ -335,6 +335,9 @@ export const change = {
     linksOk: 'Every Corosync link is connected.',
     cephUnknown: 'The state of Ceph could not be read.',
     cephOk: 'Ceph is healthy (HEALTH_OK).',
+    cephNoout:
+      'Ceph is healthy. It leaves its data where it is until this round is over (noout): StrataProx asked for that.',
+    cephNooutLeft: 'Ceph is still told to leave its data where it is (noout).',
     cephExpected: (what: string) => `Ceph reports the failure. Is there anything else? ${what}`,
     cephDuring: (what: string) =>
       `Ceph is not healthy at the moment. That is normal while it moves data: ${what}`,

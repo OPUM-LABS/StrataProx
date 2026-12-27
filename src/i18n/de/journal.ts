@@ -50,6 +50,8 @@ export const journal: Translation<typeof en> = {
     'guest-start': 'einen Gast starten',
     'guest-reboot': 'einen Gast neu starten',
     'guest-force': 'einen Gast hart ausschalten und wieder starten',
+    lists: 'nach Updates sehen',
+    server: 'den ganzen Server aktualisieren',
     noout: 'Ceph sagen, dass ein Server fehlen wird',
     'noout-off': 'Ceph sagen, dass alle zurück sind',
     empty: 'die Gäste weg verschieben',

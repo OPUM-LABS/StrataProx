@@ -11,13 +11,18 @@ import {
   emptyBlocks,
   giveUpBlocks,
   guestsOfRound,
+  judgeUpdated,
+  needless,
   needsRestart,
   nextPart,
+  nooutSet,
+  serverDone,
   serverUpdates,
   setNoout,
   skipServer,
   startRound,
 } from '../src/engine/updateRound.ts';
+import { operationOf } from '../src/lib/operation.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { ProjectDataSchema, type ProjectData } from '../src/model/schema.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
@@ -218,5 +223,100 @@ describe('after the update of a server', () => {
       'It has to restart to run its new kernel, 6.8.12-10-pve.',
     ]);
     expect(state(project(), READ - 1).filter((l) => l.state === 'fail')).toEqual([]);
+  });
+});
+
+describe('Ceph while a round is open', () => {
+  const noout = (more: string[] = []) => {
+    const p = project();
+    for (const f of Object.values(p.servers)) {
+      f.live.cephHealth = 'HEALTH_WARN';
+      f.cephCluster = { ...f.cephCluster!, problems: ['noout flag(s) set', ...more] };
+    }
+    return p;
+  };
+  const line = (p: ProjectData) =>
+    operationOf(p, NOW.getTime(), 'en').health.find((l) => l.text.includes('Ceph'))!;
+  it('is not wrong because StrataProx told it to leave its data alone', () => {
+    const p = noout();
+    p.updateRound = startRound(p.config, p.servers, NOW);
+    expect(line(p)).toMatchObject({ state: 'pass' });
+    expect(line(p).text).toContain('StrataProx asked for that');
+    // Before the next server too: it is no reason to stop.
+    expect(texts(p).join()).not.toContain('Ceph');
+    // Anything else still counts, and noout is not named as the reason.
+    const worse = noout(['1/3 mons down']);
+    worse.updateRound = p.updateRound;
+    expect(line(worse)).toMatchObject({ state: 'fail', help: 'ceph' });
+    expect(line(worse).text).toMatch(/mons down/);
+    expect(line(worse).text).not.toMatch(/noout/);
+  });
+  it('is said to be forgotten once no round is open', () => {
+    expect(line(noout())).toMatchObject({ state: 'fail', help: 'noout' });
+    expect(nooutSet(noout().servers)).toBe(true);
+    expect(nooutSet(project().servers)).toBe(false);
+  });
+});
+
+describe('a server StrataProx has just updated', () => {
+  const judge = (change: (p: ProjectData) => void = () => undefined, before = project()) => {
+    const p = project((s) => {
+      s.collectedAt = new Date(READ + 60_000).toISOString();
+    });
+    for (const f of Object.values(p.servers)) {
+      f.services = [];
+    }
+    change(p);
+    return judgeUpdated(p, before, 1, startRound(p.config, p.servers, NOW), 'en');
+  };
+  it('is well when it and the cluster are', () => {
+    expect(judge()).toEqual({ well: true, settles: false });
+  });
+  it('gets time for what comes back by itself, and none for what stays', () => {
+    const down = (p: ProjectData) => {
+      for (const f of Object.values(p.servers)) {
+        f.live.cephHealth = 'HEALTH_WARN';
+        f.cephCluster = { ...f.cephCluster!, problems: ['Degraded data redundancy'] };
+      }
+    };
+    expect(judge(down)).toEqual({ well: false, settles: true });
+    // It was so before the round: no reason to stop now.
+    const before = project();
+    down(before);
+    expect(judge(down, before).well).toBe(true);
+    const left = judge(
+      (p) => (p.servers['1']!.updates = { ...p.servers['1']!.updates!, total: 2 }),
+    );
+    expect(left).toEqual({ well: false, settles: false });
+    // Not known is not well, and waiting does not help.
+    expect(judge((p) => delete p.servers['1']!.services)).toEqual({ well: false, settles: false });
+    // The cluster answered, this server did not yet.
+    expect(judge((p) => (p.servers['1']!.collectedAt = project().servers['1']!.collectedAt))).toEqual({ well: false, settles: true }); // prettier-ignore
+  });
+});
+
+describe('servers on which nothing waits', () => {
+  it('can be left out, but not one that is begun', () => {
+    const p = project((s, i) => {
+      if (i === 1) s.operations.updates = plan('Inst bash (5 Debian:12/oldstable [amd64])');
+    });
+    const r = { ...startRound(p.config, p.servers, NOW), order: [1, 2, 3] };
+    expect(needless(r, p.config, p.servers)).toEqual([1, 3]);
+    expect(needless({ ...r, done: { '1': NOW.toISOString() } }, p.config, p.servers)).toEqual([3]);
+    expect(needless({ ...r, part: 'update' }, p.config, p.servers)).toEqual([]);
+    expect(needless({ ...r, for: 'maintenance' }, p.config, p.servers)).toEqual([]);
+  });
+  it('and a whole server is done at once', () => {
+    const p = project();
+    const r = { ...startRound(p.config, p.servers, NOW), order: [2, 1, 3] };
+    const after = serverDone(r, p.config, NOW);
+    expect([Object.keys(after.done), currentServer(after), after.part]).toEqual([
+      ['2'],
+      1,
+      'empty',
+    ]);
+    const last = serverDone(serverDone(after, p.config, NOW), p.config, NOW);
+    expect(currentServer(last)).toBeNull();
+    expect(serverDone(last, p.config, NOW)).toBe(last);
   });
 });

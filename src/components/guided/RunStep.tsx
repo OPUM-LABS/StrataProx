@@ -6,7 +6,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { runningState } from '../../lib/operation.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
 import { runRoundStep, scanGuestServer, ServiceFailure } from '../../lib/serviceApi.ts';
-import type { GuestScan, RoundKind, RoundStep } from '../../lib/serviceTypes.ts';
+import type { GuestScan, RoundJob, RoundKind, RoundStep } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
@@ -29,6 +29,9 @@ export function RunStep({
   guest,
   primary = false,
   confirm,
+  label,
+  byHand,
+  opens = false,
   children,
 }: {
   kind: RoundKind;
@@ -39,7 +42,13 @@ export function RunStep({
   /** It is the one thing to do now. */
   primary?: boolean;
   /** Asked before it begins, when something can be lost. */
-  confirm?: string;
+  confirm?: string | undefined;
+  /** Instead of what the step is called. */
+  label?: string | undefined;
+  /** What leads to the commands. */
+  byHand?: string;
+  /** They are what to look at now. */
+  opens?: boolean;
   /** The commands of this step. */
   children: ReactNode;
 }) {
@@ -118,6 +127,18 @@ export function RunStep({
     if (ready !== null && !denied && address !== '') void go(ready);
     else setAsks(true);
   };
+  /** What is going on, of a whole server what it is at. */
+  const saying = (j: RoundJob): string => {
+    const at = j.at ?? step;
+    if (j.phase === 'wait') return t.waits(host);
+    if (j.phase === 'settle') return t.settles(host);
+    if (j.phase === 'read') {
+      if (step === 'lists') return t.readsLists;
+      if (at === 'back' || at === 'noout-off') return t.readsEnd;
+      return j.restart === false ? t.readsNow : t.reads;
+    }
+    return at === 'check' ? t.checks(host) : t.doing[at](host);
+  };
   const failed = mine && mine.result !== null && mine.result !== 'ok' ? mine.result : null;
   const open = asks || (denied && !running);
 
@@ -132,7 +153,7 @@ export function RunStep({
             disabled={working || running}
             onClick={press}
           >
-            {t.do[step](host)}
+            {label ?? t.do[step](host)}
           </Button>
           {ready !== null && primary && mine?.result !== 'ok' && (
             <Button
@@ -261,12 +282,7 @@ export function RunStep({
                   aria-hidden
                 />
                 <span>
-                  {mine.phase === 'wait'
-                    ? t.waits(host)
-                    : mine.phase === 'read'
-                      ? t.reads
-                      : t.doing[step](host)}{' '}
-                  <span className="font-normal">{t.goOn}</span>
+                  {saying(mine)} <span className="font-normal">{t.goOn}</span>
                 </span>
               </span>
             ) : failed ? (
@@ -277,7 +293,7 @@ export function RunStep({
                   className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                   aria-hidden
                 />
-                {t.ok[step]}
+                {step === 'update' && mine.nothing ? t.nothingNew : t.ok[step]}
               </span>
             )}
           </div>
@@ -296,8 +312,10 @@ export function RunStep({
           )}
         </div>
       )}
-      <details className="text-sm" open={expert || undefined}>
-        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">{t.byHand}</summary>
+      <details className="text-sm" open={expert || opens || undefined}>
+        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
+          {byHand ?? t.byHand}
+        </summary>
         <div className="mt-2 flex flex-col gap-3">{children}</div>
       </details>
     </div>

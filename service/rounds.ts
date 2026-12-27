@@ -1,12 +1,20 @@
+import { applyRead } from '../src/engine/readHistory.ts';
+import { judgeUpdated } from '../src/engine/updateRound.ts';
+import { runningState } from '../src/lib/operation.ts';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes } from '../src/engine/networkRenderer.ts';
-import { backAgainScript, ROUND_BLOCKED, ROUND_GONE, roundScript, type RoundTask } from '../src/engine/roundScript.ts'; // prettier-ignore
+import { backAgainScript, NO_BOOT, NOTHING_MARK, RESTART_MARK, ROUND_BLOCKED, ROUND_GONE, roundScript, serverSteps, type RoundTask } from '../src/engine/roundScript.ts'; // prettier-ignore
 import { checkPeers } from '../src/engine/verifyServers.ts';
 import type { Locale } from '../src/i18n/types.ts';
-import { ROUND_STEPS, splitAddress, type RoundJob } from '../src/lib/serviceTypes.ts';
+import {
+  ROUND_STEPS,
+  splitAddress,
+  type RoundJob,
+  type RoundStep,
+} from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import type { Activity } from './activity.ts';
 import type { KnownHosts } from './knownHosts.ts';
@@ -29,6 +37,10 @@ const BACK_MS = 20 * 60_000;
 /** Then a server without a majority is read all the same: the page says what is wrong. */
 const QUORUM_MS = 3 * 60_000;
 const AGAIN = 30;
+const MARK = new RegExp(`^${RESTART_MARK} (yes|no)\n?`, 'm');
+const MARKS = new RegExp(`^(${RESTART_MARK} (yes|no)|${NOTHING_MARK})\n?`, 'gm');
+/** So long everything may need to be well again after a restart. */
+const SETTLE_MS = 15 * 60_000;
 
 export interface RoundRun extends RoundTask {
   project: string;
@@ -98,9 +110,12 @@ export class RoundRunner {
     const parsed = parseProjectFile(given.project);
     if (!parsed.ok) throw new ServiceError('input');
     const { kind, step, server, guest } = given;
-    const made = Object.hasOwn(ROUND_STEPS, kind) && roundScript(parsed.project, { kind, step, server, ...(guest === undefined ? {} : { guest }) }, given.locale); // prettier-ignore
+    const { project } = parsed;
+    const scriptOf = (one: RoundStep) => roundScript(project, { kind, step: one, server, ...(guest === undefined ? {} : { guest }) }, given.locale); // prettier-ignore
+    const steps = kind === 'updates' && step === 'server' ? serverSteps(project, server) : null;
+    const made = Object.hasOwn(ROUND_STEPS, kind) && scriptOf(steps ? 'update' : step);
     if (!made) throw new ServiceError('input');
-    const { host, script } = made;
+    const { host } = made;
     const clock = this.options.now ?? Date.now;
     const time = () => new Date(clock()).toISOString();
     const job: RoundJob & { readText: string } = {
@@ -124,9 +139,11 @@ export class RoundRunner {
         const timer = setTimeout(r, this.options.pause ?? 10_000);
         stop.signal.addEventListener('abort', () => (clearTimeout(timer), r()), { once: true });
       });
-    const show = (args: string) => {
+    /** What the steps before this one printed. */
+    let printed = '';
+    const show = (script: string, args: string) => {
       const decoder = new TextDecoder();
-      let text = '';
+      let text = printed;
       return onServer(script, args, (c) => {
         text += decoder.decode(c, { stream: true });
         // Found again it begins at its start: what is shown changes only once there is as much.
@@ -134,38 +151,23 @@ export class RoundRunner {
       });
     };
 
-    const work = async (): Promise<Exclude<RoundJob['result'], null>> => {
-      let r = await show('');
-      let result = resultOf(r);
-      if (result !== 'noAnswer') this.hosts.confirm(`${at.host}:${at.port}`, given.hostKey);
-      if (step !== 'restart') {
-        for (let i = 0; result === 'lost' && i < AGAIN && !stop.signal.aborted; i++) {
-          await pause();
-          r = await show('--follow');
-          result = r.code === ROUND_GONE ? 'failed' : resultOf(r);
-          if (result === 'noAnswer') result = 'lost';
-        }
-        return result;
-      }
-      const boot = /^strataprox-boot ([0-9a-f-]{36})$/m.exec(r.stdout)?.[1];
-      if (result !== 'ok') return result;
-      if (!boot) return 'failed';
-      job.output = job.output.replace(/^strataprox-boot .*\n?/m, '');
-      job.phase = 'wait';
-      const { config } = parsed.project;
-      const cluster = config.cluster.deployment === 'cluster' && allNodes(config).length > 1;
+    const { config } = project;
+    const cluster = config.cluster.deployment === 'cluster' && allNodes(config).length > 1;
+    /** Waits until the server is well, then reads all of them; false = it did not come back. */
+    const readAgain = async (boot: string): Promise<boolean> => {
       const again = backAgainScript(host, boot, cluster);
       const from = clock();
       let since: number | null = null;
       for (;;) {
-        await pause();
-        if (stop.signal.aborted || clock() - from > BACK_MS) return 'notBack';
         const { code } = await onServer(again);
         if (code === 0) break;
         // It runs, but without the majority of the cluster.
-        if (code !== 8) continue;
-        since ??= clock();
-        if (clock() - since > QUORUM_MS) break;
+        if (code === 8) {
+          since ??= clock();
+          if (clock() - since > QUORUM_MS) break;
+        }
+        await pause();
+        if (stop.signal.aborted || clock() - from > BACK_MS) return false;
       }
       job.phase = 'read';
       const peers = checkPeers(config, planNetwork(config)).join(',');
@@ -179,7 +181,79 @@ export class RoundRunner {
         job.readText = read.stdout;
         job.read = true;
       }
+      return true;
+    };
+
+    type Result = Exclude<RoundJob['result'], null>;
+    const runOne = async (one: RoundStep): Promise<Result> => {
+      const script = scriptOf(one)?.script;
+      if (!script) return 'failed';
+      job.phase = 'run';
+      let r = await show(script, '');
+      let result = resultOf(r);
+      if (result !== 'noAnswer') this.hosts.confirm(`${at.host}:${at.port}`, given.hostKey);
+      if (one !== 'restart') {
+        for (let i = 0; result === 'lost' && i < AGAIN && !stop.signal.aborted; i++) {
+          await pause();
+          r = await show(script, '--follow');
+          result = r.code === ROUND_GONE ? 'failed' : resultOf(r);
+          if (result === 'noAnswer') result = 'lost';
+        }
+        if (one === 'update' && result === 'ok') {
+          const told = MARK.exec(r.stdout)?.[1];
+          if (told) job.restart = told === 'yes';
+          job.nothing = r.stdout.includes(NOTHING_MARK);
+          job.output = job.output.replace(MARKS, '');
+        }
+        return result;
+      }
+      const boot = /^strataprox-boot ([0-9a-f-]{36})$/m.exec(r.stdout)?.[1];
+      if (result !== 'ok') return result;
+      if (!boot) return 'failed';
+      job.output = job.output.replace(/^strataprox-boot .*\n?/m, '');
+      job.phase = 'wait';
+      await pause();
+      return (await readAgain(boot)) ? 'ok' : 'notBack';
+    };
+
+    /** Reads until all is well: links and the disks of Ceph need a moment after a restart. */
+    const check = async (fresh: boolean): Promise<Result> => {
+      const from = clock();
+      for (let read = fresh; ; read = false) {
+        if (!read && !(await readAgain(NO_BOOT))) return 'notBack';
+        const now = applyRead(project, job.readText) ?? project;
+        const state = runningState(now);
+        const { well, settles } = judgeUpdated(state, project, server, project.updateRound!, given.locale); // prettier-ignore
+        if (well) return 'ok';
+        if (!settles || stop.signal.aborted || clock() - from > SETTLE_MS) return 'unwell';
+        job.phase = 'settle';
+        await pause();
+      }
+    };
+
+    /** One server from its first part to its last. It stops at whatever does not go through. */
+    const whole = async (all: readonly (RoundStep | 'check')[]): Promise<Result> => {
+      for (const one of all) {
+        // Not needed: the updates brought no new kernel.
+        if (one === 'restart' && job.restart === false) continue;
+        job.at = one;
+        const result = one === 'check' ? await check(job.read) : await runOne(one);
+        if (result !== 'ok') return result;
+        if (one !== 'check') printed = job.output === '' ? '' : `${job.output.trimEnd()}\n\n`;
+      }
+      // Its guests are back and Ceph is as before: the page is to show that, not how it was meanwhile.
+      await readAgain(NO_BOOT);
       return 'ok';
+    };
+
+    const work = async (): Promise<Result> => {
+      if (steps) return whole(steps);
+      const result = await runOne(step);
+      // Nothing is left to do on it: whether it is well, the servers can tell at once. When they
+      // do not, it went through all the same, and the page offers to read.
+      if (result === 'ok' && (step === 'lists' || (step === 'update' && job.restart === false)))
+        await readAgain(NO_BOOT);
+      return result;
     };
     return work()
       .catch((e: unknown) => {
@@ -201,7 +275,7 @@ export class RoundRunner {
   }
 }
 
-function resultOf(r: PasswordRun): Exclude<RoundJob['result'], null | 'notBack'> {
+function resultOf(r: PasswordRun): Exclude<RoundJob['result'], null | 'notBack' | 'unwell'> {
   if (r.code === 0) return 'ok';
   if (r.failure?.kind === 'denied') return 'password';
   if (r.failure?.kind === 'hostKey') return 'noAnswer';
