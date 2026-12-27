@@ -291,9 +291,13 @@ function wizardSections(config: ProjectConfig): Section[] {
           ],
         ] as Section[])
       : []),
-    ['rooms', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
-    ['rooms', 'racks', g('racks'), 'rack cabinet serverschrank schrank höheneinheit units pdu'],
-    ['rooms', 'power', g('power')],
+    [
+      'rooms',
+      'rooms',
+      (l) => MESSAGES[l].rooms.title,
+      'rack cabinet serverschrank schrank höheneinheit units pdu room raum',
+    ],
+    ['rooms', 'power', (l) => MESSAGES[l].rooms.power.title, 'ups usv watt outage stromausfall'],
     ['operations', 'operate', g('operate')],
     ['operations', 'alerts', g('alerts')],
     ['operations', 'admins', g('admins')],

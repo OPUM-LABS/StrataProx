@@ -125,6 +125,7 @@ export const bom = {
   fcReason: (ports: number, paths: number, metro: boolean) =>
     `${ports} per server for ${paths === 1 ? '1 path' : `${paths} paths`} to the SAN${metro ? ', each zoned to both arrays' : ''}`,
   ups: (va: number) => (va ? `UPS, at least ${va} VA` : 'UPS, size open'),
+  upsOwn: (va: number) => `UPS, ${va} VA`,
   upsReason: (minutes: number) => `${minutes} minutes at full load`,
   upsCard: 'Network card for the UPS (SNMP)',
   upsCardReason: 'tells the servers when to shut down; one per UPS',

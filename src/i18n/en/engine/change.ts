@@ -635,6 +635,12 @@ export const change = {
       detail:
         'Only once the new one shows figures, if there is one. The history on the monitoring server stays.',
     },
+    upsRoomOff: {
+      title: (hosts: string) => `Stop the shutdown by the UPS on ${hosts}`,
+      detail: (hosts: string) =>
+        `No UPS is planned there any more. Afterwards a longer power failure stops ${hosts} hard.`,
+      on: (hosts: string) => `# on ${hosts}`,
+    },
     upsOff: {
       title: 'Stop the shutdown by the UPS',
       detail: 'On every server. Afterwards a longer power failure stops the servers hard.',

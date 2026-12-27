@@ -128,6 +128,7 @@ export const bom: Translation<typeof en> = {
   fcReason: (ports, paths, metro) =>
     `${ports} pro Server für ${paths === 1 ? '1 Pfad' : `${paths} Pfade`} zum SAN${metro ? ', jeder zu beiden Arrays gezont' : ''}`,
   ups: (va) => (va ? `USV, mindestens ${va} VA` : 'USV, Grösse offen'),
+  upsOwn: (va) => `USV, ${va} VA`,
   upsReason: (minutes) => `${minutes} Minuten bei voller Last`,
   upsCard: 'Netzwerkkarte für die USV (SNMP)',
   upsCardReason: 'sagt den Servern, wann sie herunterfahren; eine pro USV',

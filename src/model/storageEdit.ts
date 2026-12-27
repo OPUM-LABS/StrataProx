@@ -360,6 +360,7 @@ function renamedParts(
       ...c.network,
       naming: { ...c.network.naming, devices: turn(c.network.naming.devices)! },
     };
+  if (c.power.watts) next.power = { ...c.power, watts: turn(c.power.watts)! };
   if (c.racks) {
     const { units, feeds, place } = c.racks;
     next.racks = {

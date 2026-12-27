@@ -1,3 +1,5 @@
+import { allNodes } from './networkRenderer.ts';
+import { upsForServers } from '../model/ups.ts';
 import { plannedJobs, storageTargets } from '../model/backupTargets.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { channelsOf, goneTargets } from './notifications.ts';
@@ -9,6 +11,14 @@ import { sendsMetrics } from './monitoring.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { networkSwitches } from '../model/switches.ts';
 import { backupSwitches, qdeviceSwitches, storageSwitches, switchCount } from './switchFailure.ts';
+
+/** Servers (1-based) that hear from no UPS any more, while others still do. */
+export function withoutUps(before: ProjectConfig, after: ProjectConfig): number[] {
+  const on = (c: ProjectConfig) => new Set(upsForServers(c).flatMap((r) => r.servers));
+  const now = on(after);
+  const left = allNodes(after).map((n) => n.index);
+  return [...on(before)].filter((n) => !now.has(n) && left.includes(n));
+}
 
 /**
  * Settings that differ between a running cluster and its target outside the network and the
@@ -36,6 +46,7 @@ export type SettingArea =
   | 'encryptionOff'
   | 'monitoringOff'
   | 'upsOff'
+  | 'upsRoomOff'
   | 'sshOff'
   | 'syslogOff'
   | 'acmeOff'
@@ -113,6 +124,7 @@ export function diffSettings(
   if (watched !== 'none' && (watch === 'none' || sendsMetrics(before) !== sendsMetrics(after)))
     changes.push('monitoringOff');
   if (before.power.ups !== 'none' && after.power.ups === 'none') changes.push('upsOff');
+  else if (withoutUps(before, after).length > 0) changes.push('upsRoomOff');
 
   const had = before.security;
   const sec = after.security;

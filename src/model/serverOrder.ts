@@ -138,6 +138,8 @@ export function renumberServers(config: ProjectConfig, order: readonly number[])
       const at = order.indexOf(n);
       return at < 0 ? n : at + 1;
     });
+  if (next.power.watts)
+    next.power.watts = byServer(next.power.watts, (n) => order.indexOf(n) + 1 || n);
   if (next.switchFaces)
     next.switchFaces = facesWith(next.switchFaces, (n) => order.indexOf(n) + 1 || n);
   if (next.order) next.order = orderWith(next.order, (n) => order.indexOf(n) + 1 || n);
@@ -193,6 +195,7 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
     if (storage.mainNodes.length === 0) delete storage.mainNodes;
   }
   if (next.racks) next.racks = racksWith(next.racks, (n) => (n <= count ? n : null));
+  if (next.power.watts) next.power.watts = byServer(next.power.watts, (n) => (n <= count ? n : null)); // prettier-ignore
   if (next.switchFaces)
     next.switchFaces = facesWith(next.switchFaces, (n) => (n <= count ? n : null));
   if (next.order) next.order = orderWith(next.order, (n) => (n <= count ? n : null));

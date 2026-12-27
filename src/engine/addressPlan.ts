@@ -1,3 +1,5 @@
+import { upsRooms, withRoomUps } from '../model/ups.ts';
+import { deviceLabel } from './deviceList.ts';
 import { usesPbs } from '../model/backupTargets.ts';
 import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -23,6 +25,7 @@ export type DeviceRef =
   | { kind: 'qdevice' }
   | { kind: 'pbs' }
   | { kind: 'offsite' }
+  | { kind: 'ups'; room: 'a' | 'b'; index: number }
   /** A NAS or a SAN portal; `extra` = index in `storage.extra`, undefined for the main one. */
   | { kind: 'nas' | 'portal'; extra?: number; index: number };
 
@@ -110,6 +113,13 @@ export function planDevices(
   // At another place: it is only here so its address stands with the others.
   if (usesPbs(config) && offsiteCopy && offsiteAddress)
     add('offsite', { kind: 'offsite' }, withName(config, M.oob.offsite, 'offsite'), null, offsiteAddress); // prettier-ignore
+  // Only one that was entered: with USB, or before it is bought, there is none.
+  if (config.power.connection === 'network')
+    for (const { room, names, addresses } of upsRooms(config))
+      names.forEach((key, index) => {
+        if (addresses[index])
+          add(key, { kind: 'ups', room, index }, withName(config, deviceLabel(config, key, locale), key), management, addresses[index]); // prettier-ignore
+      });
   const storage = networkOf(plan, 'storage') ?? management;
   for (const p of planStorages(config)) {
     const key = p.main ? 'main' : `extra-${p.index}`;
@@ -167,7 +177,12 @@ export function withDeviceAddresses(
     if (ref.kind === 'qdevice') next.cluster.qdeviceAddress = address;
     else if (ref.kind === 'pbs') next.backup.pbsAddress = address;
     else if (ref.kind === 'offsite') next.backup.offsiteAddress = address;
-    else {
+    else if (ref.kind === 'ups') {
+      const addresses = [...(next.power.rooms?.[ref.room]?.addresses ?? ['', ''])];
+      while (addresses.length <= ref.index) addresses.push('');
+      addresses[ref.index] = address;
+      next.power = withRoomUps(next, ref.room, { addresses }).power;
+    } else {
       const list =
         ref.extra === undefined
           ? next.storage.sharedAddresses

@@ -1,0 +1,72 @@
+import type { ProjectConfig, QdeviceRoom, ServerRoom } from './schema.ts';
+import { isMetro } from './derive.ts';
+import { planStorages } from './extraStorage.ts';
+import { withSwitchRoom } from './switchEdit.ts';
+import { indexOfKey } from './switches.ts';
+
+/**
+ * Which room a device stands in, by its key among the devices (`server-1`, `nas-nas`, `pbs` …):
+ * the racks, the room cards and the names use the same. Pure.
+ */
+
+type Config = ProjectConfig;
+
+const storageOf = (c: Config, key: string) =>
+  planStorages(c).find((p) => key === `nas-${p.id}` || key === `san-${p.id}`);
+
+/** Why a device cannot go to the other room, or null. */
+export function roomFixed(c: Config, key: string): 'ups' | 'fc' | 'pair' | 'mirror' | null {
+  if (key.startsWith('ups')) return 'ups';
+  // They stand with the switches they were planned with, one for each path.
+  if (/^fc-/.test(key)) return 'fc';
+  // The second one of a pair goes where the first one is not.
+  if (key === 'router-2') return 'pair';
+  if (isMetro(c.storage) && /^san-.+[AB]$/.test(key) && !storageOf(c, key)) return 'mirror';
+  return null;
+}
+
+/** The device in another room; its place in a rack is free again. */
+export function withDeviceRoom(c: Config, key: string, room: QdeviceRoom): Config {
+  if (roomFixed(c, key)) return c;
+  const next = placedIn(c, key, room);
+  if (next === c || !next.racks?.place?.[key]) return next;
+  const place = { ...next.racks.place };
+  delete place[key];
+  return { ...next, racks: { ...next.racks, place } };
+}
+
+function placedIn(c: Config, key: string, to: QdeviceRoom): Config {
+  const rooms = (patch: Partial<Config['rooms']>): Config => ({
+    ...c,
+    rooms: { ...c.rooms, ...patch },
+  });
+  if (key === 'qdevice') return rooms({ qdevice: to });
+  if (to === 'c') return c;
+  const room: ServerRoom = to;
+  const server = /^server-(\d+)$/.exec(key);
+  if (server) {
+    const count = c.cluster.deployment === 'cluster' ? c.cluster.nodeCount : 1;
+    const servers = Array.from({ length: count }, (_, i) => c.rooms.servers[i] ?? 'a');
+    servers[Number(server[1]) - 1] = room;
+    return rooms({ servers });
+  }
+  const sw = indexOfKey(key);
+  if (sw !== null) return withSwitchRoom(c, sw, room);
+  if (key === 'router') return rooms({ router: room });
+  if (key === 'pbs' || key === 'veeam') return rooms({ backup: room });
+  if (c.racks?.own?.some((o) => o.id === key))
+    return {
+      ...c,
+      racks: { ...c.racks, own: c.racks.own.map((o) => (o.id === key ? { ...o, room } : o)) },
+    };
+  const p = storageOf(c, key);
+  if (!p) return c;
+  if (p.index === undefined) return rooms({ storage: room });
+  return {
+    ...c,
+    storage: {
+      ...c.storage,
+      extra: c.storage.extra.map((e, i) => (i === p.index ? { ...e, room } : e)),
+    },
+  };
+}

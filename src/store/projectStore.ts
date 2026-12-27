@@ -157,6 +157,8 @@ export interface ProjectState extends ProjectData {
   /** What is plugged in where; undefined = no switch is drawn. */
   setSwitchFaces: (faces: SwitchFacesConfig | undefined) => void;
   /** Where things stand in the racks; `undefined` in it = as suggested. */
+  /** An edit of model/roomEdit.ts or model/ups.ts. */
+  changeRooms: (edit: (c: Config) => Config, quiet?: boolean) => void;
   updateRacks: (patch: { [K in keyof RacksConfig]?: RacksConfig[K] | undefined }) => void;
   /** What the Documentation page was set to. */
   updateReport: (patch: Partial<Config['report']>) => void;
@@ -603,6 +605,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updatePower: (patch) => setConfig((c) => ({ ...c, power: { ...c.power, ...patch } })),
           updateMonitoring: (patch) =>
             setConfig((c) => ({ ...c, monitoring: { ...c.monitoring, ...patch } })),
+          changeRooms: (edit, quiet = false) => setConfig(edit, quiet),
           // Nothing on the servers depends on it, so it is no edit of a cluster that runs.
           updateRacks: (patch) =>
             setConfig((c) => {

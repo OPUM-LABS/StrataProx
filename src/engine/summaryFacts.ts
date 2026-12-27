@@ -1,3 +1,4 @@
+import { leastRuntime } from '../model/ups.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { hostName } from '../model/naming.ts';
 import { guestVlans } from './guestVlans.ts';
@@ -242,7 +243,7 @@ export function summaryFacts(
         [L.security, security.join(', ') || v.none],
         ...(config.power.ups === 'none'
           ? []
-          : ([[L.ups, v.ups(powerPlan(config)!.count, config.power.runtimeMin)]] as [
+          : ([[L.ups, v.ups(powerPlan(config)!.count, leastRuntime(config))]] as [
               string,
               string,
             ][])),

@@ -181,6 +181,20 @@ export const backup = {
     detail:
       'In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down.',
   },
+  'power.ups-small': {
+    label: 'The UPS is large enough',
+    title: 'The UPS is too small',
+    tight: 'The UPS has nothing to spare',
+    needs: (room: string, va: number, watts: number, need: number) =>
+      `${room ? `${/^[AB]$/.test(room) ? `Room ${room}` : room}: ` : ''}${watts} W hang on a UPS of ${va} VA; about ${need} VA are right.`,
+    what: 'A UPS that carries too much switches off when the power fails, and everything on it stops hard. Plan a larger one, or take devices off it.',
+  },
+  'power.room-without-ups': {
+    label: 'Every room has a UPS',
+    title: (room: string) => `${/^[AB]$/.test(room) ? `Room ${room}` : room} has no UPS`,
+    detail:
+      'The other room has one. When the power fails, these stop hard at once, and the servers on battery lose what they need from here:',
+  },
   'power.short-runtime': {
     label: 'The battery lasts long enough',
     title: (minutes: number) => `A battery for ${minutes} minutes is short`,

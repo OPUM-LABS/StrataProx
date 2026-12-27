@@ -525,9 +525,13 @@ export function billOfMaterials(
   }
   const power = powerPlan(config);
   if (power) {
-    // The same size everywhere: the larger room decides.
-    const va = Math.max(...power.rooms.map((r) => r.va ?? 0));
-    add('ups', 'rack', power.count, t.ups(va), t.upsReason(config.power.runtimeMin), va ? {} : { open: { step: 'rooms', field: 'power.serverWatts' } }); // prettier-ignore
+    // The same size everywhere: the larger room decides, unless somebody gave a room its own.
+    const usual = power.rooms.filter((r) => !r.own);
+    const va = Math.max(0, ...usual.map((r) => r.va ?? 0));
+    const minutes = (rooms: typeof power.rooms) => Math.max(0, ...rooms.map((r) => r.runtimeMin));
+    add('ups', 'rack', sum(usual.map((r) => r.ups.length)), t.ups(va), t.upsReason(minutes(usual)), va ? {} : { open: { step: 'rooms', field: 'power.serverWatts' } }); // prettier-ignore
+    for (const r of power.rooms.filter((x) => x.own))
+      add(`ups-${r.room}`, 'rack', r.ups.length, t.upsOwn(r.va!), t.upsReason(r.runtimeMin));
     if (config.power.connection === 'network')
       add('ups-card', 'rack', power.count, t.upsCard, t.upsCardReason);
   }

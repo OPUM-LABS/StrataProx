@@ -183,6 +183,20 @@ export const backup: Translation<typeof en> = {
     detail:
       'Bei einem Stromausfall stoppen alle Server im selben Moment hart; da hilft keine Redundanz im Cluster. Zuletzt geschriebene Daten können verloren gehen. Eine USV gibt ihnen Zeit zum Herunterfahren.',
   },
+  'power.ups-small': {
+    label: 'Die USV ist gross genug',
+    title: 'Die USV ist zu klein',
+    tight: 'Die USV hat keine Reserve',
+    needs: (room, va, watts, need) =>
+      `${room ? `${/^[AB]$/.test(room) ? `Raum ${room}` : room}: ` : ''}${watts} W hängen an einer USV mit ${va} VA; richtig sind etwa ${need} VA.`,
+    what: 'Eine überlastete USV schaltet ab, wenn der Strom ausfällt, und alles daran stoppt hart. Plane eine grössere oder nimm Geräte weg.',
+  },
+  'power.room-without-ups': {
+    label: 'Jeder Raum hat eine USV',
+    title: (room) => `${/^[AB]$/.test(room) ? `Raum ${room}` : room} hat keine USV`,
+    detail:
+      'Der andere Raum hat eine. Fällt der Strom aus, stoppen diese Geräte sofort hart, und den Servern auf Batterie fehlt, was sie von hier brauchen:',
+  },
   'power.short-runtime': {
     label: 'Die Batterie hält lange genug',
     title: (minutes) => `Eine Batterie für ${minutes} Minuten ist knapp`,

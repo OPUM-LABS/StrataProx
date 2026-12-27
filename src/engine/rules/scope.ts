@@ -1,3 +1,6 @@
+import { upsForServers, upsRooms } from '../../model/ups.ts';
+import { roomWatts } from '../power.ts';
+import { designDevices } from '../rackPlan.ts';
 import { storageTargets } from '../../model/backupTargets.ts';
 import { roomForBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
@@ -137,6 +140,10 @@ const APPLIES: Record<string, Applies> = {
   'migration.vsan': (c) => c.migration.source === 'vmware',
   'rooms.rack-full': (c) => c.racks !== undefined && c.racks.use !== 'none',
   'power.short-runtime': (c) => c.power.ups !== 'none',
+  // Without a size of its own it is always as large as it has to be.
+  'power.ups-small': (c) => upsRooms(c).some((r) => r.va !== null),
+  'power.room-without-ups': (c) =>
+    c.power.ups !== 'none' && new Set(designDevices(c).map((d) => d.room)).size > 1,
 };
 
 type Missing = (c: ProjectConfig) => string | null;
@@ -187,7 +194,10 @@ const NEEDS: Record<string, Missing> = {
   // Without a size there is nothing to compare; the card of the target asks for it.
   'backup.storage-size': (c) =>
     storageTargets(c).some((p) => roomForBackups(c, p.id) === 0) ? 'backup.solution' : null,
-  'power.short-runtime': (c) => (c.power.serverWatts === 0 ? 'power.serverWatts' : null),
+  'power.short-runtime': (c) =>
+    upsForServers(c).some((r) => roomWatts(c, r.room) === null) ? 'power.serverWatts' : null,
+  'power.ups-small': (c) =>
+    upsRooms(c).some((r) => roomWatts(c, r.room) === null) ? 'power.serverWatts' : null,
   'network.switch-ports': (c) =>
     !c.switchFaces && c.network.switch.portsPerSwitch === 0
       ? 'network.switch.portsPerSwitch'

@@ -16,7 +16,14 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['backup.offsite-building', 'backup.short-retention', 'backup.datastore-size'],
     ...['backup.storage-size', 'backup.night'],
     ...['live.guest-backup', 'live.guest-disks', 'live.folder-backup', 'live.backup-server'],
-    ...['live.folder-optional', 'live.ssd-wear', 'live.ceph-health', 'power.no-ups'],
+    ...[
+      'live.folder-optional',
+      'live.ssd-wear',
+      'live.ceph-health',
+      'power.no-ups',
+      'power.ups-small',
+      'power.room-without-ups',
+    ],
     ...['live.ceph-copies'],
   ],
   /** Guests or the whole cluster stop. */

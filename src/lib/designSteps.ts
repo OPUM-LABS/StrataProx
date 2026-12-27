@@ -9,6 +9,8 @@ const SHOWN_IN: readonly [RegExp, WizardStep][] = [
     /^(meta\.(mode|purpose)|cluster\.(deployment|nodeCount|clusterName|qdevice|qdeviceDualUplink)|inventory)$/,
     'servers',
   ],
+  // Decided with the copy itself.
+  [/^rooms\.offsite$/, 'backup'],
   [/^storage\.(dedicatedStorageNetwork|storageTopology|meshMode)$/, 'network'],
   [/^backup\.features\.vlanAwareBridges$/, 'network'],
   [/^(backup\.features|migration)\./, 'cluster'],

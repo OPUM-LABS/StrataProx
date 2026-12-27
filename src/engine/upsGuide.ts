@@ -1,3 +1,4 @@
+import { upsForServers } from '../model/ups.ts';
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -101,7 +102,7 @@ export function suggestedChoice(
     name: known ?? (station ? 'ecoflow' : 'ups1'),
     at: at.host,
     on: servers.map((s) => s.host),
-    address: '',
+    address: upsForServers(config)[0]?.addresses[0] ?? '',
     device: 'synology',
   };
 }

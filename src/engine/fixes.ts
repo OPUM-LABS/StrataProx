@@ -1,3 +1,4 @@
+import { leastRuntime, withRuntime } from '../model/ups.ts';
 import { builtConfig } from './asBuilt.ts';
 import { isInUse } from '../lib/inUse.ts';
 import { channelsOf, withChannels } from './notifications.ts';
@@ -62,7 +63,7 @@ const COUNTS = {
   moreOsds: (c: ProjectConfig) => c.storage.ceph.osdsPerNode,
   moreDisks: (c: ProjectConfig) => c.storage.zfs.disksPerNode,
   datastore: (c: ProjectConfig) => c.backup.pbsDiskTb,
-  battery: (c: ProjectConfig) => c.power.runtimeMin,
+  battery: (c: ProjectConfig) => leastRuntime(c),
 } satisfies Partial<Record<FixId, (c: ProjectConfig) => number>>;
 export type CountedFix = keyof typeof COUNTS;
 export const isCounted = (id: FixId): id is CountedFix => Object.hasOwn(COUNTS, id);
@@ -273,8 +274,8 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   sshKeys: (c) => ({ ...c, security: { ...c.security, sshKeysOnly: true } }),
   ups: (c) => ({ ...c, power: { ...c.power, ups: 'one' } }),
   battery: (c, solved) => {
-    const next = (runtimeMin: number): Config => ({ ...c, power: { ...c.power, runtimeMin } });
-    const min = first([10, 15, 20, 30, 45, 60], (m) => m > c.power.runtimeMin && solved(next(m)));
+    const next = (runtimeMin: number): Config => withRuntime(c, runtimeMin);
+    const min = first([10, 15, 20, 30, 45, 60], (m) => m > leastRuntime(c) && solved(next(m)));
     return min ? next(min) : null;
   },
   subscription: (c) => withBackup(c, { repository: 'enterprise' }),

@@ -1,8 +1,10 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isTwoSites, serversAt, siteName } from '../model/derive.ts';
+import { roomName } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ProjectConfig, ServerRoom } from '../model/schema.ts';
+import { serversIn, upsForServers, upsRooms } from '../model/ups.ts';
+import { designDevices } from './rackPlan.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -22,15 +24,20 @@ const VMS_FILE = '/root/strataprox-vms';
 const CTS_FILE = '/root/strataprox-cts';
 
 export interface PowerRoom {
+  room: ServerRoom;
   /** '' with a single room. */
   name: string;
   hosts: NodeInfo[];
   /** Names of its UPSs in NUT. */
   ups: string[];
-  /** Watts of everything in the room; null when the servers' are not given. */
+  /** Watts of everything in the room; null when those of a server are not given. */
   watts: number | null;
-  /** Size of each UPS; with two, each can carry the whole room. */
+  /** Size of each UPS, as entered or as needed; with two, each can carry the whole room. */
   va: number | null;
+  /** The size was entered: it is what is there, not what is needed. */
+  own: boolean;
+  runtimeMin: number;
+  addresses: string[];
 }
 
 export interface PowerPlan {
@@ -38,27 +45,64 @@ export interface PowerPlan {
   count: number;
 }
 
+/** What a UPS of this size carries in watts. */
+export const wattsOfVa = (va: number): number => va * POWER_FACTOR;
+/** Its size for this load, with room to spare. */
+export const vaFor = (watts: number): number =>
+  Math.ceil(watts / UPS_FILL / POWER_FACTOR / 100) * 100;
+/** The watts it is planned for: more leaves nothing to spare. */
+export const wellFilled = (va: number): number => wattsOfVa(va) * UPS_FILL;
+
+/**
+ * What a room draws: the devices with a number of their own, the servers without one by the
+ * number for all, and the rest of the room as one. Null when a server's is not given, or nothing.
+ */
+export function roomWatts(config: ProjectConfig, room: ServerRoom): number | null {
+  const { serverWatts, otherWatts, watts = {} } = config.power;
+  let sum = otherWatts;
+  for (const node of serversIn(config, room)) {
+    const w = watts[`server-${node}`] ?? serverWatts;
+    if (w === 0) return null;
+    sum += w;
+  }
+  if (Object.keys(watts).length > 0)
+    for (const d of designDevices(config))
+      if (d.room === room && d.kind !== 'server') sum += watts[d.key] ?? 0;
+  for (const o of config.racks?.own ?? []) if (o.room === room) sum += watts[o.id] ?? 0;
+  return sum || null;
+}
+
 /** Null when no UPS is planned. */
 export function powerPlan(config: ProjectConfig): PowerPlan | null {
-  const { ups, serverWatts, otherWatts } = config.power;
-  if (ups === 'none') return null;
-  const perRoom = ups === 'two' ? 2 : 1;
+  const rooms = upsRooms(config);
+  if (rooms.length === 0) return null;
   const nodes = allNodes(config);
-  const sites = isTwoSites(config) ? ([0, 1] as const) : ([null] as const);
-  const rooms = sites.map((site): PowerRoom => {
-    const here = site === null ? null : new Set(serversAt(config, site));
-    const hosts = nodes.filter((n) => here === null || here.has(n.index));
-    const watts = serverWatts > 0 ? hosts.length * serverWatts + otherWatts : null;
-    const prefix = site === null ? 'ups' : site === 0 ? 'ups-a' : 'ups-b';
-    return {
-      name: site === null ? '' : siteName(config, site),
-      hosts,
-      ups: Array.from({ length: perRoom }, (_, i) => `${prefix}${i + 1}`),
-      watts,
-      va: watts === null ? null : Math.ceil(watts / UPS_FILL / POWER_FACTOR / 100) * 100,
-    };
-  });
-  return { rooms, count: rooms.length * perRoom };
+  // With one UPS place for all servers, nobody has to be told which room is meant.
+  const named = rooms.some((r) => r.names[0]!.startsWith('ups-'));
+  return {
+    rooms: rooms.map((r): PowerRoom => {
+      const watts = roomWatts(config, r.room);
+      return {
+        room: r.room,
+        name: named ? roomName(config, r.room) : '',
+        hosts: nodes.filter((n) => r.servers.includes(n.index)),
+        ups: r.names,
+        watts,
+        va: r.va ?? (watts === null ? null : vaFor(watts)),
+        own: r.va !== null,
+        runtimeMin: r.runtimeMin,
+        addresses: r.addresses,
+      };
+    }),
+    count: rooms.reduce((n, r) => n + r.names.length, 0),
+  };
+}
+
+/** The same with those only whose servers hear from it: the rest carries other devices. */
+export function serverPower(config: ProjectConfig): PowerPlan | null {
+  if (upsForServers(config).length === 0) return null;
+  const rooms = powerPlan(config)!.rooms.filter((r) => r.hosts.length > 0);
+  return { rooms, count: rooms.reduce((n, r) => n + r.ups.length, 0) };
 }
 
 /** HA moves guests and Ceph needs its servers: both must be told before all of them go. */
@@ -78,7 +122,7 @@ export function powerFiles(
   locale: Locale = 'en',
 ): PowerFile[] {
   const t = MESSAGES[locale].engine.checklist['power.ups'];
-  const power = powerPlan(config);
+  const power = serverPower(config);
   if (!power) return [];
   const usb = config.power.connection === 'usb';
   const { rooms } = power;
@@ -90,26 +134,33 @@ export function powerFiles(
       code: lines.join('\n') + '\n',
       download: `${path.split('/').at(-1)!}${tag ? `.${tag}` : ''}`,
     });
-  const driver = (name: string, ups: number) => [
-    `[${name}]`,
-    ...(usb
-      ? [
-          '  driver = usbhid-ups',
-          '  port = auto',
-          ...(config.power.ups === 'two' ? [`  serial = <SERIAL-UPS${ups}>`] : []),
-        ]
-      : ['  driver = snmp-ups', `  port = <IP-${name}>`, '  community = <SNMP-COMMUNITY>']),
-    `  # ${t.lowComment(SHUTDOWN_MIN)}`,
-    '  ignorelb',
-    '  override.battery.charge.low = 20',
-    `  override.battery.runtime.low = ${SHUTDOWN_MIN * 60}`,
-  ];
+  const driver = ({ ups: names, addresses }: PowerRoom, k: number) => {
+    const name = names[k]!;
+    return [
+      `[${name}]`,
+      ...(usb
+        ? [
+            '  driver = usbhid-ups',
+            '  port = auto',
+            ...(names.length > 1 ? [`  serial = <SERIAL-UPS${k + 1}>`] : []),
+          ]
+        : [
+            '  driver = snmp-ups',
+            `  port = ${addresses[k] || `<IP-${name}>`}`,
+            '  community = <SNMP-COMMUNITY>',
+          ]),
+      `  # ${t.lowComment(SHUTDOWN_MIN)}`,
+      '  ignorelb',
+      '  override.battery.charge.low = 20',
+      `  override.battery.runtime.low = ${SHUTDOWN_MIN * 60}`,
+    ];
+  };
   // With HA across two rooms, a server also asks whether the other room still has power.
   const asksOther = rooms.length > 1 && config.cluster.haRequired;
 
   rooms.forEach((room, r) => {
     const other = rooms[1 - r];
-    const tag = room.name && `room-${r === 0 ? 'a' : 'b'}`;
+    const tag = room.name && `room-${room.room}`;
     const where = room.name && t.room(room.name);
     const primary = room.hosts[0]!;
     const others = room.hosts.slice(1);
@@ -129,8 +180,8 @@ export function powerFiles(
     add('/etc/nut/nut.conf', [`MODE=${usb ? 'netserver' : 'standalone'}`], on, suffix);
     add(
       '/etc/nut/ups.conf',
-      [...room.ups, ...(!usb && asksOther && other ? other.ups : [])].flatMap((u, i) =>
-        driver(u, (i % 2) + 1),
+      [room, ...(!usb && asksOther && other ? [other] : [])].flatMap((x) =>
+        x.ups.flatMap((_, k) => driver(x, k)),
       ),
       on,
       suffix,

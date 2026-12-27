@@ -164,7 +164,7 @@ describe('a section in one line', () => {
           'networks',
         ],
         ...['storage', 'disks', 'backup', 'alerts', 'admins'],
-        ...['racks', 'power'],
+        ...['rooms', 'power'],
       ].sort(),
     );
     expect(infos.rooms!.text).toBe('everything in one room');
@@ -228,7 +228,7 @@ describe('the order of the steps', () => {
       'OobSection',
     ],
     backup: ['BackupStep', 'BackupTargets', 'BackupJobs', 'BackupNight'],
-    rooms: ['RoomsStep', 'RoomsSection', 'RacksSection', 'PowerSection'],
+    rooms: ['RoomsStep', 'RoomsSection', 'PowerSection'],
     operations: ['OperationsStep', 'MonitoringSection'],
   };
 
@@ -474,7 +474,7 @@ describe('the summary after the last step', () => {
         'disks',
         'ports',
       ],
-      ...['switch-ports', 'networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
+      ...['switch-ports', 'networks', 'backup', 'rooms', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';

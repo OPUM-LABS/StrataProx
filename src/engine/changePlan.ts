@@ -49,6 +49,7 @@ import {
   type SettingArea,
   type UnplannedSetting,
   cardChange,
+  withoutUps,
 } from './settingsChange.ts';
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
 import { NOTIFY_TARGET, channelsOf, goneTargets, targetName } from './notifications.ts';
@@ -1331,6 +1332,14 @@ export function buildChangePlan(
             ? [`pvesh delete /cluster/metrics/server/${METRICS_ID}`]
             : [`pveum user delete ${MONITOR_USER}`],
         );
+      case 'upsRoomOff': {
+        const hosts = allNodes(target).filter((n) => withoutUps(before, target).includes(n.index));
+        const names = hosts.map((n) => n.hostname).join(', ');
+        return step(id, 'power', x.upsRoomOff.title(names), x.upsRoomOff.detail(names), [
+          `apt purge -y nut nut-client nut-server nut-snmp   ${x.upsRoomOff.on(names)}`,
+          `rm -f ${POWERDOWN_SCRIPT}   ${x.upsRoomOff.on(names)}`,
+        ]);
+      }
       case 'upsOff':
         return step(id, 'power', x.upsOff.title, x.upsOff.detail, [
           `apt purge -y nut nut-client nut-server nut-snmp   ${x.onEvery}`,

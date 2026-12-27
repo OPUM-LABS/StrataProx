@@ -55,23 +55,11 @@ export const wizard = {
       title: 'Rooms',
       description:
         'A room has its own power and fire protection: a server room, a rack room or a building. Whatever stands in a room fails with it. With servers in rooms A and B the cluster survives losing one room; the QDevice then belongs in room C.',
-      namesTitle: 'Names',
       name: (letter: string) => `Room ${letter}`,
       namePlaceholder: (letter: string) =>
         `e.g. ${({ A: 'DC North', B: 'DC South', C: 'Utility room', D: 'Branch office' } as Record<string, string>)[letter] ?? ''}`,
-      roomHint: {
-        a: 'Servers, switches, storage, backup',
-        b: 'Servers, switches, storage, backup',
-        c: 'Only for the QDevice',
-        d: 'Only for the offsite copy',
-      },
-      namesHint:
-        'Optional. The plan, the diagram and the failure scenarios use the names; left empty, the letter stays. A room counts once something stands in it.',
       roomOption: (name: string) => (name.length === 1 ? `Room ${name}` : name),
       placeTitle: 'What stands where?',
-      placeHint:
-        'The diagram draws every room in use as an area; a room failure takes everything in it.',
-      serversLabel: 'Servers',
       parts: {
         switch: 'Switch',
         switchOf: (letter: string) => `Switch ${letter}`,
@@ -80,7 +68,6 @@ export const wizard = {
         router: 'Firewall or router',
         offsite: (room: string) => `Offsite copy (${room})`,
       },
-      routerPair: 'The first one. With servers in both rooms, the second one stands in the other.',
       between: {
         title: 'What connects the two rooms?',
         text: (fibres: number, other: number) =>
@@ -104,8 +91,6 @@ export const wizard = {
         fibresHint: 'As told by whoever looks after the line; empty = not known.',
         less: 'Every server has a cable to both switches, so these cross. Two switches in each room, joined by two or four fibres, need far fewer lines; StrataProx plans two switches in all, so ask your network supplier for it.',
       },
-      offsiteBuilding: 'In the building',
-      offsiteExternal: 'Outside',
     },
   },
   serverMark: {
@@ -789,8 +774,6 @@ export const wizard = {
       security: 'Security',
       monitoring: 'Monitoring',
       switchPorts: 'Switches',
-      racks: 'Racks',
-      power: 'Power & UPS',
     },
     questions: {
       vmNetworks: 'Which networks can the VMs use?',
@@ -803,8 +786,6 @@ export const wizard = {
       security: 'How is access hardened?',
       monitoring: 'What records and watches the servers?',
       switchPorts: 'Which switches are there, and what is plugged in where?',
-      racks: 'Do the devices stand in a rack?',
-      power: 'What happens in a power failure?',
     },
   },
   /** The cables of the ports, in the port picture and on the order list. */
@@ -942,7 +923,6 @@ export const wizard = {
     bandsOff: 'Show every unit',
     bandsOn: (n: number) => `Show ${n} and more free units as one`,
     unitShort: 'U',
-    picture: 'What goes where',
     how: 'Drag a device to another place, or click it to change its height and more. Heights are suggestions until you know the models.',
     byApp: 'Arranged by StrataProx',
     byYou: 'Arranged by hand',
@@ -954,13 +934,11 @@ export const wizard = {
         : `${all} ${all === 1 ? 'unit is' : 'units are'} free${largest < all ? `, at most ${largest} in one piece` : ''}`,
     strips: (count: number, outlets: number) =>
       `${count === 1 ? '1 power strip' : `${count} power strips`}, ${outlets} outlet${outlets === 1 ? '' : 's'} in use${count === 1 ? '' : ' on each'}`,
-    watts: (watts: string) => `about ${watts} W in this room`,
     name: 'Name of the rack',
     height: 'Height of the rack (units)',
     settingsShort: 'Settings',
     settings: (rack: string) => `Settings of ${rack}`,
     addRack: 'Add a rack',
-    addRackIn: (room: string) => `Add a rack: ${room}`,
     removeRack: (rack: string) => `Remove ${rack}`,
     deviceAria: (name: string, rack: string, from: number, to: number) =>
       `${name}, ${rack}, ${from === to ? `unit ${from}` : `units ${from} to ${to}`}`,
@@ -982,7 +960,6 @@ export const wizard = {
     newTaken: 'Occupied',
     newOwn: 'Patch panel',
     ownName: 'Name',
-    room: 'Room',
     remove: (name: string) => `Remove ${name}`,
     orderHint:
       'Rails, power cables and power strips are not on the list: nobody has said whether there is a rack.',
@@ -1432,14 +1409,11 @@ ${
     },
     power: {
       ups: 'UPS',
-      draw: 'What everything draws',
-      wattsPerRoom: 'Other devices count in each of the two rooms.',
       options: {
         none: { label: 'No UPS', description: 'A power failure stops everything hard.' },
         one: { label: 'One', description: 'One power supply on the UPS, one on the mains.' },
         two: { label: 'Two', description: 'Each power supply on its own UPS; one can fail.' },
       },
-      perRoom: 'This many in each of the two rooms.',
       connection: 'How the servers hear from it',
       network: 'Network card',
       usb: 'USB to one server',
@@ -1459,12 +1433,9 @@ ${
           `These servers do not tell what they draw: ${hosts}. A power meter at the socket does.`,
       },
       otherWatts: 'Other devices (W)',
-      otherWattsHint: 'Switches, storage, firewall and router; per room.',
       runtime: 'Minutes on battery',
-      runtimeHint: 'At full load. The servers need the last 10 to shut down.',
       size: (count: number, va: string) =>
         `${count === 1 ? 'A UPS' : `${count} UPSs, each`} with at least ${va} VA.`,
-      sizeOpen: 'Enter the watts per server to get the size.',
     },
     monitoring: {
       system: 'Monitoring system',

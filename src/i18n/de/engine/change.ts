@@ -639,6 +639,12 @@ export const change: Translation<typeof en> = {
       detail:
         'Erst wenn die neue Werte zeigt, falls es eine gibt. Der Verlauf auf dem Monitoring-Server bleibt.',
     },
+    upsRoomOff: {
+      title: (hosts) => `Das Herunterfahren durch die USV auf ${hosts} beenden`,
+      detail: (hosts) =>
+        `Dort ist keine USV mehr geplant. Danach stoppt ein längerer Stromausfall ${hosts} hart.`,
+      on: (hosts) => `# auf ${hosts}`,
+    },
     upsOff: {
       title: 'Das Herunterfahren durch die USV beenden',
       detail: 'Auf jedem Server. Danach stoppt ein längerer Stromausfall die Server hart.',

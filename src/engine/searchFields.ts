@@ -165,7 +165,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'rooms.servers',
     step: 'rooms',
     label: (t) => t.wizard.cluster.sites.placeTitle,
-    words: 'room site fire datacenter raum brandabschnitt standort rechenzentrum',
+    words: 'room name move device site fire datacenter raum brandabschnitt standort rechenzentrum',
   },
   {
     field: 'backup.repository',
@@ -783,7 +783,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'racks.use',
     step: 'rooms',
-    label: (t) => t.wizard.guide.titles.racks,
+    label: (t) => t.rooms.racks,
     words:
       'rack cabinet serverschrank schrank höheneinheit he units u pdu steckdosenleiste rails schienen',
   },
@@ -798,19 +798,17 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'rooms',
     label: (t) => t.wizard.backup.power.serverWatts,
     words: 'ups usv watt power strom',
-    ...ups,
   },
   {
     field: 'power.otherWatts',
     step: 'rooms',
-    label: (t) => t.wizard.backup.power.otherWatts,
+    label: (t) => t.rooms.power.rest,
     words: 'ups usv watt power strom',
-    ...ups,
   },
   {
     field: 'power.runtimeMin',
     step: 'rooms',
-    label: (t) => t.wizard.backup.power.runtime,
+    label: (t) => t.rooms.ups.runtime,
     words: 'ups usv battery batterie akku',
     ...ups,
   },
@@ -950,10 +948,5 @@ export const NOT_SEARCHED: Record<string, string> = {
   'storage.sanMirror.witness': 'a follow-up question',
   'windows.basis': 'a follow-up question',
   'rooms.between': 'only with two rooms',
-  'rooms.storage': 'in the table of rooms',
-  'rooms.oob': 'in the table of rooms',
-  'rooms.router': 'in the table of rooms',
-  'rooms.backup': 'in the table of rooms',
-  'rooms.qdevice': 'in the table of rooms',
-  'rooms.offsite': 'in the table of rooms',
+  'rooms.offsite': 'part of the offsite copy',
 };

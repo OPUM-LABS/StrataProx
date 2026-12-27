@@ -65,7 +65,7 @@ import {
 import { exportFolder, pathPs } from './moves.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
-import { powerPlan, powerReturnCommands } from './power.ts';
+import { powerPlan, serverPower, powerReturnCommands } from './power.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -218,18 +218,19 @@ const STEPS: StepDef[] = [
     build: (x) => {
       const t = x.t['prep.power'];
       const { rooms } = powerPlan(x.c)!;
-      const two = x.c.power.ups === 'two';
+      // Both kinds at once: each room then says its own below.
+      const two = rooms.every((r) => r.ups.length === 2);
       return {
         title: t.title,
-        detail: t.detail(two, x.c.power.runtimeMin),
+        detail: t.detail(two, Math.max(...rooms.map((r) => r.runtimeMin))),
         commands: rooms
           .flatMap((r) => [
             ...(r.name ? [`# ${t.room(r.name)}`] : []),
             ...(r.va === null
               ? [t.unknownSize(r.ups.join(', '))]
-              : r.ups.map((u) => t.size(u, r.va!, r.watts!))),
+              : r.ups.map((u) => (r.own ? t.sizeOwn(u, r.va!, r.watts) : t.size(u, r.va!, r.watts!)))), // prettier-ignore
             t.supply(1, r.ups[0]!),
-            two ? t.supply(2, r.ups[1]!) : t.mains,
+            r.ups[1] ? t.supply(2, r.ups[1]) : t.mains,
           ])
           .join('\n'),
         listing: { title: t.listing, download: 'strataprox-power.txt' },
@@ -1264,15 +1265,18 @@ const STEPS: StepDef[] = [
   {
     id: 'validate.power',
     phase: 'validate',
-    when: (x) => x.c.power.ups !== 'none',
+    when: (x) => serverPower(x.c) !== null,
     build: (x) => {
       const t = x.t['validate.power'];
       const back = powerReturnCommands(x.c, t);
       return {
         title: t.title,
-        detail: t.detail(x.d.isCluster, powerPlan(x.c)!.rooms.length > 1 && x.c.cluster.haRequired),
+        detail: t.detail(
+          x.d.isCluster,
+          serverPower(x.c)!.rooms.length > 1 && x.c.cluster.haRequired,
+        ),
         commands: [
-          `upsc ${powerPlan(x.c)!.rooms[0]!.ups[0]!}@localhost battery.runtime   ${t.runtimeComment}`,
+          `upsc ${serverPower(x.c)!.rooms[0]!.ups[0]!}@localhost battery.runtime   ${t.runtimeComment}`,
           `upsmon -c fsd   ${t.fsdComment}`,
           ...(back.length ? ['', t.back, ...back] : []),
         ].join('\n'),
@@ -1531,10 +1535,14 @@ const STEPS: StepDef[] = [
   {
     id: 'power.ups',
     phase: 'power',
-    when: (x) => x.c.power.ups !== 'none',
+    when: (x) => serverPower(x.c) !== null,
     build: (x) => {
       const t = x.t['power.ups'];
-      const p = powerPlan(x.c)!;
+      const p = serverPower(x.c)!;
+      /** Not every server has one. */
+      const some = p.rooms.flatMap((r) => r.hosts);
+      const each =
+        some.length < x.nodes.length ? t.eachOf(some.map((n) => n.hostname).join(', ')) : t.each;
       const usb = x.c.power.connection === 'usb';
       const shared =
         x.c.storage.primary === 'shared-block' || x.c.storage.primary === 'shared-file';
@@ -1551,7 +1559,7 @@ const STEPS: StepDef[] = [
           .filter(Boolean)
           .join(' '),
         commands: [
-          `apt install -y nut${usb ? '' : ' nut-snmp'}   ${t.each}`,
+          `apt install -y nut${usb ? '' : ' nut-snmp'}   ${each}`,
           `chown root:nut /etc/nut/* && chmod 640 /etc/nut/*   ${t.filesFirst}`,
           ...(x.d.isCluster && (x.c.cluster.haRequired || x.ceph)
             ? ['chmod 755 /usr/local/sbin/strataprox-powerdown']

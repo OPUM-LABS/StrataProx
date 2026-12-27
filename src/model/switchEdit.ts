@@ -187,6 +187,7 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
     storage: { ...c.storage, sharedUplink: pickAt(c.storage.sharedUplink) },
     backup: { ...c.backup, uplink: pickAt(c.backup.uplink) },
   };
+  if (c.power.watts) next.power = clean({ ...c.power, watts: keyed(c.power.watts) });
   if (c.racks) next.racks = clean({ ...c.racks, place: keyed(c.racks.place), units: keyed(c.racks.units), feeds: keyed(c.racks.feeds) }); // prettier-ignore
   if (c.switchFaces) {
     const faces = keyed(c.switchFaces.faces, (k) => idAt(k as SwitchId)) ?? {};

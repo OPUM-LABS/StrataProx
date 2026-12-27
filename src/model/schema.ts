@@ -1653,6 +1653,17 @@ export const SwitchFacesSchema = z.object({
 export type SwitchFacesConfig = z.infer<typeof SwitchFacesSchema>;
 
 /** Power supply and UPS (v1.20). */
+/** What is different about the UPS of one room (v2.2). Missing = as for every room. */
+export const RoomUpsSchema = z.object({
+  ups: z.enum(['none', 'one', 'two']).optional(),
+  /** Size of each one in VA; missing = StrataProx reckons it. */
+  va: z.int().min(1).max(1_000_000).optional(),
+  runtimeMin: z.int().min(1).max(480).optional(),
+  /** Of their network cards; '' = not decided. */
+  addresses: z.array(DeviceAddressSchema).max(2).optional(),
+});
+export type RoomUps = z.infer<typeof RoomUpsSchema>;
+
 export const PowerSchema = z.object({
   /** UPSs per room: one behind one of the two power supplies, or one behind each. */
   ups: z.enum(['none', 'one', 'two']).default('none'),
@@ -1664,6 +1675,10 @@ export const PowerSchema = z.object({
   otherWatts: z.int().min(0).max(100_000).default(0),
   /** Minutes the battery lasts at full load. */
   runtimeMin: z.int().min(1).max(480).default(15),
+  /** By room, where it is different (model/ups.ts). */
+  rooms: z.object({ a: RoomUpsSchema.optional(), b: RoomUpsSchema.optional() }).optional(),
+  /** Watts of single devices by their key, as in the racks; the rest is in the two above. */
+  watts: z.record(z.string().max(80), z.int().min(1).max(100_000)).optional(),
 });
 export type PowerConfig = z.infer<typeof PowerSchema>;
 export const DEFAULT_POWER: PowerConfig = {

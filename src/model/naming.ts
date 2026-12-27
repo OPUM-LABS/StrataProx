@@ -11,6 +11,7 @@ import {
   type Room,
 } from './derive.ts';
 import { hasBackup } from './backupTargets.ts';
+import { upsRooms } from './ups.ts';
 import { onHba, planStorages } from './extraStorage.ts';
 import { isRouterDevice, isRouterPair, routerOf } from './router.ts';
 import type { DeviceType, ProjectConfig } from './schema.ts';
@@ -141,7 +142,7 @@ export function devicePattern({ network }: ProjectConfig): string {
 export function nameableDevices(
   config: ProjectConfig,
 ): { key: string; type: DeviceType; room: Room }[] {
-  const { backup, cluster, power, storage } = config;
+  const { backup, cluster, storage } = config;
   const out: { key: string; type: DeviceType; room: Room }[] = [];
   const add = (key: string, type: DeviceType, room: Room) => out.push({ key, type, room });
   // The one for remote maintenance only is counted by itself, as it is another kind.
@@ -173,12 +174,7 @@ export function nameableDevices(
   if (hasBackup(config) && backup.offsiteCopy) add('offsite', 'offsite', 'offsite');
   if (cluster.deployment === 'cluster' && cluster.qdevice === 'available')
     add('qdevice', 'qdevice', qdeviceRoom(config));
-  if (power.ups !== 'none') {
-    const two = isTwoSites(config);
-    for (const room of two ? (['a', 'b'] as const) : [siteRoom(siteOf(config, 1))])
-      for (let i = 1; i <= (power.ups === 'two' ? 2 : 1); i++)
-        add(two ? `ups-${room}${i}` : `ups${i}`, 'ups', room);
-  }
+  for (const r of upsRooms(config)) for (const name of r.names) add(name, 'ups', r.room);
   return out;
 }
 

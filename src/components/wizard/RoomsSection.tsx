@@ -1,197 +1,192 @@
-import { useT } from '../../i18n/index.ts';
-import { zodParser } from '../../lib/parsers.ts';
-import { allNodes } from '../../engine/networkRenderer.ts';
-import { outsideExtras } from '../../engine/lostParts.ts';
-import { withSwitchRoom } from '../../model/switchEdit.ts';
-import { allSwitches, letterOf, roomOfSwitch, THIRD_SWITCH } from '../../model/switches.ts';
-import {
-  backupRoom,
-  derive,
-  isMetro,
-  ROOM_LETTER,
-  roomName,
-  type Room,
-} from '../../model/derive.ts';
-import { SiteNameSchema, type QdeviceRoom, type ServerRoom } from '../../model/schema.ts';
-import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
+import { ArrowRight, Plus, TriangleAlert } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { deviceLabel } from '../../engine/deviceList.ts';
+import { rackDevices, rackPlan, type Rack } from '../../engine/rackPlan.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { MIN_BAND, rackRows } from '../../lib/rackRows.ts';
+import { usesPbs } from '../../model/backupTargets.ts';
+import { derive } from '../../model/derive.ts';
+import { withName } from '../../model/naming.ts';
+import { roomFixed } from '../../model/roomEdit.ts';
+import { POWER_ROOMS } from '../../model/ups.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { Field } from '../ui/Field.tsx';
+import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { More } from '../ui/Info.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { DeviceChip } from './DeviceChip.tsx';
+import { RackDevicePanel } from './RackDevicePanel.tsx';
+import { RoomCard } from './RoomCard.tsx';
+import { RoomName } from './RoomName.tsx';
 import { RoomsBetween } from './RoomsBetween.tsx';
-import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
-import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { useDeviceDrag } from './useDeviceDrag.ts';
+import { useMoveDevice } from './useMoveDevice.ts';
 
-const parseName = zodParser(SiteNameSchema);
-const ROOMS: { room: Room; key: 'a' | 'b' | 'c' | 'd' }[] = [
-  { room: 'a', key: 'a' },
-  { room: 'b', key: 'b' },
-  { room: 'c', key: 'c' },
-  { room: 'offsite', key: 'd' },
-];
+const card = 'rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900';
+const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
 
 /**
- * Rooms (v1.14): A and B for the servers and what they need, C for the QDevice, D for the
- * offsite copy; each with its own name. Where every part stands is chosen below; a room
- * counts once something stands in it, and the diagram draws it as an area.
+ * The rooms as they are: what stands in each, in which rack, and what holds its power. A device
+ * is dragged from one place to another, or clicked for everything else.
  */
 export function RoomsSection() {
   const config = useProject((s) => s.config);
   const updateRooms = useProject((s) => s.updateRooms);
-  const updateStorage = useProject((s) => s.updateStorage);
-  const { rooms, storage, backup } = config;
+  const updateRacks = useProject((s) => s.updateRacks);
+  const locale = useLocale();
   const t = useT();
-  const c = t.wizard.cluster.sites;
-  const d = derive(config);
-  const label = (room: Room) => c.roomOption(roomName(config, room));
+  const r = t.rooms;
+  const plan = useMemo(() => rackPlan(config, locale), [config, locale]);
+  const devices = useMemo(() => rackDevices(config, locale), [config, locale]);
+  const [added, setAdded] = useState(false);
+  const [every, setEvery] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [moved, setMoved] = useState('');
+  const close = useCallback(() => setChosen(null), []);
+  /** Once more on the same one closes it. */
+  const choose = (key: string) => setChosen((now) => (now === key ? null : key));
+  const root = useRef<HTMLDivElement>(null);
+  const move = useMoveDevice(setMoved);
+  const rowsOf = (rack: Rack) => rackRows(rack.units, rack.devices, every);
+  const drag = useDeviceDrag({
+    ...{ root, rowsOf, racks: plan?.racks ?? [] },
+    fixed: (key) => roomFixed(config, key) !== null,
+    onDrop: move,
+  });
 
-  const serverRooms: { value: ServerRoom; label: string }[] = [
-    { value: 'a', label: label('a') },
-    { value: 'b', label: label('b') },
-  ];
-  const qdeviceRooms: { value: QdeviceRoom; label: string }[] = [
-    ...serverRooms,
-    { value: 'c', label: label('c') },
-  ];
-  const showOffsite = d.hasBackup && backup.offsiteCopy;
-  const shown = ROOMS.filter((r) => r.room !== 'offsite' || showOffsite);
-  const hosts = allNodes(config).slice(0, d.nodeCount);
-  const switches = allSwitches(config);
-  const change = useProject((s) => s.changeSwitches);
-  const shared = storage.primary === 'shared-block' || storage.primary === 'shared-file';
-  const backupHere = backupRoom(config);
-  const router = routerOf(config);
+  const { names } = config.rooms;
+  const used = new Set(devices.map((d) => d.room));
+  const shown = POWER_ROOMS.filter((room, i) => used.has(room) || names[i] !== '' || added);
+  const d = derive(config);
+  const thirdRoom = d.hasQDevice && config.rooms.qdevice === 'c';
+  const { backup } = config;
+  const remote = usesPbs(config) && backup.pbsPlacement === 'remote';
+  const copy = d.hasBackup && backup.offsiteCopy;
+  const byHand = config.racks?.place !== undefined;
+  const bands = plan?.racks.some((x) => rackRows(x.units, x.devices, false).bands.some((b) => b.free)); // prettier-ignore
 
   return (
-    <FormSection id="rooms" title={c.title} description={c.description} terms={['room']}>
-      <SubPanel title={c.namesTitle}>
-        <PanelRow cols={2} note={c.namesHint}>
-          {shown.map(({ room, key }, i) => {
-            const letter = ROOM_LETTER[i]!;
-            return (
-              <Field
+    <FormSection id="rooms" title={r.title} terms={['room']}>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <Segmented
+          field="racks.use"
+          label={r.racks}
+          hint={r.racksHint}
+          value={config.racks?.use ?? null}
+          onChange={(use) => updateRacks({ use })}
+          options={(['none', 'existing', 'new'] as const).map((value) => ({
+            value,
+            label: r.rackUse[value],
+          }))}
+        />
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={muted}>{r.how}</span>
+          <More>{r.roomHint}</More>
+        </span>
+      </div>
+      {plan && plan.homeless.length > 0 && (
+        <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p>{t.wizard.racks.noRoom}</p>
+        </div>
+      )}
+      <div ref={root} data-field="rooms.servers" className="relative">
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+            {shown.map((room) => (
+              <RoomCard
                 key={room}
-                field={`rooms.names.${i}`}
-                label={c.name(letter)}
-                hint={c.roomHint[key]}
-              >
-                {(id, hintId) => (
-                  <ValidatedInput
-                    id={id}
-                    describedBy={hintId}
-                    value={rooms.names[i] ?? ''}
-                    parse={parseName}
-                    placeholder={c.namePlaceholder(letter)}
-                    onCommit={(n) => {
-                      const names: [string, string, string, string] = [...rooms.names];
-                      names[i] = n;
-                      updateRooms({ names });
-                    }}
-                    className="max-w-xs"
-                  />
-                )}
-              </Field>
-            );
-          })}
-        </PanelRow>
-      </SubPanel>
-
-      <SubPanel title={c.placeTitle}>
-        <div data-field="rooms.servers">
-          <PanelRow cols={3} note={c.placeHint}>
-            {hosts.map((h, i) => (
-              <Segmented
-                key={h.index}
-                field={`rooms.servers.${i}`}
-                label={h.hostname}
-                value={rooms.servers[i] ?? 'a'}
-                onChange={(room) => {
-                  const servers = hosts.map((_, k) => rooms.servers[k] ?? 'a');
-                  servers[i] = room;
-                  updateRooms({ servers });
-                }}
-                options={serverRooms}
+                room={room}
+                wide={shown.length === 1}
+                devices={devices.filter((x) => x.room === room)}
+                plan={plan}
+                rowsOf={rowsOf}
+                chosen={chosen}
+                drag={drag}
+                onChoose={choose}
+                onStep={(device, rack, at) =>
+                  move(device, { room: device.room, place: { rack: rack.index, at } })
+                }
+                {...(used.has(room)
+                  ? {}
+                  : {
+                      onRemove: () => {
+                        setAdded(false);
+                        const next: typeof names = [...names];
+                        next[POWER_ROOMS.indexOf(room)] = '';
+                        if (names.join() !== next.join()) updateRooms({ names: next });
+                      },
+                    })}
               />
             ))}
-          </PanelRow>
+            {thirdRoom && (
+              <section className={`${card} flex flex-col gap-2 px-4 py-3`}>
+                <RoomName room="c" />
+                <DeviceChip
+                  device={{
+                    key: 'qdevice',
+                    name: withName(config, deviceLabel(config, 'qdevice', locale), 'qdevice'),
+                    kind: 'other',
+                  }}
+                  chosen={chosen === 'qdevice'}
+                  onChoose={() => choose('qdevice')}
+                />
+                <p className={muted}>{r.third}</p>
+              </section>
+            )}
+            {(copy || remote) && (
+              <section className={`${card} flex flex-col gap-2 px-4 py-3`}>
+                <RoomName room="offsite" />
+                <p className="text-sm">
+                  {[remote && r.offsiteServer, copy && r.offsite].filter(Boolean).join(' · ')}
+                </p>
+                {copy && <p className={muted}>{r.offsiteWhere[config.rooms.offsite]}</p>}
+                <button
+                  type="button"
+                  onClick={() =>
+                    goToField('backup', copy ? 'backup.offsiteCopy' : 'backup.pbsPlacement')
+                  }
+                  className="inline-flex w-fit cursor-pointer items-center gap-1 text-[13px] font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+                >
+                  {r.offsiteTo}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </section>
+            )}
+          </div>
         </div>
-        <PanelRow cols={3}>
-          {switches.map((i) => (
-            <Segmented
-              key={`sw${i}`}
-              field={i === THIRD_SWITCH ? 'rooms.oob' : `rooms.switches.${i}`}
-              label={switches.length === 1 ? c.parts.switch : c.parts.switchOf(letterOf(config, i))}
-              value={roomOfSwitch(config, i)}
-              onChange={(room) => change((x) => withSwitchRoom(x, i, room))}
-              options={serverRooms}
-            />
-          ))}
-          {shared && !isMetro(storage) && (
-            <Segmented
-              field="rooms.storage"
-              label={storage.primary === 'shared-block' ? 'SAN' : 'NAS'}
-              value={rooms.storage}
-              onChange={(room) => updateRooms({ storage: room })}
-              options={serverRooms}
-            />
-          )}
-          {outsideExtras(config).map((p) => (
-            <Segmented
-              key={p.id}
-              field={`storage.extra.${p.index!}.room`}
-              label={p.id}
-              value={storage.extra[p.index!]!.room}
-              onChange={(room) =>
-                updateStorage({
-                  extra: storage.extra.map((e, k) => (k === p.index ? { ...e, room } : e)),
-                })
-              }
-              options={serverRooms}
-            />
-          ))}
-          {router && isRouterDevice(router) && (
-            <Segmented
-              field="rooms.router"
-              label={c.parts.router}
-              value={rooms.router ?? 'a'}
-              onChange={(room) => updateRooms({ router: room })}
-              options={serverRooms}
-              {...(isRouterPair(router) ? { hint: c.routerPair } : {})}
-            />
-          )}
-          {backupHere !== null && backupHere !== 'offsite' && (
-            <Segmented
-              field="rooms.backup"
-              label={c.parts.backup}
-              value={rooms.backup}
-              onChange={(room) => updateRooms({ backup: room })}
-              options={serverRooms}
-            />
-          )}
-          {d.hasQDevice && (
-            <Segmented
-              field="rooms.qdevice"
-              label={c.parts.qdevice}
-              value={rooms.qdevice}
-              onChange={(room) => updateRooms({ qdevice: room })}
-              options={qdeviceRooms}
-            />
-          )}
-          {showOffsite && (
-            <Segmented
-              field="rooms.offsite"
-              label={c.parts.offsite(label('offsite'))}
-              value={rooms.offsite}
-              onChange={(offsite) => updateRooms({ offsite })}
-              options={[
-                { value: 'building', label: c.offsiteBuilding },
-                { value: 'external', label: c.offsiteExternal },
-              ]}
-            />
-          )}
-        </PanelRow>
-      </SubPanel>
-
+        {chosen && (
+          <RackDevicePanel
+            key={chosen}
+            plan={plan}
+            devices={devices}
+            chosen={chosen}
+            onMoved={setMoved}
+            onClose={close}
+          />
+        )}
+        <p aria-live="polite" className="sr-only">
+          {moved}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {shown.length === 1 && (
+          <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAdded(true)}>
+            {r.addRoom}
+          </Button>
+        )}
+        {plan && byHand && (
+          <Button variant="ghost" onClick={() => updateRacks({ place: undefined })}>
+            {t.wizard.racks.giveBack}
+          </Button>
+        )}
+        {bands && (
+          <Button variant="ghost" onClick={() => setEvery(!every)}>
+            {every ? t.wizard.racks.bandsOn(MIN_BAND) : t.wizard.racks.bandsOff}
+          </Button>
+        )}
+      </div>
       <RoomsBetween />
     </FormSection>
   );

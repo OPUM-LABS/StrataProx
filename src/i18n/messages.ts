@@ -10,6 +10,7 @@ import { home as deHome } from './de/home.ts';
 import { engine as deEngine } from './de/engine/index.ts';
 import { output as deOutput } from './de/output.ts';
 import { projects as deProjects } from './de/projects.ts';
+import { rooms as deRooms } from './de/rooms.ts';
 import { rules as deRules } from './de/rules/index.ts';
 import { security as deSecurity } from './de/security.ts';
 import { servers as deServers } from './de/servers.ts';
@@ -38,6 +39,7 @@ import { output } from './en/output.ts';
 import { projects } from './en/projects.ts';
 import { journal } from './en/journal.ts';
 import { moves } from './en/moves.ts';
+import { rooms } from './en/rooms.ts';
 import { rules } from './en/rules/index.ts';
 import { security } from './en/security.ts';
 import { servers } from './en/servers.ts';
@@ -55,6 +57,7 @@ import type { Locale, Translation } from './types.ts';
 /** English catalog: the source of all keys. */
 export const en = {
   backups,
+  rooms,
   branding,
   selfBackup,
   version,
@@ -85,6 +88,7 @@ export type Messages = typeof en;
 
 export const de: Translation<Messages> = {
   backups: deBackups,
+  rooms: deRooms,
   branding: deBranding,
   selfBackup: deSelfBackup,
   version: deVersion,

@@ -59,6 +59,8 @@ export const checklist = {
     room: (name: string) => `room ${name}`,
     size: (ups: string, va: number, watts: number) =>
       `${ups}: at least ${va} VA (${watts} W, at most 80 % load)`,
+    sizeOwn: (ups: string, va: number, watts: number | null) =>
+      `${ups}: ${va} VA${watts === null ? '' : ` for ${watts} W`}`,
     unknownSize: (ups: string) => `${ups}: size open, the watts of the servers are not entered`,
     supply: (n: number, ups: string) => `power supply ${n} of every device -> ${ups}`,
     mains: 'power supply 2 of every device -> mains',
@@ -722,6 +724,7 @@ export const checklist = {
       'The central storage must run longer than the servers: shut it down after them, with the tools of its vendor.',
     lowComment: (minutes: number) => `start the shutdown with ${minutes} minutes of battery left`,
     each: '# on every server',
+    eachOf: (hosts: string) => `# on ${hosts}`,
     filesFirst: '# after the files below are in place',
     usbComment: '# the first two only on the server with the USB cable',
     statusComment: (where: string) =>

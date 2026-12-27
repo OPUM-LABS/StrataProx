@@ -1,14 +1,7 @@
 import { passthroughServers } from '../model/hardware.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import {
-  isHomelab,
-  isMetro,
-  isTwoSites,
-  roomName,
-  storageRoom,
-  switchRoom,
-} from '../model/derive.ts';
+import { isHomelab, isMetro, roomName, storageRoom, switchRoom } from '../model/derive.ts';
 import { disksOn, isLocal, planStorages } from '../model/extraStorage.ts';
 import { nameableDevices, withName } from '../model/naming.ts';
 import type {
@@ -102,6 +95,27 @@ export function suggestedServerUnits(config: ProjectConfig, node: number): numbe
 /** Everything of the design that stands in room A or B, with what the user added. */
 export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackDevice[] {
   const M = MESSAGES[locale];
+  const { racks } = config;
+  const ups = (powerPlan(config)?.rooms ?? []).flatMap((r) =>
+    r.ups.map((key, k): RackDevice => ({
+      key,
+      name: withName(config, M.engine.racks.ups(k + 1, r.ups.length === 1), key),
+      kind: 'ups',
+      room: r.room,
+      units: racks?.units?.[key] ?? ((r.va ?? 0) > 3000 ? 4 : 2),
+      feeds: 0,
+    })),
+  );
+  const own = (racks?.own ?? []).map((o): RackDevice => ({
+    ...{ key: o.id, name: rackItemName(o, locale), kind: o.placeholder ? 'taken' : 'other' },
+    ...{ room: o.room, units: o.units, feeds: o.placeholder ? 0 : o.feeds },
+  }));
+  return [...designDevices(config, locale), ...ups, ...own];
+}
+
+/** The same without the UPSs, which are as large as what hangs on them, and without own items. */
+export function designDevices(config: ProjectConfig, locale: Locale = 'en'): RackDevice[] {
+  const M = MESSAGES[locale];
   const names = M.engine.network.oob;
   const t = M.engine.racks;
   const { racks, storage } = config;
@@ -119,7 +133,7 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
     out.push({
       ...{ key, name, kind, room },
       units: racks?.units?.[key] ?? units,
-      feeds: kind === 'ups' ? 0 : (racks?.feeds?.[key] ?? feeds),
+      feeds: racks?.feeds?.[key] ?? feeds,
     });
 
   // One for remote maintenance only is a small one, with one power supply.
@@ -163,24 +177,6 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
   if (hasQdevice(config) && config.rooms.qdevice !== 'c')
     add('qdevice', withName(config, t.qdevice, 'qdevice'), 'other', config.rooms.qdevice, 1, 1);
 
-  const power = powerPlan(config);
-  power?.rooms.forEach((r, i) => {
-    const room = isTwoSites(config)
-      ? ROOMS[i]!
-      : (config.rooms.servers[(r.hosts[0]?.index ?? 1) - 1] ?? 'a');
-    r.ups.forEach((name, k) =>
-      add(
-        name,
-        withName(config, t.ups(k + 1, r.ups.length === 1), name),
-        'ups',
-        room,
-        (r.va ?? 0) > 3000 ? 4 : 2,
-        0,
-      ),
-    );
-  });
-  for (const o of racks?.own ?? [])
-    out.push({ key: o.id, name: rackItemName(o, locale), kind: o.placeholder ? 'taken' : 'other', room: o.room, units: o.units, feeds: o.placeholder ? 0 : o.feeds }); // prettier-ignore
   return out;
 }
 
@@ -304,14 +300,6 @@ export function powerStrips(rack: Rack): { count: number; outlets: number } {
   return both > 0
     ? { count: 2, outlets: both + Math.ceil(single / 2) }
     : { count: 1, outlets: single };
-}
-
-/** What a room draws, by the watts entered; null when the servers' are not. */
-export function roomWatts(config: ProjectConfig, room: ServerRoom): number | null {
-  const { serverWatts, otherWatts } = config.power;
-  if (!serverWatts) return null;
-  const servers = allNodes(config).filter((n) => (config.rooms.servers[n.index - 1] ?? 'a') === room); // prettier-ignore
-  return servers.length * serverWatts + otherWatts;
 }
 
 /** The units of a rack from the top, free ones together: for a table. */

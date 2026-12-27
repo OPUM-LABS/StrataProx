@@ -54,23 +54,11 @@ export const wizard: Translation<typeof en> = {
       title: 'Räume',
       description:
         'Ein Raum hat eigene Stromversorgung und eigenen Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was in einem Raum steht, fällt mit ihm aus. Stehen Server in Raum A und B, übersteht der Cluster den Verlust eines Raums; das QDevice gehört dann in Raum C.',
-      namesTitle: 'Namen',
       name: (letter) => `Raum ${letter}`,
       namePlaceholder: (letter) =>
         `z. B. ${({ A: 'RZ Nord', B: 'RZ Süd', C: 'Technikraum', D: 'Aussenstelle' } as Record<string, string>)[letter] ?? ''}`,
-      roomHint: {
-        a: 'Server, Switches, Speicher, Backup',
-        b: 'Server, Switches, Speicher, Backup',
-        c: 'Nur für das QDevice',
-        d: 'Nur für die Offsite-Kopie',
-      },
-      namesHint:
-        'Optional. Plan, Diagramm und Ausfall-Szenarien verwenden die Namen; leer bleibt der Buchstabe. Ein Raum zählt, sobald etwas darin steht.',
       roomOption: (name) => (name.length === 1 ? `Raum ${name}` : name),
       placeTitle: 'Was steht wo?',
-      placeHint:
-        'Das Diagramm zeichnet jeden genutzten Raum als Bereich; fällt ein Raum aus, fällt alles darin aus.',
-      serversLabel: 'Server',
       parts: {
         switch: 'Switch',
         switchOf: (letter) => `Switch ${letter}`,
@@ -79,7 +67,6 @@ export const wizard: Translation<typeof en> = {
         router: 'Firewall oder Router',
         offsite: (room) => `Offsite-Kopie (${room})`,
       },
-      routerPair: 'Die erste. Stehen in beiden Räumen Server, steht die zweite im anderen.',
       between: {
         title: 'Was verbindet die beiden Räume?',
         text: (fibres, other) =>
@@ -103,8 +90,6 @@ export const wizard: Translation<typeof en> = {
         fibresHint: 'Wie es die Person sagt, die die Leitung betreut; leer = nicht bekannt.',
         less: 'Jeder Server hat ein Kabel zu beiden Switches, darum gehen diese hinüber. Zwei Switches in jedem Raum, verbunden mit zwei oder vier Fasern, brauchen viel weniger Leitungen; StrataProx plant insgesamt zwei Switches, sprich darum mit deinem Netzwerk-Lieferanten.',
       },
-      offsiteBuilding: 'Im Gebäude',
-      offsiteExternal: 'Ausserhalb',
     },
   },
   serverMark: {
@@ -773,8 +758,6 @@ export const wizard: Translation<typeof en> = {
       security: 'Sicherheit',
       monitoring: 'Monitoring',
       switchPorts: 'Switches',
-      racks: 'Racks',
-      power: 'Strom & USV',
     },
     questions: {
       vmNetworks: 'Welche Netze können die VMs nutzen?',
@@ -787,8 +770,6 @@ export const wizard: Translation<typeof en> = {
       security: 'Wie wird der Zugriff abgesichert?',
       monitoring: 'Was zeichnet die Werte der Server auf und überwacht sie?',
       switchPorts: 'Welche Switches gibt es, und was steckt wo?',
-      racks: 'Stehen die Geräte in einem Rack?',
-      power: 'Was passiert bei einem Stromausfall?',
     },
   },
   cable: {
@@ -933,7 +914,6 @@ export const wizard: Translation<typeof en> = {
     bandsOff: 'Jede Höheneinheit zeigen',
     bandsOn: (n) => `Ab ${n} freien Höheneinheiten nur eine Zeile zeigen`,
     unitShort: 'HE',
-    picture: 'Was wo hinkommt',
     how: 'Zieh ein Gerät an einen anderen Platz, oder klick es an, um Höhe und mehr zu ändern. Die Höhen sind Vorschläge, bis du die Modelle kennst.',
     byApp: 'Von StrataProx angeordnet',
     byYou: 'Von Hand angeordnet',
@@ -945,13 +925,11 @@ export const wizard: Translation<typeof en> = {
         : `${all} ${all === 1 ? 'Einheit ist' : 'Einheiten sind'} frei${largest < all ? `, höchstens ${largest} am Stück` : ''}`,
     strips: (count, outlets) =>
       `${count === 1 ? '1 Steckdosenleiste' : `${count} Steckdosenleisten`}, ${outlets} ${outlets === 1 ? 'Dose' : 'Dosen'} belegt${count === 1 ? '' : ' an jeder'}`,
-    watts: (watts) => `etwa ${watts} W in diesem Raum`,
     name: 'Name des Racks',
     height: 'Höhe des Racks (Einheiten)',
     settingsShort: 'Einstellungen',
     settings: (rack) => `Einstellungen von ${rack}`,
     addRack: 'Rack hinzufügen',
-    addRackIn: (room) => `Rack hinzufügen: ${room}`,
     removeRack: (rack) => `${rack} entfernen`,
     deviceAria: (name, rack, from, to) =>
       `${name}, ${rack}, ${from === to ? `Einheit ${from}` : `Einheiten ${from} bis ${to}`}`,
@@ -973,7 +951,6 @@ export const wizard: Translation<typeof en> = {
     newTaken: 'Belegt',
     newOwn: 'Patchpanel',
     ownName: 'Name',
-    room: 'Raum',
     remove: (name) => `${name} entfernen`,
     orderHint:
       'Schienen, Stromkabel und Steckdosenleisten fehlen auf der Liste: Niemand hat gesagt, ob es ein Rack gibt.',
@@ -1432,8 +1409,6 @@ ${
     },
     power: {
       ups: 'USV',
-      draw: 'Was alles braucht',
-      wattsPerRoom: 'Weitere Geräte zählen in jedem der beiden Räume.',
       options: {
         none: { label: 'Keine USV', description: 'Ein Stromausfall stoppt alles hart.' },
         one: { label: 'Eine', description: 'Ein Netzteil an der USV, eines am Stromnetz.' },
@@ -1442,7 +1417,6 @@ ${
           description: 'Jedes Netzteil an einer eigenen USV; eine darf ausfallen.',
         },
       },
-      perRoom: 'So viele in jedem der beiden Räume.',
       connection: 'Anbindung der USV',
       network: 'Netzwerkkarte',
       usb: 'USB an einem Server',
@@ -1462,12 +1436,9 @@ ${
           `Diese Server sagen nicht, was sie verbrauchen: ${hosts}. Ein Messgerät an der Steckdose sagt es.`,
       },
       otherWatts: 'Andere Geräte (W)',
-      otherWattsHint: 'Switches, Speicher, Firewall und Router; pro Raum.',
       runtime: 'Minuten auf Batterie',
-      runtimeHint: 'Bei voller Last. Die letzten 10 brauchen die Server zum Herunterfahren.',
       size: (count, va) =>
         `${count === 1 ? 'Eine USV' : `${count} USVs, jede`} mit mindestens ${va} VA.`,
-      sizeOpen: 'Gib die Watt pro Server ein, um die Grösse zu erhalten.',
     },
     monitoring: {
       system: 'Monitoring-System',

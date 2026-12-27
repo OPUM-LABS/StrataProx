@@ -1,37 +1,49 @@
-import { powerPlan } from '../../engine/power.ts';
+import { useMemo } from 'react';
+import { rackDevices } from '../../engine/rackPlan.ts';
 import { measuredPower, wattsToPlan } from '../../engine/measuredPower.ts';
-import { useDateLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { decimalParser } from '../../lib/parsers.ts';
-import { isTwoSites } from '../../model/derive.ts';
+import { upsForServers } from '../../model/ups.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 const parseServer = decimalParser(0, 20_000, { unit: 'W', emptyAs: 0 });
 const parseOther = decimalParser(0, 100_000, { unit: 'W', emptyAs: 0 });
 const formatWatts = (n: number) => (n === 0 ? '' : String(n));
 
-/** What everything draws, and the UPS: how many, how big, and how the servers hear from it. */
+/** What everything draws, for the size of the UPSs, and how the servers hear from them. */
 export function PowerSection() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updatePower);
+  const change = useProject((s) => s.changeRooms);
+  const locale = useLocale();
   const t = useT();
   const p = t.wizard.backup.power;
-  const g = t.wizard.guide;
+  const r = t.rooms.power;
   const { power } = config;
-  const plan = powerPlan(config);
-  const va = Math.max(0, ...(plan?.rooms.map((r) => r.va ?? 0) ?? []));
+  /** Watts mean nothing to the servers. */
+  const watts = (patch: Partial<typeof power>) =>
+    change((c) => ({ ...c, power: { ...c.power, ...patch } }), true);
+  const own = useMemo(
+    () =>
+      rackDevices(config, locale).flatMap((d) =>
+        config.power.watts?.[d.key]
+          ? [`${d.name} ${t.common.num(String(config.power.watts[d.key]))} W`]
+          : [],
+      ),
+    [config, locale, t],
+  );
 
   return (
-    <FormSection id="power" title={g.titles.power} question={g.questions.power}>
-      <SubPanel title={p.draw}>
-        <PanelRow cols={2} note={isTwoSites(config) ? p.wattsPerRoom : ''}>
+    <FormSection id="power" title={r.title}>
+      <div className="divide-y divide-slate-200 rounded-sm border border-slate-300 bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
+        <PanelRow cols={2}>
           <Field label={p.serverWatts} hint={p.serverWattsHint} field="power.serverWatts">
             {(id, hint) => (
               <ValidatedInput
@@ -40,12 +52,13 @@ export function PowerSection() {
                 value={power.serverWatts}
                 parse={parseServer}
                 format={formatWatts}
-                onCommit={(w) => update({ serverWatts: Math.round(w) })}
+                onCommit={(w) => watts({ serverWatts: Math.round(w) })}
+                className="max-w-40"
                 mono
               />
             )}
           </Field>
-          <Field label={p.otherWatts} hint={p.otherWattsHint} field="power.otherWatts">
+          <Field label={r.rest} hint={r.restHint} field="power.otherWatts">
             {(id, hint) => (
               <ValidatedInput
                 id={id}
@@ -53,51 +66,21 @@ export function PowerSection() {
                 value={power.otherWatts}
                 parse={parseOther}
                 format={formatWatts}
-                onCommit={(w) => update({ otherWatts: Math.round(w) })}
+                onCommit={(w) => watts({ otherWatts: Math.round(w) })}
+                className="max-w-40"
                 mono
               />
             )}
           </Field>
         </PanelRow>
-        <Measured />
-      </SubPanel>
-      <Segmented
-        field="power.ups"
-        label={p.ups}
-        variant="cards"
-        columns={3}
-        value={power.ups}
-        onChange={(ups) => update({ ups })}
-        options={(['none', 'one', 'two'] as const).map((v) => ({ value: v, ...p.options[v] }))}
-      />
-      {plan && (
-        <SubPanel title={p.ups}>
-          <PanelRow
-            cols={2}
-            note={[
-              va > 0 ? p.size(plan.count, t.common.num(String(va))) : p.sizeOpen,
-              isTwoSites(config) ? p.perRoom : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            <Field label={p.runtime} hint={p.runtimeHint} field="power.runtimeMin">
-              {(id, hint) => (
-                <NumberStepper
-                  id={id}
-                  describedBy={hint}
-                  value={power.runtimeMin}
-                  min={1}
-                  max={480}
-                  onChange={(runtimeMin) => update({ runtimeMin })}
-                />
-              )}
-            </Field>
-          </PanelRow>
-          <PanelRow cols={1} note={p.connectionHint}>
+        {own.length > 0 && <p className="px-4 py-3 text-[13px]">{r.own(own.join(', '))}</p>}
+        <Measured onTake={(serverWatts) => watts({ serverWatts })} />
+        {upsForServers(config).length > 0 && (
+          <PanelRow cols={1}>
             <Segmented
               field="power.connection"
               label={p.connection}
+              hint={p.connectionHint}
               value={power.connection}
               onChange={(connection) => update({ connection })}
               options={[
@@ -106,8 +89,8 @@ export function PowerSection() {
               ]}
             />
           </PanelRow>
-        </SubPanel>
-      )}
+        )}
+      </div>
       <a
         href="#/ups"
         onClick={() => window.scrollTo({ top: 0 })}
@@ -120,11 +103,10 @@ export function PowerSection() {
 }
 
 /** What the servers themselves say about the watts they draw. */
-function Measured() {
+function Measured({ onTake }: { onTake: (watts: number) => void }) {
   const servers = useProject((s) => s.servers);
   const count = useProject((s) => s.config.cluster.nodeCount);
   const planned = useProject((s) => s.config.power.serverWatts);
-  const update = useProject((s) => s.updatePower);
   const t = useT();
   const dates = useDateLocale();
   const m = t.wizard.backup.power.measured;
@@ -143,7 +125,7 @@ function Measured() {
                 {m.high(num(high.watts), high.host, new Date(high.since).toLocaleDateString(dates))}
               </p>
               {planned !== take && (
-                <Button onClick={() => update({ serverWatts: take })}>{m.take(num(take))}</Button>
+                <Button onClick={() => onTake(take)}>{m.take(num(take))}</Button>
               )}
             </div>
             {planned > 0 && planned < high.watts && (

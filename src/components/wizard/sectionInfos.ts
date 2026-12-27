@@ -40,7 +40,7 @@ const MAIN = new Set([
   'backup',
   'alerts',
   'admins',
-  'racks',
+  'rooms',
   'power',
   // Shown only when there is something to say.
   'zfs-cache',
@@ -52,7 +52,13 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   purpose: (c) => isHomelab(c),
   mode: (c) => serverState(c),
   servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.qdevice, x.clusterName],
-  rooms: (c) => c.rooms,
+  rooms: ({ rooms, racks, power: p }) => [
+    rooms,
+    racks ?? null,
+    p.ups,
+    p.rooms ?? null,
+    p.runtimeMin,
+  ],
   compute: ({ cluster: { compute: c }, backup: { features: f }, order }) => [
     [c.coresPerSocket, c.socketsPerNode, c.ramPerNodeGb, c.nodes],
     [f.gpuPassthrough, f.gpuServers, order?.models?.servers],
@@ -103,9 +109,8 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   operate: ({ operations: o }) => [o.updateEvery, o.restoreTestEvery],
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
-  racks: (c) => c.racks,
   'switch-ports': (c) => [c.network.switch, c.network.lldp, c.switchFaces],
-  power: (c) => c.power,
+  power: ({ power: p }) => [p.serverWatts, p.otherWatts, p.connection, p.watts ?? null],
   admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
   security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
 };
@@ -137,7 +142,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['storage', ['storage', 'disks']],
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention']],
-  ['rooms', ['rooms', 'racks', 'power']],
+  ['rooms', ['rooms', 'power']],
   ['operations', ['alerts', 'admins', 'operate', 'security', 'monitoring']],
 ];
 
@@ -164,7 +169,8 @@ function sectionTitle(id: string, t: Messages): string {
     'vm-networks': t.wizard.guide.titles.vmNetworks,
     names: t.wizard.names.title,
     oob: t.wizard.network.oobTitle,
-    rooms: t.wizard.cluster.sites.title,
+    rooms: t.rooms.title,
+    power: t.rooms.power.title,
     'switch-ports': t.wizard.guide.titles.switchPorts,
   };
   return other[id] ?? titles[id] ?? id;
@@ -243,7 +249,10 @@ export function sectionInfos(
     ),
     purpose: isHomelab(config) ? w.purpose.homelab : w.purpose.production,
     mode: w.mode.states[serverState(config)].label,
-    rooms: inB ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b')) : s.oneRoom,
+    rooms: join(
+      inB ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b')) : s.oneRoom,
+      config.racks && racksText(config, t),
+    ),
     compute:
       compute.coresPerSocket && compute.ramPerNodeGb
         ? s.compute(compute.socketsPerNode, compute.coresPerSocket, compute.ramPerNodeGb)
@@ -317,7 +326,6 @@ export function sectionInfos(
       channelsOf(config).includes('gotify') && (config.notifications.gotifyUrl || s.noAddress),
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
-    racks: racksText(config, t),
     'switch-ports': join(
       s.switches(allSwitches(config).length),
       actingAsOne(config).length > 0 && s.asOne,

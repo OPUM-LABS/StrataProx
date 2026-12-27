@@ -1,12 +1,14 @@
+import { leastRuntime, upsForServers, upsRooms } from '../../model/ups.ts';
+import { roomName } from '../../model/derive.ts';
 import { storageTargets } from '../../model/backupTargets.ts';
 import { backupNight, nightProblem } from '../backupNight.ts';
 import { roomForBackups, storageBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
 import { channelsOf } from '../notifications.ts';
-import { rackPlan } from '../rackPlan.ts';
+import { designDevices, rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
-import { SHUTDOWN_MIN } from '../power.ts';
+import { powerPlan, SHUTDOWN_MIN, vaFor, wattsOfVa, wellFilled } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
 import { backupDataTb, backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
 import { planNetwork } from '../networkGenerator.ts';
@@ -113,7 +115,7 @@ export const backupRules: Rule[] = [
     // An offsite copy in the same building survives a room, not the building.
     id: 'backup.offsite-building',
     category: 'backup',
-    step: 'cluster',
+    step: 'backup',
     field: 'rooms.offsite',
     docs: DOCS.pbsSync,
     evaluate: ({ config, d, t }) =>
@@ -539,14 +541,63 @@ export const backupRules: Rule[] = [
         : null,
   },
   {
+    // One that carries too much switches off when it is needed.
+    id: 'power.ups-small',
+    category: 'operations',
+    step: 'rooms',
+    field: 'power.ups',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ config, t }) => {
+      const r = t.backup['power.ups-small'];
+      const tight = (powerPlan(config)?.rooms ?? []).filter(
+        (x) => x.own && x.watts !== null && x.watts > wellFilled(x.va!),
+      );
+      if (tight.length === 0) return null;
+      const over = tight.some((x) => x.watts! > wattsOfVa(x.va!));
+      return {
+        severity: over ? 'warning' : 'info',
+        field: `power.ups.${tight[0]!.room}`,
+        title: over ? r.title : r.tight,
+        detail: `${tight.map((x) => r.needs(x.name, x.va!, x.watts!, vaFor(x.watts!))).join(' ')} ${r.what}`,
+        inputs: { ups: tight.map((x) => `${x.room}:${x.va}:${x.watts}`).join(',') },
+      };
+    },
+  },
+  {
+    // The power fails in both; without a switch there the servers of the other room stand alone.
+    id: 'power.room-without-ups',
+    category: 'operations',
+    step: 'rooms',
+    field: 'power.ups',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ config, t, locale }) => {
+      const has = upsRooms(config).map((x) => x.room);
+      if (has.length !== 1) return null;
+      const room = has[0] === 'a' ? 'b' : 'a';
+      const there = designDevices(config, locale).filter((d) => d.room === room);
+      if (there.length === 0) return null;
+      const r = t.backup['power.room-without-ups'];
+      const name = roomName(config, room);
+      const needed = there.some((d) => ['server', 'switch', 'storage'].includes(d.kind));
+      return {
+        severity: needed ? 'warning' : 'info',
+        title: r.title(name),
+        field: `power.ups.${room}`,
+        detail: r.detail,
+        items: there.map((d) => ({ name: d.name })),
+        inputs: { room, devices: there.map((d) => d.key).join(',') },
+      };
+    },
+  },
+  {
     id: 'power.short-runtime',
     category: 'operations',
     step: 'rooms',
     field: 'power.runtimeMin',
     docs: DOCS.shutdownPolicy,
     evaluate: ({ config, t }) => {
-      const { ups, runtimeMin } = config.power;
-      return ups !== 'none' && runtimeMin < SHUTDOWN_MIN + 5
+      const runtimeMin = leastRuntime(config);
+      return upsForServers(config).length > 0 && runtimeMin < SHUTDOWN_MIN + 5
         ? {
             severity: 'warning',
             title: t.backup['power.short-runtime'].title(runtimeMin),

@@ -12,11 +12,11 @@ import {
   rackDevices,
   rackPlan,
   rackRows,
-  roomWatts,
   suggestedServerUnits,
   usedUnits,
   type RackPlan,
 } from '../src/engine/rackPlan.ts';
+import { roomWatts } from '../src/engine/power.ts';
 import { buildReport } from '../src/engine/report/build.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { stepOfField } from '../src/lib/designSteps.ts';

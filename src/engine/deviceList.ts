@@ -1,6 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isTwoSites, roomName, siteName } from '../model/derive.ts';
+import { roomName } from '../model/derive.ts';
+import { upsRooms } from '../model/ups.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { deviceName, nameableDevices, patternDeviceName } from '../model/naming.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -26,9 +27,13 @@ export function deviceLabel(config: ProjectConfig, key: string, locale: Locale):
   if (sw !== null) return names.switchName(letterOf(config, sw), allSwitches(config).length === 1);
   const ups = /^ups(?:-([ab]))?(\d)$/.exec(key);
   if (ups) {
-    const label = t.ups(Number(ups[2]), config.power.ups === 'one');
-    return ups[1] && isTwoSites(config)
-      ? `${label} (${M.wizard.cluster.sites.roomOption(siteName(config, ups[1] === 'a' ? 0 : 1))})`
+    const mine = upsRooms(config).find((r) => r.names.includes(key));
+    const label = t.ups(
+      Number(ups[2]),
+      mine ? mine.names.length === 1 : config.power.ups === 'one',
+    );
+    return ups[1] && mine
+      ? `${label} (${M.wizard.cluster.sites.roomOption(roomName(config, mine.room))})`
       : label;
   }
   const storages = planStorages(config);
