@@ -368,6 +368,8 @@ function OnServers({ p }: { p: PlanStorage }) {
   const several = derive(config).nodeCount > 1;
   const { place, layout, sizeTb } = storageDetails(config, p);
   const zfs = kindOf(p) === 'local-zfs';
+  // Without VMs on it, nothing stands still with its server.
+  const guests = p.content.includes('images') || p.content.includes('rootdir');
   const setPlace = (next: 'own' | 'system') => change((x) => withPlace(x, p, next));
   const places = [
     { value: 'own' as const, label: c.placeOwn, description: c.placeOwnDesc },
@@ -375,7 +377,7 @@ function OnServers({ p }: { p: PlanStorage }) {
   ];
   return (
     <>
-      <PanelRow note={zfs && p.main && several ? undefined : t.list.staysLocal}>
+      <PanelRow note={guests && !(zfs && p.main && several) ? t.list.staysLocal : undefined}>
         {zfs ? (
           <Segmented
             field="storage.zfs.place"
