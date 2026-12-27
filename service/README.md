@@ -62,6 +62,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | know which vulnerabilities my servers and containers have          | [Known vulnerabilities](docs/security.md)                          |
 | back up or restore StrataProx itself                               | [Back up StrataProx](docs/back-up-strataprox.md)                   |
 | update StrataProx                                                  | [Docker](DOCKER.md#update) or [Debian container](DEBIAN.md#update) |
+| know whether there is a newer version                              | [Which version runs](docs/versions.md)                             |
 | let colleagues or customers in, each only to their own projects    | [Several people](docs/login.md#several-people)                     |
 | keep the projects of several customers apart                       | [Customers](docs/projects.md#customers)                            |
 | get the nightly report by email, Gotify, ntfy, Slack …             | [Messages](docs/projects.md#messages-by-another-way)               |

@@ -23,6 +23,8 @@ export const service = {
       outdated: (name: string) => `${name}: the collector is too old`,
       outdatedText:
         'Set the connection up again, then you can read it here again. The nightly read goes on.',
+      update: (name: string) => `${name}: an update for the script is there`,
+      version: 'A newer StrataProx is there',
       unread: (name: string) => `${name} could not be read`,
       unsent: (name: string) => `The last message did not get through: ${name}`,
       email: 'email',
@@ -216,6 +218,17 @@ export const service = {
     decide: 'Show in the design',
   },
   reading: {
+    /** Which script is on a server; always said, so that silence means nothing. */
+    scriptState: {
+      current: (at: string) => `Script on the server: up to date, checked ${at}`,
+      key: (at: string) => `Key on the device: as this version needs it, checked ${at}`,
+      update: 'Script on the server: an update is there',
+      updateText:
+        'Reading works as before. With the update, a read you stop also ends on the server, and StrataProx can check every part of the script.',
+      updateGo: 'Update it',
+      updateAsk: 'An administrator can update it here.',
+      unknown: 'Script on the server: not known until the next read',
+    },
     none: 'No server of this project is connected yet. In a cluster one server is enough: it reads the others too.',
     backupHint:
       'The Proxmox Backup Server can be connected in the same way. Then StrataProx also sees whether its datastores have room, whether its jobs run and whether the copy elsewhere is up to date.',

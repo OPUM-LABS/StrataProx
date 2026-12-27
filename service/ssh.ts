@@ -49,7 +49,7 @@ export function scanHostKey(host: string, port: number): Promise<string | null> 
 }
 
 export type ReadResult =
-  { text: string; collector: string } | { kind: ReadErrorKind; detail: string };
+  { text: string; collector: string; starter: string } | { kind: ReadErrorKind; detail: string };
 
 export interface ReadTarget {
   id: string;
@@ -150,7 +150,9 @@ function askReader(
     ssh.on('error', (e) => done({ kind: 'failed', detail: e.message }));
     ssh.on('close', (code) => {
       const collector = /^strataprox-collector ([0-9a-f]{64})$/m.exec(err)?.[1] ?? '';
-      if (code === 0) return done({ text: Buffer.concat(out).toString('utf8'), collector });
+      const starter = /^strataprox-starter ([0-9a-f]{64})$/m.exec(err)?.[1] ?? '';
+      if (code === 0)
+        return done({ text: Buffer.concat(out).toString('utf8'), collector, starter });
       done(failure(code, err));
     });
   });

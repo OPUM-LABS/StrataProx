@@ -1,3 +1,4 @@
+import { ScriptLine } from '../service/ScriptLine.tsx';
 import { Plug, RefreshCw } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { deviceList } from '../../engine/deviceList.ts';
@@ -349,6 +350,7 @@ function Device({
           />
         </FormWindow>
       )}
+      <ScriptLine server={s} />
       {s.stopped && !s.reading && (
         <p className={muted}>{T.service.reads.stoppedAt(time(s.stopped))}</p>
       )}

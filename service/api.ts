@@ -1,3 +1,4 @@
+import type { Updates } from './updates.ts';
 import type { Activity } from './activity.ts';
 import type { ProjectDeployment } from './deploy.ts';
 import { doingOf, doneBy, named, said } from './deeds.ts';
@@ -420,6 +421,7 @@ export interface Asked {
   channels?: Channels | null;
   branding?: Branding | null;
   security?: Security | null;
+  updates?: Updates | null;
   activity?: Activity | null;
   scope: Scope;
   /** For administrators: what customers are changed with. */
@@ -552,6 +554,7 @@ async function answer(
           unsent: scope.admin ? [...(mail?.unsent() ?? []), ...(channels?.unsent() ?? [])] : [],
           backup: scope.admin ? (asked.backup?.backups.trouble() ?? null) : null,
           self: scope.admin ? (asked.backup?.backups.standing() ?? null) : null,
+          newer: scope.admin ? (asked.updates?.notice() ?? null) : null,
         });
       if (path === '/api/servers') {
         const { servers: list, key, ...state } = servers.state();
@@ -591,6 +594,8 @@ async function answer(
           brand: branding.brand(),
           ...(scope.admin && { all: branding.all() }),
         });
+      if (path === '/api/version' && asked.updates && scope.admin)
+        return json(200, asked.updates.state());
       if (path === '/api/journal' && asked.journal && scope.admin) {
         const days = Math.min(366, Math.max(1, Number(query.get('days')) || 30));
         const state: JournalState = { ...asked.journal.list(days), first: asked.first ?? '' };
@@ -663,6 +668,16 @@ async function answer(
     if (path === '/api/branding/remove' && branding) {
       branding.removeLicence();
       return json(200, {});
+    }
+    const { updates } = asked;
+    if (path === '/api/version' && updates && scope.admin) {
+      updates.switch(given.on === true);
+      if (given.on === true) await updates.look();
+      return json(200, updates.state());
+    }
+    if (path === '/api/version/look' && updates && scope.admin) {
+      await updates.look();
+      return json(200, updates.state());
     }
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));
     if (path === '/api/servers/cluster')

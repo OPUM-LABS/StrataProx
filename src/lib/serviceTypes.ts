@@ -7,6 +7,13 @@ import type { OpenPart } from './scriptOutput.ts';
 
 export type ReadErrorKind = 'hostKey' | 'denied' | 'unreachable' | 'failed' | 'data';
 
+/**
+ * The script on a server, as the last read told: `update` = it reads, but a newer one can do more;
+ * `outdated` = it leaves out some of what this version asks for; `unknown` = no read since it was
+ * put there.
+ */
+export type ScriptStanding = 'current' | 'update' | 'outdated' | 'unknown';
+
 export interface ServiceServer {
   id: string;
   /** Name or address, with `:port` when it is not 22. */
@@ -28,6 +35,8 @@ export interface ServiceServer {
   error: { at: string; kind: ReadErrorKind; detail: string } | null;
   /** The collector on the server is another one than the app's. */
   outdated: boolean;
+  /** Missing where nothing is read. */
+  script?: ScriptStanding;
   /** A Linux machine that is no Proxmox server (engine/machineScript.ts). */
   machine?: true;
   /** A NAS: its key shows nothing but versions, and signs in as `signIn`. */

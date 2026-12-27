@@ -26,7 +26,7 @@ import {
   ipFireRemoval,
   ipFireSetup,
 } from '../src/engine/firewallRead.ts';
-import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
+import { readerRemoval, readerScript, STARTER_SCRIPT } from '../src/engine/readerScript.ts';
 import {
   type ReadErrorKind,
   isAccount,
@@ -34,6 +34,7 @@ import {
   READ_KEEP_DEFAULT,
   READ_TIME_DEFAULT,
   type ReadSchedule,
+  type ScriptStanding,
   type ServiceErrorCode,
   type ServiceServer,
   type ServiceState,
@@ -61,6 +62,8 @@ interface Stored extends Omit<ServiceServer, 'fingerprint' | 'reading' | 'outdat
   hostKey: string;
   /** SHA-256 of the collector that made the newest read. */
   collector: string;
+  /** The same of the script that starts it; missing when that one did not say it. */
+  starter?: string;
   /** The addresses its latest read pinged, so the nightly read pings them too. */
   peers?: string[];
 }
@@ -105,6 +108,7 @@ const NO_SUDO =
 const hashOf = (script: string) => createHash('sha256').update(script).digest('hex');
 const CURRENT = hashOf(COLLECTOR_SCRIPT);
 const CURRENT_MACHINE = hashOf(MACHINE_SCRIPT);
+const CURRENT_STARTER = hashOf(STARTER_SCRIPT);
 
 /** What the key there has to start for the read to be one of today. */
 const lineOf = (s: Pick<Stored, 'nas' | 'machine' | 'firewall'>) =>
@@ -115,6 +119,16 @@ const lineOf = (s: Pick<Stored, 'nas' | 'machine' | 'firewall'>) =>
       : s.machine
         ? CURRENT_MACHINE
         : CURRENT;
+
+/** What a read told of the script on the server. A machine has only one, which starts itself. */
+const standingOf = (s: Stored): ScriptStanding =>
+  s.collector === ''
+    ? 'unknown'
+    : s.collector !== lineOf(s)
+      ? 'outdated'
+      : s.machine || s.starter === CURRENT_STARTER
+        ? 'current'
+        : 'update';
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
@@ -416,6 +430,7 @@ export class Servers {
         reading: this.running.has(s.id),
         ...(this.stopped.has(s.id) ? { stopped: this.stopped.get(s.id)! } : {}),
         outdated: s.collector !== '' && s.collector !== lineOf(s),
+        ...(s.manual ? {} : { script: standingOf(s) }),
         ...(s.machine ? { machine: s.machine } : {}),
         ...(s.nas ? { nas: s.nas } : {}),
         ...(s.firewall ? { firewall: s.firewall } : {}),
@@ -805,6 +820,7 @@ export class Servers {
             ...(found.backup ? { of: 'backup' as const } : {}),
           });
           server.collector = server.firewall || server.nas ? lineOf(server) : r.collector;
+          server.starter = r.starter;
           this.log(`Read ${server.address}: ${found.servers} servers, ${found.failed} failed`);
         } else {
           server.error =

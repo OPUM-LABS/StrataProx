@@ -9,15 +9,15 @@ import { useActivityGroups } from './useActivityGroups.ts';
 /** What the bell says: the groups of the panel, what needs somebody, and what of it is news. */
 export function useNews(making: boolean) {
   const groups = useActivityGroups(making);
-  const { seen, read, unsent, backup: own, known } = useActivity();
+  const { seen, read, unsent, backup: own, newer, known } = useActivity();
   const { state } = useConnections();
   const canEdit = useMayEdit();
   const follows = useProject((s) => s.follows);
   const backup = useProject((s) => s.followsBackup);
   const devices = useProject((s) => s.devices);
   const all = useMemo(
-    () => (state && known ? noticesOf(state.servers, unsent, own) : null),
-    [state, known, unsent, own],
+    () => (state && known ? noticesOf(state.servers, unsent, own, newer) : null),
+    [state, known, unsent, own, newer],
   );
   const notices = useMemo(() => {
     const mine = new Set([follows, backup, ...(devices ?? []).map((d) => d.connection)]);

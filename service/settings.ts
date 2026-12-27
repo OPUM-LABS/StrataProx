@@ -12,6 +12,8 @@ interface Kept {
   backup?: boolean;
   /** The list of the first steps is not wanted any more. */
   stepsHidden?: boolean;
+  /** It may look for a newer version once a day (updates.ts). */
+  look?: boolean;
 }
 
 export const currentZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -42,10 +44,13 @@ export class ServiceSettings {
     this.path = join(dataDir, 'settings.json');
     this.apply = apply;
     try {
-      const { zone, backup, stepsHidden } = JSON.parse(readFileSync(this.path, 'utf8')) as Kept;
+      const { zone, backup, stepsHidden, look } = JSON.parse(
+        readFileSync(this.path, 'utf8'),
+      ) as Kept;
       if (typeof zone === 'string' && isZone(zone)) this.kept.zone = zone;
       if (backup === true) this.kept.backup = true;
       if (stepsHidden === true) this.kept.stepsHidden = true;
+      if (look === true) this.kept.look = true;
     } catch {
       // None yet, or not readable: as at the start.
     }
@@ -54,6 +59,14 @@ export class ServiceSettings {
 
   get steps() {
     return { backup: this.kept.backup === true, hidden: this.kept.stepsHidden === true };
+  }
+
+  get looksForNewer() {
+    return this.kept.look === true;
+  }
+
+  setLook(look: boolean) {
+    this.save({ look });
   }
 
   private save(change: Partial<Kept>) {

@@ -22,6 +22,8 @@ export const service: Translation<typeof en> = {
       outdated: (name) => `${name}: das Sammelskript ist zu alt`,
       outdatedText:
         'Richte die Verbindung neu ein, dann kannst du hier wieder auslesen. Das nächtliche Auslesen geht weiter.',
+      update: (name) => `${name}: Es gibt eine Aktualisierung für das Skript`,
+      version: 'Es gibt ein neueres StrataProx',
       unread: (name) => `${name} liess sich nicht auslesen`,
       unsent: (name) => `Die letzte Nachricht kam nicht an: ${name}`,
       email: 'E-Mail',
@@ -213,6 +215,16 @@ export const service: Translation<typeof en> = {
     decide: 'In der Planung zeigen',
   },
   reading: {
+    scriptState: {
+      current: (at) => `Skript auf dem Server: aktuell, geprüft am ${at}`,
+      key: (at) => `Schlüssel auf dem Gerät: so, wie ihn diese Version braucht, geprüft am ${at}`,
+      update: 'Skript auf dem Server: Es gibt eine Aktualisierung',
+      updateText:
+        'Das Auslesen geht wie bisher. Mit der Aktualisierung endet ein Auslesen, das du stoppst, auch auf dem Server, und StrataProx kann jeden Teil des Skripts prüfen.',
+      updateGo: 'Aktualisieren',
+      updateAsk: 'Ein Administrator kann es hier aktualisieren.',
+      unknown: 'Skript auf dem Server: bis zum nächsten Auslesen nicht bekannt',
+    },
     none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',
     backupHint:
       'Der Proxmox Backup Server lässt sich genauso verbinden. Dann sieht StrataProx auch, ob seine Datastores Platz haben, ob seine Jobs laufen und ob die Kopie an einem anderen Ort aktuell ist.',

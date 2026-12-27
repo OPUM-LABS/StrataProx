@@ -89,6 +89,7 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
       reading: false,
       error: null,
       outdated: false,
+      script: 'current',
       last: { name: 'lab1', servers: 1, failed: 0 },
     });
     const file = JSON.parse(servers.newest(id).toString()) as { checks: { peers: unknown } };
@@ -190,12 +191,28 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
     writeFileSync(path, current);
   });
 
+  it('says when there is an update for what starts it, and reads all the same', async () => {
+    const path = join(ssh.root, DIR, 'read.sh');
+    const current = ssh.file(`${DIR}/read.sh`);
+    // As it was before it told which one it is.
+    const older = current.replace(/^echo "strataprox-starter .*\n/m, '');
+    expect(older).not.toBe(current);
+    for (const text of [older, `${current}# another\n`]) {
+      writeFileSync(path, text);
+      await servers.read(id, []);
+      expect(entry()).toMatchObject({ script: 'update', outdated: false, error: null });
+    }
+    writeFileSync(path, current);
+    await servers.read(id, []);
+    expect(entry().script).toBe('current');
+  });
+
   it('says when the collector on the server is another one', async () => {
     const path = join(ssh.root, DIR, 'collect.sh');
     const current = ssh.file(`${DIR}/collect.sh`);
     writeFileSync(path, `${current}# old\n`);
     await servers.read(id, []);
-    expect(entry().outdated).toBe(true);
+    expect(entry()).toMatchObject({ outdated: true, script: 'outdated' });
     writeFileSync(path, 'echo nothing useful');
     await servers.read(id, []);
     expect(entry().error?.kind).toBe('data');

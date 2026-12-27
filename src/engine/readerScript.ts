@@ -13,8 +13,11 @@ import { untilHangup } from './untilHangup.ts';
 export const READER_FILENAME = 'strataprox-reader.sh';
 const DIR = '/usr/local/lib/strataprox';
 
-/** The only thing the key can start; the client may add nothing but addresses to ping. */
-const WRAPPER = `#!/bin/bash
+/**
+ * The only thing the key can start; the client may add nothing but addresses to ping. It says which
+ * one it is, as the collector does: an older one still reads, but not everything works with it.
+ */
+export const STARTER_SCRIPT = `#!/bin/bash
 # Started by the StrataProx key, whatever its owner asks for: reads and changes nothing.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +39,7 @@ case "$peers" in *[!0-9.:,]*) echo "This key can only read." >&2; exit 2 ;; esac
 root=\${STRATAPROX_ROOT:-}
 exec 9> "$here/lock" || exit 1
 flock -n 9 || { echo "A read is running already." >&2; exit 3; }
+echo "strataprox-starter $(sha256sum < "$here/read.sh" | cut -d' ' -f1)" >&2
 echo "strataprox-collector $(sha256sum < "$here/collect.sh" | cut -d' ' -f1)" >&2
 args=(--stdout)
 nodes=("$root"/etc/pve/nodes/*/)
@@ -98,7 +102,7 @@ install -d -m 0755 "$ROOT$DIR"
 cat > "$ROOT$DIR/collect.sh.new" <<'STRATAPROX_COLLECTOR'
 ${COLLECTOR_SCRIPT}STRATAPROX_COLLECTOR
 cat > "$ROOT$DIR/read.sh.new" <<'STRATAPROX_READ'
-${WRAPPER}STRATAPROX_READ
+${STARTER_SCRIPT}STRATAPROX_READ
 chmod 0755 "$ROOT$DIR/collect.sh.new" "$ROOT$DIR/read.sh.new"
 mv "$ROOT$DIR/collect.sh.new" "$ROOT$DIR/collect.sh"
 mv "$ROOT$DIR/read.sh.new" "$ROOT$DIR/read.sh"

@@ -1,3 +1,4 @@
+import type { PublishedVersion } from './versionTypes.ts';
 import type { BackupProblem, BackupResult } from './backupTypes.ts';
 import type { ActivityItem, ReadErrorKind, ServiceServer, Unsent } from './serviceTypes.ts';
 
@@ -8,7 +9,8 @@ import type { ActivityItem, ReadErrorKind, ServiceServer, Unsent } from './servi
 export interface Notice {
   /** Without a time: the same trouble of the next night is not news again. */
   id: string;
-  kind: 'outdated' | 'unread' | 'unsent' | 'backup';
+  /** `update`: the script on a server; `version`: StrataProx itself. */
+  kind: 'outdated' | 'update' | 'unread' | 'unsent' | 'backup' | 'version';
   /** A server, or where a message should have gone. */
   name: string;
   at?: string;
@@ -25,6 +27,7 @@ export function noticesOf(
   servers: readonly ServiceServer[],
   unsent: readonly Unsent[] = [],
   backup: BackupResult | null = null,
+  newer: PublishedVersion | null = null,
 ): Notice[] {
   return [
     ...(backup?.problem
@@ -39,8 +42,10 @@ export function noticesOf(
       if (s.outdated) return [{ id: `n:outdated:${s.id}`, kind: 'outdated', ...of }];
       if (s.error)
         return [{ id: `n:unread:${s.id}:${s.error.kind}`, kind: 'unread', ...of, error: s.error.kind, at: s.error.at }]; // prettier-ignore
-      return [];
+      return s.script === 'update' ? [{ id: `n:update:${s.id}`, kind: 'update', ...of }] : [];
     }),
+    // Each version is news once.
+    ...(newer ? [{ id: `n:version:${newer.id}`, kind: 'version' as const, name: newer.title, at: newer.at }] : []), // prettier-ignore
     ...unsent.map(({ id, name, at }): Notice => ({ id: `n:unsent:${id}`, kind: 'unsent', name, at })), // prettier-ignore
   ];
 }

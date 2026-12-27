@@ -248,6 +248,10 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
   switch (path) {
     case '/api/security':
       return { event: given.on === true ? 'holesOn' : 'holesOff' };
+    case '/api/version':
+      return { event: given.on === true ? 'newerOn' : 'newerOff' };
+    // It only looks.
+    case '/api/version/look':
     case '/api/servers/scan':
       return null;
     case '/api/servers/cluster':

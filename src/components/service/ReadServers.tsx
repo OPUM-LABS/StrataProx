@@ -1,3 +1,4 @@
+import { ScriptLine } from './ScriptLine.tsx';
 import { Download, Plug, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
@@ -248,6 +249,31 @@ function ServerRow({
   const broken = s.outdated || s.error?.kind === 'denied' || s.error?.kind === 'failed';
   const dates = useDateLocale();
   const time = (at: string) => new Date(at).toLocaleString(dates);
+  /** Puts the script of this version there. */
+  const renew = (
+    <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+      <PasswordForm
+        action={t.repair}
+        onSubmit={async (password) => {
+          const made = await reconnectServer(s.id, password);
+          if ('output' in made) return made.output;
+          onRead();
+          return null;
+        }}
+      >
+        <p className="text-sm">{t.repairText}</p>
+      </PasswordForm>
+      <ReaderByHand publicKey={publicKey}>
+        {/* Only a read tells which collector is there now. */}
+        {(s.outdated || s.script === 'update') && (
+          <div>
+            <Button onClick={onRead}>{t.ranItAgain}</Button>
+          </div>
+        )}
+      </ReaderByHand>
+      {s.error?.kind === 'denied' && <p className={muted}>{t.deniedWhy}</p>}
+    </div>
+  );
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -286,6 +312,12 @@ function ServerRow({
           )}
         </div>
       </div>
+      <ScriptLine server={s} />
+      {s.script === 'update' && (
+        <p className={muted}>
+          {t.scriptState.updateText} {!isAdmin && t.scriptState.updateAsk}
+        </p>
+      )}
       {s.stopped && !s.reading && <p className={muted}>{stoppedAt(time(s.stopped))}</p>}
       {s.error && !s.reading && (
         <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">
@@ -301,29 +333,12 @@ function ServerRow({
           {t.outdated} {isAdmin ? t.outdatedNow : t.outdatedAsk}
         </p>
       )}
-      {isAdmin && !s.reading && broken && (
-        <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">
-          <PasswordForm
-            action={t.repair}
-            onSubmit={async (password) => {
-              const made = await reconnectServer(s.id, password);
-              if ('output' in made) return made.output;
-              onRead();
-              return null;
-            }}
-          >
-            <p className="text-sm">{t.repairText}</p>
-          </PasswordForm>
-          <ReaderByHand publicKey={publicKey}>
-            {/* Only a read tells which collector is there now. */}
-            {s.outdated && (
-              <div>
-                <Button onClick={onRead}>{t.ranItAgain}</Button>
-              </div>
-            )}
-          </ReaderByHand>
-          {s.error?.kind === 'denied' && <p className={muted}>{t.deniedWhy}</p>}
-        </div>
+      {isAdmin && !s.reading && broken && renew}
+      {isAdmin && !s.reading && !broken && s.script === 'update' && (
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">{t.scriptState.updateGo}</summary>
+          <div className="mt-2">{renew}</div>
+        </details>
       )}
       {removing && (
         <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200 p-3 dark:border-slate-800">

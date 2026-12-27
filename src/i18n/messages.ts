@@ -21,6 +21,7 @@ import { ceph as deCeph } from './de/ceph.ts';
 import { trouble as deTrouble } from './de/trouble.ts';
 import { ups as deUps } from './de/ups.ts';
 import { selfBackup as deSelfBackup } from './de/selfBackup.ts';
+import { version as deVersion } from './de/version.ts';
 import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
 import { branding } from './en/branding.ts';
@@ -45,6 +46,7 @@ import { ceph } from './en/ceph.ts';
 import { trouble } from './en/trouble.ts';
 import { ups } from './en/ups.ts';
 import { selfBackup } from './en/selfBackup.ts';
+import { version } from './en/version.ts';
 import { wizard } from './en/wizard.ts';
 import type { Locale, Translation } from './types.ts';
 
@@ -52,6 +54,7 @@ import type { Locale, Translation } from './types.ts';
 export const en = {
   branding,
   selfBackup,
+  version,
   common,
   customers,
   app,
@@ -80,6 +83,7 @@ export type Messages = typeof en;
 export const de: Translation<Messages> = {
   branding: deBranding,
   selfBackup: deSelfBackup,
+  version: deVersion,
   common: deCommon,
   customers: deCustomers,
   app: deApp,

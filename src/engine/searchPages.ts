@@ -400,6 +400,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'certificate https tls ssl strataprox browser warning zertifikat warnung',
   },
   {
+    ...{ id: 'access-version', title: (t) => t.version.title, place: settings },
+    ...{ route: { view: 'access' }, at: ['access-version'], needs: 'admin' },
+    words: 'version update upgrade newer newest release build aktualisieren aktualisierung neuere neuste', // prettier-ignore
+  },
+  {
     ...{ id: 'access-sessions', title: (t) => t.service.access.sessions.title, place: settings },
     ...{ route: { view: 'access' }, at: ['access-sessions'], needs: 'service' },
     words: 'session sessions signed in browser sitzung sitzungen angemeldet',

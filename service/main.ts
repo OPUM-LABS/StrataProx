@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { Updates } from './updates.ts';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer, get } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,6 +145,9 @@ async function serve() {
     log,
   );
   setInterval(() => void backups.tick().catch((e: unknown) => log(`Backup: ${String(e)}`)), 60_000).unref(); // prettier-ignore
+  const updates = new Updates(dataDir, log, settings, { build, docker: existsSync('/.dockerenv') });
+  void updates.tick();
+  setInterval(() => void updates.tick(), 3600_000).unref();
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
@@ -161,6 +165,7 @@ async function serve() {
         branding,
         oldVms,
         security,
+        updates,
         activity,
         backups,
         restore,

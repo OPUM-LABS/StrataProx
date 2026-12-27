@@ -1,3 +1,4 @@
+import type { PublishedVersion } from '../lib/versionTypes.ts';
 import { useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { hasService } from '../lib/service.ts';
@@ -20,6 +21,8 @@ export interface ActivityView {
   items: readonly ActivityItem[];
   /** Messages that did not get through. */
   unsent: readonly Unsent[];
+  /** A newer StrataProx than this one. */
+  newer: PublishedVersion | null;
   /** The backup of StrataProx itself that did not work. */
   backup: BackupResult | null;
   /** How well StrataProx itself is backed up; null for whoever cannot do anything about it. */
@@ -59,7 +62,7 @@ const readIds = (where: string): ReadonlySet<string> => {
 };
 
 let view: ActivityView = {
-  ...{ items: [], unsent: [], backup: null, self: null, known: false, open: false },
+  ...{ items: [], unsent: [], backup: null, self: null, newer: null, known: false, open: false },
   ...{ seen: readSeen(), hidden: readIds(HIDDEN), read: readIds(READ) },
 };
 const listeners = new Set<() => void>();
@@ -76,16 +79,17 @@ let timer = 0;
 async function look() {
   window.clearTimeout(timer);
   try {
-    const { items, unsent = [], backup = null, self = null } = await activityNow();
+    const { items, unsent = [], backup = null, self = null, newer = null } = await activityNow();
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     if (
       !view.known ||
       !same(items, view.items) ||
       !same(unsent, view.unsent) ||
       !same(backup, view.backup) ||
-      self !== view.self
+      self !== view.self ||
+      !same(newer, view.newer)
     )
-      set({ items, unsent, backup, self, known: true });
+      set({ items, unsent, backup, self, newer, known: true });
   } catch {
     // Not reachable for a moment: what is known stays.
   }

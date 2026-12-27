@@ -172,5 +172,7 @@ export const journal: Translation<typeof en> = {
     zone: (_a, d) => `Hat die Zeitzone geändert: ${d}`,
     certificate: () => 'Hat ein anderes Zertifikat eingesetzt',
     certificateOwn: () => 'Ist zum Zertifikat zurück, das StrataProx selbst macht',
+    newerOn: () => 'Hat eingeschaltet, dass täglich nach einem neueren StrataProx gesucht wird',
+    newerOff: () => 'Hat ausgeschaltet, dass täglich nach einem neueren StrataProx gesucht wird',
   },
 };

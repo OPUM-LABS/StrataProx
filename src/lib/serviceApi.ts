@@ -1,3 +1,4 @@
+import type { PublishedVersion } from './versionTypes.ts';
 import type { BackupResult, BackupStanding } from './backupTypes.ts';
 import type { JournalState } from './journalEvents.ts';
 import type { KnownAttack } from '../engine/handDevices.ts';
@@ -88,6 +89,7 @@ export const activityNow = async () =>
     unsent?: Unsent[];
     backup?: BackupResult | null;
     self?: BackupStanding | null;
+    newer?: PublishedVersion | null;
   };
 export const serviceState = async () => (await (await ask('servers')).json()) as ServiceState;
 export const scanServer = async (address: string) =>

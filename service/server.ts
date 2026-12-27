@@ -1,3 +1,4 @@
+import type { Updates } from './updates.ts';
 import type { Activity } from './activity.ts';
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
@@ -75,6 +76,7 @@ export interface ServiceOptions {
   branding?: Branding | null;
   oldVms?: OldVms | null;
   security?: Security | null;
+  updates?: Updates | null;
   activity?: Activity | null;
   /** Of StrataProx itself; missing in most tests. */
   backups?: Backups | null;
@@ -151,6 +153,7 @@ export function createListener({
   branding = null,
   oldVms = null,
   security = null,
+  updates = null,
   activity = null,
   backups = null,
   restore = null,
@@ -293,6 +296,7 @@ export function createListener({
           branding,
           oldVms,
           security,
+          updates,
           activity,
         },
         ...{ customers, presence, build: app.build },

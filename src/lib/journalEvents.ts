@@ -12,7 +12,7 @@ export const JOURNAL = {
   staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady'], // prettier-ignore
   security: ['holesOn', 'holesOff', 'holeAccepted', 'holeTakenBack'],
   backups: ['backupMade', 'backupFetched', 'backupUploaded', 'backupOpened', 'backupRestored', 'backupDeleted', 'backupOn', 'backupOff', 'backupPassphrase', 'backupTarget', 'backupTargetOff'], // prettier-ignore
-  settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'licenceAdded', 'licenceRemoved', 'brandChanged', 'schedule', 'zone', 'certificate', 'certificateOwn'], // prettier-ignore
+  settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'licenceAdded', 'licenceRemoved', 'brandChanged', 'schedule', 'zone', 'certificate', 'certificateOwn', 'newerOn', 'newerOff'], // prettier-ignore
 } as const;
 
 export type JournalKind = keyof typeof JOURNAL;

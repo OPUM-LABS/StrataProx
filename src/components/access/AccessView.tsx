@@ -22,6 +22,7 @@ import { PasswordSection } from './PasswordSection.tsx';
 import { RecoverySection } from './RecoverySection.tsx';
 import { UnlockBar } from './Unlock.tsx';
 import { UsersSection } from './UsersSection.tsx';
+import { VersionSection } from './VersionSection.tsx';
 import { useAccessError } from './useAccessError.ts';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
@@ -141,6 +142,7 @@ export function AccessView() {
           {state.me.role === 'admin' && <MailPanel />}
           {state.me.role === 'admin' && <ChannelsPanel />}
           {state.me.role === 'admin' && <BrandingPanel />}
+          {state.me.role === 'admin' && <VersionSection />}
           {state.me.role === 'admin' && (
             <FormSection id="access-backup" title={backup.title} description={backup.intro}>
               <div>

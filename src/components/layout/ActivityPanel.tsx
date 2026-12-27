@@ -197,19 +197,27 @@ function Notices({ notices, unread }: { notices: readonly Notice[]; unread: Read
           const title =
             x.kind === 'backup'
               ? own.notice
-              : n[x.kind](x.kind === 'unsent' ? x.name || n.email : x.name);
+              : x.kind === 'version'
+                ? n.version
+                : n[x.kind](x.kind === 'unsent' ? x.name || n.email : x.name);
           const text =
             x.kind === 'backup'
               ? own.problems[x.problem!]
-              : x.kind === 'outdated'
-                ? n.outdatedText
-                : x.kind === 'unread'
-                  ? T.service.reading.kinds[x.error!]
-                  : n.unsentText;
+              : x.kind === 'version'
+                ? x.name
+                : x.kind === 'update'
+                  ? T.service.reading.scriptState.updateText
+                  : x.kind === 'outdated'
+                    ? n.outdatedText
+                    : x.kind === 'unread'
+                      ? T.service.reading.kinds[x.error!]
+                      : n.unsentText;
           const go = () => {
             markRead([x.id]);
             showActivity(false);
             if (x.kind === 'backup') openPage({ view: 'backups' });
+            else if (x.kind === 'version')
+              goToElement(toHash({ view: 'access' }), ['[data-section="access-version"]']);
             else if (x.kind !== 'unsent')
               goToPart(x.device ? 'connected-devices' : 'connected-servers');
             else {

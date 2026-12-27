@@ -172,5 +172,7 @@ export const journal = {
     zone: (_a: string, d: string) => `Changed the time zone: ${d}`,
     certificate: () => 'Put in another certificate',
     certificateOwn: () => 'Went back to the certificate StrataProx makes itself',
+    newerOn: () => 'Switched on the daily look for a newer StrataProx',
+    newerOff: () => 'Switched off the daily look for a newer StrataProx',
   } satisfies Record<JournalEvent, (a: string, d: string) => string>,
 };

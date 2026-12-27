@@ -20,8 +20,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # With the versions before this one, for the list of them.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 500
+          fetch-tags: true
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -53,6 +57,10 @@ jobs:
       # Beside the page, so it has an address that stays: …/strataprox-service.tar.gz
       - name: Add the package to the page
         run: cp strataprox-service.tar.gz dist/
+
+      # A StrataProx that may look for a newer version finds this list there (service/updates.ts).
+      - name: Add the list of versions to the page
+        run: node service/tools/versions.ts dist/versions.json
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main'
