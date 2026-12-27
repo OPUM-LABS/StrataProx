@@ -162,8 +162,8 @@ docker compose logs strataprox              # shows the setup code
 - **Racks:** each rack drawn with the devices of the design; drag them to their place. Counts height units, power strips
   and cables, and says when something does not fit. A placeholder stands for what does not belong to the project, so that
   you see how much room is left.
-- **Switch ports**: the front of each switch with what is plugged into every port, by drag and drop, one or several at
-  once, and with devices of your own. Where the switches say who they are (LLDP), the real ports are taken over.
+- **Switches**: up to eight, in the order of your rack, each drawn from the front with what is plugged into every port, by drag
+  and drop, one or several at once, and with devices of your own. Storage can have switches of its own. Where the switches say who they are (LLDP), the real ports are taken over.
 - **Moving from VMware or Hyper-V:** a guide from the list of your VMs, which the self-hosted edition fetches from vCenter or
   Hyper-V itself, to the day you switch the old platform off. It suggests which VM moves on which evening and how long it
   stands still, leads through each one step by step with the right storage and network, and says what you should see. It knows

@@ -6,7 +6,7 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   arranged,
   asDrawn,
@@ -16,14 +16,13 @@ import {
   portsInUse,
   rowsOf,
   startedOver,
-  suggestedGroups,
   switchFaces,
   withCableAt,
   withCablesMoved,
   withGroups,
   withItem,
   withRows,
-  withoutFace,
+  withDrawn,
   withReadPlaces,
   type FacePort,
   type Plugged,
@@ -33,96 +32,109 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { APPLE } from '../../lib/platform.ts';
 import { goToField } from '../../lib/focusField.ts';
-import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
-  MAX_SWITCH_GROUPS,
   MAX_SWITCH_ITEMS,
-  NIC_SPEEDS,
   SwitchPortGroupSchema,
-  type NicSpeed,
   type SwitchPortGroup,
 } from '../../model/schema.ts';
+import { maintenanceOf, withoutSwitch, withSwitchCount } from '../../model/switchEdit.ts';
+import { allSwitches, MAX_SWITCHES, switchIndex } from '../../model/switches.ts';
+import { switchesInOrder, type SwitchPlace } from '../../engine/rackPlan.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { Button } from '../ui/Button.tsx';
-import { Field, inputClass } from '../ui/Field.tsx';
+import { Field } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Info } from '../ui/Info.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { Outcomes } from '../ui/Outcomes.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { SwitchFront, type Choice } from './SwitchFront.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
 import { SwitchPortsCard } from './SwitchPortsCard.tsx';
+import { SwitchAbilities } from './SwitchAbilities.tsx';
+import { SwitchHeader } from './SwitchHeader.tsx';
+import { SpeedMark, SwitchPorts } from './SwitchPorts.tsx';
+import { useOutcomes } from './useOutcomes.ts';
 
 const parseName = zodParser(SwitchPortGroupSchema.shape.name.unwrap());
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
-/** What is plugged in where: the switches from the front, with every cable of the design. */
+/** The switches as they stand in the rack: what is plugged in where, and what each can do. */
 export function SwitchPortsSection() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
-  const set = useProject((s) => s.setSwitchFaces);
+  const change = useProject((s) => s.changeSwitches);
+  const updateNetwork = useProject((s) => s.updateNetwork);
   const plan = useNetworkPlan();
   const locale = useLocale();
   const t = useT();
   const s = t.wizard.faces;
   const g = t.wizard.guide;
+  const n = t.wizard.network;
+  const { outcomes } = useOutcomes();
   const faces = useMemo(
-    () => switchFaces(config, plan, servers, locale),
+    () => switchFaces(config, plan, servers, locale, true),
     [config, plan, servers, locale],
   );
-  const drawn = faces.filter((f) => f.ports.length > 0);
-  const open = faces.filter((f) => f.ports.length === 0);
-  const draw = (list: readonly SwitchFace[]) => {
-    let next = config.switchFaces;
-    for (const f of list) next = withGroups(next, f, suggestedGroups(f.cables));
-    set(next);
-  };
+  const order = useMemo(() => switchesInOrder(config, locale), [config, locale]);
+  const racked = config.racks !== undefined && config.racks.use !== 'none';
   const [moved, setMoved] = useState('');
+  const setCount = (count: number) => {
+    // What somebody wrote down about the devices on a switch that goes would be lost.
+    const own = (c: typeof config) => c.switchFaces?.own?.length ?? 0;
+    const lost = own(config) - own(withSwitchCount(config, count));
+    if (lost > 0 && !window.confirm(s.fewerConfirm(lost))) return;
+    change((c) => withSwitchCount(c, count));
+  };
   return (
     <FormSection
       id="switch-ports"
       title={g.titles.switchPorts}
       question={g.questions.switchPorts}
-      startsFolded={drawn.length === 0}
+      terms={['vlan', 'lacp', 'mlag']}
     >
-      {drawn.length === 0 ? (
-        <>
-          <p className="text-sm">{s.intro}</p>
-          <ul className="text-sm">
-            {open.map((f) => (
-              <li key={f.id}>
-                {f.title}: {s.cables(f.cables.length)}
-                {f.id === 'oob' && <span className={`block ${muted}`}>{s.oobShort}</span>}
-              </li>
-            ))}
-          </ul>
-          <Button variant="primary" className="w-fit" onClick={() => draw(open)}>
-            {s.draw}
-          </Button>
-        </>
-      ) : (
-        <>
-          <p className={muted}>
-            {s.how} {s.howSeveral(APPLE ? '⌘' : 'Ctrl')}{' '}
-            {faces.some((f) => f.cables.some((c) => c.read)) && s.howRead}
-          </p>
-          {drawn.map((f) => (
-            <Face key={f.id} face={f} onMoved={setMoved} />
-          ))}
-          {open.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {open.map((f) => (
-                <Button key={f.id} onClick={() => draw([f])}>
-                  {s.drawOne(f.title)}
-                </Button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      <Field
+        field="network.switch.redundantSwitches"
+        label={n.switchCount}
+        hint={
+          <>
+            {n.switchCountHint} {faces.length > 1 && (racked ? s.orderRack : s.orderHere)}
+          </>
+        }
+      >
+        {(id, hint) => (
+          <NumberStepper
+            id={id}
+            describedBy={hint}
+            value={faces.length}
+            min={1}
+            max={MAX_SWITCHES}
+            onChange={setCount}
+          />
+        )}
+      </Field>
+      {faces.map((f) => (
+        <Face
+          key={f.id}
+          face={f}
+          place={order.find((o) => o.index === switchIndex(f.id))?.place ?? null}
+          order={order.map((o) => o.index)}
+          onMoved={setMoved}
+        />
+      ))}
+      <Toggle
+        field="network.lldp"
+        label={n.lldpLabel}
+        description={n.lldpDescription}
+        checked={config.network.lldp === true}
+        onChange={(on) => updateNetwork({ lldp: on || undefined })}
+      />
+      <Outcomes items={outcomes.switches} />
       <p aria-live="polite" className="sr-only">
         {moved}
       </p>
@@ -137,10 +149,23 @@ interface Chosen {
 const NONE: Chosen = { chosen: [], many: false };
 const union = (a: readonly number[], b: readonly number[]) => [...new Set([...a, ...b])];
 
-function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => void }) {
+function Face({
+  face,
+  place,
+  order,
+  onMoved,
+}: {
+  face: SwitchFace;
+  place: SwitchPlace | null;
+  order: readonly number[];
+  onMoved: (text: string) => void;
+}) {
   const t = useT();
   const s = t.wizard.faces;
-  const all = useProject((x) => x.config.switchFaces)!;
+  const config = useProject((x) => x.config);
+  const all = withDrawn(config.switchFaces, face);
+  const index = switchIndex(face.id);
+  const maintained = maintenanceOf(config) === index;
   const set = useProject((x) => x.setSwitchFaces);
   /** `many`: they were chosen to be changed together, even if it is only one so far. */
   const [{ chosen, many }, setChosen] = useState<Chosen>(NONE);
@@ -150,6 +175,8 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
   const close = useCallback(() => setChosen(NONE), []);
   const ports = face.ports.filter((p) => chosen.includes(p.number));
   const used = portsInUse(face);
+  /** Single ports that somebody gave another speed than any of the groups has. */
+  const others = speedsOf(face).filter((x) => !face.groups.some((g) => g.speed === x.speed));
   // Management ports are RJ45, and fast ports mostly SFP.
   const needsModule = face.ports.some(
     (p) => p.cable?.of === 'mgmt' && NIC_SPEED_GBPS[p.speed] >= 10,
@@ -201,41 +228,27 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
     setChosen(free ? { chosen: [free.number], many: false } : NONE);
   };
   return (
-    <section className="flex flex-col gap-2" aria-label={face.title}>
+    <section
+      className="flex flex-col gap-3 rounded-md border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
+      aria-label={face.title}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div>
-          <h3 className="text-sm font-semibold">{face.title}</h3>
-          <p className={muted}>{s.usage(used, face.ports.length, face.ports.length - used)}</p>
-        </div>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {face.byUser ? (
-            <span className={muted}>{s.byYou}</span>
-          ) : (
-            <>
-              <span className="rounded-sm border border-dashed border-slate-400 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-500 dark:text-slate-300">
-                {s.byApp}
-              </span>
-              <Button variant="ghost" className="text-xs!" onClick={() => set(asDrawn(all, face))}>
-                {s.isSo}
-              </Button>
-            </>
-          )}
-          {face.byUser && (
-            <Button
-              variant="ghost"
-              className="text-xs!"
-              onClick={() => set(arranged(all, face.id))}
-            >
-              {s.giveBack}
-            </Button>
-          )}
+        <SwitchHeader index={index} place={place} order={order} />
+        <span className={`flex items-center gap-1 ${muted}`}>
+          {s.usage(used, face.ports.length, face.ports.length - used)}
+          <Info of={face.title}>
+            {s.how} {s.howSeveral(APPLE ? '⌘' : 'Ctrl')}{' '}
+            {face.cables.some((c) => c.read) && s.howRead}
+          </Info>
         </span>
       </div>
-      {(face.id === 'oob' || needsModule) && (
-        <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${muted}`}>
-          <span className="min-w-0 flex-1 basis-80">
-            {face.id === 'oob' ? s.oob : s.needsModule}
-          </span>
+      <SwitchPorts face={face} />
+      {(maintained || needsModule) && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          {maintained ? s.maintained : s.modules}
+          <Info of={maintained ? s.maintained : s.modules}>
+            {maintained ? s.oob : s.needsModule}
+          </Info>
           <Button
             variant="ghost"
             className="text-xs!"
@@ -291,27 +304,25 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
           ports[0] && <SwitchPortCard face={face} port={ports[0]} onMove={move} onClose={close} />
         )}
       </div>
-      <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${muted}`}>
-        {speedsOf(face).map(({ speed, count }) => (
-          <li
-            key={speed}
-            className="flex items-center gap-1.5"
-            style={{ '--speed': SPEED_COLOR[speed].light, '--speed-dark': SPEED_COLOR[speed].dark } as CSSProperties} // prettier-ignore
-          >
-            <span aria-hidden className="h-3 w-3 rounded-xs bg-(--speed) dark:bg-(--speed-dark)" />
-            {count} × {t.common.num(NIC_SPEED_LABEL[speed])}
-          </li>
-        ))}
-        {face.ports.some((p) => p.cable?.of === 'own') && (
-          <li className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="h-3 w-3 rounded-xs border border-dashed border-slate-500"
-            />
-            {t.engine.switchFaces.own}
-          </li>
-        )}
-      </ul>
+      {(others.length > 0 || face.ports.some((p) => p.cable?.of === 'own')) && (
+        <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${muted}`}>
+          {others.map(({ speed, count }) => (
+            <li key={speed} className="flex items-center gap-1.5">
+              <SpeedMark speed={speed} />
+              {count} × {t.common.num(NIC_SPEED_LABEL[speed])}
+            </li>
+          ))}
+          {face.ports.some((p) => p.cable?.of === 'own') && (
+            <li className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="h-3 w-3 rounded-xs border border-dashed border-slate-500"
+              />
+              {t.engine.switchFaces.own}
+            </li>
+          )}
+        </ul>
+      )}
       <div className="flex flex-wrap items-start gap-2">
         <Button
           className="px-2! py-1! text-xs!"
@@ -325,7 +336,7 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
           className={`px-2! py-1! text-xs! ${several ? 'border-accent-500! bg-accent-500/14!' : ''}`}
           icon={<SquareMousePointer className="h-3.5 w-3.5" aria-hidden />}
           aria-pressed={several}
-          title={s.severalHint}
+          title={`${s.severalHint} ${s.howSeveral(APPLE ? '⌘' : 'Ctrl')}`}
           onClick={() => {
             close();
             setSeveral(!several);
@@ -334,7 +345,23 @@ function Face({ face, onMoved }: { face: SwitchFace; onMoved: (text: string) => 
           {s.several}
         </Button>
         <FaceSettings face={face} />
+        <span className={`ml-auto flex flex-wrap items-center gap-x-1 self-center ${muted}`}>
+          {face.guessed ? s.guessed : face.byUser ? s.byYou : s.byApp}
+          <Info of={face.title}>
+            {face.guessed ? s.guessedText : face.byUser ? s.byYouText : s.byAppText}
+          </Info>
+          {!face.guessed && (
+            <Button
+              variant="ghost"
+              className="text-xs!"
+              onClick={() => set(face.byUser ? arranged(all, face.id) : asDrawn(all, face))}
+            >
+              {face.byUser ? s.giveBack : s.isSo}
+            </Button>
+          )}
+        </span>
       </div>
+      <SwitchAbilities index={index} />
     </section>
   );
 }
@@ -344,10 +371,12 @@ function FaceSettings({ face }: { face: SwitchFace }) {
   const t = useT();
   const s = t.wizard.faces;
   const set = useProject((x) => x.setSwitchFaces);
+  const config = useProject((x) => x.config);
+  const edit = useProject((x) => x.changeSwitches);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const { groups } = face;
-  const all = () => projectStore.getState().config.switchFaces;
+  const all = () => withDrawn(projectStore.getState().config.switchFaces, face);
   const change = (i: number, patch: Partial<SwitchPortGroup>) =>
     set(withGroups(all(), face, groups.map((x, k) => (k === i ? { ...x, ...patch } : x)))); // prettier-ignore
   return (
@@ -367,33 +396,9 @@ function FaceSettings({ face }: { face: SwitchFace }) {
           <ul className="flex flex-col gap-4">
             {groups.map((group, i) => (
               <li key={i} className="flex flex-wrap items-end gap-3">
-                <Field label={s.count}>
-                  {(id) => (
-                    <NumberStepper
-                      id={id}
-                      value={group.count}
-                      min={1}
-                      max={128}
-                      onChange={(count) => change(i, { count })}
-                    />
-                  )}
-                </Field>
-                <Field label={s.speed}>
-                  {(id) => (
-                    <select
-                      id={id}
-                      value={group.speed}
-                      onChange={(e) => change(i, { speed: e.target.value as NicSpeed })}
-                      className={`${inputClass} w-auto!`}
-                    >
-                      {NIC_SPEEDS.map((x) => (
-                        <option key={x} value={x}>
-                          {t.common.num(NIC_SPEED_LABEL[x])}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
+                <span className="w-32 pb-2 text-sm">
+                  {group.count} × {t.common.num(NIC_SPEED_LABEL[group.speed])}
+                </span>
                 <Field label={s.name} className="min-w-0 flex-1 basis-28">
                   {(id) => (
                     <ValidatedInput
@@ -435,23 +440,6 @@ function FaceSettings({ face }: { face: SwitchFace }) {
           />
           <Button
             className="w-fit"
-            icon={<Plus className="h-4 w-4" aria-hidden />}
-            disabled={groups.length >= MAX_SWITCH_GROUPS}
-            onClick={() =>
-              set(
-                withGroups(
-                  all(),
-                  face,
-                  [...groups, { count: 4, speed: '10G', name: '' }],
-                  [...groups.map((_, k) => k), null],
-                ),
-              )
-            }
-          >
-            {s.addGroup}
-          </Button>
-          <Button
-            className="w-fit"
             title={s.startOverHint}
             icon={<RotateCcw className="h-4 w-4" aria-hidden />}
             onClick={() => {
@@ -461,18 +449,20 @@ function FaceSettings({ face }: { face: SwitchFace }) {
           >
             {s.startOver}
           </Button>
-          <Button
-            variant="danger"
-            className="w-fit"
-            icon={<Trash2 className="h-4 w-4" aria-hidden />}
-            onClick={() => {
-              if (!window.confirm(s.removeConfirm(face.title))) return;
-              close();
-              set(withoutFace(all()!, face.id));
-            }}
-          >
-            {s.remove}
-          </Button>
+          {allSwitches(config).length > 1 && (
+            <Button
+              variant="danger"
+              className="w-fit"
+              icon={<Trash2 className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                if (!window.confirm(s.removeConfirm(face.title))) return;
+                close();
+                edit((c) => withoutSwitch(c, switchIndex(face.id)));
+              }}
+            >
+              {s.remove}
+            </Button>
+          )}
         </FloatingCard>
       )}
     </div>

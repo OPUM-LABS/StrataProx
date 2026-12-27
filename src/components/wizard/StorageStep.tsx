@@ -41,6 +41,7 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
+import { pickedIndex } from '../../model/switches.ts';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
@@ -118,6 +119,7 @@ export function StorageStep() {
       hint={s.sharedDualDesc}
       dual={storage.sharedDualUplink}
       current={storageSwitch(config)}
+      pairStart={pickedIndex(config, storage.sharedUplink)}
       onChange={({ dual, pick }) => update({ sharedDualUplink: dual, sharedUplink: pick })}
     />
   );

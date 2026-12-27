@@ -75,7 +75,8 @@ import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { CLUSTER_FW_PATH } from '../firewall.ts';
-import { MANAGEMENT_SWITCH, switchCount } from '../switchFailure.ts';
+import { switchCount } from '../switchFailure.ts';
+import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } from '../../model/switches.ts'; // prettier-ignore
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
 import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
 import { budget, money } from '../budget.ts';
@@ -469,21 +470,19 @@ const serverVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
 
 /** What the worst failure of a switch does. */
 const switchVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
-  worst(
-    Array.from({ length: switchCount(config) }, (_, index) =>
-      verdictOf(config, plan, { kind: 'switch', index }),
-    ),
-  );
+  worst(networkSwitches(config).map((index) => verdictOf(config, plan, { kind: 'switch', index })));
 
 /** Why two switches are not enough here, in the words of the failure simulation. */
 const switchReasons = (config: ProjectConfig, plan: NetworkPlan, locale: Locale): string =>
   [
     ...new Set(
-      Array.from({ length: switchCount(config) }, (_, index) =>
-        simulateFailure(config, plan, { kind: 'switch', index }, locale).effects.flatMap((e) =>
-          e.severity === 'critical' ? [e.text] : [],
-        ),
-      ).flat(),
+      networkSwitches(config)
+        .map((index) =>
+          simulateFailure(config, plan, { kind: 'switch', index }, locale).effects.flatMap((e) =>
+            e.severity === 'critical' ? [e.text] : [],
+          ),
+        )
+        .flat(),
     ),
   ].join(' ');
 
@@ -1393,7 +1392,7 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
           heading(2, `${f.title}: ${t.usage(portsInUse(f), f.ports.length)}`),
           {
             ...{ kind: 'picture', alt: t.picture(f.title), svg: switchSvg(f, locale) },
-            file: `switch-${f.id === 'oob' ? 'management' : f.id === '0' ? 'a' : 'b'}.svg`,
+            file: `switch-${f.id === 'oob' && onlyForMaintenance(config) ? 'management' : letterOf(config, switchIndex(f.id)).toLowerCase()}.svg`, // prettier-ignore
           },
           table(
             t.columns,
@@ -1432,10 +1431,7 @@ function switchPorts(context: Context): Block[] {
   const p = switchPortPlan(config, plan, locale);
   const fronts = switchFronts(context);
   const listed = tableGroups(p, t)
-    .filter(
-      ({ index, rows }) =>
-        rows.length && !fronts.has(index === MANAGEMENT_SWITCH ? 'oob' : String(index)),
-    )
+    .filter(({ index, rows }) => rows.length && !fronts.has(switchId(index)))
     .flatMap(({ title, rows }) => [
       heading(2, num(title)),
       // The port description only repeats the server and its port.

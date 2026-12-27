@@ -13,6 +13,7 @@ import {
 import { onHba, planStorages } from './extraStorage.ts';
 import { isRouterDevice, isRouterPair, routerOf } from './router.ts';
 import type { DeviceType, ProjectConfig } from './schema.ts';
+import { networkSwitches, onlyForMaintenance, switchKey } from './switches.ts';
 
 /**
  * Names from one pattern (v1.23): `abc-pve-###` → abc-pve-001, abc-pve-002, …
@@ -139,11 +140,11 @@ export function devicePattern({ network }: ProjectConfig): string {
 export function nameableDevices(
   config: ProjectConfig,
 ): { key: string; type: DeviceType; room: Room }[] {
-  const { backup, cluster, network, power, storage } = config;
+  const { backup, cluster, power, storage } = config;
   const out: { key: string; type: DeviceType; room: Room }[] = [];
   const add = (key: string, type: DeviceType, room: Room) => out.push({ key, type, room });
-  for (let i = 0; i < (network.switch.redundantSwitches ? 2 : 1); i++)
-    add(`switch-${i}`, 'sw', switchRoom(config, i));
+  // The one for remote maintenance only is counted by itself, as it is another kind.
+  for (const i of networkSwitches(config)) add(switchKey(i), 'sw', switchRoom(config, i));
   const router = routerOf(config);
   if (router && isRouterDevice(router)) {
     const room = config.rooms.router ?? 'a';
@@ -151,7 +152,7 @@ export function nameableDevices(
     // A pair stands apart where there are two rooms.
     if (isRouterPair(router)) add('router-2', 'fw', isTwoSites(config) ? (room === 'a' ? 'b' : 'a') : room); // prettier-ignore
   }
-  if (network.oob.placement === 'separate') add('oob', 'oob', config.rooms.oob);
+  if (onlyForMaintenance(config)) add('oob', 'oob', config.rooms.oob);
   for (const p of planStorages(config)) {
     const room = p.index === undefined ? storageRoom(config) : extraRoom(config, p.index);
     if (p.kind === 'shared-file') add(`nas-${p.id}`, 'nas', room);

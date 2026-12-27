@@ -9,6 +9,7 @@ import { firewallPlan } from './firewall.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import type { Evaluation } from './rulesEngine.ts';
 import { switchCount } from './switchFailure.ts';
+import { networkSwitches, onlyForMaintenance } from '../model/switches.ts';
 
 /**
  * The security concept of the documents: what the plan does per topic, what stays open, and
@@ -182,9 +183,9 @@ export function securityConcept(
 
   const server =
     d.isCluster && storage.primary !== 'local' && ok({ kind: 'server', node: worstServer(config) });
-  const switches = Array.from({ length: switchCount(config) }, (_, index) =>
-    ok({ kind: 'switch', index }),
-  ).every(Boolean);
+  const switches = networkSwitches(config)
+    .map((index) => ok({ kind: 'switch', index }))
+    .every(Boolean);
   const rooms = isTwoSites(config);
   const room = rooms && ([0, 1] as const).every((site) => ok({ kind: 'site', site }));
   const central = storage.primary === 'shared-block' || storage.primary === 'shared-file';
@@ -217,7 +218,7 @@ export function securityConcept(
         running
           ? has('firewall') && p.firewallOn
           : fw.adminSources.length > 0 && p.firewall(fw.adminSources.join(', ')),
-        config.network.oob.placement === 'separate' && p.oob,
+        onlyForMaintenance(config) && p.oob,
       ],
       open: [lacks('firewall') && o.noFirewall],
     },

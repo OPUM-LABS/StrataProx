@@ -41,11 +41,11 @@ export const checklist = {
     detail: (oob: string) =>
       `Bring every server to the same, current firmware level before installing. ${oob}`,
     oobNone: 'Configure the BMC/IPMI on a separate management network for out-of-band access.',
-    oobSeparate: (subnet: string) =>
-      `Cable every BMC and management port below to the management switch and give it its address in ${subnet}; change the factory passwords.`,
+    /** `vlan`: only where the switch carries other traffic too. */
+    oobSeparate: (subnet: string, letter: string, vlan?: number | null) =>
+      `Cable every BMC and management port below to Switch ${letter}${vlan === undefined ? '' : vlan === null ? ', untagged,' : ` in VLAN ${vlan}`} and give it its address in ${subnet}; change the factory passwords.`,
     oobShared: (subnet: string, vlan: number | null) =>
       `Cable every BMC and management port below to the cluster switches, ${vlan === null ? 'untagged' : `in VLAN ${vlan}`}, and give it its address in ${subnet}; change the factory passwords.`,
-    toOobSwitch: 'management switch',
     toSwitch: (letter: string, single: boolean) => (single ? 'switch' : `Switch ${letter}`),
     inBand: 'in-band, no cable',
     listingTitle: 'Out-of-band addresses',
@@ -117,7 +117,6 @@ export const checklist = {
       heading: (name: string, total: number, speeds: string) =>
         `${name}: ${total} port${total === 1 ? '' : 's'} (${speeds})`,
       switchName: (letter: string, single: boolean) => (single ? 'Switch' : `Switch ${letter}`),
-      management: 'Management switch',
       native: 'native',
       oob: (n: number) => `${n}× 1 GbE out-of-band, see the firmware step`,
     },
@@ -706,7 +705,7 @@ export const checklist = {
   'power.ups': {
     title: 'Shut down in time when the power fails',
     detail: (usb: boolean) =>
-      `${usb ? 'One server hears from the UPS over USB and tells the others over the network.' : 'Every server asks the network card of the UPS itself; that card and the management switch must be on the UPS too.'} Network UPS Tools (NUT) starts the shutdown when the battery has 10 minutes left. Install it, then put the files below in place and replace everything in angle brackets, then start it.`,
+      `${usb ? 'One server hears from the UPS over USB and tells the others over the network.' : 'Every server asks the network card of the UPS itself; that card and the switch it is plugged into must be on the UPS too.'} Network UPS Tools (NUT) starts the shutdown when the battery has 10 minutes left. Install it, then put the files below in place and replace everything in angle brackets, then start it.`,
     rooms:
       'While the other room has power, the servers of a room only shut down themselves, and HA moves their guests there first.',
     ha: 'While the power is out, HA must not move guests to servers that are about to stop as well; the script sets that, and it is set back afterwards.',

@@ -63,7 +63,7 @@ export const health = {
       corosyncPorts: 'Add two 1 GbE ports to every server',
       rdma: 'Use network cards with RDMA',
       secondSwitch: 'Add a second switch',
-      oobSwitch: 'Add a small management switch',
+      oobSwitch: 'Give remote maintenance a switch of its own',
       vlans: 'Use switches with VLANs',
       lacp: 'Let the switches act as one (LACP)',
       sdn: 'Define the guest networks with SDN',

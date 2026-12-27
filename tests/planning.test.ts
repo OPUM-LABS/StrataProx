@@ -47,7 +47,7 @@ describe('a switch per port', () => {
     const total = (p: typeof after) => p.switches.reduce((n, s) => n + s.rows.length, 0);
     expect(total(after)).toBe(total(before) - 3);
     expect(switchPortTables(after, MESSAGES.en.engine.checklist['prep.switches'].ports)).toContain(
-      '# Management switch: 3 ports (3× 1 GbE)',
+      '# Switch C: 3 ports (3× 1 GbE)',
     );
     // The cables are still ordered, and it is drawn there.
     const cables = (x: ProjectConfig) =>

@@ -2,7 +2,6 @@ import { hasCeph, onEthernet, planStorages, type PlanStorage } from '../model/ex
 import {
   backupRoom,
   isMetro,
-  NIC_SPEED_GBPS,
   qdeviceRoom,
   storageRoom,
   switchRoom,
@@ -11,8 +10,17 @@ import {
 } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import {
+  bondSwitches,
+  letterOf,
+  onlyForMaintenance,
+  pairFrom,
+  pickedFor,
+  pickedIndex,
+  THIRD_SWITCH,
+} from '../model/switches.ts';
 import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
-import type { NicSpeed, ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
+import type { ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
@@ -27,32 +35,17 @@ import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 export const uplinksOf = (plan: NetworkPlan): Link[] =>
   plan.links.filter((l) => !l.purposes.includes('unused'));
 
+/** One, or the two the servers are plugged into; further ones carry what somebody puts there. */
 export const switchCount = (config: ProjectConfig): number =>
   config.network.switch.redundantSwitches ? 2 : 1;
 
-/** Switch letter (A, B) for a switch index. */
-export const switchLetter = (index: number): string => 'AB'[index] ?? String(index + 1);
-
-/** The management switch in a cabling: it is none of the two that everything runs over. */
-export const MANAGEMENT_SWITCH = 2;
-
-/** Whether a port of this speed can go to the management switch, which has slow ports only. */
-export const fitsManagement = (config: ProjectConfig, speed: NicSpeed): boolean =>
-  config.network.oob.placement === 'separate' && NIC_SPEED_GBPS[speed] <= 2.5;
-
-/** The switch the user picked for a port on its own; null = StrataProx places it. */
-function pickedSwitch(config: ProjectConfig, l: Link): number | null {
-  const [only] = l.members;
-  if (l.members.length !== 1 || !only) return null;
-  const pick = config.network.portSwitch?.[only.ref];
-  if (pick === 'oob') return fitsManagement(config, only.speed) ? MANAGEMENT_SWITCH : null;
-  return pick && switchCount(config) > 1 ? (pick === 'b' ? 1 : 0) : null;
-}
+/** The third switch in a cabling, also while it is there for remote maintenance only. */
+export const MANAGEMENT_SWITCH = THIRD_SWITCH;
 
 /**
  * Switch index per member of every uplink, in member order.
  *
- * - A port on its own goes where the user says.
+ * - A port goes where the user says.
  *
  * - One switch: everything goes to it.
  * - Two switches: bond members alternate A, B, A, B (each bond survives either switch).
@@ -65,10 +58,8 @@ export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<
   const one = switchCount(config) === 1;
   const singles: Link[] = [];
   for (const l of uplinks) {
-    const chosen = pickedSwitch(config, l);
-    if (chosen !== null) out[l.name] = [chosen];
-    else if (one) out[l.name] = l.members.map(() => 0);
-    else if (l.members.length > 1) out[l.name] = l.members.map((_, i) => i % 2);
+    if (l.members.length !== 1 || one || pickedFor(config, l.members)[0] !== null)
+      out[l.name] = bondSwitches(config, l.members);
     else singles.push(l);
   }
   const ringLink = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
@@ -127,8 +118,11 @@ export function singleSwitchLinks(
 export function managementOnOne(config: ProjectConfig, plan: NetworkPlan): string | null {
   const link = plan.assignments.find((a) => a.role === 'management')?.link;
   const reached = link ? switchesOf(switchCabling(config, plan), link) : [];
-  // A management switch of its own is planned that way.
-  return link && switchCount(config) > 1 && reached.length === 1 && reached[0] !== MANAGEMENT_SWITCH
+  // A switch of its own for it is planned that way.
+  return link &&
+    switchCount(config) > 1 &&
+    reached.length === 1 &&
+    !(reached[0] === THIRD_SWITCH && onlyForMaintenance(config))
     ? link
     : null;
 }
@@ -164,9 +158,12 @@ function switchIn(config: ProjectConfig, room: Room | null): number | null {
   return null;
 }
 
-/** The switch picked for a single uplink, when there are two switches to pick from. */
+/** The switch picked for a single uplink, when there are several to pick from. */
 const picked = (config: ProjectConfig, dual: boolean, pick: UplinkSwitch | null): number | null =>
-  !dual && pick !== null && switchCount(config) > 1 ? (pick === 'b' ? 1 : 0) : null;
+  dual ? null : pickedIndex(config, pick);
+/** The two switches of something with two cables: the first two, unless another one was picked. */
+const pairOf = (config: ProjectConfig, pick: UplinkSwitch | null): number[] =>
+  pairFrom(config, pickedIndex(config, pick) ?? 0);
 
 /**
  * The external hosts' switch: the one picked for a single uplink, else one in their own room,
@@ -181,7 +178,31 @@ export const backupSwitch = (config: ProjectConfig): number =>
   picked(config, config.backup.dualUplink, config.backup.uplink) ??
   switchIn(config, backupRoom(config)) ??
   switchCount(config) - 1;
-/** The other switch, for a second NIC (with two switches). */
+/** The switches these are plugged into, one or two. */
+export const qdeviceSwitches = (config: ProjectConfig): number[] =>
+  qdeviceDualHomed(config) ? pairOf(config, config.cluster.qdeviceUplink) : [qdeviceSwitch(config)];
+export const backupSwitches = (config: ProjectConfig, host: 'pbs' | 'veeam'): number[] =>
+  dualHomed(config, host) ? pairOf(config, config.backup.uplink) : [backupSwitch(config)];
+export const storageSwitches = (config: ProjectConfig): number[] =>
+  storageDualHomed(config) ? pairOf(config, config.storage.sharedUplink) : [storageSwitch(config)];
+/**
+ * The switches the cables of a storage, the QDevice or a backup server go to by turns. A SAN has
+ * several cables also where nobody asked for a second way.
+ */
+export function deviceSwitches(
+  config: ProjectConfig,
+  device: 'nas' | 'san' | 'qdevice' | 'pbs' | 'veeam',
+  cables: number,
+): number[] {
+  const at =
+    device === 'qdevice'
+      ? qdeviceSwitches(config)
+      : device === 'nas' || device === 'san'
+        ? storageSwitches(config)
+        : backupSwitches(config, device);
+  return cables > 1 && at.length === 1 && switchCount(config) > 1 ? pairFrom(config, at[0]!) : at;
+}
+/** The other one of the first two, for a second NIC. */
 export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
 
 /** The switch a firewall or router is connected to; a pair has one on each. */
@@ -247,7 +268,6 @@ export interface FailureEffect {
 }
 
 export interface SwitchFailure {
-  failed: number;
   /** State of every uplink, by link name. */
   links: Record<string, LinkState>;
   /** Members left per link (for "1 of 2"). */
@@ -257,20 +277,21 @@ export interface SwitchFailure {
   effects: FailureEffect[];
 }
 
-/** What happens when switch `failed` (0 = A) goes down. */
+/** What happens when a switch goes down, or several at once, as with their room. */
 export function simulateSwitchFailure(
   config: ProjectConfig,
   plan: NetworkPlan,
-  failed: number,
+  failed: number | readonly number[],
   locale: Locale = 'en',
 ): SwitchFailure {
+  const down: readonly number[] = typeof failed === 'number' ? [failed] : failed;
   const t = MESSAGES[locale].engine.topology.failure;
   const cabling = switchCabling(config, plan);
   const links: Record<string, LinkState> = {};
   const left: Record<string, number> = {};
   for (const l of uplinksOf(plan)) {
     const sw = cabling[l.name] ?? [];
-    const alive = sw.filter((s) => s !== failed).length;
+    const alive = sw.filter((s) => !down.includes(s)).length;
     left[l.name] = alive;
     links[l.name] = alive === 0 ? 'down' : alive < sw.length ? 'degraded' : 'up';
   }
@@ -325,47 +346,60 @@ export function simulateSwitchFailure(
   if (link) add('warning', t.backupNetworkDown(link));
 
   // External hosts are connected to one switch each (see the diagram).
-  const letter = switchLetter(failed);
+  const letter = down.map((i) => letterOf(config, i)).join(', ');
+  /** What has cables to these switches: cut off, on what is left of them, or not concerned. */
+  const reach = (at: readonly number[]): 'cut' | 'left' | 'whole' =>
+    at.every((i) => down.includes(i)) ? 'cut' : at.some((i) => down.includes(i)) ? 'left' : 'whole';
+  const leftOf = (at: readonly number[]) =>
+    at
+      .filter((i) => !down.includes(i))
+      .map((i) => letterOf(config, i))
+      .join(', ');
   // A NAS or Ethernet SAN with ports on both switches keeps serving; on one, Switch A takes
   // it with it.
   const stored = switchedStorages(config).map((p) => p.id);
   if (stored.length && switchCount(config) > 1) {
-    if (storageDualHomed(config))
-      add('info', t.storageOtherSwitch(stored.join(', '), switchLetter(failed === 0 ? 1 : 0)));
-    else if (failed === storageSwitch(config))
-      add('critical', t.storageHostDown(stored.join(', '), letter));
+    const at = storageSwitches(config);
+    if (reach(at) === 'left') add('info', t.storageOtherSwitch(stored.join(', '), leftOf(at)));
+    if (reach(at) === 'cut') add('critical', t.storageHostDown(stored.join(', '), letter));
   }
   // Out-of-band management on the cluster switches: the BMCs on this one are out of reach.
-  const bmcs = oobOnSwitch(oobPlan(config, locale), failed).map((p) =>
-    p.device === p.port ? p.device : `${p.device} (${p.port})`,
-  );
+  const oob = oobPlan(config, locale);
+  const bmcs = down
+    .flatMap((i) => oobOnSwitch(oob, i))
+    .map((p) => (p.device === p.port ? p.device : `${p.device} (${p.port})`));
   if (bmcs.length) add('info', t.oobLost(bmcs.join(', ')));
   // A QDevice with a second NIC keeps its vote over the other switch, whichever fails.
-  if (cluster && qdeviceDualHomed(config))
-    add('info', t.qdeviceOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));
-  else if (cluster && config.cluster.qdevice === 'available' && failed === qdeviceSwitch(config))
-    add('warning', t.qdeviceDown(letter));
+  const votes = qdeviceSwitches(config);
+  if (cluster && config.cluster.qdevice === 'available') {
+    if (reach(votes) === 'left') add('info', t.qdeviceOtherSwitch(leftOf(votes)));
+    if (reach(votes) === 'cut') add('warning', t.qdeviceDown(letter));
+  }
   // Veeam, or a PBS that is its own machine (a PBS VM moves with the cluster). One with a
   // second NIC on Switch A keeps running on the other switch, whichever fails.
   const hosts = backupHosts(config);
-  if (hosts.some((h) => !dualHomed(config, h)) && failed === backupSwitch(config))
-    add('warning', t.backupHostDown(letter));
-  else if (hosts.some((h) => dualHomed(config, h)))
-    add('info', t.backupHostOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));
+  const ways = hosts.map((h) => backupSwitches(config, h));
+  const other = ways.find((at) => reach(at) === 'left');
+  if (ways.some((at) => reach(at) === 'cut')) add('warning', t.backupHostDown(letter));
+  else if (other) add('info', t.backupHostOtherSwitch(leftOf(other)));
 
   // What connects the networks: the switch itself, or a device on it.
   const routing = MESSAGES[locale].engine.router;
   const router = routerOf(config);
   if (config.network.router?.kind === 'switch') {
-    if (switchCount(config) < 2) add('critical', routing.switchRoutes);
+    // Which one routes is not planned: one of the first two.
+    if (!down.some((i) => i < 2)) add('info', routing.otherSwitchRoutes);
+    else if (switchCount(config) < 2 || reach([0, 1]) === 'cut')
+      add('critical', routing.switchRoutes);
     else if (switchesActAsOne(config)) add('info', routing.otherSwitchRoutes);
     else add('warning', routing.otherSwitchMaybe);
   } else if (router && isRouterDevice(router)) {
     const name = routing.the[router.kind];
-    if (routerDual(config) && isRouterPair(router)) add('warning', routing.oneOfPair(letter));
-    else if (routerDual(config))
-      add('info', routing.otherCable(name, switchLetter(failed === 0 ? 1 : 0)));
-    else if (failed === routerSwitch(config)) add('critical', routing.onSwitch(name, letter));
+    const at = routerDual(config) ? [0, 1] : [routerSwitch(config)];
+    if (reach(at) === 'cut') add('critical', routing.onSwitch(name, letter));
+    else if (reach(at) === 'left' && isRouterPair(router))
+      add('warning', routing.oneOfPair(letter));
+    else if (reach(at) === 'left') add('info', routing.otherCable(name, leftOf(at)));
   }
 
   for (const l of uplinksOf(plan))
@@ -382,5 +416,5 @@ export function simulateSwitchFailure(
   // Most severe first.
   const rank: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
   effects.sort((a, b) => rank[a.severity] - rank[b.severity]);
-  return { failed, links, left, verdict, effects };
+  return { links, left, verdict, effects };
 }

@@ -41,11 +41,10 @@ import { storageCapacity } from './storageCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
+import { letterOf, networkSwitches } from '../model/switches.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
   simulateSwitchFailure,
-  switchCount,
-  switchLetter,
   uplinksOf,
   type FailureEffect,
   type LinkState,
@@ -163,15 +162,13 @@ export function simulateFailure(
     case 'router':
       return finish(config, scenario, plan, routerEffects(config, plan, locale));
     case 'site': {
-      // A room with one of two switches: the servers left run on the other one.
+      // A room with some of the switches: the servers left run on the others.
       const sim = finish(config, scenario, plan, siteEffects(config, plan, scenario.site, locale));
       const room = siteRoom(scenario.site);
-      const count = switchCount(config);
-      const here = Array.from({ length: count }, (_, i) => i).filter(
-        (i) => switchRoom(config, i) === room,
-      );
-      if (here.length !== 1 || count !== 2) return sim;
-      const sw = simulateSwitchFailure(config, plan, here[0]!, locale);
+      const all = networkSwitches(config);
+      const here = all.filter((i) => switchRoom(config, i) === room);
+      if (here.length === 0 || here.length === all.length) return sim;
+      const sw = simulateSwitchFailure(config, plan, here, locale);
       return {
         ...sim,
         links: sw.links,
@@ -434,15 +431,14 @@ function siteEffects(
   }
 
   // The switches in the room go down with it.
-  const count = switchCount(config);
-  const switchesHere = Array.from({ length: count }, (_, i) => i).filter(
-    (i) => switchRoom(config, i) === room,
-  );
-  if (switchesHere.length === count) add('critical', t.site.switchesDown(own, other));
-  else if (switchesHere.length === 1) {
-    const i = switchesHere[0]!;
-    add('warning', t.site.switchDown(switchLetter(i), own, switchLetter(i === 0 ? 1 : 0)));
-    for (const e of simulateSwitchFailure(config, plan, i, locale).effects)
+  const all = networkSwitches(config);
+  const switchesHere = all.filter((i) => switchRoom(config, i) === room);
+  if (switchesHere.length === all.length) add('critical', t.site.switchesDown(own, other));
+  else if (switchesHere.length > 0) {
+    const letters = (list: number[]) => list.map((i) => letterOf(config, i)).join(', ');
+    const left = all.filter((i) => !switchesHere.includes(i));
+    add('warning', t.site.switchDown(letters(switchesHere), own, letters(left)));
+    for (const e of simulateSwitchFailure(config, plan, switchesHere, locale).effects)
       if (e.severity !== 'info') effects.push(e);
   }
   const router = routerOf(config);
@@ -556,7 +552,7 @@ export function scenarioFits(
   const node = (i: number) => Number.isInteger(i) && i >= 1 && i <= n;
   switch (s.kind) {
     case 'switch':
-      return uplinksOf(plan).length > 0 && s.index >= 0 && s.index < switchCount(config);
+      return uplinksOf(plan).length > 0 && networkSwitches(config).includes(s.index);
     case 'server':
     case 'disk':
       return node(s.node);
@@ -595,12 +591,12 @@ export function failureOptions(
   const t = MESSAGES[locale].engine.topology.failure;
   const nodes = allNodes(config);
   const out: FailureOption[] = [];
-  const swCount = switchCount(config);
+  const there = networkSwitches(config);
   if (uplinksOf(plan).length > 0)
-    for (let i = 0; i < swCount; i++)
+    for (const index of there)
       out.push({
-        scenario: { kind: 'switch', index: i },
-        label: swCount === 1 ? t.failsSingle : t.fails(switchLetter(i)),
+        scenario: { kind: 'switch', index },
+        label: there.length === 1 ? t.failsSingle : t.fails(letterOf(config, index)),
       });
   const router = routerOf(config);
   if (router)

@@ -14,6 +14,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { BackupPlanSection } from './BackupPlanSection.tsx';
 import { BackupServerSection } from './BackupServerSection.tsx';
 import { GuestBackupsSection } from './GuestBackupsSection.tsx';
+import { pickedIndex } from '../../model/switches.ts';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -138,6 +139,7 @@ export function BackupStep() {
                 hint={b.dualUplinkDescription}
                 dual={backup.dualUplink}
                 current={backupSwitch(config)}
+                pairStart={pickedIndex(config, config.backup.uplink)}
                 onChange={({ dual, pick }) => update({ dualUplink: dual, uplink: pick })}
               />
             </PanelRow>

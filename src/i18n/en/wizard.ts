@@ -5,6 +5,7 @@ import type { WizardStep } from '../../lib/routes.ts';
 export const wizard = {
   /** Why an option does nothing with the current choices (v1.13 item 1). */
   uplinks: {
+    ways: (letters: string, n: number) => (n === 1 ? `Switch ${letters}` : `Switches ${letters}`),
     option: (sw: string, room: string) => `Switch ${sw} · ${room}`,
   },
   inactive: {
@@ -74,7 +75,6 @@ export const wizard = {
       parts: {
         switch: 'Switch',
         switchOf: (letter: string) => `Switch ${letter}`,
-        oob: 'Out-of-band switch',
         backup: 'Backup server',
         qdevice: 'QDevice',
         router: 'Firewall or router',
@@ -362,7 +362,7 @@ export const wizard = {
       san: 'SAN',
       sw: 'Switches',
       qdevice: 'QDevice',
-      oob: 'Management switch',
+      oob: 'Switch for remote maintenance',
       fc: 'Fibre Channel switches',
       ups: 'UPS',
       fw: 'Firewalls and routers',
@@ -444,25 +444,26 @@ export const wizard = {
     removeRowAria: (row: number) => `Remove row ${row}`,
     addNicRow: 'Add another speed',
     nicsPerNode: (n: number) => `${n} port${n === 1 ? '' : 's'} per server`,
-    switchTitle: 'Switches',
     lldpLabel: 'Servers and switches say who they are (LLDP)',
     lldpDescription:
       'Then StrataProx sees after the setup whether every cable is plugged as planned. It installs a small program on the servers that tells the switches their names and versions. Off if your network should not carry that.',
-    vlanLabel: 'They can separate networks (VLAN)',
+    vlanLabel: 'VLAN',
     vlanDescription:
       'Several networks then share one port. Every managed switch can do this. Without it, each network needs a port of its own.',
-    lacpLabel: 'They can bundle ports (LACP)',
+    lacpLabel: 'LACP',
     lacpDescription:
       'Two ports then carry traffic together. Without it, the second one only takes over when the first fails.',
-    portsPerSwitch: 'Free ports per switch',
-    portsPerSwitchHint: 'If you enter it, StrataProx checks whether they are enough.',
+    portsPerSwitch: 'Ports of a switch',
     oobTitle: 'Remote maintenance',
     oobDescription:
       'The management ports of the servers (iDRAC, iLO, IPMI), storage systems and switches. Proxmox VE runs without them, but they are the way in when the network of a server is gone.',
     oobLabel: 'Where are they connected?',
-    oobSeparate: 'A switch of their own',
-    oobSeparateDescription: 'A small 1 GbE switch. Stays reachable when a cluster switch fails.',
-    oobShared: 'The switches of the servers',
+    oobSeparate: 'All on one switch',
+    oobSeparateDescription:
+      'Best one that carries nothing else for the servers: it stays reachable when another fails.',
+    oobWhich: 'Which switch?',
+    oobWhichHint: 'More of them you add under Switches.',
+    oobShared: 'Spread over the switches of the servers',
     oobSharedDescription:
       'In a VLAN of their own. No extra switch, but one that fails takes the console of its servers with it.',
     oobNone: 'Not planned',
@@ -476,9 +477,7 @@ export const wizard = {
     oobVlanHint: 'Empty = untagged.',
     switchCount: 'Number of switches',
     switchCountHint:
-      'For the servers. With two, one of them can fail; the plan can place no more than two.',
-    lacpTwoSwitches:
-      'Two ports then carry traffic together. With two switches, those have to act as one for it (MLAG or stacking). If yours cannot, switch this off: the second port then takes over when the first fails, which works with any two switches.',
+      'The servers go to the first two, so that one can fail. What goes to another one, you choose under Server ports.',
     stackLabel: 'Where are they set up?',
     linuxLabel: 'On each server (Linux bridges)',
     linuxDescription: 'Simple, and enough for a single server.',
@@ -513,7 +512,7 @@ export const wizard = {
       cluster:
         'What fits on the servers, and what happens when one fails. The rest has a safe default and is folded.',
       network:
-        'First what is plugged in, then the networks on it. Which port carries what follows by itself.',
+        'The ports of the servers, the switches they are plugged into, and the networks on them.',
       storage: 'How the servers boot, then where VM disks live.',
       backup: 'How you get data back after a mistake or a failure.',
       rooms: 'Where everything stands, in which rack, and what happens without power.',
@@ -694,6 +693,7 @@ export const wizard = {
       enterprise: (tier: string) => `enterprise repository, ${tier}`,
       vms: (n: number) => (n === 1 ? '1 VM' : `${n} VMs`),
       switches: (n: number) => (n === 1 ? '1 switch' : `${n} switches`),
+      bonds: (n: number) => (n === 0 ? '' : n === 1 ? '1 bond' : `${n} bonds`),
       asOne: 'act as one (MLAG or stacking)',
       namesAuto: 'nic0, nic1 … set by the script',
       namesGiven: (n: number) => (n === 1 ? '1 name entered' : `${n} names entered`),
@@ -744,7 +744,7 @@ export const wizard = {
       compute: 'CPU & RAM',
       licensing: 'Licences & cost',
       windows: 'Windows Server licences',
-      ports: 'Ports & switches',
+      ports: 'Server ports',
       storage: 'VM storage',
       boot: 'Boot disks',
       backup: 'Backup solution',
@@ -755,19 +755,19 @@ export const wizard = {
       admins: 'Admin access',
       security: 'Security',
       monitoring: 'Monitoring',
-      switchPorts: 'Switch ports',
+      switchPorts: 'Switches',
       racks: 'Racks',
       power: 'Power & UPS',
       migration: 'Moving existing VMs',
     },
     questions: {
       vmNetworks: 'Which networks can the VMs use?',
-      networks: 'Which networks are there, and which port carries them?',
+      networks: 'Which networks do the servers have?',
       servers: 'How many Proxmox servers?',
       ha: 'Should VMs restart on another server when one fails?',
       haYes: 'Yes, automatically',
       haNo: 'No, I restart them myself',
-      ports: 'What is plugged in?',
+      ports: 'Which ports do the servers have, and what does each carry?',
       storage: 'Where should VM disks live?',
       boot: 'How are the boot disks set up?',
       backup: 'How do you back up?',
@@ -778,7 +778,7 @@ export const wizard = {
       admins: 'Who manages it, and from where?',
       security: 'How is access hardened?',
       monitoring: 'What records and watches the servers?',
-      switchPorts: 'Which cable goes into which port?',
+      switchPorts: 'Which switches are there, and what is plugged in where?',
       racks: 'Do the devices stand in a rack?',
       power: 'What happens in a power failure?',
       migration: 'Where do the VMs come from?',
@@ -811,11 +811,29 @@ export const wizard = {
   },
   /** What is plugged in where on the switches. */
   faces: {
-    intro:
-      'Tell StrataProx how many ports your switches have. It then draws them, plugs in every cable of this design, and leaves room for whatever else is connected.',
-    draw: 'Draw the switches',
-    drawOne: (name: string) => `Draw ${name}`,
-    cables: (n: number) => (n === 1 ? '1 cable of this design' : `${n} cables of this design`),
+    orderRack: 'From top to bottom, as they stand in the rack.',
+    orderHere: 'From top to bottom, as you put them.',
+    inRack: (rack: string, unit: number) => `${rack}, unit ${unit}`,
+    notInRack: 'Has no place in a rack yet',
+    toRack: 'Show in the rack',
+    higher: (name: string) => `Move ${name} up`,
+    lower: (name: string) => `Move ${name} down`,
+    rename: (name: string) => `Give ${name} another name`,
+    nameDone: 'Done',
+    guessed: 'Ports assumed',
+    guessedText:
+      'StrataProx took ports that would do for this design. Enter above how many your switch has.',
+    maintained: 'Remote maintenance is plugged in here',
+    modules: 'Management ports need modules here',
+    countAria: (name: string, row: number) => `${name}: number of ports, row ${row}`,
+    speedAria: (name: string, row: number) => `${name}: speed of the ports, row ${row}`,
+    asOne: 'Acts as one switch with',
+    asOneNone: 'none',
+    asOneMore: (names: string) => `Also with ${names}.`,
+    asOneHint:
+      'MLAG or stacking. The two ports of a bond can then go to both and work at once. Otherwise the second one takes over when the first fails, which works with any two switches.',
+    fewerConfirm: (n: number) =>
+      `${n === 1 ? 'A device you added is' : `${n} devices you added are`} plugged into a switch that goes. Remove it all the same?`,
     how: 'Drag a cable to another port, or click a port. On a port in use, the two change places.',
     howSeveral: (key: string) =>
       `To change several at once, hold ${key} and click them, hold Shift for a range, or draw a frame around them.`,
@@ -835,7 +853,10 @@ export const wizard = {
     movedMany: (n: number, ports: string) => `${n} cables are now in ports ${ports}`,
     howRead: 'Where a switch says who it is, its real ports are taken over.',
     byYou: 'Arranged by you',
-    byApp: 'Proposal of StrataProx, not read from the switch',
+    byYouText: 'The cables stay where you put them.',
+    byApp: 'Proposal',
+    byAppText:
+      'StrataProx arranged the cables; nothing was read from the switch. Say so if they are plugged in like this, and they stay where they are.',
     isSo: 'It is plugged in like this',
     giveBack: 'Let StrataProx arrange it',
     usage: (used: number, all: number, free: number) =>
@@ -847,13 +868,13 @@ export const wizard = {
     speed: 'Speed',
     name: 'Name before the number',
     nameHint: 'As the switch calls them, such as ether or sfp-sfpplus. Empty = only numbers.',
-    addGroup: 'Add ports of another kind',
+    addGroup: 'Add ports with another speed',
     removeGroup: (n: number) => `Remove row ${n}`,
     startOver: 'Start over',
     startOverHint: 'Suggested ports, arranged by StrataProx. The devices you added stay.',
-    remove: 'Do not draw this switch',
+    remove: 'Remove this switch',
     removeConfirm: (name: string) =>
-      `Take ${name} out of the picture? The devices you added to it go too.`,
+      `Remove ${name}? What was plugged into it is arranged anew, and the devices you added to it go too.`,
     addItem: 'Add a device',
     portAria: (port: string, what: string) => `Port ${port}: ${what}`,
     free: 'free',
@@ -881,14 +902,10 @@ export const wizard = {
     fromTop: 'Two rows, 1 at the top',
     fromBelow: 'Two rows, 1 at the bottom',
     oneRow: 'One row',
-    oobShort:
-      'For the management controllers (BMC) of the servers, as set under Remote maintenance.',
-    oob: 'For remote maintenance: the management controllers (BMC) of the servers and the management ports of the other devices, away from the switches of the cluster. These ports are RJ45 with 1 GbE, so a cluster switch with SFP ports only has no place for them without modules.',
+    oob: 'Remote maintenance is plugged in here: the management controllers (BMC) of the servers and the management ports of the other devices, all RJ45 with 1 GbE.',
     needsModule:
-      'Management ports are RJ45. In an SFP port each needs a module; a small switch of their own is the other way.',
+      'Management ports are RJ45. In an SFP port each needs a module; a small switch for them is the other way.',
     oobGo: 'Change it under Remote maintenance',
-    counted: 'The ports of your switches are drawn under Switch ports, so they are counted there.',
-    goTo: 'To the switch ports',
   },
   racks: {
     options: {
@@ -1056,12 +1073,11 @@ export const wizard = {
     meshCables: (n: number) => `One port for each of the other ${n} servers, no switch`,
     toSwitch: (letters: string, n: number) =>
       n === 1 ? `to switch ${letters}` : `to switches ${letters}`,
-    toManagement: 'to the management switch',
     switchAria: (port: string, where: string) => `${port} goes ${where}. Choose another switch`,
     switchAuto: 'As StrataProx arranges it',
-    switchTo: (letter: string) => `Switch ${letter}`,
-    switchManagement: 'Management switch',
-    switchManagementText: 'for ports up to 2.5 GbE',
+    switchTo: (letters: string, n: number) =>
+      n === 1 ? `Switch ${letters}` : `Switches ${letters}`,
+    oneSwitch: 'if it fails, all of them are down',
     together: 'Both at once',
     spare: 'One as a spare',
     modeAria: (link: string, mode: string) => `How the ports of ${link} work: ${mode}. Change it`,

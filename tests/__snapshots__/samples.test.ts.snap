@@ -75,8 +75,8 @@ Everything this design needs, with the reason. Prices are up to you.
 | 4× | Boot SSD, 480 GB, consumer class | 2 per server, ZFS mirror |
 | 4× | NVMe SSD, 1.92 TB (ZFS pool), consumer class | 2 per server |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 2 × 2.5 GbE RJ45, 2 × 1 GbE RJ45 for the servers (see the port plan); 4 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 5 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 19× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 5 × remote maintenance (BMCs and management ports); 2 × backup server to switch; 2 × QDevice to switch |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 5 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 19× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 5 × remote maintenance (BMCs and management ports); 2 × backup server to switch; 2 × QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server, datastore 4 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 4 TB usable | second PBS or storage for the offsite copy |
@@ -265,15 +265,15 @@ pvecm qdevice setup 10.10.10.5
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port        address      cabled to
-  pve1                   BMC         10.10.99.11  management switch
-  pve2                   BMC         10.10.99.12  management switch
-  Proxmox Backup Server  BMC         10.10.99.4   management switch
-  Switch A               Management  10.10.99.2   management switch
-  Switch B               Management  10.10.99.3   management switch
+  pve1                   BMC         10.10.99.11  Switch C
+  pve2                   BMC         10.10.99.12  Switch C
+  Proxmox Backup Server  BMC         10.10.99.4   Switch C
+  Switch A               Management  10.10.99.2   Switch C
+  Switch B               Management  10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -3271,9 +3271,9 @@ Everything this design needs, with the reason. Prices are up to you.
 | 12× | 25 GbE network port, SFP28 | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
 | 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 25 GbE SFP28, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 2 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 14× | DAC cable SFP28, 25 GbE, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 25 GbE SFP28, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 2 for the backup server, storage and the like, on both together; plus uplinks |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 14× | DAC cable SFP28, 25 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
 | 2× | DAC cable SFP+, 10 GbE, 3 m | backup server to switch |
 | 1× | Proxmox Backup Server, datastore 30 TB usable | dedicated host with its own disks; two NICs, one per switch |
@@ -3330,16 +3330,16 @@ Everything this design needs, with the reason. Prices are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port        address      cabled to
-  pve1                   BMC         10.10.99.11  management switch
-  pve2                   BMC         10.10.99.12  management switch
-  pve3                   BMC         10.10.99.13  management switch
-  Proxmox Backup Server  BMC         10.10.99.4   management switch
-  Switch A               Management  10.10.99.2   management switch
-  Switch B               Management  10.10.99.3   management switch
+  pve1                   BMC         10.10.99.11  Switch C
+  pve2                   BMC         10.10.99.12  Switch C
+  pve3                   BMC         10.10.99.13  Switch C
+  Proxmox Backup Server  BMC         10.10.99.4   Switch C
+  Switch A               Management  10.10.99.2   Switch C
+  Switch B               Management  10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -7375,8 +7375,8 @@ Everything this design needs, with the reason. Prices are up to you.
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
 | 12× | SATA/SAS SSD, 1.92 TB (Ceph OSD) | 4 per server |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 1 GbE RJ45 for the servers (see the port plan); 2 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 22× | Patch cable RJ45 Cat 6, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 6 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 22× | Patch cable RJ45 Cat 6, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 6 × remote maintenance (BMCs and management ports); 2 × backup server to switch |
 | 3× | DAC cable SFP28, 25 GbE, 3 m | full mesh: one cable between each pair of the 3 servers |
 | 1× | Proxmox Backup Server, datastore 16 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 16 TB usable | second PBS or storage for the offsite copy |
@@ -7438,16 +7438,16 @@ Everything this design needs, with the reason. Prices are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port        address      cabled to
-  pve1                   BMC         10.10.99.11  management switch
-  pve2                   BMC         10.10.99.12  management switch
-  pve3                   BMC         10.10.99.13  management switch
-  Proxmox Backup Server  BMC         10.10.99.4   management switch
-  Switch A               Management  10.10.99.2   management switch
-  Switch B               Management  10.10.99.3   management switch
+  pve1                   BMC         10.10.99.11  Switch C
+  pve2                   BMC         10.10.99.12  Switch C
+  pve3                   BMC         10.10.99.13  Switch C
+  Proxmox Backup Server  BMC         10.10.99.4   Switch C
+  Switch A               Management  10.10.99.2   Switch C
+  Switch B               Management  10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -11602,9 +11602,9 @@ Everything this design needs, with the reason. Prices are up to you.
 | 6× | 1 GbE network port, RJ45 | 2 per server |
 | 12× | 10 GbE network port, SFP+ | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 4 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 7 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 18× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × NAS nas-vm to switch |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 4 for the backup server, storage and the like, on both together; plus uplinks |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 7 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 18× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × NAS nas-vm to switch |
 | 13× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 7 × remote maintenance (BMCs and management ports) |
 | 1× | Proxmox Backup Server, datastore 36 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 36 TB usable | second PBS or storage for the offsite copy |
@@ -11668,17 +11668,17 @@ Everything this design needs, with the reason. Prices are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port        address      cabled to
-  pve1                   BMC         10.10.99.11  management switch
-  pve2                   BMC         10.10.99.12  management switch
-  pve3                   BMC         10.10.99.13  management switch
-  NAS nas-vm             Management  10.10.99.4   management switch
-  Proxmox Backup Server  BMC         10.10.99.5   management switch
-  Switch A               Management  10.10.99.2   management switch
-  Switch B               Management  10.10.99.3   management switch
+  pve1                   BMC         10.10.99.11  Switch C
+  pve2                   BMC         10.10.99.12  Switch C
+  pve3                   BMC         10.10.99.13  Switch C
+  NAS nas-vm             Management  10.10.99.4   Switch C
+  Proxmox Backup Server  BMC         10.10.99.5   Switch C
+  Switch A               Management  10.10.99.2   Switch C
+  Switch B               Management  10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -15416,9 +15416,9 @@ Everything this design needs, with the reason. Prices are up to you.
 | 12× | 10 GbE network port, SFP+ | 4 per server |
 | 6× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
 | 18× | SATA/SAS SSD, 3.84 TB (ZFS pool) | 6 per server |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 2 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 16× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 6 × 10 GbE SFP+, 3 × 1 GbE RJ45 for the servers (see the port plan); 3 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 2 for the backup server, storage and the like, on both together; plus uplinks |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 16× | DAC cable SFP+, 10 GbE, 3 m | 12 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch |
 | 12× | Patch cable RJ45 Cat 6, 3 m | 6 × server to switch; 6 × remote maintenance (BMCs and management ports) |
 | 1× | Proxmox Backup Server, datastore 24 TB usable | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target, datastore 24 TB usable | second PBS or storage for the offsite copy |
@@ -15471,16 +15471,16 @@ Everything this design needs, with the reason. Prices are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port        address      cabled to
-  pve1                   BMC         10.10.99.11  management switch
-  pve2                   BMC         10.10.99.12  management switch
-  pve3                   BMC         10.10.99.13  management switch
-  Proxmox Backup Server  BMC         10.10.99.4   management switch
-  Switch A               Management  10.10.99.2   management switch
-  Switch B               Management  10.10.99.3   management switch
+  pve1                   BMC         10.10.99.11  Switch C
+  pve2                   BMC         10.10.99.12  Switch C
+  pve3                   BMC         10.10.99.13  Switch C
+  Proxmox Backup Server  BMC         10.10.99.4   Switch C
+  Switch A               Management  10.10.99.2   Switch C
+  Switch B               Management  10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -19202,9 +19202,9 @@ Everything this design needs, with the reason. Prices are up to you.
 | 8× | 1 GbE network port, RJ45 | 2 per server |
 | 16× | 25 GbE network port, SFP28 | 4 per server |
 | 8× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 25 GbE SFP28, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 11 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 24× | Fibre patch cable LC, multimode OM4, length open | 16 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 4 × SAN san-lvm to switch |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 25 GbE SFP28, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 11 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 24× | Fibre patch cable LC, multimode OM4, length open | 16 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 4 × SAN san-lvm to switch |
 | 21× | Patch cable RJ45 Cat 6, length open | 8 × server to switch; 11 × remote maintenance (BMCs and management ports); 2 × QDevice to switch |
 | 44× | Transceiver SFP28 25GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
 | 4× | Transceiver SFP+ 10GBASE-SR | one at each end of a fibre cable; approved for the device it goes into |
@@ -19414,21 +19414,21 @@ pvecm qdevice setup <QDEVICE-IP>
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port          address      cabled to
-  pve1                   BMC           10.10.99.11  management switch
-  pve2                   BMC           10.10.99.12  management switch
-  pve3                   BMC           10.10.99.13  management switch
-  pve4                   BMC           10.10.99.14  management switch
-  SAN san-lvm (array A)  Controller A  10.10.99.4   management switch
-  SAN san-lvm (array A)  Controller B  10.10.99.5   management switch
-  SAN san-lvm (array B)  Controller A  10.10.99.6   management switch
-  SAN san-lvm (array B)  Controller B  10.10.99.7   management switch
-  Proxmox Backup Server  BMC           10.10.99.8   management switch
-  Switch A               Management    10.10.99.2   management switch
-  Switch B               Management    10.10.99.3   management switch
+  pve1                   BMC           10.10.99.11  Switch C
+  pve2                   BMC           10.10.99.12  Switch C
+  pve3                   BMC           10.10.99.13  Switch C
+  pve4                   BMC           10.10.99.14  Switch C
+  SAN san-lvm (array A)  Controller A  10.10.99.4   Switch C
+  SAN san-lvm (array A)  Controller B  10.10.99.5   Switch C
+  SAN san-lvm (array B)  Controller A  10.10.99.6   Switch C
+  SAN san-lvm (array B)  Controller B  10.10.99.7   Switch C
+  Proxmox Backup Server  BMC           10.10.99.8   Switch C
+  Switch A               Management    10.10.99.2   Switch C
+  Switch B               Management    10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -24013,9 +24013,9 @@ Everything this design needs, with the reason. Prices are up to you.
 | 8× | 1 GbE network port, RJ45 | 2 per server |
 | 16× | 10 GbE network port, SFP+ | 4 per server |
 | 8× | Boot SSD, 480 GB | 2 per server, ZFS mirror |
-| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 10 GbE SFP+, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 10 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 24× | DAC cable SFP+, 10 GbE, 3 m | 16 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × Veeam server to switch; 2 × SAN san-lvm to switch |
+| 2× | Switch with MLAG/MC-LAG or stacking | each 8 × 10 GbE SFP+, 4 × 1 GbE RJ45 for the servers (see the port plan); 4 of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports); 8 for the backup server, storage and the like, on both together; plus uplinks |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 10 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 24× | DAC cable SFP+, 10 GbE, 3 m | 16 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 2 × backup server to switch; 2 × Veeam server to switch; 2 × SAN san-lvm to switch |
 | 20× | Patch cable RJ45 Cat 6, 3 m | 8 × server to switch; 10 × remote maintenance (BMCs and management ports); 2 × QDevice to switch |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server, datastore 40 TB usable | dedicated host with its own disks; two NICs, one per switch |
@@ -24227,20 +24227,20 @@ pvecm qdevice setup <QDEVICE-IP>
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device                 port          address      cabled to
-  pve1                   BMC           10.10.99.11  management switch
-  pve2                   BMC           10.10.99.12  management switch
-  pve3                   BMC           10.10.99.13  management switch
-  pve4                   BMC           10.10.99.14  management switch
-  SAN san-lvm            Controller A  10.10.99.4   management switch
-  SAN san-lvm            Controller B  10.10.99.5   management switch
-  Proxmox Backup Server  BMC           10.10.99.6   management switch
-  Veeam server           BMC           10.10.99.7   management switch
-  Switch A               Management    10.10.99.2   management switch
-  Switch B               Management    10.10.99.3   management switch
+  pve1                   BMC           10.10.99.11  Switch C
+  pve2                   BMC           10.10.99.12  Switch C
+  pve3                   BMC           10.10.99.13  Switch C
+  pve4                   BMC           10.10.99.14  Switch C
+  SAN san-lvm            Controller A  10.10.99.4   Switch C
+  SAN san-lvm            Controller B  10.10.99.5   Switch C
+  Proxmox Backup Server  BMC           10.10.99.6   Switch C
+  Veeam server           BMC           10.10.99.7   Switch C
+  Switch A               Management    10.10.99.2   Switch C
+  Switch B               Management    10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.
@@ -28758,8 +28758,8 @@ Everything this design needs, with the reason. Prices are up to you.
 | 2× | 1 GbE network port, RJ45 | 2 per server |
 | 2× | Boot SSD, 1.92 TB | 2 per server, ZFS mirror |
 | 2× | Switch with MLAG/MC-LAG or stacking | each 1 × 1 GbE RJ45 for the servers (see the port plan); plus uplinks |
-| 1× | Management switch, 1 GbE | out-of-band management: 3 ports (BMCs, storage controllers, switch management), plus an uplink |
-| 7× | Patch cable RJ45 Cat 6, 3 m | 2 × server to switch; 2 × between the two switches (MLAG/stacking), speed as the vendor advises; 3 × remote maintenance (BMCs and management ports) |
+| 1× | Switch for remote maintenance, 1 GbE | out-of-band management: 3 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 7× | Patch cable RJ45 Cat 6, 3 m | 2 × server to switch; 2 × between switches that act as one (MLAG/stacking), speed as the vendor advises; 3 × remote maintenance (BMCs and management ports) |
 | 1× | Proxmox Backup Server, datastore 4 TB usable | at the remote site |
 
 ### Design check
@@ -28796,13 +28796,13 @@ Everything this design needs, with the reason. Prices are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every server to the same, current firmware level before installing. Cable every BMC and management port below to Switch C and give it its address in 10.10.99.0/24; change the factory passwords.
 
   \`\`\`text
   device    port        address      cabled to
-  pve1      BMC         10.10.99.11  management switch
-  Switch A  Management  10.10.99.2   management switch
-  Switch B  Management  10.10.99.3   management switch
+  pve1      BMC         10.10.99.11  Switch C
+  Switch A  Management  10.10.99.2   Switch C
+  Switch B  Management  10.10.99.3   Switch C
   \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.

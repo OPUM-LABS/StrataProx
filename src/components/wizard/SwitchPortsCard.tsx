@@ -5,6 +5,7 @@ import {
   withItemNames,
   withItems,
   withoutItems,
+  withDrawn,
   type FacePort,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
@@ -34,14 +35,15 @@ export function SwitchPortsCard({
 }) {
   const T = useT();
   const s = T.wizard.faces;
-  const all = useProject((x) => x.config.switchFaces);
+  const stored = useProject((x) => x.config.switchFaces);
+  const all = withDrawn(stored, face);
   const set = useProject((x) => x.setSwitchFaces);
   const free = ports.filter((p) => !p.cable);
   const cables = ports.length - free.length;
   const slow = ports.filter((p) => p.slow).length;
   const ids = ports.flatMap((p) => (p.cable?.of === 'own' ? [p.cable.key] : []));
   // In the order of the ports, so that the numbers of their names go along.
-  const own = ids.flatMap((id) => all?.own?.find((o) => o.id === id) ?? []);
+  const own = ids.flatMap((id) => all.own?.find((o) => o.id === id) ?? []);
   const name = sharedItemName(own.map((o) => o.name));
   const note = own.every((o) => o.note === own[0]!.note) ? (own[0]?.note ?? '') : null;
   return (
@@ -79,7 +81,7 @@ export function SwitchPortsCard({
                 value={name ?? ''}
                 parse={parseName}
                 placeholder={name === null ? s.different : T.engine.switchFaces.other}
-                onCommit={(next) => set(withItemNames(all!, ids, next))}
+                onCommit={(next) => set(withItemNames(all, ids, next))}
               />
             )}
           </Field>
@@ -93,8 +95,8 @@ export function SwitchPortsCard({
                 placeholder={note === null ? s.different : undefined}
                 onCommit={(next) =>
                   set({
-                    ...all!,
-                    own: all!.own!.map((o) => (ids.includes(o.id) ? { ...o, note: next } : o)),
+                    ...all,
+                    own: all.own!.map((o) => (ids.includes(o.id) ? { ...o, note: next } : o)),
                   })
                 }
               />
@@ -106,7 +108,7 @@ export function SwitchPortsCard({
         {free.length > 0 && (
           <Button
             icon={<Plus className="h-4 w-4" aria-hidden />}
-            disabled={(all?.own?.length ?? 0) + free.length > MAX_SWITCH_ITEMS}
+            disabled={(all.own?.length ?? 0) + free.length > MAX_SWITCH_ITEMS}
             onClick={() => set(withItems(all, face, free))}
           >
             {s.addItems(free.length)}
@@ -116,7 +118,7 @@ export function SwitchPortsCard({
           <Button
             variant="danger"
             icon={<Trash2 className="h-4 w-4" aria-hidden />}
-            onClick={() => set(withoutItems(all!, ids))}
+            onClick={() => set(withoutItems(all, ids))}
           >
             {s.removeItems(own.length)}
           </Button>

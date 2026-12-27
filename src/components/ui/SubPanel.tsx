@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { More } from './Info.tsx';
+import { useQuiet } from './short.ts';
 
 interface SubPanelProps {
   /** The choice this panel belongs to, e.g. the selected storage card. */
@@ -38,6 +40,8 @@ interface PanelRowProps {
   cols?: 1 | 2 | 3;
   /** One muted line under the row instead of hints under each control. */
   note?: ReactNode;
+  /** The line is an answer, not an explanation: it stays in sight. */
+  always?: boolean;
   /** Directly in a section, which has its own padding. */
   bare?: boolean;
   children: ReactNode;
@@ -47,11 +51,17 @@ interface PanelRowProps {
 const COLS = { 1: '', 2: '@lg:grid-cols-2', 3: '@lg:grid-cols-2 @3xl:grid-cols-3' };
 
 /** One row of a sub-panel. */
-export function PanelRow({ cols = 2, note, bare, children }: PanelRowProps) {
+export function PanelRow({ cols = 2, note, always, bare, children }: PanelRowProps) {
+  const quiet = useQuiet(always);
   return (
     <div className={`@container flex flex-col gap-2.5 ${bare ? '' : 'px-4 py-3.5'}`}>
       <div className={`grid grid-cols-1 items-start gap-x-6 gap-y-4 ${COLS[cols]}`}>{children}</div>
-      {note && <p className="text-xs text-slate-600 dark:text-slate-400">{note}</p>}
+      {note &&
+        (quiet ? (
+          <More>{note}</More>
+        ) : (
+          <p className="text-xs text-slate-600 dark:text-slate-400">{note}</p>
+        ))}
     </div>
   );
 }

@@ -7,7 +7,8 @@ import type { ChecklistStep } from './checklistGenerator.ts';
 import { failureOptions, simulateFailure, type FailureScenario } from './failures.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
-import { switchLetter, uplinksOf } from './switchFailure.ts';
+import { letterOf } from '../model/switches.ts';
+import { uplinksOf } from './switchFailure.ts';
 
 /**
  * Guided failover tests for the Verify stage (PLAN.md v1.6 item 5): one per failure the
@@ -70,7 +71,7 @@ export function failoverTests(
     const s = o.scenario;
     switch (s.kind) {
       case 'switch': {
-        const letter = switchLetter(s.index);
+        const letter = letterOf(config, s.index);
         add(
           `validate.fail-switch-${letter.toLowerCase()}`,
           s,

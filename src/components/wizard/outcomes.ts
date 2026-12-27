@@ -22,6 +22,7 @@ import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import type { Messages } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
+import { networkSwitches } from '../../model/switches.ts';
 import type { Outcome } from '../ui/Outcomes.tsx';
 import { backupLabel } from '../../model/labels.ts';
 
@@ -95,7 +96,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   if (d.isCluster) {
     switches.push(
       network.switch.redundantSwitches
-        ? [0, 1].some(
+        ? networkSwitches(config).some(
             (index) =>
               simulateFailure(config, plan, { kind: 'switch', index }).verdict === 'outage',
           )
@@ -120,7 +121,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
       ? [{ tone: 'warn', text: o.oobNone }]
       : [
           { tone: 'neutral', text: o.oobPorts(oobRun.ports.length) },
-          oobRun.placement === 'separate'
+          oobRun.placement === 'separate' && (oobRun.on === null || oobRun.on > 1)
             ? { tone: 'good', text: o.oobSeparate }
             : { tone: 'neutral', text: o.oobShared },
         ];

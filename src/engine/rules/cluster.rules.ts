@@ -22,6 +22,7 @@ import {
   switchRoom,
   coresPerServer,
 } from '../../model/derive.ts';
+import { networkSwitches } from '../../model/switches.ts';
 import { DOCS, type Rule } from './types.ts';
 
 export const clusterRules: Rule[] = [
@@ -72,7 +73,7 @@ export const clusterRules: Rule[] = [
           },
         };
       // Whatever the votes say, nobody could count them.
-      const switches = config.network.switch.redundantSwitches ? [0, 1] : [0];
+      const switches = networkSwitches(config);
       const rooms = new Set(switches.map((i) => switchRoom(config, i)));
       if (rooms.size === 1) {
         const [room] = rooms;

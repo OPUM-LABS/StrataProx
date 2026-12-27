@@ -11,7 +11,8 @@ import {
 } from '../../lib/sections.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { SectionInfoContext } from './sectionInfo.ts';
-import { ShortContext } from './short.ts';
+import { ShortContext, useQuiet } from './short.ts';
+import { More } from './Info.tsx';
 import { FindingDot } from './FindingDot.tsx';
 import { Term, type GlossaryTerm } from './Term.tsx';
 
@@ -64,6 +65,7 @@ export function FormSection({
   locked,
 }: FormSectionProps) {
   const t = useT();
+  const quiet = useQuiet();
   const root = useRef<HTMLElement>(null);
   const bodyId = useId();
   const sections = useSections();
@@ -152,7 +154,7 @@ export function FormSection({
               {t.common.termsLabel}
             </span>
             {terms.map((term) => (
-              <Term key={term} id={term} align="end">
+              <Term key={term} id={term}>
                 {t.common.termName[term]}
               </Term>
             ))}
@@ -163,7 +165,12 @@ export function FormSection({
         {question && !short && (
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>
         )}
-        {description && !short && (
+        {description && !short && quiet && (
+          <div className="mb-3">
+            <More>{description}</More>
+          </div>
+        )}
+        {description && !short && !quiet && (
           <div className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</div>
         )}
         <div className="flex flex-col gap-4">

@@ -152,7 +152,7 @@ describe('a section in one line', () => {
     const open = Object.keys(infos).filter((id) => !infos[id]!.folded);
     expect(open.sort()).toEqual(
       [
-        ...['purpose', 'mode', 'servers', 'ha', 'compute', 'ports', 'networks'],
+        ...['purpose', 'mode', 'servers', 'ha', 'compute', 'ports', 'switch-ports', 'networks'],
         ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
         ...['racks', 'power'],
       ].sort(),
@@ -450,7 +450,7 @@ describe('the summary after the last step', () => {
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
       ...['purpose', 'mode', 'servers', 'compute', 'ha', 'storage', 'ceph-capacity', 'ports'],
-      ...['networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
+      ...['switch-ports', 'networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';
@@ -484,7 +484,7 @@ describe('one or two switches', () => {
     const parts = billOfMaterials(c, plan);
     return {
       mlag: step.detail.includes('MLAG'),
-      peer: parts.some((p) => p.reason.includes('between the two switches')),
+      peer: parts.some((p) => p.reason.includes('between switches that act as one')),
       switches: parts.find((p) => p.id === 'switches')!.count,
       mode: plan.links.find((l) => l.kind === 'bond')?.bondMode,
     };

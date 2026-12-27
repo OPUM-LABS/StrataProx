@@ -14,13 +14,15 @@ import {
   type SwitchPortGroup,
 } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
-import { cableRuns, deviceCables, portCable } from './cables.ts';
+import { cableRuns, deviceCables, PEER_CABLES, peerPairs, portCable } from './cables.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { readPlugs } from './cabling.ts';
 import { deviceLabel } from './deviceList.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
+import { switchesInOrder } from './rackPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
-import { backupSwitch, qdeviceSwitch, storageSwitch, switchCount } from './switchFailure.ts';
+import { deviceSwitches } from './switchFailure.ts';
+import { allSwitches, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { allRows, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
 import { SPEED_COLOR } from './speedColors.ts';
 import { fit } from './topologySvg.ts';
@@ -85,6 +87,8 @@ export interface SwitchFace {
   fromBelow: boolean;
   /** The user has moved something. */
   byUser: boolean;
+  /** Nobody has said which ports it has: these are suggested. */
+  guessed: boolean;
   /** Cables the switch says are in another port. */
   differs: { cable: Plugged; here: string; there: string }[];
 }
@@ -183,8 +187,8 @@ function cablesOf(
   const out = new Map<SwitchId, Plugged[]>();
   const add = (id: SwitchId, c: Omit<Plugged, 'note' | 'read'> & Partial<Plugged>) =>
     out.set(id, [...(out.get(id) ?? []), { note: '', read: '', ...c }]);
-  const count = switchCount(config);
-  const at = (index: number) => String(Math.min(index, count - 1)) as SwitchId;
+  const there = networkSwitches(config);
+  const at = (index: number) => switchId(there.includes(index) ? index : 0);
   const nameOf = (key: string) => deviceName(config, key) ?? deviceLabel(config, key, locale);
 
   const { plugs, order } = readPlugs(config, plan, servers);
@@ -211,17 +215,12 @@ function cablesOf(
     if (run.device === 'router') continue;
     // A mirrored SAN has one array in each room, both of the main storage.
     const pair = isMetro(config.storage) && run.storage === main;
-    const home =
-      run.device === 'qdevice'
-        ? qdeviceSwitch(config)
-        : run.device === 'nas' || run.device === 'san'
-          ? storageSwitch(config)
-          : backupSwitch(config);
-    // As many cables as switches or more reach all of them.
+    // Two cables or more reach two switches.
+    const homes = deviceSwitches(config, run.device!, run.count);
     for (let i = 0; i < run.count; i++) {
       const array = pair ? (i < run.count / 2 ? 'A' : 'B') : '';
       const n = pair ? i % (run.count / 2) : i;
-      add(at(run.count > 1 ? n % count : home), {
+      add(at(homes[n % homes.length]!), {
         key: `${run.key}/${i + 1}`,
         of: 'device',
         device: nameOf(`${run.key}${array}`),
@@ -241,21 +240,31 @@ function cablesOf(
       speed: '1G',
       copper: true,
     });
-  for (let i = 0; i < count; i++) oobOnSwitch(oob, i).forEach((p) => mgmt(at(i), p));
-  if (oob.placement === 'separate')
+  for (const i of there) oobOnSwitch(oob, i).forEach((p) => mgmt(at(i), p));
+  if (onlyForMaintenance(config))
     oob.ports.filter((p) => p.cabled && p.switch === null).forEach((p) => mgmt('oob', p));
 
   const peer = cableRuns(config, plan).find((r) => r.use === 'peer');
-  if (peer && count === 2)
-    for (const i of [0, 1])
-      for (let k = 1; k <= peer.count; k++)
-        add(at(i), {
-          ...{ key: `peer/${k}`, of: 'peer', speed: peer.speed, port: t.port(k) },
-          device: deviceName(config, `switch-${1 - i}`) ?? names.switchName('AB'[1 - i]!, false),
-        });
+  if (peer) {
+    /** How many it has already: one in the middle of a stack has cables to both sides. */
+    const used = new Map<number, number>();
+    for (const pair of peerPairs(config)) {
+      const from = pair.map((i) => used.get(i) ?? 0);
+      for (const [side, i] of pair.entries()) {
+        const other = pair[1 - side]!;
+        for (let k = 1; k <= PEER_CABLES; k++)
+          add(at(i), {
+            ...{ key: `peer/${from[side]! + k}`, of: 'peer', speed: peer.speed },
+            port: t.port(from[1 - side]! + k),
+            device: deviceName(config, switchKey(other)) ?? names.switchName(letterOf(config, other), false), // prettier-ignore
+          });
+        used.set(i, from[side]! + PEER_CABLES);
+      }
+    }
+  }
 
   for (const o of config.switchFaces?.own ?? [])
-    if (o.on === 'oob' ? oob.placement === 'separate' : Number(o.on) < count)
+    if (allSwitches(config).includes(switchIndex(o.on)))
       add(o.on, {
         ...{ key: o.id, of: 'own', device: switchItemName(o, locale), port: '' },
         ...{ speed: null, note: o.note },
@@ -273,23 +282,25 @@ function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined 
   return c.of === 'peer' ? same.at(-1) : same[0];
 }
 
-/** Every switch of the design, with its cables and, once it is drawn, its ports. */
+/**
+ * Every switch of the design as they stand in the rack, with its cables and, once somebody said
+ * which it has, its ports. `suggest`: with ports that would do, until then.
+ */
 export function switchFaces(
   config: ProjectConfig,
   plan: NetworkPlan,
   servers: Record<string, ServerFacts> = {},
   locale: Locale = 'en',
+  suggest = false,
 ): SwitchFace[] {
   const all = cablesOf(config, plan, servers, locale);
-  const count = switchCount(config);
-  const ids: SwitchId[] = [
-    ...(['0', '1'] as const).slice(0, count),
-    ...(config.network.oob.placement === 'separate' ? (['oob'] as const) : []),
-  ];
-  return ids.map((id) => {
+  return switchesInOrder(config, locale).map(({ index }) => {
+    const id = switchId(index);
     const cables = all.get(id) ?? [];
-    const set = config.switchFaces?.faces[id];
-    const key = id === 'oob' ? 'oob' : `switch-${id}`;
+    const told = config.switchFaces?.faces[id];
+    const set: Face | undefined =
+      told ?? (suggest ? { groups: suggestedGroups(cables) } : undefined);
+    const key = switchKey(index);
     const label = deviceLabel(config, key, locale);
     const name = deviceName(config, key);
     const ports = portsOf(set?.groups ?? [], set?.speeds);
@@ -321,6 +332,7 @@ export function switchFaces(
     return {
       ...{ id, title: name ? `${label} · ${name}` : label, cables },
       ...{ groups: set?.groups ?? [], ports, homeless, byUser: set?.place !== undefined, differs },
+      guessed: suggest && !told,
       oneRow: set?.oneRow === true,
       fromBelow: set?.fromBelow === true && !set.oneRow,
     };
@@ -346,6 +358,13 @@ const withFace = (
   const face = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)) as Face;
   return { ...all, faces: { ...all?.faces, [id]: face } };
 };
+
+/** What is said about the switches, with the ports of this one as they are drawn. */
+export const withDrawn = (
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+): SwitchFacesConfig =>
+  all?.faces[face.id] ? all : withFace(all, face.id, { groups: face.groups });
 
 /** The cables are plugged in as they are drawn: the proposal stays as it is. */
 export const asDrawn = (all: SwitchFacesConfig, face: SwitchFace): SwitchFacesConfig =>

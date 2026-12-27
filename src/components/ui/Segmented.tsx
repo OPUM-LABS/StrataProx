@@ -1,7 +1,8 @@
 import { AssumedMark } from './AssumedMark.tsx';
 import { useContext, useId, type ReactNode } from 'react';
 import { InactiveNote } from './InactiveNote.tsx';
-import { ShortContext, useExplained } from './short.ts';
+import { Info } from './Info.tsx';
+import { ShortContext, useExplained, useQuiet } from './short.ts';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -66,6 +67,7 @@ export function Segmented<T extends string>({
   const name = useId();
   const hint = useExplained(given, always);
   const short = useContext(ShortContext);
+  const quiet = useQuiet(always);
   const isCards = variant === 'cards';
 
   return (
@@ -80,6 +82,12 @@ export function Segmented<T extends string>({
         }
       >
         {label}
+        {hint && quiet && !hideLabel && (
+          <>
+            {' '}
+            <Info of={label}>{hint}</Info>
+          </>
+        )}
       </legend>
       {field && !hideLabel && <AssumedMark field={field} />}
       <div
@@ -121,6 +129,9 @@ export function Segmented<T extends string>({
                     <span className="flex min-w-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:shrink-0">
                       {opt.icon}
                       <span className="min-w-0">{opt.label}</span>
+                      {opt.description && quiet && !short && (
+                        <Info of={opt.label}>{opt.description}</Info>
+                      )}
                     </span>
                     {opt.badge && (
                       <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
@@ -128,7 +139,7 @@ export function Segmented<T extends string>({
                       </span>
                     )}
                   </span>
-                  {opt.description && !short && (
+                  {opt.description && !quiet && !short && (
                     <span className="text-xs text-slate-600 dark:text-slate-400">
                       {opt.description}
                     </span>
@@ -153,7 +164,9 @@ export function Segmented<T extends string>({
         })}
       </div>
       {inactive && <InactiveNote text={inactive} />}
-      {hint && <p className="text-xs text-slate-600 dark:text-slate-400">{hint}</p>}
+      {hint && (!quiet || hideLabel) && (
+        <p className="text-xs text-slate-600 dark:text-slate-400">{hint}</p>
+      )}
     </fieldset>
   );
 }

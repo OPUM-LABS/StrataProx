@@ -1,5 +1,7 @@
 import { planNetwork } from './networkGenerator.ts';
-import { plugsOf, switchesAt, switchOrder } from './cabling.ts';
+import { plugsOf, switchesAt, switchOrder, type Plug } from './cabling.ts';
+import { MAX_SWITCHES, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts';
+import { uplinksOf } from './switchFailure.ts';
 import { MAX_GUEST_VLANS, DeviceLabelSchema } from '../model/schema.ts';
 import { countryOf, installerZone } from './installRegions.ts';
 import { mainBridge } from './mainBridge.ts';
@@ -1358,6 +1360,35 @@ class Importer {
     );
   }
 
+  /** More than two: each port of the plan goes where it goes on most servers. */
+  private furtherSwitches(names: string[], plugged: Plug[]) {
+    const { config } = this;
+    const { network } = config;
+    network.switch.third = true;
+    if (names.length > 3) network.switch.more = names.length - 3;
+    const portSwitch = { ...network.portSwitch };
+    for (const link of uplinksOf(planNetwork(config))) {
+      const at = link.members.map((m) => {
+        const there = most(plugged.filter((p) => p.nic === m.name), (p) => p.name)?.name; // prettier-ignore
+        return there === undefined ? -1 : names.indexOf(there);
+      });
+      // Those on the first two are arranged that way already.
+      if (!at.some((i) => i >= THIRD_SWITCH)) continue;
+      link.members.forEach((m, k) => {
+        if (at[k]! >= 0) portSwitch[m.ref] = switchId(at[k]!);
+      });
+      // A bond over two switches with LACP only works where they act as one.
+      const over = [...new Set(at)].filter((i) => i >= 0);
+      const [a, b] = over;
+      if (link.kind === 'bond' && link.bondMode === '802.3ad' && a !== undefined && b !== undefined)
+        network.switch.own = {
+          ...network.switch.own,
+          [switchId(Math.max(a, b))]: { with: switchId(Math.min(a, b)) },
+        };
+    }
+    if (Object.keys(portSwitch).length > 0) network.portSwitch = portSwitch;
+  }
+
   /** The switches a server sees: neither phones nor the other servers. */
   private switchesOf(s: ServerSetup) {
     return switchesAt(
@@ -1367,8 +1398,8 @@ class Importer {
   }
 
   /**
-   * The names of the switches at the ports of the plan. Which is A and which is B follows from
-   * the ports as they are plugged; the plan has places for two.
+   * The switches at the ports of the plan with their names. Which is A and which is B follows from
+   * the ports as they are plugged; further ones get the ports that go to them.
    */
   private switchNames(
     seen: { node: number; host: string; nic: string; name: string }[],
@@ -1377,18 +1408,27 @@ class Importer {
     const { config, t } = this;
     const to = { step: 'network', field: 'network.naming.devices' } as const;
     if (names.length === 0) return;
-    const base = planNetwork(config);
     // What the plan says about each port that was seen.
-    const plugged = seen.flatMap((s) => plugsOf(config, base, s.node, s.host, [s]));
+    const plugsNow = () => {
+      const base = planNetwork(config);
+      return seen.flatMap((s) => plugsOf(config, base, s.node, s.host, [s]));
+    };
+    let plugged = plugsNow();
     const best = switchOrder(config, plugged);
     if (best.length === 0) return;
+    const further = names.filter((n) => !best.includes(n) && plugged.some((p) => p.name === n));
+    if (best.length === 2 && further.length > 0) {
+      best.push(...further.slice(0, MAX_SWITCHES - 2));
+      this.furtherSwitches(best, plugged);
+      plugged = plugsNow();
+    }
     const label = (name: string) => name.replace(/[^\p{L}\p{N} ._()/&+-]/gu, '').slice(0, 32).trim(); // prettier-ignore
     const devices = { ...config.network.naming.devices };
     const taken: string[] = [];
     best.forEach((name, i) => {
       const short = label(name);
       if (!DeviceLabelSchema.safeParse(short).success) return;
-      devices[`switch-${i}`] = short;
+      devices[switchKey(i)] = short;
       taken.push(short);
     });
     if (taken.length > 0) {

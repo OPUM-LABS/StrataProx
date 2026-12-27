@@ -3,6 +3,7 @@ import type { Translation } from '../types.ts';
 
 export const wizard: Translation<typeof en> = {
   uplinks: {
+    ways: (letters, n) => (n === 1 ? `Switch ${letters}` : `Switches ${letters}`),
     option: (sw, room) => `Switch ${sw} · ${room}`,
   },
   inactive: {
@@ -73,7 +74,6 @@ export const wizard: Translation<typeof en> = {
       parts: {
         switch: 'Switch',
         switchOf: (letter) => `Switch ${letter}`,
-        oob: 'Out-of-Band-Switch',
         backup: 'Backup-Server',
         qdevice: 'QDevice',
         router: 'Firewall oder Router',
@@ -360,7 +360,7 @@ export const wizard: Translation<typeof en> = {
       san: 'SAN',
       sw: 'Switches',
       qdevice: 'QDevice',
-      oob: 'Management-Switch',
+      oob: 'Switch für die Fernwartung',
       fc: 'Fibre-Channel-Switches',
       ups: 'USV',
       fw: 'Firewalls und Router',
@@ -441,26 +441,26 @@ export const wizard: Translation<typeof en> = {
     removeRowAria: (row) => `Zeile ${row} entfernen`,
     addNicRow: 'Weitere Geschwindigkeit',
     nicsPerNode: (n) => `${n} ${n === 1 ? 'Port' : 'Ports'} pro Server`,
-    switchTitle: 'Switches',
     lldpLabel: 'Server und Switches sagen, wer sie sind (LLDP)',
     lldpDescription:
       'Dann sieht StrataProx nach dem Einrichten, ob jedes Kabel wie geplant steckt. Es installiert auf den Servern ein kleines Programm, das den Switches ihre Namen und Versionen nennt. Aus, wenn das nicht in deinem Netz stehen soll.',
-    vlanLabel: 'Sie können Netze trennen (VLAN)',
+    vlanLabel: 'VLAN',
     vlanDescription:
       'Mehrere Netze teilen sich dann einen Port. Jeder verwaltbare Switch kann das. Ohne das braucht jedes Netz einen eigenen Port.',
-    lacpLabel: 'Sie können Ports bündeln (LACP)',
+    lacpLabel: 'LACP',
     lacpDescription:
       'Zwei Ports übertragen dann gemeinsam. Ohne das springt der zweite nur ein, wenn der erste ausfällt.',
-    portsPerSwitch: 'Freie Ports pro Switch',
-    portsPerSwitchHint: 'Trägst du sie ein, prüft StrataProx, ob sie reichen.',
+    portsPerSwitch: 'Ports eines Switches',
     oobTitle: 'Fernwartung',
     oobDescription:
       'Die Management-Ports der Server (iDRAC, iLO, IPMI), der Speichersysteme und der Switches. Proxmox VE läuft auch ohne sie, aber über sie kommst du hinein, wenn das Netzwerk eines Servers weg ist.',
     oobLabel: 'Wo sind sie angeschlossen?',
-    oobSeparate: 'An einem eigenen Switch',
+    oobSeparate: 'Alle an einem Switch',
     oobSeparateDescription:
-      'Ein kleiner 1-GbE-Switch. Bleibt erreichbar, wenn ein Cluster-Switch ausfällt.',
-    oobShared: 'An den Switches der Server',
+      'Am besten an einem, der sonst nichts für die Server trägt: Er bleibt erreichbar, wenn ein anderer ausfällt.',
+    oobWhich: 'Welcher Switch?',
+    oobWhichHint: 'Weitere fügst du unter Switches hinzu.',
+    oobShared: 'Verteilt auf die Switches der Server',
     oobSharedDescription:
       'In einem eigenen VLAN. Kein zusätzlicher Switch, aber fällt einer aus, ist auch die Konsole seiner Server weg.',
     oobNone: 'Nicht geplant',
@@ -474,9 +474,7 @@ export const wizard: Translation<typeof en> = {
     oobVlanHint: 'Leer = ungetaggt.',
     switchCount: 'Anzahl Switches',
     switchCountHint:
-      'Für die Server. Mit zweien darf einer ausfallen; mehr als zwei kann der Plan nicht aufstellen.',
-    lacpTwoSwitches:
-      'Zwei Ports übertragen dann gemeinsam. Zwei Switches müssen dafür als einer arbeiten (MLAG oder Stacking). Können deine das nicht, schalte es aus: Der zweite Port springt dann ein, wenn der erste ausfällt. Das geht mit zwei beliebigen Switches.',
+      'Die Server gehen an die ersten zwei, damit einer ausfallen darf. Was an einen anderen geht, wählst du unter Server-Ports.',
     stackLabel: 'Wo werden sie eingerichtet?',
     linuxLabel: 'Auf jedem Server (Linux-Bridges)',
     linuxDescription: 'Einfach, und genug für einen einzelnen Server.',
@@ -508,8 +506,7 @@ export const wizard: Translation<typeof en> = {
       servers: 'Wofür es ist, wie weit die Server sind und wie viele es sind.',
       cluster:
         'Was auf die Server passt und was beim Ausfall eines Servers passiert. Der Rest hat sichere Vorgaben und ist eingeklappt.',
-      network:
-        'Zuerst, was eingesteckt ist, dann die Netze darauf. Welcher Port was trägt, ergibt sich von selbst.',
+      network: 'Die Ports der Server, die Switches, in denen sie stecken, und die Netze darauf.',
       storage: 'Wie die Server booten, dann wo die VM-Disks liegen.',
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
       rooms: 'Wo alles steht, in welchem Rack, und was ohne Strom passiert.',
@@ -684,6 +681,7 @@ export const wizard: Translation<typeof en> = {
       enterprise: (tier) => `Enterprise-Repository, ${tier}`,
       vms: (n) => (n === 1 ? '1 VM' : `${n} VMs`),
       switches: (n) => (n === 1 ? '1 Switch' : `${n} Switches`),
+      bonds: (n) => (n === 0 ? '' : n === 1 ? '1 Bond' : `${n} Bonds`),
       asOne: 'arbeiten als einer (MLAG oder Stacking)',
       namesAuto: 'nic0, nic1 … vom Skript gesetzt',
       namesGiven: (n) => (n === 1 ? '1 Name eingetragen' : `${n} Namen eingetragen`),
@@ -734,7 +732,7 @@ export const wizard: Translation<typeof en> = {
       compute: 'CPU & RAM',
       licensing: 'Lizenzen & Kosten',
       windows: 'Windows-Server-Lizenzen',
-      ports: 'Ports & Switches',
+      ports: 'Server-Ports',
       storage: 'VM-Speicher',
       boot: 'Boot-Disks',
       backup: 'Backup-Lösung',
@@ -745,19 +743,19 @@ export const wizard: Translation<typeof en> = {
       admins: 'Admin-Zugriff',
       security: 'Sicherheit',
       monitoring: 'Monitoring',
-      switchPorts: 'Switch-Ports',
+      switchPorts: 'Switches',
       racks: 'Racks',
       power: 'Strom & USV',
       migration: 'Umzug bestehender VMs',
     },
     questions: {
       vmNetworks: 'Welche Netze können die VMs nutzen?',
-      networks: 'Welche Netze gibt es, und welcher Port trägt sie?',
+      networks: 'Welche Netze haben die Server?',
       servers: 'Wie viele Proxmox-Server?',
       ha: 'Sollen VMs auf einem anderen Server neu starten, wenn einer ausfällt?',
       haYes: 'Ja, automatisch',
       haNo: 'Nein, ich starte sie selbst',
-      ports: 'Was ist eingesteckt?',
+      ports: 'Welche Ports haben die Server, und was trägt jeder?',
       storage: 'Wo sollen die VM-Disks liegen?',
       boot: 'Wie sind die Boot-Disks eingerichtet?',
       backup: 'Wie sicherst du?',
@@ -768,7 +766,7 @@ export const wizard: Translation<typeof en> = {
       admins: 'Wer verwaltet ihn, und von wo?',
       security: 'Wie wird der Zugriff abgesichert?',
       monitoring: 'Was zeichnet die Werte der Server auf und überwacht sie?',
-      switchPorts: 'Welches Kabel geht in welchen Port?',
+      switchPorts: 'Welche Switches gibt es, und was steckt wo?',
       racks: 'Stehen die Geräte in einem Rack?',
       power: 'Was passiert bei einem Stromausfall?',
       migration: 'Woher kommen die VMs?',
@@ -799,11 +797,29 @@ export const wizard: Translation<typeof en> = {
     tooFar: (m) => `Bei dieser Geschwindigkeit reicht es meist ${m} m weit.`,
   },
   faces: {
-    intro:
-      'Sag StrataProx, wie viele Ports deine Switches haben. Dann zeichnet es sie, steckt jedes Kabel dieser Planung ein und lässt Platz für alles, was sonst noch angeschlossen ist.',
-    draw: 'Switches zeichnen',
-    drawOne: (name) => `${name} zeichnen`,
-    cables: (n) => (n === 1 ? '1 Kabel dieser Planung' : `${n} Kabel dieser Planung`),
+    orderRack: 'Von oben nach unten, wie sie im Rack stehen.',
+    orderHere: 'Von oben nach unten, wie du sie hinstellst.',
+    inRack: (rack, unit) => `${rack}, Einheit ${unit}`,
+    notInRack: 'Hat noch keinen Platz in einem Rack',
+    toRack: 'Im Rack zeigen',
+    higher: (name) => `${name} nach oben`,
+    lower: (name) => `${name} nach unten`,
+    rename: (name) => `${name} anders nennen`,
+    nameDone: 'Fertig',
+    guessed: 'Ports angenommen',
+    guessedText:
+      'StrataProx hat Ports genommen, die für diese Planung reichen. Trag oben ein, wie viele dein Switch hat.',
+    maintained: 'Hier steckt die Fernwartung',
+    modules: 'Management-Ports brauchen hier Module',
+    countAria: (name, row) => `${name}: Anzahl Ports, Zeile ${row}`,
+    speedAria: (name, row) => `${name}: Tempo der Ports, Zeile ${row}`,
+    asOne: 'Arbeitet als ein Switch mit',
+    asOneNone: 'keinem',
+    asOneMore: (names) => `Auch mit ${names}.`,
+    asOneHint:
+      'MLAG oder Stacking. Die zwei Ports eines Bonds können dann an beide gehen und gleichzeitig arbeiten. Sonst springt der zweite ein, wenn der erste ausfällt; das geht mit zwei beliebigen Switches.',
+    fewerConfirm: (n) =>
+      `${n === 1 ? 'Ein Gerät, das du hinzugefügt hast, steckt' : `${n} Geräte, die du hinzugefügt hast, stecken`} in einem Switch, der wegfällt. Trotzdem entfernen?`,
     how: 'Zieh ein Kabel an einen anderen Port, oder klick einen Port an. Auf einem belegten Port tauschen die beiden den Platz.',
     howSeveral: (key) =>
       `Um mehrere auf einmal zu ändern, halte ${key} und klick sie an, halte Shift für einen Bereich, oder zieh einen Rahmen um sie.`,
@@ -825,7 +841,10 @@ export const wizard: Translation<typeof en> = {
     movedMany: (n, ports) => `${n} Kabel sind jetzt in den Ports ${ports}`,
     howRead: 'Wo ein Switch sagt, wer er ist, werden seine echten Ports übernommen.',
     byYou: 'Von dir angeordnet',
-    byApp: 'Vorschlag von StrataProx, nicht vom Switch gelesen',
+    byYouText: 'Die Kabel bleiben, wo du sie hinsteckst.',
+    byApp: 'Vorschlag',
+    byAppText:
+      'StrataProx hat die Kabel angeordnet; vom Switch wurde nichts gelesen. Sind sie so eingesteckt, sag es, dann bleiben sie, wo sie sind.',
     isSo: 'So ist es eingesteckt',
     giveBack: 'StrataProx anordnen lassen',
     usage: (used, all, free) =>
@@ -837,14 +856,14 @@ export const wizard: Translation<typeof en> = {
     speed: 'Tempo',
     name: 'Name vor der Nummer',
     nameHint: 'Wie der Switch sie nennt, etwa ether oder sfp-sfpplus. Leer = nur Nummern.',
-    addGroup: 'Ports einer anderen Art hinzufügen',
+    addGroup: 'Ports mit einem anderen Tempo hinzufügen',
     removeGroup: (n) => `Zeile ${n} entfernen`,
     startOver: 'Neu anfangen',
     startOverHint:
       'Vorgeschlagene Ports, von StrataProx angeordnet. Die Geräte, die du hinzugefügt hast, bleiben.',
-    remove: 'Diesen Switch nicht zeichnen',
+    remove: 'Diesen Switch entfernen',
     removeConfirm: (name) =>
-      `${name} aus dem Bild nehmen? Die Geräte, die du dort hinzugefügt hast, gehen mit.`,
+      `${name} entfernen? Was in ihm steckte, wird neu angeordnet, und die Geräte, die du dort hinzugefügt hast, gehen mit.`,
     addItem: 'Gerät hinzufügen',
     portAria: (port, what) => `Port ${port}: ${what}`,
     free: 'frei',
@@ -872,14 +891,10 @@ export const wizard: Translation<typeof en> = {
     fromTop: 'Zwei Reihen, 1 oben',
     fromBelow: 'Zwei Reihen, 1 unten',
     oneRow: 'Einer Reihe',
-    oobShort: 'Für die Management-Controller (BMC) der Server, wie unter Fernwartung eingestellt.',
-    oob: 'Für die Fernwartung: die Management-Controller (BMC) der Server und die Management-Ports der übrigen Geräte, getrennt von den Switches des Clusters. Diese Ports sind RJ45 mit 1 GbE; ein Cluster-Switch nur mit SFP-Ports hat ohne Module keinen Platz für sie.',
+    oob: 'Hier steckt die Fernwartung: die Management-Controller (BMC) der Server und die Management-Ports der übrigen Geräte, alle RJ45 mit 1 GbE.',
     needsModule:
-      'Management-Ports sind RJ45. In einem SFP-Port braucht jeder ein Modul; der andere Weg ist ein kleiner eigener Switch.',
+      'Management-Ports sind RJ45. In einem SFP-Port braucht jeder ein Modul; der andere Weg ist ein kleiner Switch nur dafür.',
     oobGo: 'Unter Fernwartung ändern',
-    counted:
-      'Die Ports deiner Switches sind unter Switch-Ports gezeichnet und werden dort gezählt.',
-    goTo: 'Zu den Switch-Ports',
   },
   racks: {
     options: {
@@ -1052,12 +1067,10 @@ export const wizard: Translation<typeof en> = {
     meshTitle: 'Kabel zwischen den Servern',
     meshCables: (n) => `Ein Port für jeden der ${n} anderen Server, ohne Switch`,
     toSwitch: (letters, n) => (n === 1 ? `zu Switch ${letters}` : `zu den Switches ${letters}`),
-    toManagement: 'zum Management-Switch',
     switchAria: (port, where) => `${port} geht ${where}. Anderen Switch wählen`,
     switchAuto: 'Wie StrataProx es anordnet',
-    switchTo: (letter) => `Switch ${letter}`,
-    switchManagement: 'Management-Switch',
-    switchManagementText: 'für Ports bis 2,5 GbE',
+    switchTo: (letters, n) => (n === 1 ? `Switch ${letters}` : `Switches ${letters}`),
+    oneSwitch: 'fällt er aus, sind alle weg',
     together: 'Beide gleichzeitig',
     spare: 'Einer als Reserve',
     modeAria: (link, mode) => `Wie die Ports von ${link} arbeiten: ${mode}. Ändern`,

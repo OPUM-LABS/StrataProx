@@ -15,6 +15,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { qdeviceSwitch } from '../../engine/switchFailure.ts';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { pickedIndex } from '../../model/switches.ts';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -138,6 +139,7 @@ export function ServerCountQuestion() {
                 hint={c.qdeviceDualDescription}
                 dual={cluster.qdeviceDualUplink}
                 current={qdeviceSwitch(config)}
+                pairStart={pickedIndex(config, cluster.qdeviceUplink)}
                 onChange={({ dual, pick }) =>
                   update({ qdeviceDualUplink: dual, qdeviceUplink: pick })
                 }

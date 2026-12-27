@@ -1,8 +1,9 @@
-import { NIC_SPEED_GBPS, isMetro, isTwoSites, switchesActAsOne } from '../model/derive.ts';
+import { NIC_SPEED_GBPS, isMetro, isTwoSites } from '../model/derive.ts';
 import { onEthernet, onHba, planStorages } from '../model/extraStorage.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { CableChoice, CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
+import { actingAsOne } from '../model/switches.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
@@ -113,6 +114,12 @@ export function transceiver(kind: CableKind, speed: NicSpeed): string | null {
 export const fibrePlug = (kind: CableKind, speed: NicSpeed): 'LC' | 'MPO' =>
   kind === 'multimode' && (speed === '40G' || speed === '100G') ? 'MPO' : 'LC';
 
+/** Between two switches that act as one, so that one cable can fail. */
+export const PEER_CABLES = 2;
+/** The switches with cables between them: each group that acts as one, one after the other. */
+export const peerPairs = (config: ProjectConfig): [number, number][] =>
+  actingAsOne(config).flatMap((g) => g.slice(1).map((b, i): [number, number] => [g[i]!, b]));
+
 /** What a cable is for; `device` names one of `deviceCables`. */
 export type CableUse = 'server' | 'mesh' | 'oob' | 'peer' | 'device';
 
@@ -217,9 +224,10 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
       });
   }
   const choice = (key: string) => config.order?.cables?.[key];
-  if (switchesActAsOne(config) && plan.links.some((l) => !l.purposes.includes('unused'))) {
+  const peers = peerPairs(config).length;
+  if (peers > 0 && plan.links.some((l) => !l.purposes.includes('unused'))) {
     const speed = choice('peer')?.speed ?? fastestToSwitch(plan);
-    add({ use: 'peer', key: 'peer', count: 2, speed, cable: cableOf(config, speed, choice('peer')) }); // prettier-ignore
+    add({ use: 'peer', key: 'peer', count: peers * PEER_CABLES, speed, cable: cableOf(config, speed, choice('peer')) }); // prettier-ignore
   }
   // BMCs and management ports are RJ45.
   const oob = oobCables(oobPlan(config));

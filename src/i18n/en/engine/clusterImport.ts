@@ -145,7 +145,7 @@ export const clusterImport = {
   switches: (n: number) => `${n} switch${n === 1 ? '' : 'es'} seen over LLDP`,
   switchNames: (names: string) => `Switches: ${names}`,
   switchesMore: (names: string) =>
-    `More switches than the plan has places for: ${names}. It holds two for the servers.`,
+    `More switches were seen than the design shows: ${names}. Add them under Switches if servers are plugged into them.`,
   pluggedOther: (list: string) =>
     `Plugged in another way than the plan shows, so its switch failures can be wrong for them: ${list}`,
   bmc: (list: string, vlan: number | null) =>

@@ -16,7 +16,6 @@ import {
   siteOf,
   roomInUse,
   siteName,
-  switchesActAsOne,
 } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
@@ -50,14 +49,17 @@ import {
   dualHomed,
   routerDual,
   routerSwitch,
-  storageSwitch,
+  storageSwitches,
+  backupSwitches,
+  qdeviceSwitches,
   qdeviceDualHomed,
-  storageDualHomed,
   switchCabling,
   switchedStorages,
   switchesOf,
   uplinksOf,
 } from './switchFailure.ts';
+import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
+import { peerPairs } from './cables.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
 import { hasCeph, onEthernet, planStorages, isLocal } from '../model/extraStorage.ts';
@@ -467,8 +469,9 @@ export function buildTopology(
     network.stack === 'sdn' && network.sdn.zoneType === 'vlan'
       ? network.sdn.vnets.map((v) => v.tag).join(', ')
       : '';
-  const redundant = network.switch.redundantSwitches;
-  const swCount = redundant ? 2 : 1;
+  /** The switches that carry the networks, by number. */
+  const slotsOf = networkSwitches(config);
+  const swCount = slotsOf.length;
   const boxes: TopoBox[] = [];
   const edges: TopoEdge[] = [];
   const lanes: TopoLane[] = [];
@@ -481,9 +484,8 @@ export function buildTopology(
   // A NAS and an Ethernet SAN hang off the switches like any other host: their cables run up
   // a channel between the lane labels and the lanes. Switch B's cables lie inside A's.
   const switchedIds = new Set(switchedStorages(config).map((p) => p.id));
-  const storageSwitches =
-    swCount > 1 && storageDualHomed(config) ? [1, 0] : [storageSwitch(config)];
-  const cableCount = switchedIds.size * storageSwitches.length;
+  const storageAt = storageSwitches(config).toReversed();
+  const cableCount = switchedIds.size * storageAt.length;
   const channel = cableCount ? cableCount * 5 + 4 : 0;
 
   /** A mesh has the colour of what runs over it, as every other link. */
@@ -657,7 +659,10 @@ export function buildTopology(
   }
 
   // ---- The cables of the side boxes to the switches, planned before the bands are measured
-  const order = Array.from({ length: swCount }, (_, i) => i).sort((a, b) =>
+  // Those that act as one stand beside each other.
+  const together = slotsOf.map((i) => actsAsOneWith(config, i)[0]!);
+  const inLine = slotsOf.toSorted((a, b) => together[slotsOf.indexOf(a)]! - together[slotsOf.indexOf(b)]! || a - b); // prettier-ignore
+  const order = inLine.sort((a, b) =>
     wide && twoRooms
       ? Number(switchRoom(config, a) === 'b') - Number(switchRoom(config, b) === 'b')
       : 0,
@@ -675,6 +680,9 @@ export function buildTopology(
     steps: WizardStep[];
   }
   const hostLinks: HostLink[] = [];
+  /** The switch a device is drawn to first, and the one of its second cable. */
+  const firstOf = (at: number[], home: number) => (at.includes(home) ? home : at[0]!);
+  const secondOf = (at: number[], home: number) => at.find((i) => i !== firstOf(at, home));
   if (routerBox && ownDevice) {
     const target = routerSwitch(config);
     const base = { box: routerBox, tone: passes[0] ?? ('muted' as Tone), traffic: passes, steps: ['network'] as WizardStep[] }; // prettier-ignore
@@ -684,7 +692,8 @@ export function buildTopology(
   }
   if (witness) {
     const tone: Tone = d.hasQDevice ? 'witness' : 'muted';
-    const target = qdeviceSwitch(config);
+    const at = qdeviceSwitches(config);
+    const target = firstOf(at, qdeviceSwitch(config));
     const base = {
       box: witness,
       tone,
@@ -697,7 +706,7 @@ export function buildTopology(
         ...base,
         tone: 'witness',
         id: 'qdevice-link-b',
-        target: otherSwitch(target),
+        target: secondOf(at, qdeviceSwitch(config))!,
         second: true,
       });
   }
@@ -706,7 +715,8 @@ export function buildTopology(
     (b) => linked(b) && (b.id === 'pbs' || b.id === 'veeam') && dualHomed(config, b.id),
   );
   for (const b of backups.filter(linked)) {
-    const target = backupSwitch(config);
+    const at = b.id === 'pbs' || b.id === 'veeam' ? backupSwitches(config, b.id) : [backupSwitch(config)]; // prettier-ignore
+    const target = firstOf(at, backupSwitch(config));
     const base = { box: b, tone: 'backup' as Tone, steps: ['backup'] as WizardStep[] };
     hostLinks.push({
       ...base,
@@ -716,7 +726,12 @@ export function buildTopology(
       dashed: b.id === 'pbs' && backup.pbsPlacement === 'remote',
     });
     if (dual.includes(b) && swCount > 1)
-      hostLinks.push({ ...base, id: `${b.id}-link-a`, target: otherSwitch(target), second: true });
+      hostLinks.push({
+        ...base,
+        id: `${b.id}-link-a`,
+        target: secondOf(at, target)!,
+        second: true,
+      });
   }
   /** Wide: a cable that runs beside its box straight into the switch next to it. */
   const besideSwitch = (l: HostLink) =>
@@ -839,7 +854,7 @@ export function buildTopology(
     wide && twoRooms ? (countA === 0 ? 'a' : countA === ordered.length ? 'b' : null) : null;
   // What the switches of a room need beside its hosts' column (room A's stands in the gutter).
   const sideW = 150;
-  const swGap = 28;
+  const swGap = swCount > 2 ? 16 : 28;
   const switchRowW = (room: 'a' | 'b') => {
     const count = order.filter((i) => switchRoom(config, i) === room).length;
     const beside =
@@ -939,13 +954,14 @@ export function buildTopology(
     column(rightHosts, W - PAD - sideW);
     midR = W - PAD - sideW - 28;
   }
-  const caps = [
-    network.switch.vlan8021q ? t.switchCaps.vlan : t.switchCaps.noVlan,
-    network.switch.lacp8023ad ? t.switchCaps.lacp : t.switchCaps.noLacp,
-    ...(network.router?.kind === 'switch' || routed.some((n) => n.by === 'switch')
-      ? [x.switch]
-      : []),
-  ].join(' · ');
+  const capsOf = (i: number) =>
+    [
+      canVlan(config, i) ? t.switchCaps.vlan : t.switchCaps.noVlan,
+      canLacp(config, i) ? t.switchCaps.lacp : t.switchCaps.noLacp,
+      ...(i < 2 && (network.router?.kind === 'switch' || routed.some((n) => n.by === 'switch'))
+        ? [x.switch]
+        : []),
+    ].join(' · ');
   // Two rooms (wide): every switch stands over its own room's servers.
   const swBands: { lo: number; hi: number; list: number[] }[] =
     wide && twoRooms && splitX !== undefined
@@ -962,6 +978,18 @@ export function buildTopology(
           },
         ].filter((b) => b.list.length > 0)
       : [{ lo: midL, hi: midR, list: order }];
+  // More than two need more room than there may be: laid out wider, and scaled down when shown.
+  const short = Math.max(
+    ...swBands.map(
+      (b) => b.list.length * MIN_SWITCH_W + (b.list.length - 1) * swGap - (b.hi - b.lo),
+    ),
+  );
+  if (swCount > 2 && short > 0.5)
+    return buildTopology(config, plan, locale, {
+      width: W + Math.ceil(short) * swBands.length,
+      failure: failureScenario,
+      guests,
+    });
   const swXs: number[] = [];
   const swWs: number[] = [];
   for (const b of swBands) {
@@ -973,32 +1001,46 @@ export function buildTopology(
       swWs[i] = swW;
     });
   }
-  const switches: TopoBox[] = Array.from({ length: swCount }, (_, i) => ({
-    id: `switch${i}`,
-    x: swXs[i]!,
-    y: switchY,
-    w: swWs[i]!,
-    h: SWITCH_H,
-    ...named(
-      `switch-${i}`,
-      swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
-      [
-        switchesActAsOne(config) ? t.switchSubRedundant(caps) : caps,
-        assumed.has('switches') && t.assumed,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    ),
-    dashed: assumed.has('switches'),
-    tone: 'muted',
-    steps: ['network'],
-  }));
+  const switches: TopoBox[] = [];
+  /** By number, as they can have gaps. */
+  const switchAt = new Map<number, TopoBox>();
+  for (const i of slotsOf) {
+    const acts = actsAsOneWith(config, i).length > 1;
+    const sw: TopoBox = {
+      id: `switch${i}`,
+      x: swXs[i]!,
+      y: switchY,
+      w: swWs[i]!,
+      h: SWITCH_H,
+      ...named(
+        switchKey(i),
+        allSwitches(config).length > 1
+          ? t.switchTitleRedundant(letterOf(config, i))
+          : t.switchTitle,
+        [acts ? t.switchSubRedundant(capsOf(i)) : capsOf(i), assumed.has('switches') && t.assumed]
+          .filter(Boolean)
+          .join(' · '),
+      ),
+      dashed: assumed.has('switches'),
+      tone: 'muted',
+      steps: ['network'],
+    };
+    switches.push(sw);
+    switchAt.set(i, sw);
+  }
   boxes.push(...switches);
-  if (swCount === 2) {
-    const [a, b] = order.map((i) => switches[i]!) as [TopoBox, TopoBox];
+  /** The cables between two switches: of the first two always, of others where they act as one. */
+  const between = swCount === 2 ? [[order[0]!, order[1]!] as [number, number]] : peerPairs(config);
+  const isl = between.map((pair, k) => ({ pair, id: k ? `isl-${k + 1}` : 'isl' }));
+  for (const { pair, id } of isl) {
+    const [a, b] = pair.map((i) => switchAt.get(i)!).sort((p, q) => p.x - q.x) as [TopoBox, TopoBox]; // prettier-ignore
+    const beside = !switches.some((s) => s.x > a.x && s.x < b.x);
+    const under = a.y + a.h + 5;
     edges.push({
-      id: 'isl',
-      d: `M${a.x + a.w} ${a.y + a.h / 2} H${b.x}`,
+      id,
+      d: beside
+        ? `M${a.x + a.w} ${a.y + a.h / 2} H${b.x}`
+        : `M${a.x + a.w - 6} ${a.y + a.h} V${under} H${b.x + 6} V${b.y + b.h}`,
       tone: 'muted',
       width: 3,
       steps: ['network'],
@@ -1007,18 +1049,19 @@ export function buildTopology(
 
   // Witness and backups reach the switches: beside them, over the top or down from the band
   // (wide), or down from the row above (narrow).
-  const arrivals = switches.map(() => 0);
+  const arrivals = new Map<number, number>();
   /** Where a cable meets the top of its switch: one beside the other from the middle. */
   const arrive = (si: number) => {
-    const sw = switches[si]!;
-    const k = arrivals[si]!++;
+    const sw = switchAt.get(si)!;
+    const k = arrivals.get(si) ?? 0;
+    arrivals.set(si, k + 1);
     return Math.min(sw.x + sw.w / 2 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 8, sw.x + sw.w - 8);
   };
   /** Cables already leaving a box's top edge. */
   const exits = new Map<TopoBox, number>();
   hostLinks.forEach((l) => {
     const b = l.box;
-    const sw = switches[l.target]!;
+    const sw = switchAt.get(l.target)!;
     let d: string;
     if (!wide) {
       const cx = b.x + b.w / 2 + (l.second ? (b === witness ? 12 : -12) : 0);
@@ -1248,7 +1291,8 @@ export function buildTopology(
     switchesOf(l.plan === plan ? cabling : switchCabling(config, l.plan), l.link.name),
   );
   const laneXs: number[][] = uplinks.map(() => []);
-  switches.forEach((s, si) => {
+  slotsOf.forEach((si) => {
+    const s = switchAt.get(si)!;
     const mine = uplinks.map((_, li) => li).filter((li) => reach[li]!.includes(si));
     mine.forEach((li, k) => {
       const { key, link, plan: own } = uplinks[li]!;
@@ -1261,7 +1305,7 @@ export function buildTopology(
         id: `sw${si}-${key}`,
         d: `M${x} ${s.y + s.h} V${y}`,
         tone: linkTone(link),
-        dashed: link.bondMode === 'active-backup' && si === 1,
+        dashed: link.bondMode === 'active-backup' && si !== bondSwitches(config, link.members)[0],
         width: link.kind === 'bond' ? 2 : 1.5,
         steps,
       });
@@ -1738,14 +1782,14 @@ export function buildTopology(
   // left it enters, so none crosses another of them.
   if (cableCount) {
     const x1 = PAD + gutter - 6;
-    const cables = switchedBoxes.flatMap((box) => storageSwitches.map((si, i) => ({ box, si, i })));
+    const cables = switchedBoxes.flatMap((box) => storageAt.map((si, i) => ({ box, si, i })));
     const entryRank = cables.map(
       (cable, c) => cables.slice(c + 1).filter((o) => o.si === cable.si).length,
     );
     cables.forEach(({ box, si, i }, c) => {
-      const sw = switches[si]!;
+      const sw = switchAt.get(si)!;
       const x = x1 - 4 - c * 5;
-      const from = box.y + box.h / 2 - ((storageSwitches.length - 1) * 8) / 2 + i * 8;
+      const from = box.y + box.h / 2 - ((storageAt.length - 1) * 8) / 2 + i * 8;
       const entry = sw.x + 5 + entryRank[c]! * 4;
       edges.push({
         id: `sw${si}-storage-${box.id}`,
@@ -1758,21 +1802,20 @@ export function buildTopology(
     });
   }
 
-  // ---- The management switch: under everything, as it carries none of the networks above. A cable
+  // ---- The switch for remote maintenance only: under everything, as it carries none of the networks above. A cable
   // to each device would hide them, so it says what hangs on it.
   const oob = oobPlan(config, locale);
-  const oobBox: TopoBox | null =
-    oob.placement === 'separate'
-      ? {
-          ...{ id: 'oob', x: PAD, y: 0, w: W - 2 * PAD, h: SIDE_H },
-          ...named(
-            'oob',
-            t.oob.title,
-            t.oob.sub([...new Set(oob.ports.filter((p) => p.cabled).map((p) => p.device))].join(', ')), // prettier-ignore
-          ),
-          ...{ tone: 'management', traffic: ['management'], steps: ['network'] },
-        }
-      : null;
+  const oobBox: TopoBox | null = onlyForMaintenance(config)
+    ? {
+        ...{ id: 'oob', x: PAD, y: 0, w: W - 2 * PAD, h: SIDE_H },
+        ...named(
+          'oob',
+          t.switchTitleRedundant(letterOf(config, THIRD_SWITCH)),
+          t.oob.sub([...new Set(oob.ports.filter((p) => p.cabled).map((p) => p.device))].join(', ')), // prettier-ignore
+        ),
+        ...{ tone: 'management', traffic: ['management'], steps: ['network'] },
+      }
+    : null;
   const putOob = () => {
     if (!oobBox) return;
     const parts = [...nodes, ...boxes, ...rooms];
@@ -1839,13 +1882,15 @@ export function buildTopology(
     sc?.kind === 'switch'
       ? [sc.index]
       : failedRoom
-        ? switches.map((_, i) => i).filter((i) => switchRoom(config, i) === failedRoom)
+        ? slotsOf.filter((i) => switchRoom(config, i) === failedRoom)
         : [];
   if (failure && downSwitches.length) {
     const all = downSwitches.length === switches.length;
     for (const f of downSwitches)
-      Object.assign(switches[f]!, { failed: true, sub: t.failure.failedSub });
-    const cut = new Set<string>(['isl']);
+      Object.assign(switchAt.get(f)!, { failed: true, sub: t.failure.failedSub });
+    const cut = new Set<string>(
+      isl.filter(({ pair }) => pair.some((i) => downSwitches.includes(i))).map((x) => x.id),
+    );
     for (const l of hostLinks) if (downSwitches.includes(l.target)) cut.add(l.id);
     const down = (link?: string) => link !== undefined && (all || failure.links[link] === 'down');
     for (const e of edges)
@@ -2027,7 +2072,11 @@ export function buildTopology(
     d.isCluster
       ? t.captionCluster(d.nodeCount, d.expectedVotes, d.quorum, d.survives)
       : t.captionStandalone,
-    swCount === 2 ? t.redundantSwitches : t.singleSwitch,
+    swCount > 2
+      ? t.manySwitches(allSwitches(config).length)
+      : swCount === 2
+        ? t.redundantSwitches
+        : t.singleSwitch,
   ].join(' · ');
 
   return {

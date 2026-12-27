@@ -10,8 +10,10 @@ import { ssdClasses } from '../../engine/ssdWear.ts';
 import { mainSpace, mainStorageLabel } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
-import { isHomelab, roomName, switchesActAsOne } from '../../model/derive.ts';
+import { isHomelab, roomName } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
+import { oobPlan } from '../../engine/oobPlan.ts';
+import { actingAsOne, allSwitches, letterOf, roomOfSwitch, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/routes.ts';
 import { serverState } from '../../lib/serverState.ts';
@@ -27,6 +29,7 @@ const MAIN = new Set([
   'ha',
   'compute',
   'ports',
+  'switch-ports',
   'networks',
   'storage',
   'ceph-capacity',
@@ -53,11 +56,11 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   windows: (c) => c.windows,
   ports: ({ network: n }) => [
     n.nicGroups.map(({ speed, count, rdma }) => [speed, count, rdma ?? false]),
-    [n.nodePorts, n.switch],
+    [n.nodePorts, n.portLayout, n.portSwitch],
   ],
   networks: ({ network: n, storage: s }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
-    [n.oneCorosyncLink, n.portLayout, n.jumboFramesStorage, n.router],
+    [n.oneCorosyncLink, n.jumboFramesStorage, n.router],
     [s.dedicatedStorageNetwork, s.storageTopology, s.meshMode, s.sharedDualUplink],
   ],
   'vm-networks': ({ network: n, backup: b }) => [
@@ -85,7 +88,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
   racks: (c) => c.racks,
-  'switch-ports': (c) => c.switchFaces,
+  'switch-ports': (c) => [c.network.switch, c.network.lldp, c.switchFaces],
   power: (c) => c.power,
   admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
   security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
@@ -185,8 +188,8 @@ export function racksText(config: ProjectConfig, t: Messages): string {
 }
 
 /** How many ports of the drawn switches are in use. */
-function facesText(config: ProjectConfig, plan: NetworkPlan, t: Messages): string {
-  if (!config.switchFaces) return t.wizard.guide.summary.notGiven;
+function facesText(config: ProjectConfig, plan: NetworkPlan, t: Messages): string | false {
+  if (!config.switchFaces) return false;
   const drawn = switchFaces(config, plan).filter((f) => f.ports.length > 0);
   const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
   return t.wizard.faces.summary(sum(drawn.map(portsInUse)), sum(drawn.map((f) => f.ports.length)));
@@ -213,7 +216,7 @@ export function sectionInfos(
   const dataDisks = join(usable, ssd.data && t.common.labels.ssdClass[ssd.data]);
   const inB = [
     ...nodes.map((_, i) => config.rooms.servers[i] ?? 'a'),
-    ...config.rooms.switches,
+    ...allSwitches(config).map((i) => roomOfSwitch(config, i)),
   ].includes('b');
   const { last, daily, weekly, monthly, yearly } = backup.retention;
   const { features } = backup;
@@ -235,13 +238,10 @@ export function sectionInfos(
     windows: config.windows.vms > 0 ? s.vms(config.windows.vms) : s.none,
     ports: join(
       network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
-      s.switches(network.switch.redundantSwitches ? 2 : 1),
-      switchesActAsOne(config) && s.asOne,
-      network.switch.vlan8021q && 'VLAN',
-      network.switch.lacp8023ad && 'LACP',
+      s.bonds(plan.links.filter((l) => l.kind === 'bond').length),
     ),
     oob: {
-      separate: w.network.oobSeparate,
+      separate: w.portLayout.switchTo(letterOf(config, oobPlan(config).on ?? THIRD_SWITCH), 1),
       shared: w.network.oobShared,
       none: w.network.oobNone,
     }[network.oob.placement],
@@ -293,7 +293,13 @@ export function sectionInfos(
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
     racks: racksText(config, t),
-    'switch-ports': facesText(config, plan, t),
+    'switch-ports': join(
+      s.switches(allSwitches(config).length),
+      actingAsOne(config).length > 0 && s.asOne,
+      network.switch.vlan8021q && 'VLAN',
+      network.switch.lacp8023ad && 'LACP',
+      facesText(config, plan, t),
+    ),
     power: config.power.ups === 'none' ? b.power.options.none.label : s.ups(config.power.ups === 'two' ? 2 : 1), // prettier-ignore
     admins: security.admins.length > 0 ? security.admins.join(', ') : s.onlyRoot,
     security: join(

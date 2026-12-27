@@ -139,7 +139,7 @@ export const clusterImport: Translation<typeof en> = {
   switches: (n) => `${n} ${n === 1 ? 'Switch' : 'Switches'} über LLDP erkannt`,
   switchNames: (names) => `Switches: ${names}`,
   switchesMore: (names) =>
-    `Mehr Switches, als der Plan Platz hat: ${names}. Er kennt zwei für die Server.`,
+    `Es wurden mehr Switches gesehen, als die Planung zeigt: ${names}. Füge sie unter Switches hinzu, wenn Server an ihnen stecken.`,
   pluggedOther: (list) =>
     `Anders eingesteckt, als der Plan zeigt; für sie können seine Switch-Ausfälle falsch sein: ${list}`,
   bmc: (list, vlan) =>

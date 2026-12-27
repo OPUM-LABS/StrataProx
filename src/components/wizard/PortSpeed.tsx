@@ -1,4 +1,9 @@
-import { withPortSpeed, type FacePort, type SwitchFace } from '../../engine/switchFaces.ts';
+import {
+  withDrawn,
+  withPortSpeed,
+  type FacePort,
+  type SwitchFace,
+} from '../../engine/switchFaces.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { NIC_SPEEDS, type NicSpeed } from '../../model/schema.ts';
@@ -9,7 +14,8 @@ import { Field, inputClass } from '../ui/Field.tsx';
 export function PortSpeed({ face, ports }: { face: SwitchFace; ports: readonly FacePort[] }) {
   const t = useT();
   const s = t.wizard.faces;
-  const all = useProject((x) => x.config.switchFaces);
+  const stored = useProject((x) => x.config.switchFaces);
+  const all = withDrawn(stored, face);
   const set = useProject((x) => x.setSwitchFaces);
   const same = ports.every((p) => p.speed === ports[0]!.speed);
   return (

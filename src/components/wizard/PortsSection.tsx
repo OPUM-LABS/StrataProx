@@ -1,7 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { integerParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, isHomelab } from '../../model/derive.ts';
 import {
   MAX_NIC_GROUPS,
@@ -9,31 +8,25 @@ import {
   NIC_SPEEDS,
   type NicSpeed,
 } from '../../model/schema.ts';
-import { goToSection } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { Field } from '../ui/Field.tsx';
-import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
-import { Toggle } from '../ui/Toggle.tsx';
-import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { OwnPorts } from './OwnPorts.tsx';
+import { PortPicture } from './PortPicture.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 /** Ports slower than this have no RDMA, so nobody is asked. */
 const RDMA_GBPS = 25;
 
-/** “Ports & switches”: what is plugged in. Everything else in the step builds on it. */
+/** “Server ports”: which ones there are, what each carries, and the switch it goes to. */
 export function PortsSection() {
   const config = useProject((s) => s.config);
   const updateMeta = useProject((s) => s.updateMeta);
-  const updateSwitch = useProject((s) => s.updateSwitch);
-  const updateNetwork = useProject((s) => s.updateNetwork);
   const addNicGroup = useProject((s) => s.addNicGroup);
   const updateNicGroup = useProject((s) => s.updateNicGroup);
   const removeNicGroup = useProject((s) => s.removeNicGroup);
@@ -43,14 +36,13 @@ export function PortsSection() {
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
-  const free = network.switch.portsPerSwitch;
 
   return (
     <FormSection
       id="ports"
       title={g.titles.ports}
       question={g.questions.ports}
-      terms={['vlan', 'lacp', 'mlag']}
+      terms={['bond', 'lacp']}
     >
       <SubPanel
         title={n.portsTitle}
@@ -140,91 +132,8 @@ export function PortsSection() {
       </SubPanel>
       <OwnPorts />
 
-      <SubPanel title={n.switchTitle}>
-        <PanelRow cols={1}>
-          <Field
-            field="network.switch.redundantSwitches"
-            label={n.switchCount}
-            hint={n.switchCountHint}
-          >
-            {(id, hint) => (
-              <NumberStepper
-                id={id}
-                describedBy={hint}
-                value={network.switch.redundantSwitches ? 2 : 1}
-                min={1}
-                max={2}
-                onChange={(count) => updateSwitch({ redundantSwitches: count === 2 })}
-              />
-            )}
-          </Field>
-        </PanelRow>
-        <PanelRow cols={1}>
-          <Toggle
-            field="network.switch.vlan8021q"
-            label={n.vlanLabel}
-            description={n.vlanDescription}
-            checked={network.switch.vlan8021q}
-            onChange={(vlan8021q) => updateSwitch({ vlan8021q })}
-          />
-        </PanelRow>
-        <PanelRow cols={1}>
-          <Toggle
-            field="network.switch.lacp8023ad"
-            label={n.lacpLabel}
-            description={network.switch.redundantSwitches ? n.lacpTwoSwitches : n.lacpDescription}
-            // With two switches it only works if they act as one, which StrataProx cannot know.
-            always={network.switch.redundantSwitches}
-            checked={network.switch.lacp8023ad}
-            onChange={(lacp8023ad) => updateSwitch({ lacp8023ad })}
-          />
-        </PanelRow>
-        <PanelRow cols={1}>
-          <Toggle
-            field="network.lldp"
-            label={n.lldpLabel}
-            description={n.lldpDescription}
-            checked={network.lldp === true}
-            onChange={(on) => updateNetwork({ lldp: on || undefined })}
-          />
-        </PanelRow>
-      </SubPanel>
-      <Fold
-        title={n.portsPerSwitch}
-        text={
-          config.switchFaces ? g.titles.switchPorts : free > 0 ? String(free) : g.summary.notGiven
-        }
-      >
-        {config.switchFaces ? (
-          <div
-            data-field="network.switch.portsPerSwitch"
-            className="flex flex-col items-start gap-2 text-sm"
-          >
-            <p>{t.wizard.faces.counted}</p>
-            <Button onClick={() => goToSection('switch-ports')}>{t.wizard.faces.goTo}</Button>
-          </div>
-        ) : (
-          <Field
-            field="network.switch.portsPerSwitch"
-            label={n.portsPerSwitch}
-            hint={n.portsPerSwitchHint}
-          >
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={free}
-                parse={integerParser(0, 1024, { emptyAs: 0 })}
-                format={(v) => (v === 0 ? '' : String(v))}
-                onCommit={(portsPerSwitch) => updateSwitch({ portsPerSwitch })}
-                className="max-w-32"
-                mono
-              />
-            )}
-          </Field>
-        )}
-      </Fold>
-      <Outcomes items={outcomes.switches} />
+      <PortPicture />
+      <Outcomes items={outcomes.ports} />
     </FormSection>
   );
 }

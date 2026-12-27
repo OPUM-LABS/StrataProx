@@ -60,7 +60,7 @@ export const health: Translation<typeof en> = {
       corosyncPorts: 'Jedem Server zwei Ports mit 1 GbE geben',
       rdma: 'Netzwerkkarten mit RDMA nehmen',
       secondSwitch: 'Einen zweiten Switch dazunehmen',
-      oobSwitch: 'Einen kleinen Management-Switch dazunehmen',
+      oobSwitch: 'Der Fernwartung einen eigenen Switch geben',
       vlans: 'Switches mit VLANs nehmen',
       lacp: 'Die Switches wie einen arbeiten lassen (LACP)',
       sdn: 'Die Gastnetze mit SDN festlegen',

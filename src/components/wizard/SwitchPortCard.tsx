@@ -3,6 +3,7 @@ import {
   cableName,
   withItem,
   withoutItems,
+  withDrawn,
   type FacePort,
   type Plugged,
   type SwitchFace,
@@ -36,13 +37,14 @@ export function SwitchPortCard({
 }) {
   const T = useT();
   const s = T.wizard.faces;
-  const all = useProject((x) => x.config.switchFaces);
+  const stored = useProject((x) => x.config.switchFaces);
+  const all = withDrawn(stored, face);
   const set = useProject((x) => x.setSwitchFaces);
   const speed = (x: FacePort['speed']) => T.common.num(NIC_SPEED_LABEL[x]);
   const c = port.cable;
-  const own = c && all?.own?.find((o) => o.id === c.key);
+  const own = c && all.own?.find((o) => o.id === c.key);
   const change = (patch: Partial<NonNullable<typeof own>>) =>
-    set({ ...all!, own: all!.own!.map((o) => (o === own ? { ...o, ...patch } : o)) });
+    set({ ...all, own: all.own!.map((o) => (o === own ? { ...o, ...patch } : o)) });
   const row = c?.row;
   const vlans = row && [
     row.untagged !== null &&
@@ -133,7 +135,7 @@ export function SwitchPortCard({
               icon={<Trash2 className="h-4 w-4" aria-hidden />}
               onClick={() => {
                 onClose();
-                set(withoutItems(all!, [own.id]));
+                set(withoutItems(all, [own.id]));
               }}
             >
               {s.removeItem(c.device)}
@@ -168,7 +170,7 @@ export function SwitchPortCard({
           <Button
             className="w-fit"
             icon={<Plus className="h-4 w-4" aria-hidden />}
-            disabled={(all?.own?.length ?? 0) >= MAX_SWITCH_ITEMS}
+            disabled={(all.own?.length ?? 0) >= MAX_SWITCH_ITEMS}
             onClick={() => set(withItem(all, face, port.number).next)}
           >
             {s.addItem}

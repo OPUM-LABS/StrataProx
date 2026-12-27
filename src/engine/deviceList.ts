@@ -4,6 +4,7 @@ import { isTwoSites, roomName, siteName } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { deviceName, nameableDevices, patternDeviceName } from '../model/naming.ts';
 import type { ProjectConfig } from '../model/schema.ts';
+import { allSwitches, indexOfKey, letterOf } from '../model/switches.ts';
 
 /** Every device beside the servers, as the plan calls it, with the name it has. Pure. */
 
@@ -21,8 +22,8 @@ export function deviceLabel(config: ProjectConfig, key: string, locale: Locale):
   const M = MESSAGES[locale];
   const names = M.engine.network.oob;
   const t = M.engine.racks;
-  const sw = /^switch-(\d)$/.exec(key);
-  if (sw) return names.switchName('AB'[Number(sw[1])]!, !config.network.switch.redundantSwitches);
+  const sw = indexOfKey(key);
+  if (sw !== null) return names.switchName(letterOf(config, sw), allSwitches(config).length === 1);
   const ups = /^ups(?:-([ab]))?(\d)$/.exec(key);
   if (ups) {
     const label = t.ups(Number(ups[2]), config.power.ups === 'one');
@@ -54,8 +55,6 @@ export function deviceLabel(config: ProjectConfig, key: string, locale: Locale):
       if (router?.kind === 'router') return box.router;
       return router?.pair ? `${box.firewall} ${key === 'router' ? 1 : 2}` : box.firewall;
     }
-    case 'oob':
-      return t.oobSwitch;
     case 'qdevice':
       return 'QDevice';
     case 'offsite':

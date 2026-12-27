@@ -3,6 +3,7 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchCabling, switchCount } from './switchFailure.ts';
+import { networkSwitches, onlyForMaintenance, switchKey, THIRD_SWITCH } from '../model/switches.ts';
 
 /**
  * How the servers are really plugged into the switches, as LLDP tells, beside what the plan says.
@@ -47,14 +48,18 @@ export function plugsOf(
   return neighbours.flatMap((n) => {
     const link = plan.links.find((l) => l.members.some((m) => m.name === n.nic));
     const planned = link && cabling[link.name]?.[link.members.findIndex((m) => m.name === n.nic)];
-    // What hangs on the management switch says nothing about A and B.
-    return planned === undefined || planned > 1 || !n.name
+    // What hangs on a switch for remote maintenance only says nothing about the others.
+    const aside = planned === THIRD_SWITCH && onlyForMaintenance(config);
+    return planned === undefined || aside || !n.name
       ? []
       : [{ ...n, node, host, link: link!.name, planned }];
   });
 }
 
-/** The names of switch A and B that fit the ports best; `known` are those of the design. */
+/**
+ * The names of the switches that fit the ports best, by their number; `known` are those of the
+ * design. One that nothing hangs on has none.
+ */
 export function switchOrder(
   config: ProjectConfig,
   plugs: readonly Plug[],
@@ -63,8 +68,34 @@ export function switchOrder(
   const names = [...new Set(plugs.map((p) => p.name))].sort((a, b) =>
     a.localeCompare(b, 'en', { numeric: true }),
   );
-  if (switchCount(config) === 1 || names.length < 2) return names.slice(0, 1);
-  const given = known.map((k) => names.find((n) => short(n) === short(k)));
+  const there = networkSwitches(config);
+  if (there.length === 1 || names.length < 2) return names.slice(0, 1);
+  const given = Array.from(known, (k) =>
+    k ? names.find((n) => short(n) === short(k)) : undefined,
+  );
+  if (there.length > 2) {
+    const out: string[] = [];
+    const free = new Set(names);
+    const give = (index: number, name: string | undefined) => {
+      if (name === undefined || !free.delete(name)) return;
+      out[index] = name;
+    };
+    for (const i of there) give(i, given[i]);
+    // Of the rest the clearest first: the most ports on one and the same.
+    const votes = there
+      .filter((i) => out[i] === undefined)
+      .flatMap((i) =>
+        names.map((name) => ({
+          i,
+          name,
+          n: plugs.filter((p) => p.planned === i && p.name === name).length,
+        })),
+      )
+      .filter((v) => v.n > 0)
+      .sort((a, b) => b.n - a.n);
+    for (const v of votes) if (out[v.i] === undefined) give(v.i, v.name);
+    return out;
+  }
   if (given[0] && given[1] && given[0] !== given[1]) return [given[0], given[1]];
   const fits = (order: string[]) => plugs.filter((p) => order[p.planned] === p.name).length;
   return names
@@ -103,7 +134,8 @@ export function readPlugs(
     ),
   );
   const { devices } = config.network.naming;
-  const known = [devices?.['switch-0'] ?? '', devices?.['switch-1'] ?? ''];
+  const known: string[] = [];
+  for (const i of [0, 1, ...networkSwitches(config)]) known[i] = devices?.[switchKey(i)] ?? '';
   return { plugs, order: plugs.length > 0 ? switchOrder(config, plugs, known) : [] };
 }
 

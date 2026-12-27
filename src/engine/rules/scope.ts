@@ -58,6 +58,7 @@ const APPLIES: Record<string, Applies> = {
   'corosync.single-link': cluster,
   'spof.single-uplink': twoSwitches,
   'network.management-one-switch': twoSwitches,
+  'network.switch-vlan': (c) => c.network.switch.own !== undefined,
   'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),
   'network.lacp-unsupported': twoSwitches,
   'network.mlag-without-lacp': twoSwitches,

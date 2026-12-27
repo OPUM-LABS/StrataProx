@@ -122,7 +122,7 @@ export const network: Translation<typeof en> = {
         ? '1 RJ45-Kabel hat keinen passenden Port'
         : `${n} RJ45-Kabel haben keinen passenden Port`,
     detail:
-      'Sie stecken in Ports ab 25 GbE, die nur Module aufnehmen (SFP28, QSFP). Führe diese Ports der Server zum Management-Switch, plane Ports mit RJ45, oder wähle ein anderes Kabel.',
+      'Sie stecken in Ports ab 25 GbE, die nur Module aufnehmen (SFP28, QSFP). Führe diese Ports der Server zu einem Switch mit RJ45-Ports, plane Ports mit RJ45, oder wähle ein anderes Kabel.',
   },
   'spof.single-router': {
     label: 'Den Weg ins Internet gibt es zweimal',
@@ -191,7 +191,13 @@ export const network: Translation<typeof en> = {
     label: 'Out-of-Band-Management hat einen eigenen Switch',
     title: 'Out-of-Band-Management teilt sich die Cluster-Switches',
     detail:
-      'Ein ausgefallener Cluster-Switch nimmt dann auch die Remote-Konsole der Server daran mit, genau dann, wenn du sie brauchst. Ein kleiner eigener 1-GbE-Management-Switch hält diesen Zugang offen.',
+      'Ein ausgefallener Cluster-Switch nimmt dann auch die Remote-Konsole der Server daran mit, genau dann, wenn du sie brauchst. Ein kleiner 1-GbE-Switch nur dafür hält diesen Zugang offen.',
+  },
+  'network.switch-vlan': {
+    label: 'Jeder Switch kann seine Netze trennen',
+    title: (letters) => `Switch ${letters} kann die Netze an ihm nicht trennen`,
+    detail: (letters) =>
+      `Dort teilen sich mehrere Netze einen Port oder haben ein VLAN, und ${letters.length === 1 ? 'dieser Switch kennt' : 'diese Switches kennen'} keine VLANs. Leg diese Ports auf einen anderen Switch, oder nimm einen, der es kann.`,
   },
   'network.no-vlan': {
     label: 'Verkehr lässt sich trennen',
@@ -316,6 +322,6 @@ export const network: Translation<typeof en> = {
     detail: (needed, available, letters, switches) =>
       `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen grösseren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
     noPort: (what) =>
-      `Kein freier Port am Switch ist schnell genug für: ${what}. Trag unter Switch-Ports mehr oder schnellere Ports ein, oder nimm weniger Kabel.`,
+      `Kein freier Port am Switch ist schnell genug für: ${what}. Trag unter Switches mehr oder schnellere Ports ein, oder nimm weniger Kabel.`,
   },
 };

@@ -1,7 +1,6 @@
 /** The racks (src/engine/rackPlan.ts). */
 export const racks = {
   rack: (room: string, n: number) => `Rack ${room}${n}`,
-  oobSwitch: 'Management switch',
   fcSwitch: (n: number) => `Fibre Channel switch ${n}`,
   qdevice: 'QDevice (on a shelf)',
   witness: 'Witness of the mirrored SAN',

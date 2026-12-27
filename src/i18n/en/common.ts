@@ -123,6 +123,8 @@ export const common = {
     sdn: 'SDN',
   },
   termAria: (term: string) => `What is ${term}?`,
+  infoAria: (label: string) => `About: ${label}`,
+  more: 'More about this',
   /** The wizard's sections: the list in the step rail, folding, and a finding in one. */
   sections: {
     isDefault: 'Default',

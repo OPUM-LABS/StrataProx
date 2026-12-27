@@ -228,7 +228,7 @@ export const projects: Translation<typeof en> = {
       ...{ operations: 'Aufgaben', security: 'Sicherheit', notifications: 'Benachrichtigungen' },
       ...{ rooms: 'Räume', report: 'Dokumente', migration: 'Umzug von einer anderen Plattform' },
       ...{ windows: 'Windows-Lizenzen', power: 'Strom und USV', monitoring: 'Überwachung' },
-      ...{ order: 'Bestellliste', racks: 'Racks', switchFaces: 'Switch-Ports' },
+      ...{ order: 'Bestellliste', racks: 'Racks', switchFaces: 'Switches' },
     },
   },
   sync: {

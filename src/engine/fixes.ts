@@ -6,6 +6,8 @@ import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
 import { licensing } from '../model/licensing.ts';
 import { withFreeServers } from '../model/serverOrder.ts';
+import { withMaintenance, withOneMore } from '../model/switchEdit.ts';
+import { allSwitches } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { diffProjects } from './changePlan.ts';
@@ -158,7 +160,13 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
       ),
     }),
   secondSwitch: (c) => withSwitch(c, { redundantSwitches: true }),
-  oobSwitch: (c) => withNetwork(c, { oob: { ...c.network.oob, placement: 'separate' } }),
+  // On the third switch, or a further one where that has work already.
+  oobSwitch: (c) => {
+    const there = c.network.switch.third ? withOneMore(c) : c;
+    return c.network.switch.third
+      ? withMaintenance(there, allSwitches(there).at(-1)!)
+      : withNetwork(c, { oob: { ...c.network.oob, placement: 'separate' } });
+  },
   vlans: (c) => withSwitch(c, { vlan8021q: true }),
   freeVlans: (c) => networkCollisions(c).reduce((next, p) => withFreeVlan(next, p.role), c),
   autoPorts: (c) => {

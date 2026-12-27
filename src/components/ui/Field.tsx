@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { AssumedMark } from './AssumedMark.tsx';
 import { ServerMark } from './ServerMark.tsx';
-import { useExplained } from './short.ts';
+import { Info } from './Info.tsx';
+import { useExplained, useQuiet } from './short.ts';
 
 interface FieldProps {
   label: string;
@@ -18,6 +19,7 @@ interface FieldProps {
 export function Field({ label, hint: given, always, children, className = '', field }: FieldProps) {
   const id = useId();
   const hint = useExplained(given, always);
+  const quiet = useQuiet(always);
   const hintId = hint ? `${id}-hint` : undefined;
   return (
     <div data-field={field} className={`flex flex-col gap-1.5 ${className}`}>
@@ -25,11 +27,16 @@ export function Field({ label, hint: given, always, children, className = '', fi
         <label htmlFor={id} className="text-sm font-medium text-slate-700 dark:text-slate-200">
           {label}
         </label>
+        {hint && quiet && (
+          <Info of={label} id={hintId}>
+            {hint}
+          </Info>
+        )}
         {field && <ServerMark field={field} />}
         {field && <AssumedMark field={field} />}
       </div>
       {children(id, hintId)}
-      {hint && (
+      {hint && !quiet && (
         <p id={hintId} className="text-xs text-slate-600 dark:text-slate-400">
           {hint}
         </p>

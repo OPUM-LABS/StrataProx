@@ -11,14 +11,9 @@ import {
 } from 'react';
 import type { NetworkPlan, PlanNic } from '../../engine/networkGenerator.ts';
 import { meshHasRoom, moveNetwork, movePort, pairMode, portCards, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
-import {
-  switchCabling,
-  switchCount,
-  switchesOf,
-  switchLetter,
-  MANAGEMENT_SWITCH,
-  fitsManagement,
-} from '../../engine/switchFailure.ts';
+import { switchCabling, switchesOf } from '../../engine/switchFailure.ts';
+import { withPortsOn, withThirdLikeOthers } from '../../model/switchEdit.ts';
+import { allSwitches, bondSwitches, canLacp, fitsMaintenance, lacpAcross, letterOf, networkSwitches, onlyForMaintenance, pairFrom, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { portViews, type PortView } from '../../engine/perServer.ts';
 import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -411,7 +406,7 @@ function CardFacts({
   const t = useT();
   const s = t.wizard.portLayout;
   const { link, ports } = card;
-  const setSwitch = useProject((x) => x.setPortSwitch);
+  const change = useProject((x) => x.changeSwitches);
   if (!link)
     return (
       <div className="flex flex-col items-start gap-1.5">
@@ -419,42 +414,57 @@ function CardFacts({
         <CardCable card={card} config={config} node={node} name={s.meshTitle} />
       </div>
     );
-  const lacp = config.network.switch.lacp8023ad;
   const speeds = [...new Set(ports.map((p) => t.common.num(NIC_SPEED_LABEL[p.speed])))];
   const both = link.bondMode === '802.3ad';
   const reached = switchesOf(cabling, link.name);
-  const used = reached.map(switchLetter);
-  const twoSwitches = switchCount(config) > 1;
-  const management = reached[0] === MANAGEMENT_SWITCH;
-  const only = ports.length === 1 && !link.purposes.includes('unused') ? ports[0]! : null;
-  const canManagement = only !== null && fitsManagement(config, only.speed);
-  const goes = management ? s.toManagement : s.toSwitch(used.join(' + '), used.length);
-  const places = [
-    ...(twoSwitches ? (['a', 'b'] as const) : []),
-    ...(canManagement ? (['oob'] as const) : []),
+  const letters = (list: readonly number[]) => list.map((i) => letterOf(config, i)).join(' + ');
+  const goes = s.toSwitch(letters(reached), reached.length);
+  const there = allSwitches(config);
+  const inUse = !link.purposes.includes('unused');
+  const only = ports.length === 1;
+  /** The third switch is for remote maintenance so far: a bond or a fast port makes it one like the others. */
+  const more = networkSwitches(config);
+  const ways: number[][] = [
+    ...(only
+      ? []
+      : more
+          .map((i) => pairFrom(config, i).toSorted((a, b) => a - b))
+          .filter((w, i, all) => new Set(w).size > 1 && all.findIndex((x) => x.join() === w.join()) === i)), // prettier-ignore
+    ...there.map((i) => [i]),
   ];
+  const lacp = lacpAcross(config, inUse ? bondSwitches(config, ports) : [0]) || (more.length > 1 && !inUse && canLacp(config, 0)); // prettier-ignore
+  const goTo = (way: readonly number[] | null) =>
+    change((c) => {
+      const like =
+        way?.includes(THIRD_SWITCH) &&
+        onlyForMaintenance(c) &&
+        !(only && fitsMaintenance(c, ports[0]!.speed))
+          ? withThirdLikeOthers(c)
+          : c;
+      return withPortsOn(like, ports, way);
+    }, true);
   return (
     <div className="flex flex-col items-start gap-1.5">
       <p className={`${muted} empty:hidden`}>
         {[
           ...(ports.length > 1 ? [link.name] : []),
-          ...(!only && twoSwitches && used.length > 0 ? [goes] : []),
+          ...(!only && there.length === 2 && reached.length > 0 ? [goes] : []),
         ].join(' · ')}
       </p>
-      {only && places.length > 0 && (
+      {inUse && (only ? there.length > 1 : there.length > 2) && (
         <MenuButton
-          label={twoSwitches || management ? goes : s.switchTo(used[0] ?? 'A')}
-          ariaLabel={s.switchAria(only.name, goes)}
+          label={goes}
+          ariaLabel={s.switchAria(ports.map((p) => p.name).join(' + '), goes)}
           empty=""
           items={[
-            ...places.map((to) => ({
-              key: to,
-              label: to === 'oob' ? s.switchManagement : s.switchTo(to.toUpperCase()),
-              ...(to === 'oob' ? { sub: s.switchManagementText } : {}),
-              onSelect: () => setSwitch(only.ref, to),
+            ...ways.map((way) => ({
+              key: way.join(),
+              label: s.switchTo(letters(way), way.length),
+              ...(way.length === 1 && !only ? { sub: s.oneSwitch } : {}),
+              onSelect: () => goTo(way),
             })),
-            ...(config.network.portSwitch?.[only.ref]
-              ? [{ key: 'auto', label: s.switchAuto, onSelect: () => setSwitch(only.ref, null) }]
+            ...(ports.some((p) => config.network.portSwitch?.[p.ref])
+              ? [{ key: 'auto', label: s.switchAuto, onSelect: () => goTo(null) }]
               : []),
           ]}
         />

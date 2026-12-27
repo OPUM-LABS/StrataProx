@@ -15,6 +15,7 @@ import type {
 } from '../model/schema.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../model/inactive.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
+import { bondSwitches, lacpAcross, pickedFor } from '../model/switches.ts';
 
 /**
  * Network planner: turns the NIC inventory and constraints into a concrete layout of
@@ -211,6 +212,14 @@ export function planNetwork(
   const { mesh, links, frontend, storageLink, cephClusterLink, mgmtLink, placed } =
     network.portLayout ? manualLayout(ctx, network.portLayout) : autoLayout(ctx);
   if (network.portLayout) notes.push(t.manualLayout);
+
+  // A bond somebody put on other switches: they say whether it can use all its links at once.
+  for (const l of links) {
+    if (l.kind !== 'bond' || pickedFor(config, l.members).every((i) => i === null)) continue;
+    const able = lacpAcross(config, bondSwitches(config, l.members));
+    if (l.bondMode === '802.3ad' && !able) l.bondMode = 'active-backup';
+    else if (able && !network.portLayout) l.bondMode = '802.3ad';
+  }
 
   for (const l of links) if (l.purposes.length === 0) l.purposes.push('unused');
   const unused = links.filter((l) => l.purposes.includes('unused'));

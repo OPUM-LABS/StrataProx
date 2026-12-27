@@ -7,14 +7,11 @@ import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { Outcomes } from '../ui/Outcomes.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkTable } from './NetworkTable.tsx';
-import { PortPicture } from './PortPicture.tsx';
 import { RouterQuestion } from './RouterQuestion.tsx';
 import { StorageTraffic } from './StorageTraffic.tsx';
-import { useOutcomes } from './useOutcomes.ts';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
 
@@ -24,7 +21,6 @@ export function NetworksSection() {
   const config = useProject((s) => s.config);
   const updateAddressing = useProject((s) => s.updateAddressing);
   const plan = useNetworkPlan();
-  const { outcomes } = useOutcomes();
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const a = config.network.addressing;
@@ -45,7 +41,7 @@ export function NetworksSection() {
       id="networks"
       title={g.titles.networks}
       question={g.questions.networks}
-      terms={plan.derived.isCluster ? ['corosync', 'bond', 'fullMesh', 'jumbo'] : ['bond', 'jumbo']}
+      terms={plan.derived.isCluster ? ['corosync', 'vlan', 'fullMesh', 'jumbo'] : ['vlan', 'jumbo']}
     >
       <SubPanel title={t.wizard.ipPlan.networks} field="network.addressing.networks">
         <PanelRow cols={1} note={n.vlanTableNote}>
@@ -83,8 +79,6 @@ export function NetworksSection() {
         </PanelRow>
       </SubPanel>
       <RouterQuestion />
-      <PortPicture />
-      <Outcomes items={outcomes.ports} />
       <Fold title={t.storage.step.networkTitle} text={storage}>
         <StorageTraffic />
       </Fold>

@@ -63,7 +63,7 @@ export const bom = {
   switchOthers: (n: number, switches: number) =>
     `${n} for the backup server, storage and the like${switches === 1 ? '' : ', on both together'}`,
   switchCopper: (n: number) =>
-    `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on a management switch (Networking → Switch ports)`,
+    `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports)`,
   switchUplinks: 'plus uplinks',
   copper: (cat: string) => `Patch cable RJ45 Cat ${cat}`,
   dac: (plug: string, speed: string) => `DAC cable ${plug}, ${speed}`,
@@ -73,7 +73,7 @@ export const bom = {
   use: {
     server: 'server to switch',
     oob: 'remote maintenance (BMCs and management ports)',
-    peer: 'between the two switches (MLAG/stacking), speed as the vendor advises',
+    peer: 'between switches that act as one (MLAG/stacking), speed as the vendor advises',
   },
   device: {
     pbs: () => 'backup server to switch',
@@ -111,7 +111,7 @@ export const bom = {
   switch: 'Switch',
   switchesRedundant: 'Switch with MLAG/MC-LAG or stacking',
   oobPorts: (n: number) => `plus ${n} out-of-band port${n === 1 ? '' : 's'} (BMCs, controllers)`,
-  oobSwitch: 'Management switch, 1 GbE',
+  oobSwitch: 'Switch for remote maintenance, 1 GbE',
   oobSwitchReason: (ports: number) =>
     `out-of-band management: ${ports} port${ports === 1 ? '' : 's'} (BMCs, storage controllers, switch management), plus an uplink`,
   meshReason: (servers: number) =>

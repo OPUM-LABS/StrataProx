@@ -44,7 +44,7 @@ export const topology = {
   otherBackup: { title: 'Backup solution', sub: 'not part of this plan' },
   noBackup: { title: 'No backup', sub: 'nothing protects the data' },
   offsite: 'Offsite copy',
-  oob: { title: 'Management switch', sub: (what: string) => `own cables to ${what}` },
+  oob: { sub: (what: string) => `remote maintenance: own cables to ${what}` },
   switchCaps: {
     vlan: '802.1Q',
     noVlan: 'no VLANs',
@@ -95,6 +95,7 @@ export const topology = {
   captionStandalone: 'Single server',
   redundantSwitches: 'redundant switches',
   singleSwitch: 'single switch',
+  manySwitches: (n: number) => `${n} switches`,
   live: {
     server: (host: string) => `${host} is down`,
     link: (host: string, link: string) => `${host}: ${link} is down`,

@@ -4,6 +4,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
+import { onlyForMaintenance } from '../model/switches.ts';
 import { outsideDevices } from './addressPlan.ts';
 import type { FailureEffect } from './switchFailure.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -61,7 +62,7 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
         ? own('vm', vm)
         : []),
     ...further,
-    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: oob.placement === 'shared', by: way('oob') }]), // prettier-ignore
+    ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob') }]), // prettier-ignore
   ];
 }
 

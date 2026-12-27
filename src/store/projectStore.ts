@@ -218,8 +218,8 @@ export interface ProjectState extends ProjectData {
   setOrderDelivery: (patch: OrderDelivery) => void;
   setDeviceCable: (key: string, patch: NonNullable<OrderConfig['cables']>[string]) => void;
   /** The cable of these ports, in every server that shares them with server `node`. */
-  /** The switch a port on its own goes to; null = as StrataProx arranges it. */
-  setPortSwitch: (ref: string, to: 'a' | 'b' | 'oob' | null) => void;
+  /** Another edit of the switches (model/switchEdit.ts); `quiet` = nothing on the servers changes. */
+  changeSwitches: (edit: (c: Config) => Config, quiet?: boolean) => void;
   setPortCables: (refs: readonly string[], patch: CableChoice, node?: number) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
@@ -799,16 +799,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
-          setPortSwitch: (ref, to) =>
-            setConfig((c) => {
-              const portSwitch = { ...c.network.portSwitch };
-              if (to) portSwitch[ref] = to;
-              else delete portSwitch[ref];
-              const network = { ...c.network, portSwitch };
-              if (Object.keys(portSwitch).length === 0)
-                Reflect.deleteProperty(network, 'portSwitch');
-              return { ...c, network };
-            }, true),
+          changeSwitches: (edit, quiet = false) => setConfig(edit, quiet),
           setPortCables: (refs, patch, node) =>
             setConfig((c) => withPortCables(c, refs, patch, node), true),
           updateStorage: (patch) =>

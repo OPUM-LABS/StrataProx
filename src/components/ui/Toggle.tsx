@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { AssumedMark } from './AssumedMark.tsx';
 import { InactiveNote } from './InactiveNote.tsx';
-import { useExplained } from './short.ts';
+import { Info } from './Info.tsx';
+import { useExplained, useQuiet } from './short.ts';
 
 interface ToggleProps {
   label: string;
@@ -26,6 +27,7 @@ export function Toggle({
 }: ToggleProps) {
   const id = useId();
   const description = useExplained(given, always);
+  const quiet = useQuiet(always);
   const described = [description && `${id}-desc`, inactive && `${id}-inactive`]
     .filter(Boolean)
     .join(' ');
@@ -39,8 +41,13 @@ export function Toggle({
           >
             {label}
           </label>{' '}
+          {description && quiet && (
+            <Info of={label} id={`${id}-desc`}>
+              {description}
+            </Info>
+          )}
           {field && <AssumedMark field={field} />}
-          {description && (
+          {description && !quiet && (
             <p id={`${id}-desc`} className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
               {description}
             </p>

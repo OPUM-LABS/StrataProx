@@ -4,7 +4,6 @@ import {
   isHomelab,
   isMetro,
   isTwoSites,
-  oobRoom,
   roomName,
   storageRoom,
   switchRoom,
@@ -23,7 +22,15 @@ import { osdLayout } from './cephCapacity.ts';
 import { allNodes } from './networkRenderer.ts';
 import { deviceLabel } from './deviceList.ts';
 import { powerPlan } from './power.ts';
-import { backupHosts, switchCount, switchLetter } from './switchFailure.ts';
+import { backupHosts } from './switchFailure.ts';
+import {
+  allSwitches,
+  indexOfKey,
+  onlyForMaintenance,
+  switchIndex,
+  switchKey,
+  THIRD_SWITCH,
+} from '../model/switches.ts';
 
 /**
  * The racks: which devices of the design stand in which room, how high they are, and where each
@@ -119,11 +126,9 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
       feeds: kind === 'ups' ? 0 : (racks?.feeds?.[key] ?? feeds),
     });
 
-  const count = switchCount(config);
-  for (let i = 0; i < count; i++)
-    add(`switch-${i}`, withName(config, names.switchName(switchLetter(i), count === 1), `switch-${i}`), 'switch', switchRoom(config, i), 1, two); // prettier-ignore
-  if (config.network.oob.placement === 'separate')
-    add('oob', withName(config, t.oobSwitch, 'oob'), 'switch', oobRoom(config), 1, 1);
+  // One for remote maintenance only is a small one, with one power supply.
+  for (const i of allSwitches(config))
+    add(switchKey(i), withName(config, deviceLabel(config, switchKey(i), locale), switchKey(i)), 'switch', switchRoom(config, i), 1, i === THIRD_SWITCH && onlyForMaintenance(config) ? 1 : two); // prettier-ignore
   for (const f of fibreChannel(config))
     for (let i = 0; i < f.switches; i++)
       add(
@@ -330,3 +335,35 @@ export function rackRows(rack: Rack): { from: number; to: number; device: Placed
 /** The room as a heading; nothing to say with a single one. */
 export const rackRoom = (config: ProjectConfig, room: ServerRoom, locale: Locale): string =>
   MESSAGES[locale].wizard.cluster.sites.roomOption(roomName(config, room));
+
+/** Where a switch stands in its rack: the unit at its top. */
+export interface SwitchPlace {
+  rack: string;
+  unit: number;
+}
+
+/**
+ * The switches from top to bottom, one rack after the other, by number. While no rack is planned
+ * they stand as somebody put them, else by their letters.
+ */
+export function switchesInOrder(
+  config: ProjectConfig,
+  locale: Locale = 'en',
+): { index: number; place: SwitchPlace | null }[] {
+  const there = allSwitches(config);
+  const plan = rackPlan(config, locale);
+  if (plan) {
+    const placed = plan.racks.flatMap((r) =>
+      r.devices.flatMap((d) => {
+        const index = indexOfKey(d.key);
+        return index !== null && there.includes(index)
+          ? [{ index, place: { rack: r.name, unit: d.at + d.units - 1 } }]
+          : [];
+      }),
+    );
+    const rest = there.filter((i) => !placed.some((p) => p.index === i));
+    return [...placed, ...rest.map((index) => ({ index, place: null }))];
+  }
+  const given = (config.network.switch.order ?? []).map(switchIndex).filter((i) => there.includes(i)); // prettier-ignore
+  return [...new Set([...given, ...there])].map((index) => ({ index, place: null }));
+}

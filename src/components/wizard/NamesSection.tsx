@@ -118,7 +118,7 @@ export function NamesSection() {
             ))}
           </div>
         </PanelRow>
-        <PanelRow note={example}>
+        <PanelRow note={example} always>
           <Field
             field="network.addressing.firstHostId"
             label={n.firstHost}

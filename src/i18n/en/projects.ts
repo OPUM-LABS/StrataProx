@@ -230,7 +230,7 @@ export const projects = {
       ...{ operations: 'Tasks', security: 'Security', notifications: 'Notifications' },
       ...{ rooms: 'Rooms', report: 'Documents', migration: 'Move from another platform' },
       ...{ windows: 'Windows licences', power: 'Power and UPS', monitoring: 'Monitoring' },
-      ...{ order: 'Order list', racks: 'Racks', switchFaces: 'Switch ports' },
+      ...{ order: 'Order list', racks: 'Racks', switchFaces: 'Switches' },
     },
   },
   sync: {

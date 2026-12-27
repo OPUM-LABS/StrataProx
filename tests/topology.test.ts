@@ -296,7 +296,7 @@ describe('topology model', () => {
         c.network.oob = { ...c.network.oob, placement: 'separate' };
         const t = buildTopology(c, undefined, 'en', { width });
         const oob = t.boxes.find((b) => b.id === 'oob')!;
-        expect(oob).toMatchObject({ title: 'Management switch', steps: ['network'] });
+        expect(oob).toMatchObject({ title: 'Switch C', steps: ['network'] });
         expect(oob.sub).toContain(t.nodes[0]!.title);
         const others = [...t.nodes, ...t.boxes.filter((b) => b !== oob)];
         for (const b of others) expect(b.y + b.h, b.id).toBeLessThan(oob.y);

@@ -5,7 +5,8 @@ import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../mod
 import { hasCeph } from '../model/extraStorage.ts';
 import { sendsMetrics } from './monitoring.ts';
 import { osdLayout } from './cephCapacity.ts';
-import { dualHomed, qdeviceDualHomed, storageDualHomed, switchCount } from './switchFailure.ts';
+import { networkSwitches } from '../model/switches.ts';
+import { backupSwitches, qdeviceSwitches, storageSwitches, switchCount } from './switchFailure.ts';
 
 /**
  * Settings that differ between a running cluster and its target outside the network and the
@@ -119,11 +120,13 @@ export function diffSettings(
 
   // The cables of the devices beside the servers; a second switch is a change to the ports.
   if (switchCount(before) === switchCount(after)) {
+    // Which one of the first two it is makes no difference to anything.
+    const ways = (at: number[]) => at.map((i) => (i < 2 ? 0 : i)).join();
     const uplinks = (c: ProjectConfig) => ({
-      qdevice: qdeviceDualHomed(c),
-      pbs: derive(c).usesPbs && dualHomed(c, 'pbs'),
-      veeam: derive(c).usesVeeam && dualHomed(c, 'veeam'),
-      storage: usesSharedStorage(c) && storageDualHomed(c),
+      qdevice: ways(qdeviceSwitches(c)),
+      pbs: derive(c).usesPbs && ways(backupSwitches(c, 'pbs')),
+      veeam: derive(c).usesVeeam && ways(backupSwitches(c, 'veeam')),
+      storage: usesSharedStorage(c) && ways(storageSwitches(c)),
     });
     const u = uplinks(before);
     const v = uplinks(after);
@@ -150,7 +153,9 @@ export function diffSettings(
 
   // Devices that stand in another room; the servers' moves are planned (sites).
   const places = (c: ProjectConfig) => ({
-    switches: Array.from({ length: switchCount(c) }, (_, i) => switchRoom(c, i)).join(),
+    switches: networkSwitches(c)
+      .map((i) => switchRoom(c, i))
+      .join(),
     storage: usesSharedStorage(c) ? storageRoom(c) : null,
     backup: derive(c).hasBackup ? backupRoom(c) : null,
     qdevice: derive(c).hasQDevice ? qdeviceRoom(c) : null,
@@ -158,7 +163,7 @@ export function diffSettings(
   const p = places(before);
   const q = places(after);
   if (
-    (switchCount(before) === switchCount(after) && p.switches !== q.switches) ||
+    (p.switches.length === q.switches.length && p.switches !== q.switches) ||
     (['storage', 'backup', 'qdevice'] as const).some((k) => p[k] && q[k] && p[k] !== q[k])
   )
     unplanned.push('rooms');

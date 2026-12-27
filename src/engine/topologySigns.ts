@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { nameableDevices } from '../model/naming.ts';
+import { switchKey } from '../model/switches.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { serversRun } from './guestLoad.ts';
@@ -74,7 +75,7 @@ export function nameKeyOf(id: string, config: ProjectConfig): string | null {
   const node = /^node-?(\d+)$/.exec(id)?.[1];
   if (node) return `server-${node}`;
   const sw = /^switch(\d)$/.exec(id)?.[1];
-  if (sw) return of(`switch-${sw}`);
+  if (sw) return of(switchKey(Number(sw)));
   const storages = planStorages(config);
   const extra = /^extra-(\d+)$/.exec(id)?.[1];
   const p = extra ? storages.find((x) => x.index === Number(extra)) : storages.find((x) => x.main);

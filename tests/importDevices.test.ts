@@ -97,7 +97,7 @@ describe('the switches', () => {
     expect(r.texts('unclear')).not.toContain('Plugged in another way');
   });
 
-  it('say where the plan shows another plug, and which ones it has no place for', () => {
+  it('say where the plan shows another plug, and which ones it does not show', () => {
     const r = run((s, i) => {
       s.network.lldp = lldp({
         eno1: 'sw-a',
@@ -108,7 +108,7 @@ describe('the switches', () => {
       });
     });
     expect(r.texts('unclear')).toContain('pve3 eno2 → sw-a');
-    expect(r.texts('unclear')).toContain('than the plan has places for: sw-oob');
+    expect(r.texts('unclear')).toContain('than the design shows: sw-oob');
   });
 
   it('are neither phones nor the other servers', () => {

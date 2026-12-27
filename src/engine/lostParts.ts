@@ -17,11 +17,11 @@ import {
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { cephCapacity, cephLoss, cephMonitors } from './cephCapacity.ts';
 import type { FailureScenario } from './failures.ts';
+import { networkSwitches } from '../model/switches.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
-  storageSwitch,
-  storageDualHomed,
+  storageSwitches,
   switchCabling,
   switchCount,
   switchedStorages,
@@ -182,21 +182,23 @@ function storageStops(
 export function lostParts(
   config: ProjectConfig,
   plan: NetworkPlan,
-  scenario: FailureScenario,
+  /** `all`: the switches that go down at once, with their room. */
+  scenario: FailureScenario | { kind: 'switch'; index: number; all: number[] },
   links: Record<string, LinkState>,
 ): LostParts {
   const lost = none();
   const n = allNodes(config).length;
   switch (scenario.kind) {
     case 'switch': {
-      lost.switches.push(scenario.index);
+      const down = lost.switches;
+      down.push(...('all' in scenario ? scenario.all : [scenario.index]));
       lost.links = Object.keys(links).filter((l) => links[l] === 'down');
       // Ports cabled to the failed switch, the same on every server.
       for (const node of range(n)) {
         const own = planForNode(config, node, plan);
         const cabling = switchCabling(config, own);
         const slots = uplinksOf(own).flatMap((l) =>
-          l.members.filter((_, i) => cabling[l.name]?.[i] === scenario.index).map((m) => m.slot),
+          l.members.filter((_, i) => down.includes(cabling[l.name]?.[i] ?? -1)).map((m) => m.slot),
         );
         if (slots.length) lost.ports[node] = slots;
       }
@@ -217,11 +219,7 @@ export function lostParts(
       }
       if (hasCeph(config) && roleDown('cephPublic')) cephDown(config, lost);
       // A NAS or Ethernet SAN on Switch A alone is cut off with it.
-      if (
-        scenario.index === storageSwitch(config) &&
-        !storageDualHomed(config) &&
-        switchCount(config) > 1
-      )
+      if (storageSwitches(config).every((i) => down.includes(i)) && switchCount(config) > 1)
         for (const p of switchedStorages(config))
           if (p.main) storageStops(config, lost, ['shared']);
           else extraStops(config, lost, p);
@@ -299,7 +297,7 @@ export function lostParts(
 
 /**
  * The switches in a failed room go down with it. With every switch there, the servers left
- * are cut off from the network; with one of two, they lose what that switch carried.
+ * are cut off from the network; with some of them, they lose what those carried.
  */
 function roomSwitchesDown(
   config: ProjectConfig,
@@ -308,20 +306,18 @@ function roomSwitchesDown(
   room: 'a' | 'b',
   links: Record<string, LinkState>,
 ) {
-  const count = switchCount(config);
-  const here = Array.from({ length: count }, (_, i) => i).filter(
-    (i) => switchRoom(config, i) === room,
-  );
+  const all = networkSwitches(config);
+  const here = all.filter((i) => switchRoom(config, i) === room);
   if (here.length === 0) return;
   lost.switches.push(...here);
   const left = serversLeft(config, lost);
-  if (here.length === count) {
+  if (here.length === all.length) {
     lost.links = uplinksOf(plan).map((l) => l.name);
     for (const node of left)
       if (!lost.cutOff.some((c) => c.node === node)) lost.cutOff.push({ node, why: 'network' });
     return;
   }
-  const sw = lostParts(config, plan, { kind: 'switch', index: here[0]! }, links);
+  const sw = lostParts(config, plan, { kind: 'switch', index: here[0]!, all: here }, links);
   lost.links = sw.links;
   for (const node of left) if (sw.ports[node]) lost.ports[node] = sw.ports[node];
   for (const c of sw.cutOff)

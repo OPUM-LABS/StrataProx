@@ -13,6 +13,7 @@ import {
 } from './schema.ts';
 import { fullMeshInEffect } from './inactive.ts';
 import { disksStay, hasCeph } from './extraStorage.ts';
+import { networkSwitches, pairFrom, pickedIndex, roomOfSwitch } from './switches.ts';
 
 export const NIC_SPEED_GBPS: Record<NicSpeed, number> = {
   '1G': 1,
@@ -157,9 +158,9 @@ export const isHomelab = ({ meta }: ProjectConfig): boolean => meta.purpose === 
 export const switchesActAsOne = ({ network }: ProjectConfig): boolean =>
   network.switch.redundantSwitches && network.switch.lacp8023ad;
 
-/** The room of switch A (0) or B (1). */
+/** The room of a switch, by its number (model/switches.ts). */
 export const switchRoom = (config: ProjectConfig, index: number): ServerRoom =>
-  config.rooms.switches[index === 1 ? 1 : 0];
+  roomOfSwitch(config, index);
 /** The room of the main SAN or NAS (one array; a metro pair has one array in A and in B). */
 export const storageRoom = (config: ProjectConfig): ServerRoom => config.rooms.storage;
 /** The room of an extra NAS or SAN. */
@@ -179,10 +180,11 @@ export function qdeviceFailsWith(config: ProjectConfig, room: ServerRoom): boole
   if (qdeviceRoom(config) === room) return true;
   const { qdeviceDualUplink, qdeviceUplink } = config.cluster;
   if (!config.network.switch.redundantSwitches) return switchRoom(config, 0) === room;
-  return qdeviceDualUplink
-    ? switchRoom(config, 0) === room && switchRoom(config, 1) === room
-    : // Without a choice it hangs on switch A (engine/switchFailure.ts).
-      switchRoom(config, qdeviceUplink === 'b' ? 1 : 0) === room;
+  const pick = pickedIndex(config, qdeviceUplink) ?? 0;
+  // Without a choice it hangs on switch A (engine/switchFailure.ts).
+  return (qdeviceDualUplink ? pairFrom(config, pick) : [pick]).every(
+    (i) => switchRoom(config, i) === room,
+  );
 }
 /**
  * The room of the backup server: a remote PBS stands offsite (room D); none for a PBS in a VM
@@ -200,11 +202,10 @@ export function backupRoom(config: ProjectConfig): Room | null {
 /** Whether something stands in room A or B: servers, a switch, storage or a host. */
 export function roomInUse(config: ProjectConfig, room: 'a' | 'b'): boolean {
   const { storage } = config;
-  const switches = config.network.switch.redundantSwitches ? 2 : 1;
   const shared = storage.primary === 'shared-block' || storage.primary === 'shared-file';
   return (
     serversAt(config, roomSite(room)).length > 0 ||
-    Array.from({ length: switches }, (_, i) => switchRoom(config, i)).includes(room) ||
+    networkSwitches(config).some((i) => switchRoom(config, i) === room) ||
     (shared && (isMetro(storage) || storageRoom(config) === room)) ||
     storage.extra.some(
       (e) => (e.kind === 'shared-file' || e.kind === 'shared-block') && e.room === room,

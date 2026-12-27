@@ -10,3 +10,11 @@ export const ShortContext = createContext(false);
 export function useExplained<T>(text: T, always = false): T | undefined {
   return useContext(ShortContext) && !always ? undefined : text;
 }
+
+/**
+ * A page that shows labels, values and state only: what a setting is for opens on mouseover or by
+ * click (Info.tsx). What is wrong, or cannot be undone, stays in sight.
+ */
+export const QuietContext = createContext(false);
+/** Whether this text goes behind a sign. */
+export const useQuiet = (always = false): boolean => useContext(QuietContext) && !always;

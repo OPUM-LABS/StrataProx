@@ -300,8 +300,18 @@ export const SiteNameSchema = z
   });
 
 /** A room for the servers and what they need: A or B. */
-/** A switch by letter (Switch A, Switch B), for a host or storage cabled to one of them. */
-export const UplinkSwitchSchema = z.enum(['a', 'b']);
+/**
+ * The switches of a design, up to eight (model/switches.ts). `oob` is the third one: projects from
+ * before had it for remote maintenance only, and their names, places and cables go by this ID.
+ */
+export const SWITCH_IDS = ['0', '1', 'oob', '3', '4', '5', '6', '7'] as const;
+export const SwitchIdSchema = z.enum(SWITCH_IDS);
+export type SwitchId = z.infer<typeof SwitchIdSchema>;
+/** Beside the first three. */
+export const MAX_MORE_SWITCHES = SWITCH_IDS.length - 3;
+
+/** The switch of a host or storage: `a` and `b` are the first two. With two cables, the first one. */
+export const UplinkSwitchSchema = z.enum(['a', 'b', 'oob', '3', '4', '5', '6', '7']);
 export type UplinkSwitch = z.infer<typeof UplinkSwitchSchema>;
 
 export const ServerRoomSchema = z.enum(['a', 'b']);
@@ -325,13 +335,15 @@ export const RoomsSchema = z.object({
   servers: z.array(ServerRoomSchema).max(MAX_NODES).default([]),
   /** Switch A and switch B. */
   switches: z.tuple([ServerRoomSchema, ServerRoomSchema]).default(['a', 'a']),
+  /** The switches from the fourth on; missing = A. The third one is `oob`. */
+  moreSwitches: z.array(ServerRoomSchema).max(MAX_MORE_SWITCHES).optional(),
   /** The main SAN or NAS (one array; a mirrored pair has one array in A and one in B). */
   storage: ServerRoomSchema.default('a'),
   /** The backup server (a PBS of its own, or Veeam). */
   backup: ServerRoomSchema.default('a'),
   /** The QDevice (witness). */
   qdevice: QdeviceRoomSchema.default('c'),
-  /** The out-of-band switch. */
+  /** The third switch. */
   oob: ServerRoomSchema.default('a'),
   /** A firewall or router of its own; missing = A. */
   router: ServerRoomSchema.optional(),
@@ -601,6 +613,11 @@ export const OobSchema = z.object({
   subnet: z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.99.0/24' }),
   /** VLAN on the cluster switches (`shared`); null = untagged there. */
   vlan: z.number().int().min(1).max(4094).nullable(),
+  /**
+   * With `separate`: the switch all of it is plugged into, when that carries other traffic too;
+   * missing = the third one, which is there for this alone.
+   */
+  on: SwitchIdSchema.optional(),
   /** Addresses of the servers' controllers as they are, by server; missing = counted. */
   addresses: z.record(NodeKeySchema, z.ipv4()).optional(),
 });
@@ -628,8 +645,11 @@ export type RouterConfig = z.infer<typeof RouterSchema>;
 
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
-  /** Where a port of its own goes, when the user picked: switch A, B, or the management switch. */
-  portSwitch: z.record(PortRefSchema, z.enum(['a', 'b', 'oob'])).optional(),
+  /**
+   * Where a port goes, when the user picked. `a`, `b` and `oob` count only while the port is not
+   * in a bond, as in projects from before; the IDs count for the ports of a bond, too.
+   */
+  portSwitch: z.record(PortRefSchema, z.enum(['a', 'b', ...SWITCH_IDS])).optional(),
   switch: z.object({
     vlan8021q: z.boolean(),
     lacp8023ad: z.boolean(),
@@ -637,6 +657,24 @@ export const NetworkSchema = z.object({
     redundantSwitches: z.boolean(),
     /** Free ports per switch for the servers; 0 = not specified (no check). */
     portsPerSwitch: z.number().int().min(0).max(1024).default(0),
+    /** The third switch is one like the others, not only for remote maintenance. */
+    third: z.literal(true).optional(),
+    /** How many there are beside the first three. */
+    more: z.number().int().min(1).max(MAX_MORE_SWITCHES).optional(),
+    /** What a switch can do, where it differs from the above. */
+    own: z
+      .partialRecord(
+        SwitchIdSchema,
+        z.object({
+          vlan: z.boolean().optional(),
+          lacp: z.boolean().optional(),
+          /** It acts as one with this switch (MLAG or stacking). */
+          with: SwitchIdSchema.optional(),
+        }),
+      )
+      .optional(),
+    /** From top to bottom, while no rack says it. */
+    order: z.array(SwitchIdSchema).max(SWITCH_IDS.length).optional(),
   }),
   stack: z.enum(['linux', 'sdn']),
   /** The servers tell their switches who they are, and learn who those are (lldpd). */
@@ -1488,10 +1526,6 @@ export const RacksSchema = z.object({
 });
 export type RacksConfig = z.infer<typeof RacksSchema>;
 
-/** The cluster's switches as in `rooms.switches`, and the one for out-of-band management. */
-export const SWITCH_IDS = ['0', '1', 'oob'] as const;
-export const SwitchIdSchema = z.enum(SWITCH_IDS);
-export type SwitchId = z.infer<typeof SwitchIdSchema>;
 /** Ports of one kind beside each other on the front of a switch. */
 export const SwitchPortGroupSchema = z.object({
   count: z.int().min(1).max(128),

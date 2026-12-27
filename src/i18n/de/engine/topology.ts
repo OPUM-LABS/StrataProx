@@ -44,7 +44,7 @@ export const topology: Translation<typeof en> = {
   veeam: { title: 'Veeam B&R', sub: 'Proxmox-VE-Plug-in' },
   otherBackup: { title: 'Backup-Lösung', sub: 'nicht Teil dieses Plans' },
   noBackup: { title: 'Kein Backup', sub: 'Daten ungeschützt' },
-  oob: { title: 'Management-Switch', sub: (what) => `eigene Kabel zu ${what}` },
+  oob: { sub: (what) => `Fernwartung: eigene Kabel zu ${what}` },
   offsite: 'Offsite-Kopie',
   switchCaps: {
     vlan: '802.1Q',
@@ -95,6 +95,7 @@ export const topology: Translation<typeof en> = {
   captionStandalone: 'Einzelner Server',
   redundantSwitches: 'redundante Switches',
   singleSwitch: 'ein Switch',
+  manySwitches: (n) => `${n} Switches`,
   live: {
     server: (host) => `${host} ist aus`,
     link: (host, link) => `${host}: ${link} ist aus`,

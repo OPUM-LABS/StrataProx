@@ -4,7 +4,7 @@ import { backupJobsOf, jobCommand } from './backupJobs.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
-import { switchCount, switchLetter } from './switchFailure.ts';
+import { allSwitches, letterOf, THIRD_SWITCH } from '../model/switches.ts';
 import {
   cephStorage,
   hasCeph,
@@ -176,9 +176,7 @@ const STEPS: StepDef[] = [
       const where = (p: OobPort) =>
         !p.cabled
           ? f.inBand
-          : p.switch === null
-            ? f.toOobSwitch
-            : f.toSwitch(switchLetter(p.switch), switchCount(c) === 1);
+          : f.toSwitch(letterOf(c, p.switch ?? THIRD_SWITCH), allSwitches(c).length === 1);
       const rows = [
         [...f.columns],
         ...oob.ports.map((p) => [p.device, p.port, p.address ?? '—', where(p)]),
@@ -188,7 +186,11 @@ const STEPS: StepDef[] = [
         title: f.title,
         detail: f.detail(
           oob.placement === 'separate'
-            ? f.oobSeparate(oob.subnet)
+            ? f.oobSeparate(
+                oob.subnet,
+                letterOf(c, oob.on ?? THIRD_SWITCH),
+                oob.on === null ? undefined : oob.vlan,
+              )
             : f.oobShared(oob.subnet, oob.vlan),
         ),
         commands: rows

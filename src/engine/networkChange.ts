@@ -3,6 +3,7 @@ import { samePorts } from './portPlan.ts';
 import { hostName } from '../model/naming.ts';
 import type { PortLink, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { planNetwork } from './networkGenerator.ts';
+import { pickedFor } from '../model/switches.ts';
 import { changedWhereActive } from '../model/inactive.ts';
 
 /**
@@ -102,6 +103,14 @@ const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges[0]?.vlanAware ?? 
 const others = (c: ProjectConfig) =>
   (c.network.bridges ?? []).map(({ name, vlanAware: aware, subnet }) => [name, aware, subnet]);
 
+/** How the bonds use their links, where that depends on the switches somebody put them on. */
+const bondModes = (c: ProjectConfig) =>
+  Object.keys(c.network.portSwitch ?? {}).length > 0
+    ? planNetwork(c)
+        .links.filter((l) => pickedFor(c, l.members).some((i) => i !== null) && l.kind === 'bond')
+        .map((l) => [l.name, l.bondMode])
+    : [];
+
 export function diffNetwork(before: ProjectConfig, after: ProjectConfig): NetworkDiff {
   const b = before.network;
   const a = after.network;
@@ -170,7 +179,8 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     layoutChanged(before, a.portLayout) ||
     !same(portsApart(before), portsApart(after)) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
-    b.switch.redundantSwitches !== a.switch.redundantSwitches
+    b.switch.redundantSwitches !== a.switch.redundantSwitches ||
+    !same(bondModes(before), bondModes(after))
   )
     changes.push({ area: 'ports' });
   if (

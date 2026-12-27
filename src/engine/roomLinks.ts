@@ -2,7 +2,6 @@ import {
   backupRoom,
   isMetro,
   isTwoSites,
-  oobRoom,
   siteOf,
   siteRoom,
   storageRoom,
@@ -11,11 +10,12 @@ import {
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, portCable, type CableUse } from './cables.ts';
+import { cableRuns, deviceCables, fibrePlug, PEER_CABLES, peerPairs, portCable, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { oobPlan } from './oobPlan.ts';
-import { backupSwitch, otherSwitch, qdeviceSwitch, storageSwitch, switchCount } from './switchFailure.ts'; // prettier-ignore
+import { deviceSwitches, switchCount } from './switchFailure.ts';
+import { indexOfKey, THIRD_SWITCH } from '../model/switches.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 
 /**
@@ -58,11 +58,11 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     x !== y && (x === 'a' || x === 'b') && (y === 'a' || y === 'b');
   const serverRoom = (node: number) => siteRoom(siteOf(config, node));
   const count = switchCount(config);
-  const roomOf = (sw: number): Room => switchRoom(config, Math.min(sw, count - 1));
+  const roomOf = (sw: number): Room => switchRoom(config, sw === 1 && count === 1 ? 0 : sw);
 
   const ports = switchPortPlan(config, plan);
   for (const row of [...ports.switches.flatMap((s) => s.rows), ...ports.management]) {
-    const to = row.switch >= 2 ? oobRoom(config) : roomOf(row.switch);
+    const to = roomOf(row.switch);
     if (!apart(serverRoom(row.node), to)) continue;
     const nic = namedNics(config, row.node).find((x) => x.name === row.port);
     const ref = nic ? `${nic.group}.${nic.position}` : '';
@@ -81,8 +81,10 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
         .length,
     });
   const peer = runs.find((r) => r.use === 'peer');
-  if (peer && count === 2 && apart(roomOf(0), roomOf(1)))
-    add({ use: 'peer', count: peer.count, speed: peer.speed, kind: peer.cable.kind });
+  if (peer)
+    for (const [a, b] of peerPairs(config))
+      if (apart(roomOf(a), roomOf(b)))
+        add({ use: 'peer', count: PEER_CABLES, speed: peer.speed, kind: peer.cable.kind });
 
   for (const run of deviceCables(config, plan)) {
     const { device } = run;
@@ -97,15 +99,16 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
       add({ use: 'device', device, count: crossing, speed: run.speed, kind: run.cable.kind });
       continue;
     }
-    const [from, home] =
+    const from =
       device === 'qdevice'
-        ? [qdeviceRoom(config), qdeviceSwitch(config)]
+        ? qdeviceRoom(config)
         : device === 'nas' || device === 'san'
-          ? [storageRoom(config), storageSwitch(config)]
-          : [backupRoom(config), backupSwitch(config)];
-    const crossing = Array.from({ length: run.count }, (_, i) =>
-      run.count > 1 && count > 1 ? (i % 2 ? otherSwitch(home) : home) : home,
-    ).filter((sw) => apart(from, roomOf(sw))).length;
+          ? storageRoom(config)
+          : backupRoom(config);
+    const at = deviceSwitches(config, device, run.count);
+    const crossing = Array.from({ length: run.count }, (_, i) => at[i % at.length]!).filter((sw) =>
+      apart(from, roomOf(sw)),
+    ).length;
     add({ use: 'device', device, count: crossing, speed: run.speed, kind: run.cable.kind });
   }
 
@@ -113,15 +116,15 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
   const deviceRoom = (id: string): Room | null => {
     const server = /^bmc-(\d+)$/.exec(id);
     if (server) return serverRoom(Number(server[1]));
-    if (id.startsWith('switch-')) return roomOf(Number(id.slice(7)));
+    const sw = indexOfKey(id);
+    if (sw !== null) return roomOf(sw);
     if (id.startsWith('bmc-')) return backupRoom(config);
     return isMetro(config.storage) ? null : storageRoom(config);
   };
   add({
     ...{ use: 'oob', speed: '1G', kind: 'copper' },
     count: oobPlan(config).ports.filter(
-      (p) =>
-        p.cabled && apart(deviceRoom(p.id), p.switch === null ? oobRoom(config) : roomOf(p.switch)),
+      (p) => p.cabled && apart(deviceRoom(p.id), roomOf(p.switch ?? THIRD_SWITCH)),
     ).length,
   });
 

@@ -15,8 +15,9 @@ import {
   singleSwitchLinks,
   storageNetwork,
   switchCount,
-  switchLetter,
 } from '../switchFailure.ts';
+import { canVlan, letterOf } from '../../model/switches.ts';
+import { oobPlan } from '../oobPlan.ts';
 import { roomLinkGap, roomLinks } from '../roomLinks.ts';
 import { cableName, switchFaces } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
@@ -209,7 +210,8 @@ export const networkRules: Rule[] = [
     field: 'network.oob.placement',
     docs: DOCS.networkChoice,
     evaluate: ({ config, t }) =>
-      config.network.oob.placement === 'shared'
+      // On one of the first two, it goes down with the servers' network as well.
+      config.network.oob.placement === 'shared' || [0, 1].includes(oobPlan(config).on ?? -1)
         ? {
             severity: 'info',
             title: t.network['network.oob-shared'].title,
@@ -217,6 +219,28 @@ export const networkRules: Rule[] = [
             inputs: { oob: 'shared' },
           }
         : null,
+  },
+  {
+    // Several networks on one port need tags, and the switch there has to know them.
+    id: 'network.switch-vlan',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.vlan8021q',
+    docs: DOCS.vlan,
+    evaluate: ({ config, t }) => {
+      const cannot = switchPortPlan(config, planNetwork(config)).switches.filter(
+        (s) => !canVlan(config, s.index) && canVlan(config, 0) && s.rows.some((r) => r.tagged.length > 0), // prettier-ignore
+      );
+      if (cannot.length === 0) return config.network.switch.own ? null : undefined;
+      const r = t.network['network.switch-vlan'];
+      const letters = cannot.map((s) => s.letter);
+      return {
+        severity: 'critical',
+        title: r.title(letters.join(', ')),
+        detail: r.detail(letters),
+        inputs: { switches: letters.join() },
+      };
+    },
   },
   {
     id: 'network.no-vlan',
@@ -703,7 +727,7 @@ export const networkRules: Rule[] = [
       if (!router || !isRouterDevice(router) || switchCount(config) < 2) return undefined;
       if (routerDual(config)) return null;
       const r = t.network['spof.router-one-switch'];
-      const letter = switchLetter(routerSwitch(config));
+      const letter = letterOf(config, routerSwitch(config));
       return {
         severity: config.cluster.haRequired && router.kind === 'firewall' ? 'warning' : 'info',
         title: r.title[router.kind](letter),

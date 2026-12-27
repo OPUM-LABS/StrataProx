@@ -6,7 +6,15 @@ import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { containsIp, hostIp, ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { allNodes } from './networkRenderer.ts';
-import { backupHosts, backupSwitch, switchCount, switchLetter } from './switchFailure.ts';
+import { backupHosts, backupSwitch, switchCount } from './switchFailure.ts';
+import {
+  allSwitches,
+  letterOf,
+  networkSwitches,
+  onlyForMaintenance,
+  pickedIndex,
+  switchKey,
+} from '../model/switches.ts';
 
 /**
  * Out-of-band management (`network.oob`, v1.13): every BMC and management port the plan
@@ -23,8 +31,8 @@ export interface OobPort {
   port: string;
   address: string | null;
   /**
-   * Cluster switch it is cabled to (`shared`), null when it goes to the OOB switch
-   * (`separate`) or is managed in-band (a cluster switch's own management with `shared`).
+   * The switch it is cabled to by number, when that carries other traffic too; null when it goes
+   * to the one for remote maintenance only, or is managed in-band.
    */
   switch: number | null;
   /** Cabled at all: false for a cluster switch managed in-band, and with `none`. */
@@ -36,6 +44,8 @@ export interface OobPlan {
   subnet: string;
   vlan: number | null;
   ports: OobPort[];
+  /** The switch all of it is on, when that carries other traffic too. */
+  on: number | null;
 }
 
 export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
@@ -43,6 +53,11 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   const { placement, subnet, vlan } = config.network.oob;
   const shared = placement === 'shared';
   const switches = switchCount(config);
+  /** All of it is on this one, which carries other traffic too. */
+  const on =
+    placement === 'separate' && !onlyForMaintenance(config)
+      ? (pickedIndex(config, config.network.oob.on ?? 'oob') ?? 0)
+      : null;
   const nodes = allNodes(config);
   /** A controller's own address, as long as it is in this network. */
   const own = (node: number) => {
@@ -72,7 +87,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
       device,
       port,
       address: ip(hostId),
-      switch: shared ? sw : null,
+      switch: shared ? sw : on,
       cabled: placement !== 'none',
     });
 
@@ -80,15 +95,22 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   // are managed in-band, over a VLAN interface of their own.
   // Their numbers come first (.2, .3), their rows last.
   const switchPorts: OobPort[] = [];
-  for (let i = 0; i < switches; i++)
+  const there = networkSwitches(config);
+  for (const i of there) {
+    const inBand = shared || i === on;
     switchPorts.push({
-      id: `switch-${i}`,
-      device: withName(config, t.switchName(switchLetter(i), switches === 1), `switch-${i}`),
-      port: shared ? t.inBand : t.mgmt,
+      id: switchKey(i),
+      device: withName(
+        config,
+        t.switchName(letterOf(config, i), allSwitches(config).length === 1),
+        switchKey(i),
+      ),
+      port: inBand ? t.inBand : t.mgmt,
       address: ip(freeId()),
-      switch: null,
-      cabled: placement === 'separate',
+      switch: inBand ? null : on,
+      cabled: placement === 'separate' && !inBand,
     });
+  }
   // The servers: the BMC keeps the server's own host number; with `shared` they alternate.
   for (const n of nodes) {
     add(`bmc-${n.index}`, n.hostname, t.bmc, n.hostId, (n.index - 1) % switches);
@@ -120,7 +142,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
     if (!(h === 'pbs' && config.backup.pbsPlacement === 'remote'))
       add(`bmc-${h}`, withName(config, t.backupHost[h], h), t.bmc, freeId(), backupSwitch(config));
 
-  return { placement, subnet, vlan, ports: [...ports, ...switchPorts] };
+  return { placement, subnet, vlan, on, ports: [...ports, ...switchPorts] };
 }
 
 /** Ports cabled to cluster switch `index` (`shared`). */

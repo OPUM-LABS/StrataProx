@@ -38,13 +38,15 @@ import { powerPlan } from './power.ts';
 import { roomLinks } from './roomLinks.ts';
 import { powerStrips, rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
-import { switchPortPlan } from './switchPortPlan.ts';
+import { switchPortPlan, switchTitle, type SwitchPorts } from './switchPortPlan.ts';
+import { actsAsOneWith, onlyForMaintenance } from '../model/switches.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
 import {
   dualHomed,
   qdeviceDualHomed,
   routerDual,
   storageDualHomed,
+  deviceSwitches,
   switchedStorages,
 } from './switchFailure.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
@@ -287,15 +289,15 @@ export function billOfMaterials(
 
   // ---- Network: the switches with the ports they need, then every cable
   const portPlan = switchPortPlan(config, plan);
-  const swCount = portPlan.switches.length;
+  /** Those the servers are plugged into by themselves are alike; further ones stand for themselves. */
+  const alike = portPlan.switches.filter((s) => s.index < 2);
+  const swCount = alike.length;
   const runs = cableRuns(config, plan);
   if (plan.links.some((l) => !l.purposes.includes('unused'))) {
     const refs = nodes.map(
       (node) => new Map(namedNics(config, node.index).map((x) => [x.name, x] as const)),
     );
-    /** The most of each kind of port on one switch. */
-    const kinds = new Map<string, number>();
-    for (const sw of portPlan.switches) {
+    const kindsOf = (sw: SwitchPorts) => {
       const here = new Map<string, number>();
       for (const row of sw.rows) {
         const nic = refs[row.node - 1]?.get(row.port);
@@ -303,29 +305,59 @@ export function billOfMaterials(
         const label = `${speed(row.speed)} ${connector(kind, row.speed)}`;
         here.set(label, (here.get(label) ?? 0) + 1);
       }
-      for (const [k, c] of here) kinds.set(k, Math.max(kinds.get(k) ?? 0, c));
-    }
+      return here;
+    };
+    const listed = (list: Map<string, number>) => [...list].map(([k, c]) => `${c} × ${k}`).join(', '); // prettier-ignore
+    /** The most of each kind of port on one switch. */
+    const kinds = new Map<string, number>();
+    for (const sw of alike)
+      for (const [k, c] of kindsOf(sw)) kinds.set(k, Math.max(kinds.get(k) ?? 0, c));
     // A switch with ports for modules takes no patch cable: that has to be said when it is bought.
     const copper = [...kinds].reduce((n, [k, c]) => n + (/RJ45/.test(k) ? c : 0), 0);
     const fast = [...kinds.keys()].some((k) => !/RJ45/.test(k));
-    const oobMost = Math.max(...portPlan.switches.map((s) => s.oob));
-    const others = runs.filter((x) => x.use === 'device').reduce((a, x) => a + x.count, 0);
+    const oobMost = Math.max(...alike.map((s) => s.oob));
+    /** Cables of the devices beside the servers, by the switch they go to. */
+    const devices = (at: (index: number) => boolean) =>
+      runs.reduce((n, run) => {
+        if (run.use !== 'device' || !run.device) return n;
+        // Those of a firewall go to the first two.
+        const homes = run.device === 'router' ? [0] : deviceSwitches(config, run.device, run.count);
+        return n + Array.from({ length: run.count }, (_, i) => homes[i % homes.length]!).filter(at).length; // prettier-ignore
+      }, 0);
+    const others = devices((i) => i < 2);
     add(
       'switches',
       'network',
       swCount,
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
       [
-        t.switchPorts([...kinds].map(([k, c]) => `${c} × ${k}`).join(', '), swCount),
+        t.switchPorts(listed(kinds), swCount),
         ...(copper && fast ? [t.switchCopper(copper)] : []),
         ...(others ? [t.switchOthers(others, swCount)] : []),
         ...(oobMost ? [t.oobPorts(oobMost)] : []),
         t.switchUplinks,
       ].join('; '),
     );
+    for (const sw of portPlan.switches.filter((s) => s.index >= 2)) {
+      const mine = kindsOf(sw);
+      const acts = actsAsOneWith(config, sw.index).length > 1;
+      add(
+        `switch-${sw.index}`,
+        'network',
+        1,
+        acts ? t.switchesRedundant : t.switch,
+        [
+          switchTitle(sw, MESSAGES[locale].engine.network.oob.switchName(sw.letter, false)),
+          ...(mine.size > 0 ? [t.switchPorts(listed(mine), 1)] : []),
+          ...(devices((i) => i === sw.index) ? [t.switchOthers(devices((i) => i === sw.index), 1)] : []), // prettier-ignore
+          ...(sw.oob ? [t.oobPorts(sw.oob)] : []),
+          t.switchUplinks,
+        ].join('; '),
+      );
+    }
   }
   const oob = oobPlan(config, locale);
-  if (oob.placement === 'separate')
+  if (onlyForMaintenance(config))
     add(
       'oob-switch',
       'network',

@@ -109,6 +109,8 @@ export const common: Translation<typeof en> = {
     sdn: 'SDN',
   },
   termAria: (term) => `Was ist ${term}?`,
+  infoAria: (label) => `Zu: ${label}`,
+  more: 'Mehr dazu',
   sections: {
     isDefault: 'Vorgabe',
     list: (step) => `Abschnitte in ${step}`,

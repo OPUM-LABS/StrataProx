@@ -38,11 +38,10 @@ export const checklist: Translation<typeof en> = {
       `Alle Server vor der Installation auf denselben, aktuellen Firmware-Stand bringen. ${oob}`,
     oobNone:
       'Das BMC/IPMI für den Out-of-Band-Zugriff in einem separaten Management-Netz einrichten.',
-    oobSeparate: (subnet) =>
-      `Jeden BMC- und Management-Port unten mit dem Management-Switch verkabeln und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
+    oobSeparate: (subnet, letter, vlan) =>
+      `Jeden BMC- und Management-Port unten mit Switch ${letter}${vlan === undefined ? '' : vlan === null ? ', ungetaggt,' : ` in VLAN ${vlan}`} verkabeln und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
     oobShared: (subnet, vlan) =>
       `Jeden BMC- und Management-Port unten mit den Cluster-Switches verkabeln, ${vlan === null ? 'untagged' : `in VLAN ${vlan}`}, und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
-    toOobSwitch: 'Management-Switch',
     toSwitch: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
     inBand: 'In-Band, kein Kabel',
     listingTitle: 'Out-of-Band-Adressen',
@@ -113,7 +112,6 @@ export const checklist: Translation<typeof en> = {
       heading: (name, total, speeds) =>
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
       switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
-      management: 'Management-Switch',
       native: 'nativ',
       oob: (n) => `${n}× 1 GbE Out-of-Band, siehe Firmware-Schritt`,
     },
@@ -706,7 +704,7 @@ export const checklist: Translation<typeof en> = {
   'power.ups': {
     title: 'Bei Stromausfall rechtzeitig herunterfahren',
     detail: (usb) =>
-      `${usb ? 'Ein Server hört über USB von der USV und sagt es den anderen über das Netzwerk.' : 'Jeder Server fragt die Netzwerkkarte der USV selbst ab; diese Karte und der Management-Switch müssen ebenfalls an der USV hängen.'} Die Network UPS Tools (NUT) starten das Herunterfahren, wenn die Batterie noch 10 Minuten hält. Installieren, dann die Dateien unten ablegen und alles in spitzen Klammern ersetzen, dann starten.`,
+      `${usb ? 'Ein Server hört über USB von der USV und sagt es den anderen über das Netzwerk.' : 'Jeder Server fragt die Netzwerkkarte der USV selbst ab; diese Karte und der Switch, an dem sie steckt, müssen ebenfalls an der USV hängen.'} Die Network UPS Tools (NUT) starten das Herunterfahren, wenn die Batterie noch 10 Minuten hält. Installieren, dann die Dateien unten ablegen und alles in spitzen Klammern ersetzen, dann starten.`,
     rooms:
       'Solange der andere Raum Strom hat, fahren die Server eines Raums nur sich selbst herunter, und HA verschiebt ihre Gäste vorher dorthin.',
     ha: 'Bei Stromausfall darf HA keine Gäste auf Server verschieben, die ebenfalls gleich stoppen; das stellt das Skript um, und danach wird es zurückgestellt.',

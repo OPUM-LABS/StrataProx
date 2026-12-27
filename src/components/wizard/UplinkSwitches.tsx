@@ -3,6 +3,8 @@ import { roomName, switchRoom } from '../../model/derive.ts';
 import type { UplinkSwitch } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useT } from '../../i18n/index.ts';
+import { letterOf, networkSwitches, pairFrom, uplinkOf } from '../../model/switches.ts';
+import { Field, inputClass } from '../ui/Field.tsx';
 
 interface UplinkSwitchesProps {
   label: string;
@@ -13,6 +15,8 @@ interface UplinkSwitchesProps {
   dual: boolean;
   /** The switch it hangs on now (0 = A), as the engine draws it. */
   current: number;
+  /** Cabled to two: the one somebody picked them by; null = the first two. */
+  pairStart: number | null;
   onChange: (next: { dual: boolean; pick: UplinkSwitch }) => void;
 }
 
@@ -28,12 +32,46 @@ export function UplinkSwitches({
   field,
   dual,
   current,
+  pairStart,
   onChange,
 }: UplinkSwitchesProps) {
   const config = useProject((s) => s.config);
   const t = useT();
   const hintId = useId();
   const on = (i: number) => dual || current === i;
+  const there = networkSwitches(config);
+  if (there.length > 2) {
+    // With more than two, a list says it better than one box for each.
+    const letters = (way: readonly number[]) => way.map((i) => letterOf(config, i)).join(' + ');
+    const pairs = there
+      .map((i) => pairFrom(config, i))
+      .filter((w, i, all) => all.findIndex((x) => x.toSorted().join() === w.toSorted().join()) === i); // prettier-ignore
+    const ways = [...pairs, ...there.map((i) => [i])];
+    const mine = dual ? pairFrom(config, pairStart ?? 0) : [current];
+    const key = (way: readonly number[]) => way.toSorted().join();
+    return (
+      <Field label={label} hint={hint} field={field}>
+        {(id, describedBy) => (
+          <select
+            id={id}
+            aria-describedby={describedBy}
+            value={key(mine)}
+            onChange={(e) => {
+              const way = ways.find((w) => key(w) === e.target.value)!;
+              onChange({ dual: way.length > 1, pick: uplinkOf(way[0]!) });
+            }}
+            className={`${inputClass} w-fit! max-w-full`}
+          >
+            {ways.map((way) => (
+              <option key={key(way)} value={key(way)}>
+                {t.wizard.uplinks.ways(letters(way), way.length)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    );
+  }
   const toggle = (i: number) => {
     if (!on(i)) onChange({ dual: true, pick: LETTERS[current] ?? 'a' });
     else if (dual) onChange({ dual: false, pick: LETTERS[i === 0 ? 1 : 0]! });

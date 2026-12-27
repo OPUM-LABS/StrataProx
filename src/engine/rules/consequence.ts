@@ -75,6 +75,7 @@ const BY: Record<Consequence, readonly string[]> = {
       'compute.vcpu-ratio',
       'network.slow-links',
       'backup.slow-line',
+      'network.switch-vlan',
       'network.no-vlan',
       'sdn.slow-tunnels',
     ],

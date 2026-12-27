@@ -143,7 +143,7 @@ export const network = {
     title: (n: number) =>
       n === 1 ? '1 RJ45 cable has no port that fits' : `${n} RJ45 cables have no port that fits`,
     detail:
-      'They are in ports from 25 GbE, which take modules (SFP28, QSFP) only. Send these ports of the servers to the management switch, plan ports with RJ45, or choose another cable.',
+      'They are in ports from 25 GbE, which take modules (SFP28, QSFP) only. Send these ports of the servers to a switch that has RJ45 ports, plan ports with RJ45, or choose another cable.',
   },
   'spof.single-router': {
     label: 'The way to the internet is there twice',
@@ -212,7 +212,13 @@ export const network = {
     label: 'Out-of-band management has its own switch',
     title: 'Out-of-band management shares the cluster switches',
     detail:
-      'A failed cluster switch then also takes the remote console of the servers on it, right when you need it. A small 1 GbE management switch of its own keeps that way in.',
+      'A failed cluster switch then also takes the remote console of the servers on it, right when you need it. A small 1 GbE switch for it alone keeps that way in.',
+  },
+  'network.switch-vlan': {
+    label: 'Every switch can separate its networks',
+    title: (letters: string) => `Switch ${letters} cannot separate the networks on it`,
+    detail: (letters: string[]) =>
+      `Several networks share a port there, or have a VLAN, and ${letters.length === 1 ? 'this switch does' : 'these switches do'} not know VLANs. Put these ports on another switch, or take one that can.`,
   },
   'network.no-vlan': {
     label: 'Traffic can be separated',
@@ -337,6 +343,6 @@ export const network = {
     detail: (needed: number, available: number, letters: string[], switches: number) =>
       `The servers need ${needed} port${needed === 1 ? '' : 's'} on ${switches === 1 ? 'the switch' : `Switch ${letters.join(' and ')}`}, but only ${available} ${available === 1 ? 'is' : 'are'} free. Use a larger switch, fewer cables per server, or more switches; the peer link and uplinks need ports of their own.`,
     noPort: (what: string) =>
-      `No free port on the switch is fast enough for: ${what}. Enter more or faster ports under Switch ports, or use fewer cables.`,
+      `No free port on the switch is fast enough for: ${what}. Enter more or faster ports under Switches, or use fewer cables.`,
   },
 };

@@ -2,7 +2,8 @@ import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { outsideExtras } from '../../engine/lostParts.ts';
-import { switchCount } from '../../engine/switchFailure.ts';
+import { withSwitchRoom } from '../../model/switchEdit.ts';
+import { allSwitches, letterOf, roomOfSwitch, THIRD_SWITCH } from '../../model/switches.ts';
 import {
   backupRoom,
   derive,
@@ -55,7 +56,8 @@ export function RoomsSection() {
   const showOffsite = d.hasBackup && backup.offsiteCopy;
   const shown = ROOMS.filter((r) => r.room !== 'offsite' || showOffsite);
   const hosts = allNodes(config).slice(0, d.nodeCount);
-  const swCount = switchCount(config);
+  const switches = allSwitches(config);
+  const change = useProject((s) => s.changeSwitches);
   const shared = storage.primary === 'shared-block' || storage.primary === 'shared-file';
   const backupHere = backupRoom(config);
   const router = routerOf(config);
@@ -114,17 +116,13 @@ export function RoomsSection() {
           </PanelRow>
         </div>
         <PanelRow cols={3}>
-          {Array.from({ length: swCount }, (_, i) => (
+          {switches.map((i) => (
             <Segmented
               key={`sw${i}`}
-              field={`rooms.switches.${i}`}
-              label={swCount === 1 ? c.parts.switch : c.parts.switchOf('AB'[i]!)}
-              value={rooms.switches[i === 1 ? 1 : 0]}
-              onChange={(room) => {
-                const switches: [ServerRoom, ServerRoom] = [...rooms.switches];
-                switches[i === 1 ? 1 : 0] = room;
-                updateRooms({ switches });
-              }}
+              field={i === THIRD_SWITCH ? 'rooms.oob' : `rooms.switches.${i}`}
+              label={switches.length === 1 ? c.parts.switch : c.parts.switchOf(letterOf(config, i))}
+              value={roomOfSwitch(config, i)}
+              onChange={(room) => change((x) => withSwitchRoom(x, i, room))}
               options={serverRooms}
             />
           ))}
@@ -151,15 +149,6 @@ export function RoomsSection() {
               options={serverRooms}
             />
           ))}
-          {config.network.oob.placement === 'separate' && (
-            <Segmented
-              field="rooms.oob"
-              label={c.parts.oob}
-              value={rooms.oob}
-              onChange={(room) => updateRooms({ oob: room })}
-              options={serverRooms}
-            />
-          )}
           {router && isRouterDevice(router) && (
             <Segmented
               field="rooms.router"
