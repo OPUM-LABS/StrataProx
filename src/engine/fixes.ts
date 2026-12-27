@@ -1,3 +1,4 @@
+import { builtConfig } from './asBuilt.ts';
 import { isInUse } from '../lib/inUse.ts';
 import { channelsOf, withChannels } from './notifications.ts';
 import { DEFAULT_RETENTION, MAX_OSDS_PER_NODE, ProjectConfigSchema } from '../model/schema.ts';
@@ -370,7 +371,7 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
   const check = (c: Config): Evaluation =>
     evaluate(
       ...([
-        c,
+        builtConfig(c, project),
         project.riskAcceptances,
         undefined,
         locale,

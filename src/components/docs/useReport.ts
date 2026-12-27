@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { buildReport, type ReportResult } from '../../engine/report/build.ts';
-import { documentConfig, documentProject } from '../../engine/report/documentProject.ts';
+import { builtConfig, describedProject } from '../../engine/asBuilt.ts';
+import { documentConfig } from '../../engine/report/documentProject.ts';
 import { useLocale, type Locale } from '../../i18n/index.ts';
 import type { Brand } from '../../engine/report/brand.ts';
 import { useBrand } from '../../store/branding.ts';
@@ -24,11 +25,12 @@ function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): Re
     project.history,
     project.taskLog,
     project.approval,
+    project.deployed,
     locale,
     brand,
   ];
   if (!last || inputs.some((x, i) => x !== last!.inputs[i]))
-    last = { inputs, result: buildReport(documentProject(project), { locale, brand }) };
+    last = { inputs, result: buildReport(describedProject(project), { locale, brand }) };
   return last.result;
 }
 
@@ -36,7 +38,11 @@ function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): Re
 export function useDocumentConfig(): ProjectConfig {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.change);
-  return useMemo(() => documentConfig(config, change), [config, change]);
+  const deployed = useProject((s) => s.deployed);
+  return useMemo(
+    () => builtConfig(documentConfig(config, change), { deployed }),
+    [config, change, deployed],
+  );
 }
 
 /** The document as chosen on the Documentation page, in its own language. */

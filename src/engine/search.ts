@@ -243,7 +243,7 @@ function wizardSections(config: ProjectConfig): Section[] {
     ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
     ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     ['backup', 'backup', g('backup')],
-    ...(config.backup.solution.includes('pbs') && config.meta.running
+    ...(config.backup.solution.includes('pbs') && config.meta.running && !config.meta.built
       ? ([
           [
             'backup',
@@ -346,6 +346,7 @@ export function searchEntries(
 
   const label = (step: WizardStep) => t.common.steps[step].title;
   for (const f of SEARCH_FIELDS) {
+    if (f.gone?.(config)) continue;
     const off = f.on !== undefined && !f.on(config);
     const via = viaOf(f.field);
     // The choice it depends on can be in another step: then go straight there.

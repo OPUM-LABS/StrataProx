@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useLocale } from '../i18n/index.ts';
 import { useProject } from '../store/projectStore.ts';
 import type { ProjectConfig } from '../model/schema.ts';
+import { builtConfig } from './asBuilt.ts';
 import { evaluate, type Evaluation } from './rulesEngine.ts';
 
 /** Live rule-engine result for the current project, in the UI language (recomputed only when inputs change). */
@@ -10,7 +11,8 @@ export function useEvaluation(
   other?: ProjectConfig,
 ): Evaluation {
   const open = useProject((s) => s.config);
-  const config = other ?? open;
+  const deployed = useProject((s) => s.deployed);
+  const config = useMemo(() => builtConfig(other ?? open, { deployed }), [other, open, deployed]);
   const acceptances = useProject((s) => s.riskAcceptances);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);

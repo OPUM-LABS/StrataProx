@@ -310,13 +310,14 @@ export function answerOf(config: ProjectConfig, id: QuestionId): Answer {
   const kept = config.meta.answers?.[id] as Answer | undefined;
   if (!q.get) return kept ?? 'unknown';
   const untouched = q.untouched ? q.untouched(config) : q.get(config) === q.base;
+  if (config.meta.built) return q.get(config);
   const open = q.unread ? unreadRules(config).includes(q.unread) : kept === undefined;
   return open && untouched ? 'unknown' : q.get(config);
 }
 
 /** The questions nobody has answered yet; none for a planned installation. */
 export function openQuestions(config: ProjectConfig): QuestionId[] {
-  if (!config.meta.running) return [];
+  if (!config.meta.running || config.meta.built) return [];
   const d = derive(config);
   return QUESTION_IDS.filter(
     (id) => (QUESTIONS[id].applies?.(config, d) ?? true) && answerOf(config, id) === 'unknown',
@@ -345,7 +346,7 @@ export function askedQuestions(
   config: ProjectConfig,
   chapterOn: (id: ReportChapter) => boolean,
 ): QuestionId[] {
-  if (!config.meta.running) return [];
+  if (!config.meta.running || config.meta.built) return [];
   const open = new Set(openQuestions(config));
   const d = derive(config);
   return QUESTION_IDS.filter((id) => {

@@ -763,6 +763,8 @@ export const output = {
     intro: 'The plan as a document for others: choose how much it tells, then export it.',
     /** For a cluster that runs already. */
     running: {
+      introBuilt:
+        'Your cluster as a document for others: choose how much it tells, then export it. It describes the installation as it was set up.',
       intro:
         'Your cluster as a document for others: choose how much it tells, then export it. It holds what was read on the servers and what you confirm here.',
       levels: {

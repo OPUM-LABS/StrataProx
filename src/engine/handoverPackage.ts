@@ -10,7 +10,7 @@ import { isInUse } from './exportBundle.ts';
 import { fileSlug } from './markdownExport.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { buildReport, chaptersOf, chapterTitle } from './report/build.ts';
-import { documentProject } from './report/documentProject.ts';
+import { describedProject } from './asBuilt.ts';
 import type { Brand } from './report/brand.ts';
 import { reportDocx, type DocxPicture } from './report/docx.ts';
 import { picturesIn } from './report/model.ts';
@@ -25,7 +25,7 @@ function documentOf(
   chapters: Partial<Record<ReportChapter, boolean>>,
   { locale, now = new Date(), brand = null }: Options,
 ): Report {
-  const p = documentProject(project);
+  const p = describedProject(project);
   const { report } = p.config;
   const chosen = { ...report.chapters, [level]: { ...report.chapters[level], ...chapters } };
   const config = { ...p.config, report: { ...report, level, chapters: chosen } };
@@ -37,7 +37,7 @@ export function handoverRecord(project: ProjectData, options: Options): Report {
   // The overview, as it is short: no table of contents.
   const only = Object.fromEntries(chaptersOf('overview').map((c) => [c, c === 'handover']));
   const report = documentOf(project, 'overview', only, options);
-  const running = documentProject(project).config.meta.running === true;
+  const running = describedProject(project).config.meta.running === true;
   return { ...report, subtitle: chapterTitle('handover', running, options.locale), intro: [] };
 }
 
@@ -59,7 +59,7 @@ export async function handoverPackage(
   },
 ): Promise<ZipEntry[]> {
   const t = MESSAGES[locale].engine.markdown.package;
-  const { config, servers } = documentProject(project);
+  const { config, servers } = describedProject(project);
   const root = `${fileSlug(config.meta.name)}-${t.folder}`;
   const out: ZipEntry[] = [];
   const add = (path: string, data: ZipEntry['data']) => {

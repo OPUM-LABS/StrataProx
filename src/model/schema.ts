@@ -232,6 +232,8 @@ export const MetaSchema = z.object({
   guestKey: GuestKeySchema.optional(),
   /** Read from a running cluster (v1.29): the steps for new servers are not for it. */
   running: z.boolean().optional(),
+  /** Set up by its own plan; only worked out (engine/asBuilt.ts), in no saved project. */
+  built: z.boolean().optional(),
   /** Health checks on things no server told, until the user answers them (v1.30). */
   unread: z.array(z.string().max(64)).max(64).optional(),
   /** Answers to what no server tells (engine/confirm.ts), by question. */

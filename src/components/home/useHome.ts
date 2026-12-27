@@ -83,6 +83,8 @@ export function useHome() {
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
     loss: countReady(day.ready),
   });
-  return { project, card, facts, day, plan, home };
+  /** Set up; what is left is done once in operation, such as the firewall. */
+  const once = plan.at === 'operate';
+  return { project, card, facts, day, plan: { ...plan, once }, home };
 }
 export type HomeData = ReturnType<typeof useHome>;

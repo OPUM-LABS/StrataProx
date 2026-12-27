@@ -1,3 +1,4 @@
+import { asTemplate } from '../lib/inUse.ts';
 import { useSyncExternalStore } from 'react';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
@@ -196,9 +197,12 @@ export function createProjectLibrary(
     }
   }
 
-  /** A copy with a name and dates of its own. */
+  /**
+   * A copy with a name and dates of its own. One of a cluster that is set up is a plan for another
+   * one: nothing of what was done on the servers is true of it.
+   */
   function renewed(project: ProjectData, name: string): ProjectData {
-    const data = structuredClone(project);
+    const data = structuredClone(asTemplate(project));
     const at = now().toISOString();
     data.config.meta = { ...data.config.meta, name, createdAt: at, updatedAt: at };
     // A copy is there to go on with.

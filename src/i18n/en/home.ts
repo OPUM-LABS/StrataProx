@@ -46,6 +46,7 @@ export const home = {
     toDesign: 'All of the design check',
     toOperation: 'All of it under Operation',
     plan: 'Next in the deployment plan',
+    once: 'Still to do once',
     waits: (name: string, until: string) => `The change “${name}” waits until ${until}`,
   },
   facts: {

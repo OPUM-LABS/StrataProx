@@ -4,7 +4,7 @@ import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
 import { changeOrder } from '../../engine/changePlan.ts';
 import { exportFiles, isInUse, zipFileName } from '../../engine/exportBundle.ts';
 import { buildReport } from '../../engine/report/build.ts';
-import { documentProject } from '../../engine/report/documentProject.ts';
+import { builtConfig, describedProject } from '../../engine/asBuilt.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT, type Locale } from '../../i18n/index.ts';
 import { downloadBytes, downloadText } from '../../lib/download.ts';
@@ -42,7 +42,7 @@ export function PassOnCard() {
   const lines = (l: Locale) =>
     change
       ? changeOrder(change.before, config, l, true)
-      : billOfMaterials(config, network, l, { forSales: true });
+      : billOfMaterials(builtConfig(config, project), network, l, { forSales: true });
   const wanted = toOrder(lines(ui));
 
   return (
@@ -151,7 +151,7 @@ function DocumentFor({
   const [failed, setFailed] = useState(false);
   const brand = useBrand();
   const report = useMemo(() => {
-    const d = documentProject(project);
+    const d = describedProject(project);
     const config = { ...d.config, report: { ...d.config.report, level } };
     return buildReport({ ...d, config }, { locale, brand }).report;
   }, [project, level, locale, brand]);

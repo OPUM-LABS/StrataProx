@@ -70,6 +70,7 @@ import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { confirmedFacts } from '../summaryFacts.ts';
+import { planOfBuilt } from '../asBuilt.ts';
 import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
@@ -208,9 +209,11 @@ export function buildReport(
     level,
     on: (id) => chapterOn(config.report, id, running),
     running,
+    imported: running && !config.meta.built,
     open: new Set(openQuestions(config)),
     live: liveCluster(reads, config.cluster.nodeCount),
-    deployment: () => (steps ??= buildDeploymentPlan(config, plan, locale, project.servers)),
+    deployment: () =>
+      (steps ??= buildDeploymentPlan(planOfBuilt(config), plan, locale, project.servers)),
   };
   const available: ReportChapter[] = [];
   const chapters: Chapter[] = [];
@@ -423,7 +426,7 @@ function restoreText({ config, project, locale, running }: Context): string {
 }
 
 function summary(c: Context): Block[] {
-  const { config, plan, locale, running } = c;
+  const { config, plan, locale } = c;
   const t = MESSAGES[locale].engine.report.summary;
   const r = MESSAGES[locale].engine.report.running;
   const some = someHa(c);
@@ -452,7 +455,7 @@ function summary(c: Context): Block[] {
             : storage.primary === 'shared-block'
               ? t.storage.san
               : t.storage.nas,
-    ...(d.hasBackup ? [t.backup, restoreText(c)] : [running ? r.noBackup : t.noBackup]),
+    ...(d.hasBackup ? [t.backup, restoreText(c)] : [c.imported ? r.noBackup : t.noBackup]),
   );
   return [list(lines)];
 }
@@ -588,7 +591,7 @@ function pageNext({ config, plan, locale, running, evaluation }: Context): Block
 
 /** The failure simulation in plain words; its verdicts decide, so both always agree. */
 function failureRows(c: Context): [what: string, effect: string, happens: string][] {
-  const { config, plan, locale, running, open } = c;
+  const { config, plan, locale, running, imported, open } = c;
   const t = MESSAGES[locale].engine.report.failures;
   const r = MESSAGES[locale].engine.report.running;
   const some = someHa(c);
@@ -669,7 +672,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   else if (config.power.ups !== 'none') add(t.power, 'stop', t.powerText);
   else if (running) add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
 
-  if (!d.hasBackup) add(t.data, 'stop', running ? r.dataLost : t.dataLost);
+  if (!d.hasBackup) add(t.data, 'stop', imported ? r.dataLost : t.dataLost);
   else
     add(
       t.data,
@@ -686,7 +689,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
 function failures(c: Context): Block[] {
   const { failures: t, running: r } = MESSAGES[c.locale].engine.report;
   return [
-    text(c.running ? r.failures : t.intro),
+    text(c.imported ? r.failures : t.intro),
     table(
       t.head,
       failureRows(c).map(([a, b, x]) => [[{ text: a, bold: true }], b, x]),
@@ -745,7 +748,16 @@ const reachOf = ({ config, plan, locale }: Context): string =>
     ? reach(config, locale)
     : '';
 
-function backup({ project, config, plan, locale, running, open, level }: Context): Block[] {
+function backup({
+  project,
+  config,
+  plan,
+  locale,
+  running,
+  imported,
+  open,
+  level,
+}: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.report.backup;
   const { hasBackup, usesPbs } = plan.derived;
@@ -754,7 +766,7 @@ function backup({ project, config, plan, locale, running, open, level }: Context
   const software =
     b.solution === 'pbs+veeam' ? `${names.pbs}, ${names.veeam}` : backupLabel(b, names);
   const yes = (v: boolean) => (v ? M.engine.report.yes : M.engine.report.no);
-  if (!hasBackup) return [text(running ? M.engine.report.running.noBackupText : t.none)];
+  if (!hasBackup) return [text(imported ? M.engine.report.running.noBackupText : t.none)];
   /** The value, or that nobody confirmed it. */
   const known = (id: QuestionId, value: string) =>
     open.has(id) ? M.engine.confirm.unknown : value;
@@ -829,24 +841,28 @@ function backup({ project, config, plan, locale, running, open, level }: Context
 
 /** What the plan does for security and what it leaves open; never a claim of compliance. */
 function security(c: Context): Block[] {
-  const { config, project, plan, evaluation, locale, running } = c;
+  const { config, project, plan, evaluation, locale, running, imported } = c;
   const t = MESSAGES[locale].engine.report.security;
   const r = MESSAGES[locale].engine.report.running;
   const { framework } = config.report;
   const head = (h: readonly string[]) => [...h, ...(framework ? [t.reference] : [])];
   return [
     text(
-      running ? r.security(readOn(config, currentReads(project.servers ?? {}), locale)) : t.intro,
+      imported
+        ? r.security(readOn(config, currentReads(project.servers ?? {}), locale))
+        : running
+          ? r.securityBuilt
+          : t.intro,
     ),
     ...(framework ? [text(t.frameworkIntro[framework])] : []),
     heading(2, running ? r.securityTitle : t.planTitle),
     table(
-      head(running ? r.securityHead : t.planHead),
+      head(running ? r.securityHead.slice(0, imported ? 4 : 3) : t.planHead),
       securityConcept(config, plan, evaluation, locale, someHa(c) !== null).map((row) => [
         [{ text: t.topics[row.topic], bold: true }],
         row.planned.join(' ') || t.nothing,
         row.open.join(' ') || t.nothing,
-        ...(running ? [row.unknown.join(', ') || t.nothing] : []),
+        ...(imported ? [row.unknown.join(', ') || t.nothing] : []),
         ...(framework ? [reference(framework, row.topic, locale)] : []),
       ]),
     ),
@@ -1097,7 +1113,7 @@ function handover(c: Context): Block[] {
     (f) => f.status === 'accepted' || f.severity !== 'info',
   );
   // Signed with them open, the new team has to know.
-  const undone = running
+  const undone = c.imported
     ? []
     : onceSteps(c.deployment()).filter((s) => !isDone(project.checklistState, s.key));
   // Filing the documents is no check; they are in the list of what is handed over.
@@ -1219,7 +1235,7 @@ function racks({ config, locale }: Context): Block[] {
   ];
 }
 
-function parts({ config, plan, locale, level, running }: Context): Block[] {
+function parts({ config, plan, locale, level, running, imported }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.bom;
   const reasons = level !== 'overview';
@@ -1233,7 +1249,7 @@ function parts({ config, plan, locale, level, running }: Context): Block[] {
     if (same) same.count += l.count;
     else lines.push({ group: l.group, count: l.count, item, reason });
   }
-  const intro = running ? [text(M.engine.report.running.parts)] : [];
+  const intro = imported ? [text(M.engine.report.running.parts)] : [];
   const groups = BOM_GROUPS.flatMap((g) => {
     const rows = lines.filter((l) => l.group === g);
     if (!rows.length) return [];
@@ -1410,7 +1426,7 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
 }
 
 function switchPorts(context: Context): Block[] {
-  const { config, plan, locale, running } = context;
+  const { config, plan, locale } = context;
   const t = MESSAGES[locale].engine.checklist['prep.switches'].ports;
   const { num } = MESSAGES[locale].common;
   const p = switchPortPlan(config, plan, locale);
@@ -1439,7 +1455,7 @@ function switchPorts(context: Context): Block[] {
       ),
     ]);
   const ports = [...[...fronts.values()].flat(), ...listed];
-  return running && ports.length
+  return context.imported && ports.length
     ? [note(MESSAGES[locale].engine.report.running.switchPorts), ...ports]
     : ports;
 }

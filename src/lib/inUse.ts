@@ -1,3 +1,4 @@
+import { documentProject } from '../engine/report/documentProject.ts';
 import { diffProjects } from '../engine/changePlan.ts';
 import { isDone, type DeploymentPlan } from '../engine/deploymentPlan.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
@@ -44,4 +45,38 @@ export function isWork(before: ProjectConfig, after: ProjectConfig): boolean {
 export function isSetUp(plan: DeploymentPlan, ticks: Record<string, boolean>): boolean {
   const steps = [...plan.perNode.flat(), ...plan.cluster].filter((s) => s.kind !== 'check');
   return steps.length > 0 && steps.every((s) => isDone(ticks, s.key));
+}
+
+/**
+ * What a copy of a project begins with. Two projects never take the reads of the same servers; and
+ * of a cluster StrataProx has set up, only its design goes along, as it runs.
+ */
+export function asTemplate(project: ProjectData): ProjectData {
+  if (!project.deployed?.complete || project.config.meta.running) {
+    const copy = { ...project };
+    delete copy.follows;
+    delete copy.followsBackup;
+    return copy;
+  }
+  const { config } = documentProject(project);
+  return {
+    config: {
+      ...config,
+      meta: { ...config.meta, mode: 'new' },
+      install: { ...config.install, done: false },
+      // Its parts were delivered for the other one.
+      ...(config.order && { order: { ...config.order, delivery: undefined } }),
+    },
+    riskAcceptances: project.riskAcceptances,
+    checklistState: {},
+    servers: {},
+    // Those that were found on the servers are not planned here.
+    guests: project.guests
+      .filter((g) => !g.adopted)
+      .map((g) => {
+        const planned = { ...g };
+        delete planned.seen;
+        return planned;
+      }),
+  };
 }

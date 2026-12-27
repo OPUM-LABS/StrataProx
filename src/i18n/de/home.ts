@@ -47,6 +47,7 @@ export const home: Translation<typeof en> = {
     toDesign: 'Die ganze Prüfung der Planung',
     toOperation: 'Alles davon unter Betrieb',
     plan: 'Als Nächstes im Bereitstellungsplan',
+    once: 'Noch einmalig zu tun',
     waits: (name, until) => `Die Änderung „${name}“ wartet bis ${until}`,
   },
   facts: {

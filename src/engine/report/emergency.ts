@@ -35,10 +35,10 @@ const isCluster = ({ plan }: Context) => plan.derived.isCluster;
 const withHa = (c: Context) => isCluster(c) && c.config.cluster.haRequired;
 
 /** Ceph monitors: the plan puts them on the first three servers; of a running cluster nobody read them. */
-function withoutMonitor({ config, running }: Context): string[] | null {
+function withoutMonitor({ config, imported }: Context): string[] | null {
   const nodes = allNodes(config);
   if (nodes.length <= 3) return [];
-  return running ? null : nodes.slice(3).map((n) => n.hostname);
+  return imported ? null : nodes.slice(3).map((n) => n.hostname);
 }
 
 const hasZfs = (config: ProjectConfig) =>
@@ -102,9 +102,9 @@ export const services = (c: Context): Block[] => serviceTable(c, true);
 
 export function addresses(c: Context): Block[] {
   const t = texts(c).addresses;
-  const { config, plan, project, running, locale } = c;
+  const { config, plan, project, imported, locale } = c;
   // Of a running cluster nobody read where its remote maintenance is.
-  const bmc = running ? [] : oobPlan(config, locale).ports;
+  const bmc = imported ? [] : oobPlan(config, locale).ports;
   const link = (address: string, port: number): Rich => [
     { text: `https://${address}:${port}`, href: `https://${address}:${port}` },
   ];

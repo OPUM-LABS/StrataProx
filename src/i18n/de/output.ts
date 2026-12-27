@@ -787,6 +787,8 @@ export const output: Translation<typeof en> = {
     title: 'Dokumentation',
     intro: 'Der Plan als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es.',
     running: {
+      introBuilt:
+        'Dein Cluster als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es. Es beschreibt die Installation, wie sie eingerichtet wurde.',
       intro:
         'Dein Cluster als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
       levels: {

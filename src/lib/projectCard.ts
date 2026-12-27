@@ -1,3 +1,4 @@
+import { builtConfig } from '../engine/asBuilt.ts';
 import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan, planProgress } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
@@ -49,7 +50,14 @@ export function projectCard(
   const running = runningState(project).config;
   const plan = buildDeploymentPlan(config, planNetwork(config), locale, servers);
   const { counts, score, findings } = evaluate(
-    ...([config, riskAcceptances, undefined, locale, servers, guests] as const),
+    ...([
+      builtConfig(config, project),
+      riskAcceptances,
+      undefined,
+      locale,
+      servers,
+      guests,
+    ] as const),
   );
   const progress = planProgress(plan, checklistState);
   const inUse = isBuilt(running, servers, checklistState, project.deployed);

@@ -21,6 +21,8 @@ export interface SearchField {
   via?: string;
   /** Whether the plan uses it now, where that is simple to tell. */
   on?: (c: ProjectConfig) => boolean;
+  /** No choice brings it back, so the search does not offer it. */
+  gone?: (c: ProjectConfig) => boolean;
 }
 
 const usesPbs = (c: ProjectConfig) => c.backup.solution.includes('pbs');
@@ -92,8 +94,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'servers',
     label: (t) => t.wizard.mode.question,
     words: 'existing new installed bare metal vorhanden bestehend neu installiert installation',
-    via: 'cluster.nodeCount',
-    on: (c) => c.meta.running !== true,
+    gone: (c) => c.meta.running === true,
   },
   {
     field: 'meta.purpose',

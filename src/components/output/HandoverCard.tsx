@@ -55,6 +55,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const signed = useProject((s) => s.recordSigned);
   const locale = useProject((s) => s.config.report.language) ?? ui;
   const running = useProject((s) => s.config.meta.running === true);
+  const built = useProject((s) => s.deployed?.complete === true);
   const change = useProject((s) => s.change !== undefined);
   const setStep = useProject((s) => s.setChecklistStep);
   const setSigned = useProject((s) => s.setRecordSigned);
@@ -266,7 +267,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
           <h3 className="text-sm font-semibold">{t.package}</h3>
           <p className="text-sm">
             {t.packageText}
-            {!running && !change && ` ${t.packageConfiguration}`}
+            {!running && !built && !change && ` ${t.packageConfiguration}`}
           </p>
           {!signed && <p className="text-sm">{t.packageEarly}</p>}
           <Button

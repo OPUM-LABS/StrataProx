@@ -348,6 +348,8 @@ export const report = {
       'For installing a server again or adding one. The servers of this cluster are set up already.',
     security: (date: string) =>
       `This chapter sums up what the installation does for information security. It holds what was read on the servers${date && ` on ${date}`} and what was confirmed by hand. What nobody confirmed has a column of its own.`,
+    securityBuilt:
+      'This chapter sums up what the installation does for information security and which points are still open. It was set up from its design; the checks in the handover record show that it works.',
     securityTitle: 'In this installation',
     securityHead: ['Topic', 'In place', 'Still open', 'Not confirmed'],
     handover:

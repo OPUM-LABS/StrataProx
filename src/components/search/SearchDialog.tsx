@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { builtConfig } from '../../engine/asBuilt.ts';
 import { isBuilt } from '../../engine/changePicture.ts';
 import {
   grouped,
@@ -56,7 +57,10 @@ export function SearchDialog({
 }) {
   const t = useT().common.search;
   const locale = useLocale();
-  const config = useProject((s) => s.config);
+  const design = useProject((s) => s.config);
+  const deployed = useProject((s) => s.deployed);
+  // Set up, its first steps are no answer any more.
+  const config = useMemo(() => builtConfig(design, { deployed }), [design, deployed]);
   const guests = useProject((s) => s.guests);
   const services = useProject((s) => s.services);
   const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState, s.deployed));

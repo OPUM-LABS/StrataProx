@@ -108,7 +108,7 @@ export function DocsView() {
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{d.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {running ? d.running.intro : d.intro}
+          {config.meta.built ? d.running.introBuilt : running ? d.running.intro : d.intro}
         </p>
       </header>
 

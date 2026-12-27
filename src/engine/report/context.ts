@@ -24,6 +24,8 @@ export interface Context {
   on: (id: ReportChapter) => boolean;
   /** The cluster runs already: the document says what exists and what nobody confirmed. */
   running: boolean;
+  /** It was read from servers that others have set up: not everything about it is known. */
+  imported: boolean;
   open: ReadonlySet<QuestionId>;
   /** What was read of the servers; null = never read. */
   live: LiveCluster | null;

@@ -276,7 +276,7 @@ function Open({ data }: { data: HomeData }) {
                 >
                   <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
                   <span className="min-w-0 flex-1 wrap-anywhere">
-                    {item.kind === 'plan' ? `${o.plan}: ${title}` : title}
+                    {item.kind === 'plan' ? `${plan.once ? o.once : o.plan}: ${title}` : title}
                   </span>
                   <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 opacity-70" aria-hidden />
                 </button>

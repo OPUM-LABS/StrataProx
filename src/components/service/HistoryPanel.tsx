@@ -1,3 +1,4 @@
+import { asBuilt } from '../../engine/asBuilt.ts';
 import { CLOCK, parseClock } from '../../lib/clock.ts';
 import { daysUntilFull, daysUntilWorn, inDays, WARN_DAYS } from '../../engine/forecast.ts';
 import { useEffect, useMemo, useState } from 'react';
@@ -411,7 +412,7 @@ function Changes({
         if (gone) return;
         const project = pickProjectData(projectStore.getState());
         const titles = (text: string) => {
-          const p = applyRead(project, text) ?? project;
+          const p = asBuilt(applyRead(project, text) ?? project);
           const e = evaluate(p.config, p.riskAcceptances, undefined, locale, p.servers, p.guests);
           return new Set(e.findings.filter((f) => f.status === 'open').map((f) => f.title));
         };

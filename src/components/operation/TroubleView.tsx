@@ -2,7 +2,7 @@ import { ArrowRight, ChevronRight, ExternalLink, Printer } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { troubleCommands, type TroubleStep } from '../../engine/guestTrouble.ts';
 import { buildReport } from '../../engine/report/build.ts';
-import { documentProject } from '../../engine/report/documentProject.ts';
+import { describedProject } from '../../engine/asBuilt.ts';
 import type { Block } from '../../engine/report/model.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useExpert } from '../../lib/expert.ts';
@@ -42,7 +42,7 @@ function useSheet() {
   const project = useProject((s) => s);
   const locale = useLocale();
   return useMemo(() => {
-    const p = documentProject(pickProjectData(project));
+    const p = describedProject(pickProjectData(project));
     const config = { ...p.config, report: { ...p.config.report, level: 'emergency' as const } };
     const { report } = buildReport({ ...p, config }, { locale });
     return new Map(report.chapters.map((c) => [c.id, c]));

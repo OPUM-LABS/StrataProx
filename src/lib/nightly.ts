@@ -1,3 +1,4 @@
+import { builtConfig } from '../engine/asBuilt.ts';
 import { forecastLines } from '../engine/forecast.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import { isBuilt } from '../engine/changePicture.ts';
@@ -109,7 +110,7 @@ export function nightReport(
   const today = localDay(now);
   const state = operationOf(project, now.getTime(), locale);
   const { findings } = evaluate(
-    ...[project.config, project.riskAcceptances, undefined, locale, project.servers, project.guests] as const, // prettier-ignore
+    ...[builtConfig(project.config, project), project.riskAcceptances, undefined, locale, project.servers, project.guests] as const, // prettier-ignore
   );
   const routines = routinesOf(
     planOf(project, locale).operate,

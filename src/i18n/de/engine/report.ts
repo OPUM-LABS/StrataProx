@@ -364,6 +364,8 @@ export const report: Translation<typeof en> = {
       'Um einen Server neu zu installieren oder einen hinzuzufügen. Die Server dieses Clusters sind schon eingerichtet.',
     security: (date) =>
       `Dieses Kapitel fasst zusammen, was die Installation für die Informationssicherheit tut. Es enthält, was${date && ` am ${date}`} auf den Servern gelesen und was von Hand bestätigt wurde. Was niemand bestätigt hat, steht in einer eigenen Spalte.`,
+    securityBuilt:
+      'Dieses Kapitel fasst zusammen, was die Installation für die Informationssicherheit tut und welche Punkte noch offen sind. Sie wurde nach ihrer Planung eingerichtet; dass sie funktioniert, zeigen die Prüfungen im Übergabeprotokoll.',
     securityTitle: 'In dieser Installation',
     securityHead: ['Thema', 'Vorhanden', 'Noch offen', 'Nicht bestätigt'],
     handover:

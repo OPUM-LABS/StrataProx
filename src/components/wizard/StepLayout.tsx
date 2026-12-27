@@ -1,3 +1,4 @@
+import { builtConfig } from '../../engine/asBuilt.ts';
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -40,7 +41,11 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   useFieldMarks(root);
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const infos = useMemo(() => sectionInfos(config, plan, t), [config, plan, t]);
+  const deployed = useProject((s) => s.deployed);
+  const infos = useMemo(
+    () => sectionInfos(builtConfig(config, { deployed }), plan, t),
+    [config, deployed, plan, t],
+  );
 
   /** Set up: there is nothing to go through step by step any more. */
   const settled = useProject((s) => s.deployed?.complete === true && !s.change);

@@ -1,6 +1,6 @@
 import { localDay } from '../lib/routines.ts';
 import type { Locale } from '../i18n/types.ts';
-import { documentProject } from './report/documentProject.ts';
+import { describedProject } from './asBuilt.ts';
 import { buildReport } from './report/build.ts';
 import type { Brand } from './report/brand.ts';
 import { reportMarkdown } from './report/markdown.ts';
@@ -49,7 +49,7 @@ export function exportFiles(
     brand = null,
   }: { locale?: Locale; now?: Date; brand?: Brand | null } = {},
 ): ZipEntry[] {
-  const documented = documentProject(project);
+  const documented = describedProject(project);
   // What is described: the design, or the cluster as it runs while a change is open.
   const { config } = documented;
   const plan = planNetwork(config, undefined, locale);
@@ -112,9 +112,13 @@ export function exportFiles(
   return out;
 }
 
-/** Read from servers in use, or changed while it runs: nothing may set it up again. */
-export const isInUse = ({ config, change }: Pick<ProjectData, 'config' | 'change'>): boolean =>
-  config.meta.running === true || change !== undefined;
+/** Read from servers in use, set up already, or changed while it runs: nothing may set it up again. */
+export const isInUse = ({
+  config,
+  change,
+  deployed,
+}: Pick<ProjectData, 'config' | 'change' | 'deployed'>): boolean =>
+  config.meta.running === true || change !== undefined || deployed?.complete === true;
 
 /** What the files of a cluster in use are. */
 function readme({ config, change }: ProjectData, locale: Locale, now: Date): string {

@@ -1,3 +1,4 @@
+import { builtConfig } from './asBuilt.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -32,7 +33,14 @@ function keyNumbers(project: ProjectData, locale: Locale): Facts {
   const t = M.projects.compareView;
   const { config, riskAcceptances, checklistState, servers } = project;
   const plan = planNetwork(config);
-  const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers, project.guests);
+  const evaluation = evaluate(
+    builtConfig(config, project),
+    riskAcceptances,
+    undefined,
+    locale,
+    servers,
+    project.guests,
+  );
   const ha = haReadiness(config, plan.derived, evaluation, locale);
   const progress = planProgress(buildDeploymentPlan(config, plan, locale, servers), checklistState);
   const c = evaluation.counts;
