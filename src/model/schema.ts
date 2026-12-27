@@ -1390,6 +1390,11 @@ export const ServiceSchema = z.object({
   note: z.string().max(1000).default(''),
   /** Nobody misses it when it is off, such as a test system. */
   mayBeOff: z.literal(true).optional(),
+  /** Hints about it that somebody did not want (engine/services.ts), by their key. */
+  declined: z
+    .array(z.string().regex(/^(?:needs:s[0-9a-z]{1,20}|add:\d{1,9}|order)$/))
+    .max(500)
+    .optional(),
 });
 export type Service = z.infer<typeof ServiceSchema>;
 export const DEFAULT_MIGRATION: MigrationConfig = {

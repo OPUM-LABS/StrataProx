@@ -1,3 +1,4 @@
+import { INSIDE_PART } from './insideScript.ts';
 import { LOOK_PART } from './lookScript.ts';
 /**
  * The collector script (PLAN.md v1.4 item 1): it reads the hardware and the Proxmox VE setup
@@ -33,7 +34,8 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 #
 # The file holds serial numbers, MAC and IP addresses, the operating systems and installed packages
 # of the servers and guests, the names and images of the containers of Docker and Podman, the names
-# of the accounts with their permissions, the firewall rules
+# of the accounts with their permissions, the firewall rules, which known programs run in the guests
+# and the private addresses they talk to (into a VM it looks only with a tag of its own),
 # and the mail addresses that get the notifications; no passwords or keys. It is for
 # StrataProx only: on its website the browser reads the file and sends it nowhere; a StrataProx of
 # your own keeps what was read on the machine it runs on.
@@ -661,16 +663,16 @@ app_containers() {
     print "$c{$_}\\n" for @take; printf "+%d\\n", scalar @all if @all' "$ROOT" 2>/dev/null
 }
 
-# VMs that run here and carry the tag strataprox-packages: only into these StrataProx may look.
-allowed_vms() {
+# VMs that run here and carry this tag: only into these StrataProx may look.
+tagged_vms() {
   local f id
   have pvesh || return
   for f in "$ROOT/etc/pve/nodes/$HOST"/qemu-server/*.conf; do
     [ -r "$f" ] || continue
     id=\${f##*/}; id=\${id%.conf}
-    sed '/^\\[/,$d' "$f" | grep -Eq '^tags:(.*[ ,;])?strataprox-packages([ ,;]|$)' || continue
+    sed '/^\\[/,$d' "$f" | grep -Eq "^tags:(.*[ ,;])?$1([ ,;]|$)" || continue
     kill -0 "$(cat "$ROOT/var/run/qemu-server/$id.pid" 2>/dev/null)" 2>/dev/null || continue
-    echo "vm/$id"
+    echo "$id"
   done | head -n 200
 }
 
@@ -691,7 +693,7 @@ running_containers() {
 # its images is in no such list.
 packages() {
   local running
-  running="$(running_containers) $(allowed_vms) $(app_containers)"
+  running="$(running_containers) $(tagged_vms strataprox-packages | sed 's#^#vm/#') $(app_containers)"
   # shellcheck disable=SC2086
   HOST=$HOST perl -MJSON::PP -MFcntl -e 'my $root = shift; my @out; my $end = time + 300;
     my $json = eval { require JSON::XS; JSON::XS->new } || JSON::PP->new;
@@ -846,6 +848,7 @@ for who in sys.argv[2:]:
 print(json.dumps(out), end="")' "$ROOT" $running 2>/dev/null || echo null
 }
 
+${INSIDE_PART}
 # What still runs from files that an update has replaced: services of this server and of its
 # containers, and VMs. Only the names of the services and of those files.
 stale() {
@@ -1099,6 +1102,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"rpm":%s,' "$(rpm_packages)"
   printf '"packages":%s,"stale":%s,"cpuHoles":%s,' "$(packages)" "$(stale)" "$(cpu_holes)"
   printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
+  printf '"insides":%s,' "$(insides)"
   printf '"guestConfigs":%s,"guestDetails":2,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*' | sed 's#://[^/@ ]*@#://#g')"

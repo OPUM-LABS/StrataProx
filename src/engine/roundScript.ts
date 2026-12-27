@@ -11,6 +11,7 @@ import { allNodes, roleIp } from './networkRenderer.ts';
 import { peersOf } from './nicRename.ts';
 import { NIC_SCRIPT, nicRenameScript } from './nicRenameScript.ts';
 import { candidates, listCommand, restoreCommands, startCommands } from './restoreTest.ts';
+import { INSIDE_TAG } from './insideScript.ts';
 import { START_WAIT, startupLines, type StartupLine } from './services.ts';
 import { sq } from './setupScript.ts';
 import { currentServer, partsOf, serverUpdates, setNoout, sharesDisks, usesHa, type RoundGuest } from './updateRound.ts'; // prettier-ignore
@@ -39,6 +40,8 @@ export interface RoundTask {
   server: number;
   /** For the list of its backups, before a test has begun, and for the steps about one guest. */
   guest?: number;
+  /** The VMs StrataProx may look into from now on, or no longer. */
+  guests?: readonly number[];
 }
 type Project = Pick<
   ProjectData,
@@ -97,7 +100,7 @@ function messages(locale: Locale) {
 function bodyOf(
   project: Project,
   config: ProjectConfig,
-  { kind, step, server, guest }: RoundTask,
+  { kind, step, server, guest, guests }: RoundTask,
   host: string,
   locale: Locale,
   s: Say,
@@ -106,6 +109,12 @@ function bodyOf(
     return setNoout(config) ? `${mayStop(s)}${setNoout(config)} && ${s.say(s.m.noout)}` : null;
   if (step === 'lists') return lists(allNodes(config).length > 1, s);
   if (step === 'noout-off') return setNoout(config) ? 'ceph osd unset noout && ceph -s' : null;
+  if (step === 'look' || step === 'look-off') {
+    // Only those the project knows as VMs of this server.
+    const there = readGuests(config, project.servers)?.guests ?? [];
+    const mine = there.filter((g) => g.type === 'vm' && g.node === host && guests?.includes(g.id));
+    return mine.length > 0 ? look(mine, step === 'look', s) : null;
+  }
   if (kind === 'services') {
     const lines = startupLines({ ...project, config }).filter((l) => l.node === host && !l.ha);
     return lines.length > 0 ? order(lines, s) : null;
@@ -369,6 +378,23 @@ function order(lines: StartupLine[], { m, say, bad }: Say): string {
   sed '/^\\[/q' "$f" | grep -q '^onboot: 1' || ${say(m.noOnboot, '"$2"')}
 }
 ${lines.map((l) => `place ${l.tool} ${l.id} ${l.order}`).join('\n')}
+[ "$BAD" -eq 0 ] || exit 1`;
+}
+
+/** Puts the tag on these VMs that lets StrataProx look into them, or takes it away again. */
+function look(mine: Pick<LiveGuest, 'id'>[], on: boolean, { m, say, bad }: Say): string {
+  return `mark() {
+  local at old left
+  if ! at=$(node_of "$1") || [ "$at" != "$HOST" ]; then ${bad(m.gone, '"$1"')}; return 0; fi
+  # What stands below the first [ belongs to a snapshot.
+  old=$(sed -nE '/^\\[/q; s/^tags:[[:space:]]*//p' "$(conf "$1")" | head -n 1 | tr ', ' ';;')
+  left=$(tr ';' '\\n' <<< "$old" | grep -vxF -e '' -e ${INSIDE_TAG} | paste -sd';' -)
+  ${on ? `left="\${left:+$left;}${INSIDE_TAG}"` : ':'}
+  if ${on ? '' : '! '}grep -qxF ${INSIDE_TAG} <<< "$(tr ';' '\\n' <<< "$old")"; then ${say(on ? m.lookSame : m.lookGone, '"$(named "$1")"')}; return 0; fi
+  if [ -n "$left" ]; then qm set "$1" --tags "$left" > /dev/null; else qm set "$1" --delete tags > /dev/null; fi &&
+    ${say(on ? m.lookSet : m.lookGone, '"$(named "$1")"')} || ${bad(m.lookFailed, '"$1"')}
+}
+${mine.map((g) => `mark ${g.id}`).join('\n')}
 [ "$BAD" -eq 0 ] || exit 1`;
 }
 

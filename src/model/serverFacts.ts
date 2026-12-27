@@ -37,6 +37,9 @@ export const ServerNicSchema = z.object({
 });
 export type ServerNic = z.infer<typeof ServerNicSchema>;
 
+/** `10.20.30.40:5432` */
+const PeerSchema = z.string().regex(/^\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$/);
+
 /** What an SSD tells about its own wear (v1.40); null = it does not tell that part. */
 export const DiskWearSchema = z.object({
   /** Used part of its rated life in percent; can go above 100. */
@@ -320,6 +323,26 @@ export const GuestSystemSchema = z.object({
   version: text(64),
   name: text(100),
 });
+
+/**
+ * What runs in a guest and whom it talks to (engine/insideScript.ts), for the suggestions under
+ * Services. Of a VM only with a tag on it.
+ */
+export const InsideSchema = z.object({
+  id: z.number().int().min(0),
+  /** `agent`: it does not answer. `refused`: it may not hand this out. */
+  failed: z.enum(['agent', 'refused']).optional(),
+  /** Where it waits for others. */
+  ports: z.array(z.number().int().min(1).max(65535)).max(200).default([]),
+  /** Known processes, or services of Windows. */
+  programs: z.array(text(40)).max(200).default([]),
+  /** Its own addresses. */
+  own: z.array(z.ipv4()).max(200).default([]),
+  /** Address and port it talks to, and of a database who talks to it: address and its own port. */
+  to: z.array(PeerSchema).max(200).default([]),
+  from: z.array(PeerSchema).max(200).default([]),
+});
+export type Inside = z.infer<typeof InsideSchema>;
 
 /** Swap of a server, and who uses it. */
 export const SwapSchema = z.object({
@@ -617,6 +640,8 @@ export const ServerFactsSchema = z.object({
   guestSystems: z.array(GuestSystemSchema).max(10_000).optional(),
   /** VMs on it that run with the guest agent switched on, but got no answer; missing = not read. */
   silentAgents: z.array(z.number().int().min(0)).max(10_000).optional(),
+  /** Its containers, and its VMs that allow it, from the inside; missing = not read. */
+  insides: z.array(InsideSchema).max(10_000).optional(),
   /** The backups its storages hold; missing = not read. */
   stored: z.array(StoredBackupsSchema).max(64).optional(),
   /** Cards and USB devices a guest could get; missing = not read. */

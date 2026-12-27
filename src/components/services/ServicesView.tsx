@@ -1,6 +1,6 @@
 import { Plus, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { suggest } from '../../engine/services.ts';
+import { suggest, type Suggestion } from '../../engine/services.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { MAX_SERVICES, type Service } from '../../model/schema.ts';
@@ -12,9 +12,12 @@ import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Hints } from './Hints.tsx';
+import { LookInside } from './LookInside.tsx';
 import { ServiceCard } from './ServiceCard.tsx';
 import { StartOrder } from './StartOrder.tsx';
-import { useServices } from './useServices.ts';
+import { useLinkText } from './useLinkText.ts';
+import { useSeen, useServices } from './useServices.ts';
 
 /** Two people who add one at the same time must not get the same. */
 const newId = () => `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -41,7 +44,18 @@ export function ServicesView() {
       ...planned.filter((g) => !there.has(g.id)),
     ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.id - b.id);
   }, [live, planned]);
-  const ideas = useMemo(() => suggest(services, guests, moves), [services, guests, moves]);
+  const seen = useSeen();
+  const linkText = useLinkText();
+  const ideas = useMemo(
+    () => suggest(services, guests, moves, seen),
+    [services, guests, moves, seen],
+  );
+  /** What everybody uses is called by what it does, unless there is one with that name. */
+  const nameOf = (x: Suggestion) => {
+    const by = x.trade && x.name === '' ? t.suggest.trade[x.trade] : x.name;
+    const free = !services.some((s) => s.name.toLowerCase() === by.toLowerCase());
+    return (free ? by : guests.find((g) => g.id === x.guests[0])!.name).slice(0, 80);
+  };
   const rest = guests.filter((g) => !services.some((s) => s.guests.includes(g.id)));
   const known = services.some((s) => s.name.toLowerCase() === name.trim().toLowerCase());
   const add = (called: string, members: number[]) => {
@@ -140,26 +154,33 @@ export function ServicesView() {
           <ul className="flex flex-col divide-y divide-slate-200 text-sm dark:divide-slate-800">
             {ideas.map((x) => (
               <li
-                key={`${x.why} ${x.name}`}
+                key={`${x.why} ${x.guests.join()}`}
                 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
               >
                 <span className="min-w-0 wrap-anywhere">
                   {x.guests.map((id) => guests.find((g) => g.id === id)!.name).join(', ')}{' '}
                   <span className="text-slate-600 dark:text-slate-400">
-                    ({t.suggest.why[x.why]})
+                    (
+                    {x.why === 'talks'
+                      ? x.links.slice(0, 3).map(linkText).join('; ')
+                      : x.why === 'shared'
+                        ? t.suggest.shared(t.suggest.trade[x.trade!], x.users!)
+                        : t.suggest.why[x.why]}
+                    )
                   </span>
                 </span>
                 <Button
                   icon={<Plus className="h-4 w-4" aria-hidden />}
-                  onClick={() => add(x.name.slice(0, 80), x.guests)}
+                  onClick={() => add(nameOf(x), x.guests)}
                 >
-                  {t.suggest.take(x.name)}
+                  {t.suggest.take(nameOf(x))}
                 </Button>
               </li>
             ))}
           </ul>
         </FormSection>
       )}
+      {canEdit && <Hints services={services} guests={guests} seen={seen} onChange={change} />}
       {views.map((v) => (
         <ServiceCard
           key={v.service.id}
@@ -173,6 +194,7 @@ export function ServicesView() {
         />
       ))}
       {services.some((s) => s.guests.length > 0) && <StartOrder views={views} />}
+      {canEdit && <LookInside />}
       {services.length > 0 && rest.length > 0 && (
         <Fold title={t.rest.title(rest.length)}>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t.rest.text}</p>

@@ -109,9 +109,9 @@ export class RoundRunner {
     if (this.running.has(id)) throw new ServiceError('busy');
     const parsed = parseProjectFile(given.project);
     if (!parsed.ok) throw new ServiceError('input');
-    const { kind, step, server, guest } = given;
+    const { kind, step, server, guest, guests } = given;
     const { project } = parsed;
-    const scriptOf = (one: RoundStep) => roundScript(project, { kind, step: one, server, ...(guest === undefined ? {} : { guest }) }, given.locale); // prettier-ignore
+    const scriptOf = (one: RoundStep) => roundScript(project, { kind, step: one, server, ...(guest === undefined ? {} : { guest }), ...(guests ? { guests } : {}) }, given.locale); // prettier-ignore
     const steps = kind === 'updates' && step === 'server' ? serverSteps(project, server) : null;
     const made = Object.hasOwn(ROUND_STEPS, kind) && scriptOf(steps ? 'update' : step);
     if (!made) throw new ServiceError('input');

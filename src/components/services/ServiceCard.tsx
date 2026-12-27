@@ -8,6 +8,7 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { InsideLine } from './InsideLine.tsx';
 import { PartLine, StateMark } from './ServiceMarks.tsx';
 
 const small =
@@ -83,6 +84,7 @@ export function ServiceCard({
                 </span>
                 <span className="min-w-0 flex-1">
                   <PartLine part={p} />
+                  <InsideLine guest={p.id} short />
                 </span>
                 {canEdit && (
                   <span className="flex shrink-0 gap-1">

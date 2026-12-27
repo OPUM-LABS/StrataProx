@@ -4,6 +4,15 @@ import type { Move, ProjectData, Service } from '../model/schema.ts';
 import { currentReads, type LiveGuest } from '../model/serverFacts.ts';
 import { newestBackup, storedBackups } from './backupState.ts';
 import { readGuests } from './guestLoad.ts';
+import {
+  guestLinks,
+  insidesOf,
+  programsIn,
+  ties,
+  type Link,
+  type Program,
+  type Trade,
+} from './insides.ts';
 
 /**
  * What people call by one name, such as the ERP, is often several VMs. A service holds them in the
@@ -242,11 +251,20 @@ export const startupCommand = (l: StartupLine): string =>
 
 // ------------------------------------------------------------------- suggestions
 
+/** What is not a group of guests, but used by many: a service with a name of its own. */
+export type SharedTrade = Exclude<Trade, 'app'>;
+
 export interface Suggestion {
+  /** '' = by its trade, in the language of the page. */
   name: string;
   /** In a likely order: what others sign in to, then databases, then the rest. */
   guests: number[];
-  why: 'pool' | 'name' | 'moved';
+  why: 'pool' | 'name' | 'moved' | 'talks' | 'shared';
+  /** Who was seen using whom, the most telling first. */
+  links: Link[];
+  /** Of `shared`: what for, and how many guests use it. */
+  trade?: SharedTrade;
+  users?: number;
 }
 
 type Named = Pick<LiveGuest, 'id' | 'name' | 'pool'>;
@@ -260,35 +278,85 @@ const rankOf = (name: string) => {
   const at = RANK.findIndex((r) => r.test(name));
   return at >= 0 ? at : LAST.test(name) ? RANK.length + 1 : RANK.length;
 };
-const likely = (list: readonly Named[]) =>
-  [...list].sort((a, b) => rankOf(a.name) - rankOf(b.name) || a.id - b.id).map((g) => g.id);
 
-/** `erp` of `erp-db1`, `erp2` and `erp`; '' = the name has no such beginning. */
-const stem = (name: string) => /^([a-z]{3,})(?=\d*$|[-_.]\S)/i.exec(name)?.[1]?.toLowerCase() ?? '';
+/** Each guest after those it uses, and otherwise as they stand; two that use each other too. */
+export function inOrder(list: readonly number[], links: readonly Link[]): number[] {
+  const out: number[] = [];
+  const uses = (a: number, b: number) => links.some((l) => l.from === a && l.to === b);
+  const visit = (id: number, on: readonly number[]) => {
+    if (out.includes(id) || on.includes(id)) return;
+    for (const other of list) if (uses(id, other) && !uses(other, id)) visit(other, [...on, id]);
+    out.push(id);
+  };
+  list.forEach((id) => visit(id, []));
+  return out;
+}
+const likely = (list: readonly Named[], links: readonly Link[]) =>
+  inOrder(
+    [...list].sort((a, b) => rankOf(a.name) - rankOf(b.name) || a.id - b.id).map((g) => g.id),
+    links,
+  );
+
 /** They say what a machine is, not what it is for. */
 const COMMON = new Set(['srv', 'server', 'test', 'prod', 'win', 'linux', 'ubuntu', 'debian', 'docker', 'vm', 'old', 'new', 'dev', 'lxc', 'web', 'app', 'sql', 'node']); // prettier-ignore
+/** `erp` of `erp-db1`, `erp2` and `erp`; '' = the name has no such beginning. */
+const stem = (name: string) => /^([a-z]{3,})(?=\d*$|[-_.]\S)/i.exec(name)?.[1]?.toLowerCase() ?? '';
+const ownStem = (name: string) => (COMMON.has(stem(name)) ? '' : stem(name));
+const titled = (name: string) =>
+  name.length <= 4 ? name.toUpperCase() : name[0]!.toUpperCase() + name.slice(1);
+/** More than this is no longer one thing, but everything that hangs together somehow. */
+const MAX_GROUP = 12;
+
+/** What the servers say about the guests; without it only names, pools and moves are left. */
+export interface Seen {
+  links: readonly Link[];
+  /** What runs in each. */
+  programs: ReadonlyMap<number, readonly Program[]>;
+}
+const UNSEEN: Seen = { links: [], programs: new Map() };
+const LAST_SEEN = new WeakMap<object, { guests: unknown; seen: Seen }>();
+
+/** What the last reads saw in the guests; worked out once, as many lines of a page ask for it. */
+export function seenIn({ servers, guests }: Pick<ProjectData, 'servers' | 'guests'>): Seen {
+  const last = LAST_SEEN.get(servers);
+  if (last?.guests === guests) return last.seen;
+  const seen = {
+    links: guestLinks({ servers, guests }),
+    programs: new Map([...insidesOf(servers)].map(([id, i]) => [id, programsIn(i)])),
+  };
+  LAST_SEEN.set(servers, { guests, seen });
+  return seen;
+}
 
 /** Groups that are likely one service, of guests that are in none yet. */
 export function suggest(
   all: readonly Service[],
   guests: readonly Named[],
   moves: readonly Move[] = [],
+  { links, programs }: Seen = UNSEEN,
 ): Suggestion[] {
   const taken = new Set(all.flatMap((s) => s.guests));
   const called = new Set(all.map((s) => s.name.toLowerCase()));
+  const byId = new Map(guests.map((g) => [g.id, g]));
   const out: Suggestion[] = [];
+  const free = (list: readonly Named[]) => list.filter((g) => !taken.has(g.id));
+  const push = (s: Omit<Suggestion, 'guests' | 'links'>, list: readonly Named[], own: Link[]) => {
+    list.forEach((g) => taken.add(g.id));
+    if (s.name) called.add(s.name.toLowerCase());
+    out.push({ ...s, guests: likely(list, links), links: own });
+  };
   const offer = (name: string, list: readonly Named[], why: Suggestion['why']) => {
-    const free = list.filter((g) => !taken.has(g.id));
-    if (free.length < 2 || called.has(name.toLowerCase())) return;
-    free.forEach((g) => taken.add(g.id));
-    called.add(name.toLowerCase());
-    out.push({ name, guests: likely(free), why });
+    const left = free(list);
+    if (left.length < 2 || called.has(name.toLowerCase())) return;
+    const ids = new Set(left.map((g) => g.id));
+    push({ name, why }, left, why === 'talks' ? bound.filter((l) => ids.has(l.from) && ids.has(l.to)) : []); // prettier-ignore
   };
   const groups = (key: (g: Named) => string) => {
     const m = new Map<string, Named[]>();
     for (const g of guests) if (key(g)) m.set(key(g), [...(m.get(key(g)) ?? []), g]);
     return [...m].sort(([a], [b]) => a.localeCompare(b));
   };
+  const { shared, bound } = ties(links, (id) => ownStem(byId.get(id)?.name ?? ''));
   // Somebody put them together already.
   for (const [pool, list] of groups((g) => g.pool)) offer(pool, list, 'pool');
   // Said when they moved here: they had to come on the same evening.
@@ -298,7 +366,106 @@ export function suggest(
     const list = guests.filter((g) => g.id === m.vmid || with1.includes(g.name.toLowerCase()));
     offer(stem(m.name) || m.name, list, 'moved');
   }
-  for (const [name, list] of groups((g) => (COMMON.has(stem(g.name)) ? '' : stem(g.name))))
-    offer(name.length <= 4 ? name.toUpperCase() : name[0]!.toUpperCase() + name.slice(1), list, 'name'); // prettier-ignore
+  // What everybody uses is a service of its own: logins, names, mail, files, a common database.
+  for (const trade of ['logins', 'names', 'mail', 'files', 'part'] as const) {
+    const usersOf = (id: number) =>
+      new Set(links.filter((l) => l.to === id && l.trade === trade).map((l) => l.from));
+    const does = (id: number) =>
+      trade === 'part'
+        ? shared.has(id) && usersOf(id).size > 1
+        : usersOf(id).size > 1 ||
+          (trade === 'logins' && programs.get(id)?.some((p) => p.trade === trade));
+    const those = free(guests).filter((g) => does(g.id));
+    // Two domain controllers are one service; two databases or file servers are two.
+    const lots = trade === 'logins' || trade === 'names' ? [those] : those.map((g) => [g]);
+    for (const lot of lots.filter((l) => l.length > 0)) {
+      const users = new Set(lot.flatMap((g) => [...usersOf(g.id)]));
+      lot.forEach((g) => users.delete(g.id));
+      push({ name: lots.length > 1 || trade === 'part' ? lot[0]!.name : '', why: 'shared', trade, users: users.size }, lot, []); // prettier-ignore
+    }
+  }
+  // Seen talking to each other; those with the same name belong to them.
+  const seen = new Set<number>();
+  for (const start of free(guests)) {
+    if (seen.has(start.id)) continue;
+    const ids = new Set([start.id]);
+    for (const id of ids) {
+      for (const l of bound) {
+        if (l.from === id && !shared.has(id)) ids.add(l.to);
+        if (l.to === id) ids.add(l.from);
+      }
+      const name = ownStem(byId.get(id)?.name ?? '');
+      if (name) for (const g of guests) if (ownStem(g.name) === name) ids.add(g.id);
+      for (const x of ids) if (taken.has(x) || shared.has(x) || !byId.has(x)) ids.delete(x);
+    }
+    ids.forEach((id) => seen.add(id));
+    const list = [...ids].map((id) => byId.get(id)!);
+    if (list.length > MAX_GROUP || !bound.some((l) => ids.has(l.from) && ids.has(l.to))) continue;
+    // By what most of them are called, else by the one in front.
+    const front = likely(list, bound)
+      .reverse()
+      .map((id) => byId.get(id)!.name);
+    const names = front.map(ownStem).filter(Boolean);
+    const most = [...new Set(names)].sort((a, b) => names.filter((n) => n === b).length - names.filter((n) => n === a).length)[0]; // prettier-ignore
+    offer(most ? titled(most) : front[0]!, list, 'talks');
+  }
+  for (const [name, list] of groups((g) => ownStem(g.name))) offer(titled(name), list, 'name');
   return out;
+}
+
+/** Something about a service there is, seen on the servers. Each can be declined for good. */
+export type Hint = { service: Service; key: string } & (
+  | { does: 'needs'; other: Service; link: Link }
+  | { does: 'add'; guest: number; guests: number[]; link: Link }
+  | { does: 'order'; guests: number[]; link: Link }
+);
+
+/** What a service seems to need or to miss, and an order that fits who uses whom. */
+export function hints(
+  all: readonly Service[],
+  guests: readonly Named[],
+  { links }: Seen = UNSEEN,
+): Hint[] {
+  const byId = new Map(guests.map((g) => [g.id, g]));
+  const { shared, bound } = ties(links, (id) => ownStem(byId.get(id)?.name ?? ''));
+  const out = new Map<string, Hint>();
+  const add = (h: Hint) => {
+    const key = `${h.service.id} ${h.key}`;
+    if (!h.service.declined?.includes(h.key) && !out.has(key)) out.set(key, h);
+  };
+  const needsIt = (from: Service, to: string): boolean => {
+    const seen = new Set<string>();
+    const ask = (s: Service | undefined): boolean =>
+      !!s && !seen.has(s.id) && !!seen.add(s.id) && (s.needs.includes(to) || s.needs.some((n) => ask(all.find((x) => x.id === n)))); // prettier-ignore
+    return ask(from);
+  };
+  for (const service of all) {
+    const inside = new Set(service.guests);
+    for (const link of links) {
+      if (!inside.has(link.from) || inside.has(link.to)) continue;
+      const others = servicesOf(all, link.to);
+      // In several of them: which one it needs is not to be seen.
+      const other = others.length === 1 ? others[0]! : undefined;
+      if (
+        other &&
+        (link.trade !== 'app' || bound.includes(link)) &&
+        !needsIt(service, other.id) &&
+        !needsIt(other, service.id)
+      )
+        // prettier-ignore
+        add({ service, key: `needs:${other.id}`, does: 'needs', other, link });
+    }
+    for (const link of bound) {
+      const guest = inside.has(link.from) ? link.to : inside.has(link.to) ? link.from : null;
+      if (guest === null || inside.has(guest) || shared.has(guest) || !byId.has(guest)) continue;
+      if (servicesOf(all, guest).length > 0) continue;
+      const list = inOrder([...service.guests, guest], links);
+      add({ service, key: `add:${guest}`, does: 'add', guest, guests: list, link });
+    }
+    const list = inOrder(service.guests, bound);
+    const wrong = bound.find((l) => inside.has(l.from) && inside.has(l.to) && service.guests.indexOf(l.from) < service.guests.indexOf(l.to)); // prettier-ignore
+    if (wrong && list.indexOf(wrong.to) < list.indexOf(wrong.from))
+      add({ service, key: 'order', does: 'order', guests: list, link: wrong });
+  }
+  return [...out.values()];
 }

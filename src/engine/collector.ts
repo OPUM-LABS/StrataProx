@@ -1,3 +1,4 @@
+import { InsideSchema } from '../model/serverFacts.ts';
 import { AccessFactsSchema, MAX_GUEST_RULES, MAX_RULES } from '../model/accessFacts.ts';
 import { BACKUP_JOBS, type BackupServerFacts } from '../model/backupFacts.ts';
 import { osdSpeeds } from './lookNow.ts';
@@ -168,6 +169,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const isos = readVolumes(storage.isos, ISO_VOLUME);
   const containerTemplates = readVolumes(storage.containerTemplates, TEMPLATE_VOLUME);
   const guestSystems = readSystems(root.guestSystems);
+  const insides = readInsides(root.insides);
   const swap = readSwap(system.swap, str(system.meminfo));
   const memoryPeaks = readPeaks(system.memoryPeaks);
   const ceph = readCephCluster(storage);
@@ -228,6 +230,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(guestSystems && root.silentAgents !== undefined
       ? { silentAgents: readSilent(root.guestSystems) }
       : {}),
+    ...(insides ? { insides } : {}),
     ...(ceph ? { cephCluster: ceph } : {}),
     ...(cephMajor ? { cephMajor } : {}),
     ...(ha ? { haProblems: ha } : {}),
@@ -547,6 +550,24 @@ function readSystems(v: Json): ServerFacts['guestSystems'] {
       name: plainName(s.name, 100) || plainName(s.os, 64),
     }))
     .filter((s) => s.id > 0 && s.name)
+    .slice(0, 10_000);
+}
+
+function readInsides(v: Json): ServerFacts['insides'] {
+  if (!Array.isArray(v)) return undefined;
+  return v
+    .map(obj)
+    .flatMap((x) => {
+      const texts = (key: string) => arr(x[key]).map(str).slice(0, 200);
+      const one = InsideSchema.safeParse({
+        id: num(x.id),
+        ...(x.failed === undefined ? {} : { failed: str(x.failed) }),
+        ports: arr(x.ports).map(num).slice(0, 200),
+        programs: texts('programs').map((p) => plainName(p.replace('$', ' '), 40)),
+        ...{ own: texts('own'), to: texts('to'), from: texts('from') },
+      });
+      return one.success && one.data.id > 0 ? [one.data] : [];
+    })
     .slice(0, 10_000);
 }
 

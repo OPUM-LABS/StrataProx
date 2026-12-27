@@ -237,6 +237,7 @@ export const runRoundStep = (given: {
   step: RoundStep;
   server: number;
   guest?: number;
+  guests?: readonly number[];
   address: string;
   hostKey: string;
   password: string;

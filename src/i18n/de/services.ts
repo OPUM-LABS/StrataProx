@@ -17,12 +17,21 @@ export const services: Translation<typeof en> = {
   addBad: 'Einen Dienst mit diesem Namen gibt es schon.',
   suggest: {
     title: 'Das sieht nach einem Dienst aus',
-    text: 'Aus den Namen, den Pools und den Umzügen deiner VMs. Ein Dienst ist es erst, wenn du es sagst.',
+    text: 'Aus den Namen, den Pools und den Umzügen deiner VMs, und daraus, wer mit wem spricht. Ein Dienst ist es erst, wenn du es sagst.',
     why: {
       pool: 'im gleichen Pool von Proxmox VE',
       name: 'ihre Namen beginnen gleich',
       moved: 'sie sind zusammen hierher umgezogen',
     },
+    trade: {
+      logins: 'Anmeldung',
+      names: 'DNS',
+      files: 'Dateien',
+      mail: 'Mail',
+      part: 'Datenbank',
+    },
+    shared: (what, users) =>
+      users === 0 ? what : `${what}, genutzt von ${users === 1 ? '1 Gast' : `${users} Gästen`}`,
     take: (name) => `Daraus den Dienst „${name}“ machen`,
   },
   state: {
@@ -81,6 +90,55 @@ export const services: Translation<typeof en> = {
     ha: (names) =>
       `Unter Hochverfügbarkeit, also startet Proxmox VE sie ohne Reihenfolge: ${names}`,
     none: 'Noch keine dieser VMs wurde auf einem Server gelesen.',
+  },
+  inside: {
+    uses: (from, to, what) => `${from} nutzt ${to}: ${what}`,
+    port: (n) => `Port ${n}`,
+    runs: (programs) => `Darin läuft ${programs}`,
+    usesThem: (names) => `nutzt ${names}`,
+    usedBy: (names) => `genutzt von ${names}`,
+    more: (n) => `und ${n} weitere`,
+  },
+  hints: {
+    title: 'Auf den Servern gesehen',
+    text: 'Was noch nicht zu deinen Diensten passt. Übernimm es, oder lehn es ab, dann kommt es nicht wieder.',
+    needs: (service, other) => `„${service}“ braucht wohl „${other}“.`,
+    add: (guest, service) => `${guest} gehört wohl zu „${service}“.`,
+    order: (service, order) => `„${service}“ sollte in dieser Reihenfolge starten: ${order}.`,
+    take: { needs: 'Eintragen', add: 'Hinzufügen', order: 'Reihenfolge übernehmen' },
+    decline: 'Stimmt nicht',
+  },
+  look: {
+    title: 'Für bessere Vorschläge in VMs hineinschauen',
+    intro:
+      'StrataProx kann sehen, welche Programme in einem Gast laufen und welche Gäste einander nutzen. Bei Containern sagt es ihr Server. In eine VM schaut StrataProx nur, wenn du es erlaubst, bei jeder einzeln.',
+    points: [
+      'Linux: Der Gast-Agent gibt die Liste der offenen Verbindungen und die Nameserver heraus. In der VM wird nichts ausgeführt.',
+      'Windows: Der Gast-Agent führt zwei Befehle aus, mit den Rechten des Systems. Sie zeigen nur etwas an und ändern nichts.',
+      'Gelesen werden nur Verbindungen zu privaten Adressen. Benutzernamen, Passwörter und Inhalte nicht.',
+      'Es ist ein Blick auf einen Moment: Was zwei VMs nur nachts miteinander tun, kann fehlen.',
+      'Die VM erhält ein Tag in Proxmox VE, das dort alle sehen. Nimm es weg, und StrataProx schaut nicht mehr hinein.',
+    ],
+    windows: 'Was in Windows ausgeführt wird',
+    windowsText:
+      'Der erste Befehl zeigt die Dienste von Windows; StrataProx behält davon nur die bekannten, etwa SQL Server. Der zweite zeigt die Verbindungen.',
+    oldScript:
+      'Beim letzten Auslesen wurde noch in keinen Gast geschaut. Sind deine Server verbunden, aktualisiere das Skript unter Betrieb → Verbindungen und lies sie dann nochmals aus.',
+    which: (host) => `Welche VMs auf ${host}?`,
+    all: 'Alle wählen',
+    none: 'Keine wählen',
+    noAgent: (names) => `Nicht möglich ohne den Gast-Agenten, der hier ausgeschaltet ist: ${names}`,
+    allowed: (n) => (n === 1 ? '1 VM ist erlaubt' : `${n} VMs sind erlaubt`),
+    seen: 'beim letzten Auslesen hineingeschaut',
+    waits: 'erlaubt, aber noch nicht hineingeschaut',
+    off: 'ist aus',
+    failed: {
+      agent: 'ihr Gast-Agent antwortet nicht',
+      refused:
+        'ihr Gast-Agent erlaubt es nicht. Bei RHEL und seinen Verwandten ist das Lesen von Dateien anfangs gesperrt, bei Windows vielleicht das Ausführen von Befehlen.',
+    },
+    oneOnly: (tag) =>
+      `Willst du es nur für eine VM beenden, entferne bei ihr in Proxmox VE das Tag ${tag}.`,
   },
   rest: {
     title: (n) => `In keinem Dienst (${n})`,

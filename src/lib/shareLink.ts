@@ -92,8 +92,8 @@ function forOthers(config: ProjectConfig): ProjectConfig {
   return c;
 }
 
-/** Who may do what, and what the firewall lets through, is nobody else's business. */
-const PRIVATE = { access: undefined, firewallRules: undefined };
+/** Who may do what, what the firewall lets through and who talks to whom is nobody else's business. */
+const PRIVATE = { access: undefined, firewallRules: undefined, insides: undefined };
 
 /** The project as it goes into a link. */
 export function sharedProject(

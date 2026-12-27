@@ -7,14 +7,44 @@ and whom to call.
 ## Create one
 
 1. Open **VMs & containers → Services**.
-2. **“These look like one service”** shows groups StrataProx found by the names, the pools of Proxmox VE and your moves.
-   Take one over, or enter a name and choose **“Add a service”**.
+2. **“These look like one service”** shows groups StrataProx found by the names, the pools of Proxmox VE, your moves, and
+   by [who uses whom](#let-strataprox-look-into-the-guests). Take one over, or enter a name and choose
+   **“Add a service”**.
 3. Put its VMs in order with the arrows: first what the others wait for, such as the database.
 4. Say what it needs from other services, such as the domain controllers, and **whom to call**.
 
 A VM can be in several services. Removing a service never touches its VMs.
 
 A test system may be off without anybody missing it: switch on **“May be switched off”**, and it is not reported.
+
+## Let StrataProx look into the guests
+
+StrataProx can see which programs run in a guest, such as SQL Server or nginx, and which guests use each other. From that
+it suggests services, says what a service needs (**“Seen on the servers”**), and in which order its VMs should start.
+You take each hint over or decline it. The name people use, and whom to call, only you know.
+
+| Guest      | How StrataProx looks                                                                                    | Allowed by       |
+| ---------- | ------------------------------------------------------------------------------------------------------- | ---------------- |
+| Container  | from its server; nothing is run in it                                                                   | nothing to allow |
+| Linux VM   | the guest agent hands out the open connections and the name servers; nothing is run in it               | a tag on the VM  |
+| Windows VM | the guest agent **runs two commands**, `sc.exe query` and `netstat.exe`; they only show, change nothing | a tag on the VM  |
+
+1. Unfold **“Look into VMs for better suggestions”** and choose the VMs. Each needs the QEMU guest agent.
+2. Press the button for the server, or run the command shown. The VMs get the tag `strataprox-services`; the tags they
+   have stay.
+3. If the servers are connected, StrataProx reads them right away. Otherwise read them again.
+
+To end it, take the tag away, on the same page or in Proxmox VE.
+
+**Good to know**
+
+- It is a look at one moment. What two VMs only do at night can be missing.
+- Only IPv4 connections to private addresses count (10.x, 172.16 to 172.31, 192.168.x, 100.64 to 100.127).
+- Remote access, monitoring and backup make no service, so they are left out.
+- **Its guest agent does not allow it?** RHEL, AlmaLinux and Rocky Linux block reading files at first
+  (`/etc/sysconfig/qemu-ga`). Whether to open that is up to you.
+- **It says that no guest was looked into?** Then the script on your servers is from before: update it under
+  **Operation → Connections**.
 
 ## Where it helps
 
@@ -43,4 +73,4 @@ value, and waiting times you set yourself stay.
 ## Who sees it
 
 Whoever may see a project sees its services. **Whom to call** and the note are hidden from people who may not read the notes of
-the project, and services are never part of a link you share.
+the project, and services are never part of a link you share. Neither is who uses whom.

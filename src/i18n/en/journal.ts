@@ -49,6 +49,8 @@ export const journal = {
   /** Of a round through the servers. */
   steps: {
     order: 'set the order in which the guests start',
+    look: 'allow a look into VMs',
+    'look-off': 'end the look into VMs',
     'guest-start': 'start a guest',
     'guest-reboot': 'restart a guest',
     'guest-force': 'switch a guest off hard and start it again',

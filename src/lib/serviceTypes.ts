@@ -557,8 +557,9 @@ export const ROUND_STEPS = {
   updates: ['lists', 'server', 'noout', 'empty', 'update', 'restart', 'back', 'noout-off'],
   nics: ['noout', 'empty', 'update', 'prepare', 'restart', 'undo', 'back', 'done', 'noout-off'],
   restore: ['list', 'restore', 'start', 'ask', 'remove'],
-  // In which order Proxmox VE starts the guests of the services.
-  services: ['order'],
+  // In which order Proxmox VE starts the guests of the services; and which VMs StrataProx may look
+  // into to suggest them, or no longer: `guests` says which.
+  services: ['order', 'look', 'look-off'],
   // One guest that does not work (Emergency); `guest` says which.
   guest: ['guest-start', 'guest-reboot', 'guest-force'],
 } as const;

@@ -274,6 +274,7 @@ function roundApi(r: RoundRunner, id: string, path: string, given: Given | null)
     step: textIn(given, 'step') as RoundStep,
     server: Number(given.server),
     ...(given.guest === undefined ? {} : { guest: Number(given.guest) }),
+    ...(Array.isArray(given.guests) ? { guests: given.guests.slice(0, 1000).map(Number) } : {}),
     address: textIn(given, 'address'),
     hostKey: textIn(given, 'hostKey'),
     password: textIn(given, 'password'),

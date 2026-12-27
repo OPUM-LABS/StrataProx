@@ -29,6 +29,7 @@ import { withRealGraphics } from '../../engine/deviceChoice.ts';
 import { editGuest, guestBefore } from '../../store/guestEdits.ts';
 import { MovedHere } from '../moves/MovedHere.tsx';
 import { GuestServices } from '../services/GuestServices.tsx';
+import { InsideLine } from '../services/InsideLine.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -182,6 +183,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         </Banner>
       )}
       <GuestServices guest={guest.id} />
+      <InsideLine guest={guest.id} />
       <MovedHere guest={guest.id} />
       <GuestNotes
         notices={saved}

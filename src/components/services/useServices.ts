@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { serviceViews, type ServiceView } from '../../engine/services.ts';
+import { seenIn, serviceViews, type Seen, type ServiceView } from '../../engine/services.ts';
 import { runningState } from '../../lib/operation.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
@@ -7,6 +7,13 @@ import { useNow } from '../operation/useOperation.ts';
 /** Off or in part, and somebody is likely to miss it. */
 export const notWell = ({ state, service }: ServiceView): boolean =>
   !service.mayBeOff && (state === 'off' || state === 'part');
+
+/** What runs in the guests and who uses whom, as last read. */
+export function useSeen(): Seen {
+  const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  return seenIn({ servers, guests });
+}
 
 /** The services of the project with their guests as last read. */
 export function useServices(): ServiceView[] {

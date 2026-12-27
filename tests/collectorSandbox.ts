@@ -201,7 +201,7 @@ export function runCollectorSandbox(
     if (cluster) {
       put(
         'etc/pve/nodes/pve1/qemu-server/100.conf',
-        'agent: 1\ntags: prod;strataprox-packages\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+        'agent: 1\ntags: prod;strataprox-packages;strataprox-services\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
       );
       put('var/run/qemu-server/100.pid', `${process.pid}\n`);
       // 102 has no agent in it, 103 one that cannot answer now, 104 is off.
@@ -211,6 +211,11 @@ export function runCollectorSandbox(
           'agent: enabled=1\ntags: no-strataprox-packages;x\n[old]\ntags: strataprox-packages\n',
         );
         if (id !== 104) put(`var/run/qemu-server/${id}.pid`, `${process.pid}\n`);
+      }
+      // 110 is a Linux VM, 111 has no agent that answers, 112 is Windows that lets nothing run.
+      for (const id of [110, 111, 112]) {
+        put(`etc/pve/nodes/pve1/qemu-server/${id}.conf`, 'tags: strataprox-services\n');
+        put(`var/run/qemu-server/${id}.pid`, `${process.pid}\n`);
       }
       for (const id of [200, 201])
         put(
@@ -522,6 +527,13 @@ esac`,
       echo '[{"vmid":100,"type":"qemu","name":"web","node":"pve1","status":"running","maxcpu":2,"maxmem":4294967296,"maxdisk":34359738368}]'
     else echo '[]'; fi ;;
   /nodes/*/agent/file-read)
+    if [ "$2 $3" = '/nodes/pve1/qemu/110/agent/file-read --file' ]; then
+      case "$4" in
+        /proc/net/tcp) echo '{"content":"  sl  local_address rem_address   st\\n   0: 00000000:1538 00000000:0000 0A 0\\n   1: 0B1E140A:1538 0A1E140A:D903 01 0\\n   2: 0B1E140A:1538 0101A8C0:D904 06 0\\n   3: 0B1E140A:0016 6301A8C0:D905 01 0\\n"}' ;;
+        /etc/resolv.conf) echo '{"content":"search S3cret\\nnameserver 127.0.0.53\\n"}' ;;
+        *) echo "Agent error"; exit 255 ;;
+      esac; exit 0
+    fi
     [ "$2 $3" = '/nodes/pve1/qemu/100/agent/file-read --file' ] || { echo 'S3cret: asked for another VM'; exit 1; }
     case "$4" in
       /etc/os-release) echo '{"bytes-read":9,"content":"ID=debian\\nVERSION_ID=\\"13\\"\\nVERSION_CODENAME=trixie\\n"}' ;;
@@ -653,6 +665,31 @@ L`,
       );
       return `proc/${pid}/root`;
     };
+    // What it waits for and whom it talks to: 10.20.30.10 to a database, a name server and out into
+    // the world; from a container of Docker, with a network of its own, to a cache.
+    const hex = (ip: string) => ip.split('.').reverse().map((n) => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase(); // prettier-ignore
+    const line = (a: string, p: number, b: string, q: number, state: string) =>
+      `   0: ${hex(a)}:${p.toString(16).padStart(4, '0').toUpperCase()} ${hex(b)}:${q.toString(16).padStart(4, '0').toUpperCase()} ${state} 00000000:00000000 00:00000000 00000000     0        0 1\n`;
+    put(
+      'proc/4242/net/tcp',
+      `  sl  local_address rem_address   st\n${[
+        line('0.0.0.0', 443, '0.0.0.0', 0, '0A'),
+        line('127.0.0.1', 25, '0.0.0.0', 0, '0A'),
+        line('10.20.30.10', 51000, '10.20.30.11', 5432, '01'),
+        line('10.20.30.10', 51001, '203.0.113.9', 443, '01'),
+        line('10.20.30.10', 443, '192.168.1.77', 51002, '01'),
+        line('10.20.30.10', 51003, '10.20.30.12', 445, '02'),
+      ].join('')}`,
+    );
+    put(
+      'proc/4242/net/tcp6',
+      `  sl  local_address rem_address   st\n   0: 00000000000000000000000000000000:0050 00000000000000000000000000000000:0000 0A 0\n   1: 0000000000000000FFFF0000${hex('10.20.30.10')}:C73A 0000000000000000FFFF0000${hex('10.20.30.13')}:0599 06 0\n`,
+    );
+    put(
+      'proc/4242/net/fib_trie',
+      `Main:\n  +-- 0.0.0.0/0 3 0 5\n     |-- 10.20.30.0\n        /24 link UNICAST\n     |-- 10.20.30.10\n        /32 host LOCAL\n     |-- 127.0.0.1\n        /32 host LOCAL\n`,
+    );
+    put('proc/4242/root/etc/resolv.conf', 'search S3cret\nnameserver 10.20.30.2\nnameserver 203.0.113.1\n'); // prettier-ignore
     const web = app(5001, 'a', 'docker');
     put(`${web}/etc/os-release`, 'ID=alpine\nVERSION_ID=3.22.1\n');
     put(`${web}/lib/apk/db/installed`, 'P:musl\nV:1.2.5-r10\no:musl\n\n');
@@ -715,7 +752,11 @@ L`,
       `case "$*" in
   "guest cmd 102 get-osinfo") echo "QEMU guest agent is not running" >&2; exit 255 ;;
   "guest cmd 103 get-osinfo") echo "Agent error: The command guest-get-osinfo has been disabled" >&2; exit 255 ;;
-  "guest cmd 100 get-osinfo") echo "a warning" >&2 ;;
+  "guest cmd 100 get-osinfo"|"guest cmd 112 get-osinfo") echo "a warning" >&2 ;;
+  "guest cmd 110 get-osinfo") echo '{"id":"debian","name":"Debian GNU/Linux","version-id":"13"}'; exit 0 ;;
+  "guest cmd 111 get-osinfo") echo "QEMU guest agent is not running" >&2; exit 255 ;;
+  'guest exec 100 --timeout 15 -- C:\\Windows\\System32\\sc.exe query bufsize= 262144') printf '%s\n' '{' '   "err-data" : "",' '   "exitcode" : 0,' '   "exited" : 1,' '   "out-data" : "\\r\\nSERVICE_NAME: MSSQL$ERP\\r\\nDISPLAY_NAME: SQL Server (ERP)\\r\\n        STATE : 4  RUNNING\\r\\n\\r\\nSERVICE_NAME: S3cretAgent\\r\\nDISPLAY_NAME: W3SVC of S3cret\\r\\n\\r\\nSERVICE_NAME: NTDS\\r\\n"' '}'; exit 0 ;;
+  'guest exec 100 --timeout 15 -- C:\\Windows\\System32\\netstat.exe -a -n -p TCP') printf '%s\n' '{' '   "exitcode" : 0,' '   "exited" : 1,' '   "out-data" : "\\r\\nAktive Verbindungen\\r\\n\\r\\n  Proto  Lokale Adresse         Remoteadresse         Status\\r\\n  TCP    0.0.0.0:135            0.0.0.0:0              ABHÖREN\\r\\n  TCP    0.0.0.0:51433          0.0.0.0:0              ABHÖREN\\r\\n  TCP    10.20.30.13:51433      10.20.30.10:51004      HERGESTELLT\\r\\n  TCP    10.20.30.13:49800      10.20.30.2:389         HERGESTELLT\\r\\n  TCP    10.20.30.13:49801      203.0.113.7:443        HERGESTELLT\\r\\n"' '}'; exit 0 ;;
   *) echo "not asked for: $*" >&2; exit 9 ;;
 esac
 echo '{"id":"mswindows","kernel-release":"20348","machine":"x86_64","name":"Microsoft Windows","pretty-name":"Windows Server 2022 Standard","version":"Microsoft Windows Server 2022","version-id":"2022"}'`,

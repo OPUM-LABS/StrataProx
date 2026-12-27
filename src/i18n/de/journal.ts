@@ -47,6 +47,8 @@ export const journal: Translation<typeof en> = {
   noRights: 'nichts',
   steps: {
     order: 'die Reihenfolge setzen, in der die Gäste starten',
+    look: 'den Blick in VMs erlauben',
+    'look-off': 'den Blick in VMs beenden',
     'guest-start': 'einen Gast starten',
     'guest-reboot': 'einen Gast neu starten',
     'guest-force': 'einen Gast hart ausschalten und wieder starten',

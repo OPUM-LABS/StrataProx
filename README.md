@@ -177,7 +177,7 @@ docker compose logs strataprox              # shows the setup code
   it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
   who may do what, and the firewall rules
 - **Services:** say which VMs are “the ERP”. StrataProx then says what stands still when a server is off, in which order
-  everything starts, and whom to call.
+  everything starts, and whom to call. It suggests them by what runs in the guests and which of them use each other.
 - **Activity, self-hosted only:** a bell on every page rings when something needs you. Behind it you see what is running,
   what waits for your answer and what has finished, and you can have the servers read again from there.
 - **A report every night, self-hosted only:** what is wrong or due, by email or to Gotify, ntfy, Apprise, Slack, Mattermost,

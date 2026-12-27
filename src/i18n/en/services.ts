@@ -14,12 +14,22 @@ export const services = {
   addBad: 'There is a service with this name already.',
   suggest: {
     title: 'These look like one service',
-    text: 'Taken from the names, the pools and the moves of your VMs. Nothing is a service before you say so.',
+    text: 'Taken from the names, the pools and the moves of your VMs, and from who was seen talking to whom. Nothing is a service before you say so.',
     why: {
       pool: 'in one pool of Proxmox VE',
       name: 'their names begin the same',
       moved: 'they moved here together',
     },
+    /** Used by many: a service of its own. `part` = a database or the like. */
+    trade: {
+      logins: 'Logins',
+      names: 'DNS',
+      files: 'Files',
+      mail: 'Mail',
+      part: 'Database',
+    },
+    shared: (what: string, users: number) =>
+      users === 0 ? what : `${what}, used by ${users === 1 ? '1 guest' : `${users} guests`}`,
     take: (name: string) => `Make it the service “${name}”`,
   },
   state: {
@@ -79,6 +89,57 @@ export const services = {
     ha: (names: string) =>
       `Under high availability, so Proxmox VE starts them without an order: ${names}`,
     none: 'None of these VMs was read on a server yet.',
+  },
+  /** What runs in a guest and who uses it, as seen at the last read. */
+  inside: {
+    uses: (from: string, to: string, what: string) => `${from} uses ${to}: ${what}`,
+    port: (n: number) => `port ${n}`,
+    runs: (programs: string) => `Runs ${programs}`,
+    usesThem: (names: string) => `uses ${names}`,
+    usedBy: (names: string) => `used by ${names}`,
+    more: (n: number) => `and ${n} more`,
+  },
+  hints: {
+    title: 'Seen on the servers',
+    text: 'What does not fit your services yet. Take it over, or decline it, and it does not come again.',
+    needs: (service: string, other: string) => `“${service}” seems to need “${other}”.`,
+    add: (guest: string, service: string) => `${guest} seems to belong to “${service}”.`,
+    order: (service: string, order: string) => `“${service}” should start in this order: ${order}.`,
+    take: { needs: 'Note it', add: 'Add it', order: 'Take this order' },
+    decline: 'Not so',
+  },
+  look: {
+    title: 'Look into VMs for better suggestions',
+    intro:
+      'StrataProx can see which programs run in a guest and which guests use each other. Of containers their server tells it. Into a VM StrataProx looks only if you allow it, for each one.',
+    points: [
+      'Linux: the guest agent hands out the list of open connections and the name servers. Nothing is run in the VM.',
+      'Windows: the guest agent runs two commands, with the rights of the system. They only show something and change nothing.',
+      'Only connections to private addresses are read. Names of users, passwords and contents are not.',
+      'It is a look at one moment: what two VMs only do at night can be missing.',
+      'The VM gets a tag in Proxmox VE, which everybody sees there. Take it away, and StrataProx no longer looks into it.',
+    ],
+    windows: 'What is run in Windows',
+    windowsText:
+      'The first shows the services of Windows, of which StrataProx keeps only the known ones, such as SQL Server. The second shows the connections.',
+    oldScript:
+      'The last read did not look into any guest yet. If your servers are connected, update the script under Operation → Connections, then read them again.',
+    which: (host: string) => `Which VMs on ${host}?`,
+    all: 'Choose all',
+    none: 'Choose none',
+    noAgent: (names: string) =>
+      `Not possible without the guest agent, which is switched off for: ${names}`,
+    allowed: (n: number) => (n === 1 ? '1 VM is allowed' : `${n} VMs are allowed`),
+    seen: 'looked into at the last read',
+    waits: 'allowed, but not looked into yet',
+    off: 'is off',
+    failed: {
+      agent: 'its guest agent does not answer',
+      refused:
+        'its guest agent does not allow it. On RHEL and its relatives, reading files is blocked at first; on Windows, running commands may be.',
+    },
+    oneOnly: (tag: string) =>
+      `To end it for one VM only, remove the tag ${tag} from it in Proxmox VE.`,
   },
   rest: {
     title: (n: number) => `In no service (${n})`,

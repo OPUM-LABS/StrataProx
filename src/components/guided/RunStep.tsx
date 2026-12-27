@@ -27,6 +27,7 @@ export function RunStep({
   node,
   host,
   guest,
+  guests,
   primary = false,
   confirm,
   label,
@@ -39,6 +40,8 @@ export function RunStep({
   node: number;
   host: string;
   guest?: number;
+  /** The VMs it is about, when somebody chose them. */
+  guests?: readonly number[];
   /** It is the one thing to do now. */
   primary?: boolean;
   /** Asked before it begins, when something can be lost. */
@@ -87,6 +90,7 @@ export function RunStep({
       project: serializeProject(pickProjectData(projectStore.getState())),
       ...{ kind, step, server: node, address, hostKey, password, locale },
       ...(guest === undefined ? {} : { guest }),
+      ...(guests ? { guests } : {}),
     });
     setScan(null);
     setAsks(false);

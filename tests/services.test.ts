@@ -157,9 +157,9 @@ describe('suggestions', () => {
     const list = [g(101, 'erp-web'), g(102, 'erp-app'), g(103, 'erp-sql'), g(104, 'mail1', 'mail'), g(105, 'mailgw', 'mail'), g(106, 'shop'), g(107, 'shopdb'), g(108, 'test-a'), g(109, 'test-b')]; // prettier-ignore
     const moves = [{ name: 'shop', vmid: 106, dependsOn: 'shopdb, nowhere' }] as never;
     expect(suggest([], list, moves)).toEqual([
-      { name: 'mail', guests: [104, 105], why: 'pool' },
-      { name: 'shop', guests: [107, 106], why: 'moved' },
-      { name: 'ERP', guests: [103, 102, 101], why: 'name' },
+      { name: 'mail', guests: [104, 105], why: 'pool', links: [] },
+      { name: 'shop', guests: [107, 106], why: 'moved', links: [] },
+      { name: 'ERP', guests: [103, 102, 101], why: 'name', links: [] },
     ]);
   });
 
