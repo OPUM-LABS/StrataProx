@@ -1,3 +1,5 @@
+import { filedBefore, isHandedOver } from '../../lib/inUse.ts';
+import { useShown } from '../../store/asItRuns.ts';
 import { countReady } from '../../engine/readiness.ts';
 import { useMemo } from 'react';
 import { provenKeys } from '../../engine/scriptSteps.ts';
@@ -29,8 +31,7 @@ const goToPlan: GoToPlan = (tab, section) => {
 
 /** Where the deployment plan stands, with what the last read proves: the plan ticks it when it is opened. */
 function useWherePlanStands(deploying: boolean) {
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
+  const { config, servers } = useShown();
   const ticked = useProject((s) => s.checklistState);
   const network = useNetworkPlan();
   const plan = useDeploymentPlan();
@@ -82,9 +83,10 @@ export function useHome() {
     planLeft:
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
     loss: countReady(day.ready),
+    refile: filedBefore(project),
   });
   /** Set up; what is left is done once in operation, such as the firewall. */
-  const once = plan.at === 'operate';
+  const once = plan.at === 'operate' || isHandedOver(project);
   return { project, card, facts, day, plan: { ...plan, once }, home };
 }
 export type HomeData = ReturnType<typeof useHome>;

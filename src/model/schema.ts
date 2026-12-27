@@ -1829,6 +1829,8 @@ export const ChangeLogSchema = z.object({
   then: z.object({ remove: z.int().min(1).max(MAX_NODES) }).optional(),
   /** Steps that were not ticked when it was finished. */
   open: z.int().min(0),
+  /** The documents were filed before it, and nobody has filed new ones since. */
+  unfiled: z.literal(true).optional(),
   /** What the user writes about it. */
   note: z.string().max(2000).default(''),
 });

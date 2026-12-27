@@ -1,3 +1,4 @@
+import { guestsBack } from '../engine/changeGuests.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
 import { diffProjects } from '../engine/changePlan.ts';
 import { isDone, type DeploymentPlan } from '../engine/deploymentPlan.ts';
@@ -11,9 +12,12 @@ import { FILED } from './handover.ts';
 
 type InUse = Pick<ProjectData, 'config' | 'deployed'>;
 
-/** The cluster is there: it was imported, or its deployment has ended with everything done. */
+/**
+ * The cluster is there: it was imported, or its deployment has ended with everything done. What is
+ * kept from before a change was in use then.
+ */
 export const isInUse = ({ config, deployed }: InUse): boolean =>
-  config.meta.running === true || deployed?.complete === true;
+  config.meta.running === true || deployed?.complete === true || config.meta.kept !== undefined;
 
 /** The plan of its deployment is a record: signed and filed, or never carried out from here. */
 export const isHandedOver = (
@@ -48,17 +52,25 @@ export function isSetUp(plan: DeploymentPlan, ticks: Record<string, boolean>): b
 }
 
 /**
- * What a copy of a project begins with. Two projects never take the reads of the same servers; and
- * of a cluster StrataProx has set up, only its design goes along, as it runs.
+ * What a copy of a project begins with. Two projects never take the reads of the same servers, nor
+ * remind of the same work on them: of a cluster in use, a copy has how it runs, without the change
+ * and the rounds that are open. Of one StrataProx has set up, only the design goes along.
  */
 export function asTemplate(project: ProjectData): ProjectData {
-  if (!project.deployed?.complete || project.config.meta.running) {
-    const copy = { ...project };
-    delete copy.follows;
-    delete copy.followsBackup;
-    return copy;
+  const copy = { ...project };
+  delete copy.follows;
+  delete copy.followsBackup;
+  if (!isInUse(project)) return copy;
+  const { config, servers } = documentProject(project);
+  const { guests } = guestsBack(project.guests, project.change?.guests);
+  if (config.meta.running) {
+    delete copy.change;
+    delete copy.updateRound;
+    delete copy.nicRound;
+    delete copy.moves;
+    const ticks = Object.entries(project.checklistState).filter(([k]) => !k.startsWith('change.'));
+    return { ...copy, config, servers, guests, checklistState: Object.fromEntries(ticks) };
   }
-  const { config } = documentProject(project);
   return {
     config: {
       ...config,
@@ -71,7 +83,7 @@ export function asTemplate(project: ProjectData): ProjectData {
     checklistState: {},
     servers: {},
     // Those that were found on the servers are not planned here.
-    guests: project.guests
+    guests: guests
       .filter((g) => !g.adopted)
       .map((g) => {
         const planned = { ...g };
@@ -80,3 +92,7 @@ export function asTemplate(project: ProjectData): ProjectData {
       }),
   };
 }
+
+/** The change that was finished after the documents were filed: they describe the cluster before it. */
+export const filedBefore = ({ history }: Pick<ProjectData, 'history'>): string | undefined =>
+  history?.findLast((h) => h.unfiled)?.name;

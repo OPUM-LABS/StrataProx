@@ -47,6 +47,8 @@ export const home: Translation<typeof en> = {
     toDesign: 'Die ganze Prüfung der Planung',
     toOperation: 'Alles davon unter Betrieb',
     plan: 'Als Nächstes im Bereitstellungsplan',
+    refile: (change) => `Leg die Dokumentation neu ab: „${change}“ hat den Cluster geändert`,
+    refileText: 'Was abgelegt ist, beschreibt den Cluster davor, auch das Notfallblatt auf Papier.',
     once: 'Noch einmalig zu tun',
     waits: (name, until) => `Die Änderung „${name}“ wartet bis ${until}`,
   },

@@ -10,7 +10,7 @@ import { documentProject } from './report/documentProject.ts';
 type Deployed = Partial<Pick<ProjectData, 'deployed'>>;
 
 export const builtConfig = (config: ProjectConfig, { deployed }: Deployed): ProjectConfig =>
-  deployed?.complete && !config.meta.running
+  (deployed?.complete || config.meta.kept) && !config.meta.running
     ? { ...config, meta: { ...config.meta, running: true, unread: [], built: true } }
     : config;
 

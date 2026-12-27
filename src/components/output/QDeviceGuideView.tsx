@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { AlertTriangle, BookOpen, Vote } from 'lucide-react';
 import { useMemo } from 'react';
 import {
@@ -8,7 +9,6 @@ import {
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
@@ -33,7 +33,7 @@ const EXPLAINS = new Set(['how', 'witness', 'ha']);
 /** QDevice / 2-node HA guide. `explain`: in the design, only what helps to decide, without commands. */
 export function QDeviceGuideView({ explain = false }: { explain?: boolean }) {
   const locale = useLocale();
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const plan = useNetworkPlan();
   const guide = useMemo(() => qdeviceGuide(config, plan, locale), [config, plan, locale]);
   const tone = TONE[guide.applicability];

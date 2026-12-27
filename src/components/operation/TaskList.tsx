@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import {
   CalendarCheck,
   CalendarClock,
@@ -42,7 +43,7 @@ function Row({ routine }: { routine: Routine }) {
   const { step, every, last, due, state, entry } = routine;
   const v = useT().output.view;
   const { guided } = useT();
-  const usesPbs = useProject((s) => derive(s.config).usesPbs);
+  const usesPbs = derive(useShown(true).config).usesPbs;
   const o = useT().output.operation;
   const dates = useDateLocale();
   const locale = useLocale();

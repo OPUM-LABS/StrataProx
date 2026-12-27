@@ -94,7 +94,7 @@ export function useForecast(): CheckLine[] {
 }
 
 export function useRoutines(): Routine[] {
-  const plan = useDeploymentPlan();
+  const plan = useDeploymentPlan(true);
   const done = useProject((s) => s.routinesDone);
   const log = useProject((s) => s.taskLog);
   const today = localDay(new Date(useNow()));
@@ -103,7 +103,7 @@ export function useRoutines(): Routine[] {
 
 /** Accepted risks with a day to look at them again, as tasks. */
 export function useRiskRoutines(): Routine[] {
-  const { findings } = useEvaluation();
+  const { findings } = useEvaluation(undefined, true);
   const locale = useLocale();
   const today = localDay(new Date(useNow()));
   return useMemo(() => riskRoutines(findings, today, locale), [findings, today, locale]);
@@ -113,7 +113,7 @@ export function useRiskRoutines(): Routine[] {
 export function useAttention(): { due: number; problems: number } {
   const state = useClusterState();
   const due = dueNow(useRoutines()).length + dueNow(useRiskRoutines()).length;
-  const { findings } = useEvaluation();
+  const { findings } = useEvaluation(undefined, true);
   const problems = problemsOf(state).length + liveWarnings(findings).length;
   return { due, problems: state.stale ? 0 : problems };
 }

@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { derive } from '../../model/derive.ts';
 import { DesignUnfinished, LookAheadBar } from './DesignFirst.tsx';
 import { OrderView } from './OrderView.tsx';
@@ -125,7 +126,7 @@ export function OutputView(props: OutputViewProps) {
 }
 
 function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
   const reset = useProject((s) => s.resetChecklist);

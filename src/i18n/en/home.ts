@@ -46,6 +46,9 @@ export const home = {
     toDesign: 'All of the design check',
     toOperation: 'All of it under Operation',
     plan: 'Next in the deployment plan',
+    refile: (change: string) => `File the documentation again: “${change}” changed the cluster`,
+    refileText:
+      'What was filed describes the cluster before it, and so does the emergency sheet on paper.',
     once: 'Still to do once',
     waits: (name: string, until: string) => `The change “${name}” waits until ${until}`,
   },

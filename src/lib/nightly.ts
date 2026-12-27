@@ -22,8 +22,11 @@ import { entryTexts, withLog } from './taskLog.ts';
  * the same project, so neither overwrites the other. Pure.
  */
 
-const planOf = (p: ProjectData, locale: Locale) =>
-  buildDeploymentPlan(p.config, planNetwork(p.config), locale, p.servers);
+/** Its tasks are those of the cluster as it runs: what a change will bring needs nobody yet. */
+const planOf = (p: ProjectData, locale: Locale) => {
+  const { config, servers } = runningState(p);
+  return buildDeploymentPlan(config, planNetwork(config), locale, servers);
+};
 
 /**
  * The project with an entry in its log for each task that is due and that the read shows as
@@ -109,8 +112,9 @@ export function nightReport(
 ): NightReport {
   const today = localDay(now);
   const state = operationOf(project, now.getTime(), locale);
+  const runs = runningState(project);
   const { findings } = evaluate(
-    ...[builtConfig(project.config, project), project.riskAcceptances, undefined, locale, project.servers, project.guests] as const, // prettier-ignore
+    ...[builtConfig(runs.config, project), project.riskAcceptances, undefined, locale, runs.servers, project.guests] as const, // prettier-ignore
   );
   const routines = routinesOf(
     planOf(project, locale).operate,

@@ -89,6 +89,7 @@ export function handoverList({
   signed,
   running,
   change,
+  outdated = false,
 }: {
   plan: DeploymentPlan;
   ticks: Record<string, boolean>;
@@ -105,6 +106,8 @@ export function handoverList({
   running: boolean;
   /** A change is open: neither the cluster nor its documents are as they will be. */
   change: boolean;
+  /** A change was finished after the documents were filed. */
+  outdated?: boolean;
 }): HandoverItem[] {
   const tests = plan.verify.filter(isTest);
   // Without a guest there is no backup to look at or to restore: that waits for the first one.
@@ -139,10 +142,10 @@ export function handoverList({
   // The record holds the results of the tests, and what is filed is the signed record.
   const first = list.find((i) => !i.done && ['change', 'steps', 'tests'].includes(i.id))?.id;
   list.push({ id: 'record', done: signed, count: none, ...(first ? { after: first } : {}) });
-  if (!running)
+  if (!running || outdated)
     list.push({
       ...{ id: 'filed', count: none },
-      done: plan.verify.some((s) => s.id === FILED && ticked(s.key)),
+      done: !outdated && plan.verify.some((s) => s.id === FILED && ticked(s.key)),
       ...(signed ? {} : { after: 'record' as const }),
     });
   return list;

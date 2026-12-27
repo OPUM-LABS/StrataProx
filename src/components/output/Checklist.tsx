@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { RotateCcw } from 'lucide-react';
 import { useMemo } from 'react';
 import {
@@ -17,7 +18,7 @@ import { StepText } from '../ui/StepText.tsx';
 /** Interactive, ordered implementation checklist (PLAN.md §8). */
 export function Checklist() {
   const locale = useLocale();
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const reset = useProject((s) => s.resetChecklist);

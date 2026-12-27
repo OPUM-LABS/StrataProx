@@ -22,7 +22,8 @@ import { AccessView } from './components/access/AccessView.tsx';
 import { ProjectsView } from './components/projects/ProjectsView.tsx';
 import { CustomersView } from './components/customers/CustomersView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
-import { isHandedOver } from './lib/inUse.ts';
+import { isHandedOver, isInUse } from './lib/inUse.ts';
+import { AsItRuns } from './store/asItRuns.ts';
 import { HeldEdit } from './components/change/HeldEdit.tsx';
 import { Settle } from './components/output/Settle.tsx';
 import { ForeignRead } from './components/layout/ForeignRead.tsx';
@@ -254,6 +255,16 @@ export default function App() {
   const operation = operationPage(route.view);
   // A running cluster hands over with its documents; its plan is for another cluster like it.
   const handsOver = runs && route.view === 'output' && route.tab === 'export';
+  /**
+   * These are about the cluster as it runs, also while a change is open. The design and the
+   * change itself show its target, and what is ordered for it.
+   */
+  const asItRuns =
+    isInUse(live) &&
+    (operation !== null ||
+      route.view === 'home' ||
+      route.view === 'docs' ||
+      (route.view === 'output' && route.tab !== 'order'));
   // Pages that are not about the open project, or need all the width.
   const fullWidth =
     route.view === 'home' ||
@@ -301,7 +312,7 @@ export default function App() {
 
   if (arriving) return <p className="p-6 text-sm">{t.projects.versions.loading}</p>;
   return (
-    <>
+    <AsItRuns value={asItRuns}>
       <div className="flex min-h-screen flex-col print:hidden">
         <a
           href="#main"
@@ -609,6 +620,6 @@ export default function App() {
       <WayBack key={`way ${activeId}`} route={route} />
       <PageTitle route={route} making={making} />
       <PageFileDrop onFiles={dropFiles} />
-    </>
+    </AsItRuns>
   );
 }

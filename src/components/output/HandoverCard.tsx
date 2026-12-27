@@ -1,3 +1,4 @@
+import { filedBefore } from '../../lib/inUse.ts';
 import { ArrowRight, FileArchive, FileType } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { handoverPackage, handoverRecord, packageName } from '../../engine/handoverPackage.ts';
@@ -57,6 +58,9 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   const running = useProject((s) => s.config.meta.running === true);
   const built = useProject((s) => s.deployed?.complete === true);
   const change = useProject((s) => s.change !== undefined);
+  /** The change that came after the documents were filed. */
+  const since = useProject(filedBefore);
+  const fileAgain = useProject((s) => s.fileAgain);
   const setStep = useProject((s) => s.setChecklistStep);
   const setSigned = useProject((s) => s.setRecordSigned);
   const { counts, findings } = useEvaluation();
@@ -87,6 +91,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   }, [project, now]);
   const list = handoverList({
     ...{ plan, ticks, routinesDone, running, change, deployment, ready },
+    outdated: since !== undefined,
     signed: signed !== undefined,
     findings: counts.critical + counts.warning,
   });
@@ -158,7 +163,7 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
       else onGo('node');
     },
     record: () => setSigned(localDay()),
-    filed: () => setStep(FILED, true),
+    filed: () => (since === undefined ? setStep(FILED, true) : fileAgain()),
   };
   const undo: Partial<Record<HandoverId, () => void>> = {
     record: () => setSigned(null),
@@ -206,7 +211,9 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                     {waits
                       ? t.after(t.items[item.after!].title)
                       : !item.done
-                        ? x.open(...item.count)
+                        ? item.id === 'filed' && since !== undefined
+                          ? t.items.filed.outdated(since)
+                          : x.open(...item.count)
                         : item.id === 'record' && signed
                           ? t.signedOn(showDay(signed, dates))
                           : x.done}
@@ -235,7 +242,13 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                       go[item.id]();
                     }}
                   >
-                    {item.id === 'filed' ? t.tick : item.id === 'record' ? t.isSigned : t.go}
+                    {item.id === 'filed'
+                      ? since === undefined
+                        ? t.tick
+                        : t.items.filed.again
+                      : item.id === 'record'
+                        ? t.isSigned
+                        : t.go}
                     <span className="sr-only">: {x.title}</span>
                   </Button>
                 )}

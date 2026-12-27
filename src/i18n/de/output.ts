@@ -220,6 +220,8 @@ export const output: Translation<typeof en> = {
       again: 'Noch einmal von vorn einrichten',
       againText:
         'Nur für einen Cluster, der weggeworfen und neu gebaut wird. Die Planung ist dann wieder ein Plan und lässt sich frei bearbeiten. Auf den Servern passiert nichts.',
+      againBlocked: (change) =>
+        `Die Änderung „${change}“ ist offen. Schliess sie zuerst ab oder brich sie ab: Sie ist für den Cluster, wie er läuft.`,
     },
     eyebrow: 'Bereitstellungsplan',
     verifyNoBackup: 'Nachweisen, dass Ausfälle überstanden werden.',
@@ -1008,6 +1010,9 @@ export const output: Translation<typeof en> = {
           done: 'Abgelegt.',
           open: () =>
             'Leg das Paket unten mit dem unterschriebenen Protokoll ab, und bewahre Passwörter und Schlüssel im Tresor auf.',
+          outdated: (change) =>
+            `Die Änderung „${change}“ kam nach dem, was abgelegt ist. Lade das Paket unten noch einmal herunter, leg es ab und druck das Notfallblatt neu.`,
+          again: 'Ist neu abgelegt',
         },
       },
     },

@@ -118,7 +118,10 @@ export const isInUse = ({
   change,
   deployed,
 }: Pick<ProjectData, 'config' | 'change' | 'deployed'>): boolean =>
-  config.meta.running === true || change !== undefined || deployed?.complete === true;
+  config.meta.running === true ||
+  change !== undefined ||
+  deployed?.complete === true ||
+  config.meta.kept !== undefined;
 
 /** What the files of a cluster in use are. */
 function readme({ config, change }: ProjectData, locale: Locale, now: Date): string {

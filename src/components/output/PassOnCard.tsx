@@ -29,7 +29,7 @@ const LINK = 'font-medium text-accent-700 underline underline-offset-2 dark:text
 export function PassOnCard() {
   const state = useProject((s) => s);
   const { config, change } = state;
-  const network = useNetworkPlan();
+  const network = useNetworkPlan(false);
   const ui = useLocale();
   const locale = config.report.language ?? ui;
   const p = useT().output.export.passOn;

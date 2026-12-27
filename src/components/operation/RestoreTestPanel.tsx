@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { candidates, testedCount } from '../../engine/restoreTest.ts';
@@ -13,8 +14,7 @@ const SHOWN = 5;
 export function RestoreTestPanel() {
   const t = useT().guided.restore;
   const dates = useDateLocale();
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
+  const { config, servers } = useShown(true);
   const tests = useProject((s) => s.restoreTests);
   const list = useMemo(() => candidates(config, servers, tests), [config, servers, tests]);
   if (config.backup.solution === 'none') return null;

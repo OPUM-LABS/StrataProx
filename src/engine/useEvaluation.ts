@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useLocale } from '../i18n/index.ts';
+import { useShown } from '../store/asItRuns.ts';
 import { useProject } from '../store/projectStore.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { builtConfig } from './asBuilt.ts';
@@ -9,12 +10,13 @@ import { evaluate, type Evaluation } from './rulesEngine.ts';
 export function useEvaluation(
   /** Another state than the open project's, e.g. the cluster before an open change. */
   other?: ProjectConfig,
+  /** The cluster as it runs, as for the network plan. */
+  running?: boolean,
 ): Evaluation {
-  const open = useProject((s) => s.config);
+  const { config: open, servers } = useShown(running);
   const deployed = useProject((s) => s.deployed);
   const config = useMemo(() => builtConfig(other ?? open, { deployed }), [other, open, deployed]);
   const acceptances = useProject((s) => s.riskAcceptances);
-  const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const locale = useLocale();
   return useMemo(

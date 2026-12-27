@@ -1,3 +1,4 @@
+import { cephRelease } from './cephCapacity.ts';
 import type { Approval, ProjectConfig, ProjectData } from '../model/schema.ts';
 import { documentConfig } from './report/documentProject.ts';
 import { changedKeys } from './whatChanged.ts';
@@ -20,7 +21,11 @@ type Approved = Pick<ProjectData, 'config'> &
 const ASIDE = ['meta', 'report', 'install', 'operations', 'order'];
 function subject(config: ProjectConfig, guests: ProjectData['guests'] | undefined): ProjectData {
   const { meta, order } = config;
-  const design = Object.fromEntries(Object.entries(config).filter(([k]) => !ASIDE.includes(k)));
+  const { storage } = config;
+  // A change writes down which Ceph there is; that is no other design.
+  const ceph = { ...storage.ceph, release: cephRelease(config) };
+  const said = { ...config, storage: { ...storage, ceph } };
+  const design = Object.fromEntries(Object.entries(said).filter(([k]) => !ASIDE.includes(k)));
   const { pveVersion, purpose, answers } = meta;
   const { intro, customer, company } = config.report;
   const parts = order && { ...order, delivery: undefined };

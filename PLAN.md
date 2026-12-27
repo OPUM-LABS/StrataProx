@@ -1121,6 +1121,15 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **While a change is open, the cluster runs as before it** (asked 2026-12-27, second check of the workflow: many places took the target of an open change for the cluster of today):
+  - \[x] Tasks, reminders, the nightly mail, Home, the project list and the record of the deployment go by the cluster as it runs (`src/store/asItRuns.ts`); the design, the change and the order show the target
+  - \[x] A cluster in use never says "Being set up" again, neither during a change nor after it; what a finished change has set up is no open step
+  - \[x] "Set it up again from the beginning" waits until the open change is finished or cancelled
+  - \[x] Starting or cancelling a change does not end the approval; a finished one that changes the design does
+  - \[x] The state kept from before a change is a cluster in use: no setup scripts in its files, and a copy of it is a plan
+  - \[x] After a change, the handover and Home ask for the documentation to be filed again
+  - \[x] A copy of an imported cluster goes without the open change and the open rounds
+  - \[ ] A change can still be started before the deployment has ended; unplanned edits during a deployment are decided first
 - ✅ **A cluster that StrataProx has set up is one in use everywhere** (asked 2026-12-27, after a first check of the whole workflow: six places still took it for a plan):
   - \[x] One rule for all of them, `src/engine/asBuilt.ts`: it counts as running, with nothing unconfirmed; worked out each time, never saved
   - \[x] "Download all files" holds no setup script and no installer file any more, but the documentation, the network lists and the emergency sheet, as for an imported cluster

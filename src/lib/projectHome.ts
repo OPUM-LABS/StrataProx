@@ -34,6 +34,8 @@ export type HomeItem =
   | { kind: 'warning'; finding: Finding }
   /** The deployment plan has something left; its own guide says what. */
   | { kind: 'plan' }
+  /** The documents were filed before this change. */
+  | { kind: 'refile'; change: string }
   /** The design lacks it. */
   | { kind: 'design'; item: OpenItem }
   /** What the design check says about a cluster that runs with it anyway. */
@@ -60,6 +62,8 @@ export interface HomeInput {
   warnings: readonly Finding[];
   /** The steps of the plan are not all done, and it is this cluster that is set up with it. */
   planLeft: boolean;
+  /** The last change since the documents were filed. */
+  refile?: string | undefined;
   design: readonly OpenItem[];
   loss: { open: number; total: number };
 }
@@ -119,6 +123,7 @@ function homeItems(p: HomeInput): HomeItem[] {
     ...(p.due > 0 ? [{ kind: 'due', count: p.due } as const] : []),
     ...changes.map(round),
     ...plan,
+    ...(p.refile === undefined ? [] : [{ kind: 'refile', change: p.refile } as const]),
     ...lines('week'),
     ...(p.doubt ? [] : p.warnings.map((finding): HomeItem => ({ kind: 'warning', finding }))),
     ...(critical + warnings > 0 ? [{ kind: 'findings', critical, warnings } as const] : []),

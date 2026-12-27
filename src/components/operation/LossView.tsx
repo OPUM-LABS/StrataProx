@@ -1,8 +1,8 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { derive } from '../../model/derive.ts';
-import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ServicesBack } from '../services/ServicesBack.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -16,7 +16,7 @@ import { RestoreTestPanel } from './RestoreTestPanel.tsx';
 export function LossView() {
   const t = useT();
   const o = t.output.operation;
-  const pbs = useProject((s) => derive(s.config).usesPbs);
+  const pbs = derive(useShown(true).config).usesPbs;
   return (
     <OperationPage title={o.loss} intro={o.lossText}>
       <BringBack />

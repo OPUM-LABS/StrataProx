@@ -1,3 +1,4 @@
+import { isInUse } from './inUse.ts';
 import { builtConfig } from '../engine/asBuilt.ts';
 import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan, planProgress } from '../engine/deploymentPlan.ts';
@@ -46,8 +47,12 @@ export function projectCard(
   locale: Locale,
   deploying = false,
 ): ProjectCard {
-  const { config, servers, checklistState, riskAcceptances, guests } = project;
-  const running = runningState(project).config;
+  const { checklistState, riskAcceptances, guests } = project;
+  const inUseNow = isInUse(project);
+  const runs = runningState(project);
+  const running = runs.config;
+  // Before that, a change is a part of the plan.
+  const { config, servers } = inUseNow ? runs : project;
   const plan = buildDeploymentPlan(config, planNetwork(config), locale, servers);
   const { counts, score, findings } = evaluate(
     ...([
@@ -60,10 +65,10 @@ export function projectCard(
     ] as const),
   );
   const progress = planProgress(plan, checklistState);
-  const inUse = isBuilt(running, servers, checklistState, project.deployed);
+  const inUse = isBuilt(running, runs.servers, checklistState, project.deployed);
   // The checks afterwards may stay open; the steps before them make the cluster.
   const setup = planProgress({ ...plan, verify: [] }, checklistState);
-  const finished = running.meta.running === true || setup.done === setup.total;
+  const finished = inUseNow || setup.done === setup.total;
   const state: ProjectState =
     inUse && finished && !deploying
       ? 'running'

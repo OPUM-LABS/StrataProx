@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { deviceLabel } from '../../engine/deviceList.ts';
 import { deviceName } from '../../model/naming.ts';
 import { PartCard, type ChosenPart } from './PartCard.tsx';
@@ -53,7 +54,6 @@ import {
 import { SignMark } from './SignMark.tsx';
 import { TrafficLegend } from './TrafficLegend.tsx';
 import { repairFor } from '../../engine/changePlan.ts';
-import { useProject } from '../../store/projectStore.ts';
 
 const STROKE: Record<Tone, string> = {
   vm: 'stroke-traffic-vm',
@@ -109,8 +109,7 @@ interface Props {
 /** Live topology of the planned cluster, redrawn from the store on every change. */
 export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLeave }: Props) {
   const locale = useLocale();
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
+  const { config, servers } = useShown();
   const plan = useNetworkPlan();
   // Laid out for the real width, so text keeps its size in the narrow wizard column too.
   const figure = useRef<HTMLElement>(null);
@@ -405,7 +404,7 @@ function Part({
   choose?: (key: string, label: string, target: Target | null, el: Element) => void;
   children: ReactNode;
 }) {
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const t = useT().engine.topology.signs;
   const target = targetOf(id, config);
   const key = choose ? nameKeyOf(id, config) : null;
@@ -859,7 +858,7 @@ const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> 
 /** What the simulated switch failure does: the verdict, then each effect, worst first. */
 function FailureReport({ failure }: { failure: FailureSim }) {
   const t = useT().engine.topology.failure;
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const repair = repairFor(config, failure.scenario);
   const ok = failure.verdict === 'ok';
   const box =

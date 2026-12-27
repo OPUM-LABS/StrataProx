@@ -1,3 +1,4 @@
+import { goToElement } from '../../lib/focusField.ts';
 import { ArrowRight, CircleCheck, CircleHelp, Construction, OctagonAlert, TriangleAlert } from 'lucide-react'; // prettier-ignore
 import { useMemo } from 'react';
 import { openItemText } from '../../engine/openItems.ts';
@@ -158,6 +159,11 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
         };
       case 'plan':
         return { tone: 'unknown', title: plan.title, text: plan.text, go: plan.go, label: next.goOn }; // prettier-ignore
+      case 'refile':
+        return {
+          ...{ tone: 'warn', title: open.refile(item.change), text: open.refileText },
+          ...{ go: () => goToElement(toHash({ view: 'output', tab: 'export' }), ['[data-section="plan-handover"]']), label: next.show }, // prettier-ignore
+        };
       case 'design': {
         const { title, text } = openItemText(item.item, t);
         const bad = item.item.kind === 'finding' && item.item.severity === 'critical';

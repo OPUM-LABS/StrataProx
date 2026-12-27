@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { untouched } from '../../lib/untouched.ts';
 import {
   AlertOctagon,
@@ -48,7 +49,7 @@ interface SummaryProps {
 export function Summary({ progress: given, onResetProgress, open: left }: SummaryProps = {}) {
   const locale = useLocale();
   const dates = useDateLocale();
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const checklistState = useProject((s) => s.checklistState);
   const evaluation = useEvaluation();
   const plan = useNetworkPlan();

@@ -220,6 +220,8 @@ export const output = {
       again: 'Set it up again from the beginning',
       againText:
         'Only for a cluster that is thrown away and built anew. The design is a plan again then and can be edited freely. Nothing happens on the servers.',
+      againBlocked: (change: string) =>
+        `The change “${change}” is open. Finish or cancel it first: it is for the cluster as it runs.`,
     },
     eyebrow: 'Deployment plan',
     verifyNoBackup: 'Prove that failures are survived.',
@@ -975,6 +977,9 @@ export const output = {
           done: 'Filed.',
           open: () =>
             'File the package below with the signed record, and keep passwords and keys in your vault.',
+          outdated: (change: string) =>
+            `The change “${change}” came after what was filed. Download the package below again, file it, and print the emergency sheet anew.`,
+          again: 'It is filed again',
         },
       },
     },

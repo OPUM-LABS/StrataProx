@@ -17,6 +17,8 @@ export function PlanEnded({
 }) {
   const t = useT().output.view.ended;
   const dates = useDateLocale();
+  const c = useT().projects.change;
+  const change = useProject((s) => s.change !== undefined);
   const at = useProject((s) => s.deployed?.at);
   const cluster = useProject((s) => s.config.cluster);
   const day = at ? new Date(at).toLocaleDateString(dates, { dateStyle: 'medium' }) : '';
@@ -45,7 +47,9 @@ export function PlanEnded({
           >
             {t.toOperation}
           </Button>
-          <Button onClick={() => openPage({ view: 'change' })}>{t.toChange}</Button>
+          <Button onClick={() => openPage({ view: 'change' })}>
+            {change ? c.open : t.toChange}
+          </Button>
         </div>
       </section>
       {children}
@@ -56,18 +60,23 @@ export function PlanEnded({
 /** The way back, for a cluster that is set up from the beginning once more. */
 export function StartOver({ onReset }: { onReset: () => void }) {
   const t = useT().output;
+  const change = useProject((s) => s.change?.name);
   const [open, setOpen] = useState(false);
   return (
     <details className="text-sm" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">{t.view.ended.again}</summary>
       <p className="mt-2 max-w-prose">{t.view.ended.againText}</p>
-      <Button
-        className="mt-2"
-        variant="danger"
-        onClick={() => window.confirm(t.checklist.confirmReset) && onReset()}
-      >
-        {t.checklist.reset}
-      </Button>
+      {change === undefined ? (
+        <Button
+          className="mt-2"
+          variant="danger"
+          onClick={() => window.confirm(t.checklist.confirmReset) && onReset()}
+        >
+          {t.checklist.reset}
+        </Button>
+      ) : (
+        <p className="mt-2 max-w-prose font-medium">{t.view.ended.againBlocked(change)}</p>
+      )}
     </details>
   );
 }

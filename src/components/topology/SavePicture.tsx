@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { exportTopologySvg } from '../../engine/topologySvg.ts';
@@ -6,14 +7,12 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { downloadBytes } from '../../lib/download.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { svgToPng } from '../../lib/svgPng.ts';
-import { useProject } from '../../store/projectStore.ts';
 
 /** Saves the drawing where it is shown, as the picture that is in the documents: light and whole. */
 export function SavePicture() {
   const t = useT().wizard.topology;
   const locale = useLocale();
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
+  const { config, servers } = useShown();
   const plan = useNetworkPlan();
   const [state, setState] = useState<'busy' | 'failed' | null>(null);
   const save = async () => {

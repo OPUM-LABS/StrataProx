@@ -1,7 +1,8 @@
+import { FILED } from '../lib/handover.ts';
 import { stable } from '../lib/mergeProjects.ts';
-import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
+import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
-import { isSettled, isWork } from '../lib/inUse.ts';
+import { isInUse, isSettled, isWork } from '../lib/inUse.ts';
 import { withPortSettings } from '../model/nicNames.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
@@ -263,6 +264,9 @@ export interface ProjectState extends ProjectData {
    * of `stepKeys` go too: they were of the old installation.
    */
   setOutdated: (nodes: number[], outdated: boolean, stepKeys?: string[]) => void;
+  /** The documents were filed again after a change. */
+  fileAgain: () => void;
+  /** Not while a change of a cluster in use is open. */
   resetChecklist: () => void;
   /** Keeps what came out of a test of the Verify stage; passed, its step is ticked. */
   recordTest: (stepId: string, result: TestResult['result'], note: string, at?: string) => void;
@@ -449,9 +453,7 @@ function setUpSince(
 ): Record<string, boolean> {
   const keys = (c: Config) => {
     const p = buildDeploymentPlan(c, planNetwork(c), 'en', servers);
-    return [...p.prepare, ...p.perNode.flat(), ...p.cluster]
-      .filter((s) => s.kind !== 'check')
-      .map((s) => s.key);
+    return [...p.prepare, ...p.perNode.flat(), ...p.cluster].map((s) => s.key);
   };
   const had = new Set(keys(before));
   return Object.fromEntries(keys(after).flatMap((k) => (had.has(k) ? [] : [[k, true]])));
@@ -981,7 +983,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             });
             followGuests();
           },
-          resetChecklist: () =>
+          fileAgain: () =>
+            set((s) => ({
+              checklistState: { ...s.checklistState, [FILED]: true },
+              history: s.history?.map((h) => {
+                const filed = { ...h };
+                delete filed.unfiled;
+                return filed;
+              }),
+            })),
+          resetChecklist: () => {
+            // The change would be left without the cluster it is for.
+            if (get().change && isInUse(get())) return;
             set({
               checklistState: {},
               testResults: undefined,
@@ -990,7 +1003,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               taskLog: undefined,
               // It is set up from the beginning: the design is a plan again.
               deployed: undefined,
-            }),
+            });
+          },
           recordTest: (stepId, result, note, at = now().toISOString()) =>
             set((s) => ({
               // The routine asks for the same: done once, its turn is a quarter later.
@@ -1383,9 +1397,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...(s.deployed?.complete ? setUpSince(s.change.before, s.config, s.servers) : {}),
             };
             set({
-              history: [...(s.history ?? []), changeLog(s.config, s.change, at, open, facts)].slice(
-                -MAX_HISTORY,
-              ),
+              history: [
+                ...(s.history ?? []),
+                {
+                  ...changeLog(s.config, s.change, at, open, facts),
+                  // What was filed describes the cluster before it.
+                  ...(s.recordSigned || isDone(s.checklistState, FILED)
+                    ? { unfiled: true as const }
+                    : {}),
+                },
+              ].slice(-MAX_HISTORY),
             });
             set(
               was.deployment === 'cluster' && was.nodeCount > count

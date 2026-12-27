@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { provenKeys, stepsDoneIn, tellsSteps } from '../../engine/scriptSteps.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -15,8 +16,7 @@ import { projectStore, useProject } from '../../store/projectStore.ts';
 export function usePlanTicks(
   deployment: Deployment | null,
 ): Pick<VerifyReport, 'failing' | 'reasons'> {
-  const config = useProject((s) => s.config);
-  const servers = useProject((s) => s.servers);
+  const { config, servers } = useShown();
   const tick = useProject((s) => s.tickSteps);
   const ticks = useProject((s) => s.checklistState);
   const acceptances = useProject((s) => s.riskAcceptances);

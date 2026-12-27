@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import {
   CalendarCheck,
   Database,
@@ -15,7 +16,6 @@ import { useT } from '../../i18n/index.ts';
 import type { OperationView } from '../../lib/places.ts';
 import { hasService } from '../../lib/service.ts';
 import { hasCeph } from '../../model/extraStorage.ts';
-import { useProject } from '../../store/projectStore.ts';
 import { PageRail } from '../ui/PageRail.tsx';
 import { useOperationCounts } from './useOperationCounts.ts';
 
@@ -24,7 +24,7 @@ export function OperationRail({ current }: { current: OperationView }) {
   const t = useT();
   const o = t.output.operation;
   const n = useOperationCounts(current);
-  const ceph = useProject((s) => hasCeph(s.config));
+  const ceph = hasCeph(useShown(true).config);
   const holes = (n.security?.attacked ?? 0) + n.devices;
   return (
     <PageRail

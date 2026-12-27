@@ -1,3 +1,4 @@
+import { useShown } from '../../store/asItRuns.ts';
 import { hostName } from '../../model/naming.ts';
 import { Cable, Info } from 'lucide-react';
 import { addressList, networkName } from '../../engine/addressPlan.ts';
@@ -7,7 +8,6 @@ import { groupTitle, planNotes, portGroups, trafficPorts } from '../../engine/pe
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { useProject } from '../../store/projectStore.ts';
 
 const th = 'px-3 py-2 text-left text-xs font-medium text-slate-600 dark:text-slate-400';
 const td = 'px-3 py-2 align-top';
@@ -15,7 +15,7 @@ const td = 'px-3 py-2 align-top';
 /** Network & VLAN allocation matrix (PLAN.md §9). */
 export function NetworkMatrix() {
   const locale = useLocale();
-  const config = useProject((s) => s.config);
+  const { config } = useShown();
   const plan = useNetworkPlan();
   const t = useT();
   const roleLabel = (role: keyof typeof t.common.labels.trafficRole) =>
