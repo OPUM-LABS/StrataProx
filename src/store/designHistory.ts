@@ -125,10 +125,12 @@ export function createDesignHistory(
 
   const stop = store.subscribe((to, from) => {
     if (busy || to === from) return;
-    // Another project, a read of the servers, or a change of the cluster that begins or ends.
+    // Another project, a read of the servers, a change of the cluster that begins or ends, or the
+    // end of its deployment.
     if (
       to.servers !== from.servers ||
       to.history !== from.history ||
+      to.deployed !== from.deployed ||
       !to.change !== !from.change ||
       (to as Shown).preparing?.id !== (from as Shown).preparing?.id ||
       to.config.meta.createdAt !== from.config.meta.createdAt ||

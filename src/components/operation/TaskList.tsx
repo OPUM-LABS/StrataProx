@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { isProvable } from '../../engine/readTasks.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
+import { recordedBy, rememberRecordedBy, signedInAs } from '../../lib/recordedBy.ts';
 import { localDay, type Routine } from '../../lib/routines.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
 import { derive } from '../../model/derive.ts';
@@ -136,7 +136,7 @@ function Row({ routine }: { routine: Routine }) {
         ) : state === 'waits' ? null : (
           <Button
             variant={urgent ? 'primary' : 'secondary'}
-            onClick={() => record(step.key, today, { title: step.title, who: recordedBy() })}
+            onClick={() => record(step.key, today, { title: step.title, who: signedInAs() })}
           >
             {v.routines.doneToday}
             <span className="sr-only">: {step.title}</span>

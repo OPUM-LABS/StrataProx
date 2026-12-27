@@ -52,6 +52,9 @@ import { CheckPanel } from './CheckPanel.tsx';
 import { OpenSteps } from './OpenSteps.tsx';
 import { PassOnCard } from './PassOnCard.tsx';
 import { ReadAgain } from './ReadAgain.tsx';
+import { isHandedOver } from '../../lib/inUse.ts';
+import { PlanEnded, StartOver } from './PlanEnded.tsx';
+import { StepsLocked } from './stepsLocked.ts';
 import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
@@ -136,6 +139,10 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   /** A running cluster was not built from this plan: it is only opened to build another one. */
   const [second, setSecond] = useState(false);
   const closed = config.meta.running === true && !second && RUNNING_TABS.includes(tab);
+  /** Its deployment has ended with everything done: these pages are a record then. */
+  const ended = useProject((s) => s.deployed?.complete === true);
+  const settled = ended && !config.meta.running;
+  const over = useProject(isHandedOver);
   const nodeIndex = Math.min(selected, plan.nodes.length);
   const guide = useMemo(() => qdeviceGuide(config, network), [config, network]);
   const suggestGuide =
@@ -210,7 +217,6 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   /** The deployment runs the backup server's script too. */
   const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));
   /** Its scripts are through; a step of theirs still open was left out. */
-  const ended = useProject((s) => s.deployed?.complete === true);
   const signed = useProject((s) => s.recordSigned !== undefined);
   const ran = deployment ? (deploying?.allDone ?? false) : ended;
   const nodeLeft = openSteps(plan, state, false).filter((o) => o.stage === 'node').length;
@@ -252,338 +258,363 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <header>
-        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          {t.output.view.eyebrow} · {config.meta.name}
-          {!config.meta.running && ` · ${t.output.view.totalProgress(total.done, total.total)}`}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stage.intro}</p>
-      </header>
+    <StepsLocked value={settled && ['prepare', 'node', 'cluster'].includes(tab)}>
+      <div className="flex flex-col gap-5">
+        <header>
+          <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
+            {t.output.view.eyebrow} · {config.meta.name}
+            {!config.meta.running && ` · ${t.output.view.totalProgress(total.done, total.total)}`}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            {settled && tab === 'overview' ? t.output.view.ended.intro : stage.intro}
+          </p>
+        </header>
 
-      {tab === 'overview' && total.done === 0 && <RebuildNote />}
+        {tab === 'overview' && total.done === 0 && <RebuildNote />}
 
-      {config.meta.running && RUNNING_TABS.includes(tab) && (
-        <Banner tone="warning" title={t.output.view.runningTitle(config.cluster.clusterName)}>
-          <p>{t.output.view.runningText}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="primary" onClick={onPlanChange}>
-              {t.output.view.runningChange}
-            </Button>
-            {closed && (
-              <Button onClick={() => setSecond(true)}>{t.output.view.runningSecond}</Button>
-            )}
-          </div>
-        </Banner>
-      )}
-
-      {/* Once something is set up, its own notices say what a change means. */}
-      {!config.meta.running &&
-        (tab === 'overview' ||
-          (WORK_TABS.includes(tab) &&
-            // There the start of the deployment names it.
-            !(tab === 'node' && fromApp) &&
-            !deployment &&
-            total.done === 0)) && (
-          <DesignUnfinished
-            short={tab !== 'overview'}
-            late={Boolean(deployment) || total.done > 0 || Boolean(config.meta.running)}
-          />
+        {config.meta.running && RUNNING_TABS.includes(tab) && (
+          <Banner tone="warning" title={t.output.view.runningTitle(config.cluster.clusterName)}>
+            <p>{t.output.view.runningText}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="primary" onClick={onPlanChange}>
+                {t.output.view.runningChange}
+              </Button>
+              {closed && (
+                <Button onClick={() => setSecond(true)}>{t.output.view.runningSecond}</Button>
+              )}
+            </div>
+          </Banner>
         )}
 
-      {canDeploy && !config.meta.running && modeMatters && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span>{m.set[mode]}</span>
-          <button
-            type="button"
-            onClick={() => {
-              onTabChange('overview');
-              focusMode();
-            }}
-            className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
-          >
-            {m.change}
-          </button>
-        </p>
-      )}
-
-      {tab !== 'export' && !closed && <FoldAll />}
-
-      {tab === 'overview' && !closed && (
-        <>
-          {canDeploy && !config.meta.running && (
-            <Segmented
-              label={m.label}
-              field={MODE_FIELD}
-              variant="cards"
-              value={mode}
-              options={[
-                { value: 'hand', label: m.hand, description: m.handText },
-                { value: 'app', label: m.app, description: m.appText },
-              ]}
-              onChange={setDeployMode}
+        {/* Once something is set up, its own notices say what a change means. */}
+        {!config.meta.running &&
+          (tab === 'overview' ||
+            (WORK_TABS.includes(tab) &&
+              // There the start of the deployment names it.
+              !(tab === 'node' && fromApp) &&
+              !deployment &&
+              total.done === 0)) && (
+            <DesignUnfinished
+              short={tab !== 'overview'}
+              late={Boolean(deployment) || total.done > 0 || Boolean(config.meta.running)}
             />
           )}
-          {!config.meta.running && link.state !== undefined && !designFirst && (
-            <PlanGuide fromApp={fromApp} guide={deploying} failing={failing} onGo={go} />
-          )}
-          {config.meta.running && due.length > 0 && (
-            <Banner tone="warning" title={t.output.view.guide.due(due.length)}>
-              <p>{due.map((r) => r.step.title).join(' · ')}</p>
-              <Button className="mt-2" onClick={() => go('operate', 'plan-routines')}>
-                {t.output.view.routines.open}
-              </Button>
-            </Banner>
-          )}
-          <Summary
-            progress={total}
-            open={!config.meta.running && total.done > 0 && <OpenSteps onGo={go} tests="all" />}
-            onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
-          />
-          <AlreadyDone steps={plan.alreadyDone} />
-          {suggestGuide && <QDeviceSuggestion />}
-        </>
-      )}
-      {tab === 'prepare' && !closed && (
-        <>
-          <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
-          <PrepareGroups
-            steps={plan.prepare}
-            // Asked first: the steps of the installation follow from the answer.
-            unanswered={fromApp && chosenPath(config.install, config.meta.mode) === null}
-            install={
-              toInstall && (
-                <InstallCard
-                  level={3}
-                  onBuild={
-                    fromApp
-                      ? () => {
-                          onTabChange('node');
-                          openSection(['deploy-auto', 'deploy-start']);
-                        }
-                      : undefined
-                  }
+
+        {settled && ['prepare', 'cluster'].includes(tab) && (
+          <Banner tone="info" title={t.output.view.ended.record}>
+            <p>{t.output.view.ended.recordText}</p>
+          </Banner>
+        )}
+
+        {canDeploy && !config.meta.running && !settled && modeMatters && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span>{m.set[mode]}</span>
+            <button
+              type="button"
+              onClick={() => {
+                onTabChange('overview');
+                focusMode();
+              }}
+              className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+            >
+              {m.change}
+            </button>
+          </p>
+        )}
+
+        {tab !== 'export' && !closed && <FoldAll />}
+
+        {tab === 'overview' && !closed && (
+          <>
+            {settled && (
+              <PlanEnded over={over}>
+                {!over && <PlanGuide fromApp={fromApp} guide={null} failing={failing} onGo={go} />}
+              </PlanEnded>
+            )}
+            {canDeploy && !config.meta.running && !settled && (
+              <Segmented
+                label={m.label}
+                field={MODE_FIELD}
+                variant="cards"
+                value={mode}
+                options={[
+                  { value: 'hand', label: m.hand, description: m.handText },
+                  { value: 'app', label: m.app, description: m.appText },
+                ]}
+                onChange={setDeployMode}
+              />
+            )}
+            {!config.meta.running && !settled && link.state !== undefined && !designFirst && (
+              <PlanGuide fromApp={fromApp} guide={deploying} failing={failing} onGo={go} />
+            )}
+            {config.meta.running && due.length > 0 && (
+              <Banner tone="warning" title={t.output.view.guide.due(due.length)}>
+                <p>{due.map((r) => r.step.title).join(' · ')}</p>
+                <Button className="mt-2" onClick={() => go('operate', 'plan-routines')}>
+                  {t.output.view.routines.open}
+                </Button>
+              </Banner>
+            )}
+            <Summary
+              progress={total}
+              open={!config.meta.running && total.done > 0 && <OpenSteps onGo={go} tests="all" />}
+              onResetProgress={
+                settled
+                  ? undefined
+                  : () => window.confirm(t.output.checklist.confirmReset) && reset()
+              }
+            />
+            <AlreadyDone steps={plan.alreadyDone} />
+            {suggestGuide && !settled && <QDeviceSuggestion />}
+            {settled && <StartOver onReset={reset} />}
+          </>
+        )}
+        {tab === 'prepare' && !closed && (
+          <>
+            <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
+            <PrepareGroups
+              steps={plan.prepare}
+              // Asked first: the steps of the installation follow from the answer.
+              unanswered={fromApp && chosenPath(config.install, config.meta.mode) === null}
+              install={
+                toInstall && (
+                  <InstallCard
+                    level={3}
+                    onBuild={
+                      fromApp
+                        ? () => {
+                            onTabChange('node');
+                            openSection(['deploy-auto', 'deploy-start']);
+                          }
+                        : undefined
+                    }
+                  />
+                )
+              }
+            />
+          </>
+        )}
+        {tab === 'node' && !closed && (
+          <>
+            {fromApp && (
+              <>
+                {deployment && <Drift deployment={deployment} act={link.act} />}
+                <DeployView link={link} install={install} problems={problems} />
+              </>
+            )}
+            {!fromApp && <ServerProgress plan={plan} selected={nodeIndex} onSelect={setSelected} />}
+            <ByHand
+              folded={fromApp}
+              // Folded it would hide that something in it is left.
+              title={
+                ran && nodeLeft > 0
+                  ? `${m.byHand}: ${t.output.summary.stepsOpen(nodeLeft)}`
+                  : m.byHand
+              }
+              text={m.byHandText}
+            >
+              {fromApp && plan.nodes.length > 1 && (
+                <NodePicker
+                  nodes={plan.nodes.map((n, i) => ({
+                    index: n.index,
+                    hostname: n.hostname,
+                    progress: stepsProgress(plan.perNode[i]!, state),
+                  }))}
+                  selected={nodeIndex}
+                  onSelect={setSelected}
                 />
-              )
-            }
-          />
-        </>
-      )}
-      {tab === 'node' && !closed && (
-        <>
-          {fromApp && (
-            <>
-              {deployment && <Drift deployment={deployment} act={link.act} />}
-              <DeployView link={link} install={install} problems={problems} />
-            </>
-          )}
-          {!fromApp && <ServerProgress plan={plan} selected={nodeIndex} onSelect={setSelected} />}
-          <ByHand
-            folded={fromApp}
-            // Folded it would hide that something in it is left.
-            title={
-              ran && nodeLeft > 0
-                ? `${m.byHand}: ${t.output.summary.stepsOpen(nodeLeft)}`
-                : m.byHand
-            }
-            text={m.byHandText}
-          >
-            {fromApp && plan.nodes.length > 1 && (
-              <NodePicker
-                nodes={plan.nodes.map((n, i) => ({
-                  index: n.index,
-                  hostname: n.hostname,
-                  progress: stepsProgress(plan.perNode[i]!, state),
-                }))}
-                selected={nodeIndex}
-                onSelect={setSelected}
+              )}
+              <AlreadyDone
+                steps={plan.alreadyDone
+                  .filter((d) => d.id === 'install.nodes' || d.id === 'repos.configure')
+                  .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
+                  .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
               />
-            )}
-            <AlreadyDone
-              steps={plan.alreadyDone
-                .filter((d) => d.id === 'install.nodes' || d.id === 'repos.configure')
-                .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
-                .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
-            />
-            {installStep.length > 0 && (
-              <PlanSteps key={`install-${nodeIndex}`} steps={installStep} />
-            )}
-            {!fromApp && plan.scripts[nodeIndex - 1] && (
-              <ScriptCard
-                key={`script-${nodeIndex}`}
-                kind="server"
+              {installStep.length > 0 && (
+                <PlanSteps key={`install-${nodeIndex}`} steps={installStep} />
+              )}
+              {!fromApp && plan.scripts[nodeIndex - 1] && (
+                <ScriptCard
+                  key={`script-${nodeIndex}`}
+                  kind="server"
+                  steps={plan.perNode[nodeIndex - 1] ?? []}
+                  script={plan.scripts[nodeIndex - 1]!}
+                  host={plan.nodes[nodeIndex - 1]!.hostname}
+                  address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
+                />
+              )}
+              {fromApp && (
+                <AppSteps
+                  key={`app-${nodeIndex}`}
+                  ran={ran}
+                  steps={plan.perNode[nodeIndex - 1] ?? []}
+                />
+              )}
+              <HandSteps
+                key={nodeIndex}
+                steps={(plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id !== INSTALL)}
+              />
+              <CheckedSteps
                 steps={plan.perNode[nodeIndex - 1] ?? []}
-                script={plan.scripts[nodeIndex - 1]!}
-                host={plan.nodes[nodeIndex - 1]!.hostname}
-                address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
+                reasons={reasons}
+                ran={ran || (!fromApp && !waiting.includes(nodeIndex - 1))}
+              >
+                {readHere}
+              </CheckedSteps>
+            </ByHand>
+          </>
+        )}
+        {tab === 'cluster' && !closed && (
+          <>
+            {/* From the app, the list of the servers shows it. */}
+            {!deployment && (
+              <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
+            )}
+            {/* A backup server inside the cluster needs the cluster first. */}
+            {fromApp && (
+              <Banner
+                tone={formed ? 'success' : ran ? 'warning' : 'info'}
+                title={formed ? m.formed : ran ? m.leftOut : m.cluster}
+              >
+                <p>
+                  {formed
+                    ? plan.cluster.some((s) => s.kind === 'hand' && !isDone(state, s.key))
+                      ? m.formedText
+                      : m.formedAll
+                    : ran
+                      ? m.leftOutText
+                      : `${m.clusterText}${plan.cluster.some((s) => s.kind === 'hand') ? ` ${m.clusterHand}` : ''}`}
+                </p>
+                {!formed && (
+                  <Button className="mt-2" onClick={() => onTabChange('node')}>
+                    {m.toServers}
+                  </Button>
+                )}
+              </Banner>
+            )}
+            {deployment && deploying && (
+              <DeployServers
+                deployment={deployment}
+                guide={deploying}
+                path={path}
+                machines={machines}
               />
             )}
+            {!pbsInCluster && backupServer}
+            {!fromApp && !settled && unread && (
+              // Stays once all are read: the dialog is in here, and a server can be read again.
+              <Banner
+                tone={unread.length > 0 ? 'warning' : 'success'}
+                title={unread.length > 0 ? t.output.view.disks.title : t.output.view.disks.known}
+              >
+                <div className="flex flex-col items-start gap-2">
+                  <p>
+                    {unread.length > 0
+                      ? t.output.view.disks.text(unread.join(', '))
+                      : t.output.view.disks.again}
+                  </p>
+                  <InventoryButton />
+                </div>
+              </Banner>
+            )}
+            {waiting.length > 0 && (
+              <Banner tone="info" title={m.waitingTitle(hostsOf(waiting))}>
+                <p>{m.waitingText}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button onClick={() => go('node', undefined, waiting[0]! + 1)}>
+                    {m.toServer(plan.nodes[waiting[0]!]!.hostname)}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      waiting.forEach((i) =>
+                        toBeReady(plan.perNode[i]!).forEach((s) => setStep(s.key, true)),
+                      )
+                    }
+                  >
+                    {m.areReady}
+                  </Button>
+                </div>
+              </Banner>
+            )}
+            {!fromApp && (
+              <ScriptCard
+                kind={isCluster ? 'cluster' : 'single'}
+                script={plan.clusterScript}
+                host={plan.nodes[0]!.hostname}
+                address={roleIp(network, 'management', plan.nodes[0]!)}
+                steps={plan.cluster}
+                locked={waiting.length > 0 ? m.waiting(hostsOf(waiting)) : undefined}
+              />
+            )}
+            {pbsInCluster && backupServer}
             {fromApp && (
               <AppSteps
-                key={`app-${nodeIndex}`}
+                // Those of the backup server's script are with that script when it is run by hand.
+                steps={plan.cluster.filter(
+                  (s) => backupByApp || s.script !== plan.pbsScript?.filename,
+                )}
                 ran={ran}
-                steps={plan.perNode[nodeIndex - 1] ?? []}
+                onServers={() => onTabChange('node')}
               />
             )}
-            <HandSteps
-              key={nodeIndex}
-              steps={(plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id !== INSTALL)}
-            />
-            <CheckedSteps
-              steps={plan.perNode[nodeIndex - 1] ?? []}
-              reasons={reasons}
-              ran={ran || (!fromApp && !waiting.includes(nodeIndex - 1))}
-            >
+            <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
+            <CheckedSteps steps={plan.cluster} reasons={reasons} ran={ran || formed}>
               {readHere}
             </CheckedSteps>
-          </ByHand>
-        </>
-      )}
-      {tab === 'cluster' && !closed && (
-        <>
-          {/* From the app, the list of the servers shows it. */}
-          {!deployment && (
-            <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
-          )}
-          {/* A backup server inside the cluster needs the cluster first. */}
-          {fromApp && (
-            <Banner
-              tone={formed ? 'success' : ran ? 'warning' : 'info'}
-              title={formed ? m.formed : ran ? m.leftOut : m.cluster}
-            >
-              <p>
-                {formed
-                  ? plan.cluster.some((s) => s.kind === 'hand' && !isDone(state, s.key))
-                    ? m.formedText
-                    : m.formedAll
-                  : ran
-                    ? m.leftOutText
-                    : `${m.clusterText}${plan.cluster.some((s) => s.kind === 'hand') ? ` ${m.clusterHand}` : ''}`}
-              </p>
-              {!formed && (
-                <Button className="mt-2" onClick={() => onTabChange('node')}>
-                  {m.toServers}
-                </Button>
-              )}
-            </Banner>
-          )}
-          {deployment && deploying && (
-            <DeployServers
-              deployment={deployment}
-              guide={deploying}
-              path={path}
-              machines={machines}
+            <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
+          </>
+        )}
+        {tab === 'verify' && (
+          <>
+            {config.meta.running ? (
+              <FormSection id="plan-check" title={t.output.check.title}>
+                <div>
+                  <Button onClick={() => openPage({ view: 'check' })}>
+                    {t.output.check.toPage}
+                  </Button>
+                </div>
+              </FormSection>
+            ) : (
+              <CheckPanel link={link} onServers={() => onTabChange('node')} />
+            )}
+            <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
+            <TestRuns steps={plan.verify.filter(isTest)} />
+            <PlanSteps
+              steps={plan.verify.filter((s) => !isTest(s) && s.id !== FILED)}
+              none={false}
             />
-          )}
-          {!pbsInCluster && backupServer}
-          {!fromApp && unread && (
-            // Stays once all are read: the dialog is in here, and a server can be read again.
-            <Banner
-              tone={unread.length > 0 ? 'warning' : 'success'}
-              title={unread.length > 0 ? t.output.view.disks.title : t.output.view.disks.known}
-            >
-              <div className="flex flex-col items-start gap-2">
-                <p>
-                  {unread.length > 0
-                    ? t.output.view.disks.text(unread.join(', '))
-                    : t.output.view.disks.again}
-                </p>
-                <InventoryButton />
-              </div>
-            </Banner>
-          )}
-          {waiting.length > 0 && (
-            <Banner tone="info" title={m.waitingTitle(hostsOf(waiting))}>
-              <p>{m.waitingText}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button onClick={() => go('node', undefined, waiting[0]! + 1)}>
-                  {m.toServer(plan.nodes[waiting[0]!]!.hostname)}
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    waiting.forEach((i) =>
-                      toBeReady(plan.perNode[i]!).forEach((s) => setStep(s.key, true)),
-                    )
-                  }
-                >
-                  {m.areReady}
-                </Button>
-              </div>
-            </Banner>
-          )}
-          {!fromApp && (
-            <ScriptCard
-              kind={isCluster ? 'cluster' : 'single'}
-              script={plan.clusterScript}
-              host={plan.nodes[0]!.hostname}
-              address={roleIp(network, 'management', plan.nodes[0]!)}
-              steps={plan.cluster}
-              locked={waiting.length > 0 ? m.waiting(hostsOf(waiting)) : undefined}
+            {/* What is filed is the signed record. */}
+            <PlanSteps
+              steps={plan.verify.filter((s) => s.id === FILED)}
+              now={signed ? FILED : null}
+              none={false}
             />
-          )}
-          {pbsInCluster && backupServer}
-          {fromApp && (
-            <AppSteps
-              // Those of the backup server's script are with that script when it is run by hand.
-              steps={plan.cluster.filter(
-                (s) => backupByApp || s.script !== plan.pbsScript?.filename,
-              )}
-              ran={ran}
-              onServers={() => onTabChange('node')}
-            />
-          )}
-          <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
-          <CheckedSteps steps={plan.cluster} reasons={reasons} ran={ran || formed}>
-            {readHere}
-          </CheckedSteps>
-          <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
-        </>
-      )}
-      {tab === 'verify' && (
-        <>
-          {config.meta.running ? (
-            <FormSection id="plan-check" title={t.output.check.title}>
-              <div>
-                <Button onClick={() => openPage({ view: 'check' })}>{t.output.check.toPage}</Button>
-              </div>
-            </FormSection>
-          ) : (
-            <CheckPanel link={link} onServers={() => onTabChange('node')} />
-          )}
-          <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
-          <TestRuns steps={plan.verify.filter(isTest)} />
-          <PlanSteps steps={plan.verify.filter((s) => !isTest(s) && s.id !== FILED)} none={false} />
-          {/* What is filed is the signed record. */}
-          <PlanSteps
-            steps={plan.verify.filter((s) => s.id === FILED)}
-            now={signed ? FILED : null}
-            none={false}
-          />
-        </>
-      )}
-      {tab === 'order' && <OrderView />}
-      {tab === 'export' && (
-        <>
-          <PassOnCard />
-          <HandoverCard onGo={go} />
-        </>
-      )}
+          </>
+        )}
+        {tab === 'order' && <OrderView />}
+        {tab === 'export' && (
+          <>
+            <PassOnCard />
+            <HandoverCard onGo={go} />
+          </>
+        )}
 
-      {next && !closed && (
-        <div>
-          <Button
-            variant={tab === 'overview' ? 'primary' : 'secondary'}
-            icon={<ArrowRight className="h-4 w-4" />}
-            onClick={() => onTabChange(next)}
-          >
-            {t.output.view.next(stageText(t, next, isCluster, fromApp).title)}
-          </Button>
-        </div>
-      )}
-      <LookAheadBar />
-    </div>
+        {next && !closed && (
+          <div>
+            <Button
+              variant={tab === 'overview' ? 'primary' : 'secondary'}
+              icon={<ArrowRight className="h-4 w-4" />}
+              onClick={() => onTabChange(next)}
+            >
+              {t.output.view.next(stageText(t, next, isCluster, fromApp).title)}
+            </Button>
+          </div>
+        )}
+        <LookAheadBar />
+      </div>
+    </StepsLocked>
   );
 }
 

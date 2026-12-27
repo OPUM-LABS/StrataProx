@@ -945,6 +945,18 @@ export const projects: Translation<typeof en> = {
     ownText:
       'Gib ihr einen Namen und bearbeite dann die Planung so, wie der Cluster aussehen soll.',
     startLabel: 'Wege, eine Änderung zu beginnen',
+    held: {
+      title: 'Das ändert einen eingerichteten Cluster',
+      text: 'Noch ist nichts geändert. Bei einer Änderung plant StrataProx die Schritte von heute bis dorthin, und die Planung lässt sich bearbeiten, bis sie abgeschlossen ist.',
+      change: 'Als Änderung planen',
+      leave: 'Lassen, wie es ist',
+      runs: '„Er läuft schon so“ korrigiert nur die Planung, etwa wenn etwas falsch eingetragen war. Es folgen keine Schritte daraus.',
+    },
+    inUse: {
+      title: 'Der Cluster ist eingerichtet: Die Planung zeigt, wie er läuft',
+      text: 'Du kannst alles ansehen wie bisher. Was du bearbeitest, wird zu einer Änderung mit eigenen Schritten für die Server.',
+      start: 'Änderung planen',
+    },
     edits: 'Du hast die Planung eines laufenden Clusters bearbeitet',
     editsText:
       'Läuft der Cluster schon so, oder ist es eine Änderung, die noch zu machen ist? Für eine Änderung plant StrataProx die Schritte von heute dorthin.',

@@ -170,7 +170,8 @@ describe('any server can leave', () => {
 });
 
 describe('edits of a running cluster without a change', () => {
-  const running = () => open({ meta: { running: true } });
+  /** Imported, with questions that are still open: there the design is being corrected. */
+  const running = () => open({ meta: { running: true, unread: ['power.no-ups'] } });
 
   it('keeps the design before the first one, and plans the way from there', () => {
     const store = running();

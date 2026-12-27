@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
 import { hasService } from '../lib/service.ts';
+import { calledNow } from '../lib/recordedBy.ts';
 import { customerForNew, setAccess } from './access.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
@@ -125,6 +126,7 @@ export function serviceProjects(): ProjectSync | null {
     },
   });
   instance = sync;
+  sync.subscribe(() => calledNow(sync.view().me));
   let timer = 0;
   const soon = () => {
     window.clearTimeout(timer);

@@ -59,7 +59,7 @@ export function SearchDialog({
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const services = useProject((s) => s.services);
-  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
+  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState, s.deployed));
   const plan = useDeploymentPlan();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);

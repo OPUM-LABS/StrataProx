@@ -1,9 +1,6 @@
 import { BeforeYouBegin } from './BeforeYouBegin.tsx';
 import { Finished } from './Finished.tsx';
 import { isDone } from '../../engine/deploymentPlan.ts';
-import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
-import { planNetwork } from '../../engine/networkGenerator.ts';
-import { orderKey } from '../../lib/ordered.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -108,6 +105,7 @@ import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
+import { endSetup } from '../../store/endSetup.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 
 const POLL_MS = 1000;
@@ -1763,8 +1761,7 @@ function End({
   ];
   const plan = useDeploymentPlan();
   const ticks = useProject((x) => x.checklistState);
-  const setDeployed = useProject((x) => x.setDeployed);
-  const tickSteps = useProject((x) => x.tickSteps);
+
   const locale = useLocale();
   /** What would be left for the hand: the output that names it goes with the deployment. */
   const undone = plan.cluster.filter((x) => x.kind === 'script' && !isDone(ticks, x.key));
@@ -1791,11 +1788,7 @@ function End({
       setLeft(still);
       if (made) void startReads([made], into).catch(() => undefined);
       if (still.length > 0) return;
-      setDeployed({ at: new Date().toISOString(), complete: ready });
-      // What the cluster is made of is there: nobody has to say so line by line.
-      const { config } = projectStore.getState();
-      const wanted = toOrder(billOfMaterials(config, planNetwork(config), locale));
-      if (ready && wanted.length > 0) tickSteps([orderKey(wanted)]);
+      endSetup(ready, locale);
     });
   const body = (
     <>

@@ -8,8 +8,10 @@ export function useOpenItems(): OpenItem[] {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const { findings } = useEvaluation();
+  // It was built like that: nothing of the plan is open any more.
+  const built = useProject((s) => s.deployed?.complete === true && !s.change);
   return useMemo(
-    () => openItems(config, findings, Object.keys(servers).length),
-    [config, findings, servers],
+    () => (built ? [] : openItems(config, findings, Object.keys(servers).length)),
+    [built, config, findings, servers],
   );
 }

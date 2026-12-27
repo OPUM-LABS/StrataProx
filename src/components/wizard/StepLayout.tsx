@@ -11,6 +11,7 @@ import { useExpert } from '../../lib/expert.ts';
 import { SectionInfoContext } from '../ui/sectionInfo.ts';
 import { ShortContext } from '../ui/short.ts';
 import { sectionInfos } from './sectionInfos.ts';
+import { DesignInUse } from '../change/DesignInUse.tsx';
 import { DeploymentDrift } from './DeploymentDrift.tsx';
 import { DesignSummary } from './DesignSummary.tsx';
 import { StepStatus } from './StepStatus.tsx';
@@ -41,6 +42,8 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const plan = useNetworkPlan();
   const infos = useMemo(() => sectionInfos(config, plan, t), [config, plan, t]);
 
+  /** Set up: there is nothing to go through step by step any more. */
+  const settled = useProject((s) => s.deployed?.complete === true && !s.change);
   return (
     <div ref={root} className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -60,8 +63,9 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         <FoldAll />
       </header>
 
+      <DesignInUse />
       <DeploymentDrift />
-      <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />
+      {!settled && <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />}
       <TopologyPanel step={step} />
 
       <div className="flex flex-col gap-4">

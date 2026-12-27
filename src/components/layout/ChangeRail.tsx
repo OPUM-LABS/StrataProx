@@ -11,6 +11,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { PlanRail } from '../output/PlanRail.tsx';
 import { PageRail } from '../ui/PageRail.tsx';
 import { JumpRail } from '../ui/JumpRail.tsx';
+import { isHandedOver } from '../../lib/inUse.ts';
 import { StepCircle } from '../ui/StepGuide.tsx';
 
 /**
@@ -28,7 +29,7 @@ export function ChangeRail({
   nics?: boolean;
   onPlan: (tab: OutputTab) => void;
 }) {
-  const running = useProject((s) => s.config.meta.running === true);
+  const running = useProject(isHandedOver);
   const t = useT();
   const naming = useProject((s) => s.nicRound !== undefined);
   const preparing = useProject((s) => s.preparing !== undefined);
@@ -63,7 +64,7 @@ export function ChangeRail({
 function Parts() {
   const change = useProject((s) => s.change);
   const history = useProject((s) => (s.history?.length ?? 0) > 0);
-  const running = useProject((s) => s.config.meta.running === true);
+  const running = useProject(isHandedOver);
   const c = useT().projects.change;
   const preparing = useProject((s) => s.preparing !== undefined);
   // It has no steps to tick until it is started.

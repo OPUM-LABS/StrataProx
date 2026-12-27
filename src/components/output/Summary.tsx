@@ -39,7 +39,7 @@ interface SummaryProps {
   /** Progress to show; defaults to the checklist's. */
   progress?: { done: number; total: number };
   /** Shows a reset button under the progress bar. */
-  onResetProgress?: () => void;
+  onResetProgress?: (() => void) | undefined;
   /** What is not done yet, by name. */
   open?: ReactNode;
 }

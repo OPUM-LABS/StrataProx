@@ -4,6 +4,8 @@ import { askedQuestions } from '../../engine/confirm.ts';
 import { chapterOn } from '../../engine/report/build.ts';
 import { PageRail } from '../ui/PageRail.tsx';
 import { JumpRail } from '../ui/JumpRail.tsx';
+import { isHandedOver } from '../../lib/inUse.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { useDocumentConfig, useReport } from './useReport.ts';
 
 /**
@@ -20,7 +22,8 @@ export function DocsRail({ current }: { current: 'docs' | 'output' }) {
   const t = useT();
   const d = t.output.docs;
   // A cluster that is being built is handed over at the end of its plan.
-  const pages = running && (
+  const over = useProject(isHandedOver);
+  const pages = over && (
     <PageRail
       label={t.app.topBar.documentation}
       current={current}

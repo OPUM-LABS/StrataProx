@@ -33,6 +33,7 @@ import {
 import { cardRows, renamesOf } from '../../engine/nicRename.ts';
 import { allNodes, nodeInfo } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
+import { isInUse } from '../../lib/inUse.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
 import { ChangeSchema, type Repair } from '../../model/schema.ts';
@@ -79,7 +80,8 @@ export function StartChange({
   const pending = usePendingEdits();
   const answers = useEditAnswers();
   const c = useT().projects.change;
-  const built = isBuilt(config, servers, ticks);
+  const there = useProject(isInUse);
+  const built = there || isBuilt(config, servers, ticks);
   // First what the edits are: a change starts from the cluster as it runs.
   const locked = pending ? c.firstEdits : undefined;
   return (

@@ -206,6 +206,21 @@ export const output: Translation<typeof en> = {
       repos: (hosts) => `Paketquelle einrichten: erledigt auf ${hosts}.`,
       cluster: (hosts) => `Cluster erstellen und beitreten: erledigt auf ${hosts}.`,
     },
+    ended: {
+      title: (cluster, day) => `Der Cluster „${cluster}“ wurde${day && ` am ${day}`} eingerichtet`,
+      alone: (day) => `Der Server wurde${day && ` am ${day}`} eingerichtet`,
+      left: 'Die Bereitstellung ist beendet. Es bleiben die Tests und die Übergabe.',
+      over: 'Die Bereitstellung ist beendet und übergeben. Diese Seiten zeigen, wie es gemacht wurde; zu tun gibt es hier nichts mehr.',
+      intro: 'Wie der Cluster eingerichtet wurde.',
+      toOperation: 'Zum Betrieb',
+      toChange: 'Änderung planen',
+      record: 'Teil der beendeten Bereitstellung',
+      recordText:
+        'Diese Schritte bleiben als Nachweis, wie der Cluster eingerichtet wurde. Um ihn zu ändern, plane eine Änderung: Sie hat ihre eigenen Schritte.',
+      again: 'Noch einmal von vorn einrichten',
+      againText:
+        'Nur für einen Cluster, der weggeworfen und neu gebaut wird. Die Planung ist dann wieder ein Plan und lässt sich frei bearbeiten. Auf den Servern passiert nichts.',
+    },
     eyebrow: 'Bereitstellungsplan',
     verifyNoBackup: 'Nachweisen, dass Ausfälle überstanden werden.',
     unfinished: {
@@ -608,6 +623,9 @@ export const output: Translation<typeof en> = {
       all: (n) => `Alle ${n} zeigen`,
       less: 'Weniger zeigen',
       delete: (task, day) => `Den Eintrag „${task}“ vom ${day} löschen`,
+      forget: (who) => `Den Namen „${who}“ herausnehmen`,
+      forgetConfirm: (who) =>
+        `„${who}“ aus jedem Eintrag dieser Liste herausnehmen? Was gemacht wurde, bleibt. Ältere Versionen des Projekts haben den Namen noch.`,
       deleteConfirm: (task, day) =>
         `Den Eintrag „${task}“ vom ${day} löschen? Die Aufgabe zählt dann ab dem Eintrag davor.`,
     },

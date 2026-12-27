@@ -944,6 +944,18 @@ export const projects = {
     ownTitle: 'Another change',
     ownText: 'Give it a name, then edit the design into what the cluster should look like.',
     startLabel: 'Ways to start a change',
+    held: {
+      title: 'This changes a cluster that is set up',
+      text: 'Nothing has changed yet. As a change, StrataProx plans the steps from today to there, and the design can be edited until it is finished.',
+      change: 'Make it a change',
+      leave: 'Leave it as it is',
+      runs: '“It runs like that already” only corrects the design, for example when something was entered wrong. No steps follow from it.',
+    },
+    inUse: {
+      title: 'The cluster is set up: the design shows how it runs',
+      text: 'Look at everything as before. Whatever you edit becomes a change, with its own steps for the servers.',
+      start: 'Plan a change',
+    },
     edits: 'You have edited the design of a running cluster',
     editsText:
       'Is that how the cluster runs already, or is it a change that is still to be made? For a change, StrataProx plans the steps from today to there.',

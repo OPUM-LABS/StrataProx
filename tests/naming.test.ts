@@ -266,9 +266,10 @@ describe('a name for every device', () => {
     c.meta.running = true;
     store.getState().loadProject({ ...createDefaultProject(NOW), config: c });
     store.getState().setDeviceName('switch-0', 'Core');
-    expect(store.getState().asRuns).toBeUndefined();
+    expect(store.getState().held).toBeUndefined();
+    expect(deviceName(store.getState().config, 'switch-0')).toBe('Core');
     store.getState().setDeviceName('server-1', 'other');
-    expect(store.getState().asRuns).toBeDefined();
+    expect(store.getState().held).toBeDefined();
   });
 });
 

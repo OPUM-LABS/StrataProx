@@ -52,7 +52,7 @@ export function projectCard(
     ...([config, riskAcceptances, undefined, locale, servers, guests] as const),
   );
   const progress = planProgress(plan, checklistState);
-  const inUse = isBuilt(running, servers, checklistState);
+  const inUse = isBuilt(running, servers, checklistState, project.deployed);
   // The checks afterwards may stay open; the steps before them make the cluster.
   const setup = planProgress({ ...plan, verify: [] }, checklistState);
   const finished = running.meta.running === true || setup.done === setup.total;

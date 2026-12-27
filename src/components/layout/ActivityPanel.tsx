@@ -337,7 +337,7 @@ function Item({
   const canEdit = useMayEdit();
   // Whoever stopped it knows.
   const fresh = !foreign && i.state !== 'stopped' && isNew(i, marks);
-  const built = useProject((s) => s.config.meta.running === true || isBuilt(s.config, s.servers, s.checklistState)); // prettier-ignore
+  const built = useProject((s) => s.config.meta.running === true || isBuilt(s.config, s.servers, s.checklistState, s.deployed)); // prettier-ignore
   // Read for the design, and nobody has decided on it yet: it waits there.
   const undecided = useLoadedReads(useLibraryIndex().activeId).some((l) => !l.applied);
   const runs = built && !undecided;

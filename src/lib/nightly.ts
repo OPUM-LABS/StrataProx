@@ -30,7 +30,7 @@ const planOf = (p: ProjectData, locale: Locale) =>
  */
 export function completeTasks(project: ProjectData, now: Date): ProjectData | null {
   const state = runningState(project);
-  if (!isBuilt(state.config, state.servers, project.checklistState)) return null;
+  if (!isBuilt(state.config, state.servers, project.checklistState, project.deployed)) return null;
   const proven = new Set<string>(
     provenTasks(state.config, state.servers, now.getTime(), 'en', project.backupServer),
   );
@@ -81,7 +81,7 @@ function openForLoss(
   locale: Locale,
 ): NightItem[] {
   const { config, servers } = runningState(project);
-  if (!isBuilt(config, servers, project.checklistState)) return [];
+  if (!isBuilt(config, servers, project.checklistState, project.deployed)) return [];
   const t = MESSAGES[locale].projects.ready;
   const told = (i: ReadyItem) =>
     i.names !== undefined ||

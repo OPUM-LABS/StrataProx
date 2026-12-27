@@ -87,8 +87,10 @@ export function isBuilt(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
   ticks: Record<string, boolean>,
+  /** Its deployment has ended with everything done; a single server shows it by nothing else. */
+  deployed?: { complete: boolean } | undefined,
 ): boolean {
-  if (config.meta.running) return true;
+  if (config.meta.running || deployed?.complete) return true;
   const reads = Object.values(currentReads(servers));
   const { deployment, nodeCount } = config.cluster;
   if (deployment !== 'cluster') return config.install.done && reads.length > 0;

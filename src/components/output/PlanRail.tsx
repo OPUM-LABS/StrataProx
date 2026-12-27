@@ -7,6 +7,7 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { FILED } from '../../lib/handover.ts';
+import { isHandedOver } from '../../lib/inUse.ts';
 import { isOrdered } from '../../lib/ordered.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -30,6 +31,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
   const running = useProject((s) => s.config.meta.running);
+  const over = useProject(isHandedOver);
   const mode = useDeployMode();
   const fromApp = canDeploy && !running && mode === 'app';
   // While one from the app is open its stage ends with it, whatever is ticked.
@@ -49,7 +51,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
     <nav aria-label={t.output.view.sections} className="print:hidden">
       <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
         {/* A running cluster is handed over with its documents. */}
-        {OUTPUT_TABS.filter((x) => !(running && x === 'export')).map((tab) => {
+        {OUTPUT_TABS.filter((x) => !(over && x === 'export')).map((tab) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];
           /** No stage of the setup, so it has no number: those are the same as on Home and Overview. */

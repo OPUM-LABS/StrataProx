@@ -24,7 +24,7 @@ export function OperationPage({
   const t = useT();
   const o = t.output.operation;
   const name = useProject((s) => s.config.meta.name);
-  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
+  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState, s.deployed));
   return (
     <div className="flex flex-col gap-5">
       <header>

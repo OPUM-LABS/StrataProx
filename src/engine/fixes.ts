@@ -1,3 +1,4 @@
+import { isInUse } from '../lib/inUse.ts';
 import { channelsOf, withChannels } from './notifications.ts';
 import { DEFAULT_RETENTION, MAX_OSDS_PER_NODE, ProjectConfigSchema } from '../model/schema.ts';
 import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
@@ -414,7 +415,7 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
     const added = newOnes(now);
     if (!better(now) || added.some((f) => f.severity === 'critical')) return [];
     let asChange = false;
-    if (config.meta.running) {
+    if (isInUse(project)) {
       // Work without steps in StrataProx, or none at all: then it would only say that it is so.
       const { items, unplanned } = diffProjects(config, next);
       if (items.length === 0 || unplanned.length > 0) return [];

@@ -27,6 +27,7 @@ import type { TopTab } from '../../lib/places.ts';
 import { ActivityButton } from './ActivityPanel.tsx';
 import { AppMenu } from './AppMenu.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
+import { isHandedOver } from '../../lib/inUse.ts';
 import { ProjectName } from './ProjectName.tsx';
 
 interface TopBarProps {
@@ -72,7 +73,7 @@ export function TopBar({
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const changeName = useProject((s) => s.change?.name ?? null);
-  const running = useProject((s) => s.config.meta.running === true);
+  const running = useProject(isHandedOver);
   const preparing = useProject((s) => s.preparing !== undefined);
   const runningChange = useProject((s) => s.preparing?.main.change?.name ?? null);
   const attention = useAttention();

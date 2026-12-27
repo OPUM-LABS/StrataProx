@@ -1,4 +1,7 @@
 import { stable } from '../lib/mergeProjects.ts';
+import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
+import { planNetwork } from '../engine/networkGenerator.ts';
+import { isSettled, isWork } from '../lib/inUse.ts';
 import { withPortSettings } from '../model/nicNames.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
@@ -279,6 +282,8 @@ export interface ProjectState extends ProjectData {
   completeByRead: () => void;
   /** Takes an entry out of the log; the task counts from the one before it. */
   deleteLogEntry: (index: number) => void;
+  /** Takes somebody out of the log: what was done stays, without the name. */
+  forgetName: (who: string) => void;
   /** Changes a predefined task; null puts it back to how it comes. */
   adjustTask: (id: string, patch: TaskAdjustment | null) => void;
   /** Adds an own task (without `id`) or changes one. */
@@ -290,6 +295,10 @@ export interface ProjectState extends ProjectData {
   /** Starts a change: the project as it is becomes `change.before`, the project the target. */
   /** Starts a change; with `repair`, the replacement of what failed. */
   /** `fromEdits`: the change is what was edited in the design without one. */
+  /** An edit of a cluster that is set up, until somebody has said what it is. */
+  held?: { edit: (config: Config) => Config } | undefined;
+  /** `change`: it starts one of this name. `runs`: the cluster is like that already. */
+  answerHeld: (what: 'change' | 'runs' | 'leave', name?: string) => void;
   startChange: (
     name: string,
     options?: { repair?: Repair | undefined; fromEdits?: boolean; then?: Change['then'] },
@@ -432,6 +441,22 @@ function inOrder(p: OfServers, order: readonly number[]): OfServers {
   };
 }
 
+/** Ticks for the steps that came to the deployment plan with a change. */
+function setUpSince(
+  before: Config,
+  after: Config,
+  servers: ProjectData['servers'],
+): Record<string, boolean> {
+  const keys = (c: Config) => {
+    const p = buildDeploymentPlan(c, planNetwork(c), 'en', servers);
+    return [...p.prepare, ...p.perNode.flat(), ...p.cluster]
+      .filter((s) => s.kind !== 'check')
+      .map((s) => s.key);
+  };
+  const had = new Set(keys(before));
+  return Object.fromEntries(keys(after).flatMap((k) => (had.has(k) ? [] : [[k, true]])));
+}
+
 /** The state before a change without its ticks, a server that was moved for it back in place. */
 function asBefore(p: OfServers, change: Change): OfServers {
   const order = orderBefore(change.before.cluster.nodeCount, change.moved);
@@ -465,11 +490,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
          * Applies a config change and bumps `meta.updatedAt`. In a running cluster without an
          * open change the first edit keeps the design before it, so that StrataProx can ask what
          * the edits are. `known`: what the servers or the user say of the cluster as it runs, or
-         * nothing of it at all; it is no edit of that kind.
+         * nothing of it at all; it is no edit of that kind. Once the cluster is set up, an edit that
+         * means work on it is held until somebody has said what it is (`answerHeld`).
          */
         const setConfig = (fn: (c: Config) => Config, known = false) =>
           set((s) => {
-            const next = withGuestLoad(fn(s.config), s.guests, s.servers, s.moves);
+            const own = fn(s.config);
+            // The cluster is there: nothing changes before somebody has said what the edit is.
+            if (!known && isSettled(s) && isWork(s.config, own)) return { held: { edit: fn } };
+            const next = withGuestLoad(own, s.guests, s.servers, s.moves);
             // What is written on the documents is no part of the design: nothing gets out of date by it.
             if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
               return { config: next };
@@ -959,6 +988,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               routinesDone: undefined,
               recordSigned: undefined,
               taskLog: undefined,
+              // It is set up from the beginning: the design is a plan again.
+              deployed: undefined,
             }),
           recordTest: (stepId, result, note, at = now().toISOString()) =>
             set((s) => ({
@@ -996,6 +1027,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             const { taskLog, routinesDone, checklistState } = next;
             set({ taskLog, routinesDone, checklistState });
           },
+          forgetName: (who) =>
+            set((s) =>
+              s.taskLog
+                ? { taskLog: s.taskLog.map((e) => (e.who === who ? { ...e, who: '' } : e)) }
+                : {},
+            ),
           deleteLogEntry: (index) =>
             set((s) => {
               const gone = s.taskLog?.[index];
@@ -1115,6 +1152,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 : {}),
             }));
             setConfig((c) => c);
+          },
+          answerHeld: (what, name = '') => {
+            const { held } = get();
+            if (!held) return;
+            set({ held: undefined });
+            if (what === 'change') get().startChange(name);
+            if (what !== 'leave') setConfig(held.edit, what === 'runs');
           },
           startChange: (name, { repair, fromEdits = false, then } = {}) =>
             set((s) =>
@@ -1333,7 +1377,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             const was = s.change.before.cluster;
             const { deployment, nodeCount } = s.config.cluster;
             const count = deployment === 'cluster' ? nodeCount : 1;
-            const ticks = withoutChangeTicks(s.checklistState);
+            const ticks = {
+              ...withoutChangeTicks(s.checklistState),
+              // What the change has set up is no open step of the deployment that ended before it.
+              ...(s.deployed?.complete ? setUpSince(s.change.before, s.config, s.servers) : {}),
+            };
             set({
               history: [...(s.history ?? []), changeLog(s.config, s.change, at, open, facts)].slice(
                 -MAX_HISTORY,
@@ -1368,6 +1416,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               history: undefined,
               follows: undefined,
               rebuild: undefined,
+              held: undefined,
               deployed: undefined,
               ready: undefined,
               followsBackup: undefined,
@@ -1401,6 +1450,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               history: undefined,
               follows: undefined,
               rebuild: undefined,
+              held: undefined,
               deployed: undefined,
               ready: undefined,
               followsBackup: undefined,

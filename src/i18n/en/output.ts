@@ -205,6 +205,22 @@ export const output = {
       repos: (hosts: string) => `Setting up the package repository: done on ${hosts}.`,
       cluster: (hosts: string) => `Creating the cluster and joining it: done on ${hosts}.`,
     },
+    ended: {
+      title: (cluster: string, day: string) =>
+        `The cluster “${cluster}” was set up${day && ` on ${day}`}`,
+      alone: (day: string) => `The server was set up${day && ` on ${day}`}`,
+      left: 'The deployment has ended. What is left are the tests and the handover.',
+      over: 'The deployment has ended and is handed over. These pages show how it was done; there is nothing to do here any more.',
+      intro: 'How the cluster was set up.',
+      toOperation: 'To Operation',
+      toChange: 'Plan a change',
+      record: 'Part of the deployment that has ended',
+      recordText:
+        'These steps stay as a record of how the cluster was set up. To change it, plan a change: it has its own steps.',
+      again: 'Set it up again from the beginning',
+      againText:
+        'Only for a cluster that is thrown away and built anew. The design is a plan again then and can be edited freely. Nothing happens on the servers.',
+    },
     eyebrow: 'Deployment plan',
     verifyNoBackup: 'Prove that failures are survived.',
     unfinished: {
@@ -597,6 +613,9 @@ export const output = {
       all: (n: number) => `Show all ${n}`,
       less: 'Show fewer',
       delete: (task: string, day: string) => `Delete the entry “${task}” of ${day}`,
+      forget: (who: string) => `Take the name “${who}” out`,
+      forgetConfirm: (who: string) =>
+        `Take “${who}” out of every entry of this list? What was done stays. Older versions of the project still have the name.`,
       deleteConfirm: (task: string, day: string) =>
         `Delete the entry “${task}” of ${day}? The task then counts from the entry before it.`,
     },

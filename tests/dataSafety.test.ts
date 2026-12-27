@@ -450,7 +450,7 @@ describe('changes that keep the rest', () => {
     });
     const s = () => store.getState();
     store.setState((x) => ({
-      config: { ...x.config, meta: { ...x.config.meta, running: true } },
+      config: { ...x.config, meta: { ...x.config.meta, running: true, unread: ['power.no-ups'] } },
     }));
     s().updateCluster({ nodeCount: 5 });
     expect(s().asRuns?.cluster.nodeCount).toBe(3);

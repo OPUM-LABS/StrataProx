@@ -1,12 +1,13 @@
 import { CalendarClock, ChevronRight, CircleAlert, ListChecks, TerminalSquare } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { StepsLocked } from './stepsLocked.ts';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useExpert } from '../../lib/expert.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
 import { EraseCommands } from './EraseCommands.tsx';
 import { useT } from '../../i18n/index.ts';
 import { keepInView, setFolded } from '../../lib/sections.ts';
-import { recordedBy } from '../../lib/recordedBy.ts';
+import { signedInAs } from '../../lib/recordedBy.ts';
 import { localDay } from '../../lib/routines.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -47,7 +48,7 @@ export function PlanSteps({
   const record = useProject((s) => s.recordRoutine);
   const toggle = (step: PlanStep, done: boolean) => {
     if (logged)
-      record(step.key, done ? localDay() : null, { title: step.title, who: recordedBy() });
+      record(step.key, done ? localDay() : null, { title: step.title, who: signedInAs() });
     // Taken back, a read may still tick it.
     if (!logged || !done) setStep(step.key, done);
   };
@@ -94,6 +95,7 @@ function PlanStepItem({
   const t = useT();
   const id = `plan-${step.key}`;
   const later = turn === 'later' && !done;
+  const locked = useContext(StepsLocked) && done;
   return (
     <li>
       <FormSection
@@ -107,8 +109,8 @@ function PlanStepItem({
           <input
             type="checkbox"
             checked={done}
-            disabled={later}
-            title={later ? t.output.view.notYet : undefined}
+            disabled={later || locked}
+            title={later ? t.output.view.notYet : locked ? t.output.view.ended.record : undefined}
             aria-label={t.output.view.doneLabel(step.title)}
             onChange={(e) => {
               const { checked } = e.target;
@@ -182,6 +184,7 @@ function CompactSteps({
   reasons?: Record<string, string[]>;
 }) {
   const expert = useExpert();
+  const past = useContext(StepsLocked);
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const t = useT();
@@ -194,9 +197,12 @@ function CompactSteps({
             <input
               type="checkbox"
               checked={done}
+              // A check can stop being right; what a script has set up stays a record.
+              disabled={past && done && step.kind !== 'check'}
+              title={past && done && step.kind !== 'check' ? t.output.view.ended.record : undefined}
               aria-label={t.output.view.doneLabel(step.title)}
               onChange={(e) => setStep(step.key, e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-accent-500 disabled:cursor-not-allowed disabled:opacity-40"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-sm font-medium">{step.title}</p>
@@ -403,6 +409,8 @@ export function ScriptCard({
   const setStep = useProject((p) => p.setChecklistStep);
   const own = steps.filter((x) => x.script === script.filename);
   const open = own.filter((x) => !isDone(state, x.key));
+  /** It has run, and the cluster is in use: nobody should take it for something to run again. */
+  const past = useContext(StepsLocked) && own.length > 0 && open.length === 0;
   const { title, text } = {
     server: { title: s.title(host), text: s.text },
     cluster: { title: s.clusterTitle(host), text: s.clusterText },
@@ -429,8 +437,10 @@ export function ScriptCard({
       done={own.length > 0 && open.length === 0}
       lead={<TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
     >
-      <Commands text={usage} />
-      <CodeBlock foldable title={script.filename} code={script.code} filename={script.filename} />
+      {!past && <Commands text={usage} />}
+      {!past && (
+        <CodeBlock foldable title={script.filename} code={script.code} filename={script.filename} />
+      )}
       {own.length > 0 && (
         <div>
           <h3 className="text-sm font-semibold">{s.does}</h3>

@@ -16,7 +16,8 @@ function setup(running = false) {
   const now = () => new Date(time);
   const store = createProjectStore(undefined, now);
   const project = SAMPLES.find((s) => s.id === 'ceph-3-node')!.build(now());
-  if (running) project.config.meta.running = true;
+  // Imported, with questions that are still open.
+  if (running) Object.assign(project.config.meta, { running: true, unread: ['power.no-ups'] });
   store.getState().loadProject(project);
   const open = { at: 'network' as WizardStep | null };
   const history = createDesignHistory(store, () => open.at, now);

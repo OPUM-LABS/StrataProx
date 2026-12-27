@@ -22,6 +22,9 @@ import { AccessView } from './components/access/AccessView.tsx';
 import { ProjectsView } from './components/projects/ProjectsView.tsx';
 import { CustomersView } from './components/customers/CustomersView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
+import { isHandedOver } from './lib/inUse.ts';
+import { HeldEdit } from './components/change/HeldEdit.tsx';
+import { Settle } from './components/output/Settle.tsx';
 import { ForeignRead } from './components/layout/ForeignRead.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
@@ -127,8 +130,9 @@ export default function App() {
     () => localStorage.getItem(DISCLAIMER_KEY) === 'seen',
   );
   const live = useProject((s) => s);
-  const runs = live.config.meta.running === true;
-  const built = isBuilt(live.config, live.servers, live.checklistState);
+  /** Nobody carries out its plan any more: it is found under the changes. */
+  const runs = isHandedOver(live);
+  const built = isBuilt(live.config, live.servers, live.checklistState, live.deployed);
   const empty = useMemo(() => isEmptyProject(pickProjectData(live)), [live]);
   /** Nobody has a project yet: the page starts with what there is, not with a finished design. */
   const first = empty && projects.length === 1;
@@ -600,6 +604,8 @@ export default function App() {
       <ReadWindow key={`window ${activeId}`} />
       <Followers key={activeId} view={route.view} />
       <ForeignRead />
+      <HeldEdit />
+      <Settle key={`settle ${activeId}`} />
       <WayBack key={`way ${activeId}`} route={route} />
       <PageTitle route={route} making={making} />
       <PageFileDrop onFiles={dropFiles} />

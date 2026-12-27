@@ -1,8 +1,9 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
 import type { TaskLog } from '../../model/schema.ts';
+import { useMayEdit } from '../../store/useMayEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -15,6 +16,8 @@ const cell = 'py-1.5 pr-3 align-top';
 export function TaskLogTable() {
   const log = useProject((s) => s.taskLog ?? NONE);
   const remove = useProject((s) => s.deleteLogEntry);
+  const forget = useProject((s) => s.forgetName);
+  const canEdit = useMayEdit();
   const t = useT().output.operation;
   const dates = useDateLocale();
   const locale = useLocale();
@@ -47,7 +50,20 @@ export function TaskLogTable() {
               <tr key={i} className="border-b border-slate-200 last:border-0 dark:border-slate-800">
                 <td className={`${cell} whitespace-nowrap tabular-nums`}>{day(e.day)}</td>
                 <td className={`${cell} min-w-40`}>{says.title}</td>
-                <td className={cell}>{says.who || '–'}</td>
+                <td className={cell}>
+                  {says.who || '–'}
+                  {e.who && e.by !== 'read' && canEdit && (
+                    <button
+                      type="button"
+                      aria-label={t.log.forget(e.who)}
+                      title={t.log.forget(e.who)}
+                      onClick={() => window.confirm(t.log.forgetConfirm(e.who)) && forget(e.who)}
+                      className="ml-1 cursor-pointer rounded p-0.5 align-middle text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:bg-slate-800"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  )}
+                </td>
                 <td
                   className={`${cell} whitespace-nowrap ${e.result === 'problem' ? 'font-medium text-red-700 dark:text-red-400' : ''}`}
                 >
