@@ -634,6 +634,13 @@ export const change: Translation<typeof en> = {
         'Den Gästen statt „host“ wieder einen allgemeinen CPU-Typ geben, damit sie zwischen Servern mit verschiedenen CPUs wechseln können. Das gilt, sobald der Gast heruntergefahren und neu gestartet wurde.',
       each: '# pro Gast mit dem Typ „host“',
     },
+    managerOff: {
+      title: 'Den Cluster aus dem Datacenter Manager nehmen',
+      detail:
+        'Zuerst den Cluster dort unter Remotes entfernen, damit er nicht mehr abgefragt wird. Dann den Token löschen, den er hier angelegt hat: Wer ihn hat, könnte die Server weiterhin verwalten.',
+      list: '# zeigt die Tokens; der des Datacenter Managers heisst meist pdm-…',
+      token: '# mit dem Namen aus der Liste',
+    },
     monitoringOff: {
       title: 'Die alte Art der Überwachung entfernen',
       detail:

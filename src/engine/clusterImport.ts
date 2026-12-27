@@ -393,6 +393,15 @@ class Importer {
       this.add(monitoring.server ? 'found' : 'unclear', 'cluster', t.metrics(first.type, server || '?'), field('monitoring.system')); // prettier-ignore
     }
 
+    if (
+      setup.servers
+        .find((s) => s.facts.access)
+        ?.facts.access?.tokens.some((x) => /!pdm-/.test(x.id))
+    ) {
+      config.manager = { place: 'elsewhere', address: '' };
+      this.add('unclear', 'cluster', t.manager, field('manager.address'));
+    }
+
     if (hasCeph(config)) {
       const locked = setup.servers.flatMap((s) => s.encryptedOsds ?? []);
       // Without LUKS nobody knows yet: disks can encrypt themselves too.

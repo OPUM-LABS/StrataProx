@@ -137,6 +137,10 @@ export function firewallPlan(
   if (system === 'agent' && server && set('monitoring', t.ipset.monitoring, [{ cidr: server }]))
     rules.push({ source: '+monitoring', proto: 'tcp', dport: '8006', comment: t.rule.monitoring });
 
+  const manager = config.manager?.address;
+  if (manager && set('manager', t.ipset.manager, [{ cidr: manager }]))
+    rules.push({ source: '+manager', proto: 'tcp', dport: '8006', comment: t.rule.manager });
+
   return { adminSources, adminDefault: configured.length === 0, ipsets, rules };
 }
 

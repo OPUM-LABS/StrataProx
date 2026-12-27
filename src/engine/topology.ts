@@ -4,6 +4,7 @@ import {
   extraRoom,
   nodeCompute,
   isMetro,
+  managerRoom,
   qdeviceRoom,
   roomSite,
   siteRoom,
@@ -43,6 +44,7 @@ import {
   type FailureSim,
 } from './failures.ts';
 import {
+  managerSwitch,
   qdeviceSwitch,
   otherSwitch,
   backupSwitch,
@@ -588,6 +590,18 @@ export function buildTopology(
         true,
       ),
     );
+  if (config.manager) {
+    const { place } = config.manager;
+    backups.push({
+      ...side(
+        'pdm',
+        named('pdm', t.manager.title, t.manager.sub[place]),
+        'management',
+        place !== 'own',
+      ),
+      ...{ traffic: ['management'], steps: ['operations'] },
+    });
+  }
   if (!d.hasBackup) backups.push(side('no-backup', t.noBackup, 'muted', true));
   const offsite: TopoBox | null =
     d.hasBackup && backup.offsiteCopy
@@ -600,6 +614,7 @@ export function buildTopology(
   const linked = (b: TopoBox) =>
     b.id !== 'no-backup' &&
     b.id !== 'other-backup' &&
+    !(b.id === 'pdm' && config.manager?.place !== 'own') &&
     !(b.id === 'pbs' && backup.pbsPlacement === 'vm');
 
   // ---- Where the side boxes stand (v1.14 rooms)
@@ -617,6 +632,7 @@ export function buildTopology(
         : backup.pbsPlacement === 'vm'
           ? null
           : backupHostRoom;
+    if (b.id === 'pdm') return managerRoom(config);
     if (b.id === 'veeam') return backupHostRoom;
     if (b.id === 'router') return ownDevice ? (config.rooms.router ?? 'a') : null;
     return null;
@@ -716,6 +732,16 @@ export function buildTopology(
     (b) => linked(b) && (b.id === 'pbs' || b.id === 'veeam') && dualHomed(config, b.id),
   );
   for (const b of backups.filter(linked)) {
+    if (b.id === 'pdm') {
+      const base = {
+        box: b,
+        tone: 'management' as Tone,
+        traffic: ['management'] as Traffic[],
+        steps: ['operations'] as WizardStep[],
+      };
+      hostLinks.push({ ...base, id: 'pdm-link', target: managerSwitch(config), second: false });
+      continue;
+    }
     const at = b.id === 'pbs' || b.id === 'veeam' ? backupSwitches(config, b.id) : [backupSwitch(config)]; // prettier-ignore
     const target = firstOf(at, backupSwitch(config));
     const base = { box: b, tone: 'backup' as Tone, steps: ['backup'] as WizardStep[] };

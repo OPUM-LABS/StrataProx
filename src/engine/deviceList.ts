@@ -62,6 +62,8 @@ export function deviceLabel(config: ProjectConfig, key: string, locale: Locale):
     }
     case 'qdevice':
       return 'QDevice';
+    case 'pdm':
+      return t.manager;
     case 'offsite':
       return M.wizard.cluster.sites.parts.offsite(
         M.wizard.cluster.sites.roomOption(roomName(config, 'offsite')),

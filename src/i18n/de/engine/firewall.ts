@@ -11,6 +11,7 @@ export const firewall: Translation<typeof en> = {
   ipset: {
     storage: 'Speichernetz',
     monitoring: 'Monitoring-System',
+    manager: 'Proxmox Datacenter Manager',
     management: 'Admin-Quellen: GUI, SSH und Konsolen',
     nodes: 'Management-Adressen der Server',
     corosync: 'Corosync-Links',
@@ -22,6 +23,7 @@ export const firewall: Translation<typeof en> = {
     ping: 'Pings zwischen den Servern, für die Prüfungen',
     ups: 'USV-Status zwischen den Servern (NUT)',
     monitoring: 'API für das Monitoring-System',
+    manager: 'API für den Datacenter Manager',
     gui: 'Web-GUI und API von den Admin-Quellen',
     ssh: 'SSH von den Admin-Quellen',
     api: 'API zwischen den Servern',

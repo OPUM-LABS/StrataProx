@@ -8,6 +8,7 @@ export const firewall = {
   ipset: {
     storage: 'Storage network',
     monitoring: 'monitoring system',
+    manager: 'Proxmox Datacenter Manager',
     management: 'admin sources: GUI, SSH and consoles',
     nodes: 'the servers’ management addresses',
     corosync: 'Corosync links',
@@ -19,6 +20,7 @@ export const firewall = {
     ping: 'Pings between the servers, for the checks',
     ups: 'UPS status between the servers (NUT)',
     monitoring: 'API for the monitoring system',
+    manager: 'API for the Datacenter Manager',
     gui: 'web GUI and API from the admin sources',
     ssh: 'SSH from the admin sources',
     api: 'API between the servers',

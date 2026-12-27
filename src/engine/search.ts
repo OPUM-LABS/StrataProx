@@ -338,6 +338,7 @@ function wizardSections(config: ProjectConfig): Section[] {
       'security hardening sicherheit härtung ssh certificate zertifikat lets encrypt log',
     ],
     ['operations', 'monitoring', g('monitoring')],
+    ['operations', 'manager', g('manager'), 'pdm proxmox datacenter manager multi cluster mehrere'],
     ['operations', 'operate', g('operate')],
   ];
 }

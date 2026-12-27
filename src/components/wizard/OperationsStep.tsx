@@ -4,6 +4,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { QuietContext } from '../ui/short.ts';
+import { ManagerSection } from './ManagerSection.tsx';
 import { MonitoringSection } from './MonitoringSection.tsx';
 import { PeopleSection } from './PeopleSection.tsx';
 import { ProtectionSection } from './ProtectionSection.tsx';
@@ -23,6 +24,7 @@ export function OperationsStep() {
       <ToldSection />
       <ProtectionSection />
       <MonitoringSection />
+      <ManagerSection />
       <FormSection id="operate" title={t.wizard.guide.titles.operate}>
         <Segmented
           field="operations.updateEvery"

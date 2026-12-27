@@ -25,6 +25,7 @@ export type DeviceRef =
   | { kind: 'qdevice' }
   | { kind: 'pbs' }
   | { kind: 'offsite' }
+  | { kind: 'pdm' }
   | { kind: 'ups'; room: 'a' | 'b'; index: number }
   /** A NAS or a SAN portal; `extra` = index in `storage.extra`, undefined for the main one. */
   | { kind: 'nas' | 'portal'; extra?: number; index: number };
@@ -113,6 +114,14 @@ export function planDevices(
   // At another place: it is only here so its address stands with the others.
   if (usesPbs(config) && offsiteCopy && offsiteAddress)
     add('offsite', { kind: 'offsite' }, withName(config, M.oob.offsite, 'offsite'), null, offsiteAddress); // prettier-ignore
+  if (config.manager)
+    add(
+      'pdm',
+      { kind: 'pdm' },
+      withName(config, deviceLabel(config, 'pdm', locale), 'pdm'),
+      config.manager.place === 'elsewhere' ? null : management,
+      config.manager.address,
+    );
   // Only one that was entered: with USB, or before it is bought, there is none.
   if (config.power.connection === 'network')
     for (const { room, units } of upsRooms(config))
@@ -177,7 +186,10 @@ export function withDeviceAddresses(
     if (ref.kind === 'qdevice') next.cluster.qdeviceAddress = address;
     else if (ref.kind === 'pbs') next.backup.pbsAddress = address;
     else if (ref.kind === 'offsite') next.backup.offsiteAddress = address;
-    else if (ref.kind === 'ups') next.power = withUps(next, ref.room, ref.index, { address }).power;
+    else if (ref.kind === 'pdm') {
+      if (next.manager) next.manager.address = address;
+    } else if (ref.kind === 'ups')
+      next.power = withUps(next, ref.room, ref.index, { address }).power;
     else {
       const list =
         ref.extra === undefined

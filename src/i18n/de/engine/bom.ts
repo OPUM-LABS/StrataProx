@@ -84,6 +84,7 @@ export const bom: Translation<typeof en> = {
   device: {
     pbs: () => 'Backup-Server zum Switch',
     veeam: () => 'Veeam-Server zum Switch',
+    pdm: () => 'Datacenter Manager zum Switch',
     qdevice: () => 'QDevice zum Switch',
     nas: (id) => `NAS ${id} zum Switch`,
     san: (id) => `SAN ${id} zum Switch`,
@@ -144,6 +145,8 @@ export const bom: Translation<typeof en> = {
     `Windows Server 2025 ${rds ? 'RDS-' : ''}CAL, ${type === 'user' ? 'Benutzer' : 'Gerät'}`,
   calReason: 'eine pro Benutzer oder Gerät, das einen Windows-Server nutzt',
   rdsReason: 'für Remotedesktops, zusätzlich zur CAL',
+  manager: 'Server für den Proxmox Datacenter Manager, 2 Kerne, 4 GB RAM, zwei Disks ab 40 GB',
+  managerReason: 'alle Cluster auf einen Blick; keine eigene Lizenz nötig',
   qdevice: 'QDevice-Host',
   qdeviceReason:
     'zusätzliche Stimme im Cluster; jede kleine Linux-Maschine ausserhalb des Clusters',
@@ -199,11 +202,14 @@ export const bom: Translation<typeof en> = {
     device: {
       pbs: () => 'Backup-Server zum Switch',
       veeam: () => 'Veeam-Server zum Switch',
+      pdm: () => 'Verwaltungsserver zum Switch',
       qdevice: () => 'Mini-PC zum Switch',
       nas: () => 'NAS zum Switch',
       san: () => 'SAN zum Switch',
       router: () => 'Firewall oder Router zum Switch',
     },
+    manager: 'Kleiner Server für die zentrale Verwaltung, 2 Kerne, 4 GB RAM, zwei Disks ab 40 GB',
+    managerReason: 'zeigt alle Cluster an einem Ort',
     qdevice: 'Mini-PC oder kleiner Server',
     qdeviceReason: 'für Linux; hat die entscheidende Stimme im Cluster',
     pbs: 'Server für Backups (Proxmox Backup Server)',

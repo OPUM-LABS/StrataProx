@@ -86,6 +86,7 @@ export const fit = {
       vmid: 'VM IDs',
       pbs: 'Backup server',
       night: 'Backups at',
+      manager: 'Datacenter Manager',
     },
     nothing: '–',
   },

@@ -1331,6 +1331,11 @@ export function buildChangePlan(
           n.runNow,
         ]);
       }
+      case 'managerOff':
+        return step(id, 'monitoring', x.managerOff.title, x.managerOff.detail, [
+          `pveum user token list root@pam   ${x.managerOff.list}`,
+          `pveum user token remove root@pam <TOKEN-ID>   ${x.managerOff.token}`,
+        ]);
       case 'monitoringOff':
         return step(
           id,

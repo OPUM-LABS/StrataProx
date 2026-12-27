@@ -44,6 +44,10 @@ export const topology = {
   otherBackup: { title: 'Backup solution', sub: 'not part of this plan' },
   noBackup: { title: 'No backup', sub: 'nothing protects the data' },
   offsite: 'Offsite copy',
+  manager: {
+    title: 'Datacenter Manager',
+    sub: { own: 'one view of all clusters', vm: 'VM on this cluster', elsewhere: 'somewhere else' },
+  },
   oob: { sub: (what: string) => `remote maintenance: own cables to ${what}` },
   switchCaps: {
     vlan: '802.1Q',
@@ -159,6 +163,8 @@ export const topology = {
     oobLost: (ports: string) => `Out-of-band access is gone for: ${ports}.`,
     qdeviceOtherSwitch: (letter: string) =>
       `The QDevice keeps its vote over its NIC on Switch ${letter}.`,
+    managerDown:
+      'The Datacenter Manager is unreachable: the clusters run on, only the view of all of them is missing.',
     backupHostDown: (letter: string) =>
       `The backup server (connected to Switch ${letter}) is unreachable: backups pause.`,
     backupHostOtherSwitch: (letter: string) =>

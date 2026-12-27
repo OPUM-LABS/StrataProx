@@ -250,6 +250,9 @@ export function summaryFacts(
         ...(config.monitoring.system === 'none'
           ? []
           : ([[L.monitoring, v.monitoring[config.monitoring.system]]] as [string, string][])),
+        ...(config.manager
+          ? ([[L.manager, v.manager[config.manager.place]]] as [string, string][])
+          : []),
       ],
     },
   ];

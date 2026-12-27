@@ -67,6 +67,7 @@ export const clusterImport: Translation<typeof en> = {
   syslogOther: (list) =>
     `Logs gehen an ${list}. Der Entwurf kennt einen Server, mit seiner IP-Adresse.`,
   adminSources: (list) => `Die Server lassen sich verwalten von: ${list}`,
+  manager: 'Ein Token des Proxmox Datacenter Managers: seine Adresse in der Planung eintragen',
   metrics: (kind, server) => `Messwerte gehen an ${kind} auf ${server}`,
   osdEncryption: 'Die Ceph-Disks sind verschlüsselt',
   passthrough: (n) =>

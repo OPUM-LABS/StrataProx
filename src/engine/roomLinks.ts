@@ -7,6 +7,7 @@ import {
   siteRoom,
   storageRoom,
   switchRoom,
+  managerRoom,
   qdeviceRoom,
   type Room,
 } from '../model/derive.ts';
@@ -27,7 +28,7 @@ import { switchPortPlan } from './switchPortPlan.ts';
 
 export interface RoomLine {
   use: CableUse;
-  device?: 'pbs' | 'veeam' | 'qdevice' | 'nas' | 'san' | 'router';
+  device?: 'pbs' | 'veeam' | 'pdm' | 'qdevice' | 'nas' | 'san' | 'router';
   count: number;
   speed: NicSpeed;
   kind: CableKind;
@@ -103,12 +104,14 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     const from =
       device === 'qdevice'
         ? qdeviceRoom(config)
-        : device === 'nas' || device === 'san'
-          ? storageDetails(
-              config,
-              planStorages(config).find((p) => p.id === run.storage)!,
-            ).room
-          : backupRoom(config);
+        : device === 'pdm'
+          ? managerRoom(config)
+          : device === 'nas' || device === 'san'
+            ? storageDetails(
+                config,
+                planStorages(config).find((p) => p.id === run.storage)!,
+              ).room
+            : backupRoom(config);
     const at = deviceSwitches(config, device, run.count, run.storage);
     const crossing = Array.from({ length: run.count }, (_, i) => at[i % at.length]!).filter((sw) =>
       apart(from, roomOf(sw)),

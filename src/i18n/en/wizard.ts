@@ -55,6 +55,7 @@ export const wizard = {
         switchOf: (letter: string) => `Switch ${letter}`,
         backup: 'Backup server',
         qdevice: 'QDevice',
+        pdm: 'Datacenter Manager',
         router: 'Firewall or router',
         offsite: (room: string) => `Offsite copy (${room})`,
       },
@@ -375,6 +376,7 @@ export const wizard = {
       san: 'SAN',
       sw: 'Switches',
       qdevice: 'QDevice',
+      pdm: 'Datacenter Manager',
       oob: 'Switch for remote maintenance',
       fc: 'Fibre Channel switches',
       ups: 'UPS',
@@ -763,6 +765,7 @@ export const wizard = {
       admins: 'Who has access',
       security: 'Protection',
       monitoring: 'Monitoring',
+      manager: 'Datacenter Manager',
       switchPorts: 'Switches',
     },
     questions: {

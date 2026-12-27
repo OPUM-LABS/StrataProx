@@ -112,5 +112,25 @@ export const admin: Translation<typeof en> = {
     noLog: 'nur auf den Servern selbst',
     logAddress: 'Adresse des Log-Servers',
   },
+  manager: {
+    label: 'Wo er läuft',
+    hint: 'Der Proxmox Datacenter Manager ist eine Weboberfläche für mehrere Cluster und Backup-Server: ihr Zustand, Updates und VMs, die von einem Cluster in den anderen umziehen. Er ist kostenlos und lohnt sich ab zwei Clustern. Kein Cluster braucht ihn, um zu laufen.',
+    options: {
+      none: { label: 'Keiner', text: 'Jeder Cluster hat seine eigene Weboberfläche, wie immer.' },
+      own: {
+        label: 'Eigene Maschine',
+        text: 'Ein kleiner Server hier. Er läuft, was auch immer einem Cluster passiert.',
+      },
+      vm: {
+        label: 'VM auf diesem Cluster',
+        text: 'Nichts zu kaufen. Steht dieser Cluster still, fehlt auch die gemeinsame Übersicht.',
+      },
+      elsewhere: {
+        label: 'An einem anderen Ort',
+        text: 'Es gibt ihn schon, oder er steht an einem anderen Standort. Dieser Cluster wird nur aufgenommen.',
+      },
+    },
+    use: (project, address) => `Den von ${project} nehmen (${address})`,
+  },
   monitoring: { port: 'Port', organization: 'Organisation', bucket: 'Bucket' },
 };

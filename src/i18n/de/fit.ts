@@ -85,6 +85,7 @@ export const fit: Translation<typeof en> = {
       vmid: 'VM-IDs',
       pbs: 'Backup-Server',
       night: 'Backups um',
+      manager: 'Datacenter Manager',
     },
     nothing: '–',
   },

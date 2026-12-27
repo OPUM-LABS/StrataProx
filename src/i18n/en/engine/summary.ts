@@ -49,6 +49,7 @@ export const summary = {
     security: 'Security',
     ups: 'UPS',
     monitoring: 'Monitoring',
+    manager: 'Datacenter Manager',
     features: 'Features',
   },
   values: {
@@ -62,6 +63,11 @@ export const summary = {
       `${vms === 1 ? '1 VM' : `${vms} VMs`} · ${edition}${licences ? ` · ${licences} core licences` : ''}`,
     certCustom: 'certificate of the own CA',
     ups: (count: number, minutes: number) => `${count}× for ${minutes} minutes at full load`,
+    manager: {
+      own: 'on a machine of its own',
+      vm: 'in a VM of this cluster',
+      elsewhere: 'at another place',
+    },
     monitoring: {
       influxdb: 'InfluxDB',
       graphite: 'Graphite',

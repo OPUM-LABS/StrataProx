@@ -46,6 +46,14 @@ export const topology: Translation<typeof en> = {
   noBackup: { title: 'Kein Backup', sub: 'Daten ungeschützt' },
   oob: { sub: (what) => `Fernwartung: eigene Kabel zu ${what}` },
   offsite: 'Offsite-Kopie',
+  manager: {
+    title: 'Datacenter Manager',
+    sub: {
+      own: 'alle Cluster auf einen Blick',
+      vm: 'VM auf diesem Cluster',
+      elsewhere: 'an einem anderen Ort',
+    },
+  },
   switchCaps: {
     vlan: '802.1Q',
     noVlan: 'keine VLANs',
@@ -158,6 +166,8 @@ export const topology: Translation<typeof en> = {
     oobLost: (ports) => `Kein Out-of-Band-Zugang mehr zu: ${ports}.`,
     qdeviceOtherSwitch: (letter) =>
       `Das QDevice behält seine Stimme über seine NIC an Switch ${letter}.`,
+    managerDown:
+      'Der Datacenter Manager ist nicht erreichbar: Die Cluster laufen weiter, nur die gemeinsame Übersicht fehlt.',
     backupHostDown: (letter) =>
       `Der Backup-Server (an Switch ${letter}) ist nicht erreichbar: Backups pausieren.`,
     backupHostOtherSwitch: (letter) =>

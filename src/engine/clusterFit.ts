@@ -92,7 +92,7 @@ function netsOf(c: ProjectConfig): Net[] {
 }
 
 /** Devices two clusters can share on purpose; two different ones on an address never. */
-const SHARED = ['pbs', 'offsite', 'nas', 'portal', 'qdevice'];
+const SHARED = ['pbs', 'offsite', 'nas', 'portal', 'qdevice', 'pdm'];
 
 interface Owner {
   ip: string;
@@ -350,7 +350,7 @@ export function clusterFit(clusters: readonly FitCluster[], link: FitLink | null
 
 // ---------------------------------------------------------------- side by side
 
-export const FIT_ROWS = ['servers', 'management', 'vm', 'vmid', 'pbs', 'night'] as const;
+export const FIT_ROWS = ['servers', 'management', 'vm', 'vmid', 'pbs', 'night', 'manager'] as const;
 export type FitRow = (typeof FIT_ROWS)[number];
 
 /** `100–148`, or one number; '' = none. */
@@ -380,6 +380,8 @@ export function fitCell(c: FitCluster, row: FitRow): string {
       return usesPbs(config) && config.backup.pbsAddress
         ? `${config.backup.pbsAddress}, ${pbsStore(config)}${config.backup.pbsNamespace ? `/${config.backup.pbsNamespace}` : ''}`
         : '';
+    case 'manager':
+      return config.manager?.address ?? '';
     case 'night':
       return plannedJobs(config).map((j) => j.schedule).join(', '); // prettier-ignore
   }
@@ -393,6 +395,7 @@ export const ROW_KINDS: Record<FitRow, readonly FitKind[]> = {
   vmid: ['vmid'],
   pbs: ['backup', 'backupRoot', 'backupSpace'],
   night: ['backupNight'],
+  manager: [],
 };
 
 // ---------------------------------------------------------------- what is free
@@ -450,7 +453,7 @@ export function freeCell(
     ...{ id: '', name: '', guestIds: [] },
     config: withFreeStart(fresh, free),
   };
-  if (row === 'pbs') return '';
+  if (row === 'pbs' || row === 'manager') return '';
   if (row !== 'night') return fitCell(next, row);
   const taken = others.flatMap((c) =>
     plannedJobs(c.config).flatMap((j) => minutesOf(j.schedule) ?? []),

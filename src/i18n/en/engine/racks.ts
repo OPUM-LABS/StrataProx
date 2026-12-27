@@ -3,6 +3,7 @@ export const racks = {
   rack: (room: string, n: number) => `Rack ${room}${n}`,
   fcSwitch: (n: number) => `Fibre Channel switch ${n}`,
   qdevice: 'QDevice (on a shelf)',
+  manager: 'Datacenter Manager',
   witness: 'Witness of the mirrored SAN',
   ups: (n: number, single: boolean) => (single ? 'UPS' : `UPS ${n}`),
   free: 'free',

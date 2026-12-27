@@ -630,6 +630,13 @@ export const change = {
         'Give the guests a general CPU type again instead of "host", so they can move between servers with different CPUs. It takes effect once the guest was shut down and started.',
       each: '# per guest that uses the type "host"',
     },
+    managerOff: {
+      title: 'Take the cluster out of the Datacenter Manager',
+      detail:
+        'First remove the cluster there under Remotes, so that it no longer asks. Then delete the token it made here: whoever has it could still manage the servers.',
+      list: '# shows the tokens; the one of the Datacenter Manager is usually called pdm-…',
+      token: '# with the name from the list',
+    },
     monitoringOff: {
       title: 'Remove the old way of monitoring',
       detail:

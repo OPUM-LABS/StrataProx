@@ -16,7 +16,7 @@ const SHOWN_IN: readonly [RegExp, WizardStep][] = [
   [/^(backup\.features|migration)\./, 'cluster'],
   [/^storage\.extra\.\d+\.room$/, 'rooms'],
   [/^(rooms|racks|power)\./, 'rooms'],
-  [/^(operations|notifications|monitoring|security)\./, 'operations'],
+  [/^(operations|notifications|monitoring|manager|security)\./, 'operations'],
 ];
 
 /** The step that shows `field`; `step` for a field that is where it was, or none. */

@@ -49,6 +49,8 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
       return to('network', 'network.oob.placement');
     case 'qdevice':
       return to('cluster', 'cluster.qdevice');
+    case 'pdm':
+      return to('operations', 'manager.place');
     case 'pbs':
       return to('backup', 'backup.pbsPlacement');
     case 'veeam':

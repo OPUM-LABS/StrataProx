@@ -109,5 +109,25 @@ export const admin = {
     noLog: 'only on the servers themselves',
     logAddress: 'Address of the log server',
   },
+  manager: {
+    label: 'Where it runs',
+    hint: 'The Proxmox Datacenter Manager is one web interface for several clusters and backup servers: their state, updates, and VMs that move from one cluster to another. It is free, and worth it from two clusters on. No cluster needs it to run.',
+    options: {
+      none: { label: 'None', text: 'Each cluster has its own web interface, as always.' },
+      own: {
+        label: 'Own machine',
+        text: 'A small server here. It works whatever happens to a cluster.',
+      },
+      vm: {
+        label: 'VM on this cluster',
+        text: 'Nothing to buy. If this cluster stands still, the common view is gone too.',
+      },
+      elsewhere: {
+        label: 'Somewhere else',
+        text: 'It is there already or stands at another site. This cluster is only added to it.',
+      },
+    },
+    use: (project: string, address: string) => `Use the one of ${project} (${address})`,
+  },
   monitoring: { port: 'Port', organization: 'Organisation', bucket: 'Bucket' },
 };

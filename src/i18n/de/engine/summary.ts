@@ -49,6 +49,7 @@ export const summary: Translation<typeof en> = {
     security: 'Sicherheit',
     ups: 'USV',
     monitoring: 'Monitoring',
+    manager: 'Datacenter Manager',
     features: 'Funktionen',
   },
   values: {
@@ -62,6 +63,11 @@ export const summary: Translation<typeof en> = {
       `${vms === 1 ? '1 VM' : `${vms} VMs`} · ${edition}${licences ? ` · ${licences} Core-Lizenzen` : ''}`,
     certCustom: 'Zertifikat der eigenen CA',
     ups: (count, minutes) => `${count}× für ${minutes} Minuten bei voller Last`,
+    manager: {
+      own: 'auf eigener Maschine',
+      vm: 'in einer VM dieses Clusters',
+      elsewhere: 'an einem anderen Ort',
+    },
     monitoring: {
       influxdb: 'InfluxDB',
       graphite: 'Graphite',

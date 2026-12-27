@@ -59,7 +59,7 @@ const STAYS = [
   ...['power.rooms.a.units[].address', 'power.rooms.b.units[].address'],
   ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
   'security.acme.dns',
-  ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
+  ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server', 'manager.address'],
   'migration.days[]',
   ...['order.models{}', 'racks.own[].id', 'switchFaces.own[].id'],
   // What the maker calls the ports: sfp-sfpplus.

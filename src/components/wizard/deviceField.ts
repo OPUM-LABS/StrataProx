@@ -5,5 +5,6 @@ const FIELDS: Record<string, string> = {
   qdevice: 'rooms.qdevice',
   router: 'rooms.router',
   pbs: 'rooms.backup',
+  pdm: 'manager.place',
 };
 export const deviceField = (key: string): string | undefined => FIELDS[key];

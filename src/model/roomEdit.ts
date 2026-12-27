@@ -79,6 +79,7 @@ function placedIn(c: Config, key: string, to: QdeviceRoom): Config {
   const sw = indexOfKey(key);
   if (sw !== null) return withSwitchRoom(c, sw, room);
   if (key === 'router') return rooms({ router: room });
+  if (key === 'pdm') return c.manager ? { ...c, manager: { ...c.manager, room } } : c;
   if (key === 'pbs' || key === 'veeam') return rooms({ backup: room });
   if (c.racks?.own?.some((o) => o.id === key))
     return {

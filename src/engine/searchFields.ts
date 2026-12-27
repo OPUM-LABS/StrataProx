@@ -819,6 +819,20 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     on: (c) => c.monitoring.system !== 'none',
   },
   {
+    field: 'manager.place',
+    step: 'operations',
+    label: (t) => t.wizard.guide.titles.manager,
+    words: 'pdm datacenter manager multi cluster several mehrere zentral central',
+  },
+  {
+    field: 'manager.address',
+    step: 'operations',
+    label: (t) => `${t.wizard.guide.titles.manager}: ${t.backups.address}`,
+    words: 'pdm ip',
+    via: 'manager.place',
+    on: (c) => c.manager !== undefined,
+  },
+  {
     field: 'racks.use',
     step: 'rooms',
     label: (t) => t.rooms.racks,

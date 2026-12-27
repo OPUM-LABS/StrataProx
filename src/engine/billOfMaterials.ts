@@ -549,6 +549,7 @@ export function billOfMaterials(
       t.qdevice,
       qdeviceDualHomed(config) ? `${t.qdeviceReason}; ${t.dualNics}` : t.qdeviceReason,
     );
+  if (config.manager?.place === 'own') add('pdm', 'other', 1, t.manager, t.managerReason);
   // The router of the internet line comes with the line.
   const router = routerOf(config);
   if (router?.kind === 'firewall' && isRouterDevice(router)) {

@@ -1126,6 +1126,13 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **The Proxmox Datacenter Manager in the design** (2026-12-28). `manager` in the design, missing =
+  none: a machine of its own, a VM of this cluster, or somewhere else. One of its own is a device like
+  the others, with a cable, room, rack, address, name and a line on the order list; the other two are
+  only drawn, dashed. The guide installs it and adds the cluster, by hand, as its web interface makes
+  the token. With an address, the firewall lets it reach port 8006. On a running cluster both steps,
+  and taking the cluster out again, belong to the change. A cluster of a customer offers the one
+  another cluster has. The import knows it by its token (`!pdm-…`), not by its address.
 - ✅ **How the clusters of one customer fit together** (2026-12-28). One project stays one cluster, and the
   daily work with several of them stays with the Proxmox Datacenter Manager. The page of a customer
   with two projects compares their designs (`engine/clusterFit.ts`): VM IDs and names always, the
@@ -1138,7 +1145,7 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   jobs of its own. On a running cluster the namespace is one step of the change: the token and the
   old backups stay. Without them, all scripts are as before, apart from one line: the backup script
   no longer ends silently when the folder of a datastore is not there.
-  - _Later, when asked for:_ the Datacenter Manager as a device, moving a VM to another cluster, the
+  - _Later, when asked for:_ moving a VM to another cluster, the
     loss of a whole site, shared switches, racks and UPS, the comparison in the nightly report.
 - ✅ **Votes: what a QDevice costs with an odd number of servers** (2026-12-27). It holds one vote less
   than there are servers there, so without it all servers are needed. “Votes” says so in sight, with

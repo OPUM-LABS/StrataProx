@@ -200,6 +200,10 @@ export function backupRoom(config: ProjectConfig): Room | null {
   return config.rooms.backup;
 }
 
+/** The room of a Datacenter Manager on a machine of its own; null without one. */
+export const managerRoom = ({ manager }: ProjectConfig): ServerRoom | null =>
+  manager?.place === 'own' ? (manager.room ?? 'a') : null;
+
 /** Whether something stands in room A or B: servers, a switch, storage or a host. */
 export function roomInUse(config: ProjectConfig, room: 'a' | 'b'): boolean {
   const { storage } = config;
@@ -212,6 +216,7 @@ export function roomInUse(config: ProjectConfig, room: 'a' | 'b'): boolean {
       (e) => (e.kind === 'shared-file' || e.kind === 'shared-block') && e.room === room,
     ) ||
     backupRoom(config) === room ||
+    managerRoom(config) === room ||
     (config.cluster.deployment === 'cluster' &&
       config.cluster.qdevice === 'available' &&
       qdeviceRoom(config) === room)

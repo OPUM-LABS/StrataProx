@@ -700,6 +700,21 @@ export const checklist = {
     roleComment: '# read only',
     tokenComment: '# shows the token once',
   },
+  'monitoring.manager-install': {
+    title: (vm: boolean): string =>
+      vm
+        ? 'Install the Proxmox Datacenter Manager in a VM'
+        : 'Install the Proxmox Datacenter Manager',
+    detail: (vm: boolean, address: string) =>
+      `Install it from its ISO (proxmox.com/downloads) with 2 cores, 4 GB RAM and 40 GB of disk or more, ${address ? `with the address ${address}` : 'with an address in the management network'}. ${vm ? 'Take the VM into the backup. If this cluster stands still, the view of the others is gone too, but they run on.' : 'Use two mirrored disks.'} It needs no licence of its own. The web interface is on port 8443.`,
+  },
+  'monitoring.manager-connect': {
+    title: 'Add the cluster to the Datacenter Manager',
+    detail: (address: string, pbs: boolean) =>
+      `Open it at ${address ? `https://${address}:8443` : 'its address on port 8443'} and add this cluster under Remotes as Proxmox VE, with the address of a server. Compare the fingerprint it shows with the one from the command before you accept it. Afterwards, look whether all servers of the cluster are listed.${pbs ? ' Add the backup server the same way, as Proxmox Backup Server.' : ''} It uses an API token that may manage the servers, so give few people access to it, and only with a second factor. ${address ? `The firewall lets ${address} reach the servers.` : 'No address is entered in the design, so the firewall blocks it once it is on.'}`,
+    onServer: '# on the server you enter',
+    onPbs: '# on the backup server',
+  },
   'monitoring.watch': {
     title: 'Set up what is watched',
     detail:

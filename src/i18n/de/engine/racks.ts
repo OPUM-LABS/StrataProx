@@ -5,6 +5,7 @@ export const racks: Translation<typeof en> = {
   rack: (room, n) => `Rack ${room}${n}`,
   fcSwitch: (n) => `Fibre-Channel-Switch ${n}`,
   qdevice: 'QDevice (auf einem Tablar)',
+  manager: 'Datacenter Manager',
   witness: 'Witness des gespiegelten SAN',
   ups: (n, single) => (single ? 'USV' : `USV ${n}`),
   free: 'frei',

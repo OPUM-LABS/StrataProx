@@ -115,6 +115,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   operate: ({ operations: o }) => [o.updateEvery, o.restoreTestEvery],
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
+  manager: (c) => c.manager ?? null,
   'switch-ports': (c) => [c.network.switch, c.network.lldp, c.switchFaces],
   power: ({ power: p }) => [p.serverWatts, p.otherWatts, p.connection, p.watts ?? null],
   admins: ({ security: s }) => [
@@ -157,7 +158,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention']],
   ['rooms', ['rooms', 'power']],
-  ['operations', ['admins', 'alerts', 'security', 'monitoring', 'operate']],
+  ['operations', ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate']],
 ];
 
 /** The lines of the summary: the main answers, and whatever else is not the default. */
@@ -347,6 +348,10 @@ export function sectionInfos(
       channelsOf(config).includes('gotify') && (config.notifications.gotifyUrl || s.noAddress),
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
+    manager: join(
+      t.admin.manager.options[config.manager?.place ?? 'none'].label,
+      config.manager?.address,
+    ),
     'switch-ports': join(
       s.switches(allSwitches(config).length),
       actingAsOne(config).length > 0 && s.asOne,

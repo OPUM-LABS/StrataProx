@@ -1,7 +1,14 @@
 import { passthroughServers } from '../model/hardware.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isHomelab, isMetro, roomName, storageRoom, switchRoom } from '../model/derive.ts';
+import {
+  isHomelab,
+  isMetro,
+  managerRoom,
+  roomName,
+  storageRoom,
+  switchRoom,
+} from '../model/derive.ts';
 import { disksOn, isLocal, planStorages } from '../model/extraStorage.ts';
 import { nameableDevices, withName } from '../model/naming.ts';
 import type {
@@ -173,6 +180,8 @@ export function designDevices(config: ProjectConfig, locale: Locale = 'en'): Rac
   for (const h of backupHosts(config))
     if (!(h === 'pbs' && config.backup.pbsPlacement !== 'dedicated'))
       add(h, withName(config, names.backupHost[h], h), 'backup', config.rooms.backup, 2, two);
+  const manager = managerRoom(config);
+  if (manager) add('pdm', withName(config, t.manager, 'pdm'), 'other', manager, 1, two);
   // A small machine on a shelf; in room C it needs no rack.
   if (hasQdevice(config) && config.rooms.qdevice !== 'c')
     add('qdevice', withName(config, t.qdevice, 'qdevice'), 'other', config.rooms.qdevice, 1, 1);

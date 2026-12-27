@@ -68,6 +68,7 @@ export const clusterImport = {
   syslogOther: (list: string) =>
     `Logs go to ${list}. The design holds one server, by its IP address.`,
   adminSources: (list: string) => `The servers may be managed from: ${list}`,
+  manager: 'A token of the Proxmox Datacenter Manager: enter its address in the design',
   metrics: (kind: string, server: string) => `Figures are sent to ${kind} on ${server}`,
   osdEncryption: 'The Ceph disks are encrypted',
   passthrough: (n: number) =>

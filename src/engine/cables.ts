@@ -1,4 +1,4 @@
-import { NIC_SPEED_GBPS, isMetro, isTwoSites } from '../model/derive.ts';
+import { NIC_SPEED_GBPS, isMetro, isTwoSites, managerRoom } from '../model/derive.ts';
 import { onEthernet, onHba, planStorages } from '../model/extraStorage.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
@@ -128,7 +128,7 @@ export interface CableRun {
   /** Key of the choice in `order.cables`; missing for the ports of the servers. */
   key?: string;
   /** The device beside the servers. */
-  device?: 'pbs' | 'veeam' | 'qdevice' | 'nas' | 'san' | 'router';
+  device?: 'pbs' | 'veeam' | 'pdm' | 'qdevice' | 'nas' | 'san' | 'router';
   /** The storage of a NAS or SAN. */
   storage?: string;
   count: number;
@@ -178,6 +178,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       isRouterPair(router) || routerDual(config) ? 2 : 1,
       routerSpeed(config, plan),
     );
+  if (managerRoom(config)) add('pdm', 'pdm', 1, '1G');
   if (plan.derived.hasQDevice) add('qdevice', 'qdevice', qdeviceDualHomed(config) ? 2 : 1, '1G');
   const link = plan.assignments.find((a) => a.role === 'storage')?.link;
   const storageSpeed = plan.links.find((l) => l.name === link)?.members[0]?.speed ?? top;

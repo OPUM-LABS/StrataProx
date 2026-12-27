@@ -282,7 +282,7 @@ describe('the order of the steps', () => {
       ServersStep: ['purpose', 'servers', 'quorum'],
       ClusterStep: ['compute', 'load', 'licensing'],
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
-      OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'operate'],
+      OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate'],
       NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
     };
     const c = createDefaultConfig();

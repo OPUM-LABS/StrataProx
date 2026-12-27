@@ -53,6 +53,7 @@ export const wizard: Translation<typeof en> = {
         switchOf: (letter) => `Switch ${letter}`,
         backup: 'Backup-Server',
         qdevice: 'QDevice',
+        pdm: 'Datacenter Manager',
         router: 'Firewall oder Router',
         offsite: (room) => `Offsite-Kopie (${room})`,
       },
@@ -369,6 +370,7 @@ export const wizard: Translation<typeof en> = {
       san: 'SAN',
       sw: 'Switches',
       qdevice: 'QDevice',
+      pdm: 'Datacenter Manager',
       oob: 'Switch für die Fernwartung',
       fc: 'Fibre-Channel-Switches',
       ups: 'USV',
@@ -746,6 +748,7 @@ export const wizard: Translation<typeof en> = {
       admins: 'Wer Zugang hat',
       security: 'Schutz',
       monitoring: 'Monitoring',
+      manager: 'Datacenter Manager',
       switchPorts: 'Switches',
     },
     questions: {

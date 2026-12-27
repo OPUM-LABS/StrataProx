@@ -1563,6 +1563,35 @@ const STEPS: StepDef[] = [
     },
   },
   {
+    id: 'monitoring.manager-install',
+    phase: 'monitoring',
+    when: (x) => x.c.manager !== undefined && x.c.manager.place !== 'elsewhere',
+    build: (x) => {
+      const t = x.t['monitoring.manager-install'];
+      const vm = x.c.manager!.place === 'vm';
+      return { title: t.title(vm), detail: t.detail(vm, x.c.manager!.address) };
+    },
+  },
+  {
+    id: 'monitoring.manager-connect',
+    phase: 'monitoring',
+    when: (x) => x.c.manager !== undefined,
+    build: (x) => {
+      const t = x.t['monitoring.manager-connect'];
+      return {
+        title: t.title,
+        detail: t.detail(x.c.manager!.address, x.d.usesPbs),
+        commands: [
+          t.onServer,
+          'pvenode cert info',
+          ...(x.d.usesPbs
+            ? ['', t.onPbs, 'proxmox-backup-manager cert info | grep Fingerprint']
+            : []),
+        ].join('\n'),
+      };
+    },
+  },
+  {
     id: 'monitoring.watch',
     phase: 'monitoring',
     when: (x) => x.c.monitoring.system !== 'none',

@@ -8,6 +8,7 @@ import {
 import {
   backupRoom,
   isMetro,
+  managerRoom,
   qdeviceRoom,
   storageRoom,
   switchRoom,
@@ -184,6 +185,9 @@ export const backupSwitch = (config: ProjectConfig): number =>
   picked(config, config.backup.dualUplink, config.backup.uplink) ??
   switchIn(config, backupRoom(config)) ??
   switchCount(config) - 1;
+/** A Datacenter Manager of its own has one cable, to a switch in its room. */
+export const managerSwitch = (config: ProjectConfig): number =>
+  switchIn(config, managerRoom(config)) ?? 0;
 /** The switches these are plugged into, one or two. */
 export const qdeviceSwitches = (config: ProjectConfig): number[] =>
   qdeviceDualHomed(config) ? pairOf(config, config.cluster.qdeviceUplink) : [qdeviceSwitch(config)];
@@ -204,7 +208,7 @@ export function storageSwitches(
  */
 export function deviceSwitches(
   config: ProjectConfig,
-  device: 'nas' | 'san' | 'qdevice' | 'pbs' | 'veeam',
+  device: 'nas' | 'san' | 'qdevice' | 'pbs' | 'veeam' | 'pdm',
   cables: number,
   /** Which NAS or SAN, by its ID. */
   storage?: string,
@@ -212,12 +216,14 @@ export function deviceSwitches(
   const at =
     device === 'qdevice'
       ? qdeviceSwitches(config)
-      : device === 'nas' || device === 'san'
-        ? storageSwitches(
-            config,
-            planStorages(config).find((p) => p.id === storage),
-          )
-        : backupSwitches(config, device);
+      : device === 'pdm'
+        ? [managerSwitch(config)]
+        : device === 'nas' || device === 'san'
+          ? storageSwitches(
+              config,
+              planStorages(config).find((p) => p.id === storage),
+            )
+          : backupSwitches(config, device);
   return cables > 1 && at.length === 1 && switchCount(config) > 1 ? pairFrom(config, at[0]!) : at;
 }
 /** The other one of the first two, for a second NIC. */
@@ -417,6 +423,8 @@ export function simulateSwitchFailure(
   const other = ways.find((at) => reach(at) === 'left');
   if (ways.some((at) => reach(at) === 'cut')) add('warning', t.backupHostDown(letter));
   else if (other) add('info', t.backupHostOtherSwitch(leftOf(other)));
+
+  if (managerRoom(config) && reach([managerSwitch(config)]) === 'cut') add('info', t.managerDown);
 
   // What connects the networks: the switch itself, or a device on it.
   const routing = MESSAGES[locale].engine.router;

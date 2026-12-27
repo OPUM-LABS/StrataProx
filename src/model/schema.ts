@@ -103,6 +103,7 @@ export const DEFAULT_TYPE_NAMES = {
   san: 'san',
   sw: 'sw',
   qdevice: 'qdev',
+  pdm: 'pdm',
   oob: 'oob',
   fc: 'fc',
   ups: 'ups',
@@ -148,6 +149,7 @@ export const NamingSchema = z.object({
     san: TypeNameSchema,
     sw: TypeNameSchema,
     qdevice: TypeNameSchema,
+    pdm: TypeNameSchema.default(DEFAULT_TYPE_NAMES.pdm),
     oob: TypeNameSchema.default(DEFAULT_TYPE_NAMES.oob),
     fc: TypeNameSchema.default(DEFAULT_TYPE_NAMES.fc),
     ups: TypeNameSchema.default(DEFAULT_TYPE_NAMES.ups),
@@ -1827,6 +1829,18 @@ export const MonitoringSchema = z.object({
 export type MonitoringConfig = z.infer<typeof MonitoringSchema>;
 export const DEFAULT_MONITORING: MonitoringConfig = { system: 'none', server: '' };
 
+/**
+ * The Proxmox Datacenter Manager: one view of several clusters. A machine of its own here, a VM of
+ * this cluster, or one that stands somewhere else, such as with another cluster of the customer.
+ */
+export const ManagerSchema = z.object({
+  place: z.enum(['own', 'vm', 'elsewhere']),
+  address: DeviceAddressSchema.default(''),
+  /** Of a machine of its own; missing = A. */
+  room: ServerRoomSchema.optional(),
+});
+export type ManagerConfig = z.infer<typeof ManagerSchema>;
+
 /** How much a document of the Documentation page tells, from customer to administrator. */
 /** `emergency` is no level of detail, but a sheet of its own to print. */
 export const REPORT_LEVELS = ['page', 'overview', 'design', 'full', 'emergency'] as const;
@@ -1958,6 +1972,8 @@ export const ProjectConfigSchema = z
     power: PowerSchema.default(() => ({ ...DEFAULT_POWER })),
     /** Added in v1.20 (defaults on load). */
     monitoring: MonitoringSchema.default(() => ({ ...DEFAULT_MONITORING })),
+    /** The Proxmox Datacenter Manager; missing = none. */
+    manager: ManagerSchema.optional(),
     /** Models, own lines and what is already there; missing = nothing said. */
     order: OrderSchema.optional(),
     racks: RacksSchema.optional(),
@@ -1965,7 +1981,7 @@ export const ProjectConfigSchema = z
   })
   .superRefine((c, ctx) => {
     // These have an operating system: their name goes into commands.
-    for (const key of ['pbs', 'veeam', 'qdevice']) {
+    for (const key of ['pbs', 'veeam', 'qdevice', 'pdm']) {
       const name = c.network.naming.devices?.[key];
       if (name !== undefined && !HostLabelSchema.safeParse(name).success)
         ctx.addIssue({

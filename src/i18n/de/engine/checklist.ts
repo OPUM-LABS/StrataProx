@@ -698,6 +698,21 @@ export const checklist: Translation<typeof en> = {
     roleComment: '# nur lesen',
     tokenComment: '# zeigt das Token einmal',
   },
+  'monitoring.manager-install': {
+    title: (vm) =>
+      vm
+        ? 'Proxmox Datacenter Manager in einer VM installieren'
+        : 'Proxmox Datacenter Manager installieren',
+    detail: (vm, address) =>
+      `Installiere ihn von seinem ISO (proxmox.com/downloads) mit 2 Kernen, 4 GB RAM und ab 40 GB Disk, ${address ? `mit der Adresse ${address}` : 'mit einer Adresse im Management-Netz'}. ${vm ? 'Nimm die VM ins Backup auf. Steht dieser Cluster still, fehlt auch die Übersicht der anderen, sie laufen aber weiter.' : 'Nimm zwei gespiegelte Disks.'} Er braucht keine eigene Lizenz. Die Weboberfläche ist auf Port 8443.`,
+  },
+  'monitoring.manager-connect': {
+    title: 'Den Cluster in den Datacenter Manager aufnehmen',
+    detail: (address, pbs) =>
+      `Öffne ihn unter ${address ? `https://${address}:8443` : 'seiner Adresse auf Port 8443'} und füge diesen Cluster unter Remotes als Proxmox VE hinzu, mit der Adresse eines Servers. Vergleiche den angezeigten Fingerprint mit dem aus dem Befehl, bevor du ihn annimmst. Schau danach, ob alle Server des Clusters aufgeführt sind.${pbs ? ' Füge den Backup-Server ebenso hinzu, als Proxmox Backup Server.' : ''} Er nutzt einen API-Token, der die Server verwalten darf: Gib nur wenigen Zugriff darauf, und nur mit zweitem Faktor. ${address ? `Die Firewall lässt ${address} an die Server.` : 'In der Planung ist keine Adresse eingetragen, darum sperrt ihn die Firewall aus, sobald sie an ist.'}`,
+    onServer: '# auf dem Server, den du einträgst',
+    onPbs: '# auf dem Backup-Server',
+  },
   'monitoring.watch': {
     title: 'Einrichten, was überwacht wird',
     detail:

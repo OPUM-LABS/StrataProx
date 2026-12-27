@@ -10,6 +10,7 @@ import {
   backupRoom,
   derive,
   pbsStore,
+  managerRoom,
   qdeviceRoom,
   storageRoom,
   switchRoom,
@@ -74,6 +75,7 @@ export type SettingArea =
   | 'encryptionOff'
   | 'pbsNamespace'
   | 'monitoringOff'
+  | 'managerOff'
   | 'upsOff'
   | 'upsRoomOff'
   | 'sshOff'
@@ -153,6 +155,7 @@ export function diffSettings(
   const watch = after.monitoring.system;
   if (watched !== 'none' && (watch === 'none' || sendsMetrics(before) !== sendsMetrics(after)))
     changes.push('monitoringOff');
+  if (before.manager && !after.manager) changes.push('managerOff');
   if (before.power.ups !== 'none' && after.power.ups === 'none') changes.push('upsOff');
   else if (withoutUps(before, after).length > 0) changes.push('upsRoomOff');
 
@@ -219,12 +222,15 @@ export function diffSettings(
     storage: usesSharedStorage(c) ? storageRoom(c) : null,
     backup: derive(c).hasBackup ? backupRoom(c) : null,
     qdevice: derive(c).hasQDevice ? qdeviceRoom(c) : null,
+    manager: managerRoom(c),
   });
   const p = places(before);
   const q = places(after);
   if (
     (p.switches.length === q.switches.length && p.switches !== q.switches) ||
-    (['storage', 'backup', 'qdevice'] as const).some((k) => p[k] && q[k] && p[k] !== q[k])
+    (['storage', 'backup', 'qdevice', 'manager'] as const).some(
+      (k) => p[k] && q[k] && p[k] !== q[k],
+    )
   )
     unplanned.push('rooms');
 

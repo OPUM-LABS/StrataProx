@@ -2,6 +2,7 @@ import {
   extraRoom,
   isMetro,
   isTwoSites,
+  managerRoom,
   qdeviceRoom,
   roomName,
   siteOf,
@@ -122,7 +123,7 @@ export const shortName = (name: string, max: number): string =>
 export interface DeviceName {
   /**
    * `switch-0`, `oob`, `fc-<id>-0`, `nas-<id>`, `san-<id>` (+ A or B for a pair), `witness`, `pbs`,
-   * `veeam`, `offsite`, `qdevice`, `router` (+ `router-2` for a pair), `ups1` or `ups-a1`; the racks use the same.
+   * `veeam`, `offsite`, `qdevice`, `pdm`, `router` (+ `router-2` for a pair), `ups1` or `ups-a1`; the racks use the same.
    */
   key: string;
   type: DeviceType;
@@ -130,7 +131,7 @@ export interface DeviceName {
 }
 
 /** Machines with an operating system: their name is a host name, used in commands. */
-export const HOST_DEVICES: ReadonlySet<string> = new Set(['pbs', 'veeam', 'qdevice']);
+export const HOST_DEVICES: ReadonlySet<string> = new Set(['pbs', 'veeam', 'qdevice', 'pdm']);
 
 /** The pattern for the devices beside the servers; '' = they have no names by themselves. */
 export function devicePattern({ network }: ProjectConfig): string {
@@ -174,6 +175,7 @@ export function nameableDevices(
   if (hasBackup(config) && backup.offsiteCopy) add('offsite', 'offsite', 'offsite');
   if (cluster.deployment === 'cluster' && cluster.qdevice === 'available')
     add('qdevice', 'qdevice', qdeviceRoom(config));
+  if (config.manager) add('pdm', 'pdm', managerRoom(config) ?? (config.manager.place === 'vm' ? 'a' : 'offsite')); // prettier-ignore
   for (const r of upsRooms(config)) for (const name of r.names) add(name, 'ups', r.room);
   return out;
 }
