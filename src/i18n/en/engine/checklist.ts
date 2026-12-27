@@ -774,7 +774,13 @@ export const checklist = {
       `${count > 0 ? 'One named account per person' : 'The design has no names of admins, so only root signs in. For a test lab that is fine: tick it. Otherwise enter the names in the design, Administration step, and run the cluster script again. One named account per person'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
     realmComment: (realm: string) =>
       `# the realm ${realm} must exist first: Datacenter → Permissions → Realms`,
-    groupComment: 'Proxmox VE administrators',
+    groupComments: {
+      all: 'Proxmox VE administrators',
+      vms: 'People who look after VMs and containers',
+      look: 'People who only look',
+    },
+    rights:
+      'Those with fewer rights are in groups of their own: “vm-operators” may do everything with VMs and containers, but change nothing about the servers; “viewers” only look. Somebody who has an account already keeps the rights they have.',
     passwdComment: '# asks for the password: it is never written down',
   },
   'security.2fa': {
@@ -832,6 +838,8 @@ export const checklist = {
     title: 'Set up the notifications',
     detail: (channels: readonly string[], updates: boolean) =>
       `Failed backups, fenced servers, failed replications and mails to root (such as a dying disk) are sent ${channels.map((c) => (c === 'smtp' ? 'by mail' : c === 'gotify' ? 'to Gotify' : 'to the webhook')).join(' and ')}${updates ? ', and pending updates once a day' : ''}. Add the entries below to the end of the files (or create them under Datacenter → Notifications); the passwords and tokens go into the root-only file under priv, in place of the placeholders. Then send a test message.`,
+    notAll:
+      'Not everybody is told the same: the entries of the rules (matcher) say who hears about what.',
     targetComment: 'StrataProx: alerts for the team',
     errorsComment: 'failed backups, fencing, failed replication',
     systemComment: 'mails to root, such as a dying disk or a ZFS pool with errors',

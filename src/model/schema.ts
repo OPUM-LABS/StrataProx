@@ -1330,16 +1330,41 @@ export const UserNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}
   error: 'User names: letters, digits, dots, dashes or underscores, e.g. alice',
 });
 
+/** For Let's Encrypt; the access to the DNS itself is never kept. */
+export const AcmeSchema = z.object({
+  email: z.union([z.email({ error: 'Enter an email address' }), z.literal('')]).optional(),
+  dns: z
+    .string()
+    .regex(/^$|^[a-z0-9_]{2,40}$/, { error: 'The short name of the plugin, such as cf' })
+    .optional(),
+});
+
+/** Goes into a comment of the firewall file, on one line. */
+export const SourceNameSchema = z
+  .string()
+  .trim()
+  .max(40, { error: 'At most 40 characters' })
+  .regex(/^[^#\r\n]*$/, { error: 'Without #' });
+
+/** Not pam: those are the accounts of the servers themselves. */
+export const RealmSchema = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9._-]{1,31}$/, { error: 'A realm name like pve or corp' })
+  .refine((r) => r !== 'pam', { error: 'Use pve or your LDAP/AD realm, not pam' });
+
 /** Hardening (v1.7): who manages the servers, and from where. */
 export const SecuritySchema = z.object({
   /** One named admin account per person; empty = only root is planned. */
   admins: z.array(UserNameSchema).max(32).default([]),
   /** Realm of the admin accounts: `pve` (built in) or an LDAP/AD realm set up in Proxmox VE. */
-  realm: z
-    .string()
-    .regex(/^[A-Za-z][A-Za-z0-9._-]{1,31}$/, { error: 'A realm name like pve or corp' })
-    .refine((r) => r !== 'pam', { error: 'Use pve or your LDAP/AD realm, not pam' })
-    .default('pve'),
+  realm: RealmSchema.default('pve'),
+  /** By name, where somebody has fewer rights or another realm (v2.2, model/people.ts). */
+  about: z
+    .record(
+      UserNameSchema,
+      z.object({ role: z.enum(['vms', 'look']).optional(), realm: RealmSchema.optional() }),
+    )
+    .optional(),
   /** Networks or hosts allowed to reach the GUI and SSH; empty = the management subnet. */
   adminSources: z
     .array(
@@ -1348,12 +1373,16 @@ export const SecuritySchema = z.object({
       }),
     )
     .max(32),
+  /** What these are, `VPN`, by the address as it stands there (v2.2). */
+  sourceNames: z.record(z.string().max(18), SourceNameSchema).optional(),
   /** SSH takes keys only; root stays allowed with a key, which the cluster needs itself. */
   sshKeysOnly: z.boolean().default(false),
   /** IPv4 of a log server that gets a copy of every server's log; empty = none. */
   syslogServer: DeviceAddressSchema.default(''),
   /** Certificate of the GUI: Proxmox's own, Let's Encrypt over DNS, or the company's CA. */
   certificate: z.enum(['self-signed', 'acme', 'custom']).default('self-signed'),
+  /** For Let's Encrypt: who is told when something is wrong, and whose API writes the DNS record. */
+  acme: AcmeSchema.optional(),
   /** New Ceph OSDs are encrypted; the keys are kept by the Ceph monitors. */
   osdEncryption: z.boolean().default(false),
 });
@@ -1385,6 +1414,13 @@ export const GotifyUrlSchema = z
   );
 
 /** Who is told about failures, and how (v1.7 item 6). */
+/** Failures: failed backups, a fenced server, a dying disk. Updates: packages that wait. */
+export const ToldSchema = z.enum(['both', 'failures', 'updates']);
+export type Told = z.infer<typeof ToldSchema>;
+export const MAX_MORE_MAILS = 3;
+/** Recipients of one mail. */
+export const MAX_MAILTO = 10;
+
 export const NotificationsSchema = z.object({
   /** `none` leaves only the default mail to root, sent by the server itself. */
   channel: z.enum(['smtp', 'gotify', 'webhook', 'none']),
@@ -1401,6 +1437,26 @@ export const NotificationsSchema = z.object({
   gotifyUrl: GotifyUrlSchema.default(''),
   /** Also tell about pending package updates. */
   updates: z.boolean(),
+  // Since v2.2 (engine/notifications.ts, `targetsOf`):
+  /** Further addresses of the mail. */
+  mailtoMore: z
+    .array(z.email({ error: 'Enter an email address' }))
+    .max(MAX_MAILTO - 1)
+    .optional(),
+  /** Ways that hear about one of the two only; missing = as `updates` says. */
+  told: z.partialRecord(z.enum(['smtp', 'gotify', 'webhook']), ToldSchema).optional(),
+  /** Further mails over the same server, to other people. */
+  mails: z
+    .array(
+      z.object({
+        to: z.array(z.email({ error: 'Enter an email address' })).max(MAX_MAILTO),
+        told: ToldSchema,
+      }),
+    )
+    .max(MAX_MORE_MAILS)
+    .optional(),
+  /** How the mail server is spoken to; missing = STARTTLS over port 587. */
+  smtpMode: z.enum(['starttls', 'tls', 'insecure']).optional(),
 });
 export type NotificationsConfig = z.infer<typeof NotificationsSchema>;
 export const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
@@ -1715,11 +1771,22 @@ export const DEFAULT_POWER: PowerConfig = {
   runtimeMin: 15,
 };
 
+/** It goes into a command between quotes. */
+export const InfluxNameSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/, { error: 'Letters, digits, spaces, dots, dashes' });
+
 /** A system that records and watches the servers' figures (v1.20). */
 export const MonitoringSchema = z.object({
   /** `influxdb`/`graphite`: Proxmox VE sends its figures; `agent`: the system asks the API. */
   system: z.enum(['none', 'influxdb', 'graphite', 'agent']).default('none'),
   server: DeviceAddressSchema.default(''),
+  /** Missing = 8086 for InfluxDB, 2003 for Graphite (v2.2). */
+  port: z.int().min(1).max(65_535).optional(),
+  /** For InfluxDB; missing = `proxmox`. */
+  organization: InfluxNameSchema.optional(),
+  bucket: InfluxNameSchema.optional(),
 });
 export type MonitoringConfig = z.infer<typeof MonitoringSchema>;
 export const DEFAULT_MONITORING: MonitoringConfig = { system: 'none', server: '' };

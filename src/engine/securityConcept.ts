@@ -1,3 +1,5 @@
+import { directoriesOf, hasAdmin, peopleOf, rolesUsed } from '../model/people.ts';
+import { hearsFailures, targetsOf } from './notifications.ts';
 import { storageTargets } from '../model/backupTargets.ts';
 import { answerOf, openQuestions, questionTopic, type QuestionId } from './confirm.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -177,7 +179,7 @@ export function securityConcept(
   const p = t.planned;
   const o = t.open;
   const d = plan.derived;
-  const { security: s, backup: b, storage, notifications, operations } = config;
+  const { security: s, backup: b, storage, operations } = config;
   const ceph = hasCeph(config);
   const ok = (scenario: FailureScenario) =>
     simulateFailure(config, plan, scenario).verdict !== 'outage';
@@ -207,7 +209,8 @@ export function securityConcept(
   const rows: Record<SecurityTopic, { planned: (string | false)[]; open: (string | false)[] }> = {
     access: {
       planned: [
-        s.admins.length > 0 && (s.realm === 'pve' ? p.admins : p.adminsDirectory),
+        hasAdmin(config) && (directoriesOf(config).length === 0 ? p.admins : p.adminsDirectory),
+        rolesUsed(peopleOf(config)).some((r) => r !== 'all') && p.fewerRights,
         has('secondFactor') && p.secondFactor,
         s.sshKeysOnly && p.sshKeys,
       ],
@@ -290,9 +293,9 @@ export function securityConcept(
     },
     logging: {
       planned: [
-        s.admins.length > 0 && p.taskLog,
+        hasAdmin(config) && p.taskLog,
         s.syslogServer !== '' && p.syslog(s.syslogServer),
-        told('alerts') && notifications.channel !== 'none' && p.alerts,
+        told('alerts') && targetsOf(config).some(hearsFailures) && p.alerts,
         config.monitoring.system !== 'none' && p.monitoring,
       ],
       open: [told('syslog') && s.syslogServer === '' && o.noSyslog],

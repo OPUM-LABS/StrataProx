@@ -1,3 +1,4 @@
+import { hasAdmin } from '../model/people.ts';
 import { channelsOf, withChannels } from './notifications.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
 import { derive, type Derived } from '../model/derive.ts';
@@ -202,7 +203,7 @@ const QUESTIONS: Record<QuestionId, Question> = {
     chapters: [],
     setting: { step: 'operations', field: 'security.admins' },
     unread: 'operations.only-root',
-    get: (c) => yes(c.security.admins.length > 0),
+    get: (c) => yes(hasAdmin(c)),
     base: 'no',
   },
   secondFactor: { options: ['yes', 'no'], topic: 'access', chapters: [] },

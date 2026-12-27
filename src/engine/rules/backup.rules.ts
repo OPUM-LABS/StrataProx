@@ -6,7 +6,8 @@ import { storageTargets } from '../../model/backupTargets.ts';
 import { backupNight, nightProblem } from '../backupNight.ts';
 import { roomForBackups, storageBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
-import { channelsOf } from '../notifications.ts';
+import { channelsOf, failureMail, hearsFailures, targetsOf } from '../notifications.ts';
+import { hasAdmin } from '../../model/people.ts';
 import { designDevices, rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
@@ -271,7 +272,7 @@ export const backupRules: Rule[] = [
     field: 'security.admins',
     docs: DOCS.userManagement,
     evaluate: ({ config, t }) =>
-      config.security.admins.length === 0
+      !hasAdmin(config)
         ? {
             severity: 'warning',
             title: t.backup['operations.only-root'].title,
@@ -391,12 +392,12 @@ export const backupRules: Rule[] = [
     field: 'notifications.channel',
     docs: DOCS.notificationMatchers,
     evaluate: ({ config, t }) =>
-      config.notifications.channel === 'none'
+      !targetsOf(config).some(hearsFailures)
         ? {
             severity: 'warning',
             title: t.backup['operations.no-alerts'].title,
             detail: t.backup['operations.no-alerts'].detail,
-            inputs: { channel: 'none' },
+            inputs: { channel: config.notifications.channel },
           }
         : null,
   },
@@ -408,7 +409,7 @@ export const backupRules: Rule[] = [
     docs: DOCS.notificationEvents,
     evaluate: ({ config, t }) => {
       const channels = channelsOf(config);
-      return hasCeph(config) && channels.length > 0 && !channels.includes('smtp')
+      return hasCeph(config) && channels.length > 0 && !failureMail(config)
         ? {
             severity: 'info',
             title: t.backup['operations.ceph-alerts'].title,

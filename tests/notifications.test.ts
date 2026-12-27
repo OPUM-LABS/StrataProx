@@ -272,6 +272,7 @@ describe('the notifications of a running cluster', () => {
       channel: 'smtp',
       more: ['gotify'],
       mailto: 'it@example.com',
+      mailtoMore: ['boss@example.com'],
       smtpServer: 'mail.example.com',
       gotifyUrl: 'https://gotify.example.com',
       updates: true,
@@ -280,7 +281,7 @@ describe('the notifications of a running cluster', () => {
     expect(texts('found')).toContain(
       'Notifications: mail to it@example.com over mail.example.com + Gotify (https://gotify.example.com)',
     );
-    expect(texts('unclear')).toContain('boss@example.com');
+    expect(texts('found')).toContain('boss@example.com');
     expect(texts('missing')).not.toContain('notifications');
   });
 

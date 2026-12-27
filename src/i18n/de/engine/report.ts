@@ -614,6 +614,7 @@ export const report: Translation<typeof en> = {
     every: { week: 'jede Woche', month: 'jeden Monat', quarter: 'jedes Quartal' },
     planned: {
       admins: 'Jede Person in der Administration hat ein eigenes Konto.',
+      fewerRights: 'Wer nur VMs betreut oder nur schaut, hat auch nicht mehr Rechte.',
       adminsDirectory:
         'Jede Person in der Administration hat ein eigenes Konto aus dem Verzeichnis der Organisation.',
       secondFactor: 'Die Anmeldung zur Administration braucht einen zweiten Faktor.',
@@ -684,6 +685,18 @@ export const report: Translation<typeof en> = {
       withoutUps: 'Es gibt keine USV: Ein Stromausfall stoppt alle Server hart.',
       noUpdates: 'Updates werden nicht regelmässig installiert.',
       noSyslog: 'Die Protokolle liegen nur auf den Servern selbst.',
+    },
+    people: {
+      title: 'Wer Zugang hat',
+      head: ['Name', 'Darf', 'Meldet sich an mit'],
+      roles: {
+        all: 'alles',
+        vms: 'VMs und Container',
+        look: 'nur schauen',
+      },
+      own: 'einem Passwort von Proxmox VE',
+      directory: (realm) => `dem Verzeichnis (${realm})`,
+      from: (list) => `Weboberfläche und SSH sind erreichbar von: ${list}.`,
     },
     orgTitle: 'Von der Organisation zu regeln',
     orgIntro:

@@ -733,15 +733,16 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'notifications.channel',
     step: 'operations',
-    label: (t) => t.wizard.backup.channel,
+    label: (t) => t.wizard.guide.titles.alerts,
     words: 'alert mail smtp gotify webhook alarm',
   },
   {
     field: 'notifications.mailto',
     step: 'operations',
     label: (t) => t.wizard.backup.alertMailto,
-    words: 'alert e-mail address alarm',
+    words: 'alert e-mail address alarm recipient empfänger',
     via: 'notifications.channel',
+    on: (c) => channelsOf(c).includes('smtp'),
   },
   {
     field: 'notifications.smtpServer',
@@ -762,9 +763,10 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'notifications.updates',
     step: 'operations',
-    label: (t) => t.wizard.backup.alertUpdates,
+    label: (t) => t.admin.told.hears,
     words: 'alert mail update',
     via: 'notifications.channel',
+    on: (c) => channelsOf(c).length > 0,
   },
   {
     field: 'monitoring.system',
@@ -822,20 +824,22 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'security.admins',
     step: 'operations',
-    label: (t) => t.wizard.backup.admins,
+    label: (t) => t.wizard.guide.titles.admins,
     words: 'user account login benutzer konto root',
   },
   {
     field: 'security.realm',
     step: 'operations',
     label: (t) => t.wizard.backup.realm,
-    words: 'ldap active directory openid sso 2fa login',
+    words: 'ldap active directory openid sso 2fa login role rights rechte rolle',
+    via: 'security.admins',
+    on: (c) => c.security.admins.length > 0,
   },
   {
     field: 'security.adminSources',
     step: 'operations',
-    label: (t) => t.wizard.backup.adminSources,
-    words: 'firewall subnet access zugriff netz',
+    label: (t) => t.admin.sources.title,
+    words: 'firewall subnet access zugriff netz vpn admin sources network',
   },
   {
     field: 'security.sshKeysOnly',
@@ -859,7 +863,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'security.syslogServer',
     step: 'operations',
-    label: (t) => t.wizard.backup.syslog,
+    label: (t) => t.admin.protect.names.log,
     words: 'log rsyslog siem protokoll',
   },
   {

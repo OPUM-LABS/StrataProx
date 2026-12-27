@@ -7,6 +7,10 @@
 interface Texts {
   /** After the command that lists the backup jobs. */
   jobId: string;
+  /** After the command that puts a user into another group. */
+  allGroups: string;
+  /** After the command that takes an account away. */
+  userGone: string;
   /** After the command that deletes one that is no longer planned. */
   jobGone: string;
   /** Before removing the storage entry of a backup server. */
@@ -18,6 +22,8 @@ interface Texts {
 
 /** A backup job with an ID of its own. */
 const JOB = /^pvesh create \/cluster\/backup --id (\S+) (--.*)$/;
+/** A person with an account. */
+const USER = /^pveum user add (\S+@\S+) (--groups \S+)$/;
 const optionsOf = (line: string) => [...line.matchAll(/ --([a-z-]+)/g)].map((m) => m[1]!);
 
 /** What a command creates, and how the same thing is changed; null = it creates nothing. */
@@ -51,6 +57,12 @@ function created(line: string, t: Texts): { what: string; change: string[] } | n
     return {
       what: `${notify[1]} ${notify[2]}`,
       change: [`pvesh set ${notify[1]}/${notify[2]} ${notify[3]}`.trimEnd()],
+    };
+  const user = USER.exec(line);
+  if (user)
+    return {
+      what: `user ${user[1]}`,
+      change: [`pveum user modify ${user[1]} ${user[2]}   ${t.allGroups}`],
     };
   // The address and datastore of an entry are fixed: it is made anew.
   const entry = /^pvesm add pbs (\S+) /.exec(line);
@@ -97,13 +109,19 @@ export function changedCommands(before: string, after: string, t: Texts): string
       const off = less.filter((o) => !is.includes(o));
       return c.change.map((x) => (off.length > 0 ? `${x} --delete ${off.join(',')}` : x));
     });
+  const users = was.flatMap((l) => USER.exec(l)?.[1] ?? []);
+  const goneUsers = users.filter((u) => !is.some((l) => USER.exec(l)?.[1] === u));
   const gone = was.filter((l) => {
+    // The password goes with the account.
+    if (goneUsers.some((u) => l.startsWith(`pveum passwd ${u} `))) return false;
     const c = created(l, t);
     return !is.includes(l) && !(c && replaced.has(c.what));
   });
   return [
     ...now,
     ...gone.flatMap((l) => {
+      const user = USER.exec(l)?.[1];
+      if (user && !user.startsWith('<')) return [`pveum user delete ${user}   ${t.userGone}`];
       const id = JOB.exec(l)?.[1];
       return id ? [`pvesh delete /cluster/backup/${id}   ${t.jobGone}`] : [t.removed(l)];
     }),

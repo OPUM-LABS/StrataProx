@@ -1126,6 +1126,22 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Administration: who has access, who is told what, and the protection** (2026-12-27).
+  The page asked for lists in one field and gave everybody the same. Now one row per person with
+  their rights (everything, VMs and containers, only look) and their sign-in (own password or
+  directory); the networks that may reach the servers have names, and the management network stays
+  in the list when the first other one is added. One row per target, with several email addresses,
+  and for each: failures, updates or both. SSH, certificate, disks and log server are one table with
+  their state; Let's Encrypt takes its email and DNS provider, InfluxDB its port, organisation and
+  bucket. `security.about/sourceNames/acme`, `notifications.mailtoMore/told/mails/smtpMode` and
+  `monitoring.port/organization/bucket` are optional: a project from before means what it meant, and
+  its scripts are the same line by line. The cluster script only adds people, it never takes rights
+  away (`model/people.ts`). On a running cluster the entries of the notifications are changed one by
+  one (`engine/notificationChange.ts`) instead of the files being shown to append again, a target is
+  freed from the rule for mails to root before it goes, and a person who left is deleted by a line
+  of its own. The import takes people from several directories, those with fewer rights and further
+  addresses. Left out: roles of one's own, rights for single guests or pools, setting up the
+  directory itself, and SSH keys per person (a key for root is full access: its own decision).
 - ✅ **Undo for every edit of the design, and a question before a switch goes** (2026-12-27) — An empty
   room was only on the screen, so “Undo” after removing it took back an older edit under Networking.
   It is part of the design now (`rooms.both`), and a test makes every edit the pages can make and

@@ -48,7 +48,16 @@ import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
 import { consumerPools, consumerZfsPools, hasConsumerSsd, ssdClasses } from './ssdWear.ts';
 import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
-import { alertAddress, channelsOf, mailServer, targetName } from './notifications.ts';
+import {
+  alertAddress,
+  channelsOf,
+  failureMail,
+  mailLogin,
+  mailServer,
+  targetName,
+  targetsOf,
+} from './notifications.ts';
+import { GROUP_OF, OWN_REALM, peopleOf, rolesUsed, userId, type Person } from '../model/people.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { backupSize, keepOptions } from './backupSize.ts';
 import {
@@ -1304,19 +1313,29 @@ const STEPS: StepDef[] = [
     phase: 'security',
     build: (x) => {
       const t = x.t['security.admins'];
-      const { admins, realm } = x.c.security;
-      const names = admins.length > 0 ? admins : ['<ADMIN>'];
-      const local = realm === 'pve';
+      const known = peopleOf(x.c);
+      const people: Person[] =
+        known.length > 0 ? known : [{ name: '<ADMIN>', realm: x.c.security.realm, role: 'all' }];
+      const realms = [...new Set(people.map((p) => p.realm))].filter((r) => r !== OWN_REALM);
+      const roles = rolesUsed(people);
       return {
         title: t.title,
-        detail: t.detail(admins.length, local),
+        detail: [
+          t.detail(known.length, realms.length === 0),
+          ...(roles.some((r) => r !== 'all') ? [t.rights] : []),
+        ].join(' '),
         commands: [
-          ...(local ? [] : [t.realmComment(realm)]),
-          `pveum group add admins --comment "${t.groupComment}"`,
-          'pveum acl modify / --groups admins --roles Administrator',
-          ...names.flatMap((n) => [
-            `pveum user add ${n}@${realm} --groups admins`,
-            ...(local ? [`pveum passwd ${n}@${realm}   ${t.passwdComment}`] : []),
+          ...realms.map((r) => t.realmComment(r)),
+          ...roles.flatMap((r) => {
+            const { group, roles: list } = GROUP_OF[r];
+            return [
+              `pveum group add ${group} --comment "${t.groupComments[r]}"`,
+              `pveum acl modify / --groups ${group} --roles ${list.join(',')}`,
+            ];
+          }),
+          ...people.flatMap((p) => [
+            `pveum user add ${userId(p)} --groups ${GROUP_OF[p.role].group}`,
+            ...(p.realm === OWN_REALM ? [`pveum passwd ${userId(p)}   ${t.passwdComment}`] : []),
           ]),
         ].join('\n'),
       };
@@ -1397,8 +1416,8 @@ const STEPS: StepDef[] = [
         commands: [
           ...(acme
             ? [
-                `pvenode acme account register default <EMAIL>   ${t.account}`,
-                `pvenode acme plugin add dns ${ACME_PLUGIN} --api <DNS-PROVIDER> --data /root/dns-credentials   ${t.plugin}`,
+                `pvenode acme account register default ${x.c.security.acme?.email || '<EMAIL>'}   ${t.account}`,
+                `pvenode acme plugin add dns ${ACME_PLUGIN} --api ${x.c.security.acme?.dns || '<DNS-PROVIDER>'} --data /root/dns-credentials   ${t.plugin}`,
               ]
             : []),
           ...certificateLines(certificate, t),
@@ -1436,15 +1455,18 @@ const STEPS: StepDef[] = [
       const hook = channels.includes('webhook');
       return {
         title: t.title,
-        detail: t.detail(channels, x.c.notifications.updates),
+        detail: [
+          t.detail(channels, x.c.notifications.updates),
+          ...(targetsOf(x.c).some((y) => y.told !== targetsOf(x.c)[0]!.told) ? [t.notAll] : []),
+        ].join(' '),
         commands: [
           ...(channels.some((c) => c !== 'webhook') ? [t.addComment] : []),
           ...(hook
             ? [t.webhookName(targetName(x.c, 'webhook')), ...t.webhookGui].map((l) => `# ${l}`)
             : []),
-          ...channels.map(
-            (c) =>
-              `pvesh create /cluster/notifications/targets/${targetName(x.c, c)}/test   ${t.testComment}`,
+          ...targetsOf(x.c).map(
+            ({ name }) =>
+              `pvesh create /cluster/notifications/targets/${name}/test   ${t.testComment}`,
           ),
         ].join('\n'),
       };
@@ -1453,7 +1475,7 @@ const STEPS: StepDef[] = [
   {
     id: 'alerts.ceph',
     phase: 'alerts',
-    when: (x) => x.ceph && channelsOf(x.c).includes('smtp'),
+    when: (x) => x.ceph && failureMail(x.c) !== undefined,
     build: (x) => {
       const t = x.t['alerts.ceph'];
       const set = (k: string, v: string) => `ceph config set mgr mgr/alerts/${k} ${v}`;
@@ -1463,10 +1485,14 @@ const STEPS: StepDef[] = [
         commands: [
           'ceph mgr module enable alerts',
           set('smtp_host', mailServer(x.c)),
-          `${set('smtp_port', '465')}   ${t.sslComment}`,
-          set('smtp_ssl', 'true'),
-          set('smtp_user', '<SMTP-USER>'),
-          set('smtp_password', '<SMTP-PASSWORD>'),
+          ...(mailLogin(x.c.notifications)
+            ? [
+                `${set('smtp_port', '465')}   ${t.sslComment}`,
+                set('smtp_ssl', 'true'),
+                set('smtp_user', '<SMTP-USER>'),
+                set('smtp_password', '<SMTP-PASSWORD>'),
+              ]
+            : [set('smtp_port', '25'), set('smtp_ssl', 'false')]),
           set('smtp_sender', `ceph@${x.c.network.addressing.domain}`),
           set('smtp_destination', alertAddress(x.c)),
           set('interval', '5m'),

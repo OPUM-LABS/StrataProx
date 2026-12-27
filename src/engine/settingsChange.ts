@@ -2,7 +2,7 @@ import { allNodes } from './networkRenderer.ts';
 import { upsForServers } from '../model/ups.ts';
 import { plannedJobs, storageTargets } from '../model/backupTargets.ts';
 import { passthroughServers } from '../model/hardware.ts';
-import { channelsOf, goneTargets } from './notifications.ts';
+import { failureMail, goneTargets } from './notifications.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../model/derive.ts';
@@ -103,7 +103,7 @@ export function diffSettings(
   if (b.features.nestedVirt !== a.features.nestedVirt)
     changes.push(a.features.nestedVirt ? 'nestedOn' : 'nestedOff');
 
-  const mail = (c: ProjectConfig) => hasCeph(c) && channelsOf(c).includes('smtp');
+  const mail = (c: ProjectConfig) => hasCeph(c) && failureMail(c) !== undefined;
   if (before.notifications.channel !== 'none' && after.notifications.channel === 'none')
     changes.push('alertsOff');
   else if (goneTargets(before, after).length > 0) changes.push('alertsFewer');

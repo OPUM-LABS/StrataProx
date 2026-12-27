@@ -50,7 +50,10 @@ export function firewallPlan(
     {
       name: 'management',
       comment: t.ipset.management,
-      entries: adminSources.map((cidr) => ({ cidr })),
+      entries: adminSources.map((cidr) => {
+        const comment = config.security.sourceNames?.[cidr];
+        return comment ? { cidr, comment } : { cidr };
+      }),
     },
   ];
   const rules: FirewallPlan['rules'] = [

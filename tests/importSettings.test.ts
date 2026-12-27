@@ -39,12 +39,17 @@ describe('settings an import takes over', () => {
       expect(open).not.toContain(id);
   });
 
-  it('keeps the accounts of one realm and names the others', () => {
+  it('keeps everybody with an account of their own, also from two realms', () => {
     const { config, texts } = run((r) => {
       r.cluster.admins = 'alice@corp\nbob@corp\ncarol@pve\ndave@pam\nroot@pam';
     });
-    expect(config.security).toMatchObject({ admins: ['alice', 'bob'], realm: 'corp' });
-    expect(texts('unclear').join()).toContain('carol@pve, dave@pam');
+    expect(config.security).toMatchObject({
+      admins: ['alice', 'bob', 'carol'],
+      realm: 'corp',
+      about: { carol: { realm: 'pve' } },
+    });
+    expect(texts('unclear').join()).toContain('dave@pam');
+    expect(texts('unclear').join()).not.toContain('carol');
     expect(texts('unclear').join()).not.toContain('root@pam');
   });
 

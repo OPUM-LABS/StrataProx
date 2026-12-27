@@ -56,6 +56,7 @@ export const clusterImport = {
   },
   admins: (names: string, realm: string) => `Admin accounts in the realm ${realm}: ${names}`,
   noAdmins: 'Only root manages the cluster',
+  fewerRights: (names: string) => `Accounts with fewer rights: ${names}`,
   otherAdmins: (names: string) =>
     `More accounts with every right, which the design has no place for: ${names}`,
   certificate: {
@@ -77,8 +78,7 @@ export const clusterImport = {
   byMail: (to: string, server: string) => `mail to ${to} over ${server}`,
   mailUser: (user: string) =>
     `Notifications go to the mail address of the user ${user}, which is not read. Enter it, so the design knows it.`,
-  mailMore: (addresses: string) =>
-    `Notifications also go to ${addresses}. The design has one address; a team address would do for all.`,
+  mailMore: (addresses: string) => `Notifications also go to ${addresses}`,
   noFailures: 'No notification rule tells about failed backups.',
   sendmail: (to: string) =>
     `The servers also send mail themselves, without a mail server, to ${to}. The design has no place for that, and such mail often ends up as spam.`,

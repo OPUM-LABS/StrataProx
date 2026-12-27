@@ -753,9 +753,9 @@ export const wizard: Translation<typeof en> = {
       backup: 'Wohin die Backups gehen',
       retention: 'Was wann gesichert wird',
       operate: 'Wartung',
-      alerts: 'Benachrichtigungen',
-      admins: 'Admin-Zugriff',
-      security: 'Sicherheit',
+      alerts: 'Wer was erfährt',
+      admins: 'Wer Zugang hat',
+      security: 'Schutz',
       monitoring: 'Monitoring',
       switchPorts: 'Switches',
     },
@@ -764,11 +764,6 @@ export const wizard: Translation<typeof en> = {
       networks: 'Welche Netze haben die Server?',
       servers: 'Wie viele Proxmox-Server?',
       ports: 'Welche Ports haben die Server, und was trägt jeder?',
-      operate: 'Wie oft wird er gepflegt?',
-      alerts: 'Wer erfährt von Ausfällen?',
-      admins: 'Wer verwaltet ihn, und von wo?',
-      security: 'Wie wird der Zugriff abgesichert?',
-      monitoring: 'Was zeichnet die Werte der Server auf und überwacht sie?',
       switchPorts: 'Welche Switches gibt es, und was steckt wo?',
     },
   },
@@ -1314,10 +1309,8 @@ ${
           ? 'Einer dieser Gäste ist weg, seine Backups brauchen aber weiter Platz.'
           : `${n} dieser Gäste sind weg, ihre Backups brauchen aber weiter Platz.`,
     },
-    channel: 'Benachrichtigungskanal',
     channelTest:
       'Läuft er schon? Proxmox VE schickt einen Test: Rechenzentrum → Benachrichtigungen → das Ziel wählen → Testen.',
-    channelHint: 'Einer oder mehrere, alle bekommen dieselben Meldungen.',
     channels: {
       smtp: {
         label: 'E-Mail (SMTP)',
@@ -1336,12 +1329,7 @@ ${
       },
     },
     alertMailto: 'Senden an',
-    alertMailtoHint: 'Lieber eine Team-Adresse als die einer Person.',
     alertServer: 'Mailserver',
-    alertServerHint:
-      'Port 587 mit STARTTLS; Ceph schickt seine eigenen Mails über Port 465 mit SSL. Leer: Das Cluster-Skript fragt danach.',
-    alertLogin:
-      'Nach Benutzername und Passwort des Mailservers fragt das Cluster-Skript. Sie gehen direkt an Proxmox VE und werden hier nicht gespeichert.',
     gotifyUrl: 'Adresse des Gotify-Servers',
     gotifyUrlHint:
       'Mit https, sonst geht das Token unverschlüsselt über die Leitung. Nach dem Token der Anwendung fragt das Cluster-Skript; hier wird es nicht gespeichert.',
@@ -1354,22 +1342,12 @@ ${
       'Die Passwörter setzt du auf einem Server: Nach dem Cluster-Skript steht dort für jeden Benutzer ein Befehl. StrataProx sieht sie nie.',
     passwordsRunning:
       'Die Passwörter setzt du in Proxmox VE: Rechenzentrum → Berechtigungen → Benutzer. StrataProx sieht sie nie.',
-    passwordsDirectory: 'Die Passwörter liegen im Verzeichnis; hier ist nichts zu setzen.',
-    alertUpdates: 'Auch über anstehende Updates informieren',
-    alertUpdatesDescription: 'Ein täglicher Hinweis, wenn Paket-Updates warten.',
     updateEvery: 'Updates',
     updateEveryHint: 'Ein Server nach dem anderen, auf der Seite „Betrieb“.',
     restoreTestEvery: 'Wiederherstellungstest',
     restoreTestEveryHint:
       'Einen Gast wiederherstellen und prüfen: der einzige Beweis, dass die Backups funktionieren.',
-    admins: 'Admin-Benutzer',
-    adminsHint:
-      'Ein Konto pro Person, durch Kommas getrennt; jedes bekommt die Rolle Administrator und einen zweiten Faktor. root bleibt für die Konsole.',
     realm: 'Realm',
-    realmHint: 'pve oder dein LDAP/AD-Realm.',
-    adminSources: 'Admin-Quellen',
-    adminSourcesHint: (management) =>
-      `Adressen oder Subnetze, die GUI und SSH erreichen dürfen, sobald die Firewall an ist, durch Kommas getrennt. Leer: das Management-Netz${management ? ` (${management})` : ''}.`,
     sshLabel: 'SSH nur mit Schlüsseln',
     sshDescription:
       'Passwörter funktionieren für SSH nicht mehr und lassen sich so nicht erraten. Die Server nutzen untereinander weiter ihre eigenen Schlüssel.',
@@ -1398,7 +1376,6 @@ ${
         description: 'Von der CA deiner Firma; du erneuerst es.',
       },
     },
-    syslog: 'Log-Server',
     syslogHint:
       'IPv4-Adresse, optional. Bekommt eine Kopie der Logs jedes Servers (Syslog, TCP 514), damit ein Eindringling die Spuren nicht löschen kann.',
     migration: {

@@ -52,7 +52,7 @@ import {
   withoutUps,
 } from './settingsChange.ts';
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
-import { NOTIFY_TARGET, channelsOf, goneTargets, targetName } from './notifications.ts';
+import { changedNotifications, changedRules, deletedTargets } from './notificationChange.ts';
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials, type BomLine } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
@@ -906,8 +906,14 @@ export function buildChangePlan(
           prune && l.startsWith('proxmox-backup-manager prune-job update') ? prune.commands : [l],
         );
         const told = prune && lines.includes(prune.commands[0]!) ? `${prune.detail} ` : '';
+        // Only what differs of the entries that are there, not both files once more.
+        const alerts =
+          item.stepId === 'alerts.target' ? changedNotifications(before, target, locale) : null;
+        if (alerts?.length === 0) break;
+        if (alerts) lines.splice(0, lines.length, ...alerts);
         updates.push({
           ...s,
+          ...(alerts ? { files: [] } : {}),
           commands: lines.length ? lines.join('\n') : undefined,
           id: `change.update.${s.id}`,
           key: `change.update.${s.id}`,
@@ -1254,28 +1260,12 @@ export function buildChangePlan(
           `qm set <VMID> --cpu x86-64-v2-AES   ${x.nestedOff.each}`,
         ]);
       case 'alertsOff':
-        return step(id, 'alerts', x.alertsOff.title, x.alertsOff.detail, [
-          `pvesh delete /cluster/notifications/matchers/${NOTIFY_TARGET}-errors`,
-          ...(before.notifications.updates
-            ? [`pvesh delete /cluster/notifications/matchers/${NOTIFY_TARGET}-updates`]
-            : []),
-          ...goneTargets(before, target).map(
-            (x) => `pvesh delete /cluster/notifications/endpoints/${x}`,
-          ),
-        ]);
-      case 'alertsFewer': {
+      case 'alertsFewer':
         // The rules first: a target they name cannot be removed.
-        const to = channelsOf(target).map((c) => `--target ${targetName(target, c)}`).join(' '); // prettier-ignore
-        return step(id, 'alerts', x.alertsFewer.title, x.alertsFewer.detail, [
-          `pvesh set /cluster/notifications/matchers/${NOTIFY_TARGET}-errors ${to}`,
-          ...(before.notifications.updates && target.notifications.updates
-            ? [`pvesh set /cluster/notifications/matchers/${NOTIFY_TARGET}-updates ${to}`]
-            : []),
-          ...goneTargets(before, target).map(
-            (x) => `pvesh delete /cluster/notifications/endpoints/${x}`,
-          ),
+        return step(id, 'alerts', x[area].title, x[area].detail, [
+          ...changedRules(before, target),
+          ...deletedTargets(before, target),
         ]);
-      }
       case 'cephAlertsOff':
         return step(id, 'alerts', x.cephAlertsOff.title, x.cephAlertsOff.detail, [
           'ceph mgr module disable alerts',

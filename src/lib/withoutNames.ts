@@ -1,3 +1,4 @@
+import { directoriesOf, OWN_REALM, peopleOf, withPeople } from '../model/people.ts';
 import { allNodes } from '../engine/networkRenderer.ts';
 import { mainStorageId } from '../model/extraStorage.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
@@ -70,11 +71,33 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
       node: j.node && (renamed.get(j.node) ?? ''),
     }));
 
-  security.admins = security.admins.map((_, i) => `admin${i + 1}`);
-  if (security.realm !== 'pve') security.realm = 'corp';
+  // Everybody keeps their rights, and those of one directory stay together.
+  const directories = [...new Set([security.realm, ...directoriesOf(c)])].filter(
+    (r) => r !== OWN_REALM,
+  );
+  const directory = (realm: string) =>
+    realm === OWN_REALM ? realm : `corp${directories.indexOf(realm) || ''}`;
+  const people = peopleOf(c).map((p, i) => ({
+    ...p,
+    name: `admin${i + 1}`,
+    realm: directory(p.realm),
+  }));
+  security.realm = directory(security.realm);
+  const anonymous = withPeople({ security }, people).security;
+  delete security.about;
+  Object.assign(security, anonymous);
+  delete security.sourceNames;
+  if (security.acme?.email) security.acme.email = `admin@${EXAMPLE}`;
   // Still set, so that the design does not ask for them again.
   const mail = (address: string) => address && `admin@${EXAMPLE}`;
   notifications.mailto = mail(notifications.mailto);
+  notifications.mailtoMore &&= notifications.mailtoMore.map((_, i) => `admin${i + 2}@${EXAMPLE}`);
+  notifications.mails &&= notifications.mails.map((m, k) => ({
+    ...m,
+    to: m.to.map((_, i) => `team${k + 2}-${i + 1}@${EXAMPLE}`),
+  }));
+  delete c.monitoring.organization;
+  delete c.monitoring.bucket;
   notifications.smtpServer &&= `mail.${EXAMPLE}`;
   notifications.gotifyUrl &&= `https://gotify.${EXAMPLE}`;
   c.install.mailto = mail(c.install.mailto);

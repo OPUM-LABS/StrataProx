@@ -697,6 +697,8 @@ export const change = {
   },
   update: {
     jobId: '# the ID of the job that is there',
+    allGroups: '# replaces all groups of the user: name others they are in as well, with commas',
+    userGone: '# no longer planned; without the account, nobody signs in with it any more',
     jobGone: '# no longer planned; its backups stay',
     keepKey: '# only if the backups are encrypted: removing the entry deletes the key',
     storageStays: '# the address of an entry cannot be changed; the backups stay on the server',

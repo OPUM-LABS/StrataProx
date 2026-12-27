@@ -768,7 +768,13 @@ export const checklist: Translation<typeof en> = {
       `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Die Planung hat keine Namen von Admins, also meldet sich nur root an. Für ein Testlabor ist das in Ordnung: hake es ab. Sonst die Namen in der Planung eintragen, Schritt Administration, und das Cluster-Skript erneut ausführen. Ein persönliches Konto pro Person'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
     realmComment: (realm) =>
       `# den Realm ${realm} zuerst einrichten: Rechenzentrum → Berechtigungen → Realms`,
-    groupComment: 'Proxmox-VE-Administratoren',
+    groupComments: {
+      all: 'Proxmox-VE-Administratoren',
+      vms: 'Personen, die VMs und Container betreuen',
+      look: 'Personen, die nur schauen',
+    },
+    rights:
+      'Wer weniger Rechte hat, ist in einer eigenen Gruppe: „vm-operators“ darf mit VMs und Containern alles, ändert aber nichts an den Servern; „viewers“ schaut nur. Wer schon ein Konto hat, behält seine Rechte.',
     passwdComment: '# fragt nach dem Passwort: es wird nirgends aufgeschrieben',
   },
   'security.2fa': {
@@ -826,6 +832,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Benachrichtigungen einrichten',
     detail: (channels, updates) =>
       `Fehlgeschlagene Backups, vom Cluster zwangsweise neu gestartete Server, fehlgeschlagene Replikationen und Mails an root (etwa eine sterbende Disk) werden ${channels.map((c) => (c === 'smtp' ? 'per Mail' : c === 'gotify' ? 'an Gotify' : 'an den Webhook')).join(' und ')} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
+    notAll:
+      'Nicht alle erfahren dasselbe: Die Einträge der Regeln (matcher) sagen, wer was erfährt.',
     targetComment: 'StrataProx: Alarme für das Team',
     errorsComment:
       'fehlgeschlagene Backups, zwangsweise neu gestartete Server, fehlgeschlagene Replikation',

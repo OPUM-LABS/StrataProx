@@ -335,6 +335,43 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       expect(typed.log.join()).toContain('--server https://push.example.com --token');
     });
 
+    it('mails failures and updates to different people, and asks for the login once', () => {
+      const n = {
+        ...{ ...known, updates: true, mailtoMore: ['boss@example.com'] },
+        told: { smtp: 'failures' as const },
+        mails: [{ to: ['ops@example.com'], told: 'updates' as const }],
+      };
+      const r = run(n, ['robot', 'S3cret phrase']);
+      const mails = r.log.filter((l) => l.includes('/endpoints/smtp'));
+      expect(mails).toHaveLength(2);
+      expect(mails[0]).toContain('--mailto it@example.com --mailto boss@example.com --username');
+      expect(mails[1]).toContain('--name strataprox-mail-2 --server mail.example.com --mailto ops@example.com --username robot --password S3cret phrase'); // prettier-ignore
+      const rule = (name: string) => r.cfg!.split('\n\n').find((x) => x.startsWith(`matcher: strataprox-${name}`))!.trim(); // prettier-ignore
+      expect(rule('errors')).toMatch(/target strataprox$/);
+      expect(rule('updates')).toMatch(/target strataprox-mail-2$/);
+      expect(r.out).not.toContain('S3cret');
+      // Once more: nothing to ask, nothing to change.
+      const again = box!.inApp([]);
+      expect(again.out).toContain('= smtp: strataprox-mail-2 is in');
+      expect(box!.log().filter((l) => l.includes('/endpoints/smtp'))).toHaveLength(2);
+      expect(box!.log().join()).not.toContain('pvesh set');
+    });
+
+    it('asks for the mail server once, and for each address that is open', () => {
+      const n = { updates: true, mails: [{ to: [], told: 'updates' as const }] };
+      const r = run(n, ['relay.example.com', 'it@example.com', '', 'ops@example.com']);
+      const mails = r.log.filter((l) => l.includes('/endpoints/smtp'));
+      expect(mails[0]).toContain('--server relay.example.com --mailto it@example.com');
+      expect(mails[1]).toContain('--server relay.example.com --mailto ops@example.com');
+    });
+
+    it('asks for no login where no password goes over the line', () => {
+      const r = run({ ...known, smtpMode: 'insecure' }, []);
+      const create = r.log.find((l) => l.includes('/endpoints/smtp'))!;
+      expect(create).toContain('--port 25 --mode insecure');
+      expect(create).not.toContain('username');
+    });
+
     it('sets up mail and Gotify side by side, and rules that send to both', () => {
       const two = { ...known, more: ['gotify' as const], gotifyUrl: 'https://gotify.example.com' };
       const r = run(two, ['', 'AbC.123']);

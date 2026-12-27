@@ -298,11 +298,26 @@ function wizardSections(config: ProjectConfig): Section[] {
       'rack cabinet serverschrank schrank höheneinheit units pdu room raum',
     ],
     ['rooms', 'power', (l) => MESSAGES[l].rooms.power.title, 'ups usv watt outage stromausfall'],
-    ['operations', 'operate', g('operate')],
-    ['operations', 'alerts', g('alerts')],
-    ['operations', 'admins', g('admins')],
-    ['operations', 'security', g('security')],
+    [
+      'operations',
+      'admins',
+      g('admins'),
+      'admin access users accounts rights roles admin-zugriff benutzer konten rechte rollen vpn',
+    ],
+    [
+      'operations',
+      'alerts',
+      g('alerts'),
+      'notifications alerts mail smtp gotify webhook benachrichtigungen alarme',
+    ],
+    [
+      'operations',
+      'security',
+      g('security'),
+      'security hardening sicherheit härtung ssh certificate zertifikat lets encrypt log',
+    ],
     ['operations', 'monitoring', g('monitoring')],
+    ['operations', 'operate', g('operate')],
   ];
 }
 

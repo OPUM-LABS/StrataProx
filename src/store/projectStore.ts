@@ -152,7 +152,9 @@ export interface ProjectState extends ProjectData {
   setServices: (fn: (services: Service[]) => Service[]) => void;
   updatePower: (patch: Partial<Config['power']>) => void;
   updateWindows: (patch: Partial<Config['windows']>) => void;
-  updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
+  updateMonitoring: (patch: {
+    [K in keyof Config['monitoring']]?: Config['monitoring'][K] | undefined;
+  }) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
   /** What is plugged in where; undefined = no switch is drawn. */
   setSwitchFaces: (faces: SwitchFacesConfig | undefined) => void;
@@ -242,6 +244,8 @@ export interface ProjectState extends ProjectData {
   removeGuest: (id: number) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
   setCephNode: (node: number, layout: OsdLayout | null) => void;
+  /** An edit of model/people.ts, or of who is told (engine/notifications.ts). */
+  changeAdmin: (edit: (c: Config) => Config) => void;
   /** An edit of model/backupEdit.ts, or of storageEdit.ts for a storage with backups. */
   changeBackup: (edit: (c: Config) => Config) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
@@ -604,7 +608,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => ({ ...c, windows: { ...c.windows, ...patch } })),
           updatePower: (patch) => setConfig((c) => ({ ...c, power: { ...c.power, ...patch } })),
           updateMonitoring: (patch) =>
-            setConfig((c) => ({ ...c, monitoring: { ...c.monitoring, ...patch } })),
+            setConfig((c) => {
+              const monitoring = { ...c.monitoring, ...patch } as Config['monitoring'];
+              // The port belongs to the system: another one has its own.
+              if (patch.system && patch.system !== c.monitoring.system) delete monitoring.port;
+              for (const k of ['port', 'organization', 'bucket'] as const)
+                if (monitoring[k] === undefined) delete monitoring[k];
+              return { ...c, monitoring };
+            }),
           changeRooms: (edit, quiet = false) => setConfig(edit, quiet),
           // Nothing on the servers depends on it, so it is no edit of a cluster that runs.
           updateRacks: (patch) =>
@@ -876,6 +887,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               if (Object.keys(all).length === 0) Reflect.deleteProperty(network, 'nodeNicNames');
               return { ...c, network };
             }),
+          changeAdmin: (edit) => setConfig(edit),
           changeBackup: (edit) => setConfig(edit),
           updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),
           updateFeatures: (patch) =>

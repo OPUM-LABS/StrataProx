@@ -55,6 +55,7 @@ export const clusterImport: Translation<typeof en> = {
   },
   admins: (names, realm) => `Admin-Konten im Realm ${realm}: ${names}`,
   noAdmins: 'Nur root verwaltet den Cluster',
+  fewerRights: (names) => `Konten mit weniger Rechten: ${names}`,
   otherAdmins: (names) =>
     `Weitere Konten mit allen Rechten, für die der Entwurf keinen Platz hat: ${names}`,
   certificate: {
@@ -76,8 +77,7 @@ export const clusterImport: Translation<typeof en> = {
   byMail: (to, server) => `Mail an ${to} über ${server}`,
   mailUser: (user) =>
     `Benachrichtigungen gehen an die Mail-Adresse des Benutzers ${user}, die nicht ausgelesen wird. Trag sie ein, damit der Entwurf sie kennt.`,
-  mailMore: (addresses) =>
-    `Benachrichtigungen gehen auch an ${addresses}. Der Entwurf hat eine Adresse; eine Team-Adresse würde für alle genügen.`,
+  mailMore: (addresses) => `Benachrichtigungen gehen auch an ${addresses}`,
   noFailures: 'Keine Benachrichtigungsregel meldet fehlgeschlagene Backups.',
   sendmail: (to) =>
     `Die Server schicken auch selbst Mails, ohne Mailserver, an ${to}. Dafür hat der Entwurf keinen Platz, und solche Mails landen oft im Spam.`,

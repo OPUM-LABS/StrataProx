@@ -58,6 +58,7 @@ const STAYS = [
   ...['power.rooms.a.addresses[]', 'power.rooms.b.addresses[]'],
   ...['power.rooms.a.units[].address', 'power.rooms.b.units[].address'],
   ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
+  'security.acme.dns',
   ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
   'migration.days[]',
   ...['order.models{}', 'racks.own[].id', 'switchFaces.own[].id'],
@@ -88,6 +89,9 @@ const GOES = [
   ...['operations.adjusted{}.who', 'operations.adjusted{}.note', 'operations.own[].id'],
   ...['operations.own[].title', 'operations.own[].text', 'operations.own[].commands'],
   ...['operations.own[].start', 'operations.own[].who', 'security.admins[]', 'security.realm'],
+  ...['security.about{}.realm', 'security.sourceNames{}', 'security.acme.email'],
+  ...['monitoring.organization', 'monitoring.bucket'],
+  ...['notifications.mailtoMore[]', 'notifications.mails[].to[]'],
   ...['notifications.mailto', 'notifications.smtpServer', 'notifications.gotifyUrl'],
   ...[
     'rooms.names[]',
@@ -154,9 +158,22 @@ function named(): ProjectConfig {
       { id: 'own.1', title: 'Zebra', text: 'Zebra', commands: 'zebra', every: 'month', who: 'Zebra' } as never, // prettier-ignore
     ],
   };
-  Object.assign(c.security, { admins: ['zebra.one', 'zebra.two'], realm: 'zebra' });
+  Object.assign(c.security, {
+    admins: ['zebra.one', 'zebra.two', 'zebra.three'],
+    realm: 'zebra',
+    about: { 'zebra.two': { role: 'look', realm: 'pve' }, 'zebra.three': { realm: 'zebra-ad' } },
+    adminSources: ['192.0.2.0/28'],
+    sourceNames: { '192.0.2.0/28': 'Zebra VPN' },
+    acme: { email: 'it@zebra.example', dns: 'cf' },
+  });
+  c.monitoring = {
+    ...{ system: 'influxdb', server: '192.0.2.21', port: 8087 },
+    ...{ organization: 'zebra', bucket: 'zebra' },
+  };
   Object.assign(c.notifications, {
     ...{ channel: 'smtp', mailto: 'it@zebra.example' },
+    mailtoMore: ['two@zebra.example'],
+    mails: [{ to: ['three@zebra.example'], told: 'updates' }],
     ...{ smtpServer: 'mail.zebra.example', gotifyUrl: 'https://gotify.zebra.example' },
   });
   c.rooms.names = ['Zebra 1', 'Zebra 2', 'Zebra 3', 'Zebra 4'];
@@ -227,7 +244,7 @@ describe('a link without names', () => {
     const c = configWithoutNames(before);
     expect(c.network.addressing.vlans).toEqual(before.network.addressing.vlans);
     expect(c.cluster).toEqual({ ...before.cluster, clusterName: c.cluster.clusterName });
-    expect(c.security.admins).toEqual(['admin1', 'admin2']);
+    expect(c.security.admins).toEqual(['admin1', 'admin2', 'admin3']);
     expect(c.storage.extra[0]!.id).toBe('storage-1');
     expect(c.backup.jobs!.map((j) => [j.storage, j.pool, j.node])).toEqual([
       ['storage-1', 'pool', 'pve2'],
@@ -269,7 +286,10 @@ describe('a link with names', () => {
         { id: 'parties', names: ['Zebra AG', 'Zebra IT'] },
         {
           id: 'people',
-          names: ['zebra.one', 'zebra.two', 'it@zebra.example', 'root@zebra.example'],
+          names: [
+            ...['zebra.one', 'zebra.two', 'zebra.three', 'it@zebra.example'],
+            ...['two@zebra.example', 'three@zebra.example', 'root@zebra.example'],
+          ],
         },
       ],
       { id: 'intro' },

@@ -38,8 +38,9 @@ const MAIN = new Set([
   'storage',
   'disks',
   'backup',
-  'alerts',
   'admins',
+  'alerts',
+  'security',
   'rooms',
   'power',
   // Shown only when there is something to say.
@@ -111,8 +112,16 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   monitoring: (c) => c.monitoring,
   'switch-ports': (c) => [c.network.switch, c.network.lldp, c.switchFaces],
   power: ({ power: p }) => [p.serverWatts, p.otherWatts, p.connection, p.watts ?? null],
-  admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
-  security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
+  admins: ({ security: s }) => [
+    s.admins,
+    s.realm,
+    s.adminSources,
+    s.about ?? null,
+    s.sourceNames ?? null,
+  ],
+  security: ({ security: s }) => [
+    [s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption, s.acme ?? null],
+  ],
 };
 
 /** The same whatever the order of the keys, and without those that are not set. */
@@ -143,7 +152,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention']],
   ['rooms', ['rooms', 'power']],
-  ['operations', ['alerts', 'admins', 'operate', 'security', 'monitoring']],
+  ['operations', ['admins', 'alerts', 'security', 'monitoring', 'operate']],
 ];
 
 /** The lines of the summary: the main answers, and whatever else is not the default. */

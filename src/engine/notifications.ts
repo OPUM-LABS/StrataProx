@@ -1,4 +1,9 @@
-import type { NotificationsConfig, ProjectConfig } from '../model/schema.ts';
+import {
+  MAX_MORE_MAILS,
+  type NotificationsConfig,
+  type ProjectConfig,
+  type Told,
+} from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 
@@ -25,9 +30,9 @@ export interface NotificationFiles {
 const entry = (head: string, lines: string[]) =>
   [head, ...lines.map((l) => `\t${l}`)].join('\n') + '\n';
 
-/** Mail recipients, or a placeholder. */
+/** Where Ceph mails its health to, or a placeholder. */
 export function alertAddress(config: ProjectConfig): string {
-  return config.notifications.mailto || '<ALERT-ADDRESS>';
+  return failureMail(config)?.to[0] ?? '<ALERT-ADDRESS>';
 }
 
 /** The mail server, or a placeholder. */
@@ -65,11 +70,123 @@ export function withChannels(
 export const targetName = (config: ProjectConfig, channel: NotifyChannel): string =>
   channel === config.notifications.channel ? NOTIFY_TARGET : `${NOTIFY_TARGET}-${channel}`;
 
+export interface Target {
+  kind: NotifyChannel;
+  /** In Proxmox VE. */
+  name: string;
+  /** Recipients of a mail; empty = nobody was entered yet. */
+  to: string[];
+  told: Told;
+  /** Its place among the further mails; missing = the one target of its kind. */
+  mail?: number;
+}
+export const hearsFailures = (t: Pick<Target, 'told'>): boolean => t.told !== 'updates';
+export const hearsUpdates = (t: Pick<Target, 'told'>): boolean => t.told !== 'failures';
+
+/** Everybody who is told, the leading one first, each with what it hears about. */
+export function targetsOf(config: Pick<ProjectConfig, 'notifications'>): Target[] {
+  const n = config.notifications;
+  const usual: Told = n.updates ? 'both' : 'failures';
+  const channels = channelsOf(config).map((kind): Target => ({
+    kind,
+    name: kind === n.channel ? NOTIFY_TARGET : `${NOTIFY_TARGET}-${kind}`,
+    to: kind === 'smtp' ? [n.mailto, ...(n.mailtoMore ?? [])].filter(Boolean) : [],
+    told: n.told?.[kind] ?? usual,
+  }));
+  const mails = channels.some((t) => t.kind === 'smtp') ? (n.mails ?? []) : [];
+  return [
+    ...channels,
+    ...mails.map((m, mail): Target => ({
+      ...{ kind: 'smtp', name: `${NOTIFY_TARGET}-mail-${mail + 2}`, to: m.to, told: m.told, mail },
+    })),
+  ];
+}
+
+/** The mail that hears about failures; Ceph's own warnings go there, too. */
+export const failureMail = (config: Pick<ProjectConfig, 'notifications'>): Target | undefined =>
+  targetsOf(config).find((t) => t.kind === 'smtp' && hearsFailures(t));
+
+/** The settings that say exactly this; what is the same for everybody is said once. */
+export function withTargets(
+  n: NotificationsConfig,
+  targets: readonly Target[],
+): NotificationsConfig {
+  const main = targets.filter((t) => t.mail === undefined);
+  const mails = targets.filter((t) => t.mail !== undefined);
+  // Without the first mail, the next one takes its place.
+  if (mails.length > 0 && !main.some((t) => t.kind === 'smtp')) {
+    const { to, told } = mails.shift()!;
+    main.push({ kind: 'smtp', name: '', to, told });
+  }
+  const next = withChannels(n, main.map((t) => t.kind)); // prettier-ignore
+  for (const k of ['told', 'mailtoMore', 'mails'] as const) delete next[k];
+  const smtp = main.find((t) => t.kind === 'smtp');
+  if (smtp) {
+    const [first = '', ...more] = smtp.to;
+    next.mailto = first;
+    if (more.length > 0) next.mailtoMore = more;
+  }
+  if (main.length > 0) {
+    const all = [...main, ...mails];
+    next.updates = all.some(hearsUpdates);
+    const usual: Told = next.updates ? 'both' : 'failures';
+    const told = Object.fromEntries(
+      main.flatMap((t) => (t.told === usual ? [] : [[t.kind, t.told]])),
+    );
+    if (Object.keys(told).length > 0) next.told = told;
+  }
+  if (mails.length > 0) next.mails = mails.map(({ to, told }) => ({ to, told }));
+  return next;
+}
+
+/** Of a kind that can be added now: a mail to other people, or a way that is not used yet. */
+export function canAddTarget(n: NotificationsConfig, kind: NotifyChannel): boolean {
+  const there = channelsOf({ notifications: n }).includes(kind);
+  return !there || (kind === 'smtp' && (n.mails?.length ?? 0) < MAX_MORE_MAILS);
+}
+export function withNewTarget(n: NotificationsConfig, kind: NotifyChannel): NotificationsConfig {
+  if (!canAddTarget(n, kind)) return n;
+  const all = targetsOf({ notifications: n });
+  const second = kind === 'smtp' && all.some((t) => t.kind === 'smtp');
+  const mail = second ? { mail: n.mails?.length ?? 0 } : {};
+  return withTargets(n, [...all, { kind, name: '', to: [], told: 'both', ...mail }]);
+}
+export const withoutTarget = (n: NotificationsConfig, name: string): NotificationsConfig =>
+  withTargets(n, targetsOf({ notifications: n }).filter((t) => t.name !== name)); // prettier-ignore
+export const withTarget = (
+  n: NotificationsConfig,
+  name: string,
+  patch: Partial<Pick<Target, 'to' | 'told'>>,
+): NotificationsConfig =>
+  withTargets(
+    n,
+    targetsOf({ notifications: n }).map((t) => (t.name === name ? { ...t, ...patch } : t)),
+  );
+
+/** Port and encryption of the mail server; without encryption no password goes over the line. */
+export const MAIL_PORT = { starttls: '587', tls: '465', insecure: '25' } as const;
+export const mailMode = (n: NotificationsConfig): keyof typeof MAIL_PORT => n.smtpMode ?? 'starttls'; // prettier-ignore
+export const mailLogin = (n: NotificationsConfig): boolean => mailMode(n) !== 'insecure';
+
 /** Targets that are no longer planned, as `smtp/strataprox`; the others go on being told. */
 export function goneTargets(before: ProjectConfig, after: ProjectConfig): string[] {
-  const of = (c: ProjectConfig) => channelsOf(c).map((x) => `${x}/${targetName(c, x)}`);
+  const of = (c: ProjectConfig) => targetsOf(c).map((t) => `${t.kind}/${t.name}`);
   const now = of(after);
   return of(before).filter((x) => !now.includes(x));
+}
+
+/** The rules, with who hears about them; without anybody there is none. */
+export function matchersOf(
+  config: Pick<ProjectConfig, 'notifications'>,
+): { rule: 'errors' | 'system' | 'updates'; targets: Target[] }[] {
+  // prettier-ignore
+  const all = targetsOf(config);
+  const failures = all.filter(hearsFailures);
+  return [
+    { rule: 'errors' as const, targets: failures },
+    { rule: 'system' as const, targets: failures },
+    { rule: 'updates' as const, targets: all.filter(hearsUpdates) },
+  ].filter((r) => r.targets.length > 0);
 }
 
 /**
@@ -83,8 +200,9 @@ export function targetOptions(
 ): Record<string, string> {
   const comment = MESSAGES[locale].engine.checklist['alerts.target'].targetComment;
   const { from, author } = sender(config);
+  const mode = mailMode(config.notifications);
   return channel === 'smtp'
-    ? { port: '587', mode: 'starttls', 'from-address': from, author, comment }
+    ? { port: MAIL_PORT[mode], mode, 'from-address': from, author, comment }
     : { comment };
 }
 
@@ -93,62 +211,56 @@ export function renderNotifications(
   locale: Locale = 'en',
 ): NotificationFiles | null {
   const t = MESSAGES[locale].engine.checklist['alerts.target'];
-  const { updates } = config.notifications;
-  const channels = channelsOf(config);
-  if (channels.length === 0) return null;
+  const all = targetsOf(config);
+  if (all.length === 0) return null;
   const { from, author } = sender(config);
-  const name = (channel: NotifyChannel) => targetName(config, channel);
+  const mode = mailMode(config.notifications);
+  const login = mailLogin(config.notifications);
 
   // The address of a webhook is entered in Proxmox VE itself, so it has no entry here.
-  const targets = channels.flatMap((channel) =>
-    channel === 'smtp'
-      ? entry(`smtp: ${name(channel)}`, [
+  const targets = all.flatMap(({ kind, name, to }) =>
+    kind === 'smtp'
+      ? entry(`smtp: ${name}`, [
           `comment ${t.targetComment}`,
           `server ${mailServer(config)}`,
-          'port 587',
-          'mode starttls',
-          'username <SMTP-USER>',
+          `port ${MAIL_PORT[mode]}`,
+          `mode ${mode}`,
+          ...(login ? ['username <SMTP-USER>'] : []),
           `from-address ${from}`,
-          `mailto ${alertAddress(config)}`,
+          ...(to.length > 0 ? to : ['<ALERT-ADDRESS>']).map((x) => `mailto ${x}`),
           `author ${author}`,
         ])
-      : channel === 'gotify'
-        ? entry(`gotify: ${name(channel)}`, [
+      : kind === 'gotify'
+        ? entry(`gotify: ${name}`, [
             `comment ${t.targetComment}`,
             `server ${config.notifications.gotifyUrl || '<GOTIFY-URL>'}`,
           ])
         : [],
   );
-  const to = channels.map((channel) => `target ${name(channel)}`);
-  const matchers = [
-    entry(`matcher: ${NOTIFY_TARGET}-errors`, [
+  const says = {
+    errors: [
       `comment ${t.errorsComment}`,
       'match-field exact:type=vzdump,fencing,replication',
       'match-severity error',
       'mode all',
-      ...to,
-    ]),
+    ],
     // A dying disk (smartd) and a pool with errors (ZED) come as mails to root, without a severity.
-    entry(`matcher: ${NOTIFY_TARGET}-system`, [
-      `comment ${t.systemComment}`,
-      'match-field exact:type=system-mail',
-      ...to,
+    system: [`comment ${t.systemComment}`, 'match-field exact:type=system-mail'],
+    updates: [`comment ${t.updatesComment}`, 'match-field exact:type=package-updates'],
+  };
+  const matchers = matchersOf(config).map(({ rule, targets: to }) =>
+    entry(`matcher: ${NOTIFY_TARGET}-${rule}`, [
+      ...says[rule],
+      ...to.map((x) => `target ${x.name}`),
     ]),
-    ...(updates
-      ? [
-          entry(`matcher: ${NOTIFY_TARGET}-updates`, [
-            `comment ${t.updatesComment}`,
-            'match-field exact:type=package-updates',
-            ...to,
-          ]),
-        ]
-      : []),
-  ];
-  const priv = channels.flatMap((channel) =>
-    channel === 'smtp'
-      ? entry(`smtp: ${name(channel)}`, ['password <SMTP-PASSWORD>'])
-      : channel === 'gotify'
-        ? entry(`gotify: ${name(channel)}`, ['token <GOTIFY-TOKEN>'])
+  );
+  const priv = all.flatMap(({ kind, name }) =>
+    kind === 'smtp'
+      ? login
+        ? entry(`smtp: ${name}`, ['password <SMTP-PASSWORD>'])
+        : []
+      : kind === 'gotify'
+        ? entry(`gotify: ${name}`, ['token <GOTIFY-TOKEN>'])
         : [],
   );
   return {

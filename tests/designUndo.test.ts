@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withPerson } from '../src/model/people.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { switchFaces, withDrawn } from '../src/engine/switchFaces.ts';
 import { withBackupNas } from '../src/model/backupEdit.ts';
@@ -60,6 +61,8 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   addVnet: (s) => s().addVnet(),
   updateVnet: { first: (s) => s().addVnet(), edit: (s) => s().updateVnet(0, { alias: 'Office' }) },
   removeVnet: { first: (s) => s().addVnet(), edit: (s) => s().removeVnet(0) },
+  changeAdmin: (s) =>
+    s().changeAdmin((c) => withPerson(c, { name: 'erin', realm: 'pve', role: 'look' })),
   changeBackup: (s) => s().changeBackup(withBackupNas),
   changeHardware: (s) => s().changeHardware((c) => ({ ...c, windows: { ...c.windows, vms: 7 } })),
   changeRooms: (s) => s().changeRooms((c) => withNewUps(c, 'b')),

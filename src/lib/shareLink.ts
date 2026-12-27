@@ -205,9 +205,14 @@ export function shareContents(data: ProjectData): ShareContent[] {
     ...list('parties', [config.report.customer.trim(), config.report.company.trim()].filter(Boolean)), // prettier-ignore
     ...list(
       'people',
-      [...config.security.admins, config.notifications.mailto, config.install.mailto].filter(
-        Boolean,
-      ),
+      [
+        ...config.security.admins,
+        config.notifications.mailto,
+        ...(config.notifications.mailtoMore ?? []),
+        ...(config.notifications.mails ?? []).flatMap((m) => m.to),
+        config.security.acme?.email ?? '',
+        config.install.mailto,
+      ].filter(Boolean),
     ),
     ...(config.report.intro.trim() ? [{ id: 'intro' as const }] : []),
     ...(change

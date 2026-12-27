@@ -769,9 +769,9 @@ export const wizard = {
       backup: 'Where the backups go',
       retention: 'What is backed up, and when',
       operate: 'Maintenance',
-      alerts: 'Notifications',
-      admins: 'Admin access',
-      security: 'Security',
+      alerts: 'Who is told what',
+      admins: 'Who has access',
+      security: 'Protection',
       monitoring: 'Monitoring',
       switchPorts: 'Switches',
     },
@@ -780,11 +780,6 @@ export const wizard = {
       networks: 'Which networks do the servers have?',
       servers: 'How many Proxmox servers?',
       ports: 'Which ports do the servers have, and what does each carry?',
-      operate: 'How often is it looked after?',
-      alerts: 'Who hears about failures?',
-      admins: 'Who manages it, and from where?',
-      security: 'How is access hardened?',
-      monitoring: 'What records and watches the servers?',
       switchPorts: 'Which switches are there, and what is plugged in where?',
     },
   },
@@ -1322,10 +1317,8 @@ ${
           ? 'One of these guests is gone, but its backups still take space.'
           : `${n} of these guests are gone, but their backups still take space.`,
     },
-    channel: 'Notification channel',
     channelTest:
       'Running already? Proxmox VE sends a test: Datacenter → Notifications → choose the target → Test.',
-    channelHint: 'One or more, they all get the same messages.',
     channels: {
       smtp: {
         label: 'Email (SMTP)',
@@ -1343,12 +1336,7 @@ ${
       },
     },
     alertMailto: 'Send to',
-    alertMailtoHint: 'A team address rather than one person’s.',
     alertServer: 'Mail server',
-    alertServerHint:
-      'Port 587 with STARTTLS; Ceph sends its own mails over port 465 with SSL. Empty: the cluster script asks for it.',
-    alertLogin:
-      'The cluster script asks for the user name and password of the mail server. They go straight to Proxmox VE and are not kept here.',
     gotifyUrl: 'Address of the Gotify server',
     gotifyUrlHint:
       'With https, else the token travels unencrypted. The cluster script asks for the token of the application; it is not kept here.',
@@ -1361,21 +1349,11 @@ ${
       'You set the passwords on a server: when the cluster script has run, it lists a command for each user. StrataProx never sees them.',
     passwordsRunning:
       'You set the passwords in Proxmox VE: Datacenter → Permissions → Users. StrataProx never sees them.',
-    passwordsDirectory: 'The directory keeps the passwords; there is nothing to set here.',
-    alertUpdates: 'Also tell about pending updates',
-    alertUpdatesDescription: 'A daily note when package updates are waiting.',
     updateEvery: 'Updates',
     updateEveryHint: 'One server at a time, in the page “Operation”.',
     restoreTestEvery: 'Restore test',
     restoreTestEveryHint: 'Restore one guest and check it: the only proof that backups work.',
-    admins: 'Admin users',
-    adminsHint:
-      'One account per person, separated by commas; each gets the Administrator role and a second factor. root stays for the console.',
     realm: 'Realm',
-    realmHint: 'pve, or your LDAP/AD realm.',
-    adminSources: 'Admin sources',
-    adminSourcesHint: (management: string) =>
-      `Addresses or subnets allowed to reach the GUI and SSH once the firewall is on, separated by commas. Empty: the management network${management ? ` (${management})` : ''}.`,
     sshLabel: 'SSH with keys only',
     sshDescription:
       'Passwords no longer work for SSH, so they cannot be guessed. The servers keep using their own keys among each other.',
@@ -1401,7 +1379,6 @@ ${
         description: 'From your company’s certificate authority; you renew it.',
       },
     },
-    syslog: 'Log server',
     syslogHint:
       'IPv4 address, optional. Gets a copy of every server’s log (syslog, TCP 514), so an intruder cannot erase the traces.',
     migration: {

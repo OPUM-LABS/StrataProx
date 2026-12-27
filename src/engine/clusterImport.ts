@@ -1,3 +1,7 @@
+import { METRICS_PORT, MONITOR_USER } from './monitoring.ts';
+import { whoMay } from './accessState.ts';
+import { MAX_PEOPLE, withPeople, type Person } from '../model/people.ts';
+import { RealmSchema } from '../model/schema.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { plugsOf, switchesAt, switchOrder, type Plug } from './cabling.ts';
 import { MAX_SWITCHES, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts';
@@ -288,20 +292,44 @@ class Importer {
     const all = setup.admins.map((u) => ({ name: u.slice(0, u.lastIndexOf('@')), realm: u.slice(u.lastIndexOf('@') + 1) })); // prettier-ignore
     const own = all.filter((u) => u.realm !== 'pam');
     const realm = most(own, (u) => u.realm)?.realm;
-    const fits = own.filter(
-      (u) =>
-        u.realm === realm &&
-        UserNameSchema.safeParse(u.name).success &&
-        SecuritySchema.shape.realm.safeParse(u.realm).success,
-    );
-    if (fits.length > 0) {
-      config.security.admins = fits.slice(0, 32).map((u) => u.name);
-      config.security.realm = realm!;
+    // A name can be there once: the one from where most of them are.
+    const fits = own
+      .toSorted((a, b) => Number(b.realm === realm) - Number(a.realm === realm))
+      .filter(
+        (u, i, list) =>
+          UserNameSchema.safeParse(u.name).success &&
+          RealmSchema.safeParse(u.realm).success &&
+          list.findIndex((x) => x.name === u.name) === i,
+      );
+    const people = fits.map((u): Person => ({ ...u, role: 'all' }));
+    // Those with fewer rights for everything; rights for single guests or pools stay as they are.
+    const access = setup.servers.map((s) => s.facts.access).find(Boolean);
+    const fewer = (access ? whoMay(access) : []).flatMap((w): Person[] => {
+      const at = w.id.lastIndexOf('@');
+      const [name, from] = [w.id.slice(0, at), w.id.slice(at + 1)];
+      if (w.token || !w.on || people.some((p) => p.name === name)) return [];
+      if (!UserNameSchema.safeParse(name).success || !RealmSchema.safeParse(from).success)
+        return [];
+      const has = (role: string) => w.may.some((m) => m.path === '/' && m.role === role);
+      const role = has('PVEVMAdmin') ? 'vms' : has('PVEAuditor') ? 'look' : null;
+      return role && w.id !== MONITOR_USER ? [{ name, realm: from, role }] : [];
+    });
+    const known = [...people, ...fewer].slice(0, MAX_PEOPLE);
+    if (known.length > 0) {
+      config.security.realm = realm ?? known[0]!.realm;
+      config.security = withPeople(config, known).security;
     }
+    if (fewer.length > 0)
+      this.add('found', 'cluster', t.fewerRights(fewer.map((p) => p.name).join(', ')), to);
     this.add(
       'found',
       'cluster',
-      fits.length > 0 ? t.admins(fits.map((u) => u.name).join(', '), realm!) : t.noAdmins,
+      fits.length > 0
+        ? t.admins(
+            fits.map((u) => u.name).join(', '),
+            [...new Set(fits.map((u) => u.realm))].join(', '),
+          )
+        : t.noAdmins,
       to,
     );
     const others = all.filter(
@@ -358,6 +386,9 @@ class Importer {
     if (first) {
       const server = first.props.server ?? '';
       monitoring.system = first.type as 'influxdb' | 'graphite';
+      const port = Number(first.props.port);
+      if (port > 0 && port < 65_536 && port !== METRICS_PORT[monitoring.system as 'graphite'])
+        monitoring.port = port;
       monitoring.server = isIp(server) ? server : (this.ref.hosts.get(server) ?? '');
       this.add(monitoring.server ? 'found' : 'unclear', 'cluster', t.metrics(first.type, server || '?'), field('monitoring.system')); // prettier-ignore
     }
@@ -409,12 +440,14 @@ class Importer {
     if (!n) return false;
     const to = { step: 'operations', field: 'notifications.channel' } as const;
     const mail = z.email().safeParse(n.mailto[0]);
+    const further = n.mailto.slice(1, 10).filter((x) => z.email().safeParse(x).success);
     const server = MailServerSchema.safeParse(n.smtpServer);
     const url = GotifyUrlSchema.safeParse(n.gotifyUrl);
     config.notifications = withChannels(
       {
         ...config.notifications,
         mailto: mail.success ? mail.data : '',
+        ...(further.length > 0 ? { mailtoMore: further } : {}),
         smtpServer: server.success ? server.data : '',
         gotifyUrl: url.success ? url.data : '',
         updates: n.channels.length > 0 ? n.updates : config.notifications.updates,
@@ -436,8 +469,7 @@ class Importer {
         step: 'operations',
         field: 'notifications.mailto',
       });
-    if (n.mailto.length > 1)
-      this.add('unclear', 'cluster', t.mailMore(n.mailto.slice(1).join(', ')), to);
+    if (further.length > 0) this.add('found', 'cluster', t.mailMore(further.join(', ')), to);
     if (n.channels.length > 0 && !n.failures) this.add('unclear', 'cluster', t.noFailures, to);
     if (n.sendmail.length > 0)
       this.add('unclear', 'cluster', t.sendmail(n.sendmail.join(', ')), to);

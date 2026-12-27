@@ -702,6 +702,9 @@ export const change: Translation<typeof en> = {
   },
   update: {
     jobId: '# die ID des vorhandenen Jobs',
+    allGroups:
+      '# ersetzt alle Gruppen des Benutzers: andere, in denen er ist, mit Kommas dazuschreiben',
+    userGone: '# nicht mehr geplant; ohne das Konto meldet sich damit niemand mehr an',
     jobGone: '# nicht mehr geplant; seine Backups bleiben',
     keepKey: '# nur wenn die Backups verschlüsselt sind: Mit dem Eintrag geht auch der Schlüssel',
     storageStays: '# die Adresse eines Eintrags ist fest; die Backups bleiben auf dem Server',

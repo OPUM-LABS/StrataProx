@@ -585,6 +585,7 @@ export const report = {
     every: { week: 'every week', month: 'every month', quarter: 'every quarter' },
     planned: {
       admins: 'Every administrator has an account of their own.',
+      fewerRights: 'Whoever only looks after VMs, or only looks, has no more rights than that.',
       adminsDirectory:
         'Every administrator has an account of their own, from the directory of the organisation.',
       secondFactor: 'Administrators sign in with a second factor.',
@@ -649,6 +650,18 @@ export const report = {
       withoutUps: 'There is no UPS: a power failure stops all servers hard.',
       noUpdates: 'Updates are not installed regularly.',
       noSyslog: 'The logs are only on the servers themselves.',
+    },
+    people: {
+      title: 'Who has access',
+      head: ['Name', 'May', 'Signs in with'],
+      roles: {
+        all: 'everything',
+        vms: 'VMs and containers',
+        look: 'only look',
+      },
+      own: 'a password of Proxmox VE',
+      directory: (realm: string) => `the directory (${realm})`,
+      from: (list: string) => `Web interface and SSH can be reached from: ${list}.`,
     },
     orgTitle: 'To be settled by the organisation',
     orgIntro:

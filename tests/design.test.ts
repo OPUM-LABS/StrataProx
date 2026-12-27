@@ -163,7 +163,7 @@ describe('a section in one line', () => {
           'switch-ports',
           'networks',
         ],
-        ...['storage', 'disks', 'backup', 'alerts', 'admins'],
+        ...['storage', 'disks', 'backup', 'alerts', 'admins', 'security'],
         ...['rooms', 'power'],
       ].sort(),
     );
@@ -185,7 +185,9 @@ describe('from the design into the deployment', () => {
   });
 
   it('shows only steps that the plan has, when something is looked up', () => {
-    const steps = [...read('OperationsStep.tsx').matchAll(/step: '([\w.]+\.[\w.]+)'/g)].map((m) => m[1]!); // prettier-ignore
+    const steps = ['PeopleSection.tsx', 'ToldSection.tsx'].flatMap((f) =>
+      [...read(f).matchAll(/step(?:: '|=")([\w.]+\.[\w.]+)['"]/g)].map((m) => m[1]!),
+    );
     expect(steps.sort()).toEqual(['alerts.target', 'security.admins']);
     const c = createDefaultConfig();
     c.notifications.channel = 'webhook';
@@ -229,7 +231,13 @@ describe('the order of the steps', () => {
     ],
     backup: ['BackupStep', 'BackupTargets', 'BackupJobs', 'BackupNight'],
     rooms: ['RoomsStep', 'RoomsSection', 'UpsList', 'PowerSection'],
-    operations: ['OperationsStep', 'MonitoringSection'],
+    operations: [
+      'OperationsStep',
+      'PeopleSection',
+      'ToldSection',
+      'ProtectionSection',
+      'MonitoringSection',
+    ],
   };
 
   it('comes to storage before the network that depends on it', () => {
@@ -270,6 +278,7 @@ describe('the order of the steps', () => {
     const ORDER = {
       ClusterStep: ['compute', 'load', 'licensing'],
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
+      OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'operate'],
       NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
     };
     const c = createDefaultConfig();
@@ -474,7 +483,7 @@ describe('the summary after the last step', () => {
         'disks',
         'ports',
       ],
-      ...['switch-ports', 'networks', 'backup', 'rooms', 'power', 'alerts', 'admins'],
+      ...['switch-ports', 'networks', 'backup', 'rooms', 'power', 'admins', 'alerts', 'security'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';

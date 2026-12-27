@@ -1,3 +1,4 @@
+import { OWN_REALM, peopleOf, sourcesOf } from '../../model/people.ts';
 import { storageTargets, usesPbs } from '../../model/backupTargets.ts';
 import { textBlocks } from '../../lib/textBlocks.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
@@ -878,6 +879,7 @@ function security(c: Context): Block[] {
         ...(framework ? [reference(framework, row.topic, locale)] : []),
       ]),
     ),
+    ...accounts(c),
     heading(2, t.orgTitle),
     text(t.orgIntro),
     table(
@@ -890,6 +892,28 @@ function security(c: Context): Block[] {
     ),
     ...(framework === 'dsv' && config.security.syslogServer ? [note(t.dsvLogs)] : []),
     note(t.noCompliance),
+  ];
+}
+
+/** Who may do what, and from where; only for those who look after it. */
+function accounts({ config, locale, level }: Context): Block[] {
+  const people = peopleOf(config);
+  const t = MESSAGES[locale].engine.report.security.people;
+  if (people.length === 0 || level === 'page' || level === 'overview') return [];
+  const sources = sourcesOf(config);
+  return [
+    heading(2, t.title),
+    table(
+      t.head,
+      people.map((p) => [
+        p.name,
+        t.roles[p.role],
+        p.realm === OWN_REALM ? t.own : t.directory(p.realm),
+      ]),
+    ),
+    ...(sources.some((s) => s.name)
+      ? [text(t.from(sources.map((s) => (s.name ? `${s.name} (${s.cidr})` : s.cidr)).join(', ')))]
+      : []),
   ];
 }
 

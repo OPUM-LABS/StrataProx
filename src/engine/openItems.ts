@@ -1,4 +1,4 @@
-import { channelsOf } from './notifications.ts';
+import { channelsOf, targetsOf } from './notifications.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { Finding } from './rules/types.ts';
 import { stepOfField } from '../lib/designSteps.ts';
@@ -88,7 +88,7 @@ export function openItems(
         ...{ kind: 'missing', step: 'rooms', id: 'roomLink' },
         field: 'rooms.between',
       });
-  if (channels.includes('smtp') && !notifications.mailto)
+  if (targetsOf(config).some((t) => t.kind === 'smtp' && t.to.length === 0))
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
   if (channels.includes('gotify') && !notifications.gotifyUrl && !meta.running)
     out.push({ kind: 'missing', step: 'operations', id: 'gotify', field: 'notifications.gotifyUrl' }); // prettier-ignore

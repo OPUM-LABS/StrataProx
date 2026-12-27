@@ -307,9 +307,10 @@ describe('the collector for the import', SCRIPT_TEST, () => {
     const roots = collectorRoots(text);
     expect(roots).toHaveLength(2);
     const { config, project, lines } = run(roots);
-    // Only who may do everything, and only by name.
+    // Only who has rights for everything, and only by name.
     expect(config.security).toMatchObject({
-      admins: ['alice', 'bob'],
+      admins: ['alice', 'bob', 'reader'],
+      about: { reader: { role: 'look' } },
       realm: 'pve',
       adminSources: ['10.10.10.0/24', '192.0.2.7'],
       syslogServer: '10.10.10.50',

@@ -49,13 +49,18 @@ import {
 import {
   NOTIFY_CFG,
   NOTIFY_TARGET,
-  alertAddress,
-  channelsOf,
+  failureMail,
+  hearsFailures,
+  hearsUpdates,
+  mailLogin,
   mailServer,
+  matchersOf,
   renderNotifications,
-  targetName,
   targetOptions,
+  targetsOf,
+  type Target,
 } from './notifications.ts';
+import { GROUP_OF, OWN_REALM, peopleOf, rolesUsed, userId } from '../model/people.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
 
 /**
@@ -722,26 +727,37 @@ export function renderClusterScript(
   );
 
   // Without names in the design nobody gets an account: then it stays a decision by hand.
-  const { admins, realm } = config.security;
-  if (admins.length > 0) {
-    const gc = MESSAGES[locale].engine.checklist['security.admins'].groupComment;
+  const people = peopleOf(config);
+  if (people.length > 0) {
+    const comments = MESSAGES[locale].engine.checklist['security.admins'].groupComments;
+    const ownPasswords = people.some((p) => p.realm === OWN_REALM);
     covers.push('security.admins');
     out.push(
       ...section(t.sections.admins),
       'PVE_GROUPS="$(pveum group list --output-format json 2>/dev/null || true)"',
-      `if json_has "$PVE_GROUPS" '"groupid":"admins"'; then`,
-      `  ${msg(m.groupExists, 'admins')}`,
-      'else',
-      `  run "$FIRST" pveum group add admins --comment ${sq(gc)}`,
-      'fi',
+      ...rolesUsed(people).flatMap((role) => {
+        const { group } = GROUP_OF[role];
+        return [
+          `if json_has "$PVE_GROUPS" '"groupid":"${group}"'; then`,
+          `  ${msg(m.groupExists, group)}`,
+          'else',
+          `  run "$FIRST" pveum group add ${group} --comment ${sq(comments[role])}`,
+          'fi',
+        ];
+      }),
       'PVE_ACL="$(pveum acl list --output-format json 2>/dev/null || true)"',
-      `if json_has "$PVE_ACL" '"ugid":"admins"' '"roleid":"Administrator"' '"path":"/"'; then`,
-      `  ${msg(m.aclExists, 'admins')}`,
-      'else',
-      '  run "$FIRST" pveum acl modify / --groups admins --roles Administrator',
-      'fi',
+      ...rolesUsed(people).flatMap((role) => {
+        const { group, roles } = GROUP_OF[role];
+        return [
+          `if json_has "$PVE_ACL" '"ugid":"${group}"' '"roleid":"${roles[0]}"' '"path":"/"'; then`,
+          `  ${msg(m.aclExists, group)}`,
+          'else',
+          `  run "$FIRST" pveum acl modify / --groups ${group} --roles ${roles.join(',')}`,
+          'fi',
+        ];
+      }),
       'PVE_USERS="$(pveum user list --output-format json 2>/dev/null || true)"',
-      ...(realm === 'pve'
+      ...(ownPasswords
         ? [
             '# first_password USER: for one that has none yet; Proxmox VE wants 8 characters or more.',
             'first_password() {',
@@ -767,26 +783,27 @@ export function renderClusterScript(
           ]
         : []),
     );
-    for (const name of admins) {
-      const id = `${name}@${realm}`;
+    for (const p of people) {
+      const id = userId(p);
       out.push(
         `if json_has "$PVE_USERS" '"userid":"${id}"'; then`,
+        // Whoever is there keeps the rights they have.
         `  ${msg(m.userExists, id)}`,
         'else',
-        `  run "$FIRST" pveum user add ${id} --groups admins`,
+        `  run "$FIRST" pveum user add ${id} --groups ${GROUP_OF[p.role].group}`,
         'fi',
-        ...(realm === 'pve' ? [`first_password ${id}`] : []),
+        ...(p.realm === OWN_REALM ? [`first_password ${id}`] : []),
       );
     }
   }
 
   // A webhook is entered by hand: its address is a secret.
-  const channels = channelsOf(config).filter((c) => c !== 'webhook');
-  if (channels.length > 0) {
+  const told = targetsOf(config).filter((x) => x.kind !== 'webhook');
+  if (told.length > 0) {
     covers.push('alerts.target');
     out.push(
       ...section(t.sections.notifications),
-      ...channels.flatMap((channel) => notificationTarget(config, locale, channel)),
+      ...told.flatMap((x) => notificationTarget(config, locale, x)),
       ...notificationMatchers(config, locale),
     );
   }
@@ -1035,7 +1052,7 @@ export function renderClusterScript(
       'fi',
     );
 
-    if (channelsOf(config).includes('smtp')) {
+    if (failureMail(config)) {
       covers.push('alerts.ceph');
       out.push(...section(t.sections.cephMail), ...cephMail(config, locale));
     }
@@ -1387,13 +1404,19 @@ export function renderClusterScript(
 function notificationTarget(
   config: ProjectConfig,
   locale: Locale,
-  channel: 'smtp' | 'gotify',
+  { kind, name, to, mail: further }: Target,
 ): string[] {
   const t = MESSAGES[locale].engine.clusterScript;
   const m = t.msg;
-  const { mailto, smtpServer, gotifyUrl } = config.notifications;
+  const { smtpServer, gotifyUrl } = config.notifications;
+  const channel = kind;
   const mail = channel === 'smtp';
-  const name = targetName(config, channel);
+  const mailto = to[0] ?? '';
+  // Several are written out, one can also be the answer to a question.
+  const recipients = to.length > 1 ? to.map((x) => `--mailto ${x}`) : null;
+  const login = mailLogin(config.notifications);
+  // Ceph's own mails go to the first one.
+  const nTo = further === undefined ? 'N_TO' : 'N_OTHER';
   const head = `${channel}: ${name}`;
   const file = `"\${STRATAPROX_ROOT:-}${NOTIFY_CFG}"`;
   const path = '/cluster/notifications';
@@ -1403,7 +1426,7 @@ function notificationTarget(
   const create = (server: string, rest: string[]) =>
     [`pvesh create ${path}/endpoints/${channel} --name ${name}`, `--server ${server}`, ...rest, ...options].join(' '); // prettier-ignore
   const planned = mail
-    ? create(mailServer(config), [`--mailto ${alertAddress(config)}`])
+    ? create(mailServer(config), recipients ?? [`--mailto ${mailto || '<ALERT-ADDRESS>'}`])
     : create(gotifyUrl || '<GOTIFY-URL>', ['--token <GOTIFY-TOKEN>']);
   /** The value from the plan, or the answer to a question; none once `needs` stayed empty. */
   const take = (variable: string, known: string, question: string, needs = '') =>
@@ -1421,20 +1444,36 @@ function notificationTarget(
     'else',
     ...(mail
       ? [
-          take('N_MAIL', smtpServer, t.ask.mailServer),
-          take('N_TO', mailto, t.ask.mailTo, 'N_MAIL'),
-          '  N_LOGIN=()',
-          '  N_OK=1',
-          `  if [ -n "$N_MAIL" ] && [ -n "$N_TO" ]; then ask ${sq(t.ask.mailUser)}; else ANSWER=''; fi`,
-          '  N_USER="$ANSWER"',
-          '  if [ -n "$N_USER" ]; then',
-          `    KIND=secret ask ${sq(t.ask.mailPassword)}`,
-          '    N_LOGIN=(--username "$N_USER" --password "$ANSWER")',
-          '    # Proxmox VE sends nothing with a user name and no password.',
-          '    [ -n "$ANSWER" ] || N_OK=0',
-          '  fi',
-          `  if [ "$N_OK" -eq 1 ] && ${smtpServer ? '' : 'is_host "$N_MAIL" && '}[[ "$N_TO" == ?*@?* ]]; then`,
-          `    run "$FIRST" ${create('"$N_MAIL"', ['--mailto "$N_TO"', '${N_LOGIN[@]+"${N_LOGIN[@]}"}'])} || LATER+=(${sq(t.later.notify)})`,
+          // The mail to other people goes over the same server: it is asked for once.
+          ...(further === undefined
+            ? [take('N_MAIL', smtpServer, t.ask.mailServer)]
+            : [
+                '  if [ -z "${N_MAIL+x}" ]; then',
+                `  ${take('N_MAIL', smtpServer, t.ask.mailServer)}`,
+                '  fi',
+              ]),
+          take(nTo, mailto, t.ask.mailTo, 'N_MAIL'),
+          ...(login
+            ? [
+                ...(further === undefined ? [] : ['  if [ -z "${N_USER+x}" ]; then']),
+                '  N_LOGIN=()',
+                '  N_OK=1',
+                `  if [ -n "$N_MAIL" ] && [ -n "$${nTo}" ]; then ask ${sq(t.ask.mailUser)}; else ANSWER=''; fi`,
+                '  N_USER="$ANSWER"',
+                '  if [ -n "$N_USER" ]; then',
+                `    KIND=secret ask ${sq(t.ask.mailPassword)}`,
+                '    N_LOGIN=(--username "$N_USER" --password "$ANSWER")',
+                '    # Proxmox VE sends nothing with a user name and no password.',
+                '    [ -n "$ANSWER" ] || N_OK=0',
+                '  fi',
+                ...(further === undefined ? [] : ['  fi', '  N_OK="${N_OK:-1}"']),
+              ]
+            : [
+                '  # Without encryption no password goes over the line.',
+                "  N_LOGIN=() N_OK=1 N_USER=''",
+              ]),
+          `  if [ "$N_OK" -eq 1 ] && ${smtpServer ? '' : 'is_host "$N_MAIL" && '}[[ "$${nTo}" == ?*@?* ]]; then`,
+          `    run "$FIRST" ${create('"$N_MAIL"', [...(recipients ?? [`--mailto "$${nTo}"`]), '${N_LOGIN[@]+"${N_LOGIN[@]}"}'])} || LATER+=(${sq(t.later.notify)})`,
         ]
       : [
           take('N_SERVER', gotifyUrl, t.ask.gotifyUrl),
@@ -1458,7 +1497,9 @@ function notificationTarget(
 function cephMail(config: ProjectConfig, locale: Locale): string[] {
   const t = MESSAGES[locale].engine.clusterScript;
   const m = t.msg;
-  const { mailto, smtpServer } = config.notifications;
+  const { smtpServer } = config.notifications;
+  const mailto = failureMail(config)?.to[0] ?? '';
+  const login = mailLogin(config.notifications);
   const key = (k: string) => `mgr/alerts/${k}`;
   const set = (k: string, v: string) => `      run "$FIRST" ceph config set mgr ${key(k)} ${v} &&`;
   const take = (variable: string, known: string, question: string) =>
@@ -1474,6 +1515,7 @@ function cephMail(config: ProjectConfig, locale: Locale): string[] {
     'else',
     take('N_MAIL', smtpServer, t.ask.cephServer),
     take('N_TO', mailto, t.ask.cephTo),
+    ...(login ? [] : ['  N_LOGIN=()', "  N_USER=''"]),
     '  # What was asked for with the notifications just now is not asked twice.',
     `  if [ -z "\${N_USER+x}" ] && [ -n "$N_MAIL" ] && [ -n "$N_TO" ]; then`,
     '    N_LOGIN=()',
@@ -1484,8 +1526,8 @@ function cephMail(config: ProjectConfig, locale: Locale): string[] {
     `  if ${smtpServer ? '' : 'is_host "$N_MAIL" && '}[[ "$N_TO" == ?*@?* ]] && { [ -z "\${N_USER:-}" ] || [ -n "\${N_LOGIN[3]:-}" ]; }; then`,
     '    # The server comes last: with it, the module begins to mail.',
     '    if run "$FIRST" ceph mgr module enable alerts &&',
-    set('smtp_port', '465'),
-    set('smtp_ssl', 'true'),
+    set('smtp_port', login ? '465' : '25'),
+    set('smtp_ssl', login ? 'true' : 'false'),
     '      { [ -z "${N_USER:-}" ] ||',
     `        { run "$FIRST" ceph config set mgr ${key('smtp_user')} "$N_USER" &&`,
     `          run "$FIRST" ceph config set mgr ${key('smtp_password')} "\${N_LOGIN[3]}"; }; } &&`,
@@ -1520,14 +1562,16 @@ function cephMail(config: ProjectConfig, locale: Locale): string[] {
 /** What is sent to the targets that are there, also when one is added to rules from before. */
 function notificationMatchers(config: ProjectConfig, locale: Locale): string[] {
   const file = `"\${STRATAPROX_ROOT:-}${NOTIFY_CFG}"`;
-  const all = channelsOf(config).map((c) => ({
-    ...{ head: `${c}: ${targetName(config, c)}`, name: targetName(config, c) },
-    byHand: c === 'webhook',
+  const all = targetsOf(config).map((x) => ({
+    ...{ head: `${x.kind}: ${x.name}`, name: x.name },
+    byHand: x.kind === 'webhook',
+    /** The one rule it belongs to; '' = both. */
+    only: hearsFailures(x) ? (hearsUpdates(x) ? '' : 'errors') : 'updates',
   }));
-  const rules = [
-    `${NOTIFY_TARGET}-errors`,
-    ...(config.notifications.updates ? [`${NOTIFY_TARGET}-updates`] : []),
-  ];
+  const rules = matchersOf(config).flatMap((r) =>
+    r.rule === 'system' ? [] : [`${NOTIFY_TARGET}-${r.rule}`],
+  );
+  const every = rules.length > 1;
   const several = all.length > 1;
   const any = all
     .filter((x) => !x.byHand)
@@ -1548,7 +1592,7 @@ function notificationMatchers(config: ProjectConfig, locale: Locale): string[] {
         ]
       : []),
     `if [ "$APPLY" -eq 0 ] || ${any.join(' || ')}; then`,
-    `append ${NOTIFY_CFG} ${sq(`matcher: ${NOTIFY_TARGET}-errors`)} <<< "$NOTIFY_RULES"`,
+    `append ${NOTIFY_CFG} ${sq(`matcher: ${NOTIFY_TARGET}-${matchersOf(config)[0]!.rule}`)} <<< "$NOTIFY_RULES"`,
     'fi',
     ...(several
       ? [
@@ -1562,7 +1606,7 @@ function notificationMatchers(config: ProjectConfig, locale: Locale): string[] {
           '  RULE_TO=() RULE_NEW=0',
           '  while IFS= read -r x; do [ -z "$x" ] || RULE_TO+=(--target "$x"); done <<< "$TO"',
           ...all.flatMap((x) => [
-            `  if grep -qxF ${sq(x.head)} ${file} && ! grep -qxF ${x.name} <<< "$TO"; then`,
+            `  if ${every && x.only ? `[ "$rule" = ${NOTIFY_TARGET}-${x.only} ] && ` : ''}grep -qxF ${sq(x.head)} ${file} && ! grep -qxF ${x.name} <<< "$TO"; then`,
             `    RULE_TO+=(--target ${x.name}); RULE_NEW=1`,
             '  fi',
           ]),
