@@ -56,6 +56,7 @@ const STAYS = [
   ...['backup.offsiteAddress', 'backup.times.prune', 'backup.times.gc'],
   ...['backup.times.verify', 'backup.times.sync'],
   ...['power.rooms.a.addresses[]', 'power.rooms.b.addresses[]'],
+  ...['power.rooms.a.units[].address', 'power.rooms.b.units[].address'],
   ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
   ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
   'migration.days[]',

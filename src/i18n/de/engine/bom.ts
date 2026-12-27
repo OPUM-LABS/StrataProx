@@ -33,6 +33,7 @@ export const bom: Translation<typeof en> = {
   shelf: 'Rack-Tablar, 1 Höheneinheit',
   shelfReason: 'für den kleinen Rechner mit dem QDevice',
   pdu: (outlets) => `Steckdosenleiste fürs Rack (PDU), mindestens ${outlets} × C13`,
+  pduForUps: 'Die USV hat weniger Steckdosen als Stecker',
   pduReason: (two, ups) =>
     [
       ...(two

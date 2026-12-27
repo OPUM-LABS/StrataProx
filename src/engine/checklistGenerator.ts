@@ -222,13 +222,19 @@ const STEPS: StepDef[] = [
       const two = rooms.every((r) => r.ups.length === 2);
       return {
         title: t.title,
-        detail: t.detail(two, Math.max(...rooms.map((r) => r.runtimeMin))),
+        detail: t.detail(two, Math.max(...rooms.flatMap((r) => r.units.map((u) => u.runtimeMin)))),
         commands: rooms
           .flatMap((r) => [
             ...(r.name ? [`# ${t.room(r.name)}`] : []),
-            ...(r.va === null
+            ...(r.need === null && r.units.every((u) => u.va === null)
               ? [t.unknownSize(r.ups.join(', '))]
-              : r.ups.map((u) => (r.own ? t.sizeOwn(u, r.va!, r.watts) : t.size(u, r.va!, r.watts!)))), // prettier-ignore
+              : r.units.map((u) =>
+                  u.va !== null
+                    ? t.sizeOwn(u.name, u.va, r.watts)
+                    : r.need === null
+                      ? t.unknownSize(u.name)
+                      : t.size(u.name, r.need, r.watts!),
+                )),
             t.supply(1, r.ups[0]!),
             r.ups[1] ? t.supply(2, r.ups[1]) : t.mains,
           ])

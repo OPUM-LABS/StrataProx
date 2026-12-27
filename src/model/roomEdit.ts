@@ -3,6 +3,7 @@ import { isMetro } from './derive.ts';
 import { planStorages } from './extraStorage.ts';
 import { withSwitchRoom } from './switchEdit.ts';
 import { indexOfKey } from './switches.ts';
+import { canAddUps, upsRooms, withUpsRoom } from './ups.ts';
 
 /**
  * Which room a device stands in, by its key among the devices (`server-1`, `nas-nas`, `pbs` …):
@@ -14,9 +15,15 @@ type Config = ProjectConfig;
 const storageOf = (c: Config, key: string) =>
   planStorages(c).find((p) => key === `nas-${p.id}` || key === `san-${p.id}`);
 
+const upsAt = (c: Config, key: string) => {
+  const r = upsRooms(c).find((x) => x.names.includes(key));
+  return r && { room: r.room, at: r.names.indexOf(key) };
+};
+
 /** Why a device cannot go to the other room, or null. */
 export function roomFixed(c: Config, key: string): 'ups' | 'fc' | 'pair' | 'mirror' | null {
-  if (key.startsWith('ups')) return 'ups';
+  const ups = upsAt(c, key);
+  if (ups) return canAddUps(c, ups.room === 'a' ? 'b' : 'a') ? null : 'ups';
   // They stand with the switches they were planned with, one for each path.
   if (/^fc-/.test(key)) return 'fc';
   // The second one of a pair goes where the first one is not.
@@ -43,6 +50,8 @@ function placedIn(c: Config, key: string, to: QdeviceRoom): Config {
   if (key === 'qdevice') return rooms({ qdevice: to });
   if (to === 'c') return c;
   const room: ServerRoom = to;
+  const ups = upsAt(c, key);
+  if (ups) return withUpsRoom(c, ups.room, ups.at, room);
   const server = /^server-(\d+)$/.exec(key);
   if (server) {
     const count = c.cluster.deployment === 'cluster' ? c.cluster.nodeCount : 1;

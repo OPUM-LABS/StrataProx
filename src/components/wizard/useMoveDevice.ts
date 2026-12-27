@@ -2,6 +2,7 @@ import { placesOf, rackPlan, type RackDevice } from '../../engine/rackPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { roomName } from '../../model/derive.ts';
 import { withDeviceRoom } from '../../model/roomEdit.ts';
+import { upsRooms } from '../../model/ups.ts';
 import type { QdeviceRoom, RackPlace } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -27,10 +28,17 @@ export function useMoveDevice(onMoved: (text: string) => void) {
       const next = other ? withDeviceRoom(c, device.key, to.room) : c;
       if (!next.racks || !plan) return next;
       const { place, ...racks } = next.racks;
+      // A UPS is called by its room and number: over there it is the last one.
+      const key =
+        device.key.startsWith('ups') && other
+          ? (upsRooms(next)
+              .find((r) => r.room === to.room)
+              ?.names.at(-1) ?? device.key)
+          : device.key;
       if (to.place)
         return {
           ...next,
-          racks: { ...racks, place: { ...placesOf(plan), [device.key]: to.place } },
+          racks: { ...racks, place: { ...placesOf(plan), [key]: to.place } },
         };
       return place && Object.keys(place).length > 0 ? next : { ...next, racks };
     }, quiet);

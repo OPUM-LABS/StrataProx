@@ -30,6 +30,7 @@ export const bom = {
   shelf: 'Rack shelf, 1 unit',
   shelfReason: 'for the small machine with the QDevice',
   pdu: (outlets: number) => `Power strip for the rack (PDU), at least ${outlets} × C13`,
+  pduForUps: 'The UPS has fewer outlets than plugs',
   pduReason: (two: boolean, ups: 'none' | 'one' | 'two') =>
     [
       ...(two ? ['one for each of the two power supplies of a device, so one can fail'] : []),

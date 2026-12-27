@@ -1,3 +1,5 @@
+import { withName } from '../../model/naming.ts';
+import { deviceLabel } from '../deviceList.ts';
 import { leastRuntime, upsForServers, upsRooms } from '../../model/ups.ts';
 import { roomName } from '../../model/derive.ts';
 import { storageTargets } from '../../model/backupTargets.ts';
@@ -8,7 +10,7 @@ import { channelsOf } from '../notifications.ts';
 import { designDevices, rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
-import { powerPlan, SHUTDOWN_MIN, vaFor, wattsOfVa, wellFilled } from '../power.ts';
+import { powerPlan, SHUTDOWN_MIN, wattsOfVa, wellFilled } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
 import { backupDataTb, backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
 import { planNetwork } from '../networkGenerator.ts';
@@ -547,19 +549,24 @@ export const backupRules: Rule[] = [
     step: 'rooms',
     field: 'power.ups',
     docs: DOCS.shutdownPolicy,
-    evaluate: ({ config, t }) => {
+    evaluate: ({ config, t, locale }) => {
       const r = t.backup['power.ups-small'];
-      const tight = (powerPlan(config)?.rooms ?? []).filter(
-        (x) => x.own && x.watts !== null && x.watts > wellFilled(x.va!),
+      const tight = (powerPlan(config)?.rooms ?? []).flatMap((x) =>
+        x.units.flatMap((u) =>
+          u.va !== null && x.watts !== null && x.watts > wellFilled(u.va)
+            ? [{ ...u, va: u.va, room: x.room, watts: x.watts, need: x.need! }]
+            : [],
+        ),
       );
       if (tight.length === 0) return null;
-      const over = tight.some((x) => x.watts! > wattsOfVa(x.va!));
+      const label = (key: string) => withName(config, deviceLabel(config, key, locale), key);
+      const over = tight.some((x) => x.watts > wattsOfVa(x.va));
       return {
         severity: over ? 'warning' : 'info',
-        field: `power.ups.${tight[0]!.room}`,
+        field: `power.ups.${tight[0]!.name}`,
         title: over ? r.title : r.tight,
-        detail: `${tight.map((x) => r.needs(x.name, x.va!, x.watts!, vaFor(x.watts!))).join(' ')} ${r.what}`,
-        inputs: { ups: tight.map((x) => `${x.room}:${x.va}:${x.watts}`).join(',') },
+        detail: `${tight.map((x) => r.needs(label(x.name), x.va, x.watts, x.need)).join(' ')} ${r.what}`,
+        inputs: { ups: tight.map((x) => `${x.name}:${x.va}:${x.watts}`).join(',') },
       };
     },
   },

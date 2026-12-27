@@ -35,9 +35,9 @@ import { routedNetworks, routerSpeed } from './router.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { backupSize } from './backupSize.ts';
-import { powerPlan } from './power.ts';
+import { powerPlan, stripsForUps, stripsOf } from './power.ts';
 import { roomLinks } from './roomLinks.ts';
-import { powerStrips, rackPlan, type RackKind } from './rackPlan.ts';
+import { rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan, switchTitle, type SwitchPorts } from './switchPortPlan.ts';
 import { actsAsOneWith, onlyForMaintenance } from '../model/switches.ts';
@@ -518,20 +518,23 @@ export function billOfMaterials(
     const kind = (k: RackKind) => inRacks.filter((x) => x.kind === k).length;
     add('rails-backup', 'rack', kind('backup'), t.railsBackup, t.railsReason);
     add('shelf', 'rack', inRacks.filter((x) => x.key === 'qdevice').length, t.shelf, t.shelfReason);
-    const strips = racks.racks.map(powerStrips);
-    const most = Math.max(...strips.map((x) => x.outlets));
+    const strips = racks.racks.map((r) => stripsOf(config, racks, r));
+    const most = Math.max(0, ...strips.map((x) => x.outlets));
     add('pdu', 'rack', sum(strips.map((x) => x.count)), t.pdu(most), t.pduReason(strips.some((x) => x.count > 1), config.power.ups)); // prettier-ignore
     add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason); // prettier-ignore
   }
   const power = powerPlan(config);
+  // Without racks nobody asked for strips; a UPS with too few outlets needs one all the same.
+  const short = racks ? [] : stripsForUps(config);
+  if (short.length > 0) add('pdu', 'rack', short.length, t.pdu(Math.max(...short)), t.pduForUps);
   if (power) {
-    // The same size everywhere: the larger room decides, unless somebody gave a room its own.
-    const usual = power.rooms.filter((r) => !r.own);
-    const va = Math.max(0, ...usual.map((r) => r.va ?? 0));
-    const minutes = (rooms: typeof power.rooms) => Math.max(0, ...rooms.map((r) => r.runtimeMin));
-    add('ups', 'rack', sum(usual.map((r) => r.ups.length)), t.ups(va), t.upsReason(minutes(usual)), va ? {} : { open: { step: 'rooms', field: 'power.serverWatts' } }); // prettier-ignore
-    for (const r of power.rooms.filter((x) => x.own))
-      add(`ups-${r.room}`, 'rack', r.ups.length, t.upsOwn(r.va!), t.upsReason(r.runtimeMin));
+    // The same size everywhere: the larger room decides. One with a size of its own stands alone.
+    const all = power.rooms.flatMap((r) => r.units.map((u) => ({ ...u, need: r.need })));
+    const usual = all.filter((u) => u.va === null);
+    const va = Math.max(0, ...usual.map((u) => u.need ?? 0));
+    add('ups', 'rack', usual.length, t.ups(va), t.upsReason(Math.max(0, ...usual.map((u) => u.runtimeMin))), va ? {} : { open: { step: 'rooms', field: 'power.serverWatts' } }); // prettier-ignore
+    for (const u of all)
+      if (u.va !== null) add(`own-${u.name}`, 'rack', 1, t.upsOwn(u.va), t.upsReason(u.runtimeMin));
     if (config.power.connection === 'network')
       add('ups-card', 'rack', power.count, t.upsCard, t.upsCardReason);
   }

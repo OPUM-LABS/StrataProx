@@ -2,7 +2,6 @@ import { Ban, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import {
   freeUnits,
-  powerStrips,
   RACK_UNITS,
   racksOf,
   usedUnits,
@@ -11,6 +10,7 @@ import {
   type RackDevice,
   type RackPlan,
 } from '../../engine/rackPlan.ts';
+import { roomWatts, stripsOf } from '../../engine/power.ts';
 import { useT } from '../../i18n/index.ts';
 import type { RackRows } from '../../lib/rackRows.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -31,7 +31,6 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { DeviceChip } from './DeviceChip.tsx';
 import { RackPicture } from './RackPicture.tsx';
 import { RoomName } from './RoomName.tsx';
-import { RoomUps } from './RoomUps.tsx';
 import type { DeviceDrag } from './useDeviceDrag.ts';
 
 const parseName = zodParser(RackNameSchema);
@@ -53,7 +52,7 @@ interface RoomCardProps {
   onRemove?: () => void;
 }
 
-/** One room with its racks, or its devices as a list, and what holds its power. */
+/** One room with its racks, or its devices as a list. */
 export function RoomCard({
   room,
   wide,
@@ -85,28 +84,28 @@ export function RoomCard({
     // Places are by rack number, which changes: those of the room start afresh.
     const here = new Set(devices.map((d) => d.key));
     const place = config.racks?.place;
+    const left = list.filter((_, k) => k !== index);
+    const others = { ...config.racks?.rooms };
+    delete others[room];
     update({
-      rooms: { ...config.racks?.rooms, [room]: list.filter((_, k) => k !== index) },
+      rooms: left.length > 0 ? { ...others, [room]: left } : others,
       place: place && Object.fromEntries(Object.entries(place).filter(([k]) => !here.has(k))),
     });
   };
   const { held } = drag;
   const target = held?.fits === true && held.room === room && held.rack === null;
   const full = own.length >= MAX_RACK_ITEMS;
-  /** The only room, with one rack at most: its power stands beside it. */
-  const beside = wide && racks.length < 2;
+  const watts = roomWatts(config, room);
   return (
     <section
       data-room={room}
-      className={`min-w-0 rounded-sm border bg-white dark:bg-slate-900 ${wide ? '@2xl:col-span-2' : ''} ${beside ? 'grid @2xl:grid-cols-2' : 'flex flex-col'} ${
+      className={`min-w-0 rounded-sm border bg-white dark:bg-slate-900 flex flex-col ${wide ? '@2xl:col-span-2' : ''} ${
         target
           ? 'border-accent-500 outline-2 outline-accent-500'
           : 'border-slate-300 dark:border-slate-700'
       }`}
     >
-      <header
-        className={`flex items-center justify-between gap-2 px-4 pt-3 pb-2 ${beside ? '@2xl:col-span-2' : ''}`}
-      >
+      <header className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
         <RoomName room={room} />
         {onRemove && (
           <Button
@@ -122,7 +121,7 @@ export function RoomCard({
       <div className="flex flex-1 flex-col gap-3 px-4 pb-4">
         {devices.length === 0 && (
           <p className="rounded-sm border border-dashed border-slate-400 px-4 py-6 text-center text-[13px] text-slate-600 dark:border-slate-600 dark:text-slate-400">
-            {t.rooms.empty}
+            {plan ? t.rooms.empty : t.rooms.emptyPlain}
           </p>
         )}
         {homeless.length > 0 && (
@@ -145,21 +144,26 @@ export function RoomCard({
               {...{ racks, rowsOf, chosen, drag, onChoose, onStep }}
               caption={(r) => (
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <Caption rack={r} />
+                  <Caption rack={r} plan={plan!} />
                   <RackSettings
                     rack={r}
                     entry={list[r.index]!}
                     onChange={(patch) =>
                       setList(list.map((x, k) => (k === r.index ? { ...x, ...patch } : x)))
                     }
-                    {...(list.length > 1 ? { onRemove: () => removeRack(r) } : {})}
+                    {...(list.length > 1 || devices.length === 0
+                      ? { onRemove: () => removeRack(r) }
+                      : {})}
                   />
                 </div>
               )}
             />
           </div>
         )}
-        {racks.length > 0 && (
+        {watts !== null && (
+          <p className={muted}>{t.rooms.ups.draws(t.common.num(String(watts)))}</p>
+        )}
+        {plan && (
           <div data-field="racks.rooms" className="flex flex-wrap items-center gap-1">
             <Button
               variant="ghost"
@@ -167,7 +171,12 @@ export function RoomCard({
               icon={<Plus className="h-4 w-4" aria-hidden />}
               disabled={list.length >= MAX_RACKS}
               onClick={() =>
-                setList([...list, { units: list.at(-1)?.units ?? RACK_UNITS, name: '' }])
+                // The first one of an empty room is the one every room starts with.
+                setList(
+                  racks.length === 0
+                    ? list
+                    : [...list, { units: list.at(-1)?.units ?? RACK_UNITS, name: '' }],
+                )
               }
             >
               {s.addRack}
@@ -194,7 +203,6 @@ export function RoomCard({
           </div>
         )}
       </div>
-      {devices.length > 0 && <RoomUps room={room} beside={beside} />}
     </section>
   );
 }
@@ -271,9 +279,10 @@ function RackSettings({
   );
 }
 
-function Caption({ rack }: { rack: Rack }) {
+function Caption({ rack, plan }: { rack: Rack; plan: RackPlan }) {
+  const config = useProject((x) => x.config);
   const s = useT().wizard.racks;
-  const { count, outlets } = powerStrips(rack);
+  const { count, outlets } = stripsOf(config, plan, rack);
   const free = freeUnits(rack);
   return (
     <p className={muted}>

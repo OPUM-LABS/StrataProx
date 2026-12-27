@@ -187,8 +187,8 @@ export const backup: Translation<typeof en> = {
     label: 'Die USV ist gross genug',
     title: 'Die USV ist zu klein',
     tight: 'Die USV hat keine Reserve',
-    needs: (room, va, watts, need) =>
-      `${room ? `${/^[AB]$/.test(room) ? `Raum ${room}` : room}: ` : ''}${watts} W hängen an einer USV mit ${va} VA; richtig sind etwa ${need} VA.`,
+    needs: (ups, va, watts, need) =>
+      `${ups}: ${watts} W hängen an ${va} VA; richtig sind etwa ${need} VA.`,
     what: 'Eine überlastete USV schaltet ab, wenn der Strom ausfällt, und alles daran stoppt hart. Plane eine grössere oder nimm Geräte weg.',
   },
   'power.room-without-ups': {

@@ -97,12 +97,12 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
   const M = MESSAGES[locale];
   const { racks } = config;
   const ups = (powerPlan(config)?.rooms ?? []).flatMap((r) =>
-    r.ups.map((key, k): RackDevice => ({
+    r.units.map(({ name: key, va }, k): RackDevice => ({
       key,
       name: withName(config, M.engine.racks.ups(k + 1, r.ups.length === 1), key),
       kind: 'ups',
       room: r.room,
-      units: racks?.units?.[key] ?? ((r.va ?? 0) > 3000 ? 4 : 2),
+      units: racks?.units?.[key] ?? ((va ?? r.need ?? 0) > 3000 ? 4 : 2),
       feeds: 0,
     })),
   );
@@ -237,7 +237,8 @@ export function rackPlan(config: ProjectConfig, locale: Locale = 'en'): RackPlan
   const devices = rackDevices(config, locale);
   const racks: Rack[] = [];
   const homeless: RackDevice[] = [];
-  const used = ROOMS.filter((r) => devices.some((d) => d.room === r));
+  // A rack somebody put into an empty room is there as well.
+  const used = ROOMS.filter((r) => config.racks?.rooms?.[r] || devices.some((d) => d.room === r));
   for (const room of used) {
     const here = racksOf(config, room).map((r, index): Rack => ({
       ...{ id: `${room}${index}`, room, index, units: r.units, devices: [] },

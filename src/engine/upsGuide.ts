@@ -102,7 +102,7 @@ export function suggestedChoice(
     name: known ?? (station ? 'ecoflow' : 'ups1'),
     at: at.host,
     on: servers.map((s) => s.host),
-    address: upsForServers(config)[0]?.addresses[0] ?? '',
+    address: upsForServers(config)[0]?.units[0]?.address ?? '',
     device: 'synology',
   };
 }

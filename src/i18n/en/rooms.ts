@@ -10,13 +10,15 @@ export const rooms = {
   close: 'Remove this empty room',
   roomHint:
     'A room has its own power and fire protection: a server room, a rack room or a building. What stands in it fails with it. With servers in two rooms the cluster survives losing one; the QDevice then belongs in a third.',
-  empty: 'Nothing stands here yet. Drag a device here, or click one and choose this room.',
+  empty:
+    'Nothing stands here yet. Drag a device here, click one and choose this room, or add a rack.',
+  emptyPlain: 'Nothing stands here yet. Drag a device here, or click one and choose this room.',
   letter: (letter: string) => `room ${letter}`,
   rename: (room: string) => `Rename ${room}`,
   done: 'Done',
   inRoom: 'Room',
   fixed: {
-    ups: 'It stands in the room whose power it holds.',
+    ups: 'The other room has two UPSs already.',
     fc: 'It stands with the switches of its path.',
     pair: 'It stands where the first one does not.',
     mirror: 'One array of the mirror stands in each room.',
@@ -34,21 +36,36 @@ export const rooms = {
   offsiteTo: 'More about it under Backup',
   ups: {
     title: 'UPS',
-    kinds: { none: 'None', one: 'One', two: 'Two' },
-    hint: 'One: one power supply of every device hangs on the UPS, the other on the mains. Two: each power supply has its own UPS, and one of them can fail.',
-    missing: 'The other room has a UPS, this one has none.',
+    hint: 'One in a room: one power supply of every device hangs on it, the other on the mains. Two in a room: each power supply has its own UPS, and one of them can fail. With two rooms, each needs one of its own.',
+    add: 'Add a UPS',
+    addIn: (room: string) => `Add a UPS: ${room}`,
+    remove: (name: string) => `Remove ${name}`,
+    none: 'No UPS: a power failure stops everything hard.',
+    noneIn: (room: string) => `${room} has no UPS: a power failure stops everything there hard.`,
     va: 'Size (VA)',
     vaHint:
-      'Of the one you have. Empty: StrataProx reckons what is needed, with 20 % to spare. With two, each one can carry the whole room.',
+      'Of this one. Empty: StrataProx reckons what is needed, with 20 % to spare. With two in a room, each one alone has to carry all of it.',
     runtime: 'Minutes on battery',
     runtimeHint: 'At full load. The servers need the last 10 to shut down.',
-    address: (n: number, only: boolean) =>
-      only ? 'Address of its network card' : `Address of UPS ${n}`,
-    addressHint: 'It then stands in the files for the servers, in place of a placeholder.',
-    load: (watts: string, max: string) => `draws ${watts} of ${max} W`,
-    needs: (watts: string, va: string) => `draws ${watts} W, so at least ${va} VA`,
+    outlets: 'Outlets',
+    outletsHint:
+      'Only those on battery; many UPSs have others beside them that are only protected against surges.',
+    nothing: 'Nothing in this room is plugged into it yet.',
+    plugsOpen: (plugs: number) =>
+      `${plugs === 1 ? '1 plug goes' : `${plugs} plugs go`} into it. With the number of its outlets, StrataProx tells whether a power strip (PDU) is needed.`,
+    plugsFit: (plugs: number, outlets: number) =>
+      `${plugs} of ${outlets} outlets in use: no power strip (PDU) needed.`,
+    plugsShort: (plugs: number, outlets: number) =>
+      `${plugs} plugs, but only ${outlets} ${outlets === 1 ? 'outlet' : 'outlets'}: it needs a power strip (PDU) with at least ${plugs}.`,
+    address: 'Address',
+    addressHint:
+      'Of its network card. It then stands in the files for the servers, in place of a placeholder.',
+    load: (watts: string, max: string) => `The room draws ${watts} of ${max} W.`,
+    small: (watts: string, max: string, va: string) =>
+      `The room draws ${watts} W, this one carries ${max} W: about ${va} VA are right.`,
+    needs: (watts: string, va: string) => `The room draws ${watts} W, so at least ${va} VA.`,
     draws: (watts: string) => `draws ${watts} W`,
-    open: 'How large it has to be shows once the watts per server are entered.',
+    open: 'How large it has to be shows once the watts per server are entered under Power.',
   },
   between: {
     title: 'Between the rooms',

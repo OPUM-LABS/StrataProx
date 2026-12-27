@@ -1653,15 +1653,39 @@ export const SwitchFacesSchema = z.object({
 export type SwitchFacesConfig = z.infer<typeof SwitchFacesSchema>;
 
 /** Power supply and UPS (v1.20). */
-/** What is different about the UPS of one room (v2.2). Missing = as for every room. */
-export const RoomUpsSchema = z.object({
-  ups: z.enum(['none', 'one', 'two']).optional(),
-  /** Size of each one in VA; missing = StrataProx reckons it. */
+/** One UPS, as far as somebody said something about it. */
+export const UpsUnitSchema = z.object({
+  /** Size in VA; missing = StrataProx reckons it. */
   va: z.int().min(1).max(1_000_000).optional(),
+  /** Minutes at full load; missing = `power.runtimeMin`. */
   runtimeMin: z.int().min(1).max(480).optional(),
-  /** Of their network cards; '' = not decided. */
-  addresses: z.array(DeviceAddressSchema).max(2).optional(),
+  /** Of its network card. */
+  address: DeviceAddressSchema.optional(),
+  /** Its power outlets on battery; missing = not known. */
+  outlets: z.int().min(1).max(200).optional(),
 });
+export type UpsUnit = z.infer<typeof UpsUnitSchema>;
+
+/** What is different about the UPSs of one room (v2.2). Missing = as for every room. */
+export const RoomUpsSchema = z
+  .object({
+    ups: z.enum(['none', 'one', 'two']).optional(),
+    units: z.array(UpsUnitSchema).max(2).optional(),
+    // For a short time both of a room had one size and one runtime.
+    va: UpsUnitSchema.shape.va,
+    runtimeMin: UpsUnitSchema.shape.runtimeMin,
+    addresses: z.array(DeviceAddressSchema).max(2).optional(),
+  })
+  .transform(({ ups, units, va, runtimeMin, addresses }) => {
+    const old = va !== undefined || runtimeMin !== undefined || addresses !== undefined;
+    const both = Array.from({ length: ups === 'one' ? 1 : 2 }, (_, i): UpsUnit => ({
+      ...(va === undefined ? {} : { va }),
+      ...(runtimeMin === undefined ? {} : { runtimeMin }),
+      ...(addresses?.[i] ? { address: addresses[i] } : {}),
+    }));
+    const all = units ?? (old ? both : undefined);
+    return { ...(ups ? { ups } : {}), ...(all ? { units: all } : {}) };
+  });
 export type RoomUps = z.infer<typeof RoomUpsSchema>;
 
 export const PowerSchema = z.object({

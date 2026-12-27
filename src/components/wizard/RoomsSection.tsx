@@ -20,6 +20,7 @@ import { RackDevicePanel } from './RackDevicePanel.tsx';
 import { RoomCard } from './RoomCard.tsx';
 import { RoomName } from './RoomName.tsx';
 import { RoomsBetween } from './RoomsBetween.tsx';
+import { UpsList } from './UpsList.tsx';
 import { useDeviceDrag } from './useDeviceDrag.ts';
 import { useMoveDevice } from './useMoveDevice.ts';
 
@@ -57,7 +58,9 @@ export function RoomsSection() {
 
   const { names } = config.rooms;
   const used = new Set(devices.map((d) => d.room));
-  const shown = POWER_ROOMS.filter((room, i) => used.has(room) || names[i] !== '' || added);
+  const shown = POWER_ROOMS.filter(
+    (room, i) => used.has(room) || names[i] !== '' || config.racks?.rooms?.[room] || added,
+  );
   const d = derive(config);
   const thirdRoom = d.hasQDevice && config.rooms.qdevice === 'c';
   const { backup } = config;
@@ -116,6 +119,8 @@ export function RoomsSection() {
                         const next: typeof names = [...names];
                         next[POWER_ROOMS.indexOf(room)] = '';
                         if (names.join() !== next.join()) updateRooms({ names: next });
+                        const { [room]: racks, ...others } = config.racks?.rooms ?? {};
+                        if (racks) updateRacks({ rooms: others });
                       },
                     })}
               />
@@ -187,6 +192,7 @@ export function RoomsSection() {
           </Button>
         )}
       </div>
+      <UpsList rooms={shown} />
       <RoomsBetween />
     </FormSection>
   );

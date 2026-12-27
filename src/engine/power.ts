@@ -3,8 +3,8 @@ import type { Locale } from '../i18n/types.ts';
 import { roomName } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, ServerRoom } from '../model/schema.ts';
-import { serversIn, upsForServers, upsRooms } from '../model/ups.ts';
-import { designDevices } from './rackPlan.ts';
+import { serversIn, upsForServers, upsRooms, type Ups } from '../model/ups.ts';
+import { designDevices, powerStrips, rackDevices, type Rack, type RackPlan } from './rackPlan.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -32,12 +32,9 @@ export interface PowerRoom {
   ups: string[];
   /** Watts of everything in the room; null when those of a server are not given. */
   watts: number | null;
-  /** Size of each UPS, as entered or as needed; with two, each can carry the whole room. */
-  va: number | null;
-  /** The size was entered: it is what is there, not what is needed. */
-  own: boolean;
-  runtimeMin: number;
-  addresses: string[];
+  /** The size this load needs, for each of them: with two, one alone carries the whole room. */
+  need: number | null;
+  units: Ups[];
 }
 
 export interface PowerPlan {
@@ -72,6 +69,55 @@ export function roomWatts(config: ProjectConfig, room: ServerRoom): number | nul
   return sum || null;
 }
 
+/**
+ * The plugs that go into one UPS of a room: with one, a plug of every device; with two, those with
+ * two power supplies have one in each, and the others are shared out.
+ */
+export function plugsOn(config: ProjectConfig, room: ServerRoom, at: number): number {
+  const devices = rackDevices(config).filter((d) => d.room === room);
+  const both = devices.filter((d) => d.feeds > 1).length;
+  const single = devices.filter((d) => d.feeds === 1).length;
+  const count = upsRooms(config).find((r) => r.room === room)?.units.length ?? 0;
+  if (count < 2) return both + single;
+  return both + (at === 0 ? Math.ceil(single / 2) : Math.floor(single / 2));
+}
+
+/** Whether a UPS has an outlet for each of them; null = nobody said how many it has. */
+export const outletsDo = (ups: Ups, plugs: number): boolean | null =>
+  ups.outlets === null ? null : ups.outlets >= plugs;
+
+/**
+ * The power strips of a rack. Where a UPS has outlets enough for the whole room, its side needs
+ * none; with several racks in the room, the cables do not reach and each rack keeps its own.
+ */
+export function stripsOf(
+  config: ProjectConfig,
+  plan: RackPlan,
+  rack: Rack,
+): { count: number; outlets: number } {
+  const strips = powerStrips(rack);
+  const alone = plan.racks.filter((r) => r.room === rack.room && r.devices.length > 0).length === 1;
+  const units = upsRooms(config).find((r) => r.room === rack.room)?.units ?? [];
+  if (!alone || strips.count === 0) return strips;
+  // Side by side with the UPSs; one behind which there is none hangs on the mains.
+  const left = Array.from({ length: strips.count }, (_, i) => {
+    const plugs = units[i] ? plugsOn(config, rack.room, i) : strips.outlets;
+    return units[i] && outletsDo(units[i], plugs) ? 0 : plugs;
+  }).filter((n) => n > 0);
+  return left.length === strips.count
+    ? strips
+    : { count: left.length, outlets: Math.max(0, ...left) };
+}
+
+/** Plugs of the UPSs that have too few outlets: each of these needs a power strip, also without a rack. */
+export const stripsForUps = (config: ProjectConfig): number[] =>
+  upsRooms(config).flatMap((r) =>
+    r.units.flatMap((u, i) => {
+      const plugs = plugsOn(config, r.room, i);
+      return outletsDo(u, plugs) === false ? [plugs] : [];
+    }),
+  );
+
 /** Null when no UPS is planned. */
 export function powerPlan(config: ProjectConfig): PowerPlan | null {
   const rooms = upsRooms(config);
@@ -88,10 +134,8 @@ export function powerPlan(config: ProjectConfig): PowerPlan | null {
         hosts: nodes.filter((n) => r.servers.includes(n.index)),
         ups: r.names,
         watts,
-        va: r.va ?? (watts === null ? null : vaFor(watts)),
-        own: r.va !== null,
-        runtimeMin: r.runtimeMin,
-        addresses: r.addresses,
+        need: watts === null ? null : vaFor(watts),
+        units: r.units,
       };
     }),
     count: rooms.reduce((n, r) => n + r.names.length, 0),
@@ -134,19 +178,19 @@ export function powerFiles(
       code: lines.join('\n') + '\n',
       download: `${path.split('/').at(-1)!}${tag ? `.${tag}` : ''}`,
     });
-  const driver = ({ ups: names, addresses }: PowerRoom, k: number) => {
-    const name = names[k]!;
+  const driver = ({ units }: PowerRoom, k: number) => {
+    const { name, address } = units[k]!;
     return [
       `[${name}]`,
       ...(usb
         ? [
             '  driver = usbhid-ups',
             '  port = auto',
-            ...(names.length > 1 ? [`  serial = <SERIAL-UPS${k + 1}>`] : []),
+            ...(units.length > 1 ? [`  serial = <SERIAL-UPS${k + 1}>`] : []),
           ]
         : [
             '  driver = snmp-ups',
-            `  port = ${addresses[k] || `<IP-${name}>`}`,
+            `  port = ${address || `<IP-${name}>`}`,
             '  community = <SNMP-COMMUNITY>',
           ]),
       `  # ${t.lowComment(SHUTDOWN_MIN)}`,

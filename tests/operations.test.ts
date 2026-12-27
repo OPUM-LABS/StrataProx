@@ -91,8 +91,8 @@ describe('UPS', () => {
     const p = powerPlan(ups('ceph-3-node'))!;
     expect(p.count).toBe(2);
     // 2000 W / 0.8 / 0.9 = 2778 VA
-    expect(p.rooms[0]).toMatchObject({ watts: 2000, va: 2800, ups: ['ups1', 'ups2'] });
-    expect(powerPlan(ups('ceph-3-node', { serverWatts: 0 }))!.rooms[0]!.va).toBeNull();
+    expect(p.rooms[0]).toMatchObject({ watts: 2000, need: 2800, ups: ['ups1', 'ups2'] });
+    expect(powerPlan(ups('ceph-3-node', { serverWatts: 0 }))!.rooms[0]!.need).toBeNull();
   });
 
   it('counts per room', () => {

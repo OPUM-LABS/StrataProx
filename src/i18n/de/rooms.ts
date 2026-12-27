@@ -13,13 +13,15 @@ export const rooms: Translation<typeof en> = {
   roomHint:
     'Ein Raum hat eigene Stromversorgung und eigenen Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was darin steht, fällt mit ihm aus. Stehen Server in zwei Räumen, übersteht der Cluster den Verlust eines davon; das QDevice gehört dann in einen dritten.',
   empty:
+    'Hier steht noch nichts. Zieh ein Gerät hierher, klick eines an und wähle diesen Raum, oder füge ein Rack hinzu.',
+  emptyPlain:
     'Hier steht noch nichts. Zieh ein Gerät hierher, oder klick eines an und wähle diesen Raum.',
   letter: (letter) => `Raum ${letter}`,
   rename: (room) => `${room} umbenennen`,
   done: 'Fertig',
   inRoom: 'Raum',
   fixed: {
-    ups: 'Sie steht in dem Raum, dessen Strom sie hält.',
+    ups: 'Der andere Raum hat schon zwei USVs.',
     fc: 'Er steht bei den Switches seines Pfads.',
     pair: 'Sie steht dort, wo die erste nicht steht.',
     mirror: 'In jedem Raum steht ein Array des Spiegels.',
@@ -38,20 +40,36 @@ export const rooms: Translation<typeof en> = {
   offsiteTo: 'Mehr dazu unter Backup',
   ups: {
     title: 'USV',
-    kinds: { none: 'Keine', one: 'Eine', two: 'Zwei' },
-    hint: 'Eine: Ein Netzteil jedes Geräts hängt an der USV, das andere am Stromnetz. Zwei: Jedes Netzteil hat seine eigene USV, und eine davon darf ausfallen.',
-    missing: 'Der andere Raum hat eine USV, dieser hat keine.',
+    hint: 'Eine im Raum: Ein Netzteil jedes Geräts hängt daran, das andere am Stromnetz. Zwei im Raum: Jedes Netzteil hat seine eigene USV, und eine davon darf ausfallen. Bei zwei Räumen braucht jeder eine eigene.',
+    add: 'USV hinzufügen',
+    addIn: (room) => `USV hinzufügen: ${room}`,
+    remove: (name) => `${name} entfernen`,
+    none: 'Keine USV: Ein Stromausfall stoppt alles hart.',
+    noneIn: (room) => `${room} hat keine USV: Ein Stromausfall stoppt dort alles hart.`,
     va: 'Grösse (VA)',
     vaHint:
-      'Von der, die du hast. Leer: StrataProx berechnet, was nötig ist, mit 20 % Reserve. Bei zwei kann jede den ganzen Raum tragen.',
+      'Von dieser. Leer: StrataProx berechnet, was nötig ist, mit 20 % Reserve. Bei zwei im Raum muss jede allein alles tragen können.',
     runtime: 'Minuten auf Batterie',
     runtimeHint: 'Bei voller Last. Die letzten 10 brauchen die Server zum Herunterfahren.',
-    address: (n, only) => (only ? 'Adresse ihrer Netzwerkkarte' : `Adresse der USV ${n}`),
-    addressHint: 'Sie steht dann in den Dateien für die Server, statt eines Platzhalters.',
-    load: (watts, max) => `braucht ${watts} von ${max} W`,
-    needs: (watts, va) => `braucht ${watts} W, also mindestens ${va} VA`,
+    outlets: 'Steckdosen',
+    outletsHint:
+      'Nur die auf Batterie; viele USVs haben daneben andere, die nur vor Überspannung schützen.',
+    nothing: 'In diesem Raum hängt noch nichts daran.',
+    plugsOpen: (plugs) =>
+      `${plugs === 1 ? '1 Stecker kommt' : `${plugs} Stecker kommen`} hinein. Mit der Zahl ihrer Steckdosen sagt StrataProx, ob es eine Steckdosenleiste (PDU) braucht.`,
+    plugsFit: (plugs, outlets) =>
+      `${plugs} von ${outlets} Steckdosen belegt: keine Steckdosenleiste (PDU) nötig.`,
+    plugsShort: (plugs, outlets) =>
+      `${plugs} Stecker, aber nur ${outlets} ${outlets === 1 ? 'Steckdose' : 'Steckdosen'}: Es braucht eine Steckdosenleiste (PDU) mit mindestens ${plugs}.`,
+    address: 'Adresse',
+    addressHint:
+      'Von ihrer Netzwerkkarte. Sie steht dann in den Dateien für die Server, statt eines Platzhalters.',
+    load: (watts, max) => `Der Raum braucht ${watts} von ${max} W.`,
+    small: (watts, max, va) =>
+      `Der Raum braucht ${watts} W, diese trägt ${max} W: Richtig sind etwa ${va} VA.`,
+    needs: (watts, va) => `Der Raum braucht ${watts} W, also mindestens ${va} VA.`,
     draws: (watts) => `braucht ${watts} W`,
-    open: 'Wie gross sie sein muss, steht hier, sobald die Watt pro Server eingetragen sind.',
+    open: 'Wie gross sie sein muss, steht hier, sobald die Watt pro Server unter Strom eingetragen sind.',
   },
   between: {
     title: 'Zwischen den Räumen',

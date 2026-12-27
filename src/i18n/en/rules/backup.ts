@@ -185,8 +185,8 @@ export const backup = {
     label: 'The UPS is large enough',
     title: 'The UPS is too small',
     tight: 'The UPS has nothing to spare',
-    needs: (room: string, va: number, watts: number, need: number) =>
-      `${room ? `${/^[AB]$/.test(room) ? `Room ${room}` : room}: ` : ''}${watts} W hang on a UPS of ${va} VA; about ${need} VA are right.`,
+    needs: (ups: string, va: number, watts: number, need: number) =>
+      `${ups}: ${watts} W hang on ${va} VA; about ${need} VA are right.`,
     what: 'A UPS that carries too much switches off when the power fails, and everything on it stops hard. Plan a larger one, or take devices off it.',
   },
   'power.room-without-ups': {

@@ -141,7 +141,7 @@ const APPLIES: Record<string, Applies> = {
   'rooms.rack-full': (c) => c.racks !== undefined && c.racks.use !== 'none',
   'power.short-runtime': (c) => c.power.ups !== 'none',
   // Without a size of its own it is always as large as it has to be.
-  'power.ups-small': (c) => upsRooms(c).some((r) => r.va !== null),
+  'power.ups-small': (c) => upsRooms(c).some((r) => r.units.some((u) => u.va !== null)),
   'power.room-without-ups': (c) =>
     c.power.ups !== 'none' && new Set(designDevices(c).map((d) => d.room)).size > 1,
 };
