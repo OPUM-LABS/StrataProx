@@ -6,6 +6,7 @@ import {
   applyRead,
   changesBetween,
   ssdTrends,
+  storageRole,
   storageTrends,
   type DaySummary,
   type Trend,
@@ -341,6 +342,10 @@ function StorageTable({
   dayText: (day: string) => string;
 }) {
   const t = useT().service.history;
+  const roleOf = (s: Trend) => {
+    const role = storageRole(s);
+    return role && t.roles[role];
+  };
   return (
     <table className="w-full min-w-[320px] text-sm">
       <thead>
@@ -358,6 +363,7 @@ function StorageTable({
           <tr key={s.key} className={`align-top ${line}`}>
             <td className="py-2 pr-3">
               <span className="font-mono">{s.host ? `${s.host} ${s.name}` : s.name}</span>
+              <span className="block text-sm">{roleOf(s)}</span>
               <span className={`block ${muted}`}>{s.host ? s.kind : `${s.kind}, ${t.shared}`}</span>
             </td>
             <td className="py-2">

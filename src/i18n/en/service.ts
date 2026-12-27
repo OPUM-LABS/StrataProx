@@ -1,3 +1,4 @@
+import type { StorageRole } from '../../engine/readHistory.ts';
 import type { ChannelErrorKind, ChannelKind, MailErrorKind } from '../../lib/serviceTypes.ts';
 
 /** English texts — namespace "service": the self-hosted edition, its login page and log. */
@@ -493,6 +494,14 @@ export const service = {
     storages: 'Storage space',
     fullIn: (when: string) => `full ${when}`,
     wornOut: (when: string) => `worn out ${when}`,
+    /** What each storage is, under its name. */
+    roles: {
+      ceph: 'Ceph, on all servers: for VMs that may move',
+      backup: 'Backup server',
+      nas: 'NAS, for all servers',
+      system: 'System disks of this server, made by the installer',
+      systemFiles: 'Folder on the system disks, for example for ISOs',
+    } satisfies Record<StorageRole, string>,
     noStorages: 'No storage told its space.',
     disk: 'SSD',
     storage: 'Storage',

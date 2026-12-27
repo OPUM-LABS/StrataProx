@@ -490,6 +490,13 @@ export const service: Translation<typeof en> = {
     storages: 'Speicherplatz',
     fullIn: (when) => `voll ${when}`,
     wornOut: (when) => `verbraucht ${when}`,
+    roles: {
+      ceph: 'Ceph, auf allen Servern: für VMs, die wechseln dürfen',
+      backup: 'Backup-Server',
+      nas: 'NAS, für alle Server',
+      system: 'Systemdisks dieses Servers, vom Installer angelegt',
+      systemFiles: 'Ordner auf den Systemdisks, zum Beispiel für ISOs',
+    },
     noStorages: 'Kein Speicher hat seinen Platz gemeldet.',
     disk: 'SSD',
     storage: 'Speicher',

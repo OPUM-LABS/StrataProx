@@ -551,6 +551,8 @@ export const output: Translation<typeof en> = {
     firewallOff: (servers) => `Die Firewall ist aus: ${servers}`,
     firewallStopped: (servers) => `Die Firewall ist eingeschaltet, läuft aber nicht: ${servers}`,
     zfsOk: 'Jeder ZFS-Pool ist online und ohne Fehler.',
+    zfsSystem: 'Die Systemdisks sind online und ohne Fehler (ZFS).',
+    systemPool: (pool) => `${pool} (die Systemdisks)`,
     zfsBad: (host, pools) => `${host}: ZFS-Pool mit fehlender Disk oder Fehlern: ${pools}`,
     proof: {
       'operate.updates':

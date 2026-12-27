@@ -10,6 +10,7 @@ import {
   changesBetween,
   dayOf,
   ssdTrends,
+  storageRole,
   storageTrends,
   summarize,
   type DaySummary,
@@ -196,10 +197,36 @@ describe('the history of nightly reads', () => {
     expect(
       trends.map((t) => [t.key, t.points.map((p) => Math.round(p.value * 100) / 100)]),
     ).toEqual([
+      ['ceph', [50, 55]],
       ['pve1/local', [10]],
       ['pve2/local', [20]],
-      ['ceph', [50, 55]],
     ]);
+  });
+
+  it('puts Ceph first and the servers in their order, and says what each storage is', () => {
+    const store = (host: string, id: string, type: string) => ({
+      ...{ host, id, type, usedBytes: 1, totalBytes: 200 },
+    });
+    const of = (host: string) => [
+      store(host, 'local', 'dir'),
+      store(host, 'vm-pool', 'rbd'),
+      store(host, 'local-zfs', 'zfspool'),
+      store(host, 'pbs', 'pbs'),
+    ];
+    const trends = storageTrends([
+      day('2027-01-01', { storages: ['pve10', 'pve1', 'pve2'].flatMap(of) }),
+    ]);
+    expect(trends.map((t) => [t.key, storageRole(t)])).toEqual([
+      ['vm-pool', 'ceph'],
+      ['pbs', 'backup'],
+      ...['pve1', 'pve2', 'pve10'].flatMap((h) => [
+        [`${h}/local`, 'systemFiles'],
+        [`${h}/local-zfs`, 'system'],
+      ]),
+    ]);
+    // One of its own: nobody knows better than its type.
+    expect(storageRole({ name: 'fast', kind: 'zfspool' })).toBeNull();
+    expect(storageRole({ name: 'local', kind: 'nfs' })).toBe('nas');
   });
 
   it('tells which guests came, went and moved, and which versions changed', () => {

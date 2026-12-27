@@ -43,6 +43,9 @@ export const runningState = (project: Running) =>
     project.change || !project.asRuns ? project : { ...project, config: project.asRuns },
   );
 
+/** The pool the installer of Proxmox VE makes. */
+const SYSTEM_POOL = 'rpool';
+
 /** What only matters while the cluster is in use: ZFS pools, and whether the firewall works. */
 function moreLines(
   reads: Record<string, ServerFacts>,
@@ -55,10 +58,15 @@ function moreLines(
   const pools = all.filter((f) => f.zfs);
   const bad = pools.filter((f) => f.zfs!.some((p) => !p.well));
   for (const f of bad) {
-    const names = f.zfs!.filter((p) => !p.well).map((p) => p.name);
+    const names = f
+      .zfs!.filter((p) => !p.well)
+      .map((p) => (p.name === SYSTEM_POOL ? t.systemPool(p.name) : p.name));
     lines.push({ state: 'fail', help: 'zfs', text: t.zfsBad(f.host, names.join(', ')) });
   }
-  if (pools.length > 0 && bad.length === 0) lines.push({ state: 'pass', text: t.zfsOk });
+  // Beside Ceph, ZFS is only on the disks of the system: said so, or it looks like a mistake.
+  const system = pools.every((f) => f.zfs!.every((p) => p.name === SYSTEM_POOL));
+  if (pools.length > 0 && bad.length === 0)
+    lines.push({ state: 'pass', text: system ? t.zfsSystem : t.zfsOk });
   const told = all.filter((f) => f.firewall);
   const hosts = (list: ServerFacts[]) => list.map((f) => f.host).join(', ');
   const off = told.filter((f) => !f.firewall!.on);

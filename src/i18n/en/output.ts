@@ -538,6 +538,9 @@ export const output = {
     firewallStopped: (servers: string) =>
       `The firewall is switched on, but does not run: ${servers}`,
     zfsOk: 'Every ZFS pool is online and without errors.',
+    /** Only the disks Proxmox VE is on have ZFS. */
+    zfsSystem: 'The system disks are online and without errors (ZFS).',
+    systemPool: (pool: string) => `${pool} (the system disks)`,
     zfsBad: (host: string, pools: string) =>
       `${host}: ZFS pool with a missing disk or errors: ${pools}`,
     /** What StrataProx looks at before it completes a task by itself. */

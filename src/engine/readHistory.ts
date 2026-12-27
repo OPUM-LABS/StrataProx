@@ -280,7 +280,25 @@ export function storageTrends(days: DaySummary[]): Trend[] {
       trend.points.push({ day: day.day, value: (s.usedBytes / s.totalBytes) * 100 });
     }
   }
-  return [...by.values()];
+  // What all servers share first, Ceph at the top; then one server after the other.
+  const rank = (t: Trend) => (t.host ? 2 : storageRole(t) === 'ceph' ? 0 : 1);
+  return [...by.values()].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      a.host.localeCompare(b.host, 'en', { numeric: true }) ||
+      a.name.localeCompare(b.name, 'en'),
+  );
+}
+
+/** What a storage is, for whoever does not know the names Proxmox VE gives them; null = its type says it. */
+export type StorageRole = 'ceph' | 'backup' | 'nas' | 'system' | 'systemFiles';
+export function storageRole({ kind, name }: Pick<Trend, 'kind' | 'name'>): StorageRole | null {
+  if (kind === 'rbd' || kind === 'cephfs') return 'ceph';
+  if (kind === 'pbs') return 'backup';
+  if (kind === 'nfs' || kind === 'cifs') return 'nas';
+  // The installer makes these on the disks it is installed on, also in a cluster with Ceph.
+  if (name === 'local-zfs' || name === 'local-lvm') return 'system';
+  return name === 'local' && kind === 'dir' ? 'systemFiles' : null;
 }
 
 export interface DayChanges {
