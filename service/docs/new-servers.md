@@ -14,7 +14,7 @@ every step, and each script runs as a dry run first.
 - A finished design. The project must be kept by StrataProx, not only in one browser.
 - New servers with Proxmox VE and nothing else on them. Empty machines?
   [Install Proxmox VE](install-proxmox-ve.md) first. Installed already? Say so in the design under
-  “State of the servers”: then the deployment has no step for it and asks for no ISO.
+  “The servers are”: then the deployment has no step for it and asks for no ISO.
 
 StrataProx can be in another network than the servers:
 [Build a customer's cluster in staging](customer-staging.md).

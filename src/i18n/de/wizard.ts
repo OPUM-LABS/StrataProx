@@ -21,8 +21,6 @@ export const wizard: Translation<typeof en> = {
     nodeCount: 'Anzahl Server',
     nodeCountHintLarge:
       'Grosser Cluster: Corosync braucht eigene, redundante Links und sorgfältiges Tuning.',
-    nodeCountHintOdd:
-      'Eine ungerade Serverzahl (3, 5, 7 …) sichert eine klare Mehrheit ohne QDevice.',
     suggested: {
       one: 'Für einen Server schlägt StrataProx ZFS auf eigenen Disks vor, ohne HA.',
       two: 'Für zwei Server schlägt StrataProx ZFS vor, das die Gäste auf den anderen Server kopiert, und ein QDevice für die entscheidende Stimme.',
@@ -32,9 +30,6 @@ export const wizard: Translation<typeof en> = {
     clusterName: 'Clustername',
     clusterNameHint: 'Max. 15 Zeichen; nach dem Erstellen nicht mehr änderbar.',
     haRequired: 'Hochverfügbarkeit (HA) erforderlich',
-    qdeviceAvailable: 'Externes QDevice verfügbar?',
-    qdeviceYes: 'Ja, verfügbar',
-    qdeviceNo: 'Nein',
     qdeviceHintEven:
       'Bei einer geraden Serverzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
     qdeviceHintOdd: (votes) =>
@@ -44,12 +39,6 @@ export const wizard: Translation<typeof en> = {
     qdeviceDualLabel: 'QDevice angeschlossen an',
     qdeviceDualDescription:
       'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt seine Stimme bei einem Switch-Ausfall erhalten.',
-    oneRoom: {
-      title: 'Wo werden die Server stehen?',
-      hint: 'Zwei Räume überstehen einen Brand oder Stromausfall in einem davon, aber nicht jeder Speicher funktioniert darüber hinweg. Wer wo steht, ist auf der Seite „Räume & Strom“.',
-      one: 'In einem Raum',
-      two: 'In zwei Räumen oder Gebäuden',
-    },
     sites: {
       title: 'Räume',
       description:
@@ -519,7 +508,7 @@ export const wizard: Translation<typeof en> = {
   },
   guide: {
     intro: {
-      servers: 'Wofür es ist, wie weit die Server sind und wie viele es sind.',
+      servers: 'Wofür es ist, welche Server es gibt und wie viele Stimmen der Cluster braucht.',
       cluster: 'Was in den Servern steckt, ob alles darauf passt und welche Lizenzen es braucht.',
       network: 'Die Ports der Server, die Switches, in denen sie stecken, und die Netze darauf.',
       storage: 'Welche Speicher es gibt und welche Disks in den Servern stecken.',
@@ -741,9 +730,9 @@ export const wizard: Translation<typeof en> = {
     titles: {
       vmNetworks: 'VM-Netze',
       networks: 'Netze',
-      purpose: 'Produktion oder Homelab',
-      servers: 'Server & Quorum',
-      mode: 'Stand der Server',
+      purpose: 'Grundlagen',
+      servers: 'Server',
+      quorum: 'Stimmen',
       compute: 'Hardware der Server',
       load: 'Was darauf läuft',
       licensing: 'Lizenzen',

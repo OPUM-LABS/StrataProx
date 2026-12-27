@@ -1126,6 +1126,18 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Servers: the servers by name, and any of them can go** (2026-12-27). The first page asked for a
+  number. Now it lists the servers with name, address, room, hardware and when they were read; names
+  and rooms are changed there. Fewer servers always meant the last one, and what was set for it came
+  back with the next one. Now a particular server goes, with everything under its number
+  (`model/serverEdit.ts`, on `renumberServers`), after a question that says what was set for it; the
+  others keep names, addresses and settings, and undo brings back the reads and ticks as well
+  (`removeServers`, `reordered` in `designHistory.ts`). On a cluster that runs it opens the change
+  with its steps. From nine servers on, those without anything of their own stand on one line.
+  “Basics” holds the purpose, the state of the servers and the version on one card; “Votes” shows how
+  many are needed and the QDevice as one more, with its address and switches. The question for one or
+  two rooms is gone: the room is chosen per server, the second one is made under “Rooms & power”.
+  With this, all pages of the design show what there is instead of asking for it.
 - ✅ **NAS and SAN in the picture of the storages** (2026-12-27). The picture below the cards only
   showed the servers, so a NAS or SAN was missing. The section is now “Where the storages are”: in
   the servers, and beside them every NAS and SAN with its usable space, what it holds and how it is

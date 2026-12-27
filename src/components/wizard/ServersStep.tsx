@@ -1,37 +1,17 @@
-import { useT } from '../../i18n/index.ts';
-import { isInUse } from '../../lib/inUse.ts';
-import { readsServers } from '../../lib/serverState.ts';
-import { useLoadedReads } from '../../store/loadedReads.ts';
-import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { FormSection } from '../ui/FormSection.tsx';
-import { CollectorPanel } from './InventoryDialog.tsx';
-import { PurposeQuestion } from './PurposeQuestion.tsx';
-import { ServerCountQuestion } from './ServerCountQuestion.tsx';
-import { ServerStateQuestion } from './ServerStateQuestion.tsx';
+import { QuietContext } from '../ui/short.ts';
+import { BasicsSection } from './BasicsSection.tsx';
+import { ServersSection } from './ServersSection.tsx';
+import { VotesSection } from './VotesSection.tsx';
 
-/** The first step of every project: what it is for, how far the servers are, and how many. */
+/** The first step of every project: what it is for, which servers there are, and who decides. */
 export function ServersStep() {
-  const t = useT();
-  const there = useProject(isInUse);
-  const asked = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
-  // Read from the panel, also when nobody said that they are there.
-  const waiting = useLoadedReads(useLibraryIndex().activeId).length > 0;
+  const isCluster = useProject((s) => s.config.cluster.deployment === 'cluster');
   return (
-    <>
-      <PurposeQuestion />
-      {!there && <ServerStateQuestion />}
-      <ServerCountQuestion />
-      {(asked || waiting) && (
-        <FormSection
-          id="inventory"
-          field="inventory"
-          title={t.wizard.inventory.stepTitle}
-          description={t.wizard.inventory.intro}
-        >
-          <CollectorPanel />
-        </FormSection>
-      )}
-    </>
+    <QuietContext value={true}>
+      <BasicsSection />
+      <ServersSection />
+      {isCluster && <VotesSection />}
+    </QuietContext>
   );
 }

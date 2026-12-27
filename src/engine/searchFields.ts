@@ -72,6 +72,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'standalone single einzeln cluster quorum',
   },
   {
+    field: 'cluster.clusterName',
+    step: 'servers',
+    label: (t) => t.wizard.cluster.clusterName,
+    words: 'cluster name corosync',
+    ...cluster,
+  },
+  {
     field: 'cluster.nodeCount',
     step: 'servers',
     label: (t) => t.wizard.cluster.nodeCount,
@@ -87,9 +94,17 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'cluster.qdevice',
     step: 'servers',
-    label: (t) => t.wizard.cluster.qdeviceAvailable,
+    label: () => 'QDevice',
     words: 'qdevice witness vote quorum tie breaker stimme zeuge raspberry',
     ...cluster,
+  },
+  {
+    field: 'cluster.qdeviceAddress',
+    step: 'servers',
+    label: (t) => `QDevice: ${t.backups.address}`,
+    words: 'qdevice witness ip address zeuge',
+    via: 'cluster.qdevice',
+    on: (c) => cluster.on(c) && c.cluster.qdevice === 'available',
   },
   {
     field: 'cluster.qdeviceDualUplink',

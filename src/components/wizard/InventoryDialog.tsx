@@ -89,7 +89,12 @@ function ReadAt({ facts }: { facts: ServerFacts }) {
 }
 
 /** Script, file drop, paste and the loaded servers: used in the dialog and the Servers step. */
-export function CollectorPanel() {
+export function CollectorPanel({
+  listed = true,
+}: {
+  /** With a list of what was read; without it where the servers stand below. */
+  listed?: boolean;
+}) {
   const t = useT();
   const s = t.wizard.inventory;
   const locale = useLocale();
@@ -142,7 +147,7 @@ export function CollectorPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      {stored.length > 0 && (
+      {listed && stored.length > 0 && (
         <section aria-label={s.collected} className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">{s.collected}</h3>
           <ul className="flex flex-col gap-1 text-sm">
@@ -190,7 +195,7 @@ export function CollectorPanel() {
         </div>
       )}
 
-      <div aria-live="polite" className="flex flex-col gap-3">
+      <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
         {loaded.map((l) => (
           <LoadedServer
             key={l.id}

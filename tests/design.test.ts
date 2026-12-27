@@ -154,8 +154,8 @@ describe('a section in one line', () => {
       [
         ...[
           'purpose',
-          'mode',
           'servers',
+          'quorum',
           'compute',
           'load',
           'licensing',
@@ -199,7 +199,7 @@ describe('from the design into the deployment', () => {
 describe('the order of the steps', () => {
   /** The files of each step, with the sections they are made of. */
   const FILES: Record<string, string[]> = {
-    servers: ['PurposeQuestion', 'ServerStateQuestion', 'ServerCountQuestion', 'ServersStep'],
+    servers: ['ServersStep', 'BasicsSection', 'ServersSection', 'VotesSection'],
     cluster: [
       'ClusterStep',
       'HardwareSection',
@@ -279,6 +279,7 @@ describe('the order of the steps', () => {
   it('goes from the hardware up, on the page, in the summary and in the search', () => {
     const read = (name: string) => readFileSync(`src/components/wizard/${name}.tsx`, 'utf8');
     const ORDER = {
+      ServersStep: ['purpose', 'servers', 'quorum'],
       ClusterStep: ['compute', 'load', 'licensing'],
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'operate'],
@@ -477,8 +478,8 @@ describe('the summary after the last step', () => {
     expect(ids).toEqual([
       ...[
         'purpose',
-        'mode',
         'servers',
+        'quorum',
         'compute',
         'load',
         'licensing',
@@ -492,8 +493,9 @@ describe('the summary after the last step', () => {
     c.storage.primary = 'local';
     expect(lines(c).find((l) => l.id === 'disks')?.text).toContain('single');
     // Nobody asks how far the servers of a running cluster are.
+    expect(lines(c).find((l) => l.id === 'purpose')!.text).toContain('Not bought yet');
     c.meta.running = true;
-    expect(lines(c).map((l) => l.id)).not.toContain('mode');
+    expect(lines(c).find((l) => l.id === 'purpose')!.text).not.toContain('Not bought');
   });
 
   it('has a title for every section, in both languages', () => {

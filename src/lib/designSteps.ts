@@ -6,7 +6,7 @@ import type { WizardStep } from './routes.ts';
  */
 const SHOWN_IN: readonly [RegExp, WizardStep][] = [
   [
-    /^(meta\.(mode|purpose)|cluster\.(deployment|nodeCount|clusterName|qdevice|qdeviceDualUplink)|inventory)$/,
+    /^(meta\.(mode|purpose)|cluster\.(deployment|nodeCount|clusterName|qdevice|qdeviceDualUplink|qdeviceAddress)|inventory)$/,
     'servers',
   ],
   // Decided with the copy itself.

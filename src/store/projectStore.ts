@@ -117,6 +117,7 @@ import {
   withoutGoneKeys,
   withoutGoneServers,
 } from '../model/serverOrder.ts';
+import { goneLast, goneServers, serverCount, withoutServers } from '../model/serverEdit.ts';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 
 export const STORAGE_KEY = `${STORAGE_PREFIX}:project`;
@@ -237,6 +238,10 @@ export interface ProjectState extends ProjectData {
   takeFromServers: (parts: { node: number; what: Taken }[]) => void;
   /** Keeps a later read of server `node` without changing the plan (the check after setup). */
   storeServer: (node: number, facts: ServerFacts) => void;
+  /** Another object with every edit that puts the servers in another order, reads and ticks too. */
+  reordered?: object;
+  /** These servers go out of a design that is not set up yet, with all that was set for them. */
+  removeServers: (nodes: readonly number[]) => void;
   /** Forgets the collected facts of server `node` (the plan stays as it is). */
   forgetServer: (node: number) => void;
   /** Adds a guest, or puts it in the place of guest `replaces`; the list stays in ID order. */
@@ -1150,6 +1155,28 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 change: { ...change, before: withCephRelease(change.before, servers) },
               }),
             }));
+          },
+          removeServers: (nodes) => {
+            set((s) => {
+              // On a cluster that runs, it is a change with steps: startRemoval.
+              if (s.change || s.preparing || isInUse(s)) return {};
+              const gone = goneServers(s.config, nodes);
+              if (gone.length === 0) return {};
+              const count = serverCount(s.config);
+              const left = count - gone.length;
+              const turned = inOrder(s, goneLast(count, gone));
+              const config = withSuggestions(withoutServers(s.config, gone), s.config);
+              return {
+                config: { ...config, meta: { ...config.meta, updatedAt: now().toISOString() } },
+                servers: withoutGoneKeys(turned.servers, left),
+                checklistState: withoutGoneKeys(turned.checklistState, left),
+                ...(turned.testResults
+                  ? { testResults: withoutGoneKeys(turned.testResults, left) }
+                  : {}),
+                reordered: {},
+              };
+            });
+            followGuests();
           },
           forgetServer: (node) =>
             setServers((all) => {

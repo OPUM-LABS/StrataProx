@@ -17,7 +17,8 @@ export type DesignPage = WizardStep | 'health';
 /** Beside the design itself, what an edit of it can change along with it. */
 const ALONG = [
   ...['asRuns', 'change', 'guests', 'riskAcceptances', 'checklistState', 'testResults', 'services'],
-  ...['devices', 'moves'],
+  // Their reads change with an edit only when a server is taken away.
+  ...['devices', 'moves', 'servers'],
 ] as (keyof ProjectData)[];
 
 type Store = {
@@ -27,7 +28,7 @@ type Store = {
 };
 
 /** The page shows a prepared change instead: its design is another one. */
-type Shown = { preparing?: { id: string } };
+type Shown = { preparing?: { id: string }; reordered?: object };
 
 interface Part {
   before: unknown;
@@ -146,7 +147,8 @@ export function createDesignHistory(
       return clear();
     const at = now().getTime();
     // A read, or the project as somebody else saved it: both bring the servers anew.
-    if (to.servers !== from.servers) outsideAt = at;
+    if (to.servers !== from.servers && (to as Shown).reordered === (from as Shown).reordered)
+      outsideAt = at;
     if (to.config === from.config && ALONG.every((k) => to[k] === from[k])) return;
     const parts = changed(from, to);
     if (parts.size === 0) return;

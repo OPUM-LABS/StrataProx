@@ -76,7 +76,7 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
       if (i.of === 'device') return { route: { view: 'connections' }, at: section('connected-devices') }; // prettier-ignore
       // What is wrong with it is put right there.
       if (i.state === 'failed' || i.state === 'stopped') return { route: { view: 'connections' }, at: section('connected-servers') }; // prettier-ignore
-      return runs ? { route: { view: 'status' }, at: section('op-health') } : { route: { view: 'wizard', step: 'servers' }, at: section('inventory') }; // prettier-ignore
+      return runs ? { route: { view: 'status' }, at: section('op-health') } : { route: { view: 'wizard', step: 'servers' }, at: '[data-field="inventory"]' }; // prettier-ignore
     case 'security':
       return { route: { view: 'security' } };
     case 'guest':

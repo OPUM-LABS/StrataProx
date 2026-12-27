@@ -26,9 +26,8 @@ import { backupLabel } from '../../model/labels.ts';
 /** The questions a design needs an answer to; everything else has a safe default. */
 const MAIN = new Set([
   'purpose',
-  'mode',
   'servers',
-  'inventory',
+  'quorum',
   'compute',
   'load',
   'licensing',
@@ -50,9 +49,9 @@ const MAIN = new Set([
 
 /** The settings behind each section, to tell whether any was changed. */
 const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
-  purpose: (c) => isHomelab(c),
-  mode: (c) => serverState(c),
-  servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.qdevice, x.clusterName],
+  purpose: (c) => [isHomelab(c), serverState(c), c.meta.pveVersion],
+  servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.clusterName],
+  quorum: ({ cluster: x }) => [x.qdevice, x.qdeviceDualUplink, x.qdeviceUplink, x.qdeviceAddress],
   rooms: ({ rooms, racks, power: p }) => [
     rooms,
     racks ?? null,
@@ -145,14 +144,14 @@ const DEFAULT_OF = Object.fromEntries(
 
 /** Sections that are only there for some designs. */
 const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
-  mode: (c) => c.meta.running !== true,
+  quorum: (c) => c.cluster.deployment === 'cluster',
   rooms: () => true,
   retention: (c) => plannedJobs(c).length > 0,
 };
 
 /** Where each section stands, in the order of the page. */
 const PLACE: [WizardStep, string[]][] = [
-  ['servers', ['purpose', 'mode', 'servers']],
+  ['servers', ['purpose', 'servers', 'quorum']],
   ['cluster', ['compute', 'load', 'licensing']],
   ['storage', ['storage', 'disks']],
   ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
@@ -262,8 +261,15 @@ export function sectionInfos(
       w.guide.rail.servers(d.nodeCount),
       d.isCluster && w.guide.rail.survives(d.survives),
     ),
-    purpose: isHomelab(config) ? w.purpose.homelab : w.purpose.production,
-    mode: w.mode.states[serverState(config)].label,
+    purpose: join(
+      isHomelab(config) ? w.purpose.homelab : w.purpose.production,
+      !meta.running && w.mode.states[serverState(config)].label,
+      `Proxmox VE ${meta.pveVersion}`,
+    ),
+    quorum: join(
+      w.guide.outcome.quorum(d.quorum, d.expectedVotes),
+      d.hasQDevice && t.common.termName.qdevice,
+    ),
     rooms: join(
       inB ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b')) : s.oneRoom,
       config.racks && racksText(config, t),

@@ -1,5 +1,6 @@
 import { app as deApp } from './de/app.ts';
 import { admin as deAdmin } from './de/admin.ts';
+import { serverList as deServerList } from './de/serverList.ts';
 import { backups as deBackups } from './de/backups.ts';
 import { branding as deBranding } from './de/branding.ts';
 import { common as deCommon } from './de/common.ts';
@@ -13,6 +14,7 @@ import { output as deOutput } from './de/output.ts';
 import { projects as deProjects } from './de/projects.ts';
 import { rooms as deRooms } from './de/rooms.ts';
 import { rules as deRules } from './de/rules/index.ts';
+import { serverList } from './en/serverList.ts';
 import { security as deSecurity } from './de/security.ts';
 import { servers as deServers } from './de/servers.ts';
 import { service as deService } from './de/service.ts';
@@ -60,6 +62,7 @@ import type { Locale, Translation } from './types.ts';
 export const en = {
   admin,
   backups,
+  serverList,
   rooms,
   branding,
   selfBackup,
@@ -92,6 +95,7 @@ export type Messages = typeof en;
 export const de: Translation<Messages> = {
   admin: deAdmin,
   backups: deBackups,
+  serverList: deServerList,
   rooms: deRooms,
   branding: deBranding,
   selfBackup: deSelfBackup,

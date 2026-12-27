@@ -218,7 +218,28 @@ function wizardSections(config: ProjectConfig): Section[] {
     (l) =>
       MESSAGES[l].wizard.guide.titles[key];
   return [
-    ['servers', 'servers', g('servers')],
+    [
+      'servers',
+      'purpose',
+      g('purpose'),
+      'production homelab state of the servers bought installed version zweck stand der server',
+    ],
+    [
+      'servers',
+      'servers',
+      g('servers'),
+      'servers number of servers add remove server name cluster name anzahl server hinzufügen entfernen name',
+    ],
+    ...(config.cluster.deployment === 'cluster'
+      ? ([
+          [
+            'servers',
+            'quorum',
+            g('quorum'),
+            'quorum votes majority qdevice witness tie breaker stimmen mehrheit zeuge',
+          ],
+        ] as Section[])
+      : []),
     [
       'cluster',
       'compute',
@@ -440,7 +461,7 @@ export function searchEntries(
     [t.wizard.inventory[readTitle], alt.wizard.inventory[readTitle]],
     `${bar.wizard} · ${label(readStep)}`,
     toHash({ view: 'wizard', step: readStep }),
-    [section(existing ? 'inventory' : 'read-servers')],
+    [existing ? '[data-field="inventory"]' : section('read-servers')],
     'collector collect script skript strataprox-collect.sh import disks nic einlesen auslesen inventory',
   );
   for (const [step, id, title, words] of wizardSections(config))

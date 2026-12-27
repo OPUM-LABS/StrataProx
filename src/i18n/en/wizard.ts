@@ -23,7 +23,6 @@ export const wizard = {
     nodeCount: 'Number of servers',
     nodeCountHintLarge:
       'Large cluster: Corosync needs dedicated, redundant links and careful tuning.',
-    nodeCountHintOdd: 'Odd server counts (3, 5, 7…) keep a clear majority without a QDevice.',
     suggested: {
       one: 'For one server StrataProx suggests ZFS on its own disks, without HA.',
       two: 'For two servers StrataProx suggests ZFS that copies the guests to the other server, and a QDevice as tie-breaker.',
@@ -33,9 +32,6 @@ export const wizard = {
     clusterName: 'Cluster name',
     clusterNameHint: 'Max. 15 characters; cannot be changed after creation.',
     haRequired: 'High Availability (HA) required',
-    qdeviceAvailable: 'External QDevice / witness available?',
-    qdeviceYes: 'Yes, available',
-    qdeviceNo: 'No',
     qdeviceHintEven:
       'With an even number of servers a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
     qdeviceHintOdd: (votes: number) =>
@@ -45,12 +41,6 @@ export const wizard = {
     qdeviceDualLabel: 'QDevice connected to',
     qdeviceDualDescription:
       'Both picked: a second NIC on the other switch, so a switch failure does not cost the tie-break vote.',
-    oneRoom: {
-      title: 'Where will the servers stand?',
-      hint: 'Two rooms survive a fire or a power failure in one of them, but not every storage works across them. Who stands where is on the page “Rooms & power”.',
-      one: 'In one room',
-      two: 'In two rooms or buildings',
-    },
     sites: {
       title: 'Rooms',
       description:
@@ -527,7 +517,7 @@ export const wizard = {
   /** Wizard redesign (v1.2): step intros, outcome chips and step-rail results. */
   guide: {
     intro: {
-      servers: 'What it is for, how far the servers are, and how many there are.',
+      servers: 'What it is for, which servers there are, and how many votes the cluster needs.',
       cluster:
         'What is in the servers, whether everything fits on them, and which licences it takes.',
       network:
@@ -757,9 +747,9 @@ export const wizard = {
     titles: {
       vmNetworks: 'VM networks',
       networks: 'Networks',
-      purpose: 'Production or homelab',
-      servers: 'Servers & quorum',
-      mode: 'State of the servers',
+      purpose: 'Basics',
+      servers: 'Servers',
+      quorum: 'Votes',
       compute: 'Hardware of the servers',
       load: 'What runs on them',
       licensing: 'Licences',

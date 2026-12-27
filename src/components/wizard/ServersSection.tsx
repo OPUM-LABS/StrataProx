@@ -1,0 +1,317 @@
+import { ArrowRight, ChevronDown, Plus, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { removable, removalBlocker } from '../../engine/changePlan.ts';
+import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
+import { identity } from '../../engine/serverImport.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { goToElement, goToField } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { isInUse } from '../../lib/inUse.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { readsServers } from '../../lib/serverState.ts';
+import { nodeCompute, roomName, twoRoomsInUse } from '../../model/derive.ts';
+import { differs } from '../../model/hardware.ts';
+import { patternName } from '../../model/naming.ts';
+import { withDeviceRoom } from '../../model/roomEdit.ts';
+import { ClusterSchema, HostLabelSchema, MAX_NODES } from '../../model/schema.ts';
+import { serverParts } from '../../model/serverEdit.ts';
+import { followsCount } from '../../model/suggested.ts';
+import { useLoadedReads } from '../../store/loadedReads.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
+import { Explained } from '../ui/Explained.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { Info } from '../ui/Info.tsx';
+import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { OutcomeTags } from '../ui/Outcomes.tsx';
+import { EditableName } from './EditableName.tsx';
+import { CollectorPanel } from './InventoryDialog.tsx';
+import { RemoveServers } from './RemoveServers.tsx';
+import { useOutcomes } from './useOutcomes.ts';
+
+const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
+const parseHost = zodParser(HostLabelSchema);
+const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
+/** From this many on, those nobody has set anything for stand on one line. */
+const LISTED = 8;
+
+/** Every server of the design by its name, and how many there are. */
+export function ServersSection() {
+  const config = useProject((s) => s.config);
+  const reads = useProject((s) => s.servers);
+  const update = useProject((s) => s.updateCluster);
+  const removeServers = useProject((s) => s.removeServers);
+  const inUse = useProject(isInUse);
+  const changing = useProject((s) => !!s.change || !!s.preparing);
+  const reading = readsServers(config, Object.keys(reads).length);
+  // Read from the panel, also when nobody said that they are there.
+  const waiting = useLoadedReads(useLibraryIndex().activeId).length > 0;
+  const [going, setGoing] = useState<{ count: number; only?: number } | null>(null);
+  const [each, setEach] = useState(false);
+  const { outcomes } = useOutcomes();
+  const t = useT();
+  const l = t.serverList;
+  const c = t.wizard.cluster;
+  const { cluster } = config;
+  const isCluster = cluster.deployment === 'cluster';
+  const nodes = allNodes(config);
+  const count = nodes.length;
+  const setCount = (n: number) =>
+    update(n === 1 ? { deployment: 'standalone' } : { deployment: 'cluster', nodeCount: n });
+  const isSet = (node: number) =>
+    serverParts(config, node).length > 0 || reads[String(node)] !== undefined;
+
+  const plain = nodes.filter((n) => !isSet(n.index));
+  const together = !each && count > LISTED && plain.length > 2 ? plain : [];
+
+  const fewer = (n: number) => {
+    // In an open change, the last ones leave as before: its plan names every step.
+    if (changing) return setCount(n);
+    if (inUse) return setGoing({ count: 1, only: count });
+    const last = nodes.slice(n - count);
+    if (nodes.some((x) => isSet(x.index))) setGoing({ count: count - n });
+    else removeServers(last.map((x) => x.index));
+  };
+  /** Why this one cannot be taken away here, or null. */
+  const stays = (node: number): string | null =>
+    count === 1 ? l.stays.only : changing ? (node === count ? null : l.stays.changing) : null;
+  const remove = (node: number) => {
+    if (changing) return setCount(count - 1);
+    if (inUse) {
+      // The page of the changes says why it cannot go.
+      if (!removable(config).includes(node) || removalBlocker(config, node))
+        return goToElement(toHash({ view: 'change' }), ['[data-section="change-quick"]']);
+      return setGoing({ count: 1, only: node });
+    }
+    if (isSet(node)) return setGoing({ count: 1, only: node });
+    removeServers([node]);
+  };
+
+  return (
+    <FormSection
+      id="servers"
+      field="cluster.deployment"
+      title={t.wizard.guide.titles.servers}
+      terms={['quorum']}
+    >
+      <div className="rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+          {isCluster ? (
+            <span data-field="cluster.clusterName">
+              <EditableName
+                name={cluster.clusterName}
+                value={cluster.clusterName}
+                parse={parseClusterName}
+                onCommit={(clusterName) => update({ clusterName })}
+                label={l.clusterName}
+                note={c.clusterNameHint}
+                className="text-base font-semibold"
+              />
+            </span>
+          ) : (
+            <span className="text-sm font-semibold">{l.single}</span>
+          )}
+          <OutcomeTags items={outcomes.servers} />
+        </div>
+        {(reading || waiting) && (
+          <div
+            data-field="inventory"
+            className="border-t border-slate-200 px-4 py-3 dark:border-slate-800"
+          >
+            <CollectorPanel listed={false} />
+          </div>
+        )}
+        <ul className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          {nodes
+            .filter((n) => !together.includes(n))
+            .map((n) => (
+              <ServerRow
+                key={n.index}
+                node={n.index}
+                // With none read, the line above says it for all.
+                reading={reading && Object.keys(reads).length > 0}
+                stays={stays(n.index)}
+                onRemove={() => remove(n.index)}
+              />
+            ))}
+          {together.length > 0 && (
+            <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm">
+              <span className="min-w-0 flex-1 basis-60">
+                <span className="font-semibold">{t.storage.disks.same(together.length)}</span>{' '}
+                <span translate="no" className="font-mono wrap-anywhere">
+                  {together.map((n) => n.hostname).join(', ')}
+                </span>
+              </span>
+              <Button
+                icon={<ChevronDown className="h-4 w-4" aria-hidden />}
+                onClick={() => setEach(true)}
+              >
+                {l.showEach}
+              </Button>
+            </li>
+          )}
+        </ul>
+        <div className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              icon={<Plus className="h-4 w-4" aria-hidden />}
+              disabled={count >= MAX_NODES}
+              onClick={() => setCount(count + 1)}
+            >
+              {l.add}
+            </Button>
+            <span
+              data-field="cluster.nodeCount"
+              className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"
+            >
+              {c.nodeCount}
+              <NumberStepper
+                value={count}
+                min={1}
+                max={MAX_NODES}
+                onChange={(n) => (n < count ? fewer(n) : setCount(n))}
+                ariaLabel={c.nodeCount}
+              />
+            </span>
+          </div>
+          {followsCount(config) && (
+            <p className="text-sm">
+              {c.suggested[!isCluster ? 'one' : count === 2 ? 'two' : 'more']} {c.suggested.follows}
+            </p>
+          )}
+          {count > 16 && (
+            <p className="text-[13px] font-medium text-amber-800 dark:text-amber-300">
+              {c.nodeCountHintLarge}
+            </p>
+          )}
+        </div>
+      </div>
+      {going && (
+        <RemoveServers
+          count={going.count}
+          {...(going.only === undefined ? {} : { only: going.only })}
+          running={inUse}
+          onClose={() => setGoing(null)}
+        />
+      )}
+    </FormSection>
+  );
+}
+
+/** One server: its name, address, room and hardware, and whether it was read. */
+function ServerRow({
+  node,
+  reading,
+  stays,
+  onRemove,
+}: {
+  node: number;
+  /** The servers are there, so whether it was read says something. */
+  reading: boolean;
+  /** Why it cannot be taken away. */
+  stays: string | null;
+  onRemove: () => void;
+}) {
+  const config = useProject((s) => s.config);
+  const facts = useProject((s) => s.servers[String(node)]);
+  const setName = useProject((s) => s.setDeviceName);
+  const forget = useProject((s) => s.forgetServer);
+  const change = useProject((s) => s.changeRooms);
+  const plan = useNetworkPlan();
+  const locale = useLocale();
+  const dates = useDateLocale();
+  const t = useT();
+  const l = t.serverList;
+  const info = allNodes(config)[node - 1]!;
+  const { hostname } = info;
+  const pattern = patternName(config, node);
+  const hw = nodeCompute(config, node);
+  const at = facts && Date.parse(facts.collectedAt) ? new Date(facts.collectedAt) : null;
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(7rem,1fr)_7.5rem] lg:grid-cols-[minmax(7rem,1fr)_7.5rem_minmax(0,1.6fr)]">
+        <EditableName
+          name={hostname}
+          value={hostname === pattern ? '' : hostname}
+          placeholder={pattern}
+          // Empty = as the pattern says.
+          parse={(text) =>
+            text.trim() ? parseHost(text.toLowerCase()) : { ok: true as const, value: '' }
+          }
+          onCommit={(name) => setName(`server-${node}`, name)}
+          label={t.wizard.names.nameOf(hostname)}
+        />
+        <span className="font-mono text-[13px]">{roleIp(plan, 'management', info)}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          {twoRoomsInUse(config) && (
+            <select
+              aria-label={l.roomOf(hostname)}
+              value={config.rooms.servers[node - 1] ?? 'a'}
+              onChange={(e) =>
+                change((c) => withDeviceRoom(c, `server-${node}`, e.target.value as 'a' | 'b'))
+              }
+              className="h-7 rounded-sm border border-slate-300 bg-white px-1.5 text-[13px] dark:border-slate-700 dark:bg-slate-950"
+            >
+              {(['a', 'b'] as const).map((r) => (
+                <option key={r} value={r}>
+                  {t.wizard.cluster.sites.roomOption(roomName(config, r))}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={
+              () =>
+              goToField('cluster', differs(config, node) ? 'cluster.compute.nodes' : 'cluster.compute.coresPerSocket') // prettier-ignore
+            }
+            className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-[13px] underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
+            aria-label={l.hardwareAria(hostname)}
+          >
+            {hw.cores > 0 || hw.ramPerNodeGb > 0
+              ? l.hardware(hw.cores, hw.ramPerNodeGb)
+              : l.hardwareOpen}
+            <ArrowRight className="h-3 w-3" aria-hidden />
+          </button>
+          {facts ? (
+            <span className="inline-flex items-center gap-1 text-[13px]">
+              {at ? l.read(at.toLocaleDateString(dates)) : l.readOnce}
+              <Info of={hostname}>{identity(facts, locale)}</Info>
+              <button
+                type="button"
+                onClick={() => forget(node)}
+                aria-label={t.wizard.inventory.forget(hostname)}
+                title={t.wizard.inventory.forget(hostname)}
+                className="cursor-pointer rounded-sm p-0.5 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-800"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </span>
+          ) : (
+            reading && <span className={muted}>{l.notRead}</span>
+          )}
+        </span>
+      </span>
+      {stays === null ? (
+        <Button
+          variant="danger"
+          className="px-1.5! py-1.5!"
+          icon={<Trash2 className="h-4 w-4" aria-hidden />}
+          aria-label={l.remove(hostname)}
+          title={l.remove(hostname)}
+          onClick={onRemove}
+        />
+      ) : (
+        <Explained
+          text={stays}
+          ariaLabel={l.remove(hostname)}
+          className="cursor-help rounded-sm p-1.5 text-slate-500 opacity-60 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden />
+        </Explained>
+      )}
+    </li>
+  );
+}

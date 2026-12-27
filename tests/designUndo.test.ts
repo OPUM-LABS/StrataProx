@@ -60,6 +60,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   removeNicGroup: (s) => s().removeNicGroup(1),
   addVnet: (s) => s().addVnet(),
   updateVnet: { first: (s) => s().addVnet(), edit: (s) => s().updateVnet(0, { alias: 'Office' }) },
+  removeServers: (s) => s().removeServers([2]),
   removeVnet: { first: (s) => s().addVnet(), edit: (s) => s().removeVnet(0) },
   changeAdmin: (s) =>
     s().changeAdmin((c) => withPerson(c, { name: 'erin', realm: 'pve', role: 'look' })),
@@ -111,6 +112,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
 
 /** Not edits of the design as somebody makes them, with the reason. */
 const NOT_HERE: Record<string, string> = {
+  startRemoval: 'begins a change of the cluster, which can be cancelled as a whole',
   answerQuestion: 'only a cluster that was read has questions; config.meta like confirmDesign',
   applyServer: 'takes a read into the design; reading again is the way to another one',
   forgetServer: 'the read of a server, not the design',

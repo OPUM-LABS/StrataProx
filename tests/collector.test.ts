@@ -532,8 +532,8 @@ describe('project mode', () => {
     for (const f of ['meta.purpose', 'meta.mode', 'cluster.nodeCount', 'cluster.deployment'])
       expect(stepOfField('cluster', f), f).toBe('servers');
     expect(stepOfField('cluster', 'cluster.haRequired')).toBe('cluster');
-    // Its address stands with the others.
-    expect(stepOfField('network', 'cluster.qdeviceAddress')).toBe('network');
+    // Entered with the QDevice itself; it also stands with the other addresses.
+    expect(stepOfField('network', 'cluster.qdeviceAddress')).toBe('servers');
   });
 
   it('keeps how far the servers are in the settings older projects have', () => {
