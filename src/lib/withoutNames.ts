@@ -64,6 +64,8 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   delete backup.datastore;
   delete backup.product;
   delete backup.pbsStorage;
+  // Still one of its own, or its jobs would be those of the whole datastore.
+  if (backup.pbsNamespace) backup.pbsNamespace = 'cluster';
   if (backup.jobs)
     backup.jobs = backup.jobs.map((j) => ({
       ...j,

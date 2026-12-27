@@ -27,8 +27,15 @@ export function useGuestActions() {
     live,
     open,
     create: (kind: GuestKind) =>
-      add(placeGuest(newGuest(kind, projectStore.getState().guests, liveIds), config, plan)),
-    copy: (guest: Guest) => add(copyGuest(guest, projectStore.getState().guests, liveIds)),
+      add(
+        placeGuest(
+          newGuest(kind, projectStore.getState().guests, liveIds, config.cluster.vmIds),
+          config,
+          plan,
+        ),
+      ),
+    copy: (guest: Guest) =>
+      add(copyGuest(guest, projectStore.getState().guests, liveIds, config.cluster.vmIds)),
     remove: (guest: Guest) => {
       if (!window.confirm(t.removeConfirm(guest.name))) return;
       open();

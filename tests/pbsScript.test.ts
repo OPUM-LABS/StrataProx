@@ -58,7 +58,7 @@ case "$1 $2" in
   "user generate-token") echo "token-$3 {\\"tokenid\\":\\"$3!$4\\"}" ;;
   "acl update") echo "acl {\\"path\\":\\"$3\\",\\"roleid\\":\\"$4\\",\\"ugid\\":\\"$6\\"}" ;;
   "datastore update") echo "{\\"gc-schedule\\": \\"$5\\"}" > "$S/gc" ;;
-  *-job" create") echo "$1 {\\"id\\":\\"$3\\",\\"store\\":\\"$5\\"}" ;;
+  *-job" create") [ "$6" = --ns ] && ns=",\\"ns\\":\\"$7\\"" || ns=; echo "$1 {\\"id\\":\\"$3\\",\\"store\\":\\"$5\\"$ns}" ;;
   *" create") echo "$1 {\\"name\\":\\"$3\\"}" ;;
   "user delete-token") grep -v "^token-$3 " "$S/db" > "$S/db.new"; mv "$S/db.new" "$S/db" ;;
 esac >> "$S/db"`,
@@ -248,6 +248,75 @@ describe('backup server script', SCRIPT_TEST, () => {
     );
     // Its old backups stay until all guests are back.
     expect(s.log().some((l) => l.startsWith('prune-job'))).toBe(false);
+  });
+
+  describe('with a namespace, on the server of another cluster', () => {
+    const shared = () => {
+      const c = sample();
+      c.backup.offsiteCopy = false;
+      c.backup.pbsNamespace = 'sites/north';
+      const s = server(c);
+      writeFileSync(
+        join(root, 'bin/proxmox-backup-debug'),
+        `#!/bin/bash
+S=${root}
+if [ "$2" = get ]; then cat "$S/spaces" 2>/dev/null || echo '[{"ns":""}]'; exit 0; fi
+echo "debug $*" >> "$S/log"
+case "$3" in */namespace) echo "[{\\"ns\\": \\"\${7:+$7/}$5\\"}]" >> "$S/spaces" ;; esac
+`,
+        { mode: 0o755 },
+      );
+      // What the first cluster has there, without a namespace.
+      writeFileSync(
+        join(root, 'db'),
+        [
+          'datastore {"name":"store1"}',
+          'user {"userid":"pve@pbs"}',
+          'token-pve@pbs {"tokenid":"pve@pbs!cluster"}',
+          'acl {"path":"/datastore/store1","roleid":"DatastoreBackup","ugid":"pve@pbs!cluster"}',
+          'prune-job {"id":"keep","store":"store1"}',
+          'verify-job {"id":"verify","store":"store1"}',
+          '',
+        ].join('\n'),
+      );
+      writeFileSync(
+        join(root, 'gc'),
+        '{"name":"store1","path":"/backup/one","gc-schedule":"04:00"}',
+      );
+      mkdirSync(join(root, 'backup/one/vm/100'), { recursive: true });
+      writeFileSync(join(root, 'backup/one/vm/100/owner'), 'pve@pbs!cluster\n');
+      return s;
+    };
+
+    it('makes a part, a token and jobs of its own and leaves the others alone', () => {
+      const s = shared();
+      const r = s.run(['--apply'], '\n');
+      expect(r.code).toBe(0);
+      const log = s.log();
+      const make = 'debug api create /admin/datastore/store1/namespace --name';
+      expect(log.filter((l) => l.startsWith('debug'))).toEqual([
+        `${make} sites`,
+        `${make} north --parent sites`,
+      ]);
+      expect(log).toContain('user generate-token pve@pbs sites-north');
+      for (const who of ['pve@pbs', 'pve@pbs!sites-north'])
+        expect(log).toContain(
+          `acl update /datastore/store1/sites/north DatastoreBackup --auth-id ${who}`,
+        );
+      expect(log.find((l) => l.startsWith('prune-job'))).toMatch(
+        /^prune-job create keep-sites-north --store store1 --ns sites\/north /,
+      );
+      expect(log.find((l) => l.startsWith('verify-job'))).toMatch(
+        /^verify-job create verify-sites-north --store store1 --ns sites\/north /,
+      );
+      // The token, the backups and the cleaning times of the first cluster stay as they are.
+      expect(log.join('\n')).not.toMatch(/delete-token|change-owner|pve@pbs!cluster|gc-schedule/);
+      expect(r.out).not.toContain('belong to pve@pbs!cluster');
+
+      const again = s.run(['--apply'], 'n\n');
+      expect(again.out).toContain('Nothing needed to change.');
+      expect(s.log()).toEqual(log);
+    });
   });
 
   it('makes a new secret for the token only when someone says that the cluster is new', () => {

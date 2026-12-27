@@ -27,6 +27,7 @@ export const clusterScript = {
   sections: {
     cluster: 'Cluster',
     options: 'Cluster options',
+    vmIds: 'Numbers of the VMs',
     joins: 'Servers in the cluster',
     ceph: 'Ceph',
     osds: 'Ceph OSDs and pool',

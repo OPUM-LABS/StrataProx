@@ -307,10 +307,12 @@ export function withVmids(
   moves: readonly Move[],
   guests: readonly Guest[],
   onServers: readonly number[] = [],
+  /** The first number of the cluster. */
+  from = 100,
 ): Move[] {
   // prettier-ignore
   const taken = new Set([...guests.map((g) => g.id), ...onServers, ...moves.flatMap((m) => m.vmid ?? [])]); // prettier-ignore
-  let next = 100;
+  let next = from;
   return moves.map((m) => {
     if (m.vmid) return m;
     while (taken.has(next)) next++;

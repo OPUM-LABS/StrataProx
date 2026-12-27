@@ -27,6 +27,8 @@ const LOOK = [
 const EDIT = [
   new RegExp(`^/api/projects/${ID}(/(remove|restore|mark))?$`),
   /^\/api\/projects\/deleted\/[0-9A-Za-z-]{1,80}\/restore$/,
+  // Whether they may change this customer is asked there.
+  /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/,
   new RegExp(`^/api/servers/${SERVER}/(read|stop|look)$`),
   new RegExp(`^/api/security/${SERVER}/(check|accept|take-back)$`),
 ];

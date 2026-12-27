@@ -41,6 +41,7 @@ import type { NetworkPlan } from './networkGenerator.ts';
 import {
   allNodes,
   MESH_FABRIC,
+  nextIdOption,
   roleIp,
   roleSubnet,
   sdnFabricCommands,
@@ -609,6 +610,21 @@ export function renderClusterScript(
         'fi',
       );
     }
+  }
+
+  // ------------------------------------------------------------------ VM IDs
+  const { vmIds } = config.cluster;
+  if (vmIds) {
+    covers.push('cluster.vm-ids');
+    out.push(
+      ...section(t.sections.vmIds),
+      `OPTS="$(pvesh get /cluster/options --output-format json 2>/dev/null | tr -d ' \\n"' || true)"`,
+      `if [[ "$OPTS" == *'next-id:{'*'lower:${vmIds.from}'* && "$OPTS" == *'upper:${vmIds.to + 1}'* ]]; then`,
+      `  ${msg(m.optionSame, sq(`next-id: ${nextIdOption(vmIds)}`))}`,
+      'else',
+      `  run "$FIRST" pvesh set /cluster/options --next-id ${nextIdOption(vmIds)}`,
+      'fi',
+    );
   }
 
   // -------------------------------------------------------------------- mesh (PVE 9 fabric)

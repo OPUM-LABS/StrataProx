@@ -16,6 +16,7 @@ import { EventList } from '../home/EventList.tsx';
 import { ProjectTile } from '../projects/ProjectTile.tsx';
 import { Box } from '../ui/Box.tsx';
 import { Button } from '../ui/Button.tsx';
+import { ClustersTogether } from './ClustersTogether.tsx';
 import { CustomerLogo } from './CustomerLogo.tsx';
 import { CustomerPanel } from './CustomerPanel.tsx';
 import { useCustomerCards, type CustomerProject } from './useCustomerCards.ts';
@@ -120,6 +121,9 @@ export function CustomerView({
           </ul>
         )}
       </section>
+      {(now.length > 1 || customer.fit?.partial) && (
+        <ClustersTogether customer={customer} projects={now} onResult={onResult} />
+      )}
       {events.length > 0 && (
         <Box title={c.events}>
           <EventList list={events} stepTitle={stepTitle} />

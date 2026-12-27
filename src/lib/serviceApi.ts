@@ -1,3 +1,4 @@
+import type { FitChange } from './customerFit.ts';
 import type { PublishedVersion } from './versionTypes.ts';
 import type { BackupResult, BackupStanding } from './backupTypes.ts';
 import type { JournalState } from './journalEvents.ts';
@@ -373,3 +374,7 @@ export const acceptHole = (
 export const takeBackHole = (server: string, key: string) =>
   ask(`security/${server}/take-back`, { key });
 export const switchSecurity = (on: boolean) => ask('security', { on });
+
+/** What somebody says about how the clusters of a customer get along. */
+export const changeFit = (customer: string, change: FitChange) =>
+  ask(`customer-fit/${customer}`, change);

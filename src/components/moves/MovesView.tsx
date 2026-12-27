@@ -71,7 +71,7 @@ export function MovesView() {
     [config, servers],
   );
   const keep = (next: Move[], whole = false) =>
-    setMoves(() => withVmids(next, guests, onServers), whole);
+    setMoves(() => withVmids(next, guests, onServers, config.cluster.vmIds?.from), whole);
   const load = async (f: File | undefined) => {
     if (f) read(await f.text());
   };
@@ -91,6 +91,7 @@ export function MovesView() {
         next.map((x) => (x.id === id ? { ...x, vmid: undefined } : x)),
         guests,
         used ? [...onServers, used] : onServers,
+        config.cluster.vmIds?.from,
       );
     });
   /** The one just added by hand. */

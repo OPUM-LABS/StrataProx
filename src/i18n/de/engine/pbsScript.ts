@@ -23,8 +23,8 @@ export const pbsScript: Translation<typeof en> = {
     'Den Wert oben jetzt kopieren: Er wird nur dieses eine Mal angezeigt. Dann Enter drücken.',
   askSystemDisk: 'Den Datastore trotzdem auf der System-Disk anlegen?',
   askReuse: 'Diesen Datastore weiter benutzen, mit allen Backups darin?',
-  askNewSecret:
-    'Den Token pve@pbs!cluster gibt es schon. Ein neues Secret dafür erstellen? Nur, wenn der Cluster neu eingerichtet wurde: Ein laufender könnte nicht mehr sichern.',
+  askNewSecret: (token) =>
+    `Den Token ${token} gibt es schon. Ein neues Secret dafür erstellen? Nur, wenn der Cluster neu eingerichtet wurde: Ein laufender könnte nicht mehr sichern.`,
   askOwner:
     'Die Backups von %s Gästen gehören %s, darum sieht der Cluster sie nicht. Sie ihm übergeben? Nur, wenn das der verlorene Cluster war: Ein anderer könnte nicht mehr sichern.',
   askPrune:
@@ -40,8 +40,8 @@ export const pbsScript: Translation<typeof en> = {
       '= Token %s besteht. Ist sein Secret verloren: den Token in der Weboberfläche löschen und dieses Skript erneut ausführen.',
     tokenKept:
       '= Der Token ist erstellt. Die App gibt sein Secret dem Cluster-Skript; hier wird es nicht gezeigt.',
-    tokenUnread:
-      'Das Secret des neuen Tokens liess sich nicht lesen. Den Token pve@pbs!cluster in der Weboberfläche löschen und diesen Schritt erneut ausführen.',
+    tokenUnread: (token) =>
+      `Das Secret des neuen Tokens liess sich nicht lesen. Den Token ${token} in der Weboberfläche löschen und diesen Schritt erneut ausführen.`,
     tokenByHand:
       '! Der Token %s fehlt hier, damit sein Secret nicht in der App erscheint. Ihn dort erstellen, wo der Offsite-Server eingerichtet wird: %s',
     reposDone: '= Die freie Paketquelle ist eingerichtet.',

@@ -1825,7 +1825,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -5706,7 +5706,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -9861,7 +9861,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -14047,7 +14047,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -17778,7 +17778,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -22539,7 +22539,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -27349,7 +27349,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1
@@ -29608,7 +29608,7 @@ fi
 # --- Datastore
 section 'Datastore'
 # owners DIR: the file with the owner of every backed-up guest there, in every namespace.
-owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }
 # keep_old: from now on pruning waits.
 keep_old() {
   REUSED=1

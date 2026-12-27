@@ -183,6 +183,10 @@ const FIXED: Record<string, string> = {
     'IPv4-Adressen oder Subnetze eingeben, z. B. 10.10.10.0/24, 192.0.2.7',
   'Enter an email address': 'E-Mail-Adresse eingeben',
   'Without #': 'Ohne #',
+  'Two numbers from 100 on, such as 2000-2999': 'Zwei Zahlen ab 100, etwa 2000-2999',
+  'At most 100 characters': 'Höchstens 100 Zeichen',
+  'Letters, digits, dots, dashes or underscores':
+    'Buchstaben, Ziffern, Punkte, Striche oder Unterstriche',
   'Without |': 'Ohne |',
   'At most 80 characters': 'Höchstens 80 Zeichen',
   'The short name of the plugin, such as cf': 'Der Kurzname des Plugins, etwa cf',

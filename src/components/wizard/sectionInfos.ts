@@ -49,7 +49,7 @@ const MAIN = new Set([
 
 /** The settings behind each section, to tell whether any was changed. */
 const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
-  purpose: (c) => [isHomelab(c), serverState(c), c.meta.pveVersion],
+  purpose: (c) => [isHomelab(c), serverState(c), c.meta.pveVersion, c.cluster.vmIds ?? null],
   servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.clusterName],
   quorum: ({ cluster: x }) => [x.qdevice, x.qdeviceDualUplink, x.qdeviceUplink, x.qdeviceAddress],
   rooms: ({ rooms, racks, power: p }) => [
@@ -106,7 +106,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   backup: ({ backup: b }) => [
     [b.solution, b.pbsPlacement, b.offsiteCopy, b.encrypt, b.dualUplink],
-    [b.pbsDiskTb, b.offsiteDiskTb ?? 0],
+    [b.pbsDiskTb, b.offsiteDiskTb ?? 0, b.pbsNamespace ?? ''],
   ],
   retention: ({ backup: b }) => [
     [b.schedule, b.retention, b.jobs, b.times],

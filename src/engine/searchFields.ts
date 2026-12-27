@@ -79,6 +79,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     ...cluster,
   },
   {
+    field: 'cluster.vmIds',
+    step: 'servers',
+    label: (t) => t.serverList.basics.vmIds,
+    words: 'vmid next id number range nummer bereich container',
+  },
+  {
     field: 'cluster.nodeCount',
     step: 'servers',
     label: (t) => t.wizard.cluster.nodeCount,
@@ -730,6 +736,14 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     label: (t) => t.backups.change,
     words: 'backup datastore change rate',
     ...pbs,
+  },
+  {
+    field: 'backup.pbsNamespace',
+    step: 'backup',
+    label: (t) => t.backups.namespace.label,
+    words: 'pbs datastore namespace several clusters mehrere cluster',
+    via: 'backup.solution',
+    on: usesPbs,
   },
   {
     field: 'backup.pbsDiskTb',

@@ -5,6 +5,7 @@ import { keptAs, type ServerState } from '../lib/serverState.ts';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { nothingIn } from '../lib/emptyProject.ts';
 import { createDefaultProject } from '../model/defaults.ts';
+import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 
 export { isEmptyProject } from '../lib/emptyProject.ts';
@@ -28,8 +29,11 @@ export interface FirstAnswers {
 export function namedProject(
   { name, purpose, servers }: FirstAnswers,
   now: Date = new Date(),
+  /** For a customer with other clusters: what those do not use. */
+  free: FreeStart | null = null,
 ): ProjectData {
   const project = newProject(now);
+  if (free) project.config = withFreeStart(project.config, free);
   const updatedAt = new Date(now.getTime() + 1).toISOString();
   const { meta, install } = keptAs(servers);
   Object.assign(project.config.meta, { name, purpose, updatedAt, ...meta });

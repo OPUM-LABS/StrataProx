@@ -199,6 +199,14 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
   if (project) return projectDeed(asked, project, given);
   const deploy = /^\/api\/deploy\/([0-9a-f-]{36}|legacy)(?:\/(.*))?$/.exec(path);
   if (deploy) return deployDeed(asked, deploy[1]!, deploy[2] ?? '', given);
+  const [, fit] = /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/.exec(path) ?? [];
+  if (fit) {
+    const accept = given.accept as { print?: unknown } | undefined;
+    return {
+      event: !accept ? 'fitChanged' : accept.print ? 'fitAccepted' : 'fitTakenBack',
+      customer: fit,
+    };
+  }
   const [, customer] = /^\/api\/customers\/([a-z]+)$/.exec(path) ?? [];
   if (customer) return customerDeed(asked, customer, given);
   const [, what, id, action] = /^\/api\/(guests|rounds)\/([0-9a-f-]{36})\/(\w+)$/.exec(path) ?? [];

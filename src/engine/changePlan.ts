@@ -44,8 +44,10 @@ import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout, cephRelease } from './cephCapacity.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
+import { namespaceCommands, pbsSpace } from '../model/pbsNamespace.ts';
 import {
   diffSettings,
+  withOldNamespace,
   type SettingArea,
   type UnplannedSetting,
   cardChange,
@@ -530,7 +532,8 @@ export function diffProjects(was0: ProjectConfig, is0: ProjectConfig): ChangeDif
   const old = new Map(
     buildDeploymentPlan(was8, planNetwork(was8)).cluster.map((s) => [s.id, stepContent(s)]),
   );
-  for (const s of buildDeploymentPlan(after, planNetwork(after)).cluster) {
+  const then = withOldNamespace(before, after);
+  for (const s of buildDeploymentPlan(then, planNetwork(then)).cluster) {
     if (!UPDATE_PHASES.has(s.phase) || old.get(s.id) === stepContent(s)) continue;
     items.push({ kind: 'update', stepId: s.id, title: s.title });
   }
@@ -714,7 +717,10 @@ export function buildChangePlan(
     ]),
   );
   const targetSteps = new Map(
-    buildDeploymentPlan(target, plan, locale).cluster.map((s) => [s.id, s]),
+    buildDeploymentPlan(withOldNamespace(before, target), plan, locale).cluster.map((s) => [
+      s.id,
+      s,
+    ]),
   );
 
   // Something has failed: the cluster cannot be healthy, only healthy apart from that.
@@ -1312,6 +1318,19 @@ export function buildChangePlan(
           `cp /etc/pve/priv/storage/${pbsStorageId(before)}.enc /root/${pbsStorageId(before)}.enc   ${x.encryptionOff.copy}`,
           `pvesm set ${pbsStorageId(before)} --delete encryption-key`,
         ]);
+      case 'pbsNamespace': {
+        const n = x.pbsNamespace;
+        const space = pbsSpace(target);
+        const entry = pbsStorageId(before);
+        return step(id, 'backup', space ? n.title(space) : n.titleOff, n.detail, [
+          ...(space ? [n.onPbs, ...namespaceCommands(target), '', n.onPve] : []),
+          space
+            ? `pvesm set ${entry} --namespace ${space}`
+            : `pvesm set ${entry} --delete namespace`,
+          `pvesm status --storage ${entry}   ${n.status}`,
+          n.runNow,
+        ]);
+      }
       case 'monitoringOff':
         return step(
           id,

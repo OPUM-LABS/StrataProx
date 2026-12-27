@@ -6,7 +6,7 @@ import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
 
 /** For whom the project is that is made here; asked only when there is a choice. */
-export function ForCustomer() {
+export function ForCustomer({ onChange }: { onChange?: (customer: string) => void } = {}) {
   const t = useT();
   const access = useAccess();
   const { activeId } = useLibraryIndex();
@@ -25,6 +25,7 @@ export function ForCustomer() {
           onChange={(e) => {
             setChosen(e.target.value);
             workFor(e.target.value);
+            onChange?.(e.target.value);
           }}
           className={inputClass}
         >

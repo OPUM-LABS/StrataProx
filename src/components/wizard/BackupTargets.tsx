@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowRight, Plus, X } from 'lucide-react';
 import { useState } from 'react';
+import { z } from 'zod';
 import { retentionSpan } from '../../engine/backupSize.ts';
 import { backupHosts, backupSwitch } from '../../engine/switchFailure.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -25,7 +26,12 @@ import {
   usesVeeam,
 } from '../../model/backupTargets.ts';
 import type { PlanStorage } from '../../model/extraStorage.ts';
-import { BackupSchema } from '../../model/schema.ts';
+import { pbsStore } from '../../model/derive.ts';
+import { hostName } from '../../model/naming.ts';
+import { BackupSchema, PbsNamespaceSchema } from '../../model/schema.ts';
+import { useAccess } from '../../store/access.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useOtherClusters } from '../customers/useFitClusters.ts';
 import { withSize } from '../../model/storageEdit.ts';
 import { pickedIndex } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -47,6 +53,7 @@ import { useBackupNeeds } from './useBackupNeeds.ts';
 import { useOutcomes } from './useOutcomes.ts';
 
 const parseProduct = zodParser(BackupSchema.shape.product.unwrap());
+const parseSpace = zodParser(z.union([PbsNamespaceSchema, z.literal('')]));
 const parseTb = decimalParser(0, 100_000, { unit: 'TB', emptyAs: 0 });
 const optional = (n: number) => (n === 0 ? '' : String(n));
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
@@ -171,6 +178,7 @@ function Pbs() {
           )}
         </Field>
         {backup.pbsPlacement === 'dedicated' && <Uplink />}
+        <Namespace />
       </PanelRow>
       <PanelRow cols={1}>
         <Toggle
@@ -182,6 +190,65 @@ function Pbs() {
         />
       </PanelRow>
     </TargetCard>
+  );
+}
+
+/** The part of the datastore for this cluster; proposed once another one uses the same. */
+function Namespace() {
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.changeBackup);
+  const b = useT().backups.namespace;
+  const { activeId } = useLibraryIndex();
+  const { projects } = useAccess();
+  const { others, link } = useOtherClusters(projects[activeId]?.customer ?? '', activeId);
+  const { pbsNamespace: space, pbsAddress } = config.backup;
+  // Not connected, the same address is another server.
+  const there = others.filter(
+    ({ config: c }) =>
+      link !== 'none' &&
+      usesPbs(c) &&
+      pbsAddress !== '' &&
+      c.backup.pbsAddress === pbsAddress &&
+      pbsStore(c) === pbsStore(config),
+  );
+  const set = (next: string) =>
+    change((c) => {
+      const backup = { ...c.backup };
+      delete backup.pbsNamespace;
+      return { ...c, backup: next ? { ...backup, pbsNamespace: next } : backup };
+    });
+  const taken = there.filter((c) => (c.config.backup.pbsNamespace ?? '') === (space ?? ''));
+  const own = PbsNamespaceSchema.safeParse(
+    (config.cluster.deployment === 'cluster' ? config.cluster.clusterName : hostName(config, 1)) ||
+      'cluster',
+  );
+  const free =
+    own.success && !there.some((c) => c.config.backup.pbsNamespace === own.data) ? own.data : null;
+  return (
+    <div className="flex flex-col gap-2">
+      <Field label={b.label} hint={b.hint} field="backup.pbsNamespace">
+        {(id, hint) => (
+          <ValidatedInput
+            id={id}
+            describedBy={hint}
+            value={space ?? ''}
+            parse={parseSpace}
+            onCommit={set}
+            placeholder={b.none}
+            className="max-w-60"
+            mono
+          />
+        )}
+      </Field>
+      {taken.length > 0 && (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-[13px] font-medium text-amber-800 dark:text-amber-300">
+            {b.shared(taken.map((c) => c.name).join(', '))}
+          </p>
+          {free && free !== space && <Button onClick={() => set(free)}>{b.take(free)}</Button>}
+        </div>
+      )}
+    </div>
   );
 }
 

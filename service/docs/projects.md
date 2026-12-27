@@ -29,6 +29,33 @@ administrators the settings.
 The logo can be a PNG, JPG, WebP or SVG of any size. The browser makes a small picture of it. It is
 shown in StrataProx only; the documents carry [your own logo](own-logo.md) or the mark of StrataProx.
 
+### Several clusters of one customer
+
+With two projects or more, their page has the box “How the clusters fit together”. It compares the designs, never one
+customer with another.
+
+1. **Tick what belongs together.** A test lab or a second version of a design would only cause noise. Among your own
+   projects nothing is ticked at first.
+2. **Say how they are connected:** not at all, by a line or VPN, or on the same switches.
+
+| It looks for                                           | When                 |
+| ------------------------------------------------------ | -------------------- |
+| the same names of servers or clusters, the same VM IDs | always, as a hint    |
+| two clusters in one place on the backup server         | connected            |
+| a backup server too small for all, backups at one time | connected            |
+| the same network in several places                     | connected            |
+| addresses used twice, one VLAN number for two networks | on the same switches |
+
+What you accept stays accepted until something about it changes. The table below shows what is free for the next cluster,
+and a new project for this customer starts with it. Whoever may not see all of their projects reads that not
+everything was compared.
+
+**One backup server for several clusters:** give each a namespace (**Design → Backup**), as backups are told apart by the
+VM ID only. A new cluster also gets a token and jobs of its own there. For one that runs, it becomes a step of the open
+change: new backups go to the namespace, the old ones stay where they are until you delete them.
+
+To run several clusters day by day, use the Proxmox Datacenter Manager. StrataProx only plans and checks them.
+
 When a customer leaves, everything of theirs is deleted for good: projects with all versions, connections and
 what was read. Give them their documents first. StrataProx then names the servers that still have its key;
 it cannot take that away without their password. Your own backups of StrataProx still hold the data until

@@ -5,7 +5,7 @@ import { hasCeph } from '../model/extraStorage.ts';
 import { containsIp, hostIp, intToIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type { ProjectConfig, TrafficRole, VmIdRange } from '../model/schema.ts';
 import {
   planForNode,
   type Bridge,
@@ -549,6 +549,9 @@ export function renderClusterCommands(
   return lines.join('\n') + '\n';
 }
 
+/** The numbers Proxmox VE offers for a new guest; its upper end is the first one beyond. */
+export const nextIdOption = ({ from, to }: VmIdRange): string => `lower=${from},upper=${to + 1}`;
+
 export function renderDatacenterCfg(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -565,6 +568,7 @@ export function renderDatacenterCfg(
       config.storage.primary === 'zfs-replication' ? t.migrationAndReplication : t.migrationOnly,
       `migration: secure,network=${subnet}`,
       ...(config.cluster.haRequired ? ['ha: shutdown_policy=migrate'] : []),
+      ...(config.cluster.vmIds ? [`next-id: ${nextIdOption(config.cluster.vmIds)}`] : []),
     ].join('\n') + '\n'
   );
 }

@@ -294,6 +294,12 @@ export const checklist: Translation<typeof en> = {
       `Rechenzentrum → Optionen → Migrationseinstellungen oder in /etc/pve/datacenter.cfg.${replication ? ' Die Speicher-Replikation nutzt dieses Netz ebenfalls.' : ''}`,
   },
 
+  'cluster.vm-ids': {
+    title: 'Nummern für neue VMs festlegen',
+    detail: (from, to) =>
+      `Proxmox VE schlägt dann für neue VMs und Container Nummern von ${from} bis ${to} vor, damit sie kein anderer Cluster von dir hat. Vorhandene Gäste behalten ihre. In der Oberfläche: Rechenzentrum → Optionen → Nächster freier VMID-Bereich.`,
+  },
+
   // ---------------------------------------------------------------- storage
   'storage.ceph-install': {
     title: 'Ceph auf allen Servern installieren',
@@ -538,6 +544,7 @@ export const checklist: Translation<typeof en> = {
     detail:
       'Der Cluster sichert mit einem API-Token, das nur Backups in diesen Datastore schreiben darf, nie mit root.',
     onPbs: '# auf dem Proxmox Backup Server',
+    spaceComment: '# der Teil des Datastores für diesen Cluster',
     secretComment: '# zeigt das Secret einmal: im Tresor ablegen',
     onPve: '# auf dem ersten Server',
     passwordComment: '# fragt nach dem Token-Secret',

@@ -1,3 +1,5 @@
+import type { CustomerFit } from './customerFit.ts';
+
 /**
  * What someone who is no administrator may do (service/scope.ts checks it with every request). It is
  * given per customer and counts for all their projects and connections; a single project can be an
@@ -32,6 +34,8 @@ export interface Customer {
   name: string;
   /** Names the version of their logo; missing = there is none. */
   logo?: string | undefined;
+  /** How their clusters get along. */
+  fit?: CustomerFit | undefined;
 }
 
 const right = (g: Given | undefined, otherwise: Right | null): Right | null =>

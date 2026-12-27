@@ -152,6 +152,7 @@ describe('every action', () => {
       ...['', '/remove', '/restore', '/mark'].map((a) => `/api/projects/${NORD}${a}`),
       `/api/guests/${NORD}/scan`,
       '/api/security',
+      '/api/customer-fit/own',
     ].filter((p) => !['/api/activity', '/api/journal', '/api/security/count', '/api/security/attacks'].includes(p)); // prettier-ignore
     expect(paths.length).toBeGreaterThan(45);
     const missing = paths.filter((p) => {
@@ -170,7 +171,7 @@ describe('every action', () => {
   it('knows every form of address the service answers', () => {
     // When one of these changes, the list above and deeds.ts have to follow.
     const forms = [...source('api.ts').matchAll(/\/\^\\\/api\\\/([a-z]+)/g)].map((m) => m[1]);
-    // `customer-logo` is only read.
+    // `customer-logo` is only read; `customer-fit` stands in the list above.
     expect([...new Set(forms)].sort()).toEqual(['backup', 'customer', 'customers', 'deploy', 'guests', 'projects', 'rounds', 'security', 'servers']); // prettier-ignore
     expect(source('api.ts')).toContain('(read|stop|look|remove|history|connect|disconnect)');
     expect(source('api.ts')).toContain('(check|accept|take-back)');

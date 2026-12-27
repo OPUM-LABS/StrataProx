@@ -1,10 +1,12 @@
 import { createDefaultProject } from '../model/defaults.ts';
+import { inOrder } from './emptyProject.ts';
+import { begunWith } from '../model/freeStart.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 
 /** The design itself: not its name and dates, nor what this browser fills in for the installer. */
 const designOf = (config: ProjectConfig): string =>
-  JSON.stringify({ ...config, meta: null, install: null });
-let empty: string | null = null;
+  JSON.stringify({ ...config, meta: null, install: null }, inOrder);
+let fresh: ProjectConfig | null = null;
 
 /**
  * Nobody has answered anything in it yet: a health score would rate the examples. Naming a new
@@ -14,4 +16,5 @@ let empty: string | null = null;
 export const untouched = (config: ProjectConfig): boolean =>
   Date.parse(config.meta.updatedAt) - Date.parse(config.meta.createdAt) <= 1 &&
   !config.meta.running &&
-  designOf(config) === (empty ??= designOf(createDefaultProject().config));
+  // A further cluster of a customer begins with other networks and names.
+  designOf(config) === designOf(begunWith(config, (fresh ??= createDefaultProject().config)));

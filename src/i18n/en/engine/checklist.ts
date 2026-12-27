@@ -302,6 +302,12 @@ export const checklist = {
       `Datacenter → Options → Migration Settings, or in /etc/pve/datacenter.cfg.${replication ? ' Storage replication uses this network too.' : ''}`,
   },
 
+  'cluster.vm-ids': {
+    title: 'Set the numbers for new VMs',
+    detail: (from: number, to: number) =>
+      `Proxmox VE then offers numbers from ${from} to ${to} for new VMs and containers, so that no other cluster of yours has them. Guests that are there keep theirs. In the GUI: Datacenter → Options → Next Free VMID Range.`,
+  },
+
   // ---------------------------------------------------------------- storage
   'storage.ceph-install': {
     title: 'Install Ceph on all servers',
@@ -541,6 +547,7 @@ export const checklist = {
     detail:
       'The cluster backs up with an API token that may only write backups to this datastore, never with root.',
     onPbs: '# on the Proxmox Backup Server',
+    spaceComment: '# the part of the datastore for this cluster',
     secretComment: '# shows the secret once: keep it in the vault',
     onPve: '# on the first server',
     passwordComment: '# asks for the token secret',

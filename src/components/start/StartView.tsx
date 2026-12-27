@@ -7,12 +7,17 @@ import {
   Waypoints,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { freeStart } from '../../engine/clusterFit.ts';
+import { createDefaultConfig } from '../../model/defaults.ts';
+import type { FreeStart } from '../../model/freeStart.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useOtherClusters } from '../customers/useFitClusters.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { toHash, type StartWith } from '../../lib/routes.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
-import { useAccess } from '../../store/access.ts';
+import { customerForNew, useAccess } from '../../store/access.ts';
 import type { Sample } from '../../model/samples.ts';
 import type { ServerState } from '../../lib/serverState.ts';
 import { MetaSchema } from '../../model/schema.ts';
@@ -61,7 +66,7 @@ export function StartView({
   onChoose: (what: StartWith) => void;
   /** The import has a page of its own. */
   onRunning: () => void;
-  onCreate: (answers: FirstAnswers) => void;
+  onCreate: (answers: FirstAnswers, free: FreeStart | null) => void;
   onSample: (sample: Sample) => void;
   onFiles: (files: CollectorText[]) => void;
   onBack: () => void;
@@ -69,6 +74,8 @@ export function StartView({
   const t = useT().projects.start;
   const { lost } = useT().selfBackup;
   const access = useAccess();
+  const { activeId } = useLibraryIndex();
+  const [customer, setCustomer] = useState(() => customerForNew(activeId, access) ?? '');
   const next = useRef<HTMLElement>(null);
   useEffect(() => {
     // On a phone it is below the ways.
@@ -90,7 +97,7 @@ export function StartView({
         )}
       </header>
       <FirstStepsHint />
-      <ForCustomer />
+      <ForCustomer onChange={setCustomer} />
       {first && hasService && isAdmin && access.customers.length < 2 && (
         <p className="text-sm">
           {t.customers}{' '}
@@ -161,7 +168,9 @@ export function StartView({
             {t.next[chosen].title}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t.next[chosen].text}</p>
-          {chosen === 'new' && <NewCluster suggestedName={suggestedName} onCreate={onCreate} />}
+          {chosen === 'new' && (
+            <NewCluster suggestedName={suggestedName} customer={customer} onCreate={onCreate} />
+          )}
           {chosen === 'sample' && <SampleList onPick={onSample} />}
           {chosen === 'file' && (
             <CollectorInput pasting={false} dropText={t.drop} onLoad={onFiles} />
@@ -175,12 +184,21 @@ export function StartView({
 /** The first questions of the design, asked before there is a project. */
 function NewCluster({
   suggestedName,
+  customer,
   onCreate,
 }: {
   suggestedName: string;
-  onCreate: (answers: FirstAnswers) => void;
+  /** Whose it will be; '' = without the service. */
+  customer: string;
+  onCreate: (answers: FirstAnswers, free: FreeStart | null) => void;
 }) {
-  const t = useT().projects.start;
+  const T = useT();
+  const t = T.projects.start;
+  const { others } = useOtherClusters(customer);
+  const free = useMemo(
+    () => (others.length > 0 ? freeStart(others, createDefaultConfig()) : null),
+    [others],
+  );
   const [purpose, setPurpose] = useState<FirstAnswers['purpose']>('production');
   const [servers, setServers] = useState<ServerState>('planned');
   return (
@@ -189,11 +207,24 @@ function NewCluster({
       <div className="flex flex-col gap-2">
         <ServerStateCards value={servers} onChange={setServers} />
       </div>
+      {free && (
+        <div className="rounded-sm border border-slate-300 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+          <p className="font-semibold">{T.fit.start.title}</p>
+          <p>
+            {T.fit.start.text(others.length)}{' '}
+            {T.fit.start.values(
+              `10.${free.net}.x.x`,
+              `${free.prefix}1, ${free.prefix}2`,
+              `${free.vmIds.from}–${free.vmIds.to}`,
+            )}
+          </p>
+        </div>
+      )}
       <NameForm
         focus={false}
         suggested={suggestedName}
         label={t.next.new.go}
-        onDone={(name) => onCreate({ name, purpose, servers })}
+        onDone={(name) => onCreate({ name, purpose, servers }, free)}
       />
     </div>
   );

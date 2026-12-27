@@ -1126,6 +1126,20 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **How the clusters of one customer fit together** (2026-12-28). One project stays one cluster, and the
+  daily work with several of them stays with the Proxmox Datacenter Manager. The page of a customer
+  with two projects compares their designs (`engine/clusterFit.ts`): VM IDs and names always, the
+  rest once somebody says how they are connected, as an address means nothing before. Ticks, the
+  connection and accepted findings stand with the customer (`lib/customerFit.ts`), need the right to
+  change them, and are in the log; who may not see every project reads only that some are missing.
+  A new project of such a customer begins with free networks, VLANs, names and VM IDs
+  (`model/freeStart.ts`) and still counts as untouched. New in the design: a range for the VM IDs
+  (`next-id`) and a namespace on the backup server (`model/pbsNamespace.ts`) with a token, rights and
+  jobs of its own. On a running cluster the namespace is one step of the change: the token and the
+  old backups stay. Without them, all scripts are as before, apart from one line: the backup script
+  no longer ends silently when the folder of a datastore is not there.
+  - _Later, when asked for:_ the Datacenter Manager as a device, moving a VM to another cluster, the
+    loss of a whole site, shared switches, racks and UPS, the comparison in the nightly report.
 - ✅ **Votes: what a QDevice costs with an odd number of servers** (2026-12-27). It holds one vote less
   than there are servers there, so without it all servers are needed. “Votes” says so in sight, with
   how many could fail without a QDevice. With servers in two rooms it is no warning, and it is offered

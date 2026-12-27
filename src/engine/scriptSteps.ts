@@ -32,6 +32,7 @@ const parts = (e: Engine): Record<ScriptStep, [title: string, steps: string[]][]
     cluster: [
       [c.cluster, ['cluster.create']],
       [c.options, ['cluster.migration-net', 'ha.policy']],
+      [c.vmIds, ['cluster.vm-ids']],
       [c.qdevice, ['cluster.qdevice']],
       [c.fabric, ['network.mesh']],
       [c.sdn, ['features.sdn']],

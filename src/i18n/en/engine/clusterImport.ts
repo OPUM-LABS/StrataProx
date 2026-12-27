@@ -211,6 +211,7 @@ export const clusterImport = {
     enterprise: 'Enterprise package repository',
     'no-subscription': 'No-subscription package repository',
   },
+  namespace: (name: string) => `The backups go to the namespace ${name}`,
   pbs: (server: string, encrypted: boolean) =>
     `Proxmox Backup Server at ${server}, ${encrypted ? 'encrypted' : 'without encryption'}`,
   pbsByName: (server: string) => `The backup server is set by name (${server}). Enter its IP.`,

@@ -105,6 +105,11 @@ export const journal = {
     customerRenamed: (a: string, d: string) => `Renamed a customer: ${a} is now ${d}`,
     customerMail: () => 'Changed who gets the nightly report of the customer',
     customerLogo: () => 'Changed the logo of the customer',
+    fitChanged: () =>
+      'Changed which clusters of the customer are compared, or how they are connected',
+    fitAccepted: () => 'Accepted that two clusters of the customer get in each other’s way',
+    fitTakenBack: () =>
+      'No longer accepts that two clusters of the customer get in each other’s way',
     projectMoved: (a: string) => `Moved a project to this customer${about(a)}`,
     connectionMoved: (a: string) => `Moved a connection to this customer${about(a)}`,
     projectAdded: (a: string) => `Added a project${about(a)}`,

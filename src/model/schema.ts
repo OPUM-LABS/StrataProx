@@ -390,6 +390,21 @@ export const DeviceAddressSchema = z.union([
 /** A NAS has one address, a SAN one per portal; missing entries are not decided yet. */
 const StorageAddressesSchema = z.array(DeviceAddressSchema).max(16).default([]);
 
+export const MAX_VMID = 999_999_999;
+export const VmIdRangeSchema = z
+  .object({ from: z.int().min(100).max(MAX_VMID), to: z.int().min(100).max(MAX_VMID) })
+  .refine((r) => r.from < r.to, { error: 'The first number has to be below the last one' });
+export type VmIdRange = z.infer<typeof VmIdRangeSchema>;
+
+/** As Proxmox Backup Server takes it: up to 7 parts, each as an ID. */
+export const PbsNamespaceSchema = z
+  .string()
+  .trim()
+  .max(100, { error: 'At most 100 characters' })
+  .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]{0,31}(\/[A-Za-z0-9_][A-Za-z0-9._-]{0,31}){0,6}$/, {
+    error: 'Letters, digits, dots, dashes or underscores',
+  });
+
 export const ClusterSchema = z.object({
   deployment: z.enum(['standalone', 'cluster']),
   nodeCount: z.number().int().min(1).max(MAX_NODES),
@@ -407,6 +422,11 @@ export const ClusterSchema = z.object({
   /** The one switch without a second NIC; null = the switch in its room. Added in v1.14. */
   qdeviceUplink: UplinkSwitchSchema.nullable().default(null),
   clusterName,
+  /**
+   * Numbers for the VMs and containers of this cluster, so that no other one has them (v2.2).
+   * Missing = from 100 on, as Proxmox VE does it.
+   */
+  vmIds: VmIdRangeSchema.optional(),
   /** Added in v1.3; older projects get "not specified" on load. */
   compute: ComputeSchema.default(() => ({ ...DEFAULT_COMPUTE })),
 });
@@ -1176,6 +1196,11 @@ export const BackupSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]{2,31}$/)
     .optional(),
+  /**
+   * The part of the datastore for this cluster (v2.2), `a/b` below another; missing = the whole of
+   * it. Two clusters with one datastore need one each, as backups are told apart by the VM ID.
+   */
+  pbsNamespace: PbsNamespaceSchema.optional(),
   /** Its name among the storages of a cluster that was read (v2.2); missing = `pbs1`. */
   pbsStorage: StorageIdSchema.optional(),
   offsiteCopy: z.boolean(),

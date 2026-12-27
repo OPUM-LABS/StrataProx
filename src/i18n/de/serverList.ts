@@ -2,7 +2,14 @@ import type { serverList as en } from '../en/serverList.ts';
 import type { Translation } from '../types.ts';
 
 export const serverList: Translation<typeof en> = {
-  basics: { purpose: 'Wofür', state: 'Die Server sind' },
+  basics: {
+    purpose: 'Wofür',
+    state: 'Die Server sind',
+    vmIds: 'VM-IDs (optional)',
+    vmIdsHint:
+      'Die Nummern, die neue VMs und Container bekommen. Bei mehreren Clustern hat jeder seinen eigenen Bereich: Dann kann eine VM in einen anderen umziehen, und Backups kommen sich nie in die Quere. Leer: ab 100, wie Proxmox VE es macht. Vorhandene Gäste behalten ihre Nummer.',
+    vmIdsExample: 'z. B. 2000-2999',
+  },
   clusterName: 'Cluster-Namen ändern',
   single: 'Ein Server, kein Cluster',
   add: 'Server hinzufügen',

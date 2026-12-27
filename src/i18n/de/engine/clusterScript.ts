@@ -25,6 +25,7 @@ export const clusterScript: Translation<typeof en> = {
   sections: {
     cluster: 'Cluster',
     options: 'Cluster-Optionen',
+    vmIds: 'Nummern der VMs',
     joins: 'Server im Cluster',
     ceph: 'Ceph',
     osds: 'Ceph-OSDs und Pool',

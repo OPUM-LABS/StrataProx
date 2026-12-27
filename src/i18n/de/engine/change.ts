@@ -664,6 +664,16 @@ export const change: Translation<typeof en> = {
       detail:
         'Die eigenen E-Mails von Ceph brauchen den SMTP-Server, den das Ziel nicht mehr nutzt.',
     },
+    pbsNamespace: {
+      title: (space) => `Backups in den Namespace ${space} schicken`,
+      titleOff: 'Backups in den Datastore selbst schicken',
+      detail:
+        'Die bisherigen Backups bleiben, wo sie sind, neue gehen an den neuen Ort. Das erste jedes Gastes liest alles, braucht aber kaum mehr Platz, da der Datastore gleiche Daten nur einmal hält. In der Liste der Backups zeigt Proxmox VE dann nur den neuen Ort: Um ein älteres wiederherzustellen, sieh in der Weboberfläche des Backup-Servers nach oder stell kurz den alten Ort wieder ein. Sobald kein altes Backup mehr gebraucht wird, lösch sie dort.',
+      onPbs: '# auf dem Backup-Server',
+      onPve: '# auf einem Server des Clusters',
+      status: '# muss „active“ sagen',
+      runNow: '# danach Rechenzentrum → Backup → Jetzt ausführen, und schauen, ob es gut endet',
+    },
     pbsOff: {
       title: 'Proxmox Backup Server ausser Betrieb nehmen',
       detail:

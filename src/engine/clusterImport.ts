@@ -23,7 +23,7 @@ import {
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { withChannels } from './notifications.ts';
 import { z } from 'zod';
-import { BackupSchema, CephSchema } from '../model/schema.ts';
+import { BackupSchema, CephSchema, PbsNamespaceSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
@@ -1722,6 +1722,14 @@ class Importer {
       backup.encrypt = target.props['encryption-key'] !== undefined;
       const store = BackupSchema.shape.datastore.safeParse(target.props.datastore);
       if (store.success && store.data && store.data !== 'store1') backup.datastore = store.data;
+      const space = PbsNamespaceSchema.safeParse(target.props.namespace);
+      if (space.success) {
+        backup.pbsNamespace = space.data;
+        this.add('found', 'backup', t.namespace(space.data), {
+          step: 'backup',
+          field: 'backup.pbsNamespace',
+        });
+      }
       this.add('found', 'backup', t.pbs(server || '?', backup.encrypt), to);
       const size = this.sizeOf(target.id);
       if (size > 0) {

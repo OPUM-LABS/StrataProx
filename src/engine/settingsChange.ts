@@ -1,11 +1,19 @@
 import { allNodes } from './networkRenderer.ts';
 import { upsForServers } from '../model/ups.ts';
-import { plannedJobs, storageTargets } from '../model/backupTargets.ts';
+import { plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { failureMail, goneTargets } from './notifications.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../model/derive.ts';
+import { pbsSpace } from '../model/pbsNamespace.ts';
+import {
+  backupRoom,
+  derive,
+  pbsStore,
+  qdeviceRoom,
+  storageRoom,
+  switchRoom,
+} from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { sendsMetrics } from './monitoring.ts';
 import { osdLayout } from './cephCapacity.ts';
@@ -18,6 +26,26 @@ export function withoutUps(before: ProjectConfig, after: ProjectConfig): number[
   const now = on(after);
   const left = allNodes(after).map((n) => n.index);
   return [...on(before)].filter((n) => !now.has(n) && left.includes(n));
+}
+
+/** The same datastore, another part of it: only new backups go there, everything else stays. */
+export const movesInDatastore = (before: ProjectConfig, after: ProjectConfig): boolean =>
+  usesPbs(before) &&
+  usesPbs(after) &&
+  before.backup.pbsAddress === after.backup.pbsAddress &&
+  pbsStore(before) === pbsStore(after) &&
+  pbsSpace(before) !== pbsSpace(after);
+
+/**
+ * The target as its steps are compared with the cluster: that one keeps its token and its jobs on
+ * the backup server, so a step of its own makes the namespace and sends the backups there.
+ */
+export function withOldNamespace(before: ProjectConfig, after: ProjectConfig): ProjectConfig {
+  if (!movesInDatastore(before, after)) return after;
+  const backup = { ...after.backup };
+  delete backup.pbsNamespace;
+  const { pbsNamespace } = before.backup;
+  return { ...after, backup: { ...backup, ...(pbsNamespace ? { pbsNamespace } : {}) } };
 }
 
 /**
@@ -44,6 +72,7 @@ export type SettingArea =
   | 'otherBackupOff'
   | 'offsiteOff'
   | 'encryptionOff'
+  | 'pbsNamespace'
   | 'monitoringOff'
   | 'upsOff'
   | 'upsRoomOff'
@@ -117,6 +146,7 @@ export function diffSettings(
   if (was.usesOther && !now.usesOther) changes.push('otherBackupOff');
   if (was.hasBackup && now.hasBackup && b.offsiteCopy && !a.offsiteCopy) changes.push('offsiteOff');
   if (was.usesPbs && now.usesPbs && b.encrypt && !a.encrypt) changes.push('encryptionOff');
+  if (movesInDatastore(before, after)) changes.push('pbsNamespace');
 
   // Sending figures is replaced by its step; only a way that is no longer used is removed.
   const watched = before.monitoring.system;

@@ -1,4 +1,5 @@
 import { derive, pbsStore } from '../model/derive.ts';
+import { namespaceCommand, pbsLevels, pbsToken } from '../model/pbsNamespace.ts';
 import { deviceName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -6,9 +7,6 @@ import type { ProjectConfig } from '../model/schema.ts';
 import { generateChecklist } from './checklistGenerator.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
-
-/** The cluster's token: the one whose secret the app hands to the cluster script. */
-export const PBS_CLUSTER_TOKEN = 'pve@pbs!cluster';
 
 /**
  * Backup server script (PLAN.md v1.25), run on the Proxmox Backup Server once it is
@@ -62,6 +60,11 @@ export function renderPbsScript(
 ): SetupScript | null {
   if (!derive(config).usesPbs) return null;
   const store = pbsStore(config);
+  /** The one whose secret the app hands to the cluster script. */
+  const own = pbsToken(config);
+  const levels = pbsLevels(config);
+  /** Where its backups lie below the datastore. */
+  const space = levels.map((l) => `/ns/${l.name}`).join('');
   const t = MESSAGES[locale].engine.pbsScript;
   const base = MESSAGES[locale].engine.script;
   const m = t.msg;
@@ -86,21 +89,21 @@ export function renderPbsScript(
     if (token) {
       const id = `${token[1]}!${token[2]}`;
       const app =
-        id === PBS_CLUSTER_TOKEN
+        id === own
           ? [
               '  CHANGES=$((CHANGES + 1))',
               `  ${msg(base.msg.running, sq(line))}`,
               `  SECRET="$(${line} | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"`,
-              `  if [ -z "$SECRET" ]; then fail ${sq(m.tokenUnread)}; fi`,
+              `  if [ -z "$SECRET" ]; then fail ${sq(m.tokenUnread(own))}; fi`,
               `  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")`,
               `  ${msg(m.tokenKept)}`,
             ]
           : [`  ${msg(m.tokenByHand, sq(id), sq(line))}`];
       return [
-        ...(id === PBS_CLUSTER_TOKEN
+        ...(id === own
           ? [
               '# A cluster that was set up anew does not know the secret of the token that is here.',
-              `if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens ${token[1]}' '${token[2]}"' && confirm ${sq(t.askNewSecret)}; then`,
+              `if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens ${token[1]}' '${token[2]}"' && confirm ${sq(t.askNewSecret(own))}; then`,
               `  run ${PBM} user delete-token ${token[1]} ${token[2]}`,
               'fi',
             ]
@@ -120,6 +123,8 @@ export function renderPbsScript(
     const gc = /datastore update (\S+) --gc-schedule '([^']+)'/.exec(line);
     // One of another name does the same for this datastore.
     const job = /^\S+ (?:prune|verify)-job create \S+ --store (\S+)/.exec(line)?.[1];
+    // Of a part of it, only one for the same part.
+    const part = / --ns (\S+)/.exec(line)?.[1];
     const [list, patterns, name] = acl
       ? [
           'acl list',
@@ -130,13 +135,21 @@ export function renderPbsScript(
         ? [
             `${created[1]} list`,
             [
+              ...(part ? [`"ns":"${part}"`] : []),
               job
                 ? `"store":"${job}"`
                 : `"${created[1] === 'user' ? 'userid' : /-job$/.test(created[1]!) ? 'id' : 'name'}":"${created[2]}"`,
             ],
             `${created[1]} ${created[2]}`,
           ]
-        : [`datastore show ${gc?.[1]}`, [`"gc-schedule":"${gc?.[2]}"`], `gc-schedule ${gc?.[2]}`];
+        : [
+            `datastore show ${gc?.[1]}`,
+            [
+              // It counts for the whole datastore: with other clusters in it, the first one decides.
+              levels.length > 0 ? '"gc-schedule":' : `"gc-schedule":"${gc?.[2]}"`,
+            ],
+            `gc-schedule ${gc?.[2]}`,
+          ];
     return [
       `if pbs_has ${sq(list)} ${patterns.map(sq).join(' ')}; then`,
       `  ${msg(m.exists, sq(name))}`,
@@ -274,7 +287,7 @@ export function renderPbsScript(
     'fi',
     ...section(t.sections.datastore),
     '# owners DIR: the file with the owner of every backed-up guest there, in every namespace.',
-    'owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }',
+    'owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null || true; }',
     '# keep_old: from now on pruning waits.',
     'keep_old() {',
     '  REUSED=1',
@@ -284,7 +297,7 @@ export function renderPbsScript(
     `  ${msg(m.exists, '"datastore $NAME"')}`,
     '  # It can lie somewhere else.',
     `  STORE="$(${PBM} datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"`,
-    '  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d \' \')"',
+    `  OLD="$(owners "$ROOT$STORE${space}" | wc -l | tr -d ' ')"`,
     '  # The backups of a cluster that was lost, on a server that was not.',
     `  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi`,
     'elif [ -d "$ROOT$STORE/.chunks" ]; then',
@@ -339,12 +352,19 @@ export function renderPbsScript(
   }
   out.push(
     ...section(t.sections.access),
+    ...levels.flatMap((l) => [
+      `if [[ "$(proxmox-backup-debug api get "/admin/datastore/$NAME/namespace" --output-format json 2>/dev/null | tr -d ' \\n' || true)" == *'"ns":"${l.full}"'* ]]; then`,
+      `  ${msg(m.exists, sq(`namespace ${l.full}`))}`,
+      'else',
+      `  run ${namespaceCommand(config, l)}`,
+      'fi',
+    ]),
     ...commands('backup.pbs-connect')
       .filter((l) => !l.includes(' cert info'))
       .flatMap(guarded),
     '# The cluster only sees backups that belong to its token. Those of a lost one can belong to',
     '# another; those of a second cluster on this server do, too, so every owner is asked about.',
-    `OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^${PBS_CLUSTER_TOKEN} ' | sort || true)"`,
+    `OTHERS="$(owners "$ROOT$STORE${space}" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^${own} ' | sort || true)"`,
     'for owner in $(printf \'%s\\n\' "$OTHERS" | cut -d" " -f1 | uniq); do',
     `  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"`,
     `  if [ "$APPLY" -eq 0 ]; then ${msg(m.ownerOther, '"$N"', '"$owner"')}; continue; fi`,
@@ -354,7 +374,7 @@ export function renderPbsScript(
     '    group="${path%/owner}"; id="${group##*/}"; group="${group%/*}"; type="${group##*/}"',
     '    # ns/a/ns/b/vm/100/owner: the namespace a/b.',
     '    space="$(printf \'%s/\' "${group%"$type"}" | sed \'s|ns/||g; s|/*$||\')"',
-    `    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner ${sq(PBS_CLUSTER_TOKEN)} \${space:+--ns "$space"} </dev/null`,
+    `    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner ${sq(own)} \${space:+--ns "$space"} </dev/null`,
     '  done <<<"$OTHERS"',
     'done',
     ...section(t.sections.jobs),

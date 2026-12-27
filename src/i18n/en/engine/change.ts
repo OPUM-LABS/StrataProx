@@ -659,6 +659,16 @@ export const change = {
       title: 'Switch off the Ceph e-mail alerts',
       detail: "Ceph's own e-mails need the SMTP server, which the target no longer uses.",
     },
+    pbsNamespace: {
+      title: (space: string) => `Send the backups to the namespace ${space}`,
+      titleOff: 'Send the backups to the datastore itself',
+      detail:
+        'The backups made so far stay where they are, and new ones go to the new place. The first one of each guest reads everything, but takes little more space, as the datastore keeps the same data only once. In the list of backups, Proxmox VE then only shows the new place: to restore an older one, look at it in the web interface of the backup server, or set the old place again for a moment. Once no old backup is needed any more, delete them there.',
+      onPbs: '# on the backup server',
+      onPve: '# on one server of the cluster',
+      status: '# has to say “active”',
+      runNow: '# then Datacenter → Backup → Run now, and look whether it ends well',
+    },
     pbsOff: {
       title: 'Take the Proxmox Backup Server out of use',
       detail:

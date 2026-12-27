@@ -20,6 +20,7 @@ import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts'
 import type { Right } from '../src/lib/rights.ts';
 import type { ProjectInfo, StoredProject, User } from '../src/lib/serviceTypes.ts';
 import { customerApi, type CustomerContext } from './customerApi.ts';
+import { isCompared, parseFitChange, type CustomerFit } from '../src/lib/customerFit.ts';
 import type { Customers } from './customers.ts';
 import type { Presence } from './presence.ts';
 import { connectionsIn } from './projects.ts';
@@ -296,6 +297,18 @@ function projectApi(
     ...(who && scope.notes(info.id) && { by: who }),
     ...{ customer: customerOf(info.id), right: scope.project(info.id) ?? undefined },
   });
+  /** Of projects they may not see, they hear no more than that there are some. */
+  const fitFor = (customer: string, fit: CustomerFit | undefined): CustomerFit | undefined => {
+    const theirs = p.ids().filter((x) => customerOf(x) === customer);
+    const hidden = theirs.some((x) => !scope.project(x) && isCompared(fit, customer, x));
+    // One that went to another customer is no longer told either.
+    const seen = Object.entries(fit?.projects ?? {}).filter(
+      ([x]) => theirs.includes(x) && scope.project(x),
+    );
+    const projects = Object.fromEntries(seen);
+    if (!hidden) return fit && { ...fit, ...(fit.projects && { projects }) };
+    return { ...{ projects, partial: true }, ...(fit?.link && { link: fit.link }) };
+  };
   if (path === '') {
     if (given) return null;
     const { projects, deleted, purged, version, service } = p.list();
@@ -314,8 +327,8 @@ function projectApi(
       customers: customers
         .list()
         .filter((c) => scope.seesCustomer(c.id))
-        .map(({ id, name, logo }) => ({
-          ...{ id, name, logo },
+        .map(({ id, name, logo, fit }) => ({
+          ...{ id, name, logo, fit: fitFor(id, fit) },
           right: scope.customer(id) ?? undefined,
         })),
     });
@@ -504,6 +517,16 @@ async function answer(
       const given = body === null ? null : givenIn(body);
       const r = await backupApi(asked.backup, saved[1] ?? '', given);
       return r && json('error' in r ? 400 : 200, r);
+    }
+    const fit = /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/.exec(path)?.[1];
+    if (fit) {
+      if (body === null) return null;
+      if (!scope.seesCustomer(fit)) throw new ServiceError('notFound');
+      if (scope.customer(fit) !== 'edit') throw new ServiceError('denied');
+      const change = parseFitChange(givenIn(body));
+      if (!change) throw new ServiceError('input');
+      customers.setFit(fit, change, by ?? '');
+      return json(200, {});
     }
     const picture = /^\/api\/customer-logo\/(own|[0-9a-f]{12})$/.exec(path)?.[1];
     if (picture) {

@@ -91,7 +91,7 @@ esac`,
     case "$2" in */storage/pbs1/content) [ -e "$S/no-backups-list" ] && exit 1; cat "$S/backups" 2>/dev/null || echo '[]'; exit 0 ;; esac
     if [ "$2" != /cluster/options ]; then
       printf '['; grep -F "$2 " "$S/objects" 2>/dev/null | cut -d' ' -f2- | paste -sd, - ; printf ']'; exit 0; fi
-    printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
+    printf '{"migration":%s,"ha":%s%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" "$(cat "$S/next-id" 2>/dev/null)" ;;
   create) log "$@"; path="$2"
     case "$path" in /cluster/sdn/zones|/cluster/sdn/vnets) touch "$S/unapplied" ;; esac
     case "$path" in /cluster/notifications/endpoints/*)
@@ -103,6 +103,7 @@ esac`,
   set) log "$@"; [ "$2" != /cluster/firewall/options ] || sed -i.old "s/^enable: .*/enable: $4/" "$STRATAPROX_ROOT/etc/pve/firewall/cluster.fw"; [ "$2" != /cluster/sdn ] || rm -f "$S/unapplied"
     if [ "$2" = /access/password ]; then mkdir -p "$STRATAPROX_ROOT/etc/pve/priv"; echo "\${4%@*}:hash:" >> "$STRATAPROX_ROOT/etc/pve/priv/shadow.cfg"; fi
     case "\${4:-}" in
+      lower=*) n="\${4#lower=}"; printf ',"next-id":{"lower":"%s","upper":"%s"}' "\${n%%,*}" "\${n##*=}" > "$S/next-id" ;;
       secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
       shutdown_policy=*) printf '{"shutdown_policy": "%s"}' "\${4#*=}" > "$S/ha" ;;
     esac ;;

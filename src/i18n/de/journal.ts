@@ -103,6 +103,11 @@ export const journal: Translation<typeof en> = {
     customerRenamed: (a, d) => `Hat einen Kunden umbenannt: ${a} heisst jetzt ${d}`,
     customerMail: () => 'Hat geändert, wer den nächtlichen Bericht des Kunden bekommt',
     customerLogo: () => 'Hat das Logo des Kunden geändert',
+    fitChanged: () =>
+      'Hat geändert, welche Cluster des Kunden verglichen werden oder wie sie verbunden sind',
+    fitAccepted: () => 'Hat akzeptiert, dass sich zwei Cluster des Kunden in die Quere kommen',
+    fitTakenBack: () =>
+      'Akzeptiert nicht mehr, dass sich zwei Cluster des Kunden in die Quere kommen',
     projectMoved: (a) => `Hat ein Projekt zu diesem Kunden verschoben${about(a)}`,
     connectionMoved: (a) => `Hat eine Verbindung zu diesem Kunden verschoben${about(a)}`,
     projectAdded: (a) => `Hat ein Projekt hinzugefügt${about(a)}`,

@@ -1,6 +1,13 @@
 /** Design → Servers. */
 export const serverList = {
-  basics: { purpose: 'Used for', state: 'The servers are' },
+  basics: {
+    purpose: 'Used for',
+    state: 'The servers are',
+    vmIds: 'VM IDs (optional)',
+    vmIdsHint:
+      'The numbers new VMs and containers get. With several clusters, each has its own range: then a VM can move to another one, and backups never meet. Empty: from 100 on, as Proxmox VE does it. Guests that are there keep their number.',
+    vmIdsExample: 'e.g. 2000-2999',
+  },
   clusterName: 'Change the cluster name',
   single: 'One server, no cluster',
   add: 'Add a server',

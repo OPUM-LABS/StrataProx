@@ -202,7 +202,8 @@ docker compose logs strataprox              # shows the setup code
 - **Several customers and people, self-hosted only:** projects belong to customers, and each person sees and changes only
   the customers and projects you choose. The rights of a colleague can be copied. Two people can work in one project at the
   same time. Each customer has a page with their logo, what needs you and what happened last, and can get a report by
-  email of their own.
+  email of their own. It also says whether their clusters fit together: addresses, networks, VM IDs and one backup server for
+  all of them.
 - **Its own backup, self-hosted only:** StrataProx backs itself up every night into an encrypted file, with a copy on another
   computer, and brings back all of it or [only what you choose](service/docs/back-up-strataprox.md).
 - **Log, self-hosted only:** who did what and when, for a year, also what somebody tried and may not do.

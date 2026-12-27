@@ -80,6 +80,15 @@ describe('settings an import takes over', () => {
     expect(config.backup.features.gpuPassthrough).toBe(true);
   });
 
+  it('takes the part of the datastore that the backups go to', () => {
+    const { config, texts } = run((r) => {
+      r.storage.storageCfg = r.storage.storageCfg.replace(/^pbs: \S+\n/m, (l: string) => `${l}\tnamespace sites/north\n`); // prettier-ignore
+    });
+    expect(config.backup.pbsNamespace).toBe('sites/north');
+    expect(texts('found').join()).toContain('namespace sites/north');
+    expect(run().config.backup.pbsNamespace).toBeUndefined();
+  });
+
   it('takes the size of the backup storage from the servers', () => {
     const { config, texts } = run((r) => {
       const id = /^pbs: (\S+)/m.exec(r.storage.storageCfg)![1];

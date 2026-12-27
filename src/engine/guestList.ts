@@ -6,7 +6,7 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Guest, GuestKind } from '../model/guests.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ProjectConfig, VmIdRange } from '../model/schema.ts';
 import { liveCluster } from './liveCluster.ts';
 import { isOld, OLD_CPU } from './rules/live.rules.ts';
 import { addressList } from './addressPlan.ts';
@@ -30,11 +30,22 @@ import { derive } from '../model/derive.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
 
-/** The first free ID, from 100 for VMs and 200 for containers. */
-export function nextGuestId(used: Iterable<number>, kind: GuestKind): number {
+/**
+ * The first free ID, from 100 for VMs and 200 for containers; the same within the numbers of the
+ * cluster, where it has some of its own.
+ */
+export function nextGuestId(used: Iterable<number>, kind: GuestKind, range?: VmIdRange): number {
   const taken = new Set([...used, ...TEMPLATE_IDS]);
-  let id = GUEST_DEFAULTS[kind].id;
+  const { id: first } = GUEST_DEFAULTS[kind];
+  const from = range ? range.from + first - 100 : first;
+  let id = range && from > range.to ? range.from : from;
   while (taken.has(id)) id++;
+  // The numbers are used up: any free one of them before one beyond.
+  if (range && id > range.to) {
+    let early = range.from;
+    while (early <= range.to && taken.has(early)) early++;
+    if (early <= range.to) return early;
+  }
   return id;
 }
 
@@ -64,13 +75,14 @@ export function newGuest(
   kind: GuestKind,
   guests: readonly Guest[],
   liveIds: readonly number[] = [],
+  range?: VmIdRange,
 ): Guest {
   const defaults = GUEST_DEFAULTS[kind];
   return {
     kind,
     ...defaults,
     ...madeOf(kind),
-    id: nextGuestId([...guests.map((g) => g.id), ...liveIds], kind),
+    id: nextGuestId([...guests.map((g) => g.id), ...liveIds], kind, range),
     name: freeGuestName(defaults.name, guests),
     purpose: '',
     storage: '',
@@ -103,10 +115,11 @@ export function copyGuest(
   guest: Guest,
   guests: readonly Guest[],
   liveIds: readonly number[] = [],
+  range?: VmIdRange,
 ): Guest {
   return {
     ...guest,
-    id: nextGuestId([...guests.map((g) => g.id), ...liveIds], guest.kind),
+    id: nextGuestId([...guests.map((g) => g.id), ...liveIds], guest.kind, range),
     name: freeGuestName(guest.name, guests),
     address: '',
     gateway: '',

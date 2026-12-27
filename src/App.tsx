@@ -1,3 +1,4 @@
+import type { FreeStart } from './model/freeStart.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HomeView } from './components/home/HomeView.tsx';
@@ -225,9 +226,10 @@ export default function App() {
     setDeployMode('app');
     navigate({ view: 'output', tab: 'node' });
   }, [route.view, navigate]);
-  const createProject = (answers: FirstAnswers) => {
+  const createProject = (answers: FirstAnswers, free: FreeStart | null) => {
     // On to the first question that the start page has not asked.
-    if (openNew(namedProject(answers)).ok) showField('servers', 'cluster.nodeCount');
+    if (openNew(namedProject(answers, new Date(), free)).ok)
+      showField('servers', 'cluster.nodeCount');
   };
   const pickSample = (sample: Sample) => {
     const project = sample.build();

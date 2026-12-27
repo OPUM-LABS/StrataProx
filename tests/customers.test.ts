@@ -379,3 +379,59 @@ describe('a StrataProx of before', () => {
     expect(existsSync(join(dir, 'format.new'))).toBe(false);
   });
 });
+
+describe('how the clusters of a customer fit together', () => {
+  const path = () => `/api/customer-fit/${nord}`;
+  const fitOf = async (rights: Rights | 'admin', id = nord) =>
+    ((await ask(rights, '/api/projects')).json.customers as { id: string; fit?: object }[]).find(
+      (c) => c.id === id,
+    )?.fit;
+
+  it('is kept with the customer, for everybody who may edit them', async () => {
+    const edit: Rights = { customers: { [nord]: 'edit' } };
+    expect((await ask(edit, path(), { link: 'line' })).status).toBe(200);
+    expect((await ask(edit, path(), { projects: { [NORD]: false } })).status).toBe(200);
+    await ask(edit, path(), { accept: { key: 'host', print: 'abc1' } }, 'Petra');
+    expect(await fitOf(edit)).toMatchObject({
+      link: 'line',
+      projects: { [NORD]: false },
+      accepted: { host: { print: 'abc1', by: 'Petra' } },
+    });
+    await ask(edit, path(), { accept: { key: 'host', print: null } });
+    expect(await fitOf(edit)).toMatchObject({ link: 'line', accepted: {} });
+    // Still there after a restart.
+    expect(new Customers(dir).list().find((c) => c.id === nord)?.fit?.link).toBe('line');
+  });
+
+  it('is not changed by somebody who may only look, and not seen by others', async () => {
+    expect((await ask({ customers: { [nord]: 'view' } }, path(), { link: 'lan' })).status).toBe(
+      403,
+    );
+    expect((await ask({ customers: { [sued]: 'edit' } }, path(), { link: 'lan' })).status).toBe(
+      404,
+    );
+    for (const bad of [{}, { link: 'wifi' }, { projects: { x: true } }, { accept: { key: 1 } }])
+      expect((await ask('admin', path(), bad)).status, JSON.stringify(bad)).toBe(400);
+    expect(await fitOf('admin')).toBeUndefined();
+  });
+
+  it('says that not everything was compared, without naming the project', async () => {
+    customers.giveProject(OFFICE, nord);
+    await ask('admin', path(), { projects: { [OFFICE]: true }, link: 'lan' });
+    const some: Rights = { customers: { [nord]: 'edit' }, projects: { [OFFICE]: 'none' } };
+    const fit = await fitOf(some);
+    expect(fit).toMatchObject({ partial: true, link: 'lan' });
+    expect(JSON.stringify(fit)).not.toContain(OFFICE);
+    // One that is left out is not missing.
+    await ask('admin', path(), { projects: { [OFFICE]: false } });
+    expect(await fitOf(some)).not.toHaveProperty('partial');
+  });
+
+  it('forgets a project that goes to another customer', async () => {
+    expect((await ask('admin', path(), { projects: { [SUED]: true } })).status).toBe(400);
+    await ask('admin', path(), { projects: { [NORD]: true } });
+    expect(await fitOf('admin')).toEqual({ projects: { [NORD]: true } });
+    customers.giveProject(NORD, sued);
+    expect(await fitOf('admin')).toEqual({ projects: {} });
+  });
+});

@@ -43,6 +43,14 @@ export const backups: Translation<typeof en> = {
     'Mit beiden geht eine zweite NIC an den anderen Switch; so schneidet ihn ein Switch-Ausfall nicht ab.',
   address: 'Adresse',
   size: 'Grösse (TB)',
+  namespace: {
+    label: 'Namespace (optional)',
+    hint: 'Der Teil des Datastores für diesen Cluster. Backups werden nur nach der VM-ID unterschieden, darum brauchen zwei Cluster in einem Datastore je einen Namespace. Der Cluster bekommt dann auch einen eigenen Token und eigene Jobs auf dem Backup-Server.',
+    none: 'keiner',
+    shared: (clusters) =>
+      `${clusters} schreibt an denselben Ort: VMs mit derselben ID würden ihre Backups mischen.`,
+    take: (name) => `Namespace ${name} nehmen`,
+  },
   sizeHint: 'Nutzbarer Platz für die Backups, falls bekannt.',
   encrypt: 'Backups verschlüsseln',
   encryptHint:

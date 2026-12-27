@@ -37,6 +37,14 @@ export const backups = {
     'With both, a second NIC goes to the other switch, so a switch failure does not cut it off.',
   address: 'Address',
   size: 'Size (TB)',
+  namespace: {
+    label: 'Namespace (optional)',
+    hint: 'The part of the datastore for this cluster. Backups are told apart by the VM ID only, so two clusters in one datastore need a namespace each. The cluster then also gets a token and jobs of its own on the backup server.',
+    none: 'none',
+    shared: (clusters: string) =>
+      `${clusters} writes into the same place: VMs with the same ID would mix their backups.`,
+    take: (name: string) => `Use the namespace ${name}`,
+  },
   sizeHint: 'Usable space for the backups, if known.',
   encrypt: 'Encrypt the backups',
   encryptHint:

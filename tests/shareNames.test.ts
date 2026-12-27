@@ -86,7 +86,7 @@ const GOES = [
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
   'backup.product',
-  ...['backup.pbsStorage', 'backup.jobs[].id'],
+  ...['backup.pbsStorage', 'backup.pbsNamespace', 'backup.jobs[].id'],
   ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],
   ...['operations.adjusted{}.who', 'operations.adjusted{}.note', 'operations.own[].id'],
   ...['operations.own[].title', 'operations.own[].text', 'operations.own[].commands'],
@@ -140,6 +140,7 @@ function named(): ProjectConfig {
   c.backup.datastore = 'zebra-backups';
   c.backup.product = 'Zebra Backup';
   c.backup.pbsStorage = 'zebra-pbs';
+  c.backup.pbsNamespace = 'zebra/north';
   storage.extra = [
     {
       ...{ id: 'zebra-nas', kind: 'shared-file', fileProtocol: 'nfs', blockProtocol: 'iscsi' },

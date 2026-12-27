@@ -23,8 +23,8 @@ export const pbsScript = {
   copySecret: 'Copy the value above now: it is shown only this once. Then press Enter.',
   askSystemDisk: 'Create the datastore on the system disk anyway?',
   askReuse: 'Use this datastore again, with all backups in it?',
-  askNewSecret:
-    'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.',
+  askNewSecret: (token: string) =>
+    `The token ${token} is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.`,
   askOwner:
     'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.',
   askPrune:
@@ -40,8 +40,8 @@ export const pbsScript = {
       '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.',
     tokenKept:
       '= The token is made. The app hands its secret to the cluster script; it is not shown here.',
-    tokenUnread:
-      'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.',
+    tokenUnread: (token: string) =>
+      `The secret of the new token could not be read. Delete the token ${token} in the web interface and run this step again.`,
     tokenByHand:
       '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s',
     reposDone: '= The free repository is set up.',

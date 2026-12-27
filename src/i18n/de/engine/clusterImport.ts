@@ -204,6 +204,7 @@ export const clusterImport: Translation<typeof en> = {
     enterprise: 'Enterprise-Paketquelle',
     'no-subscription': 'No-Subscription-Paketquelle',
   },
+  namespace: (name) => `Die Backups gehen in den Namespace ${name}`,
   pbs: (server, encrypted) =>
     `Proxmox Backup Server unter ${server}, ${encrypted ? 'verschlüsselt' : 'ohne Verschlüsselung'}`,
   pbsByName: (server) =>

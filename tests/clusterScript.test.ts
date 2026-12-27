@@ -97,6 +97,20 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     });
   }
 
+  it('gives new guests the numbers of this cluster, once', () => {
+    const c = sample('ceph-3-node');
+    c.cluster.vmIds = { from: 2000, to: 2999 };
+    box = clusterSandbox(script(c));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    box.run(['--apply'], YES);
+    // Proxmox VE counts the upper end as the first one that is not used.
+    const set = 'pve1: pvesh set /cluster/options --next-id lower=2000,upper=3000';
+    expect(box.log().filter((l) => l.includes('next-id'))).toEqual([set]);
+    box.run(['--apply'], YES);
+    expect(box.log().filter((l) => l.includes('next-id'))).toEqual([set]);
+  });
+
   it('creates the cluster, stops for the joins, then sets up Ceph; a second run changes nothing', () => {
     box = clusterSandbox(script(sample('ceph-3-node')));
     const dry = box.run([]);

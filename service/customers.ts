@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { OWN_CUSTOMER, type Customer } from '../src/lib/rights.ts';
+import { withFitChange, type CustomerFit, type FitChange } from '../src/lib/customerFit.ts';
 import { CUSTOMER_LOGO_MAX } from '../src/lib/customerLogo.ts';
 import type { CustomerMail } from '../src/lib/serviceTypes.ts';
 import { ADDRESS } from '../src/lib/mailAddress.ts';
@@ -19,6 +20,8 @@ interface Kept extends Customer {
   mail?: CustomerMail;
   /** Names the picture beside this file; another one has another name. */
   logo?: string;
+  /** How their clusters get along. */
+  fit?: CustomerFit;
 }
 interface File {
   version: 1;
@@ -81,12 +84,13 @@ export class Customers {
   }
 
   /** All of them, the own one first, then by name. */
-  list(): (Customer & { mail?: CustomerMail; logo?: string })[] {
+  list(): (Customer & { mail?: CustomerMail; logo?: string; fit?: CustomerFit })[] {
     return this.data.customers
-      .map(({ id, name, mail, logo }) => ({
+      .map(({ id, name, mail, logo, fit }) => ({
         ...{ id, name },
         ...(mail && { mail }),
         ...(logo && { logo }),
+        ...(fit && { fit }),
       }))
       .sort(
         (a, b) =>
@@ -153,6 +157,20 @@ export class Customers {
     });
   }
 
+  /** What somebody says about how the clusters of this customer get along. */
+  setFit(id: string, change: FitChange, by: string) {
+    const { projects = {} } = change;
+    // Only of projects that are theirs.
+    if (Object.keys(projects).some((p) => this.ofProject(p) !== id))
+      throw new ServiceError('input');
+    const at = new Date(this.now()).toISOString();
+    this.patch(id, (c) => {
+      const fit = withFitChange(c.fit, change, by, at);
+      const own = Object.entries(fit.projects ?? {}).filter(([p]) => this.ofProject(p) === id);
+      return { ...c, fit: { ...fit, ...(fit.projects && { projects: Object.fromEntries(own) }) } };
+    });
+  }
+
   /** The picture of a customer, in base64; null takes it away. */
   setLogo(id: string, picture: string | null) {
     this.get(id);
@@ -196,7 +214,8 @@ export class Customers {
   /** Whether what is here is the same: name, mail and picture. */
   same(theirs: Kept): boolean {
     const now = this.data.customers.find((c) => c.id === theirs.id);
-    const of = (c: Kept | undefined) => JSON.stringify([c?.name, c?.mail ?? null, c?.logo ?? null]);
+    const of = (c: Kept | undefined) =>
+      JSON.stringify([c?.name, c?.mail ?? null, c?.logo ?? null, c?.fit ?? null]);
     return of(now) === of(theirs);
   }
 
@@ -217,7 +236,7 @@ export class Customers {
       name = this.nameFrom(name, id);
     }
     const createdAt = String(theirs.createdAt ?? '');
-    const next: Kept = { id, name, createdAt };
+    const next: Kept = { id, name, createdAt, ...(theirs.fit && { fit: theirs.fit }) };
     this.save({
       ...this.data,
       customers: here

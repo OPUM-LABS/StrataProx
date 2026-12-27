@@ -35,12 +35,20 @@ import {
   switchesActAsOne,
 } from '../model/derive.ts';
 
+import {
+  namespaceCommands,
+  pbsJobId,
+  pbsPath,
+  pbsSpace,
+  pbsToken,
+  pbsTokenName,
+} from '../model/pbsNamespace.ts';
 import { derive, pbsStore, qdeviceSetupCommand, siteName } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
-import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
+import { allNodes, nextIdOption, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { cephCapacity, describeHosts, describeLayout, cephRelease } from './cephCapacity.ts';
 import { describeZfs, otherDisks, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
@@ -635,6 +643,21 @@ const STEPS: StepDef[] = [
     }),
   },
 
+  {
+    id: 'cluster.vm-ids',
+    phase: 'cluster',
+    when: (x) => x.c.cluster.vmIds !== undefined,
+    build: (x) => {
+      const t = x.t['cluster.vm-ids'];
+      const { from, to } = x.c.cluster.vmIds!;
+      return {
+        title: t.title,
+        detail: t.detail(from, to),
+        commands: `pvesh set /cluster/options --next-id ${nextIdOption(x.c.cluster.vmIds!)}`,
+      };
+    },
+  },
+
   // ------------------------------------------------------------------ storage
   {
     id: 'storage.ceph-install',
@@ -1086,14 +1109,15 @@ const STEPS: StepDef[] = [
         detail: c.detail,
         commands: [
           c.onPbs,
+          ...namespaceCommands(config).map((l) => `${l}   ${c.spaceComment}`),
           'proxmox-backup-manager user create pve@pbs',
-          `proxmox-backup-manager acl update /datastore/${pbsStore(config)} DatastoreBackup --auth-id 'pve@pbs'`,
-          `proxmox-backup-manager user generate-token pve@pbs cluster   ${c.secretComment}`,
-          `proxmox-backup-manager acl update /datastore/${pbsStore(config)} DatastoreBackup --auth-id 'pve@pbs!cluster'`,
+          `proxmox-backup-manager acl update ${pbsPath(config)} DatastoreBackup --auth-id 'pve@pbs'`,
+          `proxmox-backup-manager user generate-token pve@pbs ${pbsTokenName(config)}   ${c.secretComment}`,
+          `proxmox-backup-manager acl update ${pbsPath(config)} DatastoreBackup --auth-id '${pbsToken(config)}'`,
           'proxmox-backup-manager cert info | grep Fingerprint',
           '',
           c.onPve,
-          `pvesm add pbs pbs1 --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore ${pbsStore(config)} --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
+          `pvesm add pbs pbs1 --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore ${pbsStore(config)}${pbsSpace(config) ? ` --namespace ${pbsSpace(config)}` : ''} --username '${pbsToken(config)}' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
         ].join('\n'),
       };
     },
@@ -1147,14 +1171,15 @@ const STEPS: StepDef[] = [
     when: (x) => x.d.usesPbs,
     build: (x) => {
       const m = x.t['backup.pbs-maintenance'];
+      const ns = pbsSpace(x.c) ? ` --ns ${pbsSpace(x.c)}` : '';
       return {
         title: m.title,
         detail: m.detail(x.c.backup.encrypt),
         commands: [
           m.onPbs,
-          `proxmox-backup-manager prune-job create keep --store ${pbsStore(x.c)} --schedule '${timesOf(x.c).prune}' ${keepOptions(x.c.backup.retention)}`,
+          `proxmox-backup-manager prune-job create ${pbsJobId(x.c, 'keep')} --store ${pbsStore(x.c)}${ns} --schedule '${timesOf(x.c).prune}' ${keepOptions(x.c.backup.retention)}`,
           `proxmox-backup-manager datastore update ${pbsStore(x.c)} --gc-schedule '${timesOf(x.c).gc}'`,
-          `proxmox-backup-manager verify-job create verify --store ${pbsStore(x.c)} --schedule '${timesOf(x.c).verify}' --ignore-verified true --outdated-after 30`,
+          `proxmox-backup-manager verify-job create ${pbsJobId(x.c, 'verify')} --store ${pbsStore(x.c)}${ns} --schedule '${timesOf(x.c).verify}' --ignore-verified true --outdated-after 30`,
         ].join('\n'),
       };
     },
@@ -1437,7 +1462,7 @@ const STEPS: StepDef[] = [
         detail: t.detail(x.c.backup.pbsPlacement === 'vm', x.c.backup.offsiteCopy),
         commands: [
           t.onPbs,
-          `proxmox-backup-manager user permissions 'pve@pbs!cluster' --path /datastore/${pbsStore(x.c)}   ${t.permissions}`,
+          `proxmox-backup-manager user permissions '${pbsToken(x.c)}' --path ${pbsPath(x.c)}   ${t.permissions}`,
           `proxmox-backup-manager acl list   ${t.others}`,
         ].join('\n'),
       };
