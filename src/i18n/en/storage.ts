@@ -298,22 +298,24 @@ export const storage = {
     address: 'Address',
     portal: (n: number) => `Address of path ${n}`,
     addressHint: 'The same as under Networking → Names & addresses.',
-    toDisks: 'To its disks',
   },
   disks: {
-    every: 'In every server',
+    every: 'In each server',
     one: 'In the server',
     everyHint:
-      'What is entered here counts for all servers. Where one has other disks, say so at that server.',
-    perServer: 'Server by server',
+      'Counts for all servers. Where one has other disks, say so at that server, below under “What is in each server”.',
     other: 'Other disks',
     otherOn: (host: string) => `Other disks in ${host}`,
     close: 'Close',
     differs: 'has other disks',
     same: (n: number) => `${n} servers alike:`,
     otherIn: 'Other disks in …',
+    except: (hosts: string, n: number) =>
+      `Except ${hosts}: ${n === 1 ? 'it has' : 'they have'} other disks, see below.`,
     asOthers: 'As the others',
     system: 'System',
+    systemIs: 'Proxmox VE itself',
+    asSystem: 'The disks of “System”, below.',
     boot: { 'zfs-mirror': '2 disks, mirrored', 'hw-raid': 'Hardware RAID 1', single: '1 disk' },
     alsoHolds: (id: string) => `also holds ${id}`,
     sizeShared: (id: string) =>

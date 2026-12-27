@@ -241,13 +241,13 @@ function wizardSections(config: ProjectConfig): Section[] {
       'storage',
       'storage',
       g('storage'),
-      'vm storage additional storage datastore capacity vm-speicher weiterer speicher kapazität platz',
+      'vm storage additional storage datastore capacity vm-speicher weiterer speicher kapazität platz boot disks system osd zfs pool disk size boot-disks grösse festplatte ssd nvme',
     ],
     [
       'storage',
       'disks',
       g('disks'),
-      'boot disks system osd zfs pool disk size boot-disks grösse festplatte ssd nvme',
+      'disks of the servers other disks server front bays inventory disk list disks der server andere disks liste',
     ],
     ['network', 'ports', g('ports')],
     [

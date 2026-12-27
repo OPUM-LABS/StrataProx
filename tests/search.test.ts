@@ -22,7 +22,7 @@ describe('the search', () => {
   it('finds settings by label, by the other language and by related words', () => {
     expect(first(en, 'jumbo')).toBe('field-network.jumboFramesStorage');
     expect(first(en, 'mtu')).toBe('field-network.jumboFramesStorage');
-    expect(first(de, 'boot disks')).toBe('section-disks');
+    expect(first(de, 'boot disks')).toBe('section-storage');
     expect(search(en, 'arbeitsspeicher').map((e) => e.id)).toContain(
       'field-cluster.compute.ramPerNodeGb',
     );

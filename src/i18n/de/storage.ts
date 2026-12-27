@@ -304,22 +304,24 @@ export const storage: Translation<typeof en> = {
     address: 'Adresse',
     portal: (n) => `Adresse von Pfad ${n}`,
     addressHint: 'Dieselbe wie unter Netzwerk → Namen & Adressen.',
-    toDisks: 'Zu seinen Disks',
   },
   disks: {
     every: 'In jedem Server',
     one: 'Im Server',
     everyHint:
-      'Was hier steht, gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server.',
-    perServer: 'Server für Server',
+      'Gilt für alle Server. Hat einer andere Disks, sag es bei diesem Server, unten bei „Was in jedem Server ist“.',
     other: 'Andere Disks',
     otherOn: (host) => `Andere Disks in ${host}`,
     close: 'Schliessen',
     differs: 'hat andere Disks',
     same: (n) => `${n} gleiche Server:`,
     otherIn: 'Andere Disks in …',
+    except: (hosts, n) =>
+      `Ausser ${hosts}: ${n === 1 ? 'hat' : 'haben'} andere Disks, siehe unten.`,
     asOthers: 'Wie die anderen',
     system: 'System',
+    systemIs: 'Proxmox VE selbst',
+    asSystem: 'Die Disks von „System“, weiter unten.',
     boot: { 'zfs-mirror': '2 Disks, gespiegelt', 'hw-raid': 'Hardware-RAID 1', single: '1 Disk' },
     alsoHolds: (id) => `darauf liegt auch ${id}`,
     sizeShared: (id) =>

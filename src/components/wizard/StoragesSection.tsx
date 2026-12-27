@@ -10,6 +10,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { InactiveNote } from '../ui/InactiveNote.tsx';
 import { KindPicker } from './KindPicker.tsx';
 import { StorageCard } from './StorageCard.tsx';
+import { SystemCard } from './StorageDisks.tsx';
 
 /** The storages of the design, all of one kind of card, as Proxmox VE lists them. */
 export function StoragesSection() {
@@ -24,7 +25,7 @@ export function StoragesSection() {
     <FormSection
       id="storage"
       title={t.wizard.guide.titles.storage}
-      terms={['ceph', 'zfsReplication']}
+      terms={['ceph', 'osd', 'zfsReplication']}
     >
       <StorageCard p={all[0]!} at={0} />
       {all.length > 1 && (
@@ -34,6 +35,7 @@ export function StoragesSection() {
           ))}
         </div>
       )}
+      <SystemCard />
       {adding && !full ? (
         <div className="rounded-sm border border-slate-300 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-900">
           <KindPicker

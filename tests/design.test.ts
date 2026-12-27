@@ -211,6 +211,8 @@ describe('the order of the steps', () => {
       'StorageStep',
       'StoragesSection',
       'StorageCard',
+      'StorageDisks',
+      'DiskCells',
       'DisksSection',
       'SsdWearSection',
       'ZfsCacheSection',

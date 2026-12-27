@@ -749,7 +749,7 @@ export const wizard: Translation<typeof en> = {
       licensing: 'Lizenzen',
       ports: 'Server-Ports',
       storage: 'Speicher',
-      disks: 'Disks der Server',
+      disks: 'Was in jedem Server ist',
       backup: 'Wohin die Backups gehen',
       retention: 'Was wann gesichert wird',
       operate: 'Wartung',

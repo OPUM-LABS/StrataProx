@@ -1,4 +1,4 @@
-import { ArrowDown, Repeat2, Star, Trash2 } from 'lucide-react';
+import { Repeat2, Star, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { planDevices } from '../../engine/addressPlan.ts';
 import { MIN_DISKS } from '../../model/storageEdit.ts';
@@ -7,7 +7,6 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { zfsHelps } from '../../engine/zfsAdvice.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { isInUse } from '../../lib/inUse.ts';
-import { goToSection } from '../../lib/sections.ts';
 import { decimalParser } from '../../lib/parsers.ts';
 import {
   derive,
@@ -46,7 +45,6 @@ import {
   withMirror,
   withoutStorage,
   withPaths,
-  withPlace,
   withPortSpeed,
   withServers,
   withSize,
@@ -67,6 +65,7 @@ import { GuestData } from './GuestData.tsx';
 import { KindPicker } from './KindPicker.tsx';
 import { parseDevice } from './parseDevice.ts';
 import { ServerPick } from './ServerPick.tsx';
+import { StorageDisks } from './StorageDisks.tsx';
 import { StorageName } from './StorageName.tsx';
 import { StorageSpace } from './StorageSpace.tsx';
 import { storageTone } from './storageTone.ts';
@@ -203,8 +202,9 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
       )}
 
       <div className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-        {contents.length > 2 && <Holds p={p} />}
+        {(local || p.kind === 'ceph') && <StorageDisks p={p} />}
         {local && <OnServers p={p} />}
+        {contents.length > 2 && <Holds p={p} />}
         {p.kind === 'shared-block' && <San p={p} />}
         {p.kind === 'shared-file' && (
           <PanelRow>
@@ -268,18 +268,6 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
           )}
           <PlannedData p={p} dataTb={d.dataTb} />
         </PanelRow>
-        {((local && d.place === 'own') || p.kind === 'ceph') && (
-          <div className="px-4 py-2">
-            <button
-              type="button"
-              onClick={() => goToSection('disks')}
-              className="inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
-            >
-              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-              {l.toDisks}
-            </button>
-          </div>
-        )}
       </div>
     </article>
   );
@@ -359,7 +347,7 @@ function Holds({ p }: { p: PlanStorage }) {
   );
 }
 
-/** A storage on the servers' own disks: which servers, which disks, and how they are joined. */
+/** A storage on the servers' own disks: how they are joined, and which servers have it. */
 function OnServers({ p }: { p: PlanStorage }) {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.changeStorages);
@@ -368,74 +356,54 @@ function OnServers({ p }: { p: PlanStorage }) {
   const several = derive(config).nodeCount > 1;
   const { place, layout, sizeTb } = storageDetails(config, p);
   const zfs = kindOf(p) === 'local-zfs';
+  const layouts = zfs && place === 'own';
+  const size = !zfs && place === 'system';
   // Without VMs on it, nothing stands still with its server.
   const guests = p.content.includes('images') || p.content.includes('rootdir');
-  const setPlace = (next: 'own' | 'system') => change((x) => withPlace(x, p, next));
-  const places = [
-    { value: 'own' as const, label: c.placeOwn, description: c.placeOwnDesc },
-    { value: 'system' as const, label: c.placeSystem, description: c.placeSystemDesc },
-  ];
   return (
     <>
-      <PanelRow note={guests && !(zfs && p.main && several) ? t.list.staysLocal : undefined}>
-        {zfs ? (
-          <Segmented
-            field="storage.zfs.place"
-            label={c.place}
-            hint={`${c.placeOwn}: ${c.placeOwnDesc} ${c.placeSystem}: ${c.placeSystemDesc}`}
-            value={place}
-            onChange={setPlace}
-            options={places}
-          />
-        ) : (
-          <Segmented
-            field="storage.local.place"
-            label={c.place}
-            hint={`${c.placeOwn}: ${c.placeOwnDesc} ${c.placeSystem}: ${c.placeSystemDesc}`}
-            value={place}
-            onChange={setPlace}
-            options={places}
-          />
-        )}
-        {zfs && place === 'own' && (
-          <Segmented
-            field="storage.zfs.layout"
-            label={c.layout}
-            hint={(['mirror', 'raidz1', 'raidz2'] as const)
-              .map((x) => `${c.layouts[x]}: ${c.layoutDesc[x]}`)
-              .join(' ')}
-            value={layout}
-            onChange={(next) => change((x) => withLayout(x, p, next))}
-            options={(Object.keys(MIN_DISKS) as (keyof typeof MIN_DISKS)[]).map((x) => ({
-              value: x,
-              label: c.layouts[x],
-            }))}
-          />
-        )}
-        {!zfs && place === 'system' && (
-          <Field field="storage.local.sizeTb" label={c.localSize} hint={c.localSizeHint}>
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={sizeTb}
-                parse={parseTb}
-                format={optional}
-                onCommit={(tb) => change((x) => withSize(x, p, tb))}
-                className="max-w-40"
-                mono
-              />
-            )}
-          </Field>
-        )}
-      </PanelRow>
-      {several && (
-        <PanelRow>
-          <ServerPick
-            nodes={p.nodes}
-            onChange={(nodes) => change((x) => withServers(x, p, nodes))}
-          />
-          {p.kind === 'zfs-replication' && (
+      {(several || layouts || size) && (
+        <PanelRow
+          note={several && guests && p.kind !== 'zfs-replication' ? t.list.staysLocal : undefined}
+        >
+          {layouts && (
+            <Segmented
+              field="storage.zfs.layout"
+              label={c.layout}
+              hint={(['mirror', 'raidz1', 'raidz2'] as const)
+                .map((x) => `${c.layouts[x]}: ${c.layoutDesc[x]}`)
+                .join(' ')}
+              value={layout}
+              onChange={(next) => change((x) => withLayout(x, p, next))}
+              options={(Object.keys(MIN_DISKS) as (keyof typeof MIN_DISKS)[]).map((x) => ({
+                value: x,
+                label: c.layouts[x],
+              }))}
+            />
+          )}
+          {size && (
+            <Field field="storage.local.sizeTb" label={c.localSize} hint={c.localSizeHint}>
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={sizeTb}
+                  parse={parseTb}
+                  format={optional}
+                  onCommit={(tb) => change((x) => withSize(x, p, tb))}
+                  className="max-w-40"
+                  mono
+                />
+              )}
+            </Field>
+          )}
+          {several && (
+            <ServerPick
+              nodes={p.nodes}
+              onChange={(nodes) => change((x) => withServers(x, p, nodes))}
+            />
+          )}
+          {several && p.kind === 'zfs-replication' && (
             <Toggle
               label={t.list.copies}
               description={t.list.copiesHint}
@@ -445,7 +413,7 @@ function OnServers({ p }: { p: PlanStorage }) {
           )}
         </PanelRow>
       )}
-      {zfs && p.kind === 'zfs-replication' && !zfsHelps(config) && (
+      {p.kind === 'zfs-replication' && !zfsHelps(config) && (
         <PanelRow cols={1}>
           <Explained
             text={`${t.step.zfsCache.ram.unknown} ${t.step.zfsCache.slog.ssd} ${t.step.zfsCache.l2arc.ssd}`}
