@@ -1,7 +1,7 @@
 import type { Guest } from '../model/guests.ts';
 import type { Move, ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
-import { type LiveGuests, liveGuests, wasThere } from './guestCompare.ts';
+import { type LiveGuests, isLost, liveGuests } from './guestCompare.ts';
 import { guestStorages } from './guestGuide.ts';
 import { sizeGb, stillToCome } from './moves.ts';
 
@@ -25,8 +25,11 @@ const sum = (list: readonly { cores: number; memoryGb: number }[]) => ({
 });
 
 /** It was on a server that no longer has it: deleted there. */
-export const isGone = (g: Guest, live: Pick<LiveGuests, 'complete'> | null, found: boolean) =>
-  wasThere(g) && !found && live?.complete === true;
+export const isGone = (
+  g: Guest,
+  live: (Pick<LiveGuests, 'complete'> & { readAt?: string }) | null,
+  found: boolean,
+) => !found && isLost(g, live);
 
 /**
  * The load of all guests: what runs on the servers, plus what the project plans to add. Of a
@@ -35,7 +38,7 @@ export const isGone = (g: Guest, live: Pick<LiveGuests, 'complete'> | null, foun
  */
 export function guestLoad(
   guests: readonly Guest[],
-  live: Pick<LiveGuests, 'guests' | 'complete'> | null,
+  live: (Pick<LiveGuests, 'guests' | 'complete'> & { readAt?: string }) | null,
   /** VMs that will move here (engine/moves.ts). */
   moves: readonly Move[] = [],
 ): GuestLoad {
@@ -63,7 +66,7 @@ export function guestLoad(
 export function guestDataTb(
   guests: readonly Guest[],
   config: ProjectConfig,
-  live: Pick<LiveGuests, 'guests' | 'complete'> | null,
+  live: (Pick<LiveGuests, 'guests' | 'complete'> & { readAt?: string }) | null,
   moves: readonly Move[] = [],
 ): number {
   const main = guestStorages(config, false)[0]?.id;

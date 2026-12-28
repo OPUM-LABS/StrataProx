@@ -4,6 +4,7 @@ import { keepEditsOf } from '../../store/guestEdits.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { GuestEditor } from './GuestEditor.tsx';
 import { GuestGuide } from './GuestGuide.tsx';
+import { GuestLeave } from './GuestLeave.tsx';
 import { GuestsIntro } from './GuestsIntro.tsx';
 import { GuestList } from './GuestList.tsx';
 import { GuestServerCheck } from './GuestServerCheck.tsx';
@@ -30,6 +31,8 @@ export function GuestsView() {
         <GuestGuide />
       ) : route.view === 'guests' && route.table ? (
         <GuestTable />
+      ) : guest && route.view === 'guests' && route.leave ? (
+        <GuestLeave guest={guest} />
       ) : guest ? (
         <GuestEditor key={guest.id} guest={guest} creating={creating} />
       ) : (

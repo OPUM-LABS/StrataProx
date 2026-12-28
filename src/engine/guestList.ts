@@ -117,8 +117,11 @@ export function copyGuest(
   liveIds: readonly number[] = [],
   range?: VmIdRange,
 ): Guest {
+  const copied = { ...guest };
+  delete copied.leaving;
+  delete copied.cameAt;
   return {
-    ...guest,
+    ...copied,
     id: nextGuestId([...guests.map((g) => g.id), ...liveIds], guest.kind, range),
     name: freeGuestName(guest.name, guests),
     address: '',

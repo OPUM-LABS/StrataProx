@@ -603,7 +603,7 @@ export const guests = {
     },
     text: {
       different: 'The project and the server do not say the same. Which one is right?',
-      unread: 'It was on the servers before, but not all of them have been read since.',
+      unread: 'It should be on the servers, but not all of them have been read since.',
       draft: 'Only an idea: it does not count until you plan it.',
       matches: 'As last read, the server has what the project says.',
     },

@@ -1,4 +1,4 @@
-import { Copy, Trash2, Undo2 } from 'lucide-react';
+import { ArrowRightLeft, Copy, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { changeCommands, sameKind } from '../../engine/guestCompare.ts';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../../model/guests.ts';
 import { withRealGraphics } from '../../engine/deviceChoice.ts';
 import { editGuest, guestBefore } from '../../store/guestEdits.ts';
+import { useMoveTargets } from '../customers/useFitClusters.ts';
 import { MovedHere } from '../moves/MovedHere.tsx';
 import { GuestServices } from '../services/GuestServices.tsx';
 import { InsideLine } from '../services/InsideLine.tsx';
@@ -50,6 +51,7 @@ import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
 import { GuestKeyField } from './GuestKeyField.tsx';
 import { GuestNow } from './GuestNow.tsx';
 import { GuestNext } from './GuestNext.tsx';
+import { OnItsWay } from './GuestLeave.tsx';
 import { IsoPicker } from './IsoPicker.tsx';
 import { GuestNotes } from './GuestNotes.tsx';
 import { GuestSystem } from './GuestSystem.tsx';
@@ -82,7 +84,10 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
   const plan = useNetworkPlan();
   const locale = useLocale();
   const saved = savedNotices(guest, guests, config, plan, servers, locale);
-  const t = useT().guests;
+  const T = useT();
+  const t = T.guests;
+  const [, navigate] = useRoute();
+  const mayLeave = useMoveTargets().targets.length > 0 && !guest.draft && !guest.leaving;
   const b = t.builder;
   const f = b.fields;
   const { live, open, copy, remove } = useGuestActions();
@@ -154,6 +159,14 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
           >
             {b.discard}
           </Button>
+          {mayLeave && (
+            <Button
+              icon={<ArrowRightLeft className="h-4 w-4" aria-hidden />}
+              onClick={() => navigate({ view: 'guests', guest: guest.id, leave: true })}
+            >
+              {T.leave.button}
+            </Button>
+          )}
           <Button icon={<Copy className="h-4 w-4" aria-hidden />} onClick={() => copy(guest)}>
             {b.copy}
           </Button>
@@ -167,6 +180,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         </div>
       </header>
       {onServers && check?.live && <GuestNow live={check.live} />}
+      <OnItsWay guest={guest} />
       <GuestNext
         guest={guest}
         status={status}

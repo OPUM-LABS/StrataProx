@@ -1,5 +1,7 @@
 import { fit } from './en/fit.ts';
+import { leave } from './en/leave.ts';
 import { fit as deFit } from './de/fit.ts';
+import { leave as deLeave } from './de/leave.ts';
 import { app as deApp } from './de/app.ts';
 import { admin as deAdmin } from './de/admin.ts';
 import { serverList as deServerList } from './de/serverList.ts';
@@ -66,6 +68,7 @@ export const en = {
   backups,
   serverList,
   fit,
+  leave,
   rooms,
   branding,
   selfBackup,
@@ -100,6 +103,7 @@ export const de: Translation<Messages> = {
   backups: deBackups,
   serverList: deServerList,
   fit: deFit,
+  leave: deLeave,
   rooms: deRooms,
   branding: deBranding,
   selfBackup: deSelfBackup,

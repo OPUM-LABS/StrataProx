@@ -5,6 +5,7 @@ import {
   adoptGuest,
   checkGuest,
   type GuestCheck,
+  isLost,
   liveGuests,
   type LiveGuests,
   sameKind,
@@ -42,7 +43,7 @@ export function guestStatus(
       // It runs as it is; what the project does not know of it is needed only to make it anew.
       return check.state === 'different' ? 'different' : 'matches';
     if (guest.draft) return 'draft';
-    if (wasThere(guest)) return live?.complete ? 'gone' : 'unread';
+    if (wasThere(guest)) return isLost(guest, live) ? 'gone' : 'unread';
     return guest.adopted ? 'incomplete' : 'planned';
   };
   return { status: status(), check };

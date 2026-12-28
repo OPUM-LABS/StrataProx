@@ -73,6 +73,15 @@ function findLive(guest: Guest, live: readonly LiveGuest[]): LiveGuest | null {
 /** It is or was on the servers, as far as a read told. */
 export const wasThere = (g: Guest): boolean => g.seen ?? g.adopted;
 
+/** It was there and a read since then did not find it: deleted there. */
+export const isLost = (
+  g: Guest,
+  live: (Pick<LiveGuests, 'complete'> & { readAt?: string }) | null,
+): boolean =>
+  wasThere(g) &&
+  live?.complete === true &&
+  !(g.cameAt && !(Date.parse(live.readAt ?? '') > Date.parse(g.cameAt)));
+
 export const sameKind = (guest: Guest, live: LiveGuest): boolean =>
   (guest.kind === 'container') === (live.type === 'container');
 

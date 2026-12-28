@@ -608,8 +608,7 @@ export const guests: Translation<typeof en> = {
     },
     text: {
       different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
-      unread:
-        'Er war früher auf den Servern, seither wurden aber noch nicht alle wieder eingelesen.',
+      unread: 'Er sollte auf den Servern sein, aber seither wurden nicht alle gelesen.',
       draft: 'Nur eine Idee: Er zählt erst, wenn du ihn einplanst.',
       matches: 'Beim letzten Einlesen entsprach der Server dem Projekt.',
     },

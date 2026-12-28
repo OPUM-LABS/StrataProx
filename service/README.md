@@ -66,6 +66,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | let colleagues or customers in, each only to their own projects    | [Several people](docs/login.md#several-people)                        |
 | keep the projects of several customers apart                       | [Customers](docs/projects.md#customers)                               |
 | check whether several clusters of a customer fit together          | [Several clusters](docs/projects.md#several-clusters-of-one-customer) |
+| move a VM to another cluster of the same customer                  | [Several clusters](docs/projects.md#several-clusters-of-one-customer) |
 | get the nightly report by email, Gotify, ntfy, Slack …             | [Messages](docs/projects.md#messages-by-another-way)                  |
 | see who did what                                                   | [Who did what](docs/login.md#who-did-what)                            |
 | get in again without password or phone                             | [Login](docs/login.md#password-or-phone-lost)                         |

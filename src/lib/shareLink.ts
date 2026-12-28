@@ -1,3 +1,4 @@
+import type { Guest } from '../model/guests.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import {
   DEFAULT_INSTALL,
@@ -95,6 +96,12 @@ function forOthers(config: ProjectConfig): ProjectConfig {
 /** Who may do what, what the firewall lets through and who talks to whom is nobody else's business. */
 const PRIVATE = { access: undefined, firewallRules: undefined, insides: undefined };
 
+const staying = (g: Guest): Guest => {
+  const out = { ...g };
+  delete out.leaving;
+  return out;
+};
+
 /** The project as it goes into a link. */
 export function sharedProject(
   project: ProjectData,
@@ -138,7 +145,8 @@ export function sharedProject(
                 },
               ]),
             ),
-    guests: guests && names ? project.guests : [],
+    // Another project means nothing to whoever opens it.
+    guests: guests && names ? project.guests.map(staying) : [],
     // Who accepted a risk.
     riskAcceptances: Object.fromEntries(
       Object.entries(project.riskAcceptances).map(([id, a]) => {

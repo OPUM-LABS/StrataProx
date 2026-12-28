@@ -121,8 +121,8 @@ export type Route =
   | { view: 'restore-test' }
   /** Makes a project that sets a lost cluster up again. */
   | { view: 'rebuild' }
-  /** VMs and containers: all of them, the one with this ID (v1.28), or the guide. */
-  | { view: 'guests'; guest?: number; guide?: true; table?: true }
+  /** VMs and containers: all of them, the one with this ID (v1.28) or its way out, or the guide. */
+  | { view: 'guests'; guest?: number; guide?: true; table?: true; leave?: true }
   /** VMs that move here from VMware or Hyper-V, one by one. */
   | { view: 'moves' }
   /** Which guests are one thing for those who work with them. */
@@ -160,7 +160,9 @@ export function parseHash(hash: string): Route {
   if (view === 'guests' && sub === 'guide') return { view, guide: true };
   if (view === 'guests' && sub === 'table') return { view, table: true };
   if (view === 'guests')
-    return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
+    return /^[1-9]\d{2,8}$/.test(sub ?? '')
+      ? { view, guest: Number(sub), ...(sub2 === 'move' ? { leave: true as const } : {}) }
+      : { view };
   if (view === 'maintenance' && /^[1-9]\d?$/.test(sub ?? '')) return { view, node: Number(sub) };
   if (view === 'trouble' || view === 'bring-back')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
@@ -185,7 +187,8 @@ export function toHash(route: Route): string {
   if (isPlain(route)) return `#/${route.view}`;
   if (route.view === 'guests' && route.guide) return '#/guests/guide';
   if (route.view === 'guests' && route.table) return '#/guests/table';
-  if (route.view === 'guests') return route.guest ? `#/guests/${route.guest}` : '#/guests';
+  if (route.view === 'guests')
+    return route.guest ? `#/guests/${route.guest}${route.leave ? '/move' : ''}` : '#/guests';
   if (route.view === 'maintenance') return `#/maintenance/${route.node}`;
   if (route.view === 'trouble' || route.view === 'bring-back')
     return route.guest ? `#/${route.view}/${route.guest}` : `#/${route.view}`;

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { guestIdsOf, type FitCluster } from '../../engine/clusterFit.ts';
 import { isCompared, type FitLink } from '../../lib/customerFit.ts';
-import { useAccess, type Access } from '../../store/access.ts';
+import type { OtherCluster } from '../../engine/clusterMove.ts';
+import { rightOf, useAccess, type Access } from '../../store/access.ts';
 import { isEmptyProject } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore } from '../../store/projectStore.ts';
@@ -40,4 +41,28 @@ export function useOtherClusters(
     }),
     [access, index, customer, but],
   );
+}
+
+/**
+ * Where a guest of the open project can move to: the other clusters of the same customer, also
+ * those nobody compares. Without the service all projects are one's own.
+ */
+export function useMoveTargets(): {
+  targets: (OtherCluster & { may: boolean })[];
+  link: FitLink | null;
+} {
+  const access = useAccess();
+  const { projects, activeId } = useLibraryIndex();
+  return useMemo(() => {
+    const customer = access.projects[activeId]?.customer;
+    const targets = projects.flatMap(({ id, name }) => {
+      if (id === activeId || access.projects[id]?.customer !== customer) return [];
+      const data = projectLibrary().read(id);
+      if (!data || isEmptyProject(data) || data.config.meta.kept !== undefined) return [];
+      const may = rightOf(id, access) === 'edit';
+      return [{ id, name, config: data.config, guestIds: guestIdsOf(data), may }];
+    });
+    const fit = access.customers.find((c) => c.id === customer)?.fit;
+    return { targets, link: fit?.link ?? null };
+  }, [access, projects, activeId]);
 }

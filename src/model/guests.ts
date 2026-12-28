@@ -126,6 +126,28 @@ export const GuestNetSchema = z.object({
 });
 export type GuestNet = z.infer<typeof GuestNetSchema>;
 
+/** The way of a guest into another cluster, in its order (engine/clusterMove.ts). */
+export const LEAVE_STEPS = ['ready', 'open', 'copy', 'look', 'finish'] as const;
+export type LeaveStep = (typeof LEAVE_STEPS)[number];
+/** Where it goes and what it gets there. */
+export const LeavingSchema = z.object({
+  /** The project of the other cluster, by its ID, and its name when it was chosen. */
+  project: z.string().regex(/^[0-9a-f-]{36}$/),
+  name: z.string().max(200),
+  /** From server to server, or by a backup. */
+  way: z.enum(['direct', 'backup']),
+  /** It goes on running while it is copied. */
+  online: z.literal(true).optional(),
+  id: z.int().min(100).max(999_999_999),
+  storage: PlanId,
+  /** Its networks there, the first one first; '' = nobody has said. */
+  nets: z.array(PlanId).max(MAX_MORE_NETS + 1),
+  /** Its first address there, when it cannot keep the old one. */
+  address: GuestAddressSchema.default(''),
+  done: z.array(z.enum(LEAVE_STEPS)).max(LEAVE_STEPS.length).default([]),
+});
+export type Leaving = z.infer<typeof LeavingSchema>;
+
 export const GuestSchema = z.object({
   kind: z.enum(GUEST_KINDS),
   id: z.int().min(100).max(999_999_999),
@@ -184,6 +206,10 @@ export const GuestSchema = z.object({
    * wanted all the same; not set = no read since v2.0 told, then `adopted` does.
    */
   seen: z.boolean().optional(),
+  /** It came from another cluster then: a read of before cannot have found it. */
+  cameAt: z.iso.datetime({ offset: true }).optional(),
+  /** It moves to another cluster of the same customer. */
+  leaving: LeavingSchema.optional(),
   /** Only an idea or planned for later: not in the totals or the documents. */
   draft: z.boolean().default(false),
 });

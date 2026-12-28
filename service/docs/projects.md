@@ -54,6 +54,10 @@ everything was compared.
 VM ID only. A new cluster also gets a token and jobs of its own there. For one that runs, it becomes a step of the open
 change: new backups go to the namespace, the old ones stay where they are until you delete them.
 
+**Move a VM to another of their clusters:** open it under **VMs & containers** and choose **Move to another cluster**.
+StrataProx says what it gets there, what has to be done before, and gives the commands for each step, from server to
+server or by a backup. The old one stays, switched off, until you delete it.
+
 To run several clusters day by day, use the Proxmox Datacenter Manager. StrataProx only plans and checks them. Plan it
 under **Design → Administration → Datacenter Manager**: on a machine of its own, as a VM, or somewhere else. One is enough for
 all clusters of a customer, so the next cluster can take over its address with one click.
