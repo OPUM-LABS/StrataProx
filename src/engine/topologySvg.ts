@@ -1,5 +1,5 @@
 import { poolsOf } from './topologyLive.ts';
-import { liveState } from './topologySigns.ts';
+import { liveState, signSpots } from './topologySigns.ts';
 import type { PoolLook } from './topologyFront.ts';
 import { fit } from '../lib/fitText.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -477,13 +477,43 @@ function node(n: TopoNode): string {
   return parts.join('');
 }
 
+/** As in the app (components/topology/SignMark.tsx). */
+const noCableMark = (x: number, y: number): string =>
+  el('circle', { cx: x, cy: y, r: 6.5, fill: '#e2e8f0', stroke: '#ffffff', 'stroke-width': 1.5 }) +
+  el('path', {
+    d: `M${x - 2.6} ${y} H${x + 2.6}`,
+    ...{ stroke: '#475569', 'stroke-width': 1.8, 'stroke-linecap': 'round' },
+  });
+
+/** What the last read says of ports without a cable, on this drawing. */
+function noCableOn(
+  topo: Topology,
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+  servers: Record<string, ServerFacts>,
+) {
+  const signs = liveState(config, plan, servers, locale)?.signs ?? [];
+  return {
+    at: signSpots(topo, signs.filter((s) => s.kind === 'noCable'), config), // prettier-ignore
+    text: MESSAGES[locale].engine.topology.signs.noCable,
+  };
+}
+
 /** The diagram as a standalone SVG document, with `title` as its accessible name. */
 /** `heading`: a line above it, for a picture that goes on its way alone. */
-export function topologySvg(topo: Topology, title: string, heading = ''): string {
+export function topologySvg(
+  topo: Topology,
+  title: string,
+  heading = '',
+  /** Ports without a cable on purpose, and what their mark means. */
+  noCable: { at: readonly { x: number; y: number }[]; text: string } = { at: [], text: '' },
+): string {
   const above = heading ? 30 : 0;
+  const line = noCable.at.length > 0 ? 16 : 0;
   const captionY = topo.height + 14;
-  const legend = legendRows(topo, captionY + 20);
-  const height = Math.ceil(captionY + 8 + (topo.legend.length ? legend.height + 4 : 0));
+  const legend = legendRows(topo, captionY + 20 + line);
+  const height = Math.ceil(captionY + 8 + line + (topo.legend.length ? legend.height + 4 : 0));
   const edges = topo.edges.map((e) =>
     [
       // Only straight risers and drops carry several kinds: moving them sideways is enough.
@@ -537,6 +567,11 @@ export function topologySvg(topo: Topology, title: string, heading = ''): string
       { x: 16, y: captionY, 'font-size': 10.5, fill: SUBTEXT },
       fit(topo.caption, topo.width - 32, 5.2),
     ),
+    ...noCable.at.map(({ x, y }) => noCableMark(x, y)),
+    line > 0
+      ? noCableMark(22, captionY + 12) +
+        text({ x: 34, y: captionY + 16, 'font-size': 10.5, fill: SUBTEXT }, noCable.text)
+      : '',
     legend.svg,
   ].join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -586,7 +621,8 @@ export function savedTopologySvg(
   const tries = [900, 1050, 1200].map(at);
   const topo = tries.find((x) => x.nodes.every((n) => !n.tiles)) ?? tries[0]!;
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
-  return topologySvg(topo, title, `${config.meta.name} · ${day}`);
+  const none = noCableOn(topo, config, plan, locale, servers);
+  return topologySvg(topo, title, `${config.meta.name} · ${day}`, none);
 }
 
 /** The project's topology as `topology.svg` (and the picture in the PDF). */
@@ -600,5 +636,5 @@ export function exportTopologySvg(
   const pools = drawnPools(config, plan, locale, servers);
   const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH, guests, pools });
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
-  return topologySvg(topo, title);
+  return topologySvg(topo, title, '', noCableOn(topo, config, plan, locale, servers));
 }

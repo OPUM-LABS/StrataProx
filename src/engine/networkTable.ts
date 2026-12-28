@@ -81,16 +81,11 @@ function partsOf(
   const cabling = switchCabling(config, plan);
   const port = (n: PlanNic, sw: number | undefined): TablePort => {
     const iface = facts?.live.ifaces.find((i) => i.name === n.name);
+    const noCable = iface?.up === false && isWithoutCable(config, node, n.ref);
     return {
-      ...{ ref: n.ref, name: n.name, speed: n.speed, switch: sw ?? null },
+      ...{ ref: n.ref, name: n.name, speed: n.speed, switch: noCable ? null : (sw ?? null) },
       at: places.get(`server-${node}/${n.ref}`) ?? '',
-      state: !iface
-        ? 'unread'
-        : iface.up
-          ? 'up'
-          : isWithoutCable(config, node, n.ref)
-            ? 'noCable'
-            : 'down',
+      state: !iface ? 'unread' : iface.up ? 'up' : noCable ? 'noCable' : 'down',
     };
   };
   const parts = plan.links

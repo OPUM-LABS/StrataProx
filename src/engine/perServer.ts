@@ -58,12 +58,18 @@ const portsKey = (p: NetworkPlan): string =>
   ]);
 
 /** The network plan of the servers, once for those whose ports are alike, by name too. */
-export function portGroups(config: ProjectConfig, plan: NetworkPlan): PortGroup[] {
-  if (nodesWithOwnNicNames(config).length === 0) return [{ hosts: '', node: 1, plan }];
+export function portGroups(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  /** Those with other ports without a cable are not alike. */
+  byCable = false,
+): PortGroup[] {
+  const cables = byCable ? config.network.noCable : undefined;
+  if (nodesWithOwnNicNames(config).length === 0 && !cables) return [{ hosts: '', node: 1, plan }];
   const groups = new Map<string, { hosts: string[]; node: number; plan: NetworkPlan }>();
   for (const n of allNodes(config)) {
     const own = planForNode(config, n.index, plan);
-    const key = portsKey(own);
+    const key = portsKey(own) + (cables?.[String(n.index)]?.join() ?? '');
     const known = groups.get(key);
     if (known) known.hosts.push(n.hostname);
     else groups.set(key, { hosts: [n.hostname], node: n.index, plan: own });

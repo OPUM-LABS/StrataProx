@@ -10,4 +10,6 @@ export const switchFaces = {
   columns: ['Port', 'Connected', 'Port there', 'Speed', 'LAG', 'Untagged', 'Tagged', 'Note'],
   slow: 'the port is slower',
   homeless: (names: string) => `No free port fits for: ${names}`,
+  noCable: 'no cable, on purpose',
+  withoutCable: (names: string) => `Without a cable, on purpose: ${names}`,
 };

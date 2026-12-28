@@ -94,6 +94,7 @@ choose **No cable, on purpose**. **Operation → Servers vs. design** has the sa
 
 - it is no fault in the drawing and no difference to the design any more,
 - it does not count as a second way when you simulate a failure,
+- its port is free in the picture of the switch, and the documents say that it has no cable,
 - it ends by itself once a read finds a link on that port.
 
 Nothing changes on the servers: the bridge stays as it is.

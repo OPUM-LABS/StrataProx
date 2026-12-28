@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../../model/noCable.ts';
 import { backupsAway } from '../../model/backupTargets.ts';
 import { OWN_REALM, peopleOf, sourcesOf } from '../../model/people.ts';
 import { storageTargets, usesPbs } from '../../model/backupTargets.ts';
@@ -1364,7 +1365,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   const out: Block[] = [
-    ...portGroups(config, plan).flatMap((g) => [
+    ...portGroups(config, plan, true).flatMap((g) => [
       heading(2, groupTitle(t.ports, g)),
       table(
         t.portsHead,
@@ -1374,11 +1375,16 @@ function network({ config, plan, locale, project }: Context): Block[] {
           return [
             nic.name,
             M.common.num(NIC_SPEED_LABEL[nic.speed]),
-            inMesh
-              ? 'mesh'
-              : link?.kind === 'bond'
-                ? `${link.name} (${link.bondMode})`
-                : (link?.bridge ?? '—'),
+            [
+              inMesh
+                ? 'mesh'
+                : link?.kind === 'bond'
+                  ? `${link.name} (${link.bondMode})`
+                  : (link?.bridge ?? '—'),
+              isWithoutCable(config, g.node, nic.ref) && M.engine.switchFaces.noCable,
+            ]
+              .filter(Boolean)
+              .join(', '),
             inMesh ? g.plan.mesh!.mtu : (link?.mtu ?? 1500),
           ];
         }),
@@ -1489,6 +1495,9 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
           ),
           ...(f.homeless.length > 0
             ? [note(t.homeless(f.homeless.map(cableName).join(', ')))]
+            : []),
+          ...(f.noCable.length > 0
+            ? [note(t.withoutCable(f.noCable.map(cableName).join(', ')))]
             : []),
         ] satisfies Block[],
       ]),

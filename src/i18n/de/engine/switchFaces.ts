@@ -12,4 +12,6 @@ export const switchFaces: Translation<typeof en> = {
   columns: ['Port', 'Verbunden', 'Port dort', 'Tempo', 'LAG', 'Ungetaggt', 'Getaggt', 'Notiz'],
   slow: 'der Port ist langsamer',
   homeless: (names) => `Kein freier Port passt für: ${names}`,
+  noCable: 'ohne Kabel, mit Absicht',
+  withoutCable: (names) => `Mit Absicht ohne Kabel: ${names}`,
 };

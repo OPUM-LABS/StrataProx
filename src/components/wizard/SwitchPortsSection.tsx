@@ -290,6 +290,11 @@ function Face({
           </p>
         </div>
       )}
+      {face.noCable.length > 0 && (
+        <p className={muted}>
+          {t.engine.switchFaces.withoutCable(face.noCable.map(cableName).join(', '))}
+        </p>
+      )}
       {face.differs.length > 0 && (
         <div className="flex flex-col items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
           <div className="flex items-start gap-2">

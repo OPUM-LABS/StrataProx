@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { factsOf } from '../src/engine/collector.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
+import { cableRuns } from '../src/engine/cables.ts';
+import { buildReport } from '../src/engine/report/build.ts';
+import { portsInUse, switchFaces } from '../src/engine/switchFaces.ts';
+import { exportTopologySvg } from '../src/engine/topologySvg.ts';
+import { switchId } from '../src/model/switches.ts';
 import { simulateFailure } from '../src/engine/failures.ts';
 import { planForNode, planNetwork } from '../src/engine/networkGenerator.ts';
 import { networkTable } from '../src/engine/networkTable.ts';
@@ -114,6 +119,65 @@ describe('what it changes', () => {
     expect(sim.effects[0]!.text).toContain(bond.name);
     // The failure of that other switch takes nothing more.
     expect(fails(alone, b!)).toEqual(fails(c, b!));
+  });
+});
+
+describe('the switches and the documents', () => {
+  const c = cleanConfig();
+  const own = planNetwork(c);
+  const cabling = switchCabling(c, own);
+  const [first] = uplinksOf(own);
+  const at = cabling[first!.name]![0]!;
+  const alone = withoutCable(c, 1, first!.members[0]!.ref, true);
+  const key = `server-1/${first!.members[0]!.ref}`;
+  const faceOf = (config: ProjectConfig) =>
+    switchFaces(config, own, {}, 'en', true).find((f) => f.id === switchId(at))!;
+
+  it('leave its port free, and every other cable where it is', () => {
+    const [before, after] = [faceOf(c), faceOf(alone)];
+    expect(after.ports).toHaveLength(before.ports.length);
+    expect(after.noCable.map((x) => x.key)).toEqual([key]);
+    expect(after.cables.some((x) => x.key === key)).toBe(false);
+    const places = (f: typeof before) => f.ports.map((p) => p.cable?.key ?? null);
+    expect(places(after)).toEqual(places(before).map((k) => (k === key ? null : k)));
+    expect(portsInUse(after)).toBe(portsInUse(before) - 1);
+  });
+
+  it('give the port to a cable that found none', () => {
+    const tight = (config: ProjectConfig): ProjectConfig => ({
+      ...config,
+      switchFaces: {
+        faces: { [switchId(at)]: { groups: [{ count: 1, speed: '100G', name: '' }] } },
+      } as never,
+    });
+    expect(faceOf(tight(c)).homeless.length).toBeGreaterThan(0);
+    const [one] = faceOf(tight(c)).ports;
+    const [node, ref] = one!.cable!.key.replace('server-', '').split('/') as [string, string];
+    const freed = faceOf(tight(withoutCable(c, Number(node), ref, true)));
+    expect(freed.ports[0]!.cable).not.toBeNull();
+    expect(freed.ports[0]!.cable!.key).not.toBe(one!.cable!.key);
+  });
+
+  it('count one cable less, and say so at the port', () => {
+    const cables = (config: ProjectConfig) =>
+      cableRuns(config, own)
+        .filter((r) => r.use === 'server')
+        .reduce((n, r) => n + r.count, 0);
+    expect(cables(alone)).toBe(cables(c) - 1);
+    const text = ({ report, ...config }: ProjectConfig) => {
+      const full = { ...config, report: { ...report, level: 'full' as const } };
+      return JSON.stringify(
+        buildReport({ config: full, riskAcceptances: {}, checklistState: {}, servers: {} }).report,
+      );
+    };
+    expect(text(c)).not.toContain('no cable, on purpose');
+    expect(text(alone)).toContain('no cable, on purpose');
+  });
+
+  it('mark it in the saved drawing', () => {
+    const svg = (config: ProjectConfig) => exportTopologySvg(config, plan, 'en', dark());
+    expect(svg(imported)).not.toContain('no cable, on purpose');
+    expect(svg(said)).toContain('no cable, on purpose');
   });
 });
 

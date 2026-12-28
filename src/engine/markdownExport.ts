@@ -1,3 +1,4 @@
+import { isWithoutCable } from '../model/noCable.ts';
 import type { Brand } from './report/brand.ts';
 import { asMarkdown } from '../lib/textBlocks.ts';
 import { localDay } from '../lib/routines.ts';
@@ -241,7 +242,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
       ]),
     ),
   );
-  for (const g of portGroups(config, plan)) {
+  for (const g of portGroups(config, plan, true)) {
     h(4, groupTitle(t.ports, g));
     p(
       table(
@@ -252,11 +253,16 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
           return [
             `\`${nic.name}\``,
             M.common.num(NIC_SPEED_LABEL[nic.speed]),
-            inMesh
-              ? 'mesh'
-              : link?.kind === 'bond'
-                ? `${link.name} (${link.bondMode})`
-                : (link?.bridge ?? '—'),
+            [
+              inMesh
+                ? 'mesh'
+                : link?.kind === 'bond'
+                  ? `${link.name} (${link.bondMode})`
+                  : (link?.bridge ?? '—'),
+              isWithoutCable(config, g.node, nic.ref) && M.engine.switchFaces.noCable,
+            ]
+              .filter(Boolean)
+              .join(', '),
             inMesh ? g.plan.mesh!.mtu : (link?.mtu ?? 1500),
           ];
         }),

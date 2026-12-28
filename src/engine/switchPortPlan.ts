@@ -3,6 +3,7 @@ import { csvFile } from '../lib/csv.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics } from '../model/nicNames.ts';
+import { isWithoutCable } from '../model/noCable.ts';
 import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
 import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { guestVlans } from './guestVlans.ts';
@@ -22,7 +23,8 @@ import { letterOf, networkSwitches, onlyForMaintenance, switchKey } from '../mod
 
 /**
  * The switch side of the plan, vendor-neutral: one row per cable from a server to a switch,
- * following the cabling rule of `switchCabling` (the one the failure simulation uses).
+ * following the cabling rule of `switchCabling` (the one the failure simulation uses). A port
+ * without a cable on purpose has none.
  * Mesh ports are cabled server to server and are not part of it.
  */
 
@@ -108,6 +110,8 @@ export function switchPortPlan(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  /** Also the ports that have no cable on purpose, to know where they would be. */
+  all = false,
 ): SwitchPortPlan {
   const oob = oobPlan(config);
   const switches: SwitchPorts[] = networkSwitches(config).map((index) => ({
@@ -134,6 +138,7 @@ export function switchPortPlan(
       const vlans = linkVlans(config, own, link);
       const lacp = link.kind === 'bond' && link.bondMode === '802.3ad';
       link.members.forEach((m, i) => {
+        if (!all && isWithoutCable(config, node.index, m.ref)) return;
         const port = names.find((n) => n.slot === m.slot)?.name ?? m.name;
         const index = cabling[link.name]?.[i] ?? 0;
         const lag = lacp ? `${node.hostname}-${link.name}` : null;

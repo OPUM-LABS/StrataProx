@@ -84,6 +84,8 @@ export interface SwitchFace {
   ports: FacePort[];
   /** What found no port. */
   homeless: Plugged[];
+  /** Ports of servers that would go to it and have no cable, on purpose. */
+  noCable: Plugged[];
   /** All ports beside each other, not in pairs one above the other. */
   oneRow: boolean;
   /** Of two rows, the first port is in the lower one. */
@@ -195,7 +197,7 @@ function cablesOf(
   const nameOf = (key: string) => deviceName(config, key) ?? deviceLabel(config, key, locale);
 
   const { plugs, order } = readPlugs(config, plan, servers);
-  const portPlan = switchPortPlan(config, plan, locale);
+  const portPlan = switchPortPlan(config, plan, locale, true);
   for (const row of portPlan.management)
     add('oob', {
       ...{ key: row.key, of: 'server', device: row.host },
@@ -319,6 +321,12 @@ export function switchFaces(
   suggest = false,
 ): SwitchFace[] {
   const all = cablesOf(config, plan, servers, locale);
+  const missing = new Set(
+    Object.entries(config.network.noCable ?? {}).flatMap(([node, refs]) =>
+      refs.map((ref) => `server-${node}/${ref}`),
+    ),
+  );
+  const isMissing = (c: Plugged) => missing.has(c.key);
   const faces = switchesInOrder(config, locale).map(({ index }): SwitchFace => {
     const id = switchId(index);
     const cables = all.get(id) ?? [];
@@ -348,6 +356,11 @@ export function switchFaces(
         .map((c, i) => ({ c, i }))
         .sort((a, b) => Number(a.c.of === 'own') - Number(b.c.of === 'own') || rank(b.c) - rank(a.c) || a.i - b.i); // prettier-ignore
       for (const { c } of byNeed) if (!put(freePort(ports, c), c)) homeless.push(c);
+      // Its port gets free only now, so that every other cable stays where it is.
+      for (const p of ports)
+        if (p.cable && isMissing(p.cable)) Object.assign(p, { cable: null, slow: false, noPlug: false }); // prettier-ignore
+      const waiting = homeless.splice(0).filter((c) => !isMissing(c));
+      homeless.push(...waiting.filter((c) => !put(freePort(ports, c), c)));
       for (const p of ports) {
         const there = p.cable?.read && portCalled(ports, p.cable.read);
         if (there && there !== p)
@@ -355,7 +368,9 @@ export function switchFaces(
       }
     }
     return {
-      ...{ id, title: name ? `${label} · ${name}` : label, cables },
+      ...{ id, title: name ? `${label} · ${name}` : label },
+      cables: cables.filter((c) => !isMissing(c)),
+      noCable: cables.filter(isMissing),
       ...{ groups: set?.groups ?? [], ports, homeless, byUser: set?.place !== undefined, differs },
       guessed: suggest && !told,
       oneRow: set?.oneRow === true,
