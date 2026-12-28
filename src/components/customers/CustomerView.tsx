@@ -13,6 +13,7 @@ import { homeOf } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { EventList } from '../home/EventList.tsx';
+import { FilesPanel } from '../files/FilesPanel.tsx';
 import { ProjectTile } from '../projects/ProjectTile.tsx';
 import { Box } from '../ui/Box.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -124,6 +125,17 @@ export function CustomerView({
       {(now.length > 1 || customer.fit?.partial) && (
         <ClustersTogether customer={customer} projects={now} onResult={onResult} />
       )}
+      <Box title={t.files.title}>
+        <p className={muted}>{t.files.ofCustomer}</p>
+        <FilesPanel
+          key={customer.id}
+          customer={customer.id}
+          customerName={name}
+          projects={now.map((p) => p.entry)}
+          mayAdd={customer.right === 'edit'}
+        />
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">{t.files.more}</p>
+      </Box>
       {events.length > 0 && (
         <Box title={c.events}>
           <EventList list={events} stepTitle={stepTitle} />

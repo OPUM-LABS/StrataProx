@@ -321,6 +321,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
       'customer client tenant company logo report overview kunde kunden mandant firma logo bericht übersicht',
   },
   {
+    ...{ id: 'files', title: (t) => t.files.title, place: (t) => t.app.topBar.documentation },
+    ...{ route: { view: 'files' }, needs: 'service' },
+    words:
+      'file files document documents upload attachment repository delivery note contract signed scan pdf photo picture datei dateien dokument dokumente ablage hochladen anhang lieferschein vertrag unterschrieben foto bild',
+  },
+  {
     ...{ id: 'compare', title: (t) => t.projects.compareView.title, route: { view: 'compare' } },
     words: 'compare projects versions difference vergleichen unterschied',
   },

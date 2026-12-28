@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { Locale } from '../src/i18n/types.ts';
 import { accessApi } from './access.ts';
-import { api } from './api.ts';
+import { api, statusFor } from './api.ts';
 import { indexFor, type BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
@@ -32,6 +32,8 @@ import type { Customers } from './customers.ts';
 import { Presence } from './presence.ts';
 import { mayAsk } from './roles.ts';
 import { Scope } from './scope.ts';
+import { disposition, fetchFile, newFileFrom, takeFile } from './fileApi.ts';
+import type { FileStore } from './fileStore.ts';
 import { FIRST_USER, shownName } from '../src/lib/serviceTypes.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
@@ -81,6 +83,8 @@ export interface ServiceOptions {
   /** Of StrataProx itself; missing in most tests. */
   backups?: Backups | null;
   restore?: Restore | null;
+  /** The files of customers; missing in most tests. */
+  files?: FileStore | null;
   /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
@@ -157,6 +161,7 @@ export function createListener({
   activity = null,
   backups = null,
   restore = null,
+  files = null,
   certificates = null,
   settings = null,
   customers,
@@ -298,6 +303,7 @@ export function createListener({
           security,
           updates,
           activity,
+          files,
         },
         ...{ customers, presence, build: app.build },
         scope: new Scope(user, customers, projects),
@@ -389,6 +395,45 @@ export function createListener({
         }
         return send(res, 404);
       }
+      const [, wanted] = /^\/api\/files\/file\/([0-9a-f]{16})$/.exec(path) ?? [];
+      if (files && (wanted || path === '/api/files/upload')) {
+        const by = login.several || user.shown ? shownName(user) : '';
+        const x = { files, customers, projects, scope: parts.scope, by };
+        try {
+          if (wanted && read) {
+            const { file, type, stream } = fetchFile(x, wanted);
+            // Only what a browser can show without running anything; everything else is kept.
+            const show = type !== null && url.searchParams.has('show');
+            res.writeHead(200, {
+              ...HEADERS,
+              'Content-Type': show ? type : 'application/octet-stream',
+              'Content-Length': String(file.size),
+              'Content-Disposition': disposition(show ? 'inline' : 'attachment', file.name),
+              'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'self'; frame-ancestors 'none'", // prettier-ignore
+            });
+            if (req.method === 'HEAD') return void res.end();
+            const from = stream();
+            from.on('error', () => res.destroy());
+            return void from.pipe(res);
+          }
+          if (!wanted && !read) {
+            const about = newFileFrom(req.headers['x-strataprox-file']);
+            const size = Number(req.headers['content-length'] ?? 0);
+            const { id, deed } = await takeFile(x, about, req, size);
+            note(named(deed, customers));
+            return send(res, 200, JSON.stringify({ id }), { 'Content-Type': 'application/json' });
+          }
+        } catch (e) {
+          if (!(e instanceof ServiceError) && !req.destroyed) throw e;
+          const code = e instanceof ServiceError ? e.code : 'input';
+          return send(res, statusFor(code), JSON.stringify({ error: code }), {
+            'Content-Type': 'application/json',
+            // What is still coming is not read.
+            ...(read ? {} : { Connection: 'close' }),
+          });
+        }
+        return send(res, 404);
+      }
       const access = /^\/api\/access(?:\/([a-z/]+))?$/.exec(path);
       if (access) {
         const body = read ? null : await bodyOf(req, MAX_CERTIFICATE);
@@ -419,7 +464,7 @@ export function createListener({
               user.role === 'admin'
                 ? {
                     ...{ customers, projects, servers, security, deployments },
-                    ...{ login, journal },
+                    ...{ login, journal, files },
                     session,
                     who,
                   }

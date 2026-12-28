@@ -77,6 +77,7 @@ export const journal = {
     people: 'People and rights',
     customers: 'Customers',
     projects: 'Projects',
+    files: 'Files',
     connections: 'Connections',
     servers: 'Work on servers',
     staging: 'Setting up new servers',
@@ -119,6 +120,13 @@ export const journal = {
     versionRestored: (a: string, d: string) => `Went back to version ${d} of ${a}`,
     projectBack: (a: string) => `Brought back a deleted project${about(a)}`,
     projectPurged: (a: string) => `Deleted a project for good${about(a)}`,
+    fileAdded: (a: string) => `Added a file${about(a)}`,
+    fileChanged: (a: string, d: string) =>
+      d ? `Renamed a file: ${a} is now ${d}` : `Changed what is said about a file${about(a)}`,
+    fileRemoved: (a: string) => `Removed a file${about(a)}`,
+    fileBack: (a: string) => `Brought back a removed file${about(a)}`,
+    filePurged: (a: string) => `Deleted a file for good${about(a)}`,
+    filesFolder: (a: string) => `Said which folder the files are in${about(a)}`,
     connectionAdded: (a: string) => `Connected a server${about(a)}`,
     connectionRenewed: (a: string) => `Set up the connection again${about(a)}`,
     connectionEnded: (a: string) => `Took the key off the server and removed the connection${about(a)}`, // prettier-ignore

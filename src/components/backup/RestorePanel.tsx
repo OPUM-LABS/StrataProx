@@ -98,7 +98,7 @@ export function RestorePanel({
   const patch = (p: Partial<RestoreChoice>) => setChoice((c) => ({ ...c, ...p }));
   const inList = (list: string[], id: string, on: boolean) =>
     on ? [...list.filter((x) => x !== id), id] : list.filter((x) => x !== id);
-  const counted = countChoice(choice);
+  const counted = countChoice(choice, v.files.count - v.files.lost);
   const what = counted.map(([k, n]) => (k === 'log' ? t.counts.log : t.counts[k](n)));
   const nameOf = (id: string) => customerName(v.customers.find((c) => c.id === id) ?? { id, name: '' }, T); // prettier-ignore
   const several = new Set(v.projects.map((p) => p.customer)).size > 1;
@@ -176,6 +176,7 @@ export function RestorePanel({
     v.people.every((p) => p.state === 'here') &&
     v.settings.every((s) => s.state === 'same') &&
     v.log === 0 &&
+    v.files.count === 0 &&
     v.deployments.length === 0;
   const close = () => void act(closeBackup);
   return (
@@ -307,6 +308,19 @@ export function RestorePanel({
                   t.states[s.state],
                   s.state === 'same',
                 ),
+              ),
+            )}
+          {v.files.count > 0 &&
+            part(
+              t.files,
+              v.files.lost > 0 && t.filesLost(v.files.lost),
+              line(
+                'files',
+                choice.files,
+                (files) => patch({ files }),
+                t.files,
+                t.filesText(v.files.count, shown.size(v.files.size)),
+                v.files.count === v.files.lost,
               ),
             )}
           {v.log > 0 &&

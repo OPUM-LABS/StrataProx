@@ -131,6 +131,11 @@ export function ScheduleSection({
             />
           )}
         </Field>
+        {state.kept && state.kept.count > 0 && state.passphraseSince && (
+          <p className="max-w-prose text-sm">
+            {t.beside(state.kept.kept, state.kept.count, shown.size(state.kept.size))}
+          </p>
+        )}
         {state.free !== null && <p className="text-sm">{t.free(shown.size(state.free))}</p>}
         {state.sameDisk && !state.target && <Banner tone="warning" title={t.sameDisk} />}
         <div>

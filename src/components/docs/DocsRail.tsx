@@ -1,4 +1,5 @@
-import { FileText, PackageCheck } from 'lucide-react';
+import { FileText, PackageCheck, Paperclip } from 'lucide-react';
+import { hasService } from '../../lib/service.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { askedQuestions } from '../../engine/confirm.ts';
 import { chapterOn } from '../../engine/report/build.ts';
@@ -13,7 +14,7 @@ import { useDocumentConfig, useReport } from './useReport.ts';
  * then the document's chapters. Those keep the document's language, like the headings they
  * lead to; a mark names it when it is not the app's.
  */
-export function DocsRail({ current }: { current: 'docs' | 'output' }) {
+export function DocsRail({ current }: { current: 'docs' | 'output' | 'files' }) {
   const { report } = useReport();
   const config = useDocumentConfig();
   const settings = config.report;
@@ -23,21 +24,29 @@ export function DocsRail({ current }: { current: 'docs' | 'output' }) {
   const d = t.output.docs;
   // A cluster that is being built is handed over at the end of its plan.
   const over = useProject(isHandedOver);
-  const pages = over && (
+  const pages = (over || hasService) && (
     <PageRail
       label={t.app.topBar.documentation}
       current={current}
       sections={false}
       pages={[
         { route: { view: 'docs' }, title: d.title, icon: FileText },
-        {
-          ...{ route: { view: 'output', tab: 'export' }, icon: PackageCheck },
-          title: t.output.operation.export,
-        },
+        ...(over
+          ? [
+              {
+                ...{ route: { view: 'output', tab: 'export' } as const, icon: PackageCheck },
+                title: t.output.operation.export,
+              },
+            ]
+          : []),
+        // Only the self-hosted StrataProx keeps any.
+        ...(hasService
+          ? [{ route: { view: 'files' } as const, title: t.files.title, icon: Paperclip }]
+          : []),
       ]}
     />
   );
-  if (current === 'output') return pages;
+  if (current !== 'docs') return pages;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
       {pages}

@@ -19,6 +19,8 @@ import type { Branding } from './branding.ts';
 import type { Channels } from './channels.ts';
 import { Customers } from './customers.ts';
 import type { Deployments } from './deployments.ts';
+import { FileOpener } from './fileBackup.ts';
+import { FileStore, type KeptFile } from './fileStore.ts';
 import type { Journal } from './journal.ts';
 import { Login, type LoginError } from './login.ts';
 import type { NightMail } from './mail.ts';
@@ -58,6 +60,7 @@ export interface RestoreParts {
   certificates?: Certificates | null;
   journal?: Journal | null;
   deployments?: Deployments | null;
+  files?: FileStore | null;
 }
 
 const jsonIn = (dir: string, name: string): unknown => {
@@ -107,7 +110,14 @@ export class Restore {
   private readonly backups: Backups;
   private readonly parts: RestoreParts;
   private readonly log: (line: string) => void;
-  private open: { name: string; header: BackupHeader } | null = null;
+  private open: {
+    name: string;
+    header: BackupHeader;
+    /** Opens the files that lie beside it. */
+    files: FileOpener;
+    /** Those that can be found, by their ID. */
+    found: Set<string>;
+  } | null = null;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -153,7 +163,9 @@ export class Restore {
         this.close();
         throw e;
       }
-      this.open = { name, header };
+      const found = await this.backups.filesKnown();
+      for (const f of namesIn(join(this.dir, 'files'))) if (/^[0-9a-f]{16}$/.test(f)) found.add(f);
+      this.open = { name, header, files: new FileOpener(passphrase), found };
       this.timer = setTimeout(() => {
         if (this.backups.working !== 'restoring') this.close();
       }, OPEN_MS);
@@ -170,6 +182,17 @@ export class Restore {
       servers.state().servers.length === 0 &&
       projects.allEmpty()
     );
+  }
+
+  /** Files of the backup that are not here; one that was removed then is not brought back. */
+  private missingFiles(): KeptFile[] {
+    const { files } = this.parts;
+    if (!files || files.folder() === 'missing') return [];
+    const here = new Set(files.list((f) => !f.removed).map((f) => f.id));
+    return namesIn(join(this.dir, 'files')).flatMap((n) => {
+      const f = n.endsWith('.json') ? FileStore.read(textIn(this.dir, `files/${n}`) ?? '') : null;
+      return f && !f.removed && !here.has(f.id) ? [f] : [];
+    });
   }
 
   view(): RestoreView | null {
@@ -228,6 +251,14 @@ export class Restore {
         return [{ id, state: same ? ('same' as const) : now === null ? ('new' as const) : ('different' as const) }]; // prettier-ignore
       }),
       log: journal?.countMissing(dir) ?? 0,
+      files: this.missingFiles().reduce(
+        (n, f) => ({
+          count: n.count + 1,
+          size: n.size + f.size,
+          lost: n.lost + (this.open!.found.has(f.id) ? 0 : 1),
+        }),
+        { count: 0, size: 0, lost: 0 },
+      ),
       // Beside others it could plan servers that are in use by now.
       deployments:
         !deployments || !fresh
@@ -259,7 +290,7 @@ export class Restore {
       }
       const done: RestoreDone = {
         ...{ before, invited: [], failed: [] },
-        counts: { projects: 0, connections: 0, people: 0, settings: 0 },
+        counts: { projects: 0, connections: 0, people: 0, settings: 0, files: 0 },
       };
       const attempt = (
         what: RestoreDone['failed'][number]['what'],
@@ -346,6 +377,7 @@ export class Restore {
         if (choice.settings.includes(s.id) && attempt('setting', s.id, () => this.setting(s.id)))
           done.counts.settings++;
       if (choice.log) attempt('setting', 'log', () => journal?.takeBack(dir));
+      if (choice.files) await this.takeFiles(done);
       for (const d of view.deployments)
         if (choice.deployments.includes(d.id))
           attempt('deployment', d.project, () => {
@@ -356,6 +388,29 @@ export class Restore {
       this.close();
       return done;
     });
+  }
+
+  /** Only of customers that are here now: nobody else could see them. */
+  private async takeFiles(done: RestoreDone) {
+    const { files, customers } = this.parts;
+    for (const f of this.missingFiles()) {
+      if (!customers.has(f.customer)) continue;
+      const inside = join(this.dir, 'files', f.id);
+      try {
+        const data = existsSync(inside)
+          ? readFileSync(inside)
+          : await this.backups.fileFrom(f.id, this.open!.files, this.dir);
+        if (!data) throw new ServiceError('notFound');
+        // A project may be another customer's by now, or gone: then it is the customer's own.
+        const { project, ...rest } = f;
+        const same = project !== undefined && customers.ofProject(project) === f.customer;
+        files!.takeBack(same ? f : rest, data);
+        done.counts.files++;
+      } catch (e) {
+        this.log(`Not restored: file ${f.id}: ${String(e)}`);
+        done.failed.push({ what: 'file', name: f.name });
+      }
+    }
   }
 
   /** Known holes somebody answered for, unless there are answers here. */

@@ -2,6 +2,7 @@ import type { CustomerLeft, CustomerState } from '../src/lib/serviceTypes.ts';
 import { OWN_CUSTOMER } from '../src/lib/rights.ts';
 import type { Customers } from './customers.ts';
 import type { Deployments } from './deployments.ts';
+import type { FileStore } from './fileStore.ts';
 import type { Journal } from './journal.ts';
 import type { Login } from './login.ts';
 import type { Projects } from './projects.ts';
@@ -18,6 +19,7 @@ export interface CustomerContext {
   security: Security | null;
   deployments: Deployments | null;
   login: Login;
+  files?: FileStore | null;
   journal?: Journal | null;
   session: string;
   who: Who;
@@ -27,7 +29,12 @@ type Given = Record<string, unknown>;
 const text = (given: Given, name: string) => (typeof given[name] === 'string' ? given[name] : '');
 
 /** Every customer with what belongs to them. */
-export function customerList({ customers, projects, servers }: CustomerContext): CustomerState[] {
+export function customerList({
+  customers,
+  projects,
+  servers,
+  files,
+}: CustomerContext): CustomerState[] {
   const connections = servers.state().servers;
   const deleted = projects.deletedProjects();
   return customers.list().map((c) => ({
@@ -41,6 +48,7 @@ export function customerList({ customers, projects, servers }: CustomerContext):
     servers: connections
       .filter((s) => customers.ofServer(s.id) === c.id)
       .map((s) => ({ id: s.id, name: s.last?.name || s.address, address: s.address })),
+    ...(files && { files: files.list((f) => f.customer === c.id).length }),
   }));
 }
 
@@ -56,6 +64,8 @@ function leave(x: CustomerContext, id: string, people: string[]) {
   // A script may still run on their servers, and its key is needed to end it.
   if (own.projects.some((p) => x.deployments?.get(p.id))) throw new ServiceError('running');
   return login.whileUnlocked(x.session, (by): CustomerLeft => {
+    // First: when their folder is not there, nothing is gone yet.
+    x.files?.forget(id);
     for (const name of people)
       if (name !== by.name && login.users().some((u) => u.name === name && u.role !== 'admin'))
         login.removeUser(x.who, x.session, name);
@@ -105,6 +115,9 @@ export function customerApi(x: CustomerContext, path: string, given: Given | nul
     case 'project': {
       const project = text(given, 'project');
       if (!x.projects.ids().includes(project)) throw new ServiceError('notFound');
+      if (!x.customers.has(id)) throw new ServiceError('notFound');
+      // Its files first: when their folder is not there, the project stays too.
+      x.files?.follow(project, id);
       x.customers.giveProject(project, id);
       // What it reads goes along, as long as no project of somebody else uses it too.
       for (const s of x.projects.connections(project))

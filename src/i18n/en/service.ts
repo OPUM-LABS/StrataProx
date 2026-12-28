@@ -611,6 +611,9 @@ export const service = {
     dhcpRights:
       'StrataProx may not be a DHCP server here. Run install.sh --deploy again, which allows it; with Docker, use compose.host.yaml or compose.macvlan.yaml.',
     noVsphere: 'What answers there is no vCenter and no ESXi host.',
+    filesFolder:
+      'The folder for the files is not there, or StrataProx may not write into it. Nothing was changed. If it is a network share, look whether it is mounted.',
+    fileSize: 'The file is larger than 200 MB. That is more than StrataProx keeps.',
     noRoom:
       'The disk of StrataProx has too little room for this. Remove ISOs you no longer need, or make the disk larger.',
     unknownIso:

@@ -57,7 +57,7 @@ const PLAIN_VIEWS = [
     'loss',
     'check',
   ] as const),
-  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'backups', 'deploy', 'moves', 'services'] as const), // prettier-ignore
+  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'files', 'backups', 'deploy', 'moves', 'services'] as const), // prettier-ignore
 ] as const;
 
 export type Route =
@@ -83,6 +83,8 @@ export type Route =
   | { view: 'access' }
   /** Who did what, for administrators, self-hosted only. */
   | { view: 'log' }
+  /** What is kept for the open project: self-hosted only. */
+  | { view: 'files' }
   /** The backup of StrataProx itself. */
   | { view: 'backups' }
   /** Sets up new servers over SSH, self-hosted only (v2.0 item 5). */

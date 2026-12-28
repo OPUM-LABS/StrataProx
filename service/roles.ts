@@ -23,12 +23,16 @@ const LOOK = [
   new RegExp(`^/api/servers/${SERVER}/(read|history(/\\d{4}-\\d{2}-\\d{2})?)$`),
   new RegExp(`^/api/security/${SERVER}$`),
   /^\/api\/security\/(attacks|count)$/,
+  // Which of them are theirs is asked there (fileApi.ts).
+  /^\/api\/files\/(own|[0-9a-f]{12})$/,
+  /^\/api\/files\/file\/[0-9a-f]{16}$/,
 ];
 const EDIT = [
   new RegExp(`^/api/projects/${ID}(/(remove|restore|mark))?$`),
   /^\/api\/projects\/deleted\/[0-9A-Za-z-]{1,80}\/restore$/,
   // Whether they may change this customer is asked there.
   /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/,
+  /^\/api\/files\/(upload|change|remove|back)$/,
   new RegExp(`^/api/servers/${SERVER}/(read|stop|look)$`),
   new RegExp(`^/api/security/${SERVER}/(check|accept|take-back)$`),
 ];

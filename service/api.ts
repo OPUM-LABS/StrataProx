@@ -22,6 +22,8 @@ import type { ProjectInfo, StoredProject, User } from '../src/lib/serviceTypes.t
 import { customerApi, type CustomerContext } from './customerApi.ts';
 import { isCompared, parseFitChange, type CustomerFit } from '../src/lib/customerFit.ts';
 import type { Customers } from './customers.ts';
+import { fileApi } from './fileApi.ts';
+import type { FileStore } from './fileStore.ts';
 import type { Presence } from './presence.ts';
 import { connectionsIn } from './projects.ts';
 import type { Scope } from './scope.ts';
@@ -98,7 +100,11 @@ const STATUS: Record<ServiceError['code'], number> = {
   backupCopy: 502,
   backupShell: 409,
   unlock: 403,
+  filesFolder: 409,
+  fileSize: 413,
 };
+
+export const statusFor = (code: ServiceError['code']): number => STATUS[code];
 
 type Given = Record<string, unknown>;
 const textIn = (given: Given, name: string) => {
@@ -286,7 +292,7 @@ function roundApi(r: RoundRunner, id: string, path: string, given: Given | null)
 
 /** Requests under `/api/projects`. */
 function projectApi(
-  { projects: p, customers, servers, presence, scope, me, build, by }: Asked,
+  { projects: p, customers, servers, presence, scope, me, build, by, files }: Asked,
   path: string,
   given: Given | null,
 ): ApiAnswer | null {
@@ -351,6 +357,7 @@ function projectApi(
     // For good: only whoever looks after StrataProx.
     if (!scope.admin) return json(403, { error: 'role' });
     p.purge(id);
+    files?.detach(id);
     return json(200, {});
   }
   const [, id, action, n] =
@@ -437,6 +444,8 @@ export interface Asked {
   security?: Security | null;
   updates?: Updates | null;
   activity?: Activity | null;
+  /** The files of customers; missing in most tests. */
+  files?: FileStore | null;
   scope: Scope;
   /** For administrators: what customers are changed with. */
   customerContext?: CustomerContext | null;
@@ -517,6 +526,14 @@ async function answer(
       const given = body === null ? null : givenIn(body);
       const r = await backupApi(asked.backup, saved[1] ?? '', given);
       return r && json('error' in r ? 400 : 200, r);
+    }
+    const kept = /^\/api\/files(?:\/([a-z0-9]+))?$/.exec(path);
+    if (kept) {
+      const { files } = asked;
+      if (!files) return null;
+      const given = body === null ? null : givenIn(body);
+      const r = fileApi({ files, customers, projects: asked.projects, scope, by }, kept[1] ?? '', given); // prettier-ignore
+      return r && json(200, r);
     }
     const fit = /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/.exec(path)?.[1];
     if (fit) {

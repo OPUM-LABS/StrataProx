@@ -40,7 +40,7 @@ const HOST_KEY = `ssh-ed25519 ${Buffer.concat([Buffer.from([0, 0, 0, 11]), Buffe
 
 let now = 0;
 const clock = () => now;
-const NOTHING: RestoreChoice = { customers: [], projects: {}, connections: [], people: {}, settings: [], log: false, deployments: [] }; // prettier-ignore
+const NOTHING: RestoreChoice = { customers: [], projects: {}, connections: [], people: {}, settings: [], log: false, files: false, deployments: [] }; // prettier-ignore
 
 /** One StrataProx with everything a restore touches. */
 class One {
@@ -405,9 +405,9 @@ describe('restoring StrataProx', { timeout: 60_000 }, () => {
   });
 
   it('says what came back in both languages', () => {
-    const done: RestoreDone = { before: 'x', invited: [], failed: [], counts: { projects: 1, connections: 2, people: 0, settings: 1 } }; // prettier-ignore
+    const done: RestoreDone = { before: 'x', invited: [], failed: [], counts: { projects: 1, connections: 2, people: 0, settings: 1, files: 2 } }; // prettier-ignore
     for (const l of ['en', 'de'] as const)
-      for (const k of ['projects', 'connections', 'people', 'settings'] as const)
+      for (const k of ['projects', 'connections', 'people', 'settings', 'files'] as const)
         for (const n of [1, done.counts[k] + 2])
           expect(MESSAGES[l].selfBackup.restore.counts[k](n)).toContain(String(n));
   });

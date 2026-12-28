@@ -29,6 +29,7 @@ import { createZip } from '../../lib/zip.ts';
 import { useBrand } from '../../store/branding.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { saveWord, wordPicture } from '../docs/saveWord.ts';
+import { SignedRecord } from '../files/SignedRecord.tsx';
 import { HandoverReady } from '../operation/ReadyPanel.tsx';
 import { TaskList } from '../operation/TaskList.tsx';
 import { useNow } from '../operation/useOperation.ts';
@@ -268,6 +269,9 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
                   </Button>
                 )}
               </div>
+              {item.id === 'record' && !waits && hasService && (
+                <SignedRecord onAdded={() => signed ?? setSigned(localDay())} />
+              )}
               {(!item.done || HERE.includes(item.id)) && !waits && parts[item.id] && (
                 <details
                   key={`${item.id} ${item.id === next}`}

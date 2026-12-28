@@ -26,6 +26,8 @@ export const selfBackup: Translation<typeof en> = {
     check:
       'Das Backup wurde geschrieben, liess sich aber nicht zurücklesen. Schau nach der Disk, auf der es liegt.',
     failed: 'Etwas Unerwartetes ging schief. Das Protokoll des Containers sagt mehr.',
+    files:
+      'Die Dateien der Kunden sind nicht dabei: Ihr Ordner ist nicht da. Ist es eine Netzwerk-Freigabe, schau, ob sie eingehängt ist. Alles andere ist gesichert.',
     unreachable: 'Der andere Computer antwortet nicht.',
     hostKey:
       'Der andere Computer zeigt einen anderen Fingerabdruck als den bestätigten. Wurde er neu installiert, richte ihn hier noch einmal ein.',
@@ -75,6 +77,10 @@ export const selfBackup: Translation<typeof en> = {
     sameDisk:
       'Die Backups liegen auf derselben Disk wie die Daten und gehen mit ihnen verloren. Wähle einen Ordner auf einer anderen Disk oder unten eine Kopie auf einem anderen Computer.',
     free: (size) => `${size} frei.`,
+    beside: (n, all, size) =>
+      n === all
+        ? `${all === 1 ? 'Die Datei' : `Die ${all} Dateien`} der Kunden (${size}) ${all === 1 ? 'liegt' : 'liegen'} verschlüsselt neben den Backups, im Ordner „files“, je einmal. Bewahr beides immer zusammen auf.`
+        : `${n} von ${all} Dateien der Kunden (${size}) liegen verschlüsselt neben den Backups, im Ordner „files“. Die anderen folgen heute Nacht.`,
     save: 'Speichern',
     saved: 'Gespeichert.',
     last_ok: (at) => `Letztes geplantes Backup: ${at}.`,
@@ -84,6 +90,10 @@ export const selfBackup: Translation<typeof en> = {
     projects: {
       title: 'Projekte und Kunden',
       text: 'Mit ihren älteren Versionen und den gelöschten.',
+    },
+    files: {
+      title: 'Dateien der Kunden',
+      text: 'Was bei Kunden und Projekten abgelegt ist. Damit wird dieses Backup grösser.',
     },
     connections: {
       title: 'Verbindungen',
@@ -242,6 +252,10 @@ export const selfBackup: Translation<typeof en> = {
       certificate: 'Eigenes Zertifikat',
       plan: 'Zeitplan und Passphrase der Backups',
     },
+    files: 'Dateien der Kunden',
+    filesText: (n, size) => `${n === 1 ? '1 Datei fehlt' : `${n} Dateien fehlen`} hier, ${size}`,
+    filesLost: (n) =>
+      `${n === 1 ? '1 davon steht' : `${n} davon stehen`} in der Liste, ${n === 1 ? 'ist' : 'sind'} aber nirgends zu finden: weder im Ordner „files“ neben den Backups noch in der Kopie auf dem anderen Computer.`,
     log: 'Protokoll',
     logText: (n) => (n === 1 ? '1 Eintrag fehlt hier' : `${n} Einträge fehlen hier`),
     deployments: 'Offene Bereitstellungen',
@@ -253,6 +267,7 @@ export const selfBackup: Translation<typeof en> = {
     confirm: (what) => `Das jetzt zurückspielen?\n\n${what}`,
     counts: {
       projects: (n) => (n === 1 ? '1 Projekt' : `${n} Projekte`),
+      files: (n) => (n === 1 ? '1 Datei' : `${n} Dateien`),
       connections: (n) => (n === 1 ? '1 Verbindung' : `${n} Verbindungen`),
       people: (n) => (n === 1 ? '1 Person' : `${n} Personen`),
       settings: (n) => (n === 1 ? '1 Einstellung' : `${n} Einstellungen`),

@@ -31,6 +31,7 @@ You find it in the menu under **Backup of StrataProx**. Only administrators see 
 | Part             | What it is                                                                     |
 | ---------------- | ------------------------------------------------------------------------------ |
 | Projects         | with their customers, older versions and the deleted ones                      |
+| Files            | [of customers and projects](projects.md#files), beside the nightly backups     |
 | Connections      | the servers StrataProx reads, with every kept night, and its key               |
 | People           | who can sign in, with rights, password and authenticator (never in clear text) |
 | Settings         | mail and messages, certificate, logo, times                                    |
@@ -38,6 +39,10 @@ You find it in the menu under **Backup of StrataProx**. Only administrators see 
 | Open deployments | servers that are being set up right now                                        |
 
 Left out is what can be downloaded again: the ISOs and the lists of known vulnerabilities.
+
+**The files of customers** go once each, encrypted, into the folder `files` beside the backups. So the nightly
+backups stay small. Always move or copy both together; the copy on another computer has them too. A backup you make
+by hand has the files inside, so that one alone is enough to take along.
 
 **“Back up now”** makes one at once, with everything or only what you choose. With chosen projects, only the
 connections they use go in, without the key that reads all servers. It opens with the same passphrase as the others.
@@ -59,6 +64,7 @@ StrataProx was off is made up for.
 | A project that is here too   | You choose: leave it, take the one of the backup, or keep both. Two versions are never mixed. The one of today stays among its older versions. |
 | Something deleted here since | It is shown, but not ticked: it may have been deleted on purpose.                                                                              |
 | A connection                 | It answers at once if the key of StrataProx is the same. Otherwise connect it once more.                                                       |
+| Files of customers           | Those that are missing here are added. The page says how many are in the list but not to be found.                                             |
 | Kept nights                  | Those that are missing here are added.                                                                                                         |
 
 ### People and their logins

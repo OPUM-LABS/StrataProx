@@ -113,6 +113,9 @@ export type ServiceErrorCode =
   | 'passphrase'
   | 'closed'
   | 'differs'
+  /** Files of customers: their folder is not there or cannot be written; one is too large. */
+  | 'filesFolder'
+  | 'fileSize'
   | 'running'
   | 'dryFirst'
   | 'answered'
@@ -930,6 +933,8 @@ export interface CustomerState extends Customer {
   /** Deleted projects that are still kept. */
   deleted: number;
   servers: { id: string; name: string; address: string }[];
+  /** Files that are kept for them; missing = this StrataProx keeps none. */
+  files?: number;
 }
 /** A customer has left; on these addresses the key of StrataProx is still let in. */
 export interface CustomerLeft {

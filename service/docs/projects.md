@@ -29,6 +29,37 @@ administrators the settings.
 The logo can be a PNG, JPG, WebP or SVG of any size. The browser makes a small picture of it. It is
 shown in StrataProx only; the documents carry [your own logo](own-logo.md) or the mark of StrataProx.
 
+### Files
+
+Signed handover records, delivery notes, contracts, pictures of a rack, documents from before StrataProx: keep them where
+you look for them.
+
+- **For a customer:** on their page, in the box **Files**. It shows everything, that of their projects too.
+- **For one project:** **Documentation → Files**.
+- **The signed handover record:** in the list for the handover, **Add the signed record**. That also says that it is signed.
+
+| Good to know       |                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| Who sees them      | whoever may see the project, or the customer for what belongs to no project           |
+| Size               | any kind of file, up to 200 MB each                                                   |
+| Shown in a new tab | PDF and pictures. Everything else is only downloaded, never opened by StrataProx.     |
+| Removed by mistake | **Bring back**, for 30 days                                                           |
+| Backup             | in the [backup of StrataProx](back-up-strataprox.md#what-is-in-it)                    |
+| Passwords          | do not keep any in there: the files are not encrypted on the disk, only in the backup |
+
+They are in no shared link and in no project file you export. If a customer leaves, their files are deleted with the rest.
+
+**Another folder,** for example on a NAS:
+
+| StrataProx runs in | How                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker             | `STRATAPROX_FILES=/mnt/nas/strataprox-files` in `.env`, a folder writable by user 1000. Then `docker compose up -d`.                               |
+| Debian container   | `STRATAPROX_FILES=/mnt/nas/strataprox-files` in `/etc/default/strataprox`, writable by the user `strataprox`. Then `systemctl restart strataprox`. |
+
+Files that lie in the data folder until then move there at the next start. Between two folders of your own, stop
+StrataProx and copy everything, also `strataprox-files.json`: by that StrataProx knows its folder. If a share is not
+mounted, the page says so and nothing is written into the empty folder.
+
 ### Several clusters of one customer
 
 With two projects or more, their page has the box “How the clusters fit together”. It compares the designs, never one

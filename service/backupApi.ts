@@ -57,6 +57,7 @@ export function choiceFrom(given: Given): RestoreChoice {
       (RESTORE_SETTINGS as readonly string[]).includes(s),
     ),
     log: given.log === true,
+    files: given.files === true,
     deployments: texts(given.deployments),
   };
 }

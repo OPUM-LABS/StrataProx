@@ -24,6 +24,8 @@ export const selfBackup = {
     room: 'There is too little room in the folder of the backups.',
     check: 'The backup was written, but could not be read back. Look at the disk it lies on.',
     failed: 'Something unexpected went wrong. The log of the container says more.',
+    files:
+      'The files of customers are not in it: their folder is not there. If it is a network share, look whether it is mounted. Everything else is backed up.',
     unreachable: 'The other computer does not answer.',
     hostKey:
       'The other computer shows another fingerprint than the one you confirmed. If it was installed again, set it up here once more.',
@@ -72,6 +74,10 @@ export const selfBackup = {
     sameDisk:
       'The backups lie on the same disk as the data, so both are lost together. Set a folder on another disk, or a copy on another computer below.',
     free: (size: string) => `${size} free there.`,
+    beside: (n: number, all: number, size: string) =>
+      n === all
+        ? `The ${all === 1 ? 'file' : `${all} files`} of customers (${size}) lie encrypted beside the backups, in the folder “files”, once each. Always keep both together.`
+        : `${n} of ${all} files of customers (${size}) lie encrypted beside the backups, in the folder “files”. The others follow tonight.`,
     save: 'Save',
     saved: 'Saved.',
     last_ok: (at: string) => `Last scheduled backup: ${at}.`,
@@ -81,6 +87,10 @@ export const selfBackup = {
     projects: {
       title: 'Projects and customers',
       text: 'With their older versions and the deleted ones.',
+    },
+    files: {
+      title: 'Files of customers',
+      text: 'What was put beside customers and projects. They make this backup larger.',
     },
     connections: {
       title: 'Connections',
@@ -238,6 +248,11 @@ export const selfBackup = {
       certificate: 'Own certificate',
       plan: 'Schedule and passphrase of the backups',
     } satisfies Record<RestoreSetting, string>,
+    files: 'Files of customers',
+    filesText: (n: number, size: string) =>
+      `${n === 1 ? '1 file is' : `${n} files are`} missing here, ${size}`,
+    filesLost: (n: number) =>
+      `${n === 1 ? '1 of them is' : `${n} of them are`} in the list, but not to be found: neither in the folder “files” beside the backups nor in the copy on the other computer.`,
     log: 'Log',
     logText: (n: number) => (n === 1 ? '1 entry is missing here' : `${n} entries are missing here`),
     deployments: 'Open deployments',
@@ -249,6 +264,7 @@ export const selfBackup = {
     confirm: (what: string) => `Restore this now?\n\n${what}`,
     counts: {
       projects: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
+      files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
       connections: (n: number) => (n === 1 ? '1 connection' : `${n} connections`),
       people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
       settings: (n: number) => (n === 1 ? '1 setting' : `${n} settings`),

@@ -144,6 +144,7 @@ describe('every action', () => {
     const paths = [
       ...['', '/end', '/iso/upload', ...cases(deploy).map((c) => `/${c}`)].map((p) => `/api/deploy/${NORD}${p}`), // prettier-ignore
       ...cases(source('customerApi.ts')).map((c) => `/api/customers/${c}`),
+      ...cases(source('fileApi.ts')).map((c) => `/api/files/${c}`),
       ...cases(source('backupApi.ts')).map((c) => `/api/backup/${c}`),
       ...[...source('api.ts').matchAll(/path === '(\/api\/[a-z/]+)'/g)].map((m) => m[1]!),
       ...['read', 'stop', 'look', 'remove', 'connect', 'disconnect'].map((a) => `/api/servers/${PVE}/${a}`),
@@ -172,7 +173,7 @@ describe('every action', () => {
     // When one of these changes, the list above and deeds.ts have to follow.
     const forms = [...source('api.ts').matchAll(/\/\^\\\/api\\\/([a-z]+)/g)].map((m) => m[1]);
     // `customer-logo` is only read; `customer-fit` stands in the list above.
-    expect([...new Set(forms)].sort()).toEqual(['backup', 'customer', 'customers', 'deploy', 'guests', 'projects', 'rounds', 'security', 'servers']); // prettier-ignore
+    expect([...new Set(forms)].sort()).toEqual(['backup', 'customer', 'customers', 'deploy', 'files', 'guests', 'projects', 'rounds', 'security', 'servers']); // prettier-ignore
     expect(source('api.ts')).toContain('(read|stop|look|remove|history|connect|disconnect)');
     expect(source('api.ts')).toContain('(check|accept|take-back)');
   });

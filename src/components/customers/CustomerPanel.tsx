@@ -391,7 +391,12 @@ function Leave({
       ) : (
         <div className="flex flex-col gap-3 rounded-md border border-red-500 p-3">
           <p className="text-sm">
-            {l.list(customer.projects.length, customer.deleted, customer.servers.length)}
+            {l.list(
+              customer.projects.length,
+              customer.deleted,
+              customer.servers.length,
+              customer.files ?? 0,
+            )}
           </p>
           {customer.servers.length > 0 && (
             <p className="text-sm font-medium">

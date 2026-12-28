@@ -19,6 +19,7 @@ services:
       # Time zone of the nightly read, such as Europe/Zurich. One chosen in StrataProx counts more.
       TZ: ${TZ:-UTC}
       STRATAPROX_BACKUPS: /backups
+      STRATAPROX_FILES: /files
     volumes:
       # Projects, login and certificate. StrataProx backs them up itself: Settings → Backup of StrataProx.
       - data:/data
@@ -28,6 +29,9 @@ services:
       # Backups of StrataProx. A folder on another disk is better, writable by user 1000:
       # STRATAPROX_BACKUPS=/mnt/nas/strataprox in .env
       - ${STRATAPROX_BACKUPS:-backups}:/backups
+      # Files of customers and projects: signed records, delivery notes, older documents. A folder of
+      # your own instead, writable by user 1000: STRATAPROX_FILES=/mnt/nas/strataprox-files in .env
+      - ${STRATAPROX_FILES:-files}:/files
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
@@ -36,3 +40,4 @@ volumes:
   data:
   isos:
   backups:
+  files:

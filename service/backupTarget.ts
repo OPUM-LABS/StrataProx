@@ -203,6 +203,12 @@ export async function copyBackups(
     );
 }
 
+/** The names in a folder there; none when it is not there. */
+export async function namesThere(dataDir: string, t: Target): Promise<string[]> {
+  await sftp(dataDir, t, [`-mkdir ${quoted(t.folder)}`], QUICK_MS);
+  return [...(await look(dataDir, t)).keys()];
+}
+
 export async function fetchBackup(dataDir: string, t: Target, name: string, to: string) {
   await sftp(dataDir, t, [`get ${quoted(`${t.folder}/${name}`)} ${quoted(to)}`], COPY_MS);
 }

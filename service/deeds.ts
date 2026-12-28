@@ -1,3 +1,4 @@
+import { fileDeed } from './fileApi.ts';
 import { changedKeys } from '../src/engine/whatChanged.ts';
 import { readLicence } from '../src/lib/licence.ts';
 import type { Deed, JournalEvent } from '../src/lib/journalEvents.ts';
@@ -155,6 +156,23 @@ function serverName(servers: Asked['servers'], id: string): string {
   return s ? s.last?.name || s.address : '';
 }
 
+function filesDeed({ files, projects }: Asked, path: string, given: Given): Said {
+  if (path === 'begin') return { event: 'filesFolder', about: files?.dir ?? '' };
+  const events: Record<string, JournalEvent> = {
+    ...{ change: 'fileChanged', remove: 'fileRemoved' },
+    ...{ back: 'fileBack', purge: 'filePurged' },
+  };
+  const event = events[path];
+  if (!event) return undefined;
+  const file = files?.list((f) => f.id === given.id)[0];
+  if (!file) return { event };
+  const name = text(given, 'name').trim();
+  return {
+    ...fileDeed({ projects }, event, file),
+    ...(path === 'change' && name && name !== file.name && { detail: name }),
+  };
+}
+
 /** Of StrataProx itself; never the passphrase. */
 function backupDeed(path: string, given: Given): Said {
   const about = text(given, 'name');
@@ -250,6 +268,8 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
     if (act === 'disconnect') return { event: 'connectionEnded', ...of, after: only('ok') };
     return undefined;
   }
+  const [, kept] = /^\/api\/files\/([a-z]+)$/.exec(path) ?? [];
+  if (kept) return filesDeed(asked, kept, given);
   const [, own] = /^\/api\/backup\/([a-z/]+)$/.exec(path) ?? [];
   if (own) return backupDeed(own, given);
   const address = text(given, 'address');

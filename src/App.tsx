@@ -34,6 +34,7 @@ import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
+import { FilesView } from './components/files/FilesView.tsx';
 import { ConnectionsView } from './components/operation/ConnectionsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
 import { RestoreTestView } from './components/guided/RestoreTestView.tsx';
@@ -290,6 +291,7 @@ export default function App() {
     !operation &&
     !handsOver &&
     route.view !== 'docs' &&
+    route.view !== 'files' &&
     route.view !== 'ups' &&
     route.view !== 'nic-names' &&
     route.view !== 'health';
@@ -370,8 +372,10 @@ export default function App() {
                   connections={hasService && !built}
                   onSelect={goToStep}
                 />
-              ) : route.view === 'docs' || handsOver ? (
-                <DocsRail current={handsOver ? 'output' : 'docs'} />
+              ) : route.view === 'docs' || route.view === 'files' || handsOver ? (
+                <DocsRail
+                  current={route.view === 'files' ? 'files' : handsOver ? 'output' : 'docs'}
+                />
               ) : route.view === 'guests' || route.view === 'moves' || route.view === 'services' ? (
                 <GuestsRail />
               ) : route.view === 'output' && !runs ? (
@@ -477,6 +481,8 @@ export default function App() {
               <HomeView key={activeId} />
             ) : route.view === 'docs' ? (
               <DocsView />
+            ) : route.view === 'files' ? (
+              <FilesView />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
             ) : route.view === 'trouble' ? (

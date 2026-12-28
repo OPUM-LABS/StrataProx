@@ -86,10 +86,16 @@ export async function newBackupKey(passphrase: string, now: Date): Promise<Backu
 const contentKey = (secret: Buffer, once: string, to: string) =>
   Buffer.from(hkdfSync('sha256', secret, `${once} ${to}`, 'strataprox backup 1', 32));
 
+/** The private key of all backups made with a passphrase; null = a wrong one. */
+export const openedKey = (key: BackupKey, passphrase: string): Promise<string | null> =>
+  unseal(key.sealed, passphrase);
+
 /** The key of one file, from the passphrase; null = a wrong one. */
 export async function keyFrom(header: BackupHeader, passphrase: string): Promise<Buffer | null> {
-  const text = await unseal(header.key.sealed, passphrase);
-  if (text === null) return null;
+  const text = await openedKey(header.key, passphrase);
+  return text === null ? null : keyWith(header, text);
+}
+export function keyWith(header: BackupHeader, text: string): Buffer {
   const privateKey = createPrivateKey({
     key: Buffer.from(text, 'base64'),
     type: 'pkcs8',

@@ -9,6 +9,7 @@ import { backups as deBackups } from './de/backups.ts';
 import { branding as deBranding } from './de/branding.ts';
 import { common as deCommon } from './de/common.ts';
 import { customers as deCustomers } from './de/customers.ts';
+import { files as deFiles } from './de/files.ts';
 import { guests as deGuests } from './de/guests.ts';
 import { guided as deGuided } from './de/guided.ts';
 import { health as deHealth } from './de/health.ts';
@@ -38,6 +39,7 @@ import { backups } from './en/backups.ts';
 import { branding } from './en/branding.ts';
 import { common } from './en/common.ts';
 import { customers } from './en/customers.ts';
+import { files } from './en/files.ts';
 import { guests } from './en/guests.ts';
 import { guided } from './en/guided.ts';
 import { health } from './en/health.ts';
@@ -75,6 +77,7 @@ export const en = {
   version,
   common,
   customers,
+  files,
   app,
   health,
   home,
@@ -110,6 +113,7 @@ export const de: Translation<Messages> = {
   version: deVersion,
   common: deCommon,
   customers: deCustomers,
+  files: deFiles,
   app: deApp,
   health: deHealth,
   home: deHome,

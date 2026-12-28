@@ -56,6 +56,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | create a VM or container from the app                              | [Create VMs and containers](docs/guests.md)                           |
 | move my VMs here from VMware or Hyper-V                            | [Move VMs](docs/move-vms.md)                                          |
 | approve a plan with my name                                        | [Checked and approved](docs/own-logo.md#checked-and-approved)         |
+| keep signed records, delivery notes and other files                | [Files](docs/projects.md#files)                                       |
 | show the logo of a customer                                        | [Customers](docs/projects.md#customers)                               |
 | put my own logo on the documents                                   | [Your own logo](docs/own-logo.md)                                     |
 | say which VMs belong together, and whom to call                    | [Services](docs/services.md)                                          |

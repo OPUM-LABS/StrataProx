@@ -29,6 +29,7 @@ export function restoreDefaults(v: RestoreView, way: RestoreWay): RestoreChoice 
       : {},
     settings: v.settings.filter((s) => changed(s.state)).map((s) => s.id),
     log: v.log > 0,
+    files: v.files.count > v.files.lost,
     deployments: v.deployments.map((d) => d.id),
   };
 }
@@ -39,10 +40,11 @@ export const hasConflicts = (v: RestoreView): boolean =>
     ['older', 'newer', 'different'].includes(x.state),
   );
 
-export type Counted = 'projects' | 'customers' | 'connections' | 'people' | 'settings' | 'deployments' | 'log'; // prettier-ignore
+export type Counted = 'projects' | 'customers' | 'connections' | 'people' | 'settings' | 'deployments' | 'files' | 'log'; // prettier-ignore
 
 /** How much of each is chosen; what is not chosen at all is not in it. */
-export function countChoice(c: RestoreChoice): [Counted, number][] {
+/** `files` = how many of them can be brought back. */
+export function countChoice(c: RestoreChoice, files = 0): [Counted, number][] {
   const all: [Counted, number][] = [
     ['projects', Object.keys(c.projects).length],
     ['customers', c.customers.length],
@@ -50,6 +52,7 @@ export function countChoice(c: RestoreChoice): [Counted, number][] {
     ['people', Object.keys(c.people).length],
     ['settings', c.settings.length],
     ['deployments', c.deployments.length],
+    ['files', c.files ? files : 0],
     ['log', c.log ? 1 : 0],
   ];
   return all.filter(([, n]) => n > 0);

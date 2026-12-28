@@ -47,8 +47,17 @@ import {
   type BackupKey,
 } from './backupFile.ts';
 import { contents, wantedFiles } from './backupParts.ts';
-import { CopyFailure, copyBackups, fetchBackup, targetKey, type Target } from './backupTarget.ts';
+import {
+  CopyFailure,
+  copyBackups,
+  fetchBackup,
+  namesThere,
+  targetKey,
+  type Target,
+} from './backupTarget.ts';
 import { DATA_FORMAT } from './dataFormat.ts';
+import { FileBackup, fileEntries, FILES_FOLDER, type FileOpener } from './fileBackup.ts';
+import type { FileStore } from './fileStore.ts';
 import { hasRoom, readPrivate, writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 
@@ -84,13 +93,15 @@ interface Stored {
   /** Which build ran last: another one makes a backup first. */
   build: string;
   target: (Target & { last: BackupResult | null }) | null;
+  /** Files of customers in the backup folder that are no longer needed, with the day since. */
+  gone: Record<string, string>;
 }
 /** What of it goes into another StrataProx: how it is made, not what was. */
 export type BackupPlan = Pick<Stored, 'on' | 'at' | 'keep' | 'key'>;
 
 const NEW: Stored = {
   ...{ version: 1, on: false, at: BACKUP_TIME_DEFAULT, keep: BACKUP_KEEP_DEFAULT },
-  ...{ folder: '', key: null, last: null, day: '', tries: 0, build: '', target: null },
+  ...{ folder: '', key: null, last: null, day: '', tries: 0, build: '', target: null, gone: {} },
 };
 const isStored = (v: unknown) => {
   const s = v as Partial<Stored> | null;
@@ -158,6 +169,7 @@ function problemOf(e: unknown): { problem: BackupProblem; detail?: string } {
   if (e instanceof CopyFailure) return { problem: e.kind, ...(e.message && { detail: e.message }) };
   if (e instanceof ServiceError) {
     if (e.code === 'backupFolder') return { problem: 'folder' };
+    if (e.code === 'filesFolder') return { problem: 'files' };
     if (e.code === 'noRoom') return { problem: 'room' };
     if (e.code === 'backupDamaged') return { problem: 'check' };
   }
@@ -184,6 +196,13 @@ export class Backups {
   private readonly known = new Map<string, { stamp: string; file: BackupFile | null }>();
   private doing: BackupState['working'] = null;
   activity: Activity | null = null;
+  private store: FileStore | null = null;
+  private kept: FileBackup | null = null;
+  /** The files of customers belong to it as well. */
+  withFiles(files: FileStore) {
+    this.store = files;
+    this.kept = new FileBackup(files, () => this.folder);
+  }
   /** Something did not work, and trying again did not help either: somebody has to hear of it. */
   onProblem: (result: BackupResult) => void = () => undefined;
 
@@ -326,7 +345,11 @@ export class Backups {
     const at = () => new Date(this.now()).toISOString();
     try {
       await this.make('auto');
-      this.save({ last: { at: at(), problem: null }, tries: 0 });
+      // That goes wrong for itself: the backup is made, so it is not made again for it.
+      const files = await this.bringFiles().then(() => ({ problem: null }), problemOf);
+      const last: BackupResult = { at: at(), ...files };
+      this.save({ last, tries: 0 });
+      if (last.problem) this.onProblem(last);
     } catch (e) {
       const last: BackupResult = { at: at(), ...problemOf(e) };
       this.save({ last });
@@ -336,6 +359,61 @@ export class Backups {
     }
     const copied = await this.copy();
     if (copied?.problem) this.onProblem(copied);
+  }
+
+  /** What is new among the files of customers, once and for all backups. */
+  private async bringFiles() {
+    const { kept } = this;
+    const { key, gone, keep } = this.stored;
+    if (!kept || !key) return;
+    const reach = Math.max(keep.last, keep.weeks * 7, keep.months * 31) + 1;
+    const today = dayOf(new Date(this.now()));
+    await this.alone('making', async () => {
+      this.save({ gone: await kept.bring(key, gone, today, this.build, reach) });
+    });
+  }
+
+  /** The bytes of a file: from the folder here, else from the other computer; null = nowhere. */
+  async fileFrom(id: string, open: FileOpener, scratch: string): Promise<Buffer | null> {
+    for (const path of this.kept?.find(id) ?? []) {
+      const data = await open.read(path);
+      if (data) return data;
+    }
+    const there = await this.filesThere();
+    for (const name of there.filter((n) => n.startsWith(`${id}-`))) {
+      const part = join(scratch, name);
+      try {
+        await fetchBackup(this.dataDir, this.fileTarget!, name, part);
+        const data = await open.read(part);
+        if (data) return data;
+      } catch (e) {
+        this.log(`File not fetched from the copy: ${String(e)}`);
+      } finally {
+        rmSync(part, { force: true });
+      }
+    }
+    return null;
+  }
+  private get fileTarget(): Target | null {
+    const { target } = this.stored;
+    return target && { ...target, folder: `${target.folder}/${FILES_FOLDER}` };
+  }
+  private there: { at: number; names: string[] } | null = null;
+  /** Asked once for all of them. */
+  async filesThere(): Promise<string[]> {
+    const target = this.fileTarget;
+    if (!target) return [];
+    if (!this.there || this.now() - this.there.at > 10 * 60_000)
+      this.there = {
+        at: this.now(),
+        names: await namesThere(this.dataDir, target).catch(() => []),
+      };
+    return this.there.names;
+  }
+  /** Which files can be brought back, without fetching one. */
+  async filesKnown(): Promise<Set<string>> {
+    const names = [...(this.kept?.names() ?? []), ...(await this.filesThere())];
+    return new Set(names.map((n) => n.slice(0, 16)));
   }
 
   /** The bell shows it until the next one works. */
@@ -414,8 +492,14 @@ export class Backups {
     const part = join(folder, `.${name}.part`);
     try {
       this.usable(folder);
-      const files = wantedFiles(this.dataDir, parts, projects && new Set(projects));
-      const size = files.reduce((n, f) => n + (f.data?.length ?? statSync(join(this.dataDir, f.path), { throwIfNoEntry: false })?.size ?? 0), 0); // prettier-ignore
+      const some = projects && new Set(projects);
+      const files = wantedFiles(this.dataDir, parts, some);
+      // By hand it goes to another place, so everything is in it; otherwise they lie beside it.
+      if (parts.includes('files') && this.store)
+        if (this.store.folder() !== 'missing')
+          files.push(...fileEntries(this.store, kind === 'manual', some));
+        else if (kind === 'manual') throw new ServiceError('filesFolder');
+      const size = files.reduce((n, f) => n + (f.data?.length ?? statSync(f.from ?? join(this.dataDir, f.path), { throwIfNoEntry: false })?.size ?? 0), 0); // prettier-ignore
       // Projects and reads shrink to a tenth; the kept nights are compressed already.
       if (!hasRoom(folder, size / 2)) throw new ServiceError('noRoom');
       const {
@@ -604,6 +688,11 @@ export class Backups {
         await copyBackups(this.dataDir, target, this.folder, names, (there) =>
           outdatedBackups(there, keep),
         );
+        const files = this.kept?.names() ?? [];
+        if (files.length > 0)
+          await copyBackups(this.dataDir, this.fileTarget!, this.kept!.dir, files, (there) =>
+            there.filter((n) => !files.includes(n)),
+          );
         ended?.('done');
       } catch (e) {
         result = { ...result, ...problemOf(e) };
@@ -656,6 +745,7 @@ export class Backups {
       files: await this.list(),
       working: this.doing,
       target: this.target,
+      kept: this.kept?.standing(key) ?? null,
     };
   }
 }

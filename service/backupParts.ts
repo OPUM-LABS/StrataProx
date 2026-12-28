@@ -47,8 +47,11 @@ interface CustomerFile {
   servers: Record<string, string>;
 }
 
-/** `path` in the data folder, or made here because only a part of a file goes in. */
-type Wanted = { path: string; data?: Buffer };
+/**
+ * `path` in the data folder, or made here because only a part of a file goes in; `from` = it lies
+ * somewhere else.
+ */
+export type Wanted = { path: string; data?: Buffer; from?: string };
 
 /** The files of a backup. `only` = some projects, with their customers and connections. */
 export function wantedFiles(
@@ -126,13 +129,13 @@ export function wantedFiles(
 
 /** Their contents, one after the other; one that is gone meanwhile is left out. */
 export function* contents(dataDir: string, files: readonly Wanted[]): Generator<Entry> {
-  for (const { path, data } of files) {
+  for (const { path, data, from } of files) {
     if (data) {
       yield { path, data };
       continue;
     }
     try {
-      yield { path, data: readFileSync(join(dataDir, path)) };
+      yield { path, data: readFileSync(from ?? join(dataDir, path)) };
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }

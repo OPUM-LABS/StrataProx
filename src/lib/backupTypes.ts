@@ -5,6 +5,7 @@ import type { UserRole } from './serviceTypes.ts';
 /** In the order they are chosen; `deployments` are those that are still open. */
 export const BACKUP_PARTS = [
   'projects',
+  'files',
   'connections',
   'people',
   'settings',
@@ -58,6 +59,8 @@ export type BackupProblem =
   | 'room'
   | 'check'
   | 'failed'
+  /** The backup is made, without the files of customers: their folder is not there. */
+  | 'files'
   /** Of the copy on another computer. */
   | 'unreachable'
   | 'hostKey'
@@ -105,6 +108,11 @@ export interface BackupState {
   last: BackupResult | null;
   working: 'making' | 'opening' | 'restoring' | 'copying' | null;
   target: BackupTarget | null;
+  /**
+   * The files of customers, which lie in the backup folder one by one. `kept` of `count` are there;
+   * null = this StrataProx keeps none.
+   */
+  kept: { count: number; size: number; kept: number } | null;
   /** Unlocked for changes, in seconds. */
   unlocked: number;
   /** A backup that is open for a restore. */
@@ -180,6 +188,8 @@ export interface RestoreView {
   settings: { id: RestoreSetting; state: 'new' | 'same' | 'different' }[];
   /** Entries of the log that are missing here. */
   log: number;
+  /** Files that are missing here, and of those the ones whose bytes are nowhere to be found. */
+  files: { count: number; size: number; lost: number };
   deployments: { id: string; project: string; hosts: string[] }[];
 }
 
@@ -191,6 +201,7 @@ export interface RestoreChoice {
   people: Record<string, 'login' | 'invite'>;
   settings: RestoreSetting[];
   log: boolean;
+  files: boolean;
   deployments: string[];
 }
 
@@ -199,7 +210,10 @@ export interface RestoreDone {
   before: string;
   /** Codes that are shown only this once. */
   invited: { name: string; code: string; until: string }[];
-  counts: { projects: number; connections: number; people: number; settings: number };
+  counts: { projects: number; connections: number; people: number; settings: number; files: number }; // prettier-ignore
   /** What could not be taken, by name. */
-  failed: { what: 'project' | 'connection' | 'person' | 'setting' | 'deployment'; name: string }[];
+  failed: {
+    what: 'project' | 'connection' | 'person' | 'setting' | 'deployment' | 'file';
+    name: string;
+  }[];
 }

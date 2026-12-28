@@ -75,6 +75,7 @@ export const journal: Translation<typeof en> = {
     people: 'Personen und Rechte',
     customers: 'Kunden',
     projects: 'Projekte',
+    files: 'Dateien',
     connections: 'Verbindungen',
     servers: 'Arbeiten an Servern',
     staging: 'Neue Server einrichten',
@@ -117,6 +118,15 @@ export const journal: Translation<typeof en> = {
     versionRestored: (a, d) => `Ist zu Version ${d} von ${a} zurückgegangen`,
     projectBack: (a) => `Hat ein gelöschtes Projekt zurückgeholt${about(a)}`,
     projectPurged: (a) => `Hat ein Projekt endgültig gelöscht${about(a)}`,
+    fileAdded: (a) => `Hat eine Datei hinzugefügt${about(a)}`,
+    fileChanged: (a, d) =>
+      d
+        ? `Hat eine Datei umbenannt: ${a} heisst jetzt ${d}`
+        : `Hat die Angaben zu einer Datei geändert${about(a)}`,
+    fileRemoved: (a) => `Hat eine Datei entfernt${about(a)}`,
+    fileBack: (a) => `Hat eine entfernte Datei zurückgeholt${about(a)}`,
+    filePurged: (a) => `Hat eine Datei endgültig gelöscht${about(a)}`,
+    filesFolder: (a) => `Hat gesagt, in welchem Ordner die Dateien liegen${about(a)}`,
     connectionAdded: (a) => `Hat einen Server verbunden${about(a)}`,
     connectionRenewed: (a) => `Hat die Verbindung neu eingerichtet${about(a)}`,
     connectionEnded: (a) =>

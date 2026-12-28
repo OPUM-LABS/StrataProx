@@ -8,16 +8,17 @@ For what the [guide for Docker](../DOCKER.md) leaves out. Run the commands in th
 All go into `.env`, so `compose.yaml` can be replaced by a newer one. After a change:
 `docker compose up -d`.
 
-| Setting              | What it does                                                                                                        | Without it                               |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `STRATAPROX_NAMES`   | Names and addresses for its own certificate, separated by commas                                                    | only `localhost` and the container's own |
-| `STRATAPROX_PORT`    | Port on this computer; `127.0.0.1:8443` answers only on it                                                          | `8443`                                   |
-| `STRATAPROX_TAG`     | Which image, see [versions](#versions)                                                                              | `latest`                                 |
-| `STRATAPROX_MODE`    | `deploy` may also change servers: [set up new ones](new-servers.md), [create VMs](guests.md), install updates       | `read`                                   |
-| `TZ`                 | Time zone of the nightly read, such as `Europe/Zurich`; one chosen in StrataProx counts more                        | `UTC`                                    |
-| `STRATAPROX_ISOS`    | Folder for the Proxmox VE ISOs, writable by user 1000, such as `/srv/proxmox-isos`                                  | a volume                                 |
-| `STRATAPROX_BACKUPS` | Folder for the [backups of StrataProx](back-up-strataprox.md), writable by user 1000, such as `/mnt/nas/strataprox` | a volume                                 |
-| `COMPOSE_FILE`       | A second compose file, for [DHCP](dhcp.md#with-docker)                                                              | only `compose.yaml`                      |
+| Setting              | What it does                                                                                                                    | Without it                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `STRATAPROX_NAMES`   | Names and addresses for its own certificate, separated by commas                                                                | only `localhost` and the container's own |
+| `STRATAPROX_PORT`    | Port on this computer; `127.0.0.1:8443` answers only on it                                                                      | `8443`                                   |
+| `STRATAPROX_TAG`     | Which image, see [versions](#versions)                                                                                          | `latest`                                 |
+| `STRATAPROX_MODE`    | `deploy` may also change servers: [set up new ones](new-servers.md), [create VMs](guests.md), install updates                   | `read`                                   |
+| `TZ`                 | Time zone of the nightly read, such as `Europe/Zurich`; one chosen in StrataProx counts more                                    | `UTC`                                    |
+| `STRATAPROX_ISOS`    | Folder for the Proxmox VE ISOs, writable by user 1000, such as `/srv/proxmox-isos`                                              | a volume                                 |
+| `STRATAPROX_BACKUPS` | Folder for the [backups of StrataProx](back-up-strataprox.md), writable by user 1000, such as `/mnt/nas/strataprox`             | a volume                                 |
+| `STRATAPROX_FILES`   | Folder for the [files of customers and projects](projects.md#files), writable by user 1000, such as `/mnt/nas/strataprox-files` | a volume                                 |
+| `COMPOSE_FILE`       | A second compose file, for [DHCP](dhcp.md#with-docker)                                                                          | only `compose.yaml`                      |
 
 **Changed names** come only into a new certificate. Its fingerprint is a new one too:
 

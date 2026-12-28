@@ -10,6 +10,7 @@ import { Backups } from './backups.ts';
 import { Restore } from './restore.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
+import { FileStore } from './fileStore.ts';
 import { IsoStore } from './isoStore.ts';
 import { Customers } from './customers.ts';
 import { Deployments } from './deployments.ts';
@@ -36,6 +37,7 @@ import { Certificates } from './tls.ts';
  * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas),
  * STRATAPROX_ISOS (folder of the Proxmox VE ISOs, by default `isos` in the data folder),
  * STRATAPROX_BACKUPS (folder of the backups of StrataProx itself, by default `backups` there),
+ * STRATAPROX_FILES (folder of the files of customers, by default `files` there),
  * STRATAPROX_VERSION (set in the image: which build this is; the package has the file `version`).
  */
 
@@ -67,6 +69,8 @@ async function serve() {
   }
   const build = process.env.STRATAPROX_VERSION || packed();
   const backups = new Backups(dataDir, log, { folder: process.env.STRATAPROX_BACKUPS, build });
+  const files = new FileStore(dataDir, log, { dir: process.env.STRATAPROX_FILES });
+  backups.withFiles(files);
   // Before anything of this version writes into the data.
   await backups.beforeUpdate();
   const login = new Login(dataDir);
@@ -107,6 +111,8 @@ async function serve() {
   const security: Security = new Security(dataDir, log, servers);
   // The nightly read (v2.0 item 4): checked every minute.
   setInterval(() => void servers.tick(), 60_000).unref();
+  // What was removed 30 days ago.
+  setInterval(() => files.clear(), 6 * 3600_000).unref();
   const certificates = new Certificates(dataDir, names, log);
   const deployments =
     mode === 'deploy'
@@ -140,7 +146,7 @@ async function serve() {
     backups,
     {
       ...{ login, projects, customers, servers, settings, mail, channels, branding, security },
-      ...{ certificates, journal, deployments },
+      ...{ certificates, journal, deployments, files },
     },
     log,
   );
@@ -169,6 +175,7 @@ async function serve() {
         activity,
         backups,
         restore,
+        files,
       },
       ...{ certificates, settings, customers, journal, log },
     }),

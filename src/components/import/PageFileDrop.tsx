@@ -40,11 +40,14 @@ export function PageFileDrop({ onFiles }: { onFiles: (files: CollectorText[]) =>
     window.addEventListener('dragleave', leave);
     window.addEventListener('drop', drop);
     window.addEventListener('dragend', end);
+    // Also when a place on the page takes them itself, which stops the event before it is here.
+    window.addEventListener('drop', end, true);
     return () => {
       window.removeEventListener('dragover', dragOver);
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
       window.removeEventListener('dragend', end);
+      window.removeEventListener('drop', end, true);
     };
   }, []);
   if (!over) return null;

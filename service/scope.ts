@@ -38,6 +38,10 @@ export class Scope {
   notes(id: string): boolean {
     return this.admin || this.rights.team === true || this.project(id) === 'edit';
   }
+  /** The same for what is of the customer and of no project. */
+  team(customer: string): boolean {
+    return this.admin || this.rights.team === true || this.customer(customer) === 'edit';
+  }
   server(id: string): Right | null {
     if (this.admin) return 'edit';
     const customer = this.customers.ofServer(id);
