@@ -2,8 +2,9 @@ import type { DiskWear, ServerDisk, ServerFacts } from '../model/serverFacts.ts'
 import { arr, flag, num, obj, str, type Json } from './collector.ts';
 
 /**
- * Wear of the SSDs in the servers as they report it themselves (PLAN.md v1.40), read by the
- * collector with smartctl. Not every SSD tells, and some tell only a part.
+ * Health of the disks in the servers as they report it themselves, read by the collector with
+ * smartctl: how worn an SSD is (PLAN.md v1.40), and the bad sectors of a hard disk. Not every disk
+ * tells, and some tell only a part.
  */
 
 /**
@@ -29,7 +30,11 @@ export function sinceBoot(sectors: Json, uptime: number | null): DiskWear['recen
 }
 
 /** One entry of the collector's `smart` list; null when the disk tells nothing. */
-export function readWear(v: Json, recent: DiskWear['recent'] = null): DiskWear | null {
+export function readWear(
+  v: Json,
+  recent: DiskWear['recent'] = null,
+  spins = false,
+): DiskWear | null {
   const o = obj(v);
   const nvme = obj(o.nvme_smart_health_information_log);
   const attrs = arr(obj(o.ata_smart_attributes).table).map(obj);
@@ -71,6 +76,11 @@ export function readWear(v: Json, recent: DiskWear['recent'] = null): DiskWear |
   const uncorrected = attrs.find((a) =>
     /^(Reported_Uncorrect|Uncorrectable_Error_Cnt)$/.test(str(a.name)),
   );
+  const rawOf = (id: number) => num(obj(attrs.find((a) => num(a.id) === id)?.raw).value);
+  // Those of the SCSI commands, for disks with SAS.
+  const counters = obj(o.scsi_error_counter_log);
+  const lost = ['read', 'write', 'verify'].flatMap((k) => num(obj(counters[k]).total_uncorrected_errors) ?? []); // prettier-ignore
+  const temperature = num(obj(o.temperature).current);
   const warning = num(nvme.critical_warning);
   const passed = obj(o.smart_status).passed;
   const positive = (n: number | null) => (n !== null && n >= 0 ? n : null);
@@ -84,9 +94,24 @@ export function readWear(v: Json, recent: DiskWear['recent'] = null): DiskWear |
         : typeof passed === 'boolean'
           ? passed
           : null,
-    errors: positive(num(nvme.media_errors) ?? statistic(4, 8) ?? num(obj(uncorrected?.raw).value)),
+    errors: positive(
+      num(nvme.media_errors) ??
+        statistic(4, 8) ??
+        num(obj(uncorrected?.raw).value) ??
+        (lost.length > 0 ? lost.reduce((a, b) => a + b, 0) : null),
+    ),
   };
-  return Object.values(wear).some((x) => x !== null) ? { ...wear, recent } : null;
+  if (!Object.values(wear).some((x) => x !== null)) return null;
+  const moved = rawOf(5) ?? num(o.scsi_grown_defect_list);
+  const pending = [rawOf(197), rawOf(198)].filter((n) => n !== null);
+  return {
+    ...wear,
+    recent,
+    // An SSD replaces blocks all its life: there it says nothing.
+    ...(spins && moved !== null && moved >= 0 ? { moved } : {}),
+    ...(spins && pending.length > 0 ? { pending: Math.max(0, ...pending) } : {}),
+    ...(temperature !== null && temperature > 0 && temperature < 120 ? { temperature } : {}),
+  };
 }
 
 /**
@@ -129,12 +154,12 @@ export function yearsLeft(wear: DiskWear): number | null {
 }
 
 /**
- * failing = the SSD itself reports a problem; worn = replace it now; soon = less than a year
- * left; errors = it could not read data back before; watch = less than three;
- * unknown = it does not tell its wear.
+ * failing = the disk itself reports a problem; worn = replace it now; soon = less than a year
+ * left; errors = it could not read data back; watch = less than three years left, or a hard disk
+ * that replaced bad sectors; asleep = not asked; unknown = it does not tell.
  */
-export type WearState = 'failing' | 'worn' | 'soon' | 'errors' | 'watch' | 'ok' | 'unknown';
-const ORDER: WearState[] = ['failing', 'worn', 'soon', 'errors', 'watch', 'ok', 'unknown'];
+export type WearState = 'failing' | 'worn' | 'soon' | 'errors' | 'watch' | 'ok' | 'asleep' | 'unknown'; // prettier-ignore
+const ORDER: WearState[] = ['failing', 'worn', 'soon', 'errors', 'watch', 'ok', 'asleep', 'unknown']; // prettier-ignore
 
 export function wearState(wear: DiskWear | null): WearState {
   if (!wear) return 'unknown';
@@ -146,7 +171,18 @@ export function wearState(wear: DiskWear | null): WearState {
   return wear.used === null ? 'unknown' : years < 3 ? 'watch' : 'ok';
 }
 
-export interface MeasuredSsd {
+export function diskState(d: ServerDisk): WearState {
+  const wear = d.wear ?? null;
+  if (!d.rotational) return wearState(wear);
+  if (d.asleep) return 'asleep';
+  if (!wear) return 'unknown';
+  if (wear.healthy === false) return 'failing';
+  if (wear.errors || wear.pending) return 'errors';
+  if (wear.moved) return 'watch';
+  return wear.healthy === true || wear.moved === 0 ? 'ok' : 'unknown';
+}
+
+export interface MeasuredDisk {
   host: string;
   disk: ServerDisk;
   wear: DiskWear | null;
@@ -154,19 +190,19 @@ export interface MeasuredSsd {
   years: number | null;
 }
 
-/** The SSDs of all servers read, the worst first; undefined = read before v1.40. */
-export function measuredSsds(servers: ServerFacts[]): MeasuredSsd[] | undefined {
+/** The disks of all servers read, the worst first; undefined = read before v1.40. */
+export function measuredDisks(servers: ServerFacts[]): MeasuredDisk[] | undefined {
   const told = servers.flatMap((s) =>
     s.disks.flatMap((disk) =>
-      disk.wear === undefined
+      disk.wear === undefined && !disk.asleep
         ? []
         : [
             {
               host: s.host,
               disk,
-              wear: disk.wear,
-              state: wearState(disk.wear),
-              years: disk.wear && yearsLeft(disk.wear),
+              wear: disk.wear ?? null,
+              state: diskState(disk),
+              years: disk.wear && !disk.rotational ? yearsLeft(disk.wear) : null,
             },
           ],
     ),
@@ -175,11 +211,15 @@ export function measuredSsds(servers: ServerFacts[]): MeasuredSsd[] | undefined 
   return told.sort(
     (a, b) =>
       ORDER.indexOf(a.state) - ORDER.indexOf(b.state) ||
+      Number(a.disk.rotational) - Number(b.disk.rotational) ||
       (b.wear?.used ?? -1) - (a.wear?.used ?? -1) ||
       `${a.host} ${a.disk.name}`.localeCompare(`${b.host} ${b.disk.name}`, 'en', { numeric: true }),
   );
 }
 
-/** Any server read has SSDs; without wear its file is from before v1.40. */
-export const hasSsds = (servers: ServerFacts[]): boolean =>
-  servers.some((s) => s.disks.some((d) => !d.rotational));
+/** Any server read has disks; without wear its file is from before v1.40. */
+export const hasDisks = (servers: ServerFacts[]): boolean =>
+  servers.some((s) => s.disks.length > 0);
+/** Hard disks nobody asked: read before v2.3. */
+export const unaskedDisks = (servers: ServerFacts[]): boolean =>
+  servers.some((s) => s.disks.some((d) => d.rotational && d.wear === undefined && !d.asleep));

@@ -52,6 +52,11 @@ export const DiskWearSchema = z.object({
   healthy: z.boolean().nullable(),
   /** Times it could not read data back, since it was made. */
   errors: z.number().min(0).nullable().default(null),
+  /** Hard disks: bad sectors it replaced by spare ones, and those it cannot read just now. */
+  moved: z.number().min(0).optional(),
+  pending: z.number().min(0).optional(),
+  /** In °C, at the moment of the read. */
+  temperature: z.number().optional(),
   /** Bytes written since the server's last restart, and how long ago that was. */
   recent: z
     .object({ written: z.number().min(0), hours: z.number().min(0) })
@@ -79,8 +84,10 @@ export const ServerDiskSchema = z.object({
   serial: text(128),
   /** Has partitions, a file system, LVM, ZFS or a mount: not free for Ceph. */
   used: z.boolean(),
-  /** SSDs only (v1.40); null = it tells nothing, missing = not read. */
+  /** Its S.M.A.R.T. data (SSDs since v1.40, hard disks since v2.3); null = it tells nothing, missing = not read. */
   wear: DiskWearSchema.nullable().optional(),
+  /** A hard disk that slept: it was not woken up to be asked. */
+  asleep: z.literal(true).optional(),
   /** The largest first; missing = not read. */
   writers: z.array(SsdWriterSchema).max(16).optional(),
 });

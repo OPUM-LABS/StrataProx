@@ -6,6 +6,16 @@ export const topology: Translation<typeof en> = {
   extraCephTitle: (id, nodes) => `Ceph ${id} – OSDs auf allen ${nodes} Servern`,
   extraLocal: (id, kind, holds, hosts) =>
     `${id}: ${kind} auf ${hosts ?? 'jedem Server'} · ${holds}`,
+  poolOn: (name, kind, hosts) => `${name}: ${kind} auf ${hosts}`,
+  poolKind: { zfs: 'ZFS-Pool', folder: 'Ordner', volume: 'Volume Group' },
+  poolLayout: {
+    stripe: 'ohne Redundanz',
+    mirror: 'Mirror',
+    raidz1: 'RAIDZ1',
+    raidz2: 'RAIDZ2',
+    raidz3: 'RAIDZ3',
+    other: 'verschieden',
+  },
   purpose: {
     frontend: 'VMs',
     storage: 'Speicher',

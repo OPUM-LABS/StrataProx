@@ -10,6 +10,11 @@ import {
   diskPurpose,
   withRealDisks,
 } from '../src/engine/realStorage.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { buildTopology, type TopologyOptions } from '../src/engine/topology.ts';
+import { poolsOf } from '../src/engine/topologyLive.ts';
+import { reachOf, saysOf } from '../src/engine/topologyReach.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { fillLines } from '../src/engine/storageFill.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -156,6 +161,62 @@ describe('what the disks of a server are for', () => {
       { name: 'b', layout: 'single', disks: 1 },
       { name: 'c', layout: 'stripe', disks: 2 },
     ]);
+  });
+});
+
+describe('the main drawing', () => {
+  const { project } = (() => {
+    const r = importCluster(raws(), createDefaultProject());
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  })();
+  const { config } = project;
+  const plan = planNetwork(config);
+  const pools = poolsOf(config, servers);
+  const draw = (width: number, more: TopologyOptions = {}) =>
+    buildTopology(config, plan, 'en', { width, pools, ...more });
+
+  it('has a box for each pool under its server, and its disks in the server', () => {
+    const topo = draw(900);
+    const mine = topo.boxes.filter((b) => b.id.startsWith('pool-'));
+    expect(mine.map((b) => [b.id, b.title])).toEqual([['pool-1-deep', 'deep'], ['pool-1-quick', 'quick'], ['pool-2-deep', 'deep'], ['pool-3-/mnt/log', '/mnt/log']]); // prettier-ignore
+    for (const b of mine) {
+      const server = topo.nodes.find((n) => n.servers[0] === Number(b.id.split('-')[1]))!;
+      expect([b.x, b.w]).toEqual([server.x, server.w]);
+      expect(b.y).toBeGreaterThan(server.y + server.h);
+      expect(b.y + b.h).toBeLessThan(topo.height);
+    }
+    expect(mine[0]).toMatchObject({ sub: '4 × 12 TB · RAIDZ1 · 86 %', fill: { percent: 86, limit: 0.8 } }); // prettier-ignore
+    const parts = topo.nodes[0]!.front!.parts.map((p) => p.key);
+    expect(parts.filter((k) => k === 'disk:1:deep')).toHaveLength(4);
+    const lit = reachOf(topo, 'pool-1-deep')!.lit;
+    expect(['disk:1:deep', 'node1', 'pool-1-deep'].every((k) => lit.has(k))).toBe(true);
+    expect(lit.has('disk:1:quick')).toBe(false);
+    expect(saysOf(topo, 'pool-1-deep', MESSAGES.en)?.title).toBe('deep');
+  });
+
+  it('loses them with their server, and names them in a line for a group of servers', () => {
+    const lost = draw(900, { failure: { kind: 'server', node: 1 } });
+    expect(lost.boxes.filter((b) => b.id.startsWith('pool-') && b.failed).map((b) => b.id)).toEqual(['pool-1-deep', 'pool-1-quick']); // prettier-ignore
+    expect(buildTopology(config, plan, 'en', { width: 900 }).boxes.some((b) => b.id.startsWith('pool-'))).toBe(false); // prettier-ignore
+  });
+
+  it('stands below what is wired to the servers, and covers nothing', () => {
+    const c = createDefaultProject().config;
+    c.cluster = { ...c.cluster, deployment: 'cluster', nodeCount: 3 };
+    c.storage.primary = 'ceph';
+    for (const width of [760, 1200]) {
+      const topo = buildTopology(c, undefined, 'en', { width, pools });
+      const mine = topo.boxes.filter((b) => b.id.startsWith('pool-') && b.h > 0);
+      const ceph = topo.boxes.find((b) => b.id === 'ceph')!;
+      for (const b of mine) {
+        expect(b.y).toBeGreaterThan(ceph.y + ceph.h);
+        const over = topo.boxes.filter((o) => o !== b && o.h > 0 && o.x < b.x + b.w && b.x < o.x + o.w && o.y < b.y + b.h && b.y < o.y + o.h); // prettier-ignore
+        expect(over.map((o) => o.id)).toEqual([]);
+        expect(b.y + b.h).toBeLessThan(topo.height);
+      }
+      expect(topo.nodes.some((n) => n.tiles) || mine.length === 4).toBe(true);
+    }
   });
 });
 

@@ -994,28 +994,28 @@ function readDisks(
     ? new Map(
         smart
           .map(obj)
-          .map((s) => [str(s.name), readWear(s.data, sinceBoot(s.sectorsSinceBoot, uptime))]),
+          .map((s) => [str(s.name), { data: s.data, recent: sinceBoot(s.sectorsSinceBoot, uptime) }]), // prettier-ignore
       )
     : null;
   return arr(obj(v).blockdevices)
     .map(block)
     .filter((d) => d.type === 'disk' && !flag(d.raw.rm))
-    .map((d) => ({
-      d,
-      by: readWriters(obj(writers)[d.name], wear?.get(d.name)?.recent ?? null, vms),
-    }))
-    .map(({ d, by }) => ({
+    .map((d) => {
+      const spins = flag(d.raw.rota);
+      const told = wear?.get(d.name);
+      const health = told ? readWear(told.data, told.recent, spins) : null;
+      return { d, spins, told, health, by: readWriters(obj(writers)[d.name], health?.recent ?? null, vms) }; // prettier-ignore
+    })
+    .map(({ d, spins, told, health, by }) => ({
       name: d.name,
       sizeBytes: num(d.raw.size) ?? 0,
-      rotational: flag(d.raw.rota),
+      rotational: spins,
       transport: str(d.raw.tran),
       model: str(d.raw.model),
       serial: str(d.raw.serial),
       used: inUse(d),
       // null for a virtual disk or one behind a RAID controller: it tells nothing.
-      ...(wear && !flag(d.raw.rota) && wear.has(d.name)
-        ? { wear: plausible(wear.get(d.name)!, inUse(d)) }
-        : {}),
+      ...(told && (obj(told.data).asleep === true ? { asleep: true as const } : { wear: plausible(health, inUse(d)) })), // prettier-ignore
       ...(by ? { writers: by } : {}),
     }))
     .sort((a, b) => natural(a.name, b.name));

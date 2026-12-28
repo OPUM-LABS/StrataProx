@@ -8,10 +8,21 @@ import { ownDatastore } from './backupServerView.ts';
 import { openQuestions } from './confirm.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
+import { isBeside, placeName, realUses } from './realStorage.ts';
 import { cephFill, storageFills } from './storageFill.ts';
 import { switchCabling, uplinksOf } from './switchFailure.ts';
-import type { LightState, Looks } from './topologyFront.ts';
+import { poolId, type LightState, type Looks, type PoolLook } from './topologyFront.ts';
 import type { LiveState } from './topologySigns.ts';
+
+/** The pools and folders of every server that Proxmox VE knows nothing of. */
+export const poolsOf = (config: ProjectConfig, servers: Record<string, ServerFacts>): PoolLook[] =>
+  allNodes(config).flatMap(({ index: node }) =>
+    (realUses(servers, node) ?? []).filter(isBeside).map((u) => ({
+      ...{ id: poolId(node, placeName(u)), node, name: placeName(u) },
+      ...{ kind: u.kind, layout: u.layout, set: u.set },
+      share: u.sizeBytes && u.usedBytes !== undefined ? u.usedBytes / u.sizeBytes : null,
+    })),
+  );
 
 /**
  * The lights and fill levels of the drawing, from the last read of the servers. A device nothing
@@ -92,6 +103,13 @@ export function liveLooks(
       lights[id] = active === told.length ? 'up' : active > 0 ? 'partly' : 'down';
   }
 
+  // ---- Pools and folders beside Proxmox VE, under the server they are in
+  const pools = poolsOf(config, servers);
+  for (const p of pools) {
+    const pool = reads[String(p.node)]?.zfs?.find((z) => p.kind === 'zfs' && z.name === p.name);
+    if (pool) lights[p.id] = pool.well ? 'up' : 'partly';
+  }
+
   // ---- The backup server
   if (backupServer) {
     const store = ownDatastore(config, backupServer);
@@ -99,5 +117,5 @@ export function liveLooks(
       fills.pbs = store.usedBytes / store.totalBytes;
     lights.pbs = backupServer.datastores.some((x) => x.failed) ? 'partly' : 'up';
   }
-  return { lights, fills, disks };
+  return { lights, fills, disks, pools };
 }

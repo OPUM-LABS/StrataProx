@@ -502,6 +502,8 @@ printf 'Local node ID 1, transport knet\nLINK ID 0 udp\n\taddr\t= 10.10.10.11\n\
       `case "\${@: -1}" in
   /dev/nvme0n1) echo '{"serial_number":"NVME0","smart_status":{"passed":true},"power_on_time":{"hours":17532},"nvme_smart_health_information_log":{"critical_warning":0,"percentage_used":40,"data_units_written":1000000000,"power_on_hours":17532}}'; exit 64 ;;
   /dev/sda) echo '{"smart_status":{"passed":true},"logical_block_size":512,"power_on_time":{"hours":8766},"ata_smart_attributes":{"table":[{"id":177,"name":"Wear_Leveling_Count","value":97,"raw":{"value":30}},{"id":241,"name":"Total_LBAs_Written","value":99,"raw":{"value":2000000000}}]}}' ;;
+  /dev/sdc) [ "$1 $2" = '-n standby' ] || { echo '{"smart_status":{"passed":true}}'; exit 0; }
+    echo '{"smartctl":{"messages":[{"string":"Device is in STANDBY mode, exit(2)","severity":"information"}]}}'; exit 2 ;;
   *) echo 'Smartctl open device failed'; exit 2 ;;
 esac`,
     );

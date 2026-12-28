@@ -1,3 +1,4 @@
+import type { RealUse } from './realStorage.ts';
 import type { Carries, Tone } from './topology.ts';
 
 /**
@@ -68,6 +69,19 @@ export interface Fill {
   text: string;
 }
 
+/** A pool or folder of one server that is no storage of Proxmox VE. */
+export interface PoolLook {
+  id: string;
+  node: number;
+  name: string;
+  kind: RealUse['kind'];
+  layout: RealUse['layout'];
+  set: RealUse['set'];
+  /** Used part; null = not told. */
+  share: number | null;
+}
+export const poolId = (node: number, name: string): string => `pool-${node}-${name}`;
+
 /** What the last read adds to the drawing. */
 export interface Looks {
   /** By the ID of a box, or `server-1`. */
@@ -76,6 +90,8 @@ export interface Looks {
   fills: Record<string, number>;
   /** Disks that are in a server, by its number. */
   disks: Record<number, number>;
+  /** In the order they stand under their server. */
+  pools: PoolLook[];
 }
 
 interface Shape {

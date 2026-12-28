@@ -1,6 +1,12 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
-import { hasSsds, measuredSsds, writesPerDay, type WearState } from '../../engine/measuredWear.ts';
+import {
+  hasDisks,
+  measuredDisks,
+  unaskedDisks,
+  writesPerDay,
+  type WearState,
+} from '../../engine/measuredWear.ts';
 import { diskPurpose } from '../../engine/realStorage.ts';
 import { writerShares, type WriterShare } from '../../engine/ssdWriters.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -18,18 +24,19 @@ const TAG: Record<WearState, string> = {
   errors: BAD,
   watch: NEUTRAL,
   ok: 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-300',
+  asleep: NEUTRAL,
   unknown: NEUTRAL,
 };
 
-/** The wear the SSDs of the read servers report (PLAN.md v1.40), the worst first. */
+/** What the disks of the read servers report: wear of SSDs, bad sectors of hard disks; the worst first. */
 export function SsdWearSection() {
   const stored = useProject((s) => s.servers);
   const all = useT();
   const locale = useLocale();
   const t = all.storage.step.ssdWear;
   const servers = useMemo(() => Object.values(stored), [stored]);
-  const ssds = useMemo(() => measuredSsds(servers), [servers]);
-  if (!hasSsds(servers)) return null;
+  const ssds = useMemo(() => measuredDisks(servers), [servers]);
+  if (!hasDisks(servers)) return null;
   const n = (value: number, digits = 0) =>
     value.toLocaleString(locale, { maximumFractionDigits: digits, useGrouping: false });
   const gb = (bytes: number) => n(bytes / 1e9, bytes < 1e10 ? 1 : 0);
@@ -43,6 +50,15 @@ export function SsdWearSection() {
     (['backup', 'log', 'rest'] as const)
       .filter((kind) => shares.some((w) => w.kind === kind && w.percent >= 20))
       .map((kind) => t.writers[`${kind}Tip`]);
+  /** Bad sectors of a hard disk, those that hurt first; null = it does not tell. */
+  const spinsText = (wear: DiskWear | null) => {
+    if (!wear || (wear.moved === undefined && wear.pending === undefined)) return null;
+    const bad = [
+      wear.pending ? t.pending(n(wear.pending)) : '',
+      wear.moved ? t.moved(n(wear.moved)) : '',
+    ].filter(Boolean);
+    return bad.length > 0 ? bad.join(', ') : t.noBad;
+  };
   const purposeOf = (host: string, disk: string) => {
     const f = servers.find((x) => x.host === host);
     return f ? diskPurpose(f, disk, all.storage.disks.system) : '';
@@ -90,14 +106,19 @@ export function SsdWearSection() {
                           </span>
                         </td>
                         <td className="py-2 pr-3">
-                          <span className="font-mono tabular-nums">
-                            {wear?.used == null ? '–' : `${n(wear.used)} %`}
+                          <span className="font-medium tabular-nums">
+                            {disk.rotational
+                              ? (spinsText(wear) ?? '–')
+                              : wear?.used == null
+                                ? '–'
+                                : t.life(n(wear.used))}
                           </span>
                           <span className={small}>
                             {[
                               wear?.written == null ? '' : t.written(n(wear.written / 1e12, 1)),
                               wear?.hours == null ? '' : t.on(n(wear.hours / 8766, 1)),
                               wear?.errors ? t.errors(n(wear.errors)) : '',
+                              wear?.temperature ? `${n(wear.temperature)} °C` : '',
                               wear ? rate(wear) : '',
                             ]
                               .filter(Boolean)
@@ -169,6 +190,7 @@ export function SsdWearSection() {
               </tbody>
             </table>
           </div>
+          {unaskedDisks(servers) && <p className="text-sm">{t.unasked}</p>}
           <p className="text-sm text-slate-600 dark:text-slate-400">{t.hint}</p>
         </>
       )}

@@ -7,7 +7,7 @@ import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { backupServerLines } from './backupState.ts';
 import { allPass, backupLines } from './changeChecks.ts';
 import { computeSizing, RAM_TIGHT } from './computeSizing.ts';
-import { wearState } from './measuredWear.ts';
+import { diskState } from './measuredWear.ts';
 import { allUpToDate } from './updateRound.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -73,17 +73,18 @@ function cephWell(config: ProjectConfig, all: ServerFacts[]) {
   );
 }
 
-/** Hard disks are not asked, so none wakes up, and a RAID controller hides its disks. */
+/** A hard disk that sleeps is not asked, and a RAID controller hides its disks. */
 const disksWell = (config: ProjectConfig, all: ServerFacts[]) =>
   all.every(
     (f) =>
       f.disks.length > 0 &&
       f.disks.every(
         (d) =>
-          !d.rotational &&
+          !d.asleep &&
           d.wear?.healthy === true &&
           !d.wear.errors &&
-          ['ok', 'watch', 'unknown'].includes(wearState(d.wear)),
+          !d.wear.pending &&
+          ['ok', 'watch', 'unknown'].includes(diskState(d)),
       ) &&
       (f.zfs
         ? f.zfs.every((p) => p.well)

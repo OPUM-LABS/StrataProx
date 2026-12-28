@@ -172,7 +172,7 @@ describe('how full a storage is', () => {
       buildTopology(c, undefined, 'en', looks).boxes.find((b) => b.id === 'ceph')!;
     expect(ceph().fill).toMatchObject({ planned: true });
     expect(ceph().fill!.text).toMatch(/^\d+ % planned$/);
-    const looks = { lights: {}, fills: { ceph: 0.42 }, disks: {} };
+    const looks = { lights: {}, fills: { ceph: 0.42 }, disks: {}, pools: [] };
     expect(ceph({ looks }).fill).toMatchObject({ share: 0.42, text: '42 % used' });
     expect(ceph({ looks }).fill!.planned).toBeUndefined();
     c.storage.ceph.plannedDataTb = 0;

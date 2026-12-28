@@ -5,7 +5,7 @@ import { usesOf } from '../realStorage.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
-import { measuredSsds, writesPerDay } from '../measuredWear.ts';
+import { measuredDisks, writesPerDay } from '../measuredWear.ts';
 import { mainWriters, writerShares } from '../ssdWriters.ts';
 import { agentSilent, endOfUpdates, isOver } from '../guestOs.ts';
 import { GOOD_SWAPPINESS, guestKills, serverSwap } from '../swapState.ts';
@@ -499,7 +499,10 @@ export const liveRules: Rule[] = [
     live: 'servers',
     docs: DOCS.diskHealth,
     evaluate: ({ live, t, locale }) => {
-      const told = measuredSsds(live?.servers ?? [])?.filter((s) => s.state !== 'unknown') ?? [];
+      const told =
+        measuredDisks(live?.servers ?? [])?.filter(
+          (s) => s.state !== 'unknown' && s.state !== 'asleep',
+        ) ?? [];
       if (told.length === 0) return undefined;
       const hit = told.filter((s) => s.state !== 'ok');
       if (hit.length === 0) return null;
@@ -508,20 +511,23 @@ export const liveRules: Rule[] = [
       const items = hit.map(({ host, disk, wear, state, years }) => {
         const now = wear && writesPerDay(wear).now;
         // An SSD with errors or a problem of its own does not suffer from the writes.
-        const writers = ['worn', 'soon', 'watch'].includes(state)
-          ? mainWriters(
-              writerShares(
-                disk,
-                host,
-                live!.servers,
-                MESSAGES[locale].storage.step.ssdWear.writers,
-              ),
-            )
-          : [];
+        const writers =
+          !disk.rotational && ['worn', 'soon', 'watch'].includes(state)
+            ? mainWriters(
+                writerShares(
+                  disk,
+                  host,
+                  live!.servers,
+                  MESSAGES[locale].storage.step.ssdWear.writers,
+                ),
+              )
+            : [];
         const notes = [
           state === 'failing' ? r.failing : '',
           wear?.used != null ? r.used(num(wear.used)) : '',
           wear?.errors ? r.errors(wear.errors) : '',
+          wear?.pending ? r.pending(wear.pending) : '',
+          wear?.moved ? r.moved(wear.moved) : '',
           (state === 'soon' || state === 'watch') && years !== null
             ? r.left(num(years), now === null ? '' : num(now / 1e9))
             : '',
@@ -535,8 +541,9 @@ export const liveRules: Rule[] = [
         severity: hit.some((s) => s.state !== 'watch') ? 'warning' : 'info',
         title: r.title(hit.length),
         detail: [
-          hit.some((s) => s.wear?.errors) ? r.errorsDetail : '',
-          hit.some((s) => s.state !== 'errors') ? r.detail : '',
+          hit.some((s) => s.wear?.errors && !s.disk.rotational) ? r.errorsDetail : '',
+          hit.some((s) => s.disk.rotational) ? r.spinsDetail : '',
+          hit.some((s) => s.state !== 'errors' && !s.disk.rotational) ? r.detail : '',
         ]
           .filter(Boolean)
           .join(' '),
@@ -547,7 +554,7 @@ export const liveRules: Rule[] = [
           ssds: hit
             .map(
               (s) =>
-                `${s.host}/${s.disk.name}:${s.state}${s.wear?.errors ? `:${s.wear.errors}` : ''}`,
+                `${s.host}/${s.disk.name}:${s.state}${[s.wear?.errors, s.wear?.pending, s.wear?.moved].map((n) => (n ? `:${n}` : '')).join('')}`,
             )
             .join(','),
         },

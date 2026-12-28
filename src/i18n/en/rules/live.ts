@@ -143,11 +143,15 @@ export const live = {
       'ZFS needs memory itself to write. When memory runs short and the swap is on a ZFS volume, the server can block. Proxmox advises against it. Better a partition of its own on a disk, or no swap and enough RAM.',
   },
   'live.ssd-wear': {
-    label: 'The SSDs are not worn out',
-    title: (n: number) => `Worn out or with a problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,
+    label: 'The disks are healthy',
+    title: (n: number) => `Worn out or with a problem: ${n === 1 ? '1 disk' : `${n} disks`}`,
     failing: 'reports a problem',
     used: (percent: string) => `${percent} % of its life used`,
     errors: (n: number) => (n === 1 ? '1 read error' : `${n} read errors`),
+    pending: (n: number) => (n === 1 ? '1 sector cannot be read' : `${n} sectors cannot be read`),
+    moved: (n: number) => (n === 1 ? '1 bad sector replaced' : `${n} bad sectors replaced`),
+    spinsDetail:
+      'A hard disk replaces bad sectors by spare ones. A few may stay as they are for years; when the number grows, or sectors cannot be read, it often fails soon. Keep a disk of the same size ready and replace it then, in a pool one after the other. The finding comes back when the number goes up, even if it was accepted.',
     errorsDetail:
       'A read error means that the SSD could not give back data it had stored. The count covers its whole life and never goes down. Check the backups, install the newest firmware from its maker, and replace it if the count goes up; this finding then comes back even if it was accepted.',
     writers: (list: string) => `mostly written by ${list}`,

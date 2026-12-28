@@ -68,6 +68,7 @@ import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
 import { disksOn, disksStay, storageDetails, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
+import { POOL_FULL, STORE_FULL } from './storageFill.ts';
 import { describeDisks, spaceOf, TARGET_FILL } from './storageCapacity.ts';
 import { cableName, switchFaces } from './switchFaces.ts';
 import {
@@ -75,6 +76,7 @@ import {
   glyphOf,
   placeParts,
   PORTS,
+  type PoolLook,
   TILE_DISKS,
   type Fill,
   type Front,
@@ -320,6 +322,9 @@ const BESIDE_H = 48;
 /** The strip with the ports of a switch, or the disks of a server. */
 const PORTS_H = 22;
 const DISKS_H = 20;
+/** A pool under its server. */
+const POOL_H = 36;
+const POOL_GAP = 6;
 /** The box of Ceph, and what the bar in it needs. */
 const CEPH_H = 70;
 const CEPH_BAR = 12;
@@ -494,13 +499,21 @@ export interface TopologyOptions {
   failure?: FailureScenario | null;
   /** What the last read says about the devices; missing = only the design. */
   looks?: Looks | undefined;
+  /** For a picture without what is only so today: the pools, without how full they are. */
+  pools?: readonly PoolLook[];
 }
 
 export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
   locale: Locale = 'en',
-  { width = 760, failure: failureScenario = null, guests = {}, looks }: TopologyOptions = {},
+  {
+    width = 760,
+    failure: failureScenario = null,
+    guests = {},
+    looks,
+    pools: given,
+  }: TopologyOptions = {},
 ): Topology {
   const W = Math.max(360, Math.round(width));
   const wide = W >= WIDE;
@@ -520,6 +533,8 @@ export function buildTopology(
   /** The switches that carry the networks, by number. */
   const slotsOf = networkSwitches(config);
   const swCount = slotsOf.length;
+  /** Pools and folders of single servers that Proxmox VE knows nothing of. */
+  const pools = looks?.pools ?? given ?? [];
   const boxes: TopoBox[] = [];
   const edges: TopoEdge[] = [];
   const lanes: TopoLane[] = [];
@@ -1327,6 +1342,13 @@ export function buildTopology(
         }),
       );
     }
+    for (const p of pools.filter((x) => x.node === node))
+      used.push(
+        ...p.set.map((x) => ({
+          about: `${p.name}: ${describeDisks({ disks: 1, ...x }, locale)}`,
+          ...{ tone: 'storage' as const, key: key(p.name) },
+        })),
+      );
     const more = Math.max(0, (looks?.disks[node] ?? 0) - used.length);
     return { used, free: same(more, { about: texts.freeDisk, tone: 'muted', free: true }) };
   };
@@ -1719,6 +1741,60 @@ export function buildTopology(
   /** Under the servers of a room (two rooms), else under all of them. */
   const roomSpan = (room: 'a' | 'b') => siteSpans[roomSite(room)] ?? span();
 
+  // ---- Pools beside Proxmox VE: a box each under its server; of a group of servers a line of text.
+  const drawPools = () => {
+    if (pools.length === 0) return;
+    if (grouped) {
+      for (const name of new Set(pools.map((p) => p.name))) {
+        const on = pools.filter((p) => p.name === name);
+        const hosts = on.map((p) => allHosts.find((h) => h.index === p.node)!.hostname).join(', ');
+        boxes.push({
+          ...{ id: on[0]!.id, x: PAD, y, w: W - 2 * PAD, h: 0 },
+          ...{ title: t.poolOn(name, t.poolKind[on[0]!.kind as 'zfs'], hosts), tone: 'muted' },
+          steps: ['storage'],
+          disks: on.map((p) => `disk:${p.node}:${p.name}`),
+        });
+        y += 20;
+      }
+      return;
+    }
+    let deepest = 0;
+    for (const n of nodes) {
+      const mine = pools.filter((p) => p.node === n.servers[0]);
+      mine.forEach((p, k) => {
+        const percent = p.share === null ? '' : `${Math.round(p.share * 100)} %`;
+        const size = p.set.length > 0 ? `${p.set.length} × ${num(formatTb(p.set.at(-1)!.sizeTb))}` : ''; // prettier-ignore
+        const layout = p.layout && p.layout !== 'single' ? t.poolLayout[p.layout] : '';
+        const room = Math.floor((n.w - 12) / 4.8);
+        const sub = [[size, layout, percent], [layout, percent], [percent]]
+          .map((x) => x.filter(Boolean).join(' · '))
+          .find((x) => x.length <= room);
+        boxes.push({
+          ...{ id: p.id, x: n.x, y: y + k * (POOL_H + POOL_GAP), w: n.w, h: POOL_H },
+          ...{ title: p.name, ...(sub && { sub }), tone: 'storage', steps: ['storage'] },
+          disks: [`disk:${p.node}:${p.name}`],
+          ...(p.share !== null && {
+            fill: {
+              ...{ share: Math.min(1, p.share), percent: Math.round(p.share * 100) },
+              ...{
+                limit: p.kind === 'zfs' ? POOL_FULL : STORE_FULL,
+                text: texts.used(Math.round(p.share * 100)),
+              },
+            },
+          }),
+        });
+      });
+      deepest = Math.max(deepest, mine.length);
+    }
+    y += deepest * (POOL_H + POOL_GAP) + 6;
+  };
+  // Right under the servers, unless lines run from there to what stands below.
+  const poolsFirst = pathExtras.length === 0 && ['local', 'zfs-replication'].includes(storage.primary) && !(storage.primary === 'zfs-replication' && d.isCluster); // prettier-ignore
+  if (poolsFirst && pools.length > 0) {
+    y -= 8;
+    drawPools();
+  }
+
   /** How full a storage is, as read, else with the data planned for it. */
   const fillOf = (id: string, planned: number | null, limit?: number): Fill | null => {
     const used = looks?.fills[id];
@@ -2052,6 +2128,8 @@ export function buildTopology(
     y += 20;
   }
 
+  if (!poolsFirst) drawPools();
+
   // Cables of the switched storages: out of the box's left side, up the channel, along under
   // the switches and up into one. The outer a cable runs, the higher it turns and the further
   // left it enters, so none crosses another of them.
@@ -2384,6 +2462,9 @@ export function buildTopology(
       const mine = parts.filter((p) => !p.free && (osds ? p.tone === 'ceph' : sc?.kind === 'disk' && sc.zfs ? p.tone === 'storage' : p.tone === 'muted')); // prettier-ignore
       for (const p of osds?.all ? mine : mine.slice(0, 1)) p.failed = true;
     };
+    for (const b of boxes)
+      if (pools.some((p) => p.id === b.id && b.h > 0 && lost.servers.includes(p.node)))
+        b.failed = true;
     for (const n of nodes) {
       if (n.front) disksDown(n.servers[0]!, n.front.parts);
       for (const tile of n.tiles ?? []) disksDown(tile.node, tile.disks);

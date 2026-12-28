@@ -1126,6 +1126,12 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Pools in the main drawing, and the health of every disk** (2026-12-28). A pool or folder beside Proxmox VE is
+  a box under its server (`poolsOf` in `engine/topologyLive.ts`), with its disks, its layout, how full it is and a
+  light; pointed at, its disks light up. For a group of servers it is a line of text. In saved pictures and
+  documents without how full it is. S.M.A.R.T. is now asked of hard disks too, with `-n standby`, so none
+  wakes up: they are judged by replaced and unreadable sectors (`diskState` in `engine/measuredWear.ts`), also
+  for SAS. The numbers are in the fingerprint of `live.ssd-wear`, so an accepted finding comes back when they grow.
 - ✅ **Storages as they really are, server by server** (2026-12-28). `engine/diskUse.ts` tells from one read what each
   disk is for: the system, a volume group or folder with a storage of Proxmox VE, a ZFS pool it knows nothing of.
   Never from inside the disk of a guest. The collector reads two things more: the label and ID of partitions, and
@@ -1134,7 +1140,7 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   button, which is no change on the servers. Design → Storage shows every server as it is, the pools and folders
   beside Proxmox VE with the containers that use them, and how full all of it is. From 80 % on a pool is a line of
   the last read; RAIDZ1 with disks from 8 TB on is a recommendation (`live.raidz1-large`). With an open change
-  the page shows the target, as before. _Not yet:_ the pools in the main drawing.
+  the page shows the target, as before.
 - ✅ **The steps of the design stay where they are** (2026-12-28). Undo and Redo have one line above them and
   “What changed” the next, always: before, the list moved with a longer word or a number of two digits.
 - ✅ **Files at servers, racks, devices, changes and the order list** (2026-12-28; step 3, self-hosted only).

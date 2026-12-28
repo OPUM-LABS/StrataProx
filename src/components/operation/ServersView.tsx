@@ -7,6 +7,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { diskState } from '../../engine/measuredWear.ts';
 import { diskPurpose } from '../../engine/realStorage.ts';
 import type { ServerView } from '../../engine/serverView.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -355,7 +356,11 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
               bytes(d.sizeBytes),
               d.model || '–',
               <span className="font-mono text-xs">{d.serial || '–'}</span>,
-              typeof d.wear?.used === 'number' ? `${Math.round(d.wear.used)} %` : '–',
+              typeof d.wear?.used === 'number'
+                ? T.storage.step.ssdWear.life(String(Math.round(d.wear.used)))
+                : d.rotational && (d.wear || d.asleep)
+                  ? T.storage.step.ssdWear.states[diskState(d)]
+                  : '–',
               diskPurpose(f, d.name, T.storage.disks.system) || (d.used ? t.used : t.free),
             ])}
           />

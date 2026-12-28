@@ -597,7 +597,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'storage',
     label: (t) => t.storage.step.ssdWear.title,
     words:
-      'ssd wear smart smartctl endurance tbw percentage used verschleiss lebensdauer gemessen disk health',
+      'ssd wear smart smartctl endurance tbw percentage used verschleiss lebensdauer gemessen disk health hard disk hdd festplatte sektoren bad sectors gesundheit',
     via: 'storage.bootSsd',
   },
   {

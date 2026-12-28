@@ -143,11 +143,15 @@ export const live: Translation<typeof en> = {
       'ZFS braucht zum Schreiben selbst Speicher. Wird der Speicher knapp und liegt der Swap auf einem ZFS-Volume, kann der Server blockieren. Proxmox rät davon ab. Besser ist eine eigene Partition auf einer Disk, oder kein Swap und genug RAM.',
   },
   'live.ssd-wear': {
-    label: 'Die SSDs sind nicht abgenutzt',
-    title: (n) => `Abgenutzt oder mit Problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,
+    label: 'Die Disks sind gesund',
+    title: (n) => `Abgenutzt oder mit Problem: ${n === 1 ? '1 Disk' : `${n} Disks`}`,
     failing: 'meldet ein Problem',
     used: (percent) => `${percent} % der Lebensdauer verbraucht`,
     errors: (n) => `${n} Lesefehler`,
+    pending: (n) => (n === 1 ? '1 Sektor nicht lesbar' : `${n} Sektoren nicht lesbar`),
+    moved: (n) => (n === 1 ? '1 defekter Sektor ersetzt' : `${n} defekte Sektoren ersetzt`),
+    spinsDetail:
+      'Eine Festplatte ersetzt defekte Sektoren durch Reserven. Bei wenigen kann es jahrelang bleiben; steigt die Zahl oder sind Sektoren nicht lesbar, fällt sie oft bald aus. Halt eine gleich grosse bereit und ersetz sie dann, in einem Pool eine nach der anderen. Der Befund kommt wieder, wenn die Zahl steigt, auch nach dem Akzeptieren.',
     errorsDetail:
       'Bei einem Lesefehler konnte die SSD gespeicherte Daten nicht zurückgeben. Die Zahl gilt für ihre ganze Lebenszeit und sinkt nie. Backups prüfen, die neuste Firmware des Herstellers installieren und die SSD ersetzen, wenn die Zahl steigt; dieser Befund kommt dann auch nach dem Akzeptieren wieder.',
     writers: (list) => `am meisten schreibt: ${list}`,

@@ -450,7 +450,7 @@ export function saysOf(topo: Topology, key: string, t: Messages): Says | null {
     title: b.title,
     lines: [
       b.sub ?? '',
-      b.fill && !b.sub?.includes(b.fill.text) ? b.fill.text : '',
+      b.fill && !b.sub?.includes(`${b.fill.percent} %`) ? b.fill.text : '',
       count > 0 ? w.reach.disks(count, hosts.map(serverName).join(', ')) : '',
       b.uses ? w.reach.over(lanesIn(b.uses.lanes)) : '',
       !b.front && at.length > 0 ? w.reach.at(names(at)) : '',

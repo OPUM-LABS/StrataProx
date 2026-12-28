@@ -1,3 +1,6 @@
+import { poolsOf } from './topologyLive.ts';
+import { liveState } from './topologySigns.ts';
+import type { PoolLook } from './topologyFront.ts';
 import { fit } from '../lib/fitText.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -552,6 +555,17 @@ ${el(
 `;
 }
 
+/** Only of a cluster that is there: before that, a disk may hold a pool of its former life. */
+const drawnPools = (
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+  servers: Record<string, ServerFacts>,
+): PoolLook[] =>
+  liveState(config, plan, servers, locale)
+    ? poolsOf(config, servers).map((p) => ({ ...p, share: null }))
+    : [];
+
 /** Width the exports lay the diagram out for: the wide layout, about an A4 page's width. */
 export const EXPORT_WIDTH = 760;
 
@@ -567,7 +581,8 @@ export function savedTopologySvg(
   day: string,
 ): string {
   const guests = guestsByServer(config, servers);
-  const at = (width: number) => buildTopology(config, plan, locale, { width, guests });
+  const pools = drawnPools(config, plan, locale, servers);
+  const at = (width: number) => buildTopology(config, plan, locale, { width, guests, pools });
   const tries = [900, 1050, 1200].map(at);
   const topo = tries.find((x) => x.nodes.every((n) => !n.tiles)) ?? tries[0]!;
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
@@ -582,7 +597,8 @@ export function exportTopologySvg(
   servers: Record<string, ServerFacts> = {},
 ): string {
   const guests = guestsByServer(config, servers);
-  const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH, guests });
+  const pools = drawnPools(config, plan, locale, servers);
+  const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH, guests, pools });
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
   return topologySvg(topo, title);
 }

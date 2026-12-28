@@ -152,13 +152,19 @@ export const storage: Translation<typeof en> = {
       },
     },
     ssdWear: {
-      title: 'Gemessene SSD-Abnutzung',
+      title: 'Gesundheit der Disks',
       description:
-        'Was die SSDs über sich selbst melden, Stand beim letzten Einlesen deiner Server.',
+        'Was die Disks über sich selbst melden (S.M.A.R.T.), Stand beim letzten Einlesen deiner Server.',
       notRead:
-        'Deine Server wurden eingelesen, bevor StrataProx die Abnutzung lesen konnte. Lade das Skript neu herunter, führe es aus und lade die neue Datei.',
-      disk: 'SSD',
-      used: 'Verbraucht',
+        'Deine Server wurden eingelesen, bevor StrataProx die Gesundheit der Disks lesen konnte. Lade das Skript neu herunter, führe es aus und lade die neue Datei.',
+      disk: 'Disk',
+      used: 'Was sie meldet',
+      life: (percent) => `${percent} % der Lebensdauer verbraucht`,
+      noBad: 'keine defekten Sektoren',
+      pending: (n) => (n === '1' ? '1 Sektor nicht lesbar' : `${n} Sektoren nicht lesbar`),
+      moved: (n) => (n === '1' ? '1 defekter Sektor ersetzt' : `${n} defekte Sektoren ersetzt`),
+      unasked:
+        'Die Festplatten wurden noch nicht gefragt: Ihre Server wurden mit einem älteren Sammelskript ausgelesen. Richte sie einmal neu ein und lies dann nochmals aus.',
       written: (tb) => `${tb} TB geschrieben`,
       errors: (n) => `${n} Lesefehler`,
       now: (gb) => `zurzeit ${gb} GB pro Tag`,
@@ -175,6 +181,7 @@ export const storage: Translation<typeof en> = {
         errors: 'Hatte Lesefehler',
         watch: 'Im Auge behalten',
         ok: 'Gut',
+        asleep: 'Schläft, nicht geweckt',
         unknown: 'Sagt nichts',
       },
       writers: {
@@ -198,7 +205,7 @@ export const storage: Translation<typeof en> = {
         restTip:
           '„Nicht zuzuordnen“ ist, was der Kernel selbst schreibt, zum Beispiel für ZFS und das Dateisystem; es gehört zu keinem Dienst oder Gast.',
       },
-      hint: 'Die verbleibenden Jahre ergeben sich aus der Menge, die seit dem letzten Start des Servers pro Tag geschrieben wird, wenn er mindestens eine Woche her ist; sonst aus dem Schnitt über die Lebenszeit der SSD. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. SSDs hinter einem RAID-Controller, manche an einem USB-Adapter und virtuelle Disks sagen nichts.',
+      hint: 'Die verbleibenden Jahre ergeben sich aus der Menge, die seit dem letzten Start des Servers pro Tag geschrieben wird, wenn er mindestens eine Woche her ist; sonst aus dem Schnitt über die Lebenszeit der SSD. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. Eine Festplatte wird nach ihren defekten Sektoren beurteilt. Disks hinter einem RAID-Controller, manche an einem USB-Adapter und virtuelle sagen nichts.',
     },
     ssd: {
       description:

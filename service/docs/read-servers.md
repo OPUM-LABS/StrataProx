@@ -72,6 +72,10 @@ server with what is really in it.
 - **The servers have other disks than the design says?** Then **“Take over the real disks”** puts them into the design.
   Nothing changes on the servers.
 
+**Health of the disks** below it is what every disk says about itself (S.M.A.R.T.): how worn an SSD is, the bad sectors
+of a hard disk, temperature and hours. A hard disk that sleeps is not woken up; the page then says so. The pools stand
+in the main drawing too, each under its server.
+
 A pool counts as tight from 80 % on, as ZFS gets slower from there. From a pool, only its name, its size and its disks are
 read, not the folders on it.
 

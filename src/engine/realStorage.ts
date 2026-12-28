@@ -79,6 +79,12 @@ export function unusedDisks(servers: Servers, node: number): RealDisk[] {
   return f?.diskUse ? f.disks.filter((d) => !taken.has(d.name)).map(diskOf) : [];
 }
 
+/** Files of others: no storage of Proxmox VE lies on it. */
+export const isBeside = (u: DiskUse): u is DiskUse & { kind: 'zfs' | 'folder' | 'volume' } =>
+  u.kind !== 'system' && u.kind !== 'ceph' && u.storages.length === 0;
+/** Of a folder where it is mounted: its volume group says little. */
+export const placeName = (u: DiskUse): string => (u.kind === 'folder' && u.path) || u.name;
+
 export interface SharedPlace {
   /** The name it has on every server. */
   name: string;
@@ -92,8 +98,8 @@ export function besideProxmox(servers: Servers): SharedPlace[] {
     .map(Number)
     .sort((a, b) => a - b))
     for (const u of realUses(servers, node) ?? []) {
-      if (u.kind === 'system' || u.kind === 'ceph' || u.storages.length > 0) continue;
-      const name = u.kind === 'folder' ? (u.path ?? u.name) : u.name;
+      if (!isBeside(u)) continue;
+      const name = placeName(u);
       const key = `${u.kind} ${name}`;
       const there = out.get(key);
       if (there) there.on.push(u);
@@ -189,5 +195,5 @@ export function diskPurpose(f: ServerFacts, disk: string, system: string): strin
   const u = f.diskUse?.find((x) => x.disks.includes(disk));
   if (!u) return '';
   if (u.kind === 'system') return system;
-  return u.storages.join(', ') || (u.kind === 'folder' && u.path) || u.name;
+  return u.storages.join(', ') || placeName(u);
 }

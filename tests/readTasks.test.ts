@@ -68,7 +68,7 @@ describe('what a read proves', () => {
     ['a warning of Ceph', 'ceph-health', (f) => void (f.live.cephHealth = 'HEALTH_WARN')],
     ['too little room in Ceph', 'ceph-health', (f) => void (f.cephCluster!.usedRatio = 0.95)],
     ['room in Ceph not read', 'ceph-health', (f) => void delete f.cephCluster!.usedRatio],
-    ['a hard disk', 'disk-health', (f, i) => i === 2 && void (f.disks[0]!.rotational = true)],
+    ['a hard disk that sleeps', 'disk-health', (f, i) => i === 2 && void Object.assign(f.disks[0]!, { rotational: true, asleep: true })], // prettier-ignore
     ['a disk that tells nothing', 'disk-health', (f) => void (f.disks[0]!.wear = null)],
     ['an SSD with errors', 'disk-health', (f) => void (f.disks[0]!.wear = { ...f.disks[0]!.wear!, errors: 2 })], // prettier-ignore
     ['a worn SSD', 'disk-health', (f) => void (f.disks[0]!.wear = { ...f.disks[0]!.wear!, used: 97 })], // prettier-ignore

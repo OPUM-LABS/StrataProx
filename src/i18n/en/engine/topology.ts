@@ -5,6 +5,16 @@ export const topology = {
   extraCephTitle: (id: string, nodes: number) => `Ceph ${id} – OSDs on all ${nodes} servers`,
   extraLocal: (id: string, kind: string, holds: string, hosts: string | null) =>
     `${id}: ${kind} on ${hosts ?? 'each server'} · ${holds}`,
+  poolOn: (name: string, kind: string, hosts: string) => `${name}: ${kind} on ${hosts}`,
+  poolKind: { zfs: 'ZFS pool', folder: 'folder', volume: 'volume group' },
+  poolLayout: {
+    stripe: 'striped',
+    mirror: 'mirror',
+    raidz1: 'RAIDZ1',
+    raidz2: 'RAIDZ2',
+    raidz3: 'RAIDZ3',
+    other: 'several layouts',
+  },
   purpose: {
     frontend: 'VMs',
     storage: 'storage',

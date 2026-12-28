@@ -149,13 +149,20 @@ export const storage = {
       },
     },
     ssdWear: {
-      title: 'Measured SSD wear',
+      title: 'Health of the disks',
       description:
-        'What the SSDs report about themselves, as of the last time you read the servers.',
+        'What the disks report about themselves (S.M.A.R.T.), as of the last time you read the servers.',
       notRead:
-        'Your servers were read before StrataProx could read the wear. Download the script again, run it and load the new file.',
-      disk: 'SSD',
-      used: 'Life used',
+        'Your servers were read before StrataProx could read the health of the disks. Download the script again, run it and load the new file.',
+      disk: 'Disk',
+      used: 'What it reports',
+      life: (percent: string) => `${percent} % of its life used`,
+      noBad: 'no bad sectors',
+      pending: (n: string) =>
+        n === '1' ? '1 sector cannot be read' : `${n} sectors cannot be read`,
+      moved: (n: string) => (n === '1' ? '1 bad sector replaced' : `${n} bad sectors replaced`),
+      unasked:
+        'The hard disks were not asked yet: their servers were read with an older collector. Set them up again once, then read again.',
       written: (tb: string) => `${tb} TB written`,
       errors: (n: string) => `${n} read ${n === '1' ? 'error' : 'errors'}`,
       now: (gb: string) => `${gb} GB per day now`,
@@ -172,6 +179,7 @@ export const storage = {
         errors: 'Had read errors',
         watch: 'Keep an eye on it',
         ok: 'Good',
+        asleep: 'Asleep, not woken up',
         unknown: 'Does not tell',
       },
       writers: {
@@ -195,7 +203,7 @@ export const storage = {
         restTip:
           '“Cannot be assigned” is what the kernel writes itself, for example for ZFS and the file system; it belongs to no service or guest.',
       },
-      hint: 'The years left follow from what is written per day since the server last started, if that is at least a week ago; otherwise from the average over the life of the SSD. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. SSDs behind a RAID controller, some behind a USB adapter and virtual disks do not tell.',
+      hint: 'The years left follow from what is written per day since the server last started, if that is at least a week ago; otherwise from the average over the life of the SSD. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. A hard disk is judged by its bad sectors. Disks behind a RAID controller, some behind a USB adapter and virtual ones do not tell.',
     },
     ssd: {
       description:

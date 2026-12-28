@@ -263,14 +263,15 @@ volumes() {
   printf ']'
 }
 
-# What each SSD reports about its wear and health. Hard disks are left out, so none wakes up.
+# What each disk reports about its health. A hard disk that sleeps is left alone, so none wakes up.
 smart() {
   have smartctl || { echo null; return; }
-  local d n w first=1
+  local d n w q first=1
   printf '['
   for d in "$SYS"/block/*; do
     n=\${d##*/}
-    [ -e "$d/device" ] && [ "$(cat "$d/queue/rotational" 2>/dev/null)" = 0 ] || continue
+    [ -e "$d/device" ] || continue
+    q=never; [ "$(cat "$d/queue/rotational" 2>/dev/null)" = 0 ] || q=standby
     [ "$(cat "$d/removable" 2>/dev/null)" != 1 ] || continue
     case "$n" in nvme*c*n*) continue ;; esac
     [ $first = 1 ] || printf ','; first=0
@@ -278,11 +279,13 @@ smart() {
     w=$(awk '{ print $7; exit }' "$d/stat" 2>/dev/null)
     case "$w" in ''|*[!0-9]*) w=null ;; esac
     printf '{"name":%s,"sectorsSinceBoot":%s,"data":%s}' "$(s "$n")" "$w" \\
-      "$(json smartctl -j -i -H -A -l devstat "/dev/$n" |
+      "$(json smartctl -n $q -j -i -H -A -l devstat -l error "/dev/$n" |
       perl -MJSON::PP -0777 -e 'my $j = JSON::PP->new->utf8->canonical->allow_nonref;
-        my $d = eval { $j->decode(<STDIN> // "") };
+        my $t = <STDIN> // ""; my $d = eval { $j->decode($t) };
+        if ($t =~ /Device is in (?:STANDBY|SLEEP)/) { print q({"asleep":true}); exit }
         my @keep = qw(smart_status power_on_time logical_block_size ata_smart_attributes
-          ata_device_statistics nvme_smart_health_information_log);
+          ata_device_statistics nvme_smart_health_information_log temperature
+          scsi_grown_defect_list scsi_error_counter_log);
         print ref $d eq "HASH" ? $j->encode({ map { exists $d->{$_} ? ($_ => $d->{$_}) : () } @keep }) : "null"')"
   done
   printf ']'

@@ -58,7 +58,7 @@ export const servers: Translation<typeof en> = {
   disks: (n) => `Disks (${n})`,
   disk: 'Disk',
   size: 'Grösse',
-  wear: 'Abgenutzt',
+  wear: 'Gesundheit',
   used: 'in Gebrauch',
   free: 'frei',
   ports: (n) => `Netzwerkports (${n})`,

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { parseCollected } from '../src/engine/collector.ts';
 import {
-  measuredSsds,
+  diskState,
+  measuredDisks,
+  unaskedDisks,
   plausible,
   readWear,
   sinceBoot,
@@ -136,43 +138,129 @@ describe('wear an SSD reports', () => {
   });
 });
 
-describe('the script', SCRIPT_TEST, () => {
-  it('asks the SSDs only, and keeps going when one does not answer', SCRIPT_TEST, () => {
-    const text = runCollectorSandbox();
-    const raw = JSON.parse(text) as Raw;
-    expect(raw.storage.smart.map((d: Raw) => d.name)).toEqual([
-      'nvme0n1',
-      'nvme1n1',
-      'nvme2n1',
-      'nvme3n1',
-      'sda',
-      'sdb',
-    ]);
-    expect(raw.storage.smart[0].data.serial_number).toBeUndefined();
-    const read = parseCollected(text);
-    const wear = (name: string) => read.ok && read.value.disks.find((d) => d.name === name)?.wear;
-    const recent = { written: 1.024e12, hours: 240.00006944444445 };
-    expect(wear('nvme0n1')).toEqual({
-      used: 40,
-      hours: 17532,
-      written: 5.12e14,
-      healthy: true,
-      errors: null,
-      recent,
-    });
-    expect(wear('sda')).toEqual({
-      used: 3,
-      hours: 8766,
-      written: 1.024e12,
-      healthy: true,
-      errors: null,
-      recent,
-    });
-    expect(wear('sdb')).toBeNull();
-    const one = (name: string) => raw.storage.smart.find((d: Raw) => d.name === name);
-    expect(one('sdb').sectorsSinceBoot).toBeNull();
-    expect(raw.system.uptime).toBe('864000.25');
+describe('the health of a hard disk', () => {
+  const attribute = (id: number, value: number) => ({
+    id,
+    name: `A${id}`,
+    value: 100,
+    raw: { value },
   });
+  const spinning = (bad: Record<number, number>, more: object = {}) => ({
+    ...{ smart_status: { passed: true }, power_on_time: { hours: 40000 } },
+    temperature: { current: 38 },
+    ata_smart_attributes: { table: Object.entries(bad).map(([id, v]) => attribute(Number(id), v)) },
+    ...more,
+  });
+  const disk = (data: unknown, more: object = {}) => ({
+    ...{
+      name: 'sdb',
+      sizeBytes: 12e12,
+      rotational: true,
+      transport: 'sata',
+      model: '',
+      serial: '',
+    },
+    ...{ used: true, wear: readWear(data, null, true), ...more },
+  });
+  const state = (data: unknown, more: object = {}) => diskState(disk(data, more));
+
+  it('goes by its bad sectors', () => {
+    expect(readWear(spinning({ 5: 3, 197: 0, 198: 8 }), null, true)).toMatchObject({ moved: 3, pending: 8, temperature: 38, used: null }); // prettier-ignore
+    expect(state(spinning({ 5: 0, 197: 0 }))).toBe('ok');
+    expect(state(spinning({ 5: 12, 197: 0 }))).toBe('watch');
+    expect(state(spinning({ 5: 12, 197: 1 }))).toBe('errors');
+    expect(state(spinning({ 5: 0 }, { smart_status: { passed: false } }))).toBe('failing');
+    // An SSD replaces blocks all its life.
+    expect(readWear(spinning({ 5: 12 }))).not.toHaveProperty('moved');
+  });
+
+  it('reads disks with SAS, and tells one that sleeps from one that says nothing', () => {
+    const sas = (grown: number, lost: number) => ({
+      ...{ smart_status: { passed: true }, scsi_grown_defect_list: grown },
+      scsi_error_counter_log: {
+        read: { total_uncorrected_errors: lost },
+        write: { total_uncorrected_errors: 0 },
+      },
+    });
+    expect([state(sas(0, 0)), state(sas(4, 0)), state(sas(0, 2))]).toEqual([
+      'ok',
+      'watch',
+      'errors',
+    ]);
+    expect(state(null)).toBe('unknown');
+    expect(state(null, { wear: undefined, asleep: true })).toBe('asleep');
+  });
+
+  it('is a finding with the numbers, and says when nobody asked', () => {
+    const files = (data: unknown) =>
+      fakeCluster((s) => {
+        s.storage.disks.blockdevices.forEach((d: Raw) => (d.rota = true));
+        s.storage.smart = [{ name: 'sda', data }];
+      });
+    const from = (data: unknown) => {
+      const r = importCluster(files(data), newProject());
+      if (!r.ok) throw new Error(r.error);
+      return r.project;
+    };
+    const hit = (data: unknown) => {
+      const p = from(data);
+      return evaluate(p.config, {}, undefined, 'en', p.servers).findings.find((f) => f.ruleId === 'live.ssd-wear'); // prettier-ignore
+    };
+    expect(hit(spinning({ 5: 0, 197: 0 }))).toBeUndefined();
+    const few = hit(spinning({ 5: 2 }));
+    expect([few?.severity, named(few)]).toEqual(['info', expect.stringContaining('pve1 sda (2 bad sectors replaced)')]); // prettier-ignore
+    const bad = hit(spinning({ 5: 2, 197: 1 }));
+    expect([bad?.severity, bad?.detail]).toEqual(['warning', expect.stringContaining('spare')]);
+    expect(few?.fingerprint).not.toBe(hit(spinning({ 5: 3 }))?.fingerprint);
+    const servers = Object.values(from(spinning({ 5: 0 })).servers);
+    expect(unaskedDisks([{ ...servers[0]!, disks: [disk(null)] }])).toBe(false);
+    expect(unaskedDisks([{ ...servers[0]!, disks: [disk(null, { wear: undefined })] }])).toBe(true);
+  });
+});
+
+describe('the script', SCRIPT_TEST, () => {
+  it(
+    'asks every disk without waking one up, and keeps going when one does not answer',
+    SCRIPT_TEST,
+    () => {
+      const text = runCollectorSandbox();
+      const raw = JSON.parse(text) as Raw;
+      expect(raw.storage.smart.map((d: Raw) => d.name)).toEqual([
+        'nvme0n1',
+        'nvme1n1',
+        'nvme2n1',
+        'nvme3n1',
+        'sda',
+        'sdb',
+        'sdc',
+      ]);
+      expect(raw.storage.smart.at(-1).data).toEqual({ asleep: true });
+      expect(raw.storage.smart[0].data.serial_number).toBeUndefined();
+      const read = parseCollected(text);
+      const wear = (name: string) => read.ok && read.value.disks.find((d) => d.name === name)?.wear;
+      const recent = { written: 1.024e12, hours: 240.00006944444445 };
+      expect(wear('nvme0n1')).toEqual({
+        used: 40,
+        hours: 17532,
+        written: 5.12e14,
+        healthy: true,
+        errors: null,
+        recent,
+      });
+      expect(wear('sda')).toEqual({
+        used: 3,
+        hours: 8766,
+        written: 1.024e12,
+        healthy: true,
+        errors: null,
+        recent,
+      });
+      expect(wear('sdb')).toBeNull();
+      const one = (name: string) => raw.storage.smart.find((d: Raw) => d.name === name);
+      expect(one('sdb').sectorsSinceBoot).toBeNull();
+      expect(raw.system.uptime).toBe('864000.25');
+    },
+  );
 });
 
 describe('the check', () => {
@@ -197,7 +285,7 @@ describe('the check', () => {
 
   it('says nothing about files without wear', () => {
     const p = project();
-    expect(measuredSsds(Object.values(p.servers))).toBeUndefined();
+    expect(measuredDisks(Object.values(p.servers))).toBeUndefined();
     expect(run(p)).toEqual({ hit: undefined, passed: false });
     expect(run(project(() => on('sda', null)))).toEqual({ hit: undefined, passed: false });
   });
@@ -221,6 +309,6 @@ describe('the check', () => {
     expect(errors(8)?.detail).not.toContain('Order a replacement');
     // It is kept with the project.
     const stored = ProjectDataSchema.parse(JSON.parse(JSON.stringify(p)));
-    expect(measuredSsds(Object.values(stored.servers))).toHaveLength(3);
+    expect(measuredDisks(Object.values(stored.servers))).toHaveLength(3);
   });
 });
