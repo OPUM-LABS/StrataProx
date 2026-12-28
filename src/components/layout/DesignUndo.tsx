@@ -48,38 +48,42 @@ export function DesignUndo({ current }: { current: DesignPage }) {
   }, [go]);
   const key = APPLE ? '⌘Z' : 'Ctrl+Z';
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-1 px-1">
-      <Button
-        variant="ghost"
-        className="px-2! py-1! text-xs!"
-        disabled={!undo}
-        title={undo ? `${s.undoOf(title(undo))} (${key})` : s.nothing}
-        aria-keyshortcuts={APPLE ? 'Meta+Z' : 'Control+Z'}
-        icon={<Undo2 className="h-3.5 w-3.5" aria-hidden />}
-        onClick={() => go(true)}
-      >
-        {undo && undo !== current ? s.undoIn(title(undo)) : s.undo}
-      </Button>
-      <Button
-        variant="ghost"
-        className="px-2! py-1! text-xs!"
-        disabled={!redo}
-        title={redo ? s.redoOf(title(redo)) : undefined}
-        aria-label={s.redo}
-        icon={<Redo2 className="h-3.5 w-3.5" aria-hidden />}
-        onClick={() => go(false)}
-      />
-      {count > 0 && (
+    // Always two lines, whatever is in them: the list below must not move with every edit.
+    <div className="mb-2 flex flex-col items-start gap-1 px-1">
+      <div className="flex max-w-full items-center gap-1">
         <Button
           variant="ghost"
-          className="px-2! py-1! text-xs!"
-          title={s.changesHint}
-          icon={<ListChecks className="h-3.5 w-3.5" aria-hidden />}
-          onClick={() => setBefore(designHistory.start())}
+          className="min-w-0 px-2! py-1! text-xs!"
+          disabled={!undo}
+          title={undo ? `${s.undoOf(title(undo))} (${key})` : s.nothing}
+          aria-keyshortcuts={APPLE ? 'Meta+Z' : 'Control+Z'}
+          icon={<Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+          onClick={() => go(true)}
         >
-          {s.changes(count)}
+          <span className="truncate">
+            {undo && undo !== current ? s.undoIn(title(undo)) : s.undo}
+          </span>
         </Button>
-      )}
+        <Button
+          variant="ghost"
+          className="shrink-0 px-2! py-1! text-xs!"
+          disabled={!redo}
+          title={redo ? s.redoOf(title(redo)) : undefined}
+          aria-label={s.redo}
+          icon={<Redo2 className="h-3.5 w-3.5" aria-hidden />}
+          onClick={() => go(false)}
+        />
+      </div>
+      <Button
+        variant="ghost"
+        className="max-w-full px-2! py-1! text-xs! whitespace-nowrap"
+        disabled={count === 0}
+        title={count > 0 ? s.changesHint : s.nothing}
+        icon={<ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+        onClick={() => setBefore(designHistory.start())}
+      >
+        {s.changes(count)}
+      </Button>
       {before && (
         <EditsWindow
           before={before}

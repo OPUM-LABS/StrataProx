@@ -11,7 +11,7 @@ export const app = {
     undoOf: (step: string) => `Undo the last change under ${step}`,
     redoOf: (step: string) => `Make the change under ${step} again`,
     discard: (n: number) => (n === 1 ? 'Discard 1 change' : `Discard ${n} changes`),
-    changes: (n: number) => (n === 1 ? 'What changed (1)' : `What changed (${n})`),
+    changes: (n: number) => (n === 0 ? 'What changed' : `What changed (${n})`),
     changesHint: 'Shows what your edits made of the design. There you can also discard them all.',
     opened: 'When opened',
     changesText: 'The design when you opened it, and now. Only what differs is listed.',
