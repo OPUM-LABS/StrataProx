@@ -1,4 +1,5 @@
-import type { SdnZoneType } from '../../model/schema.ts';
+import type { PullEffect } from '../../engine/portLanes.ts';
+import type { SdnZoneType, TrafficRole } from '../../model/schema.ts';
 import type { WizardStep } from '../../lib/routes.ts';
 
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
@@ -1105,28 +1106,20 @@ export const wizard = {
     byApp: 'Arranged by StrataProx',
     byYou: 'Arranged by hand',
     giveBack: 'Let StrataProx arrange it',
-    how: 'The ports of one server. Drag a network or a port to another place, or click it.',
+    how: 'Each coloured lane is a network: it runs over the ports above it. Drag a lane or a port to another place, or click it.',
     portsOf: 'Ports of:',
     onlyHere: (host: string) => `A move here changes only ${host}.`,
     alike: (host: string, all: string) =>
       `The names are those on ${host}. ${all} share one arrangement: a move changes all of them.`,
-    move: 'Drag a network or a port to another place, or click it.',
     onePort: 'With one port, all networks run on it. With more ports you can spread them.',
-    free: 'Free: nothing runs here',
-    inside: (network: string) => `in the network of ${network}`,
-    along: (traffic: string, network: string) => `${traffic}, in the network of ${network}`,
     meshTitle: 'Cables between the servers',
     meshCables: (n: number) => `One port for each of the other ${n} servers, no switch`,
-    toSwitch: (letters: string, n: number) =>
-      n === 1 ? `to switch ${letters}` : `to switches ${letters}`,
-    switchAria: (port: string, where: string) => `${port} goes ${where}. Choose another switch`,
     switchAuto: 'As StrataProx arranges it',
     switchTo: (letters: string, n: number) =>
       n === 1 ? `Switch ${letters}` : `Switches ${letters}`,
-    oneSwitch: 'if it fails, all of them are down',
+    oneSwitch: 'if it fails, all are down',
     together: 'Both at once',
     spare: 'One as a spare',
-    modeAria: (link: string, mode: string) => `How the ports of ${link} work: ${mode}. Change it`,
     switchNoLacp: 'switches cannot',
     pairWith: (link: string) => `Together with ${link}`,
     alone: 'On its own',
@@ -1137,6 +1130,60 @@ export const wizard = {
     noOther: 'There is no other place',
     otherSpeed: 'other speed',
     mixed: (speeds: string) => `${speeds} together run at the lowest speed.`,
+    lanes: {
+      names: {
+        vm: 'VMs',
+        management: 'Management',
+        corosync0: 'Cluster heartbeat 1',
+        corosync1: 'Cluster heartbeat 2',
+        storage: 'Storage',
+        cephPublic: 'Ceph public',
+        cephCluster: 'Ceph cluster',
+        migration: 'Moving VMs',
+        backup: 'Backups',
+      } satisfies Record<TrafficRole, string>,
+      /** The word of Proxmox VE, where the name is another one. */
+      terms: {
+        corosync0: 'Corosync link0',
+        corosync1: 'Corosync link1',
+        migration: 'Migration',
+      } as Partial<Record<TrafficRole, string>>,
+      ceph: 'Ceph',
+      with: (network: string) => `with ${network}`,
+      vlan: (id: number) => `VLAN ${id}`,
+      untagged: 'no tag',
+      free: 'free',
+      morePorts: 'More ports to the right',
+      pair: (link: string, how: string, gbps: number) => `${link}: ${how}, ${gbps} Gbit/s`,
+      cardTitle: (ports: string, link: string) => (link ? `${ports} · ${link}` : ports),
+      goesTo: 'Cable goes to',
+      how: 'The ports work',
+      cable: 'Cable',
+      movePort: (port: string) => `Move ${port}`,
+      stays: 'It stays here',
+      only: (network: string, where: string) => `only ${network}: ${where}`,
+      pull: 'What if a cable is pulled?',
+      pullEnd: 'Put the cables back',
+      pullAria: (port: string) => `Pull the cable of ${port}`,
+      pullHow: 'Click a port to pull its cable. Nothing of this is kept.',
+      out: 'cable out',
+      down: 'down',
+      goesOn: (gbps: number) => `goes on, ${gbps} Gbit/s`,
+      detour: 'goes on by another server',
+      fine: 'Everything goes on over the other ports.',
+      effects: {
+        outOfCluster:
+          'The server drops out of the cluster: with HA it restarts, and its VMs start on the others.',
+        noStorage: 'The server no longer reaches the storage: the VMs on it stop.',
+        vmsOffline: 'The VMs on this server have no network.',
+        noManagement: 'The web interface and SSH of this server cannot be reached.',
+        oneHeartbeat: 'The cluster goes on over the other heartbeat.',
+        noBackup: 'Backups of this server fail.',
+        noMoving: 'VMs cannot be moved to or from this server.',
+        oneNeighbour:
+          'Traffic to one neighbour takes another way, or none, depending on the full mesh.',
+      } satisfies Record<PullEffect, string>,
+    },
   },
   nicNames: {
     title: 'Names of the network ports',

@@ -1,17 +1,21 @@
 import { switchWord } from '../../engine/switchNames.ts';
-import { Cable, TriangleAlert, WandSparkles } from 'lucide-react';
+import { TriangleAlert, Unplug, WandSparkles } from 'lucide-react';
 import { portCable } from '../../engine/cables.ts';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as Press,
   type ReactNode,
 } from 'react';
 import type { NetworkPlan, PlanNic } from '../../engine/networkGenerator.ts';
-import { meshHasRoom, moveNetwork, movePort, pairMode, portCards, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
+import { laneState, linkGbps, portLanes, pullEffects, type PortLane } from '../../engine/portLanes.ts'; // prettier-ignore
+import { meshHasRoom, moveNetwork, movePort, pairMode, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
+import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import { switchCabling, switchesOf } from '../../engine/switchFailure.ts';
 import { withPortsOn, withThirdLikeOthers } from '../../model/switchEdit.ts';
 import { allSwitches, bondSwitches, canLacp, fitsMaintenance, lacpAcross, networkSwitches, onlyForMaintenance, pairFrom, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
@@ -27,7 +31,10 @@ import { MenuButton, type MenuItem } from '../ui/MenuButton.tsx';
 import { ServerPick } from '../ui/ServerPick.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { SideScroll } from '../ui/SideScroll.tsx';
 import { CableField } from './CableField.tsx';
+import { useSwitchPorts } from './useSwitchPorts.ts';
 
 /** The colours of the live topology. */
 const TRAFFIC_OF: Record<TrafficRole, Traffic> = {
@@ -40,20 +47,17 @@ const TRAFFIC_OF: Record<TrafficRole, Traffic> = {
   ...({ storage: 'storage', migration: 'storage', backup: 'backup' } as const),
   ...({ cephPublic: 'ceph', cephCluster: 'ceph' } as const),
 };
-const DOT: Partial<Record<Traffic, string>> = {
-  vm: 'bg-traffic-vm',
-  management: 'bg-traffic-management',
-  corosync: 'bg-traffic-corosync',
-  storage: 'bg-traffic-storage',
-  ceph: 'bg-traffic-ceph',
-  backup: 'bg-traffic-backup',
+/** The lanes: tinted, so that what stands in them can be read. */
+const LANE: Partial<Record<Traffic, string>> = {
+  vm: 'border-traffic-vm bg-traffic-vm/25',
+  management: 'border-traffic-management bg-traffic-management/25',
+  corosync: 'border-traffic-corosync bg-traffic-corosync/25',
+  storage: 'border-traffic-storage bg-traffic-storage/25',
+  ceph: 'border-traffic-ceph bg-traffic-ceph/25',
+  backup: 'border-traffic-backup bg-traffic-backup/25',
 };
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
-const chip =
-  'inline-flex w-full cursor-grab items-center gap-2 rounded-sm border border-slate-300 bg-white px-2 py-1 text-left text-xs font-medium hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:bg-slate-950';
-const socket =
-  'inline-flex cursor-grab items-center gap-1.5 rounded-sm border border-slate-400 bg-slate-100 px-2 py-1 font-mono text-xs tabular-nums hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-600 dark:bg-slate-800';
 
 type Held = { kind: 'network'; role: TrafficRole } | { kind: 'port'; ref: string };
 
@@ -61,6 +65,9 @@ type Held = { kind: 'network'; role: TrafficRole } | { kind: 'port'; ref: string
 const DRAG_FROM = 6;
 /** The place for a port that leaves its pair. */
 const ALONE = 'alone';
+/** The switches as StrataProx arranges them. */
+const AUTO = 'auto';
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * Which port carries what, for the servers that are alike or for each one on its own: another
@@ -98,8 +105,9 @@ export function PortPicture({
 }
 
 /**
- * A server's ports with the networks on them. A network or a port goes to another place by
- * dragging it there, or with the menu behind it, which works by keyboard and touch too. The
+ * A server's ports beside each other, as those of the switches are drawn, and every network as a
+ * lane under the ports it runs over. A network or a port goes to another place by dragging it
+ * there, or with the menu or card behind it, which work by keyboard and touch too. The
  * first move makes the assignment the user's own; one button gives it back to StrataProx.
  */
 function Ports({
@@ -114,11 +122,20 @@ function Ports({
   const setLayout = (layout: PortLink[] | undefined) => save(layout, node);
   const t = useT();
   const s = t.wizard.portLayout;
-  const label = t.common.labels.trafficRole;
-  const cards = useMemo(() => portCards(config, plan), [config, plan]);
+  const drawn = useMemo(() => portLanes(config, plan), [config, plan]);
+  const { cards } = drawn;
+  const goesTo = useSwitchPorts(node);
   const cabling = useMemo(() => switchCabling(config, plan), [config, plan]);
   const own = config.network.portLayout !== undefined;
   const root = useRef<HTMLDivElement>(null);
+  /** The port whose settings are open, by its place. */
+  const [open, setOpen] = useState<number | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+  /** Trying what happens when a cable is pulled; nothing of it is kept. */
+  const [pulling, setPulling] = useState(false);
+  const [out, setOut] = useState<ReadonlySet<string>>(NONE);
+  const toggle = (ref: string) =>
+    setOut((now) => new Set(now.has(ref) ? [...now].filter((x) => x !== ref) : [...now, ref]));
   /** What is being dragged, and where the pointer is. */
   const [held, setHeld] = useState<{ what: Held; text: string; x: number; y: number } | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -140,7 +157,7 @@ function Ports({
     setMoved({ id, text });
   };
   const putNetwork = (role: TrafficRole, to: PortCard) =>
-    apply(moveNetwork(config, role, to.ref), role, s.moved(label[role], nameOf(to)));
+    apply(moveNetwork(config, role, to.ref), role, s.moved(s.lanes.names[role], nameOf(to)));
   const putPort = (ref: string, to: PortCard | null) => {
     const nic = plan.nics.find((n) => n.ref === ref)!;
     apply(movePort(config, ref, to?.ref ?? null), ref, s.moved(nic.name, to ? nameOf(to) : s.alone)); // prettier-ignore
@@ -157,7 +174,17 @@ function Ports({
     return c !== undefined && (c.ports.length > 1 || c.link === null);
   };
 
-  const networkMenu = (role: TrafficRole): MenuItem[] =>
+  const networkMenu = ({ role, also }: PortLane): MenuItem[] => [
+    ...ways(role!),
+    // What is in this network as long as it has no ports of its own.
+    ...also
+      .filter((a) => a.movable)
+      .flatMap(
+        (a) =>
+        ways(a.role).map((w) => ({ ...w, key: `${a.role} ${w.key}`, label: s.lanes.only(s.lanes.names[a.role], w.label) })), // prettier-ignore
+      ),
+  ];
+  const ways = (role: TrafficRole): (MenuItem & { label: string })[] =>
     cards
       .filter((c) => canTake(c, { kind: 'network', role }))
       .map((c) => ({
@@ -171,7 +198,7 @@ function Ports({
       .filter((c) => canTake(c, { kind: 'port', ref: nic.ref }))
       .map((c) => ({
         key: c.ref,
-        label: c.link ? s.pairWith(nameOf(c)) : nameOf(c),
+        label: c.link ? s.pairWith(c.ports.map((p) => p.name).join(' + ')) : nameOf(c),
         ...(c.link && c.ports.some((p) => p.gbps !== nic.gbps) ? { warn: s.otherSpeed } : {}),
         onSelect: () => putPort(nic.ref, c),
       })),
@@ -233,14 +260,55 @@ function Ports({
       window.addEventListener('keydown', escape);
     },
   });
-  const frame = (key: string, fits: boolean) =>
-    `flex flex-col gap-2.5 rounded-sm border p-3 ${
-      held && fits
-        ? over === key
-          ? 'border-accent-500 bg-accent-500/15'
-          : 'border-dashed border-accent-500'
-        : 'border-slate-300 dark:border-slate-700'
-    }`;
+  const target = (key: string, fits: boolean) =>
+    held && fits
+      ? over === key
+        ? 'border-accent-500 bg-accent-500/15'
+        : 'border-dashed border-accent-500'
+      : 'border-transparent bg-slate-500/8';
+
+  const { ports, lanes } = drawn;
+  /** Each link's ports beside each other, with room to the next one. */
+  const columns = (width: string) =>
+    cards.map((c) => `repeat(${c.ports.length}, ${width})`).join(' 0.75rem ');
+  /** The first column of a link, and the one after its last. */
+  const place = (c: PortCard) => {
+    const at = cards.indexOf(c);
+    const before = cards.slice(0, at).reduce((n, x) => n + x.ports.length + 1, 0);
+    return { from: before + 1, to: before + 1 + c.ports.length };
+  };
+  const shown = open === null ? undefined : ports[open];
+  const pulled = pulling ? out : NONE;
+  const effects = pullEffects(drawn, pulled);
+  const nameOfLane = (l: PortLane) =>
+    l.role === null ? l.bridge! : l.ceph ? s.lanes.ceph : s.lanes.names[l.role];
+  /** What else is in the network of this lane; Ceph once, as long as both of its networks are there. */
+  const alsoIn = (l: PortLane) => {
+    const roles = l.also.map((a) => a.role).filter((r) => !(l.ceph && r === 'cephCluster'));
+    const both = roles.includes('cephPublic') && roles.includes('cephCluster');
+    return roles
+      .filter((r) => !(both && r === 'cephCluster'))
+      .map((r) => (both && r === 'cephPublic' ? s.lanes.ceph : s.lanes.names[r]))
+      .join(', ');
+  };
+  const below = (l: PortLane) =>
+    [
+      l.role && s.lanes.terms[l.role],
+      alsoIn(l) && s.lanes.with(alsoIn(l)),
+      l.role === null &&
+        (config.network.bridges?.find((x) => x.name === l.bridge)?.note ||
+          t.output.network.purpose.bridge),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  const inLane = (l: PortLane) => {
+    const state = laneState(l, pulled);
+    if (state === 'down') return s.lanes.down;
+    if (state === 'less')
+      return l.card.link ? s.lanes.goesOn(linkGbps(l.card, pulled)) : s.lanes.detour;
+    if (l.bridge) return l.role === null ? '' : l.bridge;
+    return l.vlan === undefined ? '' : l.vlan === null ? s.lanes.untagged : s.lanes.vlan(l.vlan);
+  };
 
   return (
     <SubPanel
@@ -269,118 +337,251 @@ function Ports({
         <p className={muted}>
           {[
             ...(pick ? [alike ? s.alike(hosts, alike) : s.onlyHere(hosts)] : []),
-            plan.nics.length < 2 ? s.onePort : pick ? s.move : s.how,
+            plan.nics.length < 2 ? s.onePort : s.how,
           ].join(' ')}
         </p>
-        <ul
-          aria-label={s.title}
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11.5rem),1fr))] items-start gap-3"
-        >
-          {cards.map((c) => (
-            <li
-              key={c.ref}
-              data-card={c.ref}
-              className={frame(c.ref, held !== null && canTake(c, held.what))}
+        {/* The card of a port may stand out of the picture, which scrolls where it is narrow. */}
+        <div className="relative">
+          <SideScroll more={s.lanes.morePorts}>
+            <div
+              className="relative grid w-fit min-w-full grid-cols-(--thin) sm:grid-cols-(--wide) items-stretch rounded-sm border-2 border-slate-400 bg-slate-50 p-2 dark:border-slate-600 dark:bg-slate-950"
+              style={{ '--thin': columns('minmax(3.9rem, 1fr)'), '--wide': `minmax(8.5rem, 12rem) ${columns('minmax(5.5rem, 11rem)')}` } as CSSProperties} // prettier-ignore
             >
-              <div className="flex flex-wrap gap-1.5">
-                {c.ports.map((p) => (
-                  <span
-                    key={p.ref}
-                    data-item={p.ref}
-                    {...grab({ kind: 'port', ref: p.ref }, p.name)}
-                  >
-                    <MenuButton
-                      label={`${p.name} · ${speed(p)}`}
-                      ariaLabel={s.portAria(p.name, speed(p), nameOf(c))}
-                      empty={s.noOther}
-                      items={portMenu(p)}
-                      className={socket}
-                    />
-                  </span>
-                ))}
-              </div>
-              <CardFacts
-                card={c}
+              {/* What works together stands on one ground, from the ports to the last lane. */}
+              {cards.map((c) => (
+                <Spot key={c.ref} {...place(c)} rows="1 / span 60">
+                  <div
+                    data-card={c.ref}
+                    className={`h-full rounded-xs border ${target(c.ref, held !== null && canTake(c, held.what))}`}
+                  />
+                </Spot>
+              ))}
+              {ports.map(({ nic, card }, i) => {
+                const at = place(card).from + card.ports.indexOf(nic);
+                const free = card.link?.purposes.includes('unused') ?? false;
+                const isOut = pulled.has(nic.ref);
+                return (
+                  <Spot key={nic.ref} from={at} to={at + 1} rows="1">
+                    <div data-card={card.ref} data-item={nic.ref} className="h-full p-1">
+                      <button
+                        type="button"
+                        data-nic={i}
+                        {...(pulling ? {} : grab({ kind: 'port', ref: nic.ref }, nic.name))}
+                        aria-pressed={pulling ? isOut : undefined}
+                        aria-haspopup={pulling ? undefined : 'dialog'}
+                        aria-label={
+                          pulling
+                            ? s.lanes.pullAria(nic.name)
+                            : s.portAria(nic.name, speed(nic), nameOf(card))
+                        }
+                        onClick={() => (pulling ? toggle(nic.ref) : setOpen(open === i ? null : i))}
+                        style={
+                          {
+                            '--speed': SPEED_COLOR[nic.speed].light,
+                            '--speed-dark': SPEED_COLOR[nic.speed].dark,
+                          } as CSSProperties
+                        }
+                        className={`flex h-full min-h-17 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
+                          isOut
+                            ? 'border-dashed border-red-600 bg-white opacity-70 dark:border-red-400 dark:bg-slate-950'
+                            : open === i
+                              ? 'border-accent-500 bg-accent-500/20'
+                              : free
+                                ? 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
+                                : 'border-slate-400 bg-slate-200 dark:border-slate-600 dark:bg-slate-800'
+                        } ${pulling ? 'cursor-pointer' : 'cursor-grab'}`}
+                      >
+                        <span
+                          aria-hidden
+                          className="h-1 w-full shrink-0 bg-(--speed) dark:bg-(--speed-dark)"
+                        />
+                        <span className="flex w-full flex-wrap justify-between gap-x-1 px-1.5 pt-1 font-mono text-xs">
+                          <span translate="no" className="font-medium wrap-anywhere">
+                            {nic.name}
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-400">{nic.speed}</span>
+                        </span>
+                        <span className="w-full px-1.5 text-xs text-slate-600 dark:text-slate-400">
+                          {isOut ? (
+                            s.lanes.out
+                          ) : free ? (
+                            s.lanes.free
+                          ) : (
+                            <>
+                              <span className="max-sm:hidden">{goesTo.get(nic.ref)?.long}</span>
+                              <span className="sm:hidden">{goesTo.get(nic.ref)?.short}</span>
+                            </>
+                          )}
+                        </span>
+                      </button>
+                    </div>
+                  </Spot>
+                );
+              })}
+              {cards.map((c) => (
+                <Spot key={`how-${c.ref}`} {...place(c)} rows="2">
+                  <p data-card={c.ref} className={`px-1.5 pb-2 text-center ${muted}`}>
+                    <span className="empty:hidden">
+                      {c.link === null
+                        ? s.meshCables(plan.derived.nodeCount - 1)
+                        : c.ports.length > 1
+                          ? s.lanes.pair(
+                              c.link.name,
+                              c.link.bondMode === '802.3ad' ? s.together : s.spare,
+                              linkGbps(c),
+                            )
+                          : ''}
+                    </span>
+                  </p>
+                </Spot>
+              ))}
+              {lanes.map((l, i) => {
+                const state = laneState(l, pulled);
+                const look = LANE[l.role ? TRAFFIC_OF[l.role] : 'vm'];
+                const cls = `flex min-h-7 w-full items-center rounded-xs border px-2 py-0.5 text-left text-xs font-medium ${
+                  state === 'down'
+                    ? 'border-dashed border-red-600 text-red-700 dark:border-red-400 dark:text-red-400'
+                    : `${look} ${state === 'less' ? 'border-dashed' : ''}`
+                }`;
+                const items = l.role ? networkMenu(l) : [];
+                return (
+                  <Fragment key={`${l.card.ref} ${l.key}`}>
+                    <div
+                      className="flex min-w-0 flex-col justify-center py-1 pr-2 pl-1 max-sm:col-[1/-1] max-sm:row-(--name) sm:col-1 sm:row-(--row)"
+                      style={{ '--name': 3 + 2 * i, '--row': 3 + 2 * i } as CSSProperties}
+                    >
+                      <span
+                        className={`text-[13px] font-medium wrap-anywhere ${l.role === null ? 'font-mono' : ''}`}
+                      >
+                        {nameOfLane(l)}
+                        {/* The lane of one port is too narrow for it there. */}
+                        <span
+                          className={`ml-1.5 text-xs font-normal sm:hidden ${state === 'down' ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`}
+                        >
+                          {inLane(l)}
+                        </span>
+                      </span>
+                      <span className={`${muted} empty:hidden`}>{below(l)}</span>
+                    </div>
+                    <Spot
+                      {...place(l.card)}
+                      rows={String(3 + 2 * i)}
+                      narrow={String(4 + 2 * i)}
+                      className="flex items-center"
+                    >
+                      <div data-card={l.card.ref} data-item={l.key} className="w-full px-1 py-1">
+                        {l.movable && !pulling && cards.length > 1 ? (
+                          <span
+                            className="block"
+                            {...grab({ kind: 'network', role: l.role! }, nameOfLane(l))}
+                          >
+                            <MenuButton
+                              wide
+                              label={
+                                <span className="truncate max-sm:invisible">
+                                  {inLane(l) || nameOfLane(l)}
+                                </span>
+                              }
+                              ariaLabel={s.networkAria(nameOfLane(l), nameOf(l.card))}
+                              empty={s.noOther}
+                              items={items}
+                              className={`${cls} cursor-grab hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500`}
+                            />
+                          </span>
+                        ) : (
+                          <span className={cls}>
+                            <span className="truncate max-sm:invisible">{inLane(l)}</span>
+                          </span>
+                        )}
+                      </div>
+                    </Spot>
+                  </Fragment>
+                );
+              })}
+            </div>
+          </SideScroll>
+          {shown && (
+            <FloatingCard
+              title={s.lanes.cardTitle(
+                shown.card.ports.map((p) => p.name).join(' + '),
+                shown.card.link?.kind === 'bond' ? shown.card.link.name : '',
+              )}
+              anchor={`[data-nic="${open}"]`}
+              spot={String(open)}
+              within="[data-nic]"
+              width={300}
+              onClose={close}
+            >
+              <PortSettings
+                card={shown.card}
                 config={config}
                 node={node}
                 plan={plan}
                 cabling={cabling}
                 setLayout={setLayout}
               />
-              <ul className="flex flex-col gap-1.5">
-                {c.networks.map(({ role, movable, inside }) => {
-                  const text = (
-                    <span className="min-w-0">
-                      {label[role]}
-                      {inside && (
-                        <span className="block font-normal text-slate-600 dark:text-slate-400">
-                          {s.inside(label[inside])}
-                        </span>
-                      )}
-                    </span>
-                  );
-                  const dot = (
-                    <span
-                      aria-hidden
-                      className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${DOT[TRAFFIC_OF[role]]}`}
-                    />
-                  );
-                  return (
-                    <li key={role} data-item={role}>
-                      {movable && cards.length > 1 ? (
-                        <span className="block" {...grab({ kind: 'network', role }, label[role])}>
-                          <MenuButton
-                            wide
-                            icon={dot}
-                            label={text}
-                            ariaLabel={s.networkAria(label[role], nameOf(c))}
-                            empty={s.noOther}
-                            items={networkMenu(role)}
-                            className={chip}
-                          />
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-2 px-2 py-1 text-xs font-medium">
-                          {dot}
-                          {text}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-                {c.link?.purposes.includes('bridge') && (
-                  <li className="flex items-center gap-2 px-2 py-1 text-xs font-medium">
-                    <span
-                      aria-hidden
-                      className="h-2.5 w-2.5 shrink-0 rounded-[2px] border-2 border-traffic-vm"
-                    />
-                    <span className="min-w-0 break-words">
-                      <span className="font-mono">{c.link.bridge}</span>
-                      <span className="block font-normal text-slate-600 dark:text-slate-400">
-                        {config.network.bridges?.find((b) => b.name === c.link?.bridge)?.note ||
-                          t.output.network.purpose.bridge}
-                      </span>
-                    </span>
-                  </li>
-                )}
-                {c.along.map((a) => (
-                  <li key={a.role} className={`px-2 ${muted}`}>
-                    {s.along(label[a.role], label[a.with])}
-                  </li>
-                ))}
-                {c.networks.length + c.along.length === 0 &&
-                  !c.link?.purposes.includes('bridge') && (
-                    <li className={`px-2 ${muted}`}>{s.free}</li>
+              {portMenu(shown.nic).length > 0 && (
+                <Field label={s.lanes.movePort(shown.nic.name)}>
+                  {(id) => (
+                    <select
+                      id={id}
+                      value=""
+                      className={inputClass}
+                      onChange={(e) => {
+                        const nic = shown.nic;
+                        close();
+                        portMenu(nic)
+                          .find((x) => x.key === e.target.value)
+                          ?.onSelect();
+                      }}
+                    >
+                      <option value="">{s.lanes.stays}</option>
+                      {portMenu(shown.nic).map((x) => (
+                        <option key={x.key} value={x.key}>
+                          {x.label}
+                          {x.warn ? ` (${x.warn})` : ''}
+                        </option>
+                      ))}
+                    </select>
                   )}
-              </ul>
-            </li>
-          ))}
-          {held?.what.kind === 'port' && canSplit(held.what.ref) && (
-            <li data-card={ALONE} className={frame(ALONE, true)}>
-              <p className={muted}>{s.alone}</p>
-            </li>
+                </Field>
+              )}
+            </FloatingCard>
           )}
-        </ul>
+        </div>
+        {held?.what.kind === 'port' && canSplit(held.what.ref) && (
+          <p
+            data-card={ALONE}
+            className={`rounded-sm border p-3 ${over === ALONE ? 'border-accent-500 bg-accent-500/15' : 'border-dashed border-accent-500'} ${muted}`}
+          >
+            {s.alone}
+          </p>
+        )}
+        {plan.nics.length > 1 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button
+              className={`px-2! py-1! text-xs! ${pulling ? 'border-accent-500! bg-accent-500/14!' : ''}`}
+              icon={<Unplug className="h-3.5 w-3.5" aria-hidden />}
+              aria-pressed={pulling}
+              onClick={() => {
+                close();
+                setOut(NONE);
+                setPulling(!pulling);
+              }}
+            >
+              {pulling ? s.lanes.pullEnd : s.lanes.pull}
+            </Button>
+            <p aria-live="polite" className="min-w-0 flex-1 basis-64 text-sm">
+              {!pulling
+                ? ''
+                : pulled.size === 0
+                  ? s.lanes.pullHow
+                  : effects.length === 0
+                    ? s.lanes.fine
+                    : effects.map((e) => s.lanes.effects[e]).join(' ')}
+            </p>
+          </div>
+        )}
         {held && (
           <span
             aria-hidden
@@ -398,8 +599,42 @@ function Ports({
   );
 }
 
-/** How the ports of a card work together, and the switches they go to. */
-function CardFacts({
+/** A place in the grid; on a phone the names stand above their lanes, in rows of their own. */
+function Spot({
+  from,
+  to,
+  rows,
+  narrow = rows,
+  className = '',
+  children,
+}: {
+  from: number;
+  to: number;
+  rows: string;
+  narrow?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`min-w-0 max-sm:col-(--col) max-sm:row-(--narrow) sm:col-(--col-wide) sm:row-(--rows) ${className}`}
+      style={
+        {
+          '--col': `${from} / ${to}`,
+          // The first column has the names.
+          '--col-wide': `${from + 1} / ${to + 1}`,
+          '--rows': rows,
+          '--narrow': narrow,
+        } as CSSProperties
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
+/** How the ports of a link work together, the switches they go to, and their cables. */
+function PortSettings({
   card,
   config,
   node,
@@ -418,18 +653,29 @@ function CardFacts({
   const s = t.wizard.portLayout;
   const { link, ports } = card;
   const change = useProject((x) => x.changeSwitches);
+  const setCables = useProject((x) => x.setPortCables);
+  const cable = (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-sm font-medium">{s.lanes.cable}</p>
+      <CableField
+        name={link?.name ?? s.meshTitle}
+        cable={portCable(config, ports[0]!.ref, ports[0]!.speed)}
+        speeds={ports.map((p) => p.speed)}
+        onChange={(patch) => setCables(ports.map((p) => p.ref), patch, node)} // prettier-ignore
+      />
+    </div>
+  );
   if (!link)
     return (
-      <div className="flex flex-col items-start gap-1.5">
+      <>
         <p className={muted}>{s.meshCables(plan.derived.nodeCount - 1)}</p>
-        <CardCable card={card} config={config} node={node} name={s.meshTitle} />
-      </div>
+        {cable}
+      </>
     );
   const speeds = [...new Set(ports.map((p) => t.common.num(NIC_SPEED_LABEL[p.speed])))];
   const both = link.bondMode === '802.3ad';
   const reached = switchesOf(cabling, link.name);
   const letters = (list: readonly number[]) => list.map((i) => switchWord(config, i)).join(' + ');
-  const goes = s.toSwitch(letters(reached), reached.length);
   const there = allSwitches(config);
   const inUse = !link.purposes.includes('unused');
   const only = ports.length === 1;
@@ -454,115 +700,63 @@ function CardFacts({
           : c;
       return withPortsOn(like, ports, way);
     }, true);
+  const now = reached.toSorted((a, b) => a - b).join();
+  const byHand = ports.some((p) => config.network.portSwitch?.[p.ref]);
   return (
-    <div className="flex flex-col items-start gap-1.5">
-      <p className={`${muted} empty:hidden`}>
-        {[
-          ...(ports.length > 1 ? [link.name] : []),
-          ...(!only && there.length === 2 && reached.length > 0 ? [goes] : []),
-        ].join(' · ')}
-      </p>
-      {inUse && (only ? there.length > 1 : there.length > 2) && (
-        <MenuButton
-          label={goes}
-          ariaLabel={s.switchAria(ports.map((p) => p.name).join(' + '), goes)}
-          empty=""
-          items={[
-            ...ways.map((way) => ({
-              key: way.join(),
-              label: s.switchTo(letters(way), way.length),
-              ...(way.length === 1 && !only ? { sub: s.oneSwitch } : {}),
-              onSelect: () => goTo(way),
-            })),
-            ...(ports.some((p) => config.network.portSwitch?.[p.ref])
-              ? [{ key: 'auto', label: s.switchAuto, onSelect: () => goTo(null) }]
-              : []),
-          ]}
-        />
+    <>
+      {inUse && there.length > 1 && (
+        <Field label={s.lanes.goesTo}>
+          {(id) => (
+            <select
+              id={id}
+              value={ways.some((w) => w.join() === now) ? now : ''}
+              className={inputClass}
+              onChange={(e) =>
+                goTo(e.target.value === AUTO ? null : e.target.value.split(',').map(Number))
+              }
+            >
+              {!ways.some((w) => w.join() === now) && (
+                <option value="" disabled>
+                  {s.switchTo(letters(reached), reached.length)}
+                </option>
+              )}
+              {ways.map((way) => (
+                <option key={way.join()} value={way.join()}>
+                  {s.switchTo(letters(way), way.length)}
+                  {way.length === 1 && !only ? ` (${s.oneSwitch})` : ''}
+                </option>
+              ))}
+              {byHand && <option value={AUTO}>{s.switchAuto}</option>}
+            </select>
+          )}
+        </Field>
       )}
       {ports.length > 1 && (
-        <MenuButton
-          label={both ? s.together : s.spare}
-          ariaLabel={s.modeAria(link.name, both ? s.together : s.spare)}
-          empty=""
-          items={[
-            {
-              key: '802.3ad',
-              label: s.together,
-              sub: 'LACP',
-              ...(lacp ? {} : { warn: s.switchNoLacp }),
-              onSelect: () => setLayout(pairMode(config, card.ref, '802.3ad')),
-            },
-            {
-              key: 'active-backup',
-              label: s.spare,
-              sub: 'active-backup',
-              onSelect: () => setLayout(pairMode(config, card.ref, 'active-backup')),
-            },
-          ]}
-        />
+        <Field label={s.lanes.how}>
+          {(id) => (
+            <select
+              id={id}
+              value={both ? '802.3ad' : 'active-backup'}
+              className={inputClass}
+              onChange={(e) =>
+                setLayout(pairMode(config, card.ref, e.target.value as '802.3ad' | 'active-backup'))
+              }
+            >
+              <option value="802.3ad">
+                {`${s.together} (LACP)${lacp ? '' : `, ${s.switchNoLacp}`}`}
+              </option>
+              <option value="active-backup">{`${s.spare} (active-backup)`}</option>
+            </select>
+          )}
+        </Field>
       )}
-      {!link.purposes.includes('unused') && (
-        <CardCable card={card} config={config} node={node} name={link.name} />
-      )}
+      {inUse && cable}
       {speeds.length > 1 && (
         <p className="flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300">
           <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
           {s.mixed(speeds.join(' + '))}
         </p>
       )}
-    </div>
-  );
-}
-
-/** The cable of a card's ports in one line; a click opens kind and length. */
-function CardCable({
-  card: { ports },
-  config,
-  node,
-  name,
-}: {
-  card: PortCard;
-  config: ProjectConfig;
-  node: number;
-  name: string;
-}) {
-  const set = useProject((s) => s.setPortCables);
-  const t = useT();
-  const s = t.wizard.cable;
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  const cable = portCable(config, ports[0]!.ref, ports[0]!.speed);
-  const text = `${s.short[cable.kind]}, ${cable.lengthM ? `${t.common.num(String(cable.lengthM))} m` : s.open}`;
-  return (
-    <div className="relative flex flex-col items-start">
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={`${s.title} ${name}: ${text}`}
-        onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:text-slate-300"
-      >
-        <Cable className="h-3 w-3" aria-hidden />
-        {text}
-      </button>
-      {open && (
-        <FloatingCard title={`${s.title} ${name}`} anchor="button" width={272} onClose={close}>
-          <CableField
-            name={name}
-            cable={cable}
-            speeds={ports.map((p) => p.speed)}
-            onChange={(patch) =>
-              set(
-                ports.map((p) => p.ref),
-                patch,
-                node,
-              )
-            }
-          />
-        </FloatingCard>
-      )}
-    </div>
+    </>
   );
 }
