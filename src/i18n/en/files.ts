@@ -1,4 +1,5 @@
-import type { FileKind } from '../../lib/fileTypes.ts';
+import type { PlaceGroup } from '../../lib/filePlace.ts';
+import type { FileKind, FileWarn } from '../../lib/fileTypes.ts';
 
 /** English texts — namespace "files" (components/files): what is kept for customers and projects. */
 export const files = {
@@ -42,7 +43,7 @@ export const files = {
   belongs: 'Belongs to',
   customerItself: (customer: string) => `${customer}, no single project`,
   note: 'Note',
-  noteHint: 'For example the serial numbers on it, or until when the warranty lasts.',
+  noteHint: 'For example the serial numbers on it.',
   save: 'Save',
   cancel: 'Cancel',
   removed: (n: number) => `Removed (${n})`,
@@ -61,6 +62,42 @@ export const files = {
   denied: {
     title: 'StrataProx may not write into the folder of the files',
     text: 'Those there are can be read, but none can be added. The folder has to belong to the user StrataProx runs as, with Docker user 1000.',
+  },
+  noProject: 'the project as a whole',
+  belongsIn: 'For what in the project',
+  of: 'For',
+  was: (name: string) => `kept for ${name}`,
+  notThere: (name: string) => `${name}, no longer in the plan`,
+  all: 'All files of this project',
+  ofOrder: 'Offers, invoices and delivery notes.',
+  places: {
+    groups: {
+      order: 'Buying',
+      servers: 'Servers',
+      racks: 'Racks',
+      devices: 'Devices',
+      changes: 'Changes',
+    } satisfies Record<PlaceGroup, string>,
+  },
+  until: 'Ends on (optional)',
+  untilHint: 'A contract or a warranty. It becomes a task in time.',
+  warn: 'Think of it',
+  warns: {
+    0: 'on that day',
+    30: '30 days before',
+    90: '90 days before',
+  } satisfies Record<FileWarn, string>,
+  ends: {
+    title: 'Contracts and warranties',
+    on: (day: string) => `ends on ${day}`,
+    ended: (day: string) => `ended on ${day}`,
+    due: (n: number) =>
+      n === 1
+        ? '1 contract or warranty ends or has ended'
+        : `${n} contracts or warranties end or have ended`,
+    settled: 'Settled',
+    settledTitle: 'No task any more. The day stays with the file.',
+    other: 'Other day',
   },
   /** In the list for the handover. */
   signed: {

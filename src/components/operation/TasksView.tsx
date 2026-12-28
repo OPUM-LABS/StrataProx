@@ -1,5 +1,8 @@
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { useProjectEnds } from '../../store/fileEnds.ts';
+import { EndingFiles } from '../files/EndingFiles.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
@@ -11,11 +14,17 @@ export function TasksView() {
   const plan = useDeploymentPlan();
   const routines = useRoutines();
   const risks = useRiskRoutines();
+  const ends = useProjectEnds();
   const t = useT();
   const once = plan.operate.filter((s) => !s.every && !s.own);
   return (
     <OperationPage title={t.output.view.routines.title} intro={t.output.operation.tasksText}>
       <Tasks routines={routines} rest={routines} risks={risks} />
+      {ends.length > 0 && (
+        <FormSection id="op-ends" title={t.files.ends.title}>
+          <EndingFiles files={ends} />
+        </FormSection>
+      )}
       {once.length > 0 && (
         <section
           id="op-once"

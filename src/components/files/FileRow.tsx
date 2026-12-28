@@ -10,13 +10,20 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { createElement, useState } from 'react';
-import { useT } from '../../i18n/index.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { bringBackFile, changeFile, fileAddress, purgeFile, removeFile } from '../../lib/fileApi.ts'; // prettier-ignore
+import { endState, endText, hasEnd } from '../../lib/fileEnds.ts';
+import { PLACE_GROUPS, placeOf, type PlaceChoice } from '../../lib/filePlace.ts';
+import { localDay } from '../../lib/routines.ts';
 import {
   FILE_KINDS,
   FILE_NAME_MAX,
   FILE_NOTE_MAX,
+  FILE_WARN,
+  FILE_WARNS,
+  type FileChange,
   type FileKind,
+  type FileWarn,
   type ListedFile,
 } from '../../lib/fileTypes.ts';
 import { isAdmin } from '../../lib/service.ts';
@@ -44,6 +51,7 @@ export function FileRow({
   projects,
   projectOf,
   customerName,
+  placesOf,
 }: {
   file: ListedFile;
   act: Files['act'];
@@ -51,8 +59,11 @@ export function FileRow({
   /** The project it belongs to, where that is not clear from the page. */
   projectOf?: ((id?: string) => string) | undefined;
   customerName: string;
+  /** What a file of a project can belong to. */
+  placesOf: (project: string) => PlaceChoice[];
 }) {
   const t = useT().files;
+  const locale = useLocale();
   const shown = useShown();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,9 +72,14 @@ export function FileRow({
     setBusy(true);
     return act(work).finally(() => setBusy(false));
   };
+  const at = f.of && f.project ? placeOf(f.of, placesOf(f.project)) : null;
+  const today = localDay();
+  const urgent = hasEnd(f) && endState(f, today) !== 'later';
   const about = [
     f.record ? t.record : t.kinds[f.kind],
     projectOf?.(f.project),
+    f.of && (at ? at.place.label : t.notThere(f.of.name || f.of.key)),
+    at?.was && t.was(at.was),
     // A few bytes are something, too.
     shown.size(Math.max(f.size, 100)),
     f.removed
@@ -71,7 +87,7 @@ export function FileRow({
       : [shown.day(f.at), f.by && t.by(f.by)].filter(Boolean).join(' '),
   ].filter(Boolean);
   return (
-    <li className="flex flex-col gap-3 py-2.5">
+    <li data-file={f.id} className="flex flex-col gap-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
           {f.type && f.type !== 'pdf' && f.size < SMALL ? (
@@ -101,7 +117,14 @@ export function FileRow({
             ) : (
               <p className="text-sm font-medium wrap-anywhere">{f.name}</p>
             )}
-            <p className={muted}>{about.join(' · ')}</p>
+            <p className={muted}>
+              {about.join(' · ')}
+              {f.until && (
+                <span className={urgent ? 'font-semibold text-amber-800 dark:text-amber-300' : ''}>
+                  {` · ${endText(f, today, locale, shown.day(`${f.until}T12:00:00`))}`}
+                </span>
+              )}
+            </p>
             {f.note && <p className="text-[13px] whitespace-pre-line wrap-anywhere">{f.note}</p>}
           </div>
         </div>
@@ -171,6 +194,7 @@ export function FileRow({
           file={f}
           projects={projects}
           customerName={customerName}
+          placesOf={placesOf}
           busy={busy}
           onCancel={() => setEditing(false)}
           onSave={(change) =>
@@ -188,6 +212,7 @@ function Edit({
   file: f,
   projects,
   customerName,
+  placesOf,
   busy,
   onSave,
   onCancel,
@@ -195,8 +220,9 @@ function Edit({
   file: ListedFile;
   projects: readonly { id: string; name: string }[];
   customerName: string;
+  placesOf: (project: string) => PlaceChoice[];
   busy: boolean;
-  onSave: (change: { name: string; kind: FileKind; note: string; project: string }) => void;
+  onSave: (change: Omit<FileChange, 'id'>) => void;
   onCancel: () => void;
 }) {
   const t = useT().files;
@@ -204,12 +230,28 @@ function Edit({
   const [kind, setKind] = useState(f.kind);
   const [note, setNote] = useState(f.note ?? '');
   const [project, setProject] = useState(f.project ?? '');
+  /** What it belongs to in the project; as it is, also when that is gone. */
+  const now = f.of && f.project ? (placeOf(f.of, placesOf(f.project))?.place.key ?? 'gone') : '';
+  const [place, setPlace] = useState(now);
+  const [until, setUntil] = useState(f.until ?? '');
+  const [warn, setWarn] = useState<FileWarn>(f.warn ?? FILE_WARN);
+  const places = project ? placesOf(project) : [];
+  const save = () => {
+    const to = places.find((p) => p.key === place);
+    onSave({
+      ...{ name: name.trim(), kind, note, project, until, warn },
+      // One that is not touched keeps what it says.
+      ...((place !== now || project !== (f.project ?? '')) && {
+        of: to ? { key: to.key, name: to.name } : null,
+      }),
+    });
+  };
   return (
     <form
       className="grid gap-3 rounded-sm border border-slate-300 p-4 sm:grid-cols-2 dark:border-slate-700"
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) onSave({ name: name.trim(), kind, note, project });
+        if (name.trim()) save();
       }}
     >
       <Field label={t.name}>
@@ -257,7 +299,10 @@ function Edit({
           <select
             id={id}
             value={project}
-            onChange={(e) => setProject(e.target.value)}
+            onChange={(e) => {
+              setProject(e.target.value);
+              setPlace(e.target.value === (f.project ?? '') ? now : '');
+            }}
             className={inputClass}
           >
             <option value="">{t.customerItself(customerName)}</option>
@@ -269,6 +314,64 @@ function Edit({
           </select>
         )}
       </Field>
+      {places.length > 0 && (
+        <Field label={t.belongsIn}>
+          {(id) => (
+            <select
+              id={id}
+              value={place}
+              onChange={(e) => setPlace(e.target.value)}
+              className={inputClass}
+            >
+              <option value="">{t.noProject}</option>
+              {now === 'gone' && project === f.project && (
+                <option value="gone">{t.notThere(f.of!.name || f.of!.key)}</option>
+              )}
+              {PLACE_GROUPS.filter((g) => places.some((p) => p.group === g)).map((g) => (
+                <optgroup key={g} label={t.places.groups[g]}>
+                  {places
+                    .filter((p) => p.group === g)
+                    .map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      <Field label={t.until} hint={t.untilHint}>
+        {(id, hint) => (
+          <input
+            id={id}
+            type="date"
+            aria-describedby={hint}
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+            className={`${inputClass} w-44!`}
+          />
+        )}
+      </Field>
+      {until && (
+        <Field label={t.warn}>
+          {(id) => (
+            <select
+              id={id}
+              value={warn}
+              onChange={(e) => setWarn(Number(e.target.value) as FileWarn)}
+              className={inputClass}
+            >
+              {FILE_WARNS.map((w) => (
+                <option key={w} value={w}>
+                  {t.warns[w]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <Button type="submit" variant="primary" busy={busy} disabled={busy || !name.trim()}>
           {t.save}

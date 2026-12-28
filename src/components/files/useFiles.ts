@@ -4,6 +4,7 @@ import { filesOf, uploadFile } from '../../lib/fileApi.ts';
 import { guessKind, type FileList, type NewFile } from '../../lib/fileTypes.ts';
 import { hasService } from '../../lib/service.ts';
 import { ServiceFailure } from '../../lib/serviceApi.ts';
+import { lookUpEnds } from '../../store/fileEnds.ts';
 
 export interface Files {
   /** null = not known yet. */
@@ -48,6 +49,7 @@ export function useFiles(customer: string): Files {
       setError(null);
       try {
         await work();
+        void lookUpEnds(true);
         await look();
         return true;
       } catch (e) {

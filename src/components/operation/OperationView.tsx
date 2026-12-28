@@ -8,6 +8,7 @@ import { goToPart } from '../../lib/places.ts';
 import { urgencyOf, type Level } from '../../lib/verdict.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { EndingFiles } from '../files/EndingFiles.tsx';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
@@ -186,8 +187,19 @@ function Tile({
 function Today({ day }: { day: Day }) {
   const t = useT();
   const o = t.output.operation;
-  const { state, evaluation, failedAt, due, problems, warnings, ready, risks, unknown, doubt } =
-    day;
+  const {
+    state,
+    evaluation,
+    failedAt,
+    due,
+    ends,
+    problems,
+    warnings,
+    ready,
+    risks,
+    unknown,
+    doubt,
+  } = day;
   const { card, dialog } = useRisks();
   const unread = state.readAt === '';
   const wrong = problems.length + warnings.length;
@@ -205,7 +217,7 @@ function Today({ day }: { day: Day }) {
       ? [{ text: o.open.loss(loss.open, loss.total), route: { view: 'loss' } as Route }]
       : []),
   ];
-  const quiet = wrong === 0 && due.length === 0 && risks.length === 0;
+  const quiet = wrong === 0 && due.length === 0 && risks.length === 0 && ends.length === 0;
   return (
     <FormSection id="op-today" terms={['osd', 'garbageCollection']} title={o.now}>
       <DoubtNote readAt={state.readAt} failedAt={failedAt} />
@@ -234,6 +246,12 @@ function Today({ day }: { day: Day }) {
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{t.output.view.guide.due(due.length)}</h3>
           <TaskList routines={due} />
+        </div>
+      )}
+      {ends.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{t.files.ends.due(ends.length)}</h3>
+          <EndingFiles files={ends} />
         </div>
       )}
       {risks.length > 0 && (

@@ -2,6 +2,9 @@ import { logLines } from '../../engine/changeLog.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeLog } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { changePlace } from '../../lib/filePlace.ts';
+import { FilesAt } from '../files/FilesAt.tsx';
+import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
@@ -14,6 +17,7 @@ export function ChangeHistory() {
   const locale = useLocale();
   const dates = useDateLocale();
   const c = useT().projects.change.history;
+  const files = useProjectFiles();
   if (history.length === 0) return null;
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium' });
   return (
@@ -46,6 +50,7 @@ export function ChangeHistory() {
                   />
                 )}
               </Field>
+              <FilesAt place={changePlace(h)} of={files} />
             </li>
           ))}
       </ol>

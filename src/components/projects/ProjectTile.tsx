@@ -20,6 +20,9 @@ import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { endsDue } from '../../lib/fileEnds.ts';
+import { localDay } from '../../lib/routines.ts';
+import { useFileEnds } from '../../store/fileEnds.ts';
 import { freeName, projectCard, type ProjectCard } from '../../lib/projectCard.ts';
 import type { Route } from '../../lib/routes.ts';
 import { giveProject } from '../../lib/customerApi.ts';
@@ -92,9 +95,11 @@ export function ProjectTile({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [live, index, entry.id],
   );
+  const files = useFileEnds();
+  const ends = endsDue(files, localDay()).filter((f) => f.project === entry.id).length;
   const card = useMemo(
-    () => data && projectCard(data, new Date(), locale, deploying),
-    [data, deploying, locale],
+    () => data && projectCard(data, new Date(), locale, deploying, ends),
+    [data, deploying, locale, ends],
   );
   const [renaming, setRenaming] = useState(false);
   const [versions, setVersions] = useState(false);

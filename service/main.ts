@@ -10,6 +10,7 @@ import { Backups } from './backups.ts';
 import { Restore } from './restore.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
+import { ofNight, withFileEnds } from './fileNights.ts';
 import { FileStore } from './fileStore.ts';
 import { Snippets } from './snippets.ts';
 import { IsoStore } from './isoStore.ts';
@@ -92,20 +93,25 @@ async function serve() {
     onNight: async () => {
       await security.night();
       const reports = (locale: Locale) =>
-        projects.nightReports(
+        withFileEnds(
+          projects.nightReports(
+            locale,
+            (id) => servers.days(id),
+            (ids, byHand) => security.urgent(ids, locale, byHand),
+          ),
+          { files, customers, projects },
           locale,
-          (id) => servers.days(id),
-          (ids, byHand) => security.urgent(ids, locale, byHand),
         );
+      const whose = ofNight(customers);
       // One that goes wrong does not keep the other from being sent.
       await channels
-        .night(servers.state().servers, reports, (p) => customers.nameOf(customers.ofProject(p)))
+        .night(servers.state().servers, reports, (p) => customers.nameOf(whose(p)))
         .catch((e: unknown) => log(`Messages after the nightly read: ${String(e)}`));
       await mail.night(servers.state().servers, reports, {
         list: customers
           .list()
           .flatMap(({ id, name, mail: to }) => (to ? [{ id, name, mail: to }] : [])),
-        ofProject: customers.ofProject,
+        ofProject: whose,
         nameOf: customers.nameOf,
       });
     },

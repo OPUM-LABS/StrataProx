@@ -15,6 +15,8 @@ import { roomFixed } from '../../model/roomEdit.ts';
 import { withServerWatts, withWatts } from '../../model/ups.ts';
 import { RackItemSchema, type QdeviceRoom } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { FilesAtTitled } from '../files/FilesAt.tsx';
+import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
@@ -52,6 +54,7 @@ export function RackDevicePanel({
   const r = t.rooms;
   const running = useProject((st) => st.config.meta.running === true);
   const move = useMoveDevice(onMoved);
+  const files = useProjectFiles();
   const rack = plan?.racks.find((r) => r.devices.some((d) => d.key === chosen));
   const placed = rack?.devices.find((d) => d.key === chosen);
   const device = placed ?? devices.find((d) => d.key === chosen);
@@ -71,6 +74,7 @@ export function RackDevicePanel({
     own
       ? update({ own: racks!.own!.map((o) => (o === own ? { ...o, feeds } : o)) })
       : update({ feeds: { ...racks?.feeds, [device.key]: feeds } });
+  const filed = files.places.find((p) => p.key === device.key);
   const servers = devices.filter((d) => d.kind === 'server');
   const step = (d: PlacedDevice, up: boolean) => {
     const at = nextFree(rack!, d, up);
@@ -247,6 +251,7 @@ export function RackDevicePanel({
           {s.allServers}
         </Button>
       )}
+      {filed && <FilesAtTitled place={filed} of={files} />}
       {own && (
         <Button
           variant="danger"

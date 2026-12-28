@@ -13,6 +13,7 @@ import { homeOf } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { EventList } from '../home/EventList.tsx';
+import { EndingFiles } from '../files/EndingFiles.tsx';
 import { FilesPanel } from '../files/FilesPanel.tsx';
 import { ProjectTile } from '../projects/ProjectTile.tsx';
 import { Box } from '../ui/Box.tsx';
@@ -45,7 +46,8 @@ export function CustomerView({
   const locale = useLocale();
   const index = useLibraryIndex();
   const { local } = useProjectSync();
-  const { projects, deployments, lookAgain } = useCustomerCards(customer.id);
+  const { projects, ends, deployments, lookAgain } = useCustomerCards(customer.id);
+  const theirs = ends.filter((f) => f.customer === customer.id);
   const all = useMemo(() => projects.get(customer.id) ?? [], [projects, customer.id]);
   const now = all.filter((p) => !p.kept);
   const name = customerName(customer, t);
@@ -98,7 +100,17 @@ export function CustomerView({
           </Button>
         )}
       </header>
-      {now.length > 0 && <Needs projects={now} onOpen={open} />}
+      {now.length > 0 && (theirs.length === 0 || now.some((p) => needsSomebody(p.card))) && (
+        <Needs projects={now} onOpen={open} />
+      )}
+      {theirs.length > 0 && (
+        <Box title={t.files.ends.due(theirs.length)}>
+          <EndingFiles
+            files={theirs}
+            projectOf={(id) => all.find((p) => p.entry.id === id)?.entry.name ?? ''}
+          />
+        </Box>
+      )}
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{c.projects}</h2>
         {all.length === 0 ? (

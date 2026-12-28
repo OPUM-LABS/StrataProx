@@ -3,12 +3,16 @@ import {
   FILE_KINDS,
   isFileKind,
   type FileChange,
+  type FileEnds,
   type FileInfo,
+  type FilePlace,
+  type FileWarn,
   type FileList,
   type FileStanding,
   type ListedFile,
   type NewFile,
 } from '../src/lib/fileTypes.ts';
+import { hasEnd } from '../src/lib/fileEnds.ts';
 import type { Deed } from '../src/lib/journalEvents.ts';
 import type { Right } from '../src/lib/rights.ts';
 import type { Customers } from './customers.ts';
@@ -34,6 +38,11 @@ export interface FileContext {
 
 type Given = Record<string, unknown>;
 const text = (given: Given, name: string) => (typeof given[name] === 'string' ? given[name] : '');
+
+function placeIn(v: unknown): FilePlace {
+  const given = Object(v) as Given;
+  return { key: text(given, 'key'), name: text(given, 'name') };
+}
 
 function rightOf({ customers, scope }: FileContext, f: KeptFile): Right | null {
   if (!customers.has(f.customer)) return null;
@@ -70,25 +79,26 @@ function place(x: FileContext, customer: string, project: string) {
   if (scope.customer(customer) !== 'edit') throw new ServiceError('denied');
 }
 
+/** As they may see it; empty = not at all. */
+function shown(x: FileContext, f: KeptFile): ListedFile[] {
+  const right = rightOf(x, f);
+  if (!right || (f.removed && right !== 'edit')) return [];
+  const { by, removed, ...rest } = f;
+  const who = colleague(x, f);
+  const info: FileInfo & { sha256?: string } = {
+    ...{ ...rest, ...(by && who && { by }) },
+    ...(removed && {
+      removed: { at: removed.at, ...(removed.by && who && { by: removed.by }) },
+    }),
+  };
+  delete info.sha256;
+  return [{ ...info, right }];
+}
+
 function listed(x: FileContext, customer: string): FileList {
   if (!x.customers.has(customer) || !x.scope.seesCustomer(customer))
     throw new ServiceError('notFound');
-  const files = x.files
-    .list((f) => f.customer === customer)
-    .flatMap((f): ListedFile[] => {
-      const right = rightOf(x, f);
-      if (!right || (f.removed && right !== 'edit')) return [];
-      const { by, removed, ...rest } = f;
-      const who = colleague(x, f);
-      const info: FileInfo & { sha256?: string } = {
-        ...{ ...rest, ...(by && who && { by }) },
-        ...(removed && {
-          removed: { at: removed.at, ...(removed.by && who && { by: removed.by }) },
-        }),
-      };
-      delete info.sha256;
-      return [{ ...info, right }];
-    });
+  const files = x.files.list((f) => f.customer === customer).flatMap((f) => shown(x, f));
   return { state: x.files.folder(), files };
 }
 
@@ -97,10 +107,11 @@ export function fileApi(
   x: FileContext,
   path: string,
   given: Given | null,
-): FileList | FileStanding | object | null {
+): FileList | FileStanding | FileEnds | object | null {
   const { files, scope } = x;
   if (!given) {
     if (path === '') return scope.admin ? files.standing() : null;
+    if (path === 'ends') return { files: files.list(hasEnd).flatMap((f) => shown(x, f)) };
     return /^(own|[0-9a-f]{12})$/.test(path) ? listed(x, path) : null;
   }
   const id = text(given, 'id');
@@ -114,6 +125,10 @@ export function fileApi(
         if (!isFileKind(given.kind)) throw new ServiceError('input');
         change.kind = given.kind;
       }
+      if (given.of !== undefined) change.of = given.of === null ? null : placeIn(given.of);
+      if (typeof given.until === 'string') change.until = given.until;
+      if (typeof given.warn === 'number') change.warn = given.warn as FileWarn;
+      if (typeof given.settled === 'boolean') change.settled = given.settled;
       if (typeof given.project === 'string' && given.project !== (f.project ?? '')) {
         place(x, f.customer, given.project);
         change.project = given.project;
@@ -160,6 +175,7 @@ export function newFileFrom(header: string | string[] | undefined): NewFile {
     ...{ customer: text(v, 'customer'), name: text(v, 'name'), kind },
     ...(text(v, 'project') && { project: text(v, 'project') }),
     ...(v.record === true && { record: true as const }),
+    ...(v.of !== undefined && { of: placeIn(v.of) }),
   };
 }
 

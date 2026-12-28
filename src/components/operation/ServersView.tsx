@@ -10,6 +10,9 @@ import type { ReactNode } from 'react';
 import type { ServerView } from '../../engine/serverView.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { serverPlace } from '../../lib/filePlace.ts';
+import { FilesAt } from '../files/FilesAt.tsx';
+import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { ServiceHits } from '../services/ServiceHits.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -150,6 +153,18 @@ export function ServersView({ node }: { node?: number | undefined }) {
         <ReadLine />
       </FormSection>
     </OperationPage>
+  );
+}
+
+/** What is kept for this server, such as its delivery note: self-hosted only. */
+function ServerFiles({ s }: { s: ServerView }) {
+  const t = useT().files;
+  const files = useProjectFiles();
+  if (!files.list) return null;
+  return (
+    <FormSection id="server-files" title={t.title}>
+      <FilesAt place={serverPlace(s.node, s.host)} of={files} />
+    </FormSection>
   );
 }
 
@@ -317,6 +332,7 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
           />
         </FormSection>
       )}
+      <ServerFiles s={s} />
       <FormSection id="server-updates" title={t.updates}>
         <p className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <Updates s={s} />

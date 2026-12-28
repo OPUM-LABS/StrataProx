@@ -2,7 +2,8 @@ import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { beginFolder } from '../../lib/fileApi.ts';
-import { FILE_KINDS, type FileKind } from '../../lib/fileTypes.ts';
+import { placeOf } from '../../lib/filePlace.ts';
+import { FILE_KINDS, type FileKind, type ListedFile } from '../../lib/fileTypes.ts'; // prettier-ignore
 import { isAdmin } from '../../lib/service.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -10,6 +11,7 @@ import { inputClass } from '../ui/Field.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FileRow } from './FileRow.tsx';
 import { useFiles } from './useFiles.ts';
+import { usePlaces } from './usePlaces.ts';
 
 /** From so many on they can be searched. */
 const MANY = 6;
@@ -34,6 +36,7 @@ export function FilesPanel({
 }) {
   const t = useT().files;
   const { list, error, dismiss, act, sending, send } = useFiles(customer);
+  const placesOf = usePlaces();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [added, setAdded] = useState(0);
@@ -44,18 +47,21 @@ export function FilesPanel({
     setAdded(0);
     void send(files, { customer, ...(project && { project }) }).then(setAdded);
   };
+  const foundAt = (f: ListedFile) =>
+    f.of && f.project ? placeOf(f.of, placesOf(f.project)) : undefined;
   const mine = (list?.files ?? []).filter((f) => !project || f.project === project);
   const here = mine.filter((f) => !f.removed);
   const removed = mine.filter((f) => f.removed);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const nameOf = (id?: string) => projects.find((p) => p.id === id)?.name ?? '';
   const shown = here.filter((f) => {
-    const text = `${f.name} ${f.note ?? ''} ${t.kinds[f.kind]} ${nameOf(f.project)}`.toLowerCase();
+    const text =
+      `${f.name} ${f.note ?? ''} ${t.kinds[f.kind]} ${nameOf(f.project)} ${foundAt(f)?.place.label ?? f.of?.name ?? ''}`.toLowerCase();
     return (!kind || f.kind === kind) && words.every((w) => text.includes(w));
   });
   const missing = list?.state === 'missing';
   const row = {
-    ...{ act, projects, customerName },
+    ...{ act, projects, customerName, placesOf },
     // On the page of the project it goes without saying.
     projectOf: project ? undefined : nameOf,
   };

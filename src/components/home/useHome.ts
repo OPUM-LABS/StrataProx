@@ -67,8 +67,8 @@ export function useHome() {
   const plan = useWherePlanStands(deploying);
   const project = useMemo(() => pickProjectData(live), [live]);
   const card = useMemo(
-    () => projectCard(project, new Date(now), locale, deploying),
-    [project, now, locale, deploying],
+    () => projectCard(project, new Date(now), locale, deploying, day.ends.length),
+    [project, now, locale, deploying, day.ends.length],
   );
   const facts = useMemo(() => homeFacts(project, now), [project, now]);
   const { task } = plan;
@@ -79,7 +79,7 @@ export function useHome() {
     ...{ problems: day.problems, warnings: day.warnings, rounds: day.rounds },
     ...{ readAt: day.state.readAt, doubt: day.doubt, design },
     failed: day.failedAt !== undefined,
-    due: day.due.length + day.risks.length,
+    due: day.due.length + day.risks.length + day.ends.length,
     planLeft:
       !project.config.meta.running && task.kind !== 'done' && task.kind !== 'due' && !routine,
     loss: countReady(day.ready),

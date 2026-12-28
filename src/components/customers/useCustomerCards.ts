@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
 import { useLocale } from '../../i18n/index.ts';
+import { endsDue } from '../../lib/fileEnds.ts';
+import { localDay } from '../../lib/routines.ts';
 import { projectCard, type ProjectCard } from '../../lib/projectCard.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { useAccess } from '../../store/access.ts';
+import { useFileEnds } from '../../store/fileEnds.ts';
 import { isEmptyProject } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex, type ProjectEntry } from '../../store/projectLibrary.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
@@ -25,6 +28,9 @@ export function useCustomerCards(only?: string) {
   const locale = useLocale();
   const now = useNow();
   const [deployments, lookAgain] = useDeployments();
+  const files = useFileEnds();
+  /** Contracts and warranties somebody has to think of now. */
+  const ends = useMemo(() => endsDue(files, localDay(new Date(now))), [files, now]);
   const projects = useMemo(() => {
     const out = new Map<string, CustomerProject[]>();
     for (const e of index.projects) {
@@ -40,7 +46,10 @@ export function useCustomerCards(only?: string) {
         // The name of the open one is live in the store.
         entry: active ? { ...e, name: data.config.meta.name } : e,
         data,
-        card: projectCard(data, new Date(now), locale, deploying),
+        card: projectCard(
+          ...([data, new Date(now), locale, deploying] as const),
+          ends.filter((f) => f.project === e.id).length,
+        ),
         kept: data.config.meta.kept !== undefined,
       });
       out.set(customer, own);
@@ -48,6 +57,6 @@ export function useCustomerCards(only?: string) {
     for (const list of out.values())
       list.sort((a, b) => a.entry.name.localeCompare(b.entry.name, undefined, { numeric: true }));
     return out;
-  }, [index, live, access, only, deployments, now, locale]);
-  return { projects, deployments, lookAgain };
+  }, [index, live, access, only, deployments, ends, now, locale]);
+  return { projects, ends, deployments, lookAgain };
 }

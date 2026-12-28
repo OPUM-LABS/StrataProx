@@ -24,7 +24,7 @@ const LOOK = [
   new RegExp(`^/api/security/${SERVER}$`),
   /^\/api\/security\/(attacks|count)$/,
   // Which of them are theirs is asked there (fileApi.ts).
-  /^\/api\/files\/(own|[0-9a-f]{12})$/,
+  /^\/api\/files\/(ends|own|[0-9a-f]{12})$/,
   /^\/api\/files\/file\/[0-9a-f]{16}$/,
   /^\/api\/snippets$/,
 ];

@@ -27,9 +27,14 @@ import {
   FILE_NAME_MAX,
   FILE_NOTE_MAX,
   FILE_REMOVED_DAYS,
+  FILE_WARN,
+  FILE_WARNS,
+  PLACE_KEY,
+  PLACE_NAME_MAX,
   SHOWN_TYPES,
   type FileChange,
   type FileInfo,
+  type FilePlace,
   type FileStanding,
   type FolderState,
   type NewFile,
@@ -120,6 +125,16 @@ const startOf = (path: string) => {
     closeSync(fd);
   }
 };
+
+/** A day there is, not only something that looks like one. */
+const isDay = (v: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().startsWith(v);
+function cleanPlace({ key, name }: FilePlace): FilePlace {
+  if (!PLACE_KEY.test(key)) throw new ServiceError('input');
+  return { key, name: cleanNote(name).replace(/\n/g, ' ').slice(0, PLACE_NAME_MAX) };
+}
 
 export class FileStore {
   readonly dir: string;
@@ -301,6 +316,7 @@ export class FileStore {
     const name = cleanName(about.name);
     if (!FILE_KINDS.includes(about.kind) || !CUSTOMER.test(about.customer))
       throw new ServiceError('input');
+    const of = about.of && about.project ? cleanPlace(about.of) : undefined;
     this.ready();
     this.marked();
     if (this.all().size >= MAX_FILES || !hasRoom(this.dir, size)) throw new ServiceError('noRoom');
@@ -323,6 +339,7 @@ export class FileStore {
         ...{ id, name, size, kind: about.kind, customer: about.customer },
         ...(about.project && { project: about.project }),
         ...(about.record && about.project && { record: true as const }),
+        ...(of && { of }),
         ...{ at: new Date(this.now()).toISOString(), ...(by && { by }) },
         sha256: hash.digest('hex'),
       });
@@ -349,7 +366,7 @@ export class FileStore {
     return kept;
   }
 
-  change({ id, name, kind, note, project }: FileChange) {
+  change({ id, name, kind, note, project, of, until, warn, settled }: FileChange) {
     this.ready();
     const next = { ...this.get(id) };
     if (name !== undefined) next.name = cleanName(name);
@@ -366,8 +383,28 @@ export class FileStore {
       if (project && !PROJECT.test(project)) throw new ServiceError('input');
       // It is the record of the one it was signed for.
       delete next.record;
+      delete next.of;
       if (project) next.project = project;
       else delete next.project;
+    }
+    if (of !== undefined) {
+      if (of && next.project) next.of = cleanPlace(of);
+      else delete next.of;
+    }
+    if (until !== undefined && until !== (next.until ?? '')) {
+      if (until && !isDay(until)) throw new ServiceError('input');
+      delete next.settled;
+      if (until) next.until = until;
+      else delete next.until;
+    }
+    if (warn !== undefined) {
+      if (!FILE_WARNS.includes(warn)) throw new ServiceError('input');
+      if (warn === FILE_WARN) delete next.warn;
+      else next.warn = warn;
+    }
+    if (settled !== undefined) {
+      if (settled && next.until) next.settled = true;
+      else delete next.settled;
     }
     this.write(next);
   }

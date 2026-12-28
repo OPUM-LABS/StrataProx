@@ -8,9 +8,11 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { liveWarnings, operationOf, problemsOf, type Operation } from '../../lib/operation.ts';
+import { endsDue } from '../../lib/fileEnds.ts';
 import { riskRoutines } from '../../lib/risks.ts';
 import { dueNow, localDay, routinesOf, type Routine } from '../../lib/routines.ts';
 import { useConnections } from '../../store/connections.ts';
+import { useProjectEnds } from '../../store/fileEnds.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 const MINUTE = 60_000;
@@ -114,7 +116,8 @@ export function useRiskRoutines(): Routine[] {
 /** What waits on the Operation page: routines that are due, and what a recent read found wrong. */
 export function useAttention(): { due: number; problems: number } {
   const state = useClusterState();
-  const due = dueNow(useRoutines()).length + dueNow(useRiskRoutines()).length;
+  const ends = endsDue(useProjectEnds(), localDay(new Date(useNow())));
+  const due = dueNow(useRoutines()).length + dueNow(useRiskRoutines()).length + ends.length;
   const { findings } = useEvaluation(undefined, true);
   const problems = problemsOf(state).length + liveWarnings(findings).length;
   return { due, problems: state.stale ? 0 : problems };

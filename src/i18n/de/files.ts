@@ -41,7 +41,7 @@ export const files: Translation<typeof en> = {
   belongs: 'Gehört zu',
   customerItself: (customer) => `${customer}, keinem einzelnen Projekt`,
   note: 'Notiz',
-  noteHint: 'Zum Beispiel die Seriennummern darauf oder bis wann die Garantie läuft.',
+  noteHint: 'Zum Beispiel die Seriennummern darauf.',
   save: 'Speichern',
   cancel: 'Abbrechen',
   removed: (n) => `Entfernt (${n})`,
@@ -61,6 +61,38 @@ export const files: Translation<typeof en> = {
   denied: {
     title: 'StrataProx darf nicht in den Ordner der Dateien schreiben',
     text: 'Die vorhandenen lassen sich lesen, neue aber nicht ablegen. Der Ordner muss dem Benutzer gehören, unter dem StrataProx läuft, mit Docker Benutzer 1000.',
+  },
+  noProject: 'das ganze Projekt',
+  belongsIn: 'Wofür im Projekt',
+  of: 'Für',
+  was: (name) => `abgelegt für ${name}`,
+  notThere: (name) => `${name}, nicht mehr im Plan`,
+  all: 'Alle Dateien dieses Projekts',
+  ofOrder: 'Offerten, Rechnungen und Lieferscheine.',
+  places: {
+    groups: {
+      order: 'Einkauf',
+      servers: 'Server',
+      racks: 'Racks',
+      devices: 'Geräte',
+      changes: 'Änderungen',
+    },
+  },
+  until: 'Endet am (optional)',
+  untilHint: 'Ein Vertrag oder eine Garantie. Rechtzeitig wird daraus eine Aufgabe.',
+  warn: 'Daran denken',
+  warns: { 0: 'an diesem Tag', 30: '30 Tage vorher', 90: '90 Tage vorher' },
+  ends: {
+    title: 'Verträge und Garantien',
+    on: (day) => `endet am ${day}`,
+    ended: (day) => `endete am ${day}`,
+    due: (n) =>
+      n === 1
+        ? '1 Vertrag oder Garantie endet oder ist abgelaufen'
+        : `${n} Verträge oder Garantien enden oder sind abgelaufen`,
+    settled: 'Erledigt',
+    settledTitle: 'Keine Aufgabe mehr. Der Tag bleibt bei der Datei.',
+    other: 'Anderer Tag',
   },
   signed: {
     add: 'Unterschriebenes Protokoll ablegen',

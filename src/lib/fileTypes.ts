@@ -31,6 +31,21 @@ export const FILE_NOTE_MAX = 500;
 /** So long a removed one can be brought back. */
 export const FILE_REMOVED_DAYS = 30;
 
+/** So many days before the end of a contract it becomes a task. */
+export const FILE_WARNS = [0, 30, 90] as const;
+export type FileWarn = (typeof FILE_WARNS)[number];
+export const FILE_WARN: FileWarn = 30;
+/** `server-2`, `switch-0`, `rack-a0`, `rack.3`, `order` or `change-<when it began>`. */
+export const PLACE_KEY = /^[A-Za-z][\w.:-]{0,99}$/;
+export const PLACE_NAME_MAX = 80;
+
+/** What in the project it belongs to, with the name that had then (lib/filePlace.ts). */
+export interface FilePlace {
+  key: string;
+  /** '' = it had none of its own. */
+  name: string;
+}
+
 export interface FileInfo {
   id: string;
   customer: string;
@@ -47,6 +62,14 @@ export interface FileInfo {
   by?: string;
   /** The signed handover record of its project. */
   record?: true;
+  /** Missing = of the project as a whole. */
+  of?: FilePlace;
+  /** The day a contract or a warranty ends, YYYY-MM-DD. */
+  until?: string;
+  /** Missing = `FILE_WARN`. */
+  warn?: FileWarn;
+  /** Somebody dealt with the end: no task any more. */
+  settled?: true;
   removed?: { at: string; by?: string };
 }
 export interface ListedFile extends FileInfo {
@@ -62,6 +85,10 @@ export type FolderState = 'ok' | 'missing' | 'denied';
 export interface FileList {
   state: FolderState;
   /** The newest first, the removed ones too. */
+  files: ListedFile[];
+}
+/** Everything somebody may see that has an end nobody has dealt with. */
+export interface FileEnds {
   files: ListedFile[];
 }
 /** For administrators. */
@@ -81,6 +108,7 @@ export interface NewFile {
   name: string;
   kind: FileKind;
   record?: true;
+  of?: FilePlace;
 }
 /** What can be changed afterwards; a missing one stays as it is. */
 export interface FileChange {
@@ -90,6 +118,12 @@ export interface FileChange {
   note?: string;
   /** '' = of the customer, no longer of a project. */
   project?: string;
+  /** null = of the project as a whole. */
+  of?: FilePlace | null;
+  /** '' = no end. Another day is a new end to think of. */
+  until?: string;
+  warn?: FileWarn;
+  settled?: boolean;
 }
 
 /** What a file most likely is, by its name; the person can change it. */
@@ -97,7 +131,7 @@ export function guessKind(name: string): FileKind {
   const n = name.toLowerCase();
   if (/handover|(?:ü|ue)bergabe|abnahme/.test(n)) return 'handover';
   if (/deliver|liefer|packing/.test(n)) return 'delivery';
-  if (/contract|vertrag|offer|offerte|angebot|invoice|rechnung|agreement/.test(n))
+  if (/contract|vertrag|offer|offerte|angebot|invoice|rechnung|agreement|warrant|garantie/.test(n))
     return 'contract';
   return /\.(png|jpe?g|webp|gif|heic)$/.test(n) ? 'picture' : 'other';
 }

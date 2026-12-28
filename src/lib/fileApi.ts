@@ -1,10 +1,11 @@
-import type { FileChange, FileInfo, FileList, NewFile } from './fileTypes.ts';
+import type { FileChange, FileEnds, FileInfo, FileList, NewFile } from './fileTypes.ts';
 import { postJson, readJson, ServiceFailure } from './serviceApi.ts';
 import type { ServiceErrorCode } from './serviceTypes.ts';
 
 /** Requests about the files of customers and projects (service/fileApi.ts). */
 
 export const filesOf = (customer: string) => readJson<FileList>(`files/${customer}`);
+export const fileEnds = () => readJson<FileEnds>('files/ends');
 export const changeFile = (change: FileChange) => postJson('files/change', change);
 export const removeFile = (id: string) => postJson('files/remove', { id });
 export const bringBackFile = (id: string) => postJson('files/back', { id });

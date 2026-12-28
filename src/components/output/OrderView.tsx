@@ -39,6 +39,9 @@ import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { CableField } from '../wizard/CableField.tsx';
+import { ORDER_PLACE } from '../../lib/filePlace.ts';
+import { FilesAt } from '../files/FilesAt.tsx';
+import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { OrderDocumentSection } from './OrderDocumentSection.tsx';
 
 const parseModel = zodParser(OrderModelSchema);
@@ -154,6 +157,7 @@ export function OrderView() {
       <OwnParts prices={prices} />
       {wanted.length > 0 && prices && <Costs lines={lines} />}
       {wanted.length > 0 && <OrderDocumentSection lines={lines} />}
+      <OrderFiles />
       {wanted.length > 0 && !config.meta.running && (
         <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
           <input
@@ -171,6 +175,18 @@ export function OrderView() {
         </Fold>
       )}
     </>
+  );
+}
+
+/** Offers, invoices and delivery notes: self-hosted only. */
+function OrderFiles() {
+  const t = useT().files;
+  const files = useProjectFiles();
+  if (!files.list) return null;
+  return (
+    <FormSection id="order-files" title={t.title} question={t.ofOrder}>
+      <FilesAt place={ORDER_PLACE} of={files} />
+    </FormSection>
   );
 }
 

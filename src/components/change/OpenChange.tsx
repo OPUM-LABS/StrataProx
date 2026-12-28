@@ -14,6 +14,9 @@ import type { Change, ProjectData } from '../../model/schema.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
+import { changePlace } from '../../lib/filePlace.ts';
+import { FilesAtTitled } from '../files/FilesAt.tsx';
+import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { DeploymentReplaces } from '../service/StillOpen.tsx';
 import { Banner } from '../ui/Banner.tsx';
@@ -51,6 +54,7 @@ export function OpenChange({
   const dates = useDateLocale();
   const t = useT();
   const c = t.projects.change;
+  const files = useProjectFiles();
   const servers = useProject((s) => s.servers);
   const prepared = useProject((s) => s.prepared?.length ?? 0);
   const backupServer = useProject((s) => s.backupServer);
@@ -215,6 +219,7 @@ export function OpenChange({
           <FormSection id="change-differs" title={c.differs}>
             <BeforeAfter picture={picture} />
             <ChangeDetails plan={plan} change={change} />
+            <FilesAtTitled place={changePlace(change)} of={files} />
           </FormSection>
 
           {next.at !== 'target' && next.at !== 'finish' && (

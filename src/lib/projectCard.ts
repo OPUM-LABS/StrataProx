@@ -46,6 +46,8 @@ export function projectCard(
   now: Date,
   locale: Locale,
   deploying = false,
+  /** Its contracts and warranties that end. */
+  ends = 0,
 ): ProjectCard {
   const { checklistState, riskAcceptances, guests } = project;
   const inUseNow = isInUse(project);
@@ -91,7 +93,7 @@ export function projectCard(
       ? dueNow([
           ...routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog),
           ...riskRoutines(findings, localDay(now), locale),
-        ]).length
+        ]).length + ends
       : 0,
     readAt: health.readAt,
     stale: health.stale,

@@ -3,6 +3,7 @@ import { readiness } from '../../engine/readiness.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { useT } from '../../i18n/index.ts';
+import { endsDue } from '../../lib/fileEnds.ts';
 import { liveWarnings, problemsOf, unknownOf } from '../../lib/operation.ts';
 import { openRounds } from '../../lib/openRounds.ts';
 import { reviewDue } from '../../lib/risks.ts';
@@ -10,6 +11,7 @@ import { dueNow, localDay } from '../../lib/routines.ts';
 import { hasService } from '../../lib/service.ts';
 import { byUrgency, verdictOf } from '../../lib/verdict.ts';
 import { useActivity } from '../../store/activity.ts';
+import { useProjectEnds } from '../../store/fileEnds.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import {
   useClusterState,
@@ -26,6 +28,7 @@ export function useToday() {
   const state = useClusterState();
   const evaluation = useEvaluation();
   const forecast = useForecast();
+  const files = useProjectEnds();
   const failedAt = useFailedRead(state.readAt);
   const project = useProject((s) => s);
   const now = useNow();
@@ -36,6 +39,8 @@ export function useToday() {
   return useMemo(() => {
     const today = localDay(new Date(now));
     const due = dueNow(routines);
+    /** Contracts and warranties. */
+    const ends = endsDue(files, today);
     const holes: CheckLine[] =
       attacked > 0
         ? [{ state: 'fail', help: 'attacked', text: t.output.operation.glance.attacked(attacked) }]
@@ -48,14 +53,39 @@ export function useToday() {
     const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
     return {
       counts,
-      ...{ state, evaluation, failedAt, due, problems, warnings, ready, risks, unknown, doubt },
+      ...{
+        state,
+        evaluation,
+        failedAt,
+        due,
+        ends,
+        problems,
+        warnings,
+        ready,
+        risks,
+        unknown,
+        doubt,
+      },
       undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
       rounds: openRounds(project),
       verdict: verdictOf({
         ...{ problems, warnings: warnings.length, unknown, doubt },
-        due: due.length + risks.length,
+        due: due.length + risks.length + ends.length,
       }),
     };
-  }, [routines, state, evaluation, forecast, failedAt, project, now, self, attacked, counts, t]);
+  }, [
+    routines,
+    files,
+    state,
+    evaluation,
+    forecast,
+    failedAt,
+    project,
+    now,
+    self,
+    attacked,
+    counts,
+    t,
+  ]);
 }
 export type Day = ReturnType<typeof useToday>;

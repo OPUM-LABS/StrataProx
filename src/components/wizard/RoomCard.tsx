@@ -22,6 +22,8 @@ import {
   type ServerRoom,
 } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { FilesAtTitled } from '../files/FilesAt.tsx';
+import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
@@ -257,6 +259,7 @@ function RackSettings({
               />
             )}
           </Field>
+          <RackFiles id={rack.id} />
           {onRemove && (
             <Button
               variant="danger"
@@ -274,6 +277,13 @@ function RackSettings({
       )}
     </div>
   );
+}
+
+/** Pictures of the rack and the like: self-hosted only. */
+function RackFiles({ id }: { id: string }) {
+  const files = useProjectFiles();
+  const place = files.places.find((p) => p.key === `rack-${id}`);
+  return place ? <FilesAtTitled place={place} of={files} /> : null;
 }
 
 function Caption({ rack, plan }: { rack: Rack; plan: RackPlan }) {

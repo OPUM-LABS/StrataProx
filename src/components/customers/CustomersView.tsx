@@ -96,15 +96,22 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
   const c = t.customers;
   const cs = t.projects.customers;
   const access = useAccess();
-  const { projects } = useCustomerCards();
+  const { projects, ends } = useCustomerCards();
   const [adding, setAdding] = useState(false);
   const [find, setFind] = useState('');
   const all = countedCustomers(access.customers, (id) => projects.has(id)).map((customer) => ({
     customer,
     name: customerName(customer, t),
     cards: (projects.get(customer.id) ?? []).filter((p) => !p.kept).map((p) => p.card),
+    // Those of a running cluster are among its tasks.
+    ends: ends.filter(
+      (f) =>
+        f.customer === customer.id &&
+        !projects.get(customer.id)?.some((p) => p.entry.id === f.project && p.card.inUse),
+    ).length,
   }));
-  const count = (s: Standing) => all.filter((x) => standingOf(x.cards) === s).length;
+  const standing = (x: (typeof all)[number]) => (x.ends > 0 ? 'needs' : standingOf(x.cards));
+  const count = (s: Standing) => all.filter((x) => standing(x) === s).length;
   const wanted = find.trim().toLowerCase();
   const shown = all.filter((x) => x.name.toLowerCase().includes(wanted));
   return (
@@ -153,9 +160,11 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
       )}
       {shown.length === 0 && <p className="text-sm">{c.notFound(find.trim())}</p>}
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {shown.map(({ customer, name, cards }) => {
-          const standing = standingOf(cards);
-          const { icon: Icon, className } = LOOK[standing];
+        {shown.map((x) => {
+          const { customer, name, cards } = x;
+          const how = standing(x);
+          const needs = customerNeeds(cards);
+          const { icon: Icon, className } = LOOK[how];
           return (
             <li key={customer.id}>
               <a
@@ -171,11 +180,15 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
                     </span>
                   </span>
                 </span>
-                {standing !== 'empty' && (
+                {how !== 'empty' && (
                   <span className="flex items-start gap-1.5 text-sm">
                     <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
-                    <span className={standing === 'needs' ? 'font-medium' : ''}>
-                      {standing === 'needs' ? cs.needs(customerNeeds(cards)) : c.standing[standing]}
+                    <span className={how === 'needs' ? 'font-medium' : ''}>
+                      {how === 'needs'
+                        ? [needs > 0 && cs.needs(needs), x.ends > 0 && t.files.ends.due(x.ends)]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : c.standing[how]}
                     </span>
                   </span>
                 )}

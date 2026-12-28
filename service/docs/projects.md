@@ -37,6 +37,21 @@ you look for them.
 - **For a customer:** on their page, in the box **Files**. It shows everything, that of their projects too.
 - **For one project:** **Documentation → Files**.
 - **The signed handover record:** in the list for the handover, **Add the signed record**. That also says that it is signed.
+- **For one thing in the project:** right where you look at it. The pencil of a file changes later what it is for.
+
+| File for                              | Where to add it                                         |
+| ------------------------------------- | ------------------------------------------------------- |
+| a server                              | **Operation → Servers**, on the page of the server      |
+| a rack                                | **Design → Rooms & power**, in the settings of the rack |
+| a switch, a NAS, a UPS, a patch panel | the same page: click the device                         |
+| a change                              | **Change**, for the open one and for each finished one  |
+| what you order                        | the order list: offers, invoices, delivery notes        |
+
+A file stays with its server when others are removed and the numbers move up. If the server itself goes, the file stays
+under **Files** and says whose it was.
+
+**Contracts and warranties:** enter with the pencil when one ends. 30 days before (or 90, or on that day) it is a task under
+**Operation**, on the page of the customer and in the nightly message. **Settled** ends the task, a new day begins the next one.
 
 | Good to know       |                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------- |
