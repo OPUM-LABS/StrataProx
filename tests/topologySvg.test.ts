@@ -60,8 +60,12 @@ describe('topology as SVG', () => {
     for (const n of topo.nodes) expect(svg).toContain(`>${n.title}</text>`);
     for (const l of topo.legend) expect(svg).toContain(`>${l.label}</text>`);
     expect(svg).toContain(`>${topo.caption}</text>`);
+    // The cables, the strip on the front of every switch and server, and the small pictures.
+    const parts = [...topo.boxes, ...topo.nodes];
     expect(svg.match(/<path /g)).toHaveLength(
-      topo.edges.reduce((n, e) => n + strandsOf(e, 1).length, 0),
+      topo.edges.reduce((n, e) => n + strandsOf(e, 1).length, 0) +
+        parts.filter((b) => b.front).length +
+        parts.filter((b) => b.glyph).length,
     );
   });
 

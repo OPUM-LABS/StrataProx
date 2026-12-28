@@ -525,6 +525,34 @@
   }
 }
 
+/*
+ * The traffic of the highlighted cables in the drawing: beads in their colour that run along them,
+ * wider than the line, so that it never looks dashed.
+ */
+@keyframes cable-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.cable-flow {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 16;
+  pointer-events: none;
+  animation: cable-flow 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cable-flow {
+    display: none;
+  }
+}
+@media print {
+  .cable-flow {
+    display: none;
+  }
+}
+
 /* Something new needs somebody: the bell rings once, for two seconds, and then only stands out. */
 @keyframes bell-ring {
   0%,

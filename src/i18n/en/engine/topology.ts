@@ -100,6 +100,20 @@ export const topology = {
   redundantSwitches: 'redundant switches',
   singleSwitch: 'single switch',
   manySwitches: (n: number) => `${n} switches`,
+  front: {
+    freePort: 'free port',
+    freeDisk: 'disk nobody uses',
+    boot: 'boot disk',
+    used: (percent: number) => `${percent} % used`,
+    planned: (percent: number) => `${percent} % planned`,
+    lights: {
+      label: 'Lights',
+      up: 'all up',
+      partly: 'not all of it is up',
+      down: 'down',
+      unread: 'not read',
+    },
+  },
   live: {
     server: (host: string) => `${host} is down`,
     link: (host: string, link: string) => `${host}: ${link} is down`,

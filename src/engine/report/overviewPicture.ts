@@ -9,7 +9,7 @@ import { cephCapacity } from '../cephCapacity.ts';
 import type { NetworkPlan } from '../networkGenerator.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { switchCount } from '../switchFailure.ts';
-import { fit } from '../topologySvg.ts';
+import { fit } from '../../lib/fitText.ts';
 import { TRAFFIC_COLOR } from '../trafficColors.ts';
 
 /**

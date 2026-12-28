@@ -124,7 +124,8 @@ docker compose logs strataprox              # shows the setup code
 
 - **Home:** every project opens with the next step, what is still open, the cluster at a glance, and what happened last.
 - **Design in seven steps:** servers, cluster & compute, storage, networking, backup, rooms & power,
-  administration. A **live topology diagram** highlights what the current step changes.
+  administration. A **live topology diagram** highlights what the current step changes: switches with the
+  ports in use, servers with their disks, how full the storages are, and after a read a light on each device.
 - **Search** (⌘K or Ctrl+K) over every page, setting, guest, plan step and action, in German and English
 - **Import a running cluster:** a read-only script collects the setup of all servers into one file;
   the app makes a project of it, with networks, storage, backup and guests, and lists what it could

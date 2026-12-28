@@ -1,3 +1,4 @@
+import { fit } from '../lib/fitText.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -16,6 +17,7 @@ import {
   type Topology,
 } from './topology.ts';
 
+import { handleY, softPath, textLines, type Front, type FrontPart } from './topologyFront.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { guestsByServer } from './guestCompare.ts';
 import { TRAFFIC_COLOR } from './trafficColors.ts';
@@ -40,12 +42,6 @@ const SANS =
   "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const MONO =
   "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
-
-/** Truncate text to roughly fit a width (SVG text does not wrap). */
-export function fit(text: string, width: number, charW: number): string {
-  const max = Math.max(4, Math.floor(width / charW));
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -109,6 +105,32 @@ function legendRows(topo: Topology, y0: number): { svg: string; height: number }
   return { svg: parts.join(''), height: topo.legend.length ? y - y0 + 16 : 0 };
 }
 
+/** A port or a disk: in the colour of its traffic, a stripe for each; an empty one is a frame. */
+function part(p: FrontPart, disk = false): string {
+  const at = { x: p.x, y: p.y, width: p.w, height: p.h, rx: 1 };
+  if (p.free) return el('rect', { ...at, fill: '#ffffff', stroke: LINE, 'stroke-width': 0.75 });
+  const all = trafficOf(p);
+  const handle = handleY(p, disk);
+  if (p.failed || all.length < 2)
+    return (
+      el('rect', { ...at, fill: COLOR[tone(p)] }) +
+      (handle === null
+        ? ''
+        : el('line', { x1: p.x + 1.5, x2: p.x + p.w - 1.5, y1: handle, y2: handle, stroke: '#ffffff', 'stroke-width': 0.9 })) // prettier-ignore
+    );
+  const h = p.h / all.length;
+  return all
+    .map((c, i) => el('rect', { x: p.x, y: p.y + i * h, width: p.w, height: h, fill: COLOR[c] }))
+    .join('');
+}
+
+/** The strip along the bottom of a device, with its ports or disks. */
+const front = (f: Front, failed: boolean | undefined, disks: boolean): string =>
+  el('path', {
+    d: `M${f.x + 0.6} ${f.y} H${f.x + f.w - 0.6} V${f.y + f.h - 3} Q${f.x + f.w - 0.6} ${f.y + f.h - 0.6} ${f.x + f.w - 3} ${f.y + f.h - 0.6} H${f.x + 3} Q${f.x + 0.6} ${f.y + f.h - 0.6} ${f.x + 0.6} ${f.y + f.h - 3} Z`,
+    fill: failed ? '#fee2e2' : '#f4f4f5',
+  }) + f.parts.map((p) => part(p, disks)).join('');
+
 const roomFill = (r: TopoRoom) => (r.failed ? RED_TINT : '#fafafa');
 
 /** A room as a framed area behind what stands in it. */
@@ -150,6 +172,21 @@ function roomLabel(r: TopoRoom): string {
   );
 }
 
+/** How full a storage is, with a mark up to where it is safe. */
+function bar(b: TopoBox, x: number, y: number, w: number, h: number): string {
+  const f = b.fill!;
+  return [
+    el('rect', { x, y, width: w, height: h, rx: 1.5, fill: '#e4e4e7' }),
+    el('rect', {
+      ...{ x, y, width: w * f.share, height: h, rx: 1.5, fill: COLOR[tone(b)] },
+      'fill-opacity': f.planned ? 0.55 : undefined,
+    }),
+    f.limit
+      ? el('rect', { x: x + w * f.limit - 0.5, y: y - 1, width: 1, height: h + 1, fill: TEXT })
+      : '',
+  ].join('');
+}
+
 function box(b: TopoBox): string {
   if (b.h === 0)
     return text(
@@ -164,18 +201,22 @@ function box(b: TopoBox): string {
       b.title,
     );
   const t = tone(b);
-  const frame = el('rect', {
-    x: b.x,
-    y: b.y,
-    width: b.w,
-    height: b.h,
-    rx: 4,
-    fill: t === 'muted' ? '#ffffff' : COLOR[t],
-    'fill-opacity': t === 'muted' ? undefined : 0.1,
-    stroke: COLOR[t],
-    'stroke-width': b.failed ? 2 : 1.25,
-    'stroke-dasharray': dash(b),
-  });
+  // A ground of its own: no cable behind it shows through the text.
+  const at = { x: b.x, y: b.y, width: b.w, height: b.h, rx: 4 };
+  const frame =
+    el('rect', { ...at, fill: '#ffffff' }) +
+    el('rect', {
+      x: b.x,
+      y: b.y,
+      width: b.w,
+      height: b.h,
+      rx: 4,
+      fill: t === 'muted' ? '#ffffff' : COLOR[t],
+      'fill-opacity': t === 'muted' ? undefined : 0.1,
+      stroke: COLOR[t],
+      'stroke-width': b.failed ? 2 : 1.25,
+      'stroke-dasharray': dash(b),
+    });
   if (b.cells) {
     const cells = b.cells.map(
       (c) =>
@@ -204,9 +245,13 @@ function box(b: TopoBox): string {
           fit(c.text, c.w - 8, 5.6),
         ),
     );
+    const f = b.fill;
+    const barW = f ? b.w - 32 - f.text.length * 5 : 0;
     return [
       frame,
       ...cells,
+      f ? bar(b, b.x + 12, b.y + 68, barW, 5) : '',
+      f ? text({ x: b.x + 20 + barW, y: b.y + 74, 'font-size': 9.5, fill: TEXT }, f.text) : '',
       text(
         { x: b.x + 12, y: b.y + 46, 'font-size': 11, 'font-weight': 600, fill: TEXT },
         fit(b.title, b.w - 24, 6),
@@ -220,12 +265,26 @@ function box(b: TopoBox): string {
     ].join('');
   }
   const small = b.h < 40;
+  const line = textLines(b);
   return [
     frame,
+    b.front ? front(b.front, b.failed, false) : '',
+    b.fill ? bar(b, b.x + 1, b.y + b.h - 5, b.w - 2, 4) : '',
+    b.glyph
+      ? el('path', {
+          d: b.glyph.d,
+          transform: `translate(${b.glyph.x} ${b.glyph.y})`,
+          fill: 'none',
+          stroke: COLOR[t],
+          'stroke-width': 1.2,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        })
+      : '',
     text(
       {
         x: b.x + b.w / 2,
-        y: b.y + (b.sub ? (small ? 12 : 20) : b.h / 2 + 4),
+        y: b.y + line.title,
         'text-anchor': 'middle',
         'font-size': small ? 10 : 11,
         'font-weight': 600,
@@ -237,7 +296,7 @@ function box(b: TopoBox): string {
       ? text(
           {
             x: b.x + b.w / 2,
-            y: b.y + (small ? 24 : 35),
+            y: b.y + line.sub,
             'text-anchor': 'middle',
             'font-size': 9,
             fill: SUBTEXT,
@@ -308,6 +367,7 @@ function node(n: TopoNode): string {
       'stroke-width': n.failed ? 2 : 1.25,
       'stroke-dasharray': dash(n),
     }),
+    n.front ? front(n.front, n.failed, true) : '',
   ];
   const spacing = n.ports.length > 1 ? n.ports[1]!.x - n.ports[0]!.x : n.w;
   for (const p of n.ports) {
@@ -384,6 +444,7 @@ function node(n: TopoNode): string {
         },
         fit(tile.sub, tile.w - 12, 5.2),
       ),
+      ...tile.disks.map((p) => part(p, true)),
     );
   n.facts.forEach((f, i) =>
     parts.push(
@@ -423,7 +484,7 @@ export function topologySvg(topo: Topology, title: string): string {
       // Only straight risers and drops carry several kinds: moving them sideways is enough.
       ...strandsOf(e, e.width ?? 1.5).map((s) =>
         el('path', {
-          d: e.d,
+          d: softPath(e.d),
           stroke: COLOR[s.tone],
           'stroke-width': s.width,
           'stroke-dasharray': dash(e),

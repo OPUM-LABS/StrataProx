@@ -60,11 +60,28 @@ import {
   switchesOf,
   uplinksOf,
 } from './switchFailure.ts';
-import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
+import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
 import { peerPairs } from './cables.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
-import { disksStay, hasCeph, isLocal, onEthernet, planStorages } from '../model/extraStorage.ts';
+import { disksOn, disksStay, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
+import { describeDisks, spaceOf, TARGET_FILL } from './storageCapacity.ts';
+import { cableName, switchFaces } from './switchFaces.ts';
+import {
+  DISKS,
+  glyphOf,
+  placeParts,
+  PORTS,
+  TILE_DISKS,
+  type Fill,
+  type Front,
+  type FrontPart,
+  type Glyph,
+  type Light,
+  type LightState,
+  type Looks,
+  type PartOf,
+} from './topologyFront.ts';
 
 /**
  * Layout model for the live topology diagram. Pure: positions are computed here (and
@@ -146,6 +163,11 @@ export interface TopoBox extends Tagged {
   tone: Tone;
   /** Drawn dashed: planned but missing, or not a physical box (e.g. a VM). */
   dashed?: boolean;
+  /** Its ports or disks, along the bottom. */
+  front?: Front;
+  glyph?: Glyph;
+  fill?: Fill;
+  light?: Light;
 }
 
 export interface TopoRow extends Carries {
@@ -165,6 +187,8 @@ export interface TopoTile {
   title: string;
   sub: string;
   failed?: boolean;
+  disks: FrontPart[];
+  light?: Light;
 }
 
 /** The card of one server, or of a whole group when not every server fits beside the others. */
@@ -279,7 +303,15 @@ export interface Topology {
 }
 
 const PAD = 16;
-const SWITCH_H = 48;
+const SWITCH_H = 62;
+/** A single device beside the switches. */
+const BESIDE_H = 48;
+/** The strip with the ports of a switch, or the disks of a server. */
+const PORTS_H = 22;
+const DISKS_H = 20;
+/** The box of Ceph, and what the bar in it needs. */
+const CEPH_H = 70;
+const CEPH_BAR = 12;
 const SIDE_H = 40;
 /** A room frame's label row and its padding around what stands in it. */
 const ROOM_LABEL_H = 18;
@@ -292,7 +324,7 @@ const DETAIL_CHARS = 26;
 const ROW_H = 17;
 /** Beside each other; more servers share a card, with a tile for each. */
 const MAX_CARDS = 6;
-const TILE = { wide: 104, narrow: 78, h: 30, gap: 6 };
+const TILE = { wide: 104, narrow: 78, h: 38, gap: 6 };
 /** Narrowest server card (wide / narrow layout); below this fewer servers are drawn. */
 const MIN_NODE_W = { wide: 112, narrow: 84 };
 /** Narrowest switch box that still shows its name. */
@@ -449,17 +481,20 @@ export interface TopologyOptions {
   width?: number;
   /** Simulate this failure. */
   failure?: FailureScenario | null;
+  /** What the last read says about the devices; missing = only the design. */
+  looks?: Looks | undefined;
 }
 
 export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
   locale: Locale = 'en',
-  { width = 760, failure: failureScenario = null, guests = {} }: TopologyOptions = {},
+  { width = 760, failure: failureScenario = null, guests = {}, looks }: TopologyOptions = {},
 ): Topology {
   const W = Math.max(360, Math.round(width));
   const wide = W >= WIDE;
   const t = MESSAGES[locale].engine.topology;
+  const texts = t.front;
   const num = MESSAGES[locale].common.num;
   /** What no server told and nobody confirmed. */
   const assumed = new Set<QuestionId>(openQuestions(config));
@@ -930,6 +965,7 @@ export function buildTopology(
       width: W + Math.ceil(missing),
       failure: failureScenario,
       guests,
+      looks,
     });
   const evenW = Math.min(
     grouped ? Infinity : 240,
@@ -969,7 +1005,7 @@ export function buildTopology(
   let midL = areaL;
   let midR = areaR;
   const column = (list: TopoBox[], x: number) => {
-    const bh = list.length > 1 ? 30 : SWITCH_H;
+    const bh = list.length > 1 ? 30 : BESIDE_H;
     list.forEach((b, i) => Object.assign(b, { x, y: switchY + i * (bh + 6), w: sideW, h: bh }));
     boxes.push(...list);
   };
@@ -1016,6 +1052,7 @@ export function buildTopology(
       width: W + Math.ceil(short) * swBands.length,
       failure: failureScenario,
       guests,
+      looks,
     });
   const swXs: number[] = [];
   const swWs: number[] = [];
@@ -1245,6 +1282,29 @@ export function buildTopology(
     grouped
       ? { facts: groupFacts(hosts), rows: groupRows() }
       : { facts: factsOf(hosts[0]!.index), rows: cardRows(hosts[0]!.index) };
+  /** The disks of a server as designed, and what was read beyond them as free. */
+  const disksOf = (node: number): { used: PartOf[]; free: PartOf[] } => {
+    const same = (n: number, part: PartOf) => Array.from({ length: n }, () => ({ ...part }));
+    const boot = config.meta.unread?.includes('read.boot-disk') ? 0 : storage.bootDisk === 'zfs-mirror' ? 2 : 1; // prettier-ignore
+    const used = same(boot, { about: texts.boot, tone: 'muted' });
+    for (const p of storages) {
+      const set =
+        p.kind === 'ceph'
+          ? storageNodes(config, p).includes(node)
+            ? { disks: osdLayout(config, node).osdsPerNode, sizeTb: osdLayout(config, node).osdSizeTb, media: osdLayout(config, node).media } // prettier-ignore
+            : null
+          : disksOn(config, p, node);
+      if (!set) continue;
+      const tone: Tone = p.kind === 'ceph' ? 'ceph' : 'storage';
+      used.push(...same(set.disks, { about: `${p.id}: ${describeDisks(set, locale)}`, tone }));
+    }
+    const more = Math.max(0, (looks?.disks[node] ?? 0) - used.length);
+    return { used, free: same(more, { about: texts.freeDisk, tone: 'muted', free: true }) };
+  };
+  const lightAt = (id: string, x: number, y: number): { light?: Light } => {
+    const state: LightState | undefined = looks?.lights[id];
+    return state ? { light: { x, y, state } } : {};
+  };
   const tileCols = Math.max(1, Math.floor((nodeW - 16 + TILE.gap) / (tileMin + TILE.gap)));
   const tileW = (nodeW - 16 - (tileCols - 1) * TILE.gap) / tileCols;
   const tilesH = grouped
@@ -1253,29 +1313,43 @@ export function buildTopology(
   const mostRows = Math.max(
     ...cards.map((c) => cardOf(c)).map((c) => c.facts.length + c.rows.length),
   );
-  const nodeH = 40 + (stacked ? 12 : 0) + mostRows * ROW_H + 6 + tilesH;
+  const nodeH = 40 + (stacked ? 12 : 0) + mostRows * ROW_H + 6 + (grouped ? tilesH : DISKS_H);
   const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
   const nodes: TopoNode[] = cards.map((hosts, i) => {
     const x = slotX(i);
     const h = hosts[0]!;
     const { facts, rows } = cardOf(hosts);
     const tilesY = nodeY + 40 + (facts.length + rows.length) * ROW_H;
+    const strip = { x, y: nodeY + nodeH - DISKS_H, w: nodeW, h: DISKS_H };
+    const disks = disksOf(h.index);
     return {
       id: grouped ? `group${i}` : `node${h.index}`,
       servers: hosts.map((x) => x.index),
       ...(grouped && {
-        tiles: hosts.map((host, k) => ({
-          node: host.index,
-          x: x + 8 + (k % tileCols) * (tileW + TILE.gap),
-          y: tilesY + Math.floor(k / tileCols) * (TILE.h + TILE.gap),
-          w: tileW,
-          h: TILE.h,
-          title: shortName(host.hostname, Math.max(6, Math.floor((tileW - 14) / 6))),
-          sub:
-            ownCables.has(host.index) && config.network.nodePorts?.[String(host.index)]
-              ? t.ownPorts
-              : (roleIp(plan, 'management', host) ?? ''),
-        })),
+        tiles: hosts.map((host, k) => {
+          const tx = x + 8 + (k % tileCols) * (tileW + TILE.gap);
+          const ty = tilesY + Math.floor(k / tileCols) * (TILE.h + TILE.gap);
+          const { used, free } = disksOf(host.index);
+          return {
+            node: host.index,
+            disks: placeParts(
+              used,
+              free,
+              { x: tx + 7, y: ty + 29, w: tileW - 24, h: 5 },
+              TILE_DISKS,
+            ),
+            ...lightAt(`server-${host.index}`, tx + tileW - 8, ty + TILE.h - 7),
+            x: tx,
+            y: ty,
+            w: tileW,
+            h: TILE.h,
+            title: shortName(host.hostname, Math.max(6, Math.floor((tileW - 14) / 6))),
+            sub:
+              ownCables.has(host.index) && config.network.nodePorts?.[String(host.index)]
+                ? t.ownPorts
+                : (roleIp(plan, 'management', host) ?? ''),
+          };
+        }),
       }),
       x,
       y: nodeY,
@@ -1285,6 +1359,13 @@ export function buildTopology(
         ? t.serverGroup(hosts.length)
         : shortName(h.hostname, Math.max(6, Math.floor((nodeW - 20) / 6.7))),
       sub: grouped ? '' : (roleIp(plan, 'management', h) ?? ''),
+      ...(!grouped && {
+        front: {
+          ...strip,
+          parts: placeParts(disks.used, disks.free, { x: x + 10, y: strip.y + 3, w: nodeW - 30, h: DISKS_H - 6 }, DISKS), // prettier-ignore
+        },
+        ...lightAt(`server-${h.index}`, x + nodeW - 10, strip.y + DISKS_H / 2),
+      }),
       tone: 'muted',
       facts,
       rows,
@@ -1318,12 +1399,75 @@ export function buildTopology(
     switchesOf(l.plan === plan ? cabling : switchCabling(config, l.plan), l.link.name),
   );
   const laneXs: number[][] = uplinks.map(() => []);
+
+  // ---- The ports of the switches: those of a network together, then the other devices. Only as
+  // many free ones as somebody said the switch has.
+  const faces = switchFaces(config, plan, {}, locale);
+  /** Whose port it is, for a simulated failure. */
+  const owners = new Map<FrontPart, { node?: number; device?: string; member?: number }>();
+  const main = planStorages(config).find((p) => p.main);
+  const boxOf = (p: PlanStorage) => (p.main ? 'shared-storage' : `extra-${p.index}`);
+  const portsOf = (si: number, sw: TopoBox): Front => {
+    const face = faces.find((f) => f.id === (sw.id === 'oob' ? 'oob' : switchId(si)));
+    const list = (face?.cables ?? []).map((c) => {
+      const about = [cableName(c), c.row && c.row.link !== c.row.port ? c.row.link : ''].filter(Boolean).join(' · '); // prettier-ignore
+      const [device = '', ref] = c.key.split('/');
+      const node = c.of === 'server' ? Number(device.slice('server-'.length)) : undefined;
+      if (node !== undefined && sw.id !== 'oob') {
+        const cable = cablesOf(node).find((x) => x.link.members.some((m) => m.ref === ref));
+        const member = cable?.link.members.findIndex((m) => m.ref === ref) ?? 0;
+        const part: PartOf = cable
+          ? {
+              ...{ about, tone: linkTone(cable.link), link: uplinks[cable.li]!.key },
+              traffic: linkTraffic(cable.link, cable.plan, cephPublic),
+            }
+          : { about, tone: 'muted' };
+        return { part, rank: cable?.li ?? uplinks.length, owner: { node, member } };
+      }
+      const storage = storages.find((p) => device === `nas-${p.id}` || device === `san-${p.id}`);
+      const [tone, traffic]: [Tone, Traffic[]] = storage
+        ? ['storage', ['storage']]
+        : device === 'pbs' || device === 'veeam'
+          ? ['backup', ['backup']]
+          : device === 'qdevice'
+            ? ['witness', ['witness']]
+            : device.startsWith('router')
+              ? [passes[0] ?? 'muted', passes]
+              : device === 'pdm' || c.of === 'mgmt' || c.of === 'server'
+                ? ['management', ['management']]
+                : ['muted', []];
+      const rank = uplinks.length + (['device', 'server', 'mgmt', 'peer', 'own'].indexOf(c.of) + 1);
+      const owner = storage ? boxOf(storage) : device.startsWith('router') ? 'router' : device;
+      return { part: { about, tone, traffic } as PartOf, rank, owner: { device: owner } };
+    });
+    const sorted = list.toSorted((a, b) => a.rank - b.rank);
+    // The number of ports that is asked for is that of the switches of the cluster.
+    const total = face?.ports.length || (sw.id === 'oob' ? 0 : network.switch.portsPerSwitch);
+    const free = Array.from({ length: Math.max(0, total - sorted.length) }, (): PartOf => ({
+      ...{ about: texts.freePort, tone: 'muted', free: true },
+    }));
+    const strip = { x: sw.x, y: sw.y + sw.h - PORTS_H, w: sw.w, h: PORTS_H };
+    const area = { x: sw.x + 14, y: strip.y + 2, w: sw.w - 28, h: PORTS_H - 4 };
+    const parts = placeParts(sorted.map((x) => x.part), free, area, PORTS, true); // prettier-ignore
+    sorted.forEach((x, i) => parts[i] && owners.set(parts[i], x.owner));
+    return { ...strip, parts };
+  };
   slotsOf.forEach((si) => {
     const s = switchAt.get(si)!;
+    s.front = portsOf(si, s);
     const mine = uplinks.map((_, li) => li).filter((li) => reach[li]!.includes(si));
+    const taken: number[] = [];
     mine.forEach((li, k) => {
       const { key, link, plan: own } = uplinks[li]!;
-      const x = clear(portX(s.x, s.w, k, mine.length), s.x + 8, s.x + s.w - 8);
+      // Out of one of its ports, in the middle of them, where no server's riser would hide it.
+      const at = s.front!.parts.filter((p) => p.link === key).map((p) => p.x + p.w / 2);
+      const middle = at.length ? (at[0]! + at.at(-1)!) / 2 : portX(s.x, s.w, k, mine.length);
+      const x =
+        at
+          .toSorted((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
+          .find((a) => [...nodePortXs, ...taken].every((o) => Math.abs(o - a) >= 5)) ??
+        clear(middle, s.x + 8, s.x + s.w - 8);
+      taken.push(x);
       const y = laneY(li);
       const steps = linkSteps(link);
       const carries = { traffic: linkTraffic(link, own, cephPublic), link: key };
@@ -1499,12 +1643,27 @@ export function buildTopology(
   /** Under the servers of a room (two rooms), else under all of them. */
   const roomSpan = (room: 'a' | 'b') => siteSpans[roomSite(room)] ?? span();
 
+  /** How full a storage is, as read, else with the data planned for it. */
+  const fillOf = (id: string, planned: number | null, limit?: number): Fill | null => {
+    const used = looks?.fills[id];
+    const share = used ?? planned;
+    if (share === null || !Number.isFinite(share)) return null;
+    const percent = Math.round(share * 100);
+    return {
+      share: Math.min(1, Math.max(0, share)),
+      percent,
+      ...(limit !== undefined && limit < 1 && { limit }),
+      ...(used === undefined && { planned: true }),
+      text: used === undefined ? texts.planned(percent) : texts.used(percent),
+    };
+  };
   /** The Ceph box: the OSDs of each server in a cell under it, then the pool. */
   const cephBox = (at: number, title?: string): TopoBox => {
     const cap = cephCapacity(config);
+    const fill = fillOf('ceph', cap.plannedFill, cap.usableTb > 0 ? cap.recommendedTb / cap.usableTb : undefined); // prettier-ignore
     const { x, w } = span();
     const cells: TopoCell[] = nodes.map((n) => {
-      const texts = n.servers.map((node) => {
+      const each = n.servers.map((node) => {
         const layout = osdLayout(config, node);
         return t.osdCell(n.title, layout.osdsPerNode, num(formatTb(layout.osdSizeTb)));
       });
@@ -1512,8 +1671,7 @@ export function buildTopology(
       return {
         x: n.x + 6,
         w: n.w - 12,
-        text:
-          new Set(texts).size > 1 ? t.osdSum(osds) : grouped ? t.facts.each(texts[0]!) : texts[0]!,
+        text: new Set(each).size > 1 ? t.osdSum(osds) : grouped ? t.facts.each(each[0]!) : each[0]!,
       };
     });
     return {
@@ -1521,8 +1679,9 @@ export function buildTopology(
       x,
       y: at,
       w,
-      h: 70,
+      h: CEPH_H + (fill ? CEPH_BAR : 0),
       cells,
+      ...(fill && { fill }),
       title: title ?? t.cephTitle(d.nodeCount),
       sub: t.cephSub(cap.osdCount, num(formatTb(cap.usableTb)), cap.size, cap.minSize),
       tone: 'ceph',
@@ -1531,7 +1690,8 @@ export function buildTopology(
     };
   };
   if (storage.primary === 'ceph') {
-    boxes.push(cephBox(y));
+    const ceph = cephBox(y);
+    boxes.push(ceph);
     // With a mesh the cabling already shows the Ceph network; skip the OSD drop lines.
     if (!plan.mesh)
       drawnNodes.forEach((n) =>
@@ -1543,7 +1703,7 @@ export function buildTopology(
           steps: ['storage'],
         }),
       );
-    y += 70 + 14;
+    y += ceph.h + 14;
   }
 
   if (isMetro(storage)) {
@@ -1835,7 +1995,7 @@ export function buildTopology(
   const oob = oobPlan(config, locale);
   const oobBox: TopoBox | null = onlyForMaintenance(config)
     ? {
-        ...{ id: 'oob', x: PAD, y: 0, w: W - 2 * PAD, h: SIDE_H },
+        ...{ id: 'oob', x: PAD, y: 0, w: W - 2 * PAD, h: SWITCH_H },
         ...named(
           'oob',
           t.switchTitleRedundant(letterOf(config, THIRD_SWITCH)),
@@ -1848,6 +2008,7 @@ export function buildTopology(
     if (!oobBox) return;
     const parts = [...nodes, ...boxes, ...rooms];
     oobBox.y = Math.max(...parts.map((b) => b.y + (b.h || 14))) + 14;
+    oobBox.front = portsOf(THIRD_SWITCH, oobBox);
     boxes.push(oobBox);
   };
   // In its room; where there are two, below both.
@@ -2094,6 +2255,59 @@ export function buildTopology(
       lane.detail = wide ? `${n.title}: ${left}` : left;
       lane.detail2 = undefined;
     }
+  }
+
+  if (failure) {
+    const { lost } = failure;
+    const cable = sc?.kind === 'bond-cable' ? sc : null;
+    for (const sw of [...switches, ...(oobBox ? [oobBox] : [])])
+      for (const p of sw.front?.parts ?? []) {
+        const o = owners.get(p);
+        p.failed =
+          !!sw.failed ||
+          (o?.node !== undefined && lost.servers.includes(o.node)) ||
+          (p.link !== undefined &&
+            (failure.links[p.link] === 'down' || lost.links.includes(p.link))) ||
+          (o?.device !== undefined && !!boxes.find((b) => b.id === o.device)?.failed) ||
+          (cable !== null && o?.node === cable.node && p.link === cable.link && o.member === 0);
+      }
+    const disksDown = (node: number, parts: readonly FrontPart[]) => {
+      if (lost.servers.includes(node)) for (const p of parts) p.failed = !p.free;
+      const osds = lost.osds.find((o) => o.node === node);
+      const one = sc?.kind === 'disk' && sc.node === node;
+      if (!osds && !one) return;
+      const mine = parts.filter((p) => !p.free && (osds ? p.tone === 'ceph' : sc?.kind === 'disk' && sc.zfs ? p.tone === 'storage' : p.tone === 'muted')); // prettier-ignore
+      for (const p of osds?.all ? mine : mine.slice(0, 1)) p.failed = true;
+    };
+    for (const n of nodes) {
+      if (n.front) disksDown(n.servers[0]!, n.front.parts);
+      for (const tile of n.tiles ?? []) disksDown(tile.node, tile.disks);
+    }
+  }
+  // ---- What the boxes look like, once their texts are final
+  for (const b of boxes) {
+    if (b.h === 0) continue;
+    const p =
+      b.id === 'shared-storage' || b.id === 'san-a' || b.id === 'san-b'
+        ? main
+        : storages.find((x) => !x.main && b.id === `extra-${x.index}`);
+    const fill =
+      b.id === 'pbs'
+        ? fillOf('pbs', null)
+        : p && fillOf(boxOf(p), spaceOf(config, p)?.plannedFill ?? null, TARGET_FILL);
+    if (fill) {
+      b.fill = fill;
+      // In full, else the number alone; the bar is there in any case.
+      const sub = [fill.text, `${fill.percent} %`]
+        .map((x) => [b.sub, x].filter(Boolean).join(' · '))
+        .find((x) => x.length * 4.8 <= b.w - 12);
+      if (!b.failed && sub) b.sub = sub;
+    }
+    const glyph = b.front || b.cells ? null : glyphOf(b);
+    if (glyph) b.glyph = glyph;
+    // On its edge, where no text is; that of a switch is on its front.
+    const at = b.front ? [b.x + b.w - 9, b.front.y + b.front.h / 2] : [b.x + 10, b.y];
+    Object.assign(b, lightAt(b.id, at[0]!, at[1]!));
   }
 
   const caption = [

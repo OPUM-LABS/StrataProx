@@ -1126,6 +1126,16 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **A new look for the main drawing** (2026-12-28). The devices look like their fronts
+  (`engine/topologyFront.ts`): a switch has a lit port for every cable that goes into it, those of a
+  network together and its line leaving from them; a server has its boot disks and those of its
+  storages. Free ports are only drawn when somebody said how many the switch has, free disks only
+  when they were read, and where there is no room for all, none are drawn. A bar shows how full a
+  storage is, as read or with the data planned, with a mark up to where it is safe. After a read,
+  every device it tells about has a light (`engine/topologyLive.ts`): up, not all of it, down, not
+  read. Cables have round corners, and beads run along those that are highlighted, never by
+  themselves and not for people who switched off motion. The saved picture and the documents have the
+  same look without lights and motion, and show the planned data. Nothing that was there is gone.
 - ✅ **Moving a guest to another cluster** (2026-12-28). From the page of a guest to `#/guests/<id>/move`
   (`engine/clusterMove.ts`): where to, what it gets there (ID, storage, networks, address), what stands
   in the way, and five steps with their commands. Two ways: `qm remote-migrate`, which Proxmox still

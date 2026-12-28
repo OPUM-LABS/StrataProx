@@ -104,6 +104,20 @@ export const topology: Translation<typeof en> = {
   redundantSwitches: 'redundante Switches',
   singleSwitch: 'ein Switch',
   manySwitches: (n) => `${n} Switches`,
+  front: {
+    freePort: 'freier Port',
+    freeDisk: 'Disk, die niemand nutzt',
+    boot: 'Boot-Disk',
+    used: (percent) => `${percent} % belegt`,
+    planned: (percent) => `${percent} % geplant`,
+    lights: {
+      label: 'Lampen',
+      up: 'alles aktiv',
+      partly: 'nicht alles aktiv',
+      down: 'aus',
+      unread: 'nicht eingelesen',
+    },
+  },
   live: {
     server: (host) => `${host} ist aus`,
     link: (host, link) => `${host}: ${link} ist aus`,

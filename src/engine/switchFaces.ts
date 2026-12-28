@@ -25,7 +25,7 @@ import { deviceSwitches } from './switchFailure.ts';
 import { allSwitches, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { allRows, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
 import { SPEED_COLOR } from './speedColors.ts';
-import { fit } from './topologySvg.ts';
+import { fit } from '../lib/fitText.ts';
 
 /**
  * The switches as seen from the front: which cable of the plan goes into which port, beside what
