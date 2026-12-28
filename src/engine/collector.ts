@@ -1,6 +1,8 @@
 import { InsideSchema } from '../model/serverFacts.ts';
 import { AccessFactsSchema, MAX_GUEST_RULES, MAX_RULES } from '../model/accessFacts.ts';
 import { BACKUP_JOBS, type BackupServerFacts } from '../model/backupFacts.ts';
+import { arr, num, obj, str, type Json } from './json.ts';
+import { readDiskUse } from './diskUse.ts';
 import { osdSpeeds } from './lookNow.ts';
 import { parseSections } from './pveConfig.ts';
 import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
@@ -47,16 +49,7 @@ export interface CollectedItem {
   backup?: BackupServerFacts;
 }
 
-export type Json = unknown;
-export const obj = (v: Json): Record<string, Json> =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, Json>) : {};
-export const arr = (v: Json): Json[] => (Array.isArray(v) ? v : []);
-export const str = (v: Json): string =>
-  typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
-export const num = (v: Json): number | null => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
+export { arr, num, obj, str, type Json } from './json.ts';
 /** lsblk prints booleans as true/false (new) or "0"/"1" (old). */
 export const flag = (v: Json): boolean => v === true || v === 1 || v === '1';
 
@@ -184,6 +177,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const firewall = readFirewall(operations.firewall);
   const zfs = readZfs(str(storage.zpoolStatus));
   const power = readPower(operations.power, str(root.collectedAt));
+  const diskUse = readDiskUse(root, disks);
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -242,6 +236,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(firewallRules && { firewallRules }),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
+    ...(diskUse ? { diskUse } : {}),
     ...(typeof cluster.replication === 'string'
       ? { replication: readReplication(cluster.replication) }
       : {}),

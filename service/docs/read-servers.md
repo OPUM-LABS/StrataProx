@@ -61,6 +61,23 @@ is slow or dying, too little RAM, a full storage, a backup that runs. It changes
 - **The connected server is the one that is down?** Choose **“Look with the root password of any server”**.
 - **An older connection** has to be set up again once, as above.
 
+## The disks as they really are
+
+No two servers alike, old and new disks, pools that only containers use: after a read, **Design → Storage** shows each
+server with what is really in it.
+
+- **Where the storages are:** the system, every storage and every pool of each server, with its disks and how full it is.
+- **Also on the servers:** ZFS pools and folders that are no storage in Proxmox VE, and the containers that use them.
+  StrataProx shows them and changes nothing about them. The backup jobs of Proxmox VE leave them out.
+- **The servers have other disks than the design says?** Then **“Take over the real disks”** puts them into the design.
+  Nothing changes on the servers.
+
+A pool counts as tight from 80 % on, as ZFS gets slower from there. From a pool, only its name, its size and its disks are
+read, not the folders on it.
+
+Is it not there yet? Then the collector is from before: set the server up again once, as
+[above](#the-server-does-not-accept-the-key-or-its-collector-is-too-old).
+
 ## Ceph in numbers
 
 With Ceph, **Operation → Ceph** shows after each read how full and how fast every disk is, the pools, and whether all

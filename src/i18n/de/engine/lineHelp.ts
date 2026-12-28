@@ -70,6 +70,11 @@ export const lineHelp: Translation<typeof en> = {
       means: 'Es ist wenig Platz übrig. Snapshots und Backups können ihn schnell füllen.',
       todo: 'Lösch dort alte ISOs, Vorlagen, Backups und Snapshots, oder verschieb Gäste auf einen anderen Speicher.',
     },
+    poolFull: {
+      means:
+        'Ab etwa 80 % findet ZFS schwerer freien Platz und schreibt langsamer. Ein voller Pool lässt sich kaum mehr aufräumen.',
+      todo: '`zfs list -o space` zeigt, was den Platz braucht, auch alte Snapshots. Lösch, was niemand braucht, oder gib dem Pool mehr oder grössere Disks.',
+    },
     zfs: {
       means:
         'Eine Disk des Pools ist ausgefallen oder meldet Fehler. Die nächste könnte den Pool mitnehmen.',

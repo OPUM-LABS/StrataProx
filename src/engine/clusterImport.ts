@@ -27,6 +27,7 @@ import { BackupSchema, CephSchema, PbsNamespaceSchema } from '../model/schema.ts
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
+import { withRealDisks } from './realStorage.ts';
 import { backupStorages, PBS_ID, storageOfJob } from '../model/backupTargets.ts';
 import { MAX_BACKUP_JOBS } from '../model/schema.ts';
 import { withGuestLoad } from './guestLoad.ts';
@@ -884,6 +885,11 @@ class Importer {
         { step: 'storage', field: 'storage.sharedCapacityTb' },
       );
     }
+    // Last, as it needs every storage with its servers: what disks are really in each of them.
+    const read = Object.fromEntries(
+      this.nodes.flatMap((n, k) => (n.setup ? [[String(k + 1), n.setup.facts]] : [])),
+    );
+    config.storage = withRealDisks(config, read).storage;
   }
 
   /** The servers a storage is limited to, when that is not all of them. */

@@ -42,6 +42,12 @@ export const live = {
     detail:
       'The backup jobs leave these out. Copying them to another server protects against its failure, but a deleted or encrypted file is gone there too unless older snapshots are kept. Back them up separately; if that happens already, accept this.',
   },
+  'live.raidz1-large': {
+    label: 'ZFS pools with large disks survive a second failure',
+    title: 'RAIDZ1 with very large disks',
+    detail:
+      'One disk may fail. A new one of this size is only filled after a day or more, and all the others are read from end to end for it. If a second one fails in that time, the whole pool is lost. Keep a copy on another server and a spare disk at hand; RAIDZ2 is the better layout when you set the pool up again. An existing pool cannot be changed to it.',
+  },
   'live.backup-server': {
     label: 'The backup server is not among the guests',
     title: 'The backup server runs in the cluster it backs up',

@@ -264,7 +264,7 @@ export const report = {
     servers: 'Servers',
     serversHead: ['Server', 'Model', 'Serial number', 'CPU', 'RAM', 'BIOS', 'Proxmox VE', 'Read'],
     disks: 'Disks',
-    disksHead: ['Server', 'Disk', 'Model', 'Serial number', 'Size', 'Kind', 'State'],
+    disksHead: ['Server', 'Disk', 'Model', 'Serial number', 'Size', 'Kind', 'Used for'],
     worn: 'Worn',
     nvme: 'NVMe SSD',
     hdd: 'Hard disk',

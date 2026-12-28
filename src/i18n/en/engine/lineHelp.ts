@@ -72,6 +72,11 @@ export const lineHelp = {
       means: 'There is little room left. Snapshots and backups can fill it quickly.',
       todo: 'Delete old ISOs, templates, backups and snapshots there, or move guests to another storage.',
     },
+    poolFull: {
+      means:
+        'From about 80 % on, ZFS finds free room less easily and writes more slowly. A full pool can hardly be cleared any more.',
+      todo: '`zfs list -o space` shows what takes the room, old snapshots too. Delete what nobody needs, or give the pool more or larger disks.',
+    },
     zfs: {
       means: 'A disk of the pool failed or reports errors. The next one could take the pool along.',
       todo: '`zpool status -x` names the disk. Order the same size, then replace it. Check that the backups are fresh before you begin.',

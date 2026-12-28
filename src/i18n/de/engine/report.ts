@@ -281,7 +281,7 @@ export const report: Translation<typeof en> = {
       'Gelesen',
     ],
     disks: 'Disks',
-    disksHead: ['Server', 'Disk', 'Modell', 'Seriennummer', 'Grösse', 'Art', 'Zustand'],
+    disksHead: ['Server', 'Disk', 'Modell', 'Seriennummer', 'Grösse', 'Art', 'Wofür'],
     worn: 'Abgenutzt',
     nvme: 'NVMe-SSD',
     hdd: 'Festplatte',

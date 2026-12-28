@@ -5,6 +5,7 @@ import { formatTb } from '../cephCapacity.ts';
 import { installedRamGb } from '../collector.ts';
 import { formatGb } from '../computeSizing.ts';
 import { plausible } from '../measuredWear.ts';
+import { diskPurpose } from '../realStorage.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { heading, note, table, text, type Context } from './context.ts';
 import type { Block } from './model.ts';
@@ -36,7 +37,7 @@ export function inventory({ config, project, locale }: Context): Block[] {
   const size = (bytes: number) =>
     bytes >= 1e12 ? num(formatTb(bytes / 1e12)) : `${Math.round(bytes / 1e9)} GB`;
   const disks = read.flatMap(({ name, facts }) =>
-    facts.disks.map((d) => ({ name, d, wear: plausible(d.wear ?? null, d.used) })),
+    facts.disks.map((d) => ({ name, facts, d, wear: plausible(d.wear ?? null, d.used) })),
   );
   const worn = disks.some((x) => x.wear?.used !== null && x.wear?.used !== undefined);
   const cards = read.flatMap(({ name, facts }) =>
@@ -72,14 +73,14 @@ export function inventory({ config, project, locale }: Context): Block[] {
           heading(2, t.disks),
           table(
             [...t.disksHead, ...(worn ? [t.worn] : [])],
-            disks.map(({ name, d, wear }) => [
+            disks.map(({ name, facts, d, wear }) => [
               name,
               d.name,
               d.model || '–',
               d.serial || '–',
               size(d.sizeBytes),
               kind(d),
-              d.used ? t.inUse : t.free,
+              diskPurpose(facts, d.name, M.storage.disks.system) || (d.used ? t.inUse : t.free),
               ...(worn ? [wear?.used == null ? '–' : `${num(String(wear.used))} %`] : []),
             ]),
             true,

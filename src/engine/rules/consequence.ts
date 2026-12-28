@@ -16,6 +16,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['backup.offsite-building', 'backup.short-retention', 'backup.datastore-size'],
     ...['backup.storage-size', 'backup.night'],
     ...['live.guest-backup', 'live.guest-disks', 'live.folder-backup', 'live.backup-server'],
+    ...['live.raidz1-large'],
     ...[
       'live.folder-optional',
       'live.ssd-wear',

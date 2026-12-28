@@ -1068,9 +1068,11 @@ trap 'rm -f "$TMP"' EXIT
   printf '"sdn":%s' "$(files '/etc/pve/sdn/zones.cfg /etc/pve/sdn/vnets.cfg /etc/pve/sdn/subnets.cfg /etc/pve/sdn/controllers.cfg')"
   printf '},'
   printf '"storage":{'
-  printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,MOUNTPOINT,RM,HCTL)"
+  printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,LABEL,PARTUUID,MOUNTPOINT,RM,HCTL)"
   printf '"smart":%s,"writers":%s,"isos":%s,"containerTemplates":%s,' "$(smart)" "$(writers)" "$(volumes iso)" "$(volumes vztmpl)"
   printf '"zpoolList":%s,"zpoolStatus":%s,' "$(text zpool list -H -p -o name,size,alloc,health)" "$(text zpool status)"
+  # Only the pools themselves, not the names of what is in them.
+  printf '"zfsList":%s,' "$(text zfs list -H -p -d 0 -o name,used,avail,mountpoint)"
   printf '"vgs":%s,"pvs":%s,' "$(json vgs --reportformat json --units b)" "$(json pvs --reportformat json --units b)"
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"
   printf '"multipath":%s,' "$(text multipath -ll)"

@@ -43,6 +43,12 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern; geschieht das schon, akzeptieren.',
   },
+  'live.raidz1-large': {
+    label: 'ZFS-Pools mit grossen Disks überstehen einen zweiten Ausfall',
+    title: 'RAIDZ1 mit sehr grossen Disks',
+    detail:
+      'Eine Disk darf ausfallen. Eine neue dieser Grösse ist erst nach einem Tag oder mehr gefüllt, und alle anderen werden dafür von vorne bis hinten gelesen. Fällt in dieser Zeit eine zweite aus, ist der ganze Pool verloren. Halt eine Kopie auf einem anderen Server und eine Ersatzdisk bereit; RAIDZ2 ist die bessere Wahl, wenn du den Pool neu anlegst. Ein bestehender Pool lässt sich nicht umstellen.',
+  },
   'live.backup-server': {
     label: 'Der Backup-Server ist keiner der Gäste',
     title: 'Der Backup-Server läuft im Cluster, den er sichert',

@@ -337,6 +337,38 @@ export const storage = {
     notGiven: 'disks not given',
     group: (n: number, size: string, kind: string) => `${n} × ${size} ${kind}`,
   },
+  /** What the last read found on the disks of a running cluster (engine/realStorage.ts). */
+  real: {
+    asRead: 'On the servers, as last read',
+    differs: 'The servers have other disks than the design says',
+    difference: (host: string, real: string, design: string) =>
+      `on ${host}: ${real}${design ? `, the design says ${design}` : ', not in the design yet'}`,
+    take: 'Take over the real disks',
+    beside: 'Also on the servers',
+    besideText:
+      'No storages of Proxmox VE, but other systems need them. StrataProx only shows them.',
+    kinds: { zfs: 'ZFS pool', folder: 'folder on disks of its own', volume: 'volume group' },
+    layouts: {
+      stripe: 'no redundancy',
+      mirror: 'mirror',
+      raidz1: 'RAIDZ1, one disk may fail',
+      raidz2: 'RAIDZ2, two disks may fail',
+      raidz3: 'RAIDZ3, three disks may fail',
+      other: 'several layouts',
+    },
+    usb: '(USB)',
+    disksOpen: 'Disks not known: read the servers again',
+    spaceOpen: 'Space not known',
+    used: (used: string, all: string, percent: number) => `${used} of ${all} · ${percent} %`,
+    usedBy: (names: string, more: number) => `used by ${names}${more ? ` and ${more} more` : ''}`,
+    containers: (n: number) => (n === 1 ? 'used by 1 container' : `used by ${n} containers`),
+    noBackup: 'not in the backup jobs',
+    noBackupText:
+      'Containers see folders of it. The backup jobs of Proxmox VE leave such folders out: back them up another way.',
+    unused: (disks: string) => `Not used, as far as the read tells: ${disks}`,
+    readAgain:
+      'Read the servers again: then each one is shown with its real disks and its ZFS pools.',
+  },
   /** Disks and space of a main storage other than Ceph. */
   capacity: {
     localTitle: 'Local disks & capacity',

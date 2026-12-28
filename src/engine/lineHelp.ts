@@ -21,6 +21,7 @@ export const LINE_HELP = {
   osdSlow: 'week',
   storageFullNow: 'now',
   storageFull: 'today',
+  poolFull: 'week',
   zfs: 'today',
   firewallOff: 'week',
   firewallStopped: 'today',

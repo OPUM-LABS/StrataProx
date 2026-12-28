@@ -9,6 +9,7 @@ import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InactiveNote } from '../ui/InactiveNote.tsx';
 import { KindPicker } from './KindPicker.tsx';
+import { BesideProxmox, OtherDisks } from './RealPlaces.tsx';
 import { StorageCard } from './StorageCard.tsx';
 import { SystemCard } from './StorageDisks.tsx';
 
@@ -27,6 +28,7 @@ export function StoragesSection() {
       title={t.wizard.guide.titles.storage}
       terms={['ceph', 'osd', 'zfsReplication']}
     >
+      <OtherDisks />
       <StorageCard p={all[0]!} at={0} />
       {all.length > 1 && (
         <div data-field="storage.extra" className="flex flex-col gap-4">
@@ -36,6 +38,7 @@ export function StoragesSection() {
         </div>
       )}
       <SystemCard />
+      <BesideProxmox />
       {adding && !full ? (
         <div className="rounded-sm border border-slate-300 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-900">
           <KindPicker

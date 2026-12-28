@@ -343,6 +343,37 @@ export const storage: Translation<typeof en> = {
     notGiven: 'Disks nicht angegeben',
     group: (n, size, kind) => `${n} × ${size} ${kind}`,
   },
+  real: {
+    asRead: 'Auf den Servern, wie zuletzt ausgelesen',
+    differs: 'Die Server haben andere Disks, als die Planung sagt',
+    difference: (host, real, design) =>
+      `auf ${host}: ${real}${design ? `, laut Planung ${design}` : ', noch nicht in der Planung'}`,
+    take: 'Echte Disks übernehmen',
+    beside: 'Ausserdem auf den Servern',
+    besideText:
+      'Keine Speicher von Proxmox VE, aber andere Systeme brauchen sie. StrataProx zeigt sie nur.',
+    kinds: { zfs: 'ZFS-Pool', folder: 'Ordner auf eigenen Disks', volume: 'Volume Group' },
+    layouts: {
+      stripe: 'ohne Redundanz',
+      mirror: 'Mirror',
+      raidz1: 'RAIDZ1, eine Disk darf ausfallen',
+      raidz2: 'RAIDZ2, zwei Disks dürfen ausfallen',
+      raidz3: 'RAIDZ3, drei Disks dürfen ausfallen',
+      other: 'verschiedene Layouts',
+    },
+    usb: '(USB)',
+    disksOpen: 'Disks nicht bekannt: Lies die Server neu aus',
+    spaceOpen: 'Platz nicht bekannt',
+    used: (used, all, percent) => `${used} von ${all} · ${percent} %`,
+    usedBy: (names, more) => `gebraucht von ${names}${more ? ` und ${more} weiteren` : ''}`,
+    containers: (n) => (n === 1 ? 'von 1 Container gebraucht' : `von ${n} Containern gebraucht`),
+    noBackup: 'nicht in den Backup-Jobs',
+    noBackupText:
+      'Container sehen Ordner davon. Die Backup-Jobs von Proxmox VE lassen solche Ordner aus: Sichere sie auf einem anderen Weg.',
+    unused: (disks) => `Nicht gebraucht, soweit man es sieht: ${disks}`,
+    readAgain:
+      'Lies die Server neu aus: Dann erscheint jeder mit seinen echten Disks und seinen ZFS-Pools.',
+  },
   capacity: {
     localTitle: 'Lokale Disks & Kapazität',
     localType: 'Art des Speichers',

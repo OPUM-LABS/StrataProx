@@ -1,5 +1,7 @@
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
+import { formatTb } from '../cephCapacity.ts';
+import { usesOf } from '../realStorage.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
@@ -19,6 +21,8 @@ import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
 /** Snapshots older than this are most likely forgotten. */
 export const OLD_SNAPSHOT_DAYS = 30;
+/** From this size on, filling a new disk of a pool takes a day or more. */
+const LARGE_DISK_TB = 8;
 export const OLD_CPU = /^(kvm|qemu)(32|64)$/;
 
 /** A finding about the guests that `has` picks; undefined when no guest tells. */
@@ -164,6 +168,31 @@ export const liveRules: Rule[] = [
           ...folders.map((name) => ({ name, note: t.folder })),
         ],
         inputs: { folders: folders.join(','), pools: outside.join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.raidz1-large',
+    category: 'storage',
+    step: 'storage',
+    live: 'servers',
+    docs: DOCS.zfs,
+    evaluate: ({ live, t }) => {
+      const read = live?.servers.filter((s) => s.diskUse) ?? [];
+      if (read.length === 0) return undefined;
+      const pools = read
+        .flatMap((s) => usesOf(s) ?? [])
+        .filter((u) => u.layout === 'raidz1' && (u.set.at(-1)?.sizeTb ?? 0) >= LARGE_DISK_TB)
+        .sort((a, b) => a.host.localeCompare(b.host));
+      if (pools.length === 0) return null;
+      const x = t.live['live.raidz1-large'];
+      const items = pools.map((u) => ({
+        name: `${u.host} ${u.name}`,
+        note: `${u.set.length} × ${formatTb(u.set.at(-1)!.sizeTb)}`,
+      }));
+      return {
+        ...{ severity: 'info', title: x.title, detail: x.detail, items },
+        inputs: { pools: items.map((i) => `${i.name} ${i.note}`).join(',') },
       };
     },
   },

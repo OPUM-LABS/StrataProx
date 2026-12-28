@@ -7,6 +7,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { diskPurpose } from '../../engine/realStorage.ts';
 import type { ServerView } from '../../engine/serverView.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -355,7 +356,7 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
               d.model || '–',
               <span className="font-mono text-xs">{d.serial || '–'}</span>,
               typeof d.wear?.used === 'number' ? `${Math.round(d.wear.used)} %` : '–',
-              d.used ? t.used : t.free,
+              diskPurpose(f, d.name, T.storage.disks.system) || (d.used ? t.used : t.free),
             ])}
           />
         </FormSection>

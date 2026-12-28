@@ -86,6 +86,25 @@ export const ServerDiskSchema = z.object({
 });
 export type ServerDisk = z.infer<typeof ServerDiskSchema>;
 
+/** What some disks of a server are for (engine/diskUse.ts). */
+export const DiskUseSchema = z.object({
+  /** `volume`: a volume group. `folder`: a file system. `zfs`: a pool that is not the boot pool. */
+  kind: z.enum(['system', 'ceph', 'volume', 'folder', 'zfs']),
+  /** Of the pool or the volume group, or where it is mounted. */
+  name: text(255),
+  /** Storages of Proxmox VE that lie on it. */
+  storages: z.array(nameText()).max(128),
+  /** Names of `disks`. */
+  disks: z.array(nameText()).max(512),
+  layout: z.enum(['single', 'stripe', 'mirror', 'raidz1', 'raidz2', 'raidz3', 'other']).optional(),
+  /** Where its files are on the server. */
+  path: text(255).optional(),
+  /** What it can hold, and what is used of it; missing = not told. */
+  sizeBytes: z.number().min(0).optional(),
+  usedBytes: z.number().min(0).optional(),
+});
+export type DiskUse = z.infer<typeof DiskUseSchema>;
+
 /** A network interface as `ip -d link` and `ip addr` show it (loopback left out). */
 export const ServerIfaceSchema = z.object({
   name: nameText(),
@@ -579,6 +598,8 @@ export const ServerFactsSchema = z.object({
     .array(z.object({ name: text(64), well: z.boolean() }))
     .max(64)
     .optional(),
+  /** What the disks are used for; missing = read before v2.3. */
+  diskUse: z.array(DiskUseSchema).max(64).optional(),
   /** Watts it draws (engine/measuredPower.ts); missing = not read. */
   power: z
     .object({

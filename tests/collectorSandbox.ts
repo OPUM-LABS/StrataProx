@@ -505,6 +505,12 @@ printf 'Local node ID 1, transport knet\nLINK ID 0 udp\n\taddr\t= 10.10.10.11\n\
   *) echo 'Smartctl open device failed'; exit 2 ;;
 esac`,
     );
+    // Asked for more than the pools themselves, it would tell the names of folders.
+    stub(
+      'zfs',
+      `[ "$*" = 'list -H -p -d 0 -o name,used,avail,mountpoint' ] || { echo 'rpool/S3cret'; exit 0; }
+printf 'rpool\\t3000000000\\t457000000000\\t/rpool\\n'`,
+    );
     stub(
       'zpool',
       `case "$1" in

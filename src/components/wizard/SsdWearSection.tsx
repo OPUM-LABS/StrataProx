@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
 import { hasSsds, measuredSsds, writesPerDay, type WearState } from '../../engine/measuredWear.ts';
+import { diskPurpose } from '../../engine/realStorage.ts';
 import { writerShares, type WriterShare } from '../../engine/ssdWriters.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { DiskWear } from '../../model/serverFacts.ts';
@@ -42,6 +43,10 @@ export function SsdWearSection() {
     (['backup', 'log', 'rest'] as const)
       .filter((kind) => shares.some((w) => w.kind === kind && w.percent >= 20))
       .map((kind) => t.writers[`${kind}Tip`]);
+  const purposeOf = (host: string, disk: string) => {
+    const f = servers.find((x) => x.host === host);
+    return f ? diskPurpose(f, disk, all.storage.disks.system) : '';
+  };
   const head = 'py-1.5 pr-3 font-medium';
   const small = 'block text-xs text-slate-600 dark:text-slate-400';
 
@@ -54,110 +59,116 @@ export function SsdWearSection() {
     >
       {ssds && (
         <>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
-                <th scope="col" className={head}>
-                  {t.disk}
-                </th>
-                <th scope="col" className={head}>
-                  {t.used}
-                </th>
-                <th scope="col" className="py-1.5 font-medium">
-                  {t.state}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {ssds.map(({ host, disk, wear, state, years }) => {
-                const shares = writerShares(disk, host, servers, t.writers);
-                const line = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
-                return (
-                  <Fragment key={`${host}/${disk.name}`}>
-                    <tr className={`align-top ${shares.length > 0 ? '' : line}`}>
-                      <td className="py-2 pr-3">
-                        <span className="font-mono">
-                          {host} {disk.name}
-                        </span>
-                        <span className={`${small} break-words`}>{disk.model}</span>
-                      </td>
-                      <td className="py-2 pr-3">
-                        <span className="font-mono tabular-nums">
-                          {wear?.used == null ? '–' : `${n(wear.used)} %`}
-                        </span>
-                        <span className={small}>
-                          {[
-                            wear?.written == null ? '' : t.written(n(wear.written / 1e12, 1)),
-                            wear?.hours == null ? '' : t.on(n(wear.hours / 8766, 1)),
-                            wear?.errors ? t.errors(n(wear.errors)) : '',
-                            wear ? rate(wear) : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </td>
-                      <td className="py-2">
-                        <span
-                          className={`inline-block rounded-xs px-2 py-0.5 text-xs font-medium ${TAG[state]}`}
-                        >
-                          {t.states[state]}
-                        </span>
-                        {years !== null && state !== 'failing' && state !== 'worn' && (
-                          <span className={`mt-1 ${small}`}>
-                            {years > 10 ? t.leftLong : t.left(n(years, 1))}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                  <th scope="col" className={head}>
+                    {t.disk}
+                  </th>
+                  <th scope="col" className={head}>
+                    {t.used}
+                  </th>
+                  <th scope="col" className="py-1.5 font-medium">
+                    {t.state}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ssds.map(({ host, disk, wear, state, years }) => {
+                  const shares = writerShares(disk, host, servers, t.writers);
+                  const line = 'border-b border-slate-200 last:border-0 dark:border-slate-800';
+                  return (
+                    <Fragment key={`${host}/${disk.name}`}>
+                      <tr className={`align-top ${shares.length > 0 ? '' : line}`}>
+                        <td className="py-2 pr-3">
+                          <span className="font-mono">
+                            {host} {disk.name}
                           </span>
-                        )}
-                      </td>
-                    </tr>
-                    {shares.length > 0 && (
-                      <tr className={line}>
-                        <td colSpan={3} className="pb-2">
-                          <details
-                            className="group"
-                            open={['worn', 'soon', 'watch'].includes(state)}
+                          <span className={`${small} break-words`}>
+                            {[disk.model, purposeOf(host, disk.name)].filter(Boolean).join(' · ')}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span className="font-mono tabular-nums">
+                            {wear?.used == null ? '–' : `${n(wear.used)} %`}
+                          </span>
+                          <span className={small}>
+                            {[
+                              wear?.written == null ? '' : t.written(n(wear.written / 1e12, 1)),
+                              wear?.hours == null ? '' : t.on(n(wear.hours / 8766, 1)),
+                              wear?.errors ? t.errors(n(wear.errors)) : '',
+                              wear ? rate(wear) : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </td>
+                        <td className="py-2">
+                          <span
+                            className={`inline-block rounded-xs px-2 py-0.5 text-xs font-medium ${TAG[state]}`}
                           >
-                            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-medium [&::-webkit-details-marker]:hidden">
-                              <ChevronRight
-                                className="h-3.5 w-3.5 transition-transform group-open:rotate-90"
-                                aria-hidden
-                              />
-                              {t.writers.title}
-                              <span className="sr-only">
-                                ({host} {disk.name})
-                              </span>
-                            </summary>
-                            <div className="mt-1 flex flex-col gap-1.5 pl-4.5 text-xs">
-                              <p className="text-slate-600 dark:text-slate-400">
-                                {t.writers.since(n((wear?.recent?.hours ?? 0) / 24))}
-                              </p>
-                              <ul>
-                                {shares.map((w, i) => (
-                                  <li key={i} className="flex items-baseline gap-3 py-0.5">
-                                    <span className="min-w-0 flex-1 wrap-anywhere">{w.label}</span>
-                                    <span className="w-10 shrink-0 text-right font-mono tabular-nums">
-                                      {n(w.percent)} %
-                                    </span>
-                                    <span className="w-16 shrink-0 text-right font-mono tabular-nums">
-                                      {t.writers.perDay(gb(w.bytesPerDay))}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                              {tips(shares).map((tip) => (
-                                <p key={tip} className="text-slate-600 dark:text-slate-400">
-                                  <InlineCode text={tip} />
-                                </p>
-                              ))}
-                            </div>
-                          </details>
+                            {t.states[state]}
+                          </span>
+                          {years !== null && state !== 'failing' && state !== 'worn' && (
+                            <span className={`mt-1 ${small}`}>
+                              {years > 10 ? t.leftLong : t.left(n(years, 1))}
+                            </span>
+                          )}
                         </td>
                       </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                      {shares.length > 0 && (
+                        <tr className={line}>
+                          <td colSpan={3} className="pb-2">
+                            <details
+                              className="group"
+                              open={['worn', 'soon', 'watch'].includes(state)}
+                            >
+                              <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-medium [&::-webkit-details-marker]:hidden">
+                                <ChevronRight
+                                  className="h-3.5 w-3.5 transition-transform group-open:rotate-90"
+                                  aria-hidden
+                                />
+                                {t.writers.title}
+                                <span className="sr-only">
+                                  ({host} {disk.name})
+                                </span>
+                              </summary>
+                              <div className="mt-1 flex flex-col gap-1.5 pl-4.5 text-xs">
+                                <p className="text-slate-600 dark:text-slate-400">
+                                  {t.writers.since(n((wear?.recent?.hours ?? 0) / 24))}
+                                </p>
+                                <ul>
+                                  {shares.map((w, i) => (
+                                    <li key={i} className="flex items-baseline gap-3 py-0.5">
+                                      <span className="min-w-0 flex-1 wrap-anywhere">
+                                        {w.label}
+                                      </span>
+                                      <span className="w-10 shrink-0 text-right font-mono tabular-nums">
+                                        {n(w.percent)} %
+                                      </span>
+                                      <span className="w-16 shrink-0 text-right font-mono tabular-nums">
+                                        {t.writers.perDay(gb(w.bytesPerDay))}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                {tips(shares).map((tip) => (
+                                  <p key={tip} className="text-slate-600 dark:text-slate-400">
+                                    <InlineCode text={tip} />
+                                  </p>
+                                ))}
+                              </div>
+                            </details>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t.hint}</p>
         </>
       )}

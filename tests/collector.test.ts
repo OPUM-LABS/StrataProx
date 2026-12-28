@@ -171,6 +171,19 @@ describe('collector script', SCRIPT_TEST, () => {
 
   it('collects a server in the sandbox into JSON the app reads', SCRIPT_TEST, () => {
     const f = facts(runCollectorSandbox());
+    // What each disk is for: here only the system, mirrored, with what fits on it.
+    expect(f.diskUse).toEqual([
+      {
+        ...{
+          kind: 'system',
+          name: 'rpool',
+          storages: ['local-zfs', 'local'],
+          disks: ['sda', 'sdb'],
+          layout: 'mirror',
+        },
+        ...{ sizeBytes: 460_000_000_000, usedBytes: 3_000_000_000 },
+      },
+    ]);
     expect(f.host).toBe('pve1');
     expect(f.fqdn).toBe('pve1.lab.example.com');
     expect(f.hardware).toMatchObject({

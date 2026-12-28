@@ -66,6 +66,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { GuestData } from './GuestData.tsx';
 import { KindPicker } from './KindPicker.tsx';
 import { parseDevice } from './parseDevice.ts';
+import { OnEachServer } from './RealPlaces.tsx';
 import { ServerPick } from './ServerPick.tsx';
 import { StorageDisks } from './StorageDisks.tsx';
 import { StorageName } from './StorageName.tsx';
@@ -205,6 +206,7 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
       <div className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
         {(local || p.kind === 'ceph') && <StorageDisks p={p} />}
         {local && <OnServers p={p} />}
+        {local && <OnEachServer p={p} />}
         {contents.length > 2 && <Holds p={p} />}
         {p.kind === 'shared-block' && <San p={p} />}
         {p.kind === 'shared-file' && (
