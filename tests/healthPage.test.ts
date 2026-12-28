@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { healthParts } from '../src/components/health/healthParts.ts';
+import { byConsequence, healthParts, namesOf } from '../src/components/health/healthParts.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { factsOf } from '../src/engine/collector.ts';
 import {
@@ -72,12 +72,12 @@ describe('the parts of the page', () => {
     const e = check(p);
     const parts = healthParts(e);
     expect([parts.first!, ...parts.live].map((f) => f.ruleId)).toContain('live.services');
-    expect(parts.areas.flatMap((a) => a.findings).every((f) => !f.live)).toBe(true);
+    expect(parts.design.every((f) => !f.live)).toBe(true);
     const shown = [
       // Where to begin stands at the top only.
       parts.first!,
       ...parts.live,
-      ...parts.areas.flatMap((a) => a.findings),
+      ...parts.design,
       ...parts.recommendations,
       ...parts.accepted,
     ];
@@ -93,7 +93,33 @@ describe('the parts of the page', () => {
   it('have no beginning when there are only recommendations', () => {
     const parts = healthParts(evaluate(cleanConfig()));
     expect(parts.first).toBeNull();
-    expect(parts.areas).toEqual([]);
+    expect(parts.design).toEqual([]);
+  });
+
+  it('stand under what happens, critical ones by themselves and first', () => {
+    const c = cleanConfig();
+    c.storage.bootDisk = 'single';
+    c.backup.offsiteCopy = false;
+    const [data, outage] = evaluate(c).findings.filter((f) => f.severity === 'warning');
+    const critical = { ...outage!, severity: 'critical' as const };
+    const groups = byConsequence([critical, data!, outage!]);
+    expect(groups.map((g) => [g.of, g.findings.length])).toEqual([
+      ['critical', 1],
+      ['data', 1],
+      ['outage', 1],
+    ]);
+    expect(byConsequence([])).toEqual([]);
+  });
+
+  it('name in one line whom a finding is about', () => {
+    const items = (...names: string[]) => names.map((name) => ({ name, note: 'x' }));
+    expect(namesOf([])).toBe('');
+    expect(namesOf([{ name: 'pve2', note: '28 of 31 GB' }])).toBe('pve2 · 28 of 31 GB');
+    expect(namesOf([{ name: 'pve2' }])).toBe('pve2');
+    expect(namesOf(items('a', 'b', 'c', 'd'))).toBe('a, b, c, d');
+    expect(namesOf(items('a', 'b', 'c', 'd', 'e'))).toBe('a, b, c +2');
+    // The same folder in two containers is one name.
+    expect(namesOf(items('a', 'a', 'b'))).toBe('a, b');
   });
 
   it('put every check into a step', () => {

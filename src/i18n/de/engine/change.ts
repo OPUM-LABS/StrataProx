@@ -315,6 +315,7 @@ export const change: Translation<typeof en> = {
     guestsUnknown: 'Die Gäste liessen sich nicht lesen.',
     noGuests: 'Es gibt keine Gäste zu sichern.',
     uncovered: (guests) => `Kein Backup-Job umfasst: ${guests}`,
+    uncoveredCount: (n) => `Kein Backup-Job umfasst ${n} Gäste`,
     coverageUnknown: 'Die Backup-Jobs sagen nicht klar, ob sie jeden Gast umfassen.',
     covered: (n) => `Ein Backup-Job umfasst jeden Gast (${n}).`,
     hours: (n) => (n <= 1 ? 'in der letzten Stunde' : `vor ${n} Stunden`),

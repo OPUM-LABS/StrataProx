@@ -9,11 +9,12 @@ import { urgencyOf, type Level } from '../../lib/verdict.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { EndingFiles } from '../files/EndingFiles.tsx';
-import { FindingCard } from '../health/FindingCard.tsx';
+import { FindingLines } from '../health/FindingLines.tsx';
 import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { LineBox, LineGroup } from '../ui/Lines.tsx';
 import { DoubtNote } from './DoubtNote.tsx';
 import { OpenRounds } from './OpenRounds.tsx';
 import { OperationPage } from './OperationPage.tsx';
@@ -232,14 +233,16 @@ function Today({ day }: { day: Day }) {
       {wrong > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{o.wrong(wrong)}</h3>
-          {problems.length > 0 && <CheckLines lines={problems} />}
-          {warnings.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {warnings.map((f) => (
-                <FindingCard key={f.ruleId} finding={f} onOperation {...card} />
-              ))}
-            </ul>
-          )}
+          <LineBox>
+            {problems.length > 0 && (
+              <LineGroup title={o.brokenNow}>
+                <CheckLines lines={problems} rows />
+              </LineGroup>
+            )}
+            {warnings.length > 0 && (
+              <FindingLines findings={warnings} by="consequence" onOperation {...card} />
+            )}
+          </LineBox>
         </div>
       )}
       {due.length > 0 && (
@@ -260,11 +263,9 @@ function Today({ day }: { day: Day }) {
             <h3 className="text-sm font-semibold">{t.health.review.due(risks.length)}</h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">{t.health.review.dueText}</p>
           </div>
-          <ul className="flex flex-col gap-2">
-            {risks.map((f) => (
-              <FindingCard key={f.ruleId} finding={f} {...card} />
-            ))}
-          </ul>
+          <LineBox>
+            <FindingLines findings={risks} {...card} />
+          </LineBox>
         </div>
       )}
       {open.length > 0 && (

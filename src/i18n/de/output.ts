@@ -722,6 +722,7 @@ export const output: Translation<typeof en> = {
       'Was hier steht, beginnt, sobald er läuft. Bis dahin führt der Bereitstellungsplan Schritt für Schritt.',
     today: 'Heute',
     nothingDue: 'Keine Aufgabe ist fällig.',
+    brokenNow: 'Jetzt gestört',
     open: {
       title: 'Noch offen',
       unknown: (n) =>

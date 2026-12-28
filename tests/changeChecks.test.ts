@@ -126,6 +126,18 @@ describe('the state of the cluster before a change', () => {
     expect(uncovered[0]).toMatchObject({
       ...{ state: 'fail', text: 'No backup job covers: gpu (101), dns (200)', help: 'uncovered' },
     });
+    expect(uncovered[0]!.brief).toBeUndefined();
+    // A page counts many of them and names them with a click; an email still names them all.
+    const facts = read();
+    const [guest] = facts['1']!.guests.list!;
+    const many = [1, 2, 3, 4].map((id) => ({ ...guest!, id, name: `g${id}`, check: { ...guest!.check!, backup: false } })); // prettier-ignore
+    for (const f of Object.values(facts)) f.guests.list = many;
+    const [line] = backupLines(base, facts, NOW, 'en');
+    expect(line!.text).toBe('No backup job covers: g1 (1), g2 (2), g3 (3), g4 (4)');
+    expect(line!.brief).toEqual({
+      text: 'No backup job covers 4 guests',
+      names: ['g1 (1)', 'g2 (2)', 'g3 (3)', 'g4 (4)'],
+    });
     const veeam = { ...base, backup: { ...base.backup, solution: 'veeam' as const } };
     expect(of(() => {}, veeam).map((l) => l.state)).toEqual(['unknown']);
   });

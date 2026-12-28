@@ -137,6 +137,7 @@ export const health: Translation<typeof en> = {
     firstText: 'Von allen Befunden hat dieser die schlimmsten Folgen.',
     allClear: 'Nichts Kritisches und keine Warnungen.',
     live: (n) => `Auf den laufenden Servern (${n})`,
+    design: (n) => `In der Planung (${n})`,
     liveText: (day) =>
       `Wie am ${day} ausgelesen. Keine Einstellung der Planung repariert das; es verschwindet, sobald die Server erneut ausgelesen sind.`,
     accepted: 'Akzeptierte Risiken',

@@ -16,11 +16,13 @@ import { goToField } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { problemsOf } from '../../lib/operation.ts';
 import { goToSection } from '../../lib/sections.ts';
+import { byUrgency } from '../../lib/verdict.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useClusterState } from '../operation/useOperation.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { FindingCard } from './FindingCard.tsx';
+import { LineBox } from '../ui/Lines.tsx';
+import { FindingLines } from './FindingLines.tsx';
 import { FixedNote } from './FixedNote.tsx';
 import { HealthCounts } from './HealthCounts.tsx';
 import { healthParts } from './healthParts.ts';
@@ -28,11 +30,9 @@ import { ScoreRing } from './ScoreRing.tsx';
 import { Questions } from './Questions.tsx';
 import { useRisks } from './useRisks.tsx';
 
-const GRID = 'grid items-start gap-3 xl:grid-cols-2';
-
 /**
  * Every finding of the health check: what matters most first, then the servers as they run and
- * the design by area, recommendations, accepted risks, what nobody knows, and what is fine.
+ * the design, recommendations, accepted risks, what nobody knows, and what is fine.
  */
 export function HealthView() {
   const expert = useExpert();
@@ -42,19 +42,17 @@ export function HealthView() {
   const name = useProject((s) => s.config.meta.name);
   const change = useProject((s) => s.change?.name ?? null);
   const evaluation = useEvaluation();
-  const { first, live, areas, recommendations, accepted } = healthParts(evaluation);
+  const { first, live, design, recommendations, accepted } = healthParts(evaluation);
   const { card, dialog } = useRisks();
   const dates = useDateLocale();
-  const cards = (list: Finding[]) => (
-    <ul className={GRID}>
-      {list.map((f) => (
-        <FindingCard key={f.ruleId} finding={f} {...card} />
-      ))}
-    </ul>
+  const lines = (findings: Finding[], by?: 'consequence') => (
+    <LineBox>
+      <FindingLines findings={findings} {...(by && { by })} {...card} />
+    </LineBox>
   );
   const readAt = live.find((f) => f.readAt)?.readAt;
   const cluster = useClusterState();
-  const wrong = problemsOf(cluster);
+  const wrong = byUrgency(problemsOf(cluster));
 
   return (
     <div className="flex flex-col gap-5">
@@ -74,7 +72,9 @@ export function HealthView() {
           title={h.withCount(p.now, wrong.length)}
           description={p.nowText(new Date(cluster.readAt).toLocaleDateString(dates), !expert)}
         >
-          <CheckLines lines={wrong} />
+          <LineBox>
+            <CheckLines lines={wrong} rows />
+          </LineBox>
           <a
             href={toHash({ view: 'status' })}
             className="text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
@@ -97,9 +97,9 @@ export function HealthView() {
             </h2>
             <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{p.firstText}</p>
           </div>
-          <ul>
-            <FindingCard finding={first} {...card} />
-          </ul>
+          <LineBox>
+            <FindingLines findings={[first]} startOpen dated {...card} />
+          </LineBox>
         </section>
       ) : (
         <p className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
@@ -115,25 +115,21 @@ export function HealthView() {
           title={p.live(live.length)}
           description={readAt ? p.liveText(new Date(readAt).toLocaleDateString(dates)) : undefined}
         >
-          {cards(live)}
+          {lines(live, 'consequence')}
         </FormSection>
       )}
-      {areas.map(({ step, findings }) => (
-        <FormSection
-          key={step}
-          id={`health-${step}`}
-          title={h.withCount(t.common.steps[step].title, findings.length)}
-        >
-          {cards(findings)}
+      {design.length > 0 && (
+        <FormSection id="health-design" title={p.design(design.length)}>
+          {lines(design, 'consequence')}
         </FormSection>
-      ))}
+      )}
       {accepted.length > 0 && (
         <FormSection
           id="health-accepted"
           title={h.withCount(p.accepted, accepted.length)}
           description={p.acceptedText}
         >
-          {cards(accepted)}
+          {lines(accepted)}
         </FormSection>
       )}
       {recommendations.length > 0 && (
@@ -142,7 +138,7 @@ export function HealthView() {
           title={h.withCount(p.recommendations, recommendations.length)}
           text={p.recommendationsText(!expert)}
         >
-          {cards(recommendations)}
+          {lines(recommendations)}
         </Fold>
       )}
       {evaluation.hidden.length > 0 && (
@@ -151,11 +147,9 @@ export function HealthView() {
           title={h.withCount(p.hidden, evaluation.hidden.length)}
           text={p.hiddenText}
         >
-          <ul className={GRID}>
-            {evaluation.hidden.map((f) => (
-              <FindingCard key={f.ruleId} finding={f} hidden {...card} />
-            ))}
-          </ul>
+          <LineBox>
+            <FindingLines findings={evaluation.hidden} hidden {...card} />
+          </LineBox>
         </Fold>
       )}
       {evaluation.unchecked.length > 0 && (

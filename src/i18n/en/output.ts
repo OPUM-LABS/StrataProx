@@ -700,6 +700,7 @@ export const output = {
       'What is here begins once it runs. Until then the deployment plan leads from step to step.',
     today: 'Today',
     nothingDue: 'No task is due.',
+    brokenNow: 'Broken now',
     open: {
       title: 'Still open',
       unknown: (n: number) =>

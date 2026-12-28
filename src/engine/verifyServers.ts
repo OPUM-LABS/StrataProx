@@ -37,6 +37,8 @@ export type CheckState = 'pass' | 'fail' | 'unknown';
 export interface CheckLine {
   state: CheckState;
   text: string;
+  /** For a list on a page: the text without its many names, which open with a click. */
+  brief?: { text: string; names: string[] };
   /** Names the matter when the text also counts, e.g. hours. */
   key?: string;
   /** What it means and what to do, for a red line of a running cluster. */

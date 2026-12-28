@@ -141,6 +141,7 @@ export const health = {
     firstText: 'Of all findings, this one has the worst consequences.',
     allClear: 'No critical findings and no warnings.',
     live: (n: number) => `On the running servers (${n})`,
+    design: (n: number) => `In the design (${n})`,
     liveText: (day: string) =>
       `As read on ${day}. No setting in the design repairs these; they go away once the servers are read again.`,
     accepted: 'Accepted risks',

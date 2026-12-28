@@ -17,26 +17,31 @@ const ICON = {
 export function CheckLines({
   lines,
   past = false,
+  rows = false,
 }: {
   lines: CheckLine[];
   /** It was so at the last read; how it is now is not known. */
   past?: boolean;
+  /** As lines of a `LineBox`. */
+  rows?: boolean;
 }) {
   const c = useT().output.check;
   return (
-    <ul className="flex flex-col gap-1 text-sm">
+    <ul
+      className={`text-sm ${rows ? 'divide-y divide-slate-200 dark:divide-slate-800' : 'flex flex-col gap-1'}`}
+    >
       {lines.map((l, i) => {
         const { icon: Icon, className } = ICON[l.state];
         const was = past && l.state === 'pass';
         return (
-          <li key={i} className="flex items-start gap-2">
+          <li key={i} className={`flex items-start ${rows ? 'gap-2.5 px-3 py-2' : 'gap-2'}`}>
             <Icon
               className={`mt-0.5 h-4 w-4 shrink-0 ${was ? 'text-slate-400 dark:text-slate-500' : className}`}
               aria-hidden
             />
             <span className="sr-only">{was ? c.stateWas : c.state[l.state]}: </span>
             {l.help ? (
-              <Explained line={l} help={l.help} />
+              <Explained line={l} help={l.help} wide={rows} />
             ) : (
               <span className="break-words">{l.text}</span>
             )}
@@ -54,7 +59,7 @@ const URGENCY = {
 } as const;
 
 /** A line that opens: how urgent it is, what it means, what to do and where. */
-function Explained({ line, help }: { line: CheckLine; help: HelpId }) {
+function Explained({ line, help, wide }: { line: CheckLine; help: HelpId; wide: boolean }) {
   const t = useT().engine.lineHelp;
   const go = LINE_GO[help];
   const { means, todo } = t.lines[help];
@@ -64,7 +69,9 @@ function Explained({ line, help }: { line: CheckLine; help: HelpId }) {
   return (
     <details className="group/line min-w-0 flex-1">
       <summary className="flex cursor-pointer list-none flex-wrap items-start gap-x-2 gap-y-0.5 focus-visible:outline-2 focus-visible:outline-accent-500">
-        <span className="min-w-0 break-words">{line.text}</span>
+        <span className={`min-w-0 break-words ${wide ? 'flex-1 font-medium' : ''}`}>
+          {line.brief?.text ?? line.text}
+        </span>
         {line.state === 'fail' && (
           <span className={`rounded px-1.5 text-xs leading-5 font-medium ${URGENCY[urgency]}`}>
             {t.urgency[urgency]}
@@ -76,6 +83,7 @@ function Explained({ line, help }: { line: CheckLine; help: HelpId }) {
         />
       </summary>
       <dl className="mt-1 mb-2 flex max-w-prose flex-col gap-1.5 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
+        {line.brief && <dd className="wrap-anywhere">{line.brief.names.join(', ')}</dd>}
         <div>
           <dt className="text-xs font-medium text-slate-600 dark:text-slate-400">{t.means}</dt>
           <dd>

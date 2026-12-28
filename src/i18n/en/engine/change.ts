@@ -315,6 +315,7 @@ export const change = {
     guestsUnknown: 'The guests could not be read.',
     noGuests: 'There are no guests to back up.',
     uncovered: (guests: string) => `No backup job covers: ${guests}`,
+    uncoveredCount: (n: number) => `No backup job covers ${n} guests`,
     coverageUnknown: 'The backup jobs do not tell clearly whether they cover every guest.',
     covered: (n: number) => `A backup job covers every guest (${n}).`,
     hours: (n: number) => (n <= 1 ? 'within the last hour' : `${n} hours ago`),

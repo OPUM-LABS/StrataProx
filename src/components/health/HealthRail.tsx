@@ -12,7 +12,7 @@ export function HealthRail() {
   const h = t.health;
   const p = h.page;
   const evaluation = useEvaluation();
-  const { first, live, areas, recommendations, accepted } = healthParts(evaluation);
+  const { first, live, design, recommendations, accepted } = healthParts(evaluation);
   const { unknown, unchecked, hidden, passed } = evaluation;
   const expert = useExpert();
   const wrong = problemsOf(useClusterState()).length;
@@ -27,10 +27,7 @@ export function HealthRail() {
         ...(first ? [{ id: 'health-first', title: p.first }] : []),
         ...part('health-unknown', p.unknown, unknown.length),
         ...(live.length > 0 ? [{ id: 'health-live', title: p.live(live.length) }] : []),
-        ...areas.map((a) => ({
-          id: `health-${a.step}`,
-          title: h.withCount(t.common.steps[a.step].title, a.findings.length),
-        })),
+        ...(design.length > 0 ? [{ id: 'health-design', title: p.design(design.length) }] : []),
         ...part('health-accepted', p.accepted, accepted.length),
         ...part('health-recommendations', p.recommendations, recommendations.length),
         ...part('health-hidden', p.hidden, hidden.length),

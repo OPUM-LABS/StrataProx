@@ -63,6 +63,9 @@ export function backupLines(
       state: 'fail',
       help: 'uncovered',
       text: t.uncovered(uncovered.map(name).join(', ')),
+      ...(uncovered.length > 3 && {
+        brief: { text: t.uncoveredCount(uncovered.length), names: uncovered.map(name) },
+      }),
     });
   else if (untold.length > 0) lines.push({ state: 'unknown', text: t.coverageUnknown });
   else lines.push({ state: 'pass', text: t.covered(list.length) });

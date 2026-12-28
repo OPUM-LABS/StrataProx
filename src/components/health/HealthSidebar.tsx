@@ -5,7 +5,8 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
 import { PortStrip } from '../layout/PortStrip.tsx';
-import { FindingCard } from './FindingCard.tsx';
+import { FindingLines } from './FindingLines.tsx';
+import { LineBox } from '../ui/Lines.tsx';
 import { useExpert } from '../../lib/expert.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FixedNote } from './FixedNote.tsx';
@@ -60,11 +61,9 @@ export function HealthSidebar({ step }: { step: WizardStep }) {
             {here.length === 0 ? (
               <Fine text={s.clear.step} />
             ) : (
-              <ul className="flex flex-col gap-2">
-                {here.map((f) => (
-                  <FindingCard key={f.ruleId} finding={f} {...card} />
-                ))}
-              </ul>
+              <LineBox>
+                <FindingLines findings={here} dated {...card} />
+              </LineBox>
             )}
           </section>
         )}
@@ -135,11 +134,11 @@ export function HealthLine({ route }: { route: Route }) {
           <summary className="cursor-pointer font-medium">
             {t.withCount(t.sidebar.concerns.guests, here.length)}
           </summary>
-          <ul className="mt-2 flex flex-col gap-2">
-            {here.map((f) => (
-              <FindingCard key={f.ruleId} finding={f} {...card} />
-            ))}
-          </ul>
+          <div className="mt-2">
+            <LineBox>
+              <FindingLines findings={here} by="consequence" dated {...card} />
+            </LineBox>
+          </div>
         </details>
       )}
       <FixedNote />

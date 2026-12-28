@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   BookOpen,
+  ChevronRight,
   Eye,
   EyeOff,
   Lightbulb,
@@ -11,7 +12,6 @@ import {
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { useId, useState } from 'react';
-import { consequenceOf } from '../../engine/rules/consequence.ts';
 import { showDay } from '../../lib/days.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { reviewDue } from '../../lib/risks.ts';
@@ -24,30 +24,39 @@ import { useFixes } from './useFixes.ts';
 import { FindingItems } from './FindingItems.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
 
-interface FindingCardProps {
+interface FindingLineProps {
   finding: Finding;
+  /** Beside its title. */
+  note: string;
+  /** It says when the servers were read; the page may say it already. */
+  dated: boolean;
+  startsOpen: boolean;
   onAccept: (finding: Finding) => void;
   onRevoke: (ruleId: string) => void;
   /** Shown on the Operation page, which it would lead to. */
-  onOperation?: boolean;
+  onOperation: boolean;
   /** Among the hidden recommendations. */
-  hidden?: boolean;
+  hidden: boolean;
 }
 
 const action =
-  'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white';
+  'inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white';
 
 const open = (route: Route) => {
   window.location.hash = toHash(route);
 };
 
-export function FindingCard({
+/** A finding in one line; a click opens what it means, whom it is about and what to do. */
+export function FindingLine({
   finding: f,
+  note,
+  dated,
+  startsOpen,
   onAccept,
   onRevoke,
-  onOperation = false,
-  hidden = false,
-}: FindingCardProps) {
+  onOperation,
+  hidden,
+}: FindingLineProps) {
   const t = useT();
   const dates = useDateLocale();
   const hide = useProject((s) => s.hideCheck);
@@ -79,24 +88,32 @@ export function FindingCard({
         };
 
   return (
-    <li
-      className={`rounded-lg border border-l-4 border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40 ${style.border}`}
-    >
-      <div className="flex gap-2">
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.text}`} aria-label={label} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm leading-snug font-medium">{f.title}</p>
-          {!accepted && f.severity !== 'info' && (
-            <p className={`mt-0.5 text-xs font-medium ${style.text}`}>
-              {t.health.consequence[consequenceOf(f.ruleId)]}
-            </p>
-          )}
-          <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+    <li>
+      <details className="group/finding" open={startsOpen}>
+        <summary className="grid cursor-pointer list-none grid-cols-[1rem_minmax(0,1fr)_1rem] items-start gap-x-2.5 px-3 py-2 hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 dark:hover:bg-slate-800/60">
+          <Icon className={`mt-0.5 h-4 w-4 ${style.text}`} aria-label={label} />
+          <span className="flex min-w-0 flex-col gap-x-4 @lg:flex-row @lg:items-baseline @lg:justify-between">
+            <span className="text-sm leading-snug font-medium">{f.title}</span>
+            {note && (
+              <span
+                className={`text-xs wrap-anywhere @lg:max-w-1/2 @lg:text-right ${reviewNow ? 'font-semibold text-amber-800 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}`}
+              >
+                {note}
+              </span>
+            )}
+          </span>
+          <ChevronRight
+            className="mt-0.5 h-4 w-4 transition-transform group-open/finding:rotate-90"
+            aria-hidden
+          />
+        </summary>
+        <div className="pr-3 pb-3 pl-[2.375rem]">
+          <p className="max-w-prose text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             <InlineCode text={f.detail} />
           </p>
           <FindingItems items={f.items} links />
 
-          {f.readAt && (
+          {dated && f.readAt && (
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               {t.health.card.readAt(new Date(f.readAt).toLocaleDateString(dates))}
             </p>
@@ -127,7 +144,7 @@ export function FindingCard({
             </p>
           )}
 
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {fixes.length > 0 && (
               <button
                 type="button"
@@ -209,7 +226,7 @@ export function FindingCard({
           </div>
           {solving && fixes.length > 0 && <FixPanel id={panel} fixes={fixes} />}
         </div>
-      </div>
+      </details>
     </li>
   );
 }
