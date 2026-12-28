@@ -86,9 +86,31 @@ describe('the ports of a switch', () => {
   it('are left out rather than too few, where there is no room for all', () => {
     const many: PartOf[] = Array.from({ length: 200 }, () => ({ about: '', tone: 'vm' }));
     const area = { x: 0, y: 0, w: 100, h: 18 };
-    expect(placeParts(many, [], area, PORTS)).toEqual([]);
+    expect(placeParts([{ used: many, free: [], area }], PORTS)).toEqual([[]]);
     const free: PartOf[] = many.map((p) => ({ ...p, free: true }));
-    expect(placeParts(many.slice(0, 6), free, area, PORTS)).toHaveLength(6);
+    expect(placeParts([{ used: many.slice(0, 6), free, area }], PORTS)[0]).toHaveLength(6);
+  });
+
+  it('stand in as many rows, and are as big, on every switch', () => {
+    const look = (parts: readonly { y: number; w: number; h: number }[]) => [
+      new Set(parts.map((p) => p.y)).size,
+      parts[0]!.w,
+      parts[0]!.h,
+    ];
+    const c = cleanConfig();
+    // One needs two rows, the other alone would not.
+    const group = (count: number) => ({ groups: [{ count, speed: '25G' as const, name: '' }] });
+    c.switchFaces = { faces: { '0': group(36), '1': group(12) }, own: [] };
+    for (const width of [760, 900, 1200]) {
+      const [a, b] = switches(buildTopology(c, undefined, 'en', { width }));
+      expect([a!.front!.parts.length, b!.front!.parts.length]).toEqual([36, 12]);
+      expect(look(a!.front!.parts)[0]).toBe(2);
+      expect(look(b!.front!.parts)).toEqual(look(a!.front!.parts));
+    }
+    // So are the disks of the servers.
+    c.storage.ceph.nodes = { '2': { osdsPerNode: 40, osdSizeTb: 1.92, media: 'nvme' } };
+    const disks = buildTopology(c).nodes.map((n) => n.front!.parts);
+    expect(new Set(disks.map((d) => look(d).join()))).toHaveLength(1);
   });
 });
 

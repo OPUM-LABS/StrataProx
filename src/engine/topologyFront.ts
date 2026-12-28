@@ -80,39 +80,56 @@ export const PORTS: Shape = { pitch: 10, one: 8, two: 4.5, row: 8, square: true 
 export const DISKS: Shape = { pitch: 10, one: 4, two: 3, row: 13 };
 export const TILE_DISKS: Shape = { pitch: 7, one: 2.5, two: null, row: 5 };
 
-/**
- * Puts the parts beside each other, one above the other in pairs where one row is too long. The
- * free ones are left out where there is no room for them, and all of them where even the used
- * ones do not fit: a few of many would be wrong.
- */
-export function placeParts(
-  used: readonly PartOf[],
-  free: readonly PartOf[],
-  area: { x: number; y: number; w: number; h: number },
-  shape: Shape,
-  centred = false,
-): FrontPart[] {
-  for (const parts of free.length ? [[...used, ...free], used] : [used]) {
-    if (parts.length === 0) continue;
-    for (const rows of [1, 2]) {
-      const least = rows === 1 ? shape.one : shape.two;
-      if (least === null) continue;
-      const cols = Math.ceil(parts.length / rows);
-      const pitch = Math.min(shape.pitch, area.w / cols);
-      if (pitch < least) continue;
-      const w = pitch * 0.8;
-      const gap = 1.5;
-      const most = Math.min(shape.row, (area.h - (rows - 1) * gap) / rows);
-      const h = shape.square ? Math.min(w, most) : most;
-      const x0 = area.x + (centred ? (area.w - cols * pitch + pitch - w) / 2 : 0);
-      const y0 = area.y + (area.h - rows * h - (rows - 1) * gap) / 2;
-      return parts.map((p, i) => ({
-        ...p,
-        ...{ x: x0 + Math.floor(i / rows) * pitch, y: y0 + (i % rows) * (h + gap), w, h },
-      }));
-    }
+interface Grid {
+  rows: 1 | 2;
+  pitch: number;
+}
+/** How so many parts go into this width: in one row, else in two; null = not at all. */
+function gridFor(count: number, width: number, shape: Shape): Grid | null {
+  for (const rows of [1, 2] as const) {
+    const least = rows === 1 ? shape.one : shape.two;
+    const pitch = Math.min(shape.pitch, width / Math.max(1, Math.ceil(count / rows)));
+    if (least !== null && pitch >= least) return { rows, pitch };
   }
-  return [];
+  return null;
+}
+
+export interface Row {
+  used: readonly PartOf[];
+  free: readonly PartOf[];
+  area: { x: number; y: number; w: number; h: number };
+}
+
+/**
+ * Puts the parts of several devices beside each other, one above the other in pairs where one row
+ * is too long. All devices get the same rows and sizes, so that two alike look alike: those the
+ * fullest one needs. The free parts are left out of all where one has no room for them, and all
+ * parts of a device where even the used ones do not fit: a few of many would be wrong.
+ */
+export function placeParts(devices: readonly Row[], shape: Shape, centred = false): FrontPart[][] {
+  const gridsOf = (free: boolean) =>
+    devices.map((d) => gridFor(d.used.length + (free ? d.free.length : 0), d.area.w, shape));
+  const withFree = gridsOf(true).every((g) => g !== null);
+  const grids = gridsOf(withFree);
+  const fits = grids.filter((g) => g !== null);
+  const rows = fits.some((g) => g.rows === 2) ? 2 : 1;
+  // In two rows, those that had one are half as long and have room for the same size.
+  const pitch = Math.min(...fits.filter((g) => g.rows === rows).map((g) => g.pitch));
+  return devices.map(({ used, free, area }, i) => {
+    const parts = withFree ? [...used, ...free] : used;
+    if (!grids[i] || parts.length === 0) return [];
+    const cols = Math.ceil(parts.length / rows);
+    const w = pitch * 0.8;
+    const gap = 1.5;
+    const most = Math.min(shape.row, (area.h - (rows - 1) * gap) / rows);
+    const h = shape.square ? Math.min(w, most) : most;
+    const x0 = area.x + (centred ? (area.w - cols * pitch + pitch - w) / 2 : 0);
+    const y0 = area.y + (area.h - rows * h - (rows - 1) * gap) / 2;
+    return parts.map((p, k) => ({
+      ...p,
+      ...{ x: x0 + Math.floor(k / rows) * pitch, y: y0 + (k % rows) * (h + gap), w, h },
+    }));
+  });
 }
 
 // ------------------------------------------------------------------- small pictures

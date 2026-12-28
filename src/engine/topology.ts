@@ -1321,7 +1321,6 @@ export function buildTopology(
     const { facts, rows } = cardOf(hosts);
     const tilesY = nodeY + 40 + (facts.length + rows.length) * ROW_H;
     const strip = { x, y: nodeY + nodeH - DISKS_H, w: nodeW, h: DISKS_H };
-    const disks = disksOf(h.index);
     return {
       id: grouped ? `group${i}` : `node${h.index}`,
       servers: hosts.map((x) => x.index),
@@ -1329,15 +1328,9 @@ export function buildTopology(
         tiles: hosts.map((host, k) => {
           const tx = x + 8 + (k % tileCols) * (tileW + TILE.gap);
           const ty = tilesY + Math.floor(k / tileCols) * (TILE.h + TILE.gap);
-          const { used, free } = disksOf(host.index);
           return {
             node: host.index,
-            disks: placeParts(
-              used,
-              free,
-              { x: tx + 7, y: ty + 29, w: tileW - 24, h: 5 },
-              TILE_DISKS,
-            ),
+            disks: [],
             ...lightAt(`server-${host.index}`, tx + tileW - 8, ty + TILE.h - 7),
             x: tx,
             y: ty,
@@ -1360,10 +1353,7 @@ export function buildTopology(
         : shortName(h.hostname, Math.max(6, Math.floor((nodeW - 20) / 6.7))),
       sub: grouped ? '' : (roleIp(plan, 'management', h) ?? ''),
       ...(!grouped && {
-        front: {
-          ...strip,
-          parts: placeParts(disks.used, disks.free, { x: x + 10, y: strip.y + 3, w: nodeW - 30, h: DISKS_H - 6 }, DISKS), // prettier-ignore
-        },
+        front: { ...strip, parts: [] },
         ...lightAt(`server-${h.index}`, x + nodeW - 10, strip.y + DISKS_H / 2),
       }),
       tone: 'muted',
@@ -1382,6 +1372,24 @@ export function buildTopology(
       steps: ['cluster'],
     };
   });
+  // Their disks, of all servers at once: two that are the same look the same.
+  if (grouped) {
+    const tiles = nodes.flatMap((n) => n.tiles!);
+    placeParts(
+      tiles.map((x) => ({
+        ...disksOf(x.node),
+        area: { x: x.x + 7, y: x.y + 29, w: x.w - 24, h: 5 },
+      })),
+      TILE_DISKS,
+    ).forEach((parts, i) => (tiles[i]!.disks = parts));
+  } else
+    placeParts(
+      nodes.map(({ servers, front }) => ({
+        ...disksOf(servers[0]!),
+        area: { x: front!.x + 10, y: front!.y + 3, w: front!.w - 30, h: DISKS_H - 6 },
+      })),
+      DISKS,
+    ).forEach((parts, i) => (nodes[i]!.front!.parts = parts));
   const drawnNodes = nodes;
 
   // ---- Wiring: switch drops and server risers, all straight
@@ -1407,7 +1415,7 @@ export function buildTopology(
   const owners = new Map<FrontPart, { node?: number; device?: string; member?: number }>();
   const main = planStorages(config).find((p) => p.main);
   const boxOf = (p: PlanStorage) => (p.main ? 'shared-storage' : `extra-${p.index}`);
-  const portsOf = (si: number, sw: TopoBox): Front => {
+  const portsOf = (si: number, sw: TopoBox) => {
     const face = faces.find((f) => f.id === (sw.id === 'oob' ? 'oob' : switchId(si)));
     const list = (face?.cables ?? []).map((c) => {
       const about = [cableName(c), c.row && c.row.link !== c.row.port ? c.row.link : ''].filter(Boolean).join(' · '); // prettier-ignore
@@ -1448,13 +1456,18 @@ export function buildTopology(
     }));
     const strip = { x: sw.x, y: sw.y + sw.h - PORTS_H, w: sw.w, h: PORTS_H };
     const area = { x: sw.x + 14, y: strip.y + 2, w: sw.w - 28, h: PORTS_H - 4 };
-    const parts = placeParts(sorted.map((x) => x.part), free, area, PORTS, true); // prettier-ignore
-    sorted.forEach((x, i) => parts[i] && owners.set(parts[i], x.owner));
-    return { ...strip, parts };
+    return { sw, strip, area, free, used: sorted.map((x) => x.part), owned: sorted.map((x) => x.owner) }; // prettier-ignore
   };
+  /** Of all of them at once: the same switches look the same. */
+  const putPorts = (list: ReturnType<typeof portsOf>[]) =>
+    placeParts(list, PORTS, true).forEach((parts, i) => {
+      const { sw, strip, owned } = list[i]!;
+      owned.forEach((owner, k) => parts[k] && owners.set(parts[k], owner));
+      sw.front = { ...strip, parts };
+    });
+  putPorts(slotsOf.map((si) => portsOf(si, switchAt.get(si)!)));
   slotsOf.forEach((si) => {
     const s = switchAt.get(si)!;
-    s.front = portsOf(si, s);
     const mine = uplinks.map((_, li) => li).filter((li) => reach[li]!.includes(si));
     const taken: number[] = [];
     mine.forEach((li, k) => {
@@ -2008,7 +2021,7 @@ export function buildTopology(
     if (!oobBox) return;
     const parts = [...nodes, ...boxes, ...rooms];
     oobBox.y = Math.max(...parts.map((b) => b.y + (b.h || 14))) + 14;
-    oobBox.front = portsOf(THIRD_SWITCH, oobBox);
+    putPorts([portsOf(THIRD_SWITCH, oobBox)]);
     boxes.push(oobBox);
   };
   // In its room; where there are two, below both.

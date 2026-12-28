@@ -1130,7 +1130,8 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   (`engine/topologyFront.ts`): a switch has a lit port for every cable that goes into it, those of a
   network together and its line leaving from them; a server has its boot disks and those of its
   storages. Free ports are only drawn when somebody said how many the switch has, free disks only
-  when they were read, and where there is no room for all, none are drawn. A bar shows how full a
+  when they were read, and where there is no room for all, none are drawn. All switches have as many rows and ports as big as the fullest one needs, and so have
+  the disks of the servers: two that are the same look the same. A bar shows how full a
   storage is, as read or with the data planned, with a mark up to where it is safe. After a read,
   every device it tells about has a light (`engine/topologyLive.ts`): up, not all of it, down, not
   read. Cables have round corners, and beads run along those that are highlighted, never by
