@@ -560,7 +560,10 @@ export function createProjectSync({
         projects: Object.fromEntries(
           list.projects.map((p) => [
             p.id,
-            { right: p.right ?? 'edit', customer: p.customer ?? '', open: p.open ?? [] },
+            {
+              ...{ right: p.right ?? 'edit', customer: p.customer ?? '', open: p.open ?? [] },
+              ...(p.number && { number: p.number }),
+            },
           ]),
         ),
         known: true,

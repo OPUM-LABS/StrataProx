@@ -105,17 +105,24 @@ function leave(x: CustomerContext, id: string, people: string[]) {
 
 /** null = no such path. */
 export function customerApi(x: CustomerContext, path: string, given: Given | null): object | null {
-  if (!given) return path === '' ? { customers: customerList(x) } : null;
+  if (!given)
+    return path === ''
+      ? { customers: customerList(x), next: x.customers.nextNumber('customers') }
+      : null;
   const id = text(given, 'id');
   switch (path) {
     case 'add': {
-      const made = x.customers.add(text(given, 'name'));
+      const made = x.customers.add(text(given, 'name'), text(given, 'number'));
       const by = x.login.user(x.session)?.name;
       x.login.note(x.who, 'customerAdded', by, text(given, 'name').trim());
       return { id: made };
     }
     case 'rename':
       x.customers.rename(id, text(given, 'name'));
+      return {};
+    case 'number':
+      if (!x.customers.has(id)) throw new ServiceError('notFound');
+      x.customers.setNumber('customers', id, text(given, 'number'), x.customers.has);
       return {};
     case 'project': {
       const project = text(given, 'project');

@@ -25,10 +25,14 @@ import { localDay } from '../../lib/routines.ts';
 import { useFileEnds } from '../../store/fileEnds.ts';
 import { freeName, projectCard, type ProjectCard } from '../../lib/projectCard.ts';
 import type { Route } from '../../lib/routes.ts';
-import { giveProject } from '../../lib/customerApi.ts';
-import { customerName } from '../../lib/rightsText.ts';
+import { giveProject, numberProject } from '../../lib/customerApi.ts';
+import { customerLabel } from '../../lib/rightsText.ts';
+import { isNumber } from '../../lib/ownNumbers.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
+import { ServiceFailure } from '../../lib/serviceApi.ts';
 import { mayMake, rightOf, useAccess } from '../../store/access.ts';
+import { NumberField } from '../customers/NumberField.tsx';
+import { OwnNumber } from '../customers/OwnNumber.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
@@ -105,6 +109,7 @@ export function ProjectTile({
   const [versions, setVersions] = useState(false);
   const { name } = entry;
   const access = useAccess();
+  const number = access.projects[entry.id]?.number;
   const looks = hasService && rightOf(entry.id, access) === 'view';
   const [moving, setMoving] = useState(false);
   const kept = data?.config.meta.kept;
@@ -134,14 +139,19 @@ export function ProjectTile({
       <div className="flex flex-col gap-2">
         {renaming ? (
           <RenameForm
+            id={entry.id}
             name={name}
+            number={number}
             onDone={(next) => {
               if (next !== null && next !== name) onResult(projectLibrary().rename(entry.id, next));
               setRenaming(false);
             }}
           />
         ) : (
-          <h2 className="text-base font-semibold wrap-anywhere">{name}</h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="min-w-0 text-base font-semibold wrap-anywhere">{name}</h2>
+            <OwnNumber kind="projects" number={number} />
+          </div>
         )}
         <p className="flex flex-wrap gap-1.5">
           {card && !kept && <Badge kind={card.state}>{c.states[card.state]}</Badge>}
@@ -206,7 +216,11 @@ export function ProjectTile({
             {data && (
               <>
                 {!looks && (
-                  <Tool Icon={Pencil} label={c.rename(name)} onClick={() => setRenaming(true)} />
+                  <Tool
+                    Icon={Pencil}
+                    label={number ? p.numbers.change(name) : c.rename(name)}
+                    onClick={() => setRenaming(true)}
+                  />
                 )}
                 {mayMake(access) && (
                   <Tool
@@ -293,7 +307,7 @@ function MoveTo({ id, name, onDone }: { id: string; name: string; onDone: () => 
           >
             {access.customers.map((x) => (
               <option key={x.id} value={x.id}>
-                {customerName(x, t)}
+                {customerLabel(x, t)}
               </option>
             ))}
           </select>
@@ -446,16 +460,44 @@ function Tool({
   );
 }
 
-function RenameForm({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+/** Its name, and with StrataProx for several people its number. */
+function RenameForm({
+  id,
+  name,
+  number,
+  onDone,
+}: {
+  id: string;
+  name: string;
+  /** Missing = it is only in this browser. */
+  number: string | undefined;
+  onDone: (name: string | null) => void;
+}) {
   const t = useT();
   const [value, setValue] = useState(name);
+  const [own, setOwn] = useState(number ?? '');
+  const [error, setError] = useState<string | null>(null);
   const parsed = parseName(value);
+  const fits = number === undefined || isNumber(own.trim());
+  const save = async () => {
+    if (!parsed.ok || !fits) return;
+    if (number !== undefined && own.trim() !== number) {
+      try {
+        await numberProject(id, own.trim());
+      } catch (e) {
+        const code = e instanceof ServiceFailure ? e.code : 'offline';
+        return setError(t.service.failures[code]);
+      }
+      void serviceProjects()?.pass();
+    }
+    onDone(parsed.value);
+  };
   return (
     <form
-      className="flex flex-wrap gap-2"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (parsed.ok) onDone(parsed.value);
+        void save();
       }}
       onKeyDown={(e) => e.key === 'Escape' && onDone(null)}
     >
@@ -466,12 +508,25 @@ function RenameForm({ name, onDone }: { name: string; onDone: (name: string | nu
         aria-invalid={!parsed.ok}
         onFocus={(e) => e.target.select()}
         onChange={(e) => setValue(e.target.value)}
-        className={`${inputClass} min-w-40 flex-1`}
+        className={inputClass}
       />
-      <Button type="submit" variant="primary" disabled={!parsed.ok}>
-        {t.projects.page.save}
-      </Button>
-      <Button onClick={() => onDone(null)}>{t.projects.page.cancel}</Button>
+      {number !== undefined && (
+        <NumberField
+          kind="projects"
+          value={own}
+          error={error}
+          onChange={(v) => {
+            setOwn(v);
+            setError(null);
+          }}
+        />
+      )}
+      <span className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={!parsed.ok || !fits}>
+          {t.projects.page.save}
+        </Button>
+        <Button onClick={() => onDone(null)}>{t.projects.page.cancel}</Button>
+      </span>
     </form>
   );
 }

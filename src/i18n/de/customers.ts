@@ -11,8 +11,8 @@ export const customers: Translation<typeof en> = {
       : unsure > 0
         ? `Nichts Falsches gefunden, aber von ${unsure === 1 ? 'einem' : unsure} Kunden ist nicht alles bekannt`
         : 'Im Moment braucht dich kein Kunde',
-  find: 'Kunden suchen',
-  notFound: (what) => `Kein Kunde heisst „${what}“.`,
+  find: 'Nach Name oder Nummer suchen',
+  notFound: (what) => `Kein Kunde hat „${what}“ als Name oder Nummer.`,
   first:
     'Bisher gehört alles dir. Füge einen Kunden hinzu und verschiebe dann seine Projekte auf der Seite „Projekte“ zu ihm.',
   onlyService: 'Kunden gibt es nur im selbst betriebenen StrataProx.',
@@ -33,7 +33,7 @@ export const customers: Translation<typeof en> = {
   events: 'Was zuletzt geschah',
   settings: 'Einstellungen',
   settingsText:
-    'Name, Logo, wer Zugriff hat und der nächtliche Bericht. Das sehen nur Administratoren.',
+    'Name, Nummer, Logo, wer Zugriff hat und der nächtliche Bericht. Das sehen nur Administratoren.',
   logo: {
     title: 'Logo',
     choose: 'Bild auswählen',

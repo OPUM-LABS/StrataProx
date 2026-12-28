@@ -435,3 +435,71 @@ describe('how the clusters of a customer fit together', () => {
     expect(await fitOf('admin')).toEqual({ projects: {} });
   });
 });
+
+describe('the numbers', () => {
+  const there = () => true;
+  const list = async (rights: Rights | 'admin' = 'admin') =>
+    (await ask(rights, '/api/projects')).json as {
+      customers: { id: string; number: string }[];
+      projects: { id: string; number: string }[];
+    };
+
+  it('are given to every customer and project, also those from before', async () => {
+    const { customers: c, projects: p } = await list();
+    expect(Object.fromEntries(c.map((x) => [x.id, x.number]))).toEqual({ [OWN_CUSTOMER]: '10001', [nord]: '10002', [sued]: '10003' }); // prettier-ignore
+    // In the order of their names.
+    expect(Object.fromEntries(p.map((x) => [x.id, x.number]))).toEqual({ [NORD]: '100001', [OFFICE]: '100002', [SUED]: '100003' }); // prettier-ignore
+    // The same after a restart, and for a file without any.
+    expect(new Customers(dir).numberOf('projects', SUED)).toBe('100003');
+    const file = join(dir, 'customers.json');
+    const { numbers, ...old } = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    expect(numbers).toBeDefined();
+    writeFileSync(file, JSON.stringify(old));
+    expect(new Customers(dir).numberOf('customers', sued)).toBe('10003');
+  });
+
+  it('can be typed, once each', async () => {
+    await list();
+    customers.setNumber('customers', nord, ' 204511 ', customers.has);
+    expect(customers.numberOf('customers', nord)).toBe('204511');
+    expect(() => customers.setNumber('customers', sued, '204511', customers.has)).toThrow('numberKnown'); // prettier-ignore
+    expect(() => customers.setNumber('customers', sued, 'a/b', customers.has)).toThrow('input');
+    expect(() => customers.add('Third', '204511')).toThrow('numberKnown');
+    expect(customers.list().map((c) => c.name)).not.toContain('Third');
+    // The next one counts on.
+    const third = customers.add('Third');
+    expect(customers.numberOf('customers', third)).toBe('204512');
+    // The number of a customer that has left is not given out, but can be typed.
+    customers.remove(third);
+    expect(customers.nextNumber('customers')).toBe('204513');
+    customers.setNumber('customers', sued, '204512', customers.has);
+    expect(customers.numberOf('customers', third)).toBe('');
+  });
+
+  it('of a project are changed by whoever may change it', async () => {
+    await list();
+    const change = (rights: Rights | 'admin', id: string, number: string) =>
+      ask(rights, `/api/projects/${id}/number`, { number });
+    expect((await change({ customers: { [nord]: 'edit' } }, NORD, 'P-7')).status).toBe(200);
+    expect((await change({ customers: { [nord]: 'view' } }, NORD, 'P-8')).status).toBe(403);
+    expect((await change({ customers: { [nord]: 'edit' } }, SUED, 'P-9')).status).toBe(404);
+    expect((await change('admin', SUED, 'p-7')).json).toEqual({ error: 'numberKnown' });
+    expect((await change('admin', NEW, 'P-1')).status).toBe(404);
+    const [own] = (await list({ customers: { [nord]: 'view' } })).projects;
+    expect(own).toMatchObject({ id: NORD, number: 'P-7' });
+    expect(customers.labelOf(NORD, 'Nord')).toEqual({ code: '10002-P-7', name: 'Nord' });
+  });
+
+  it('come back with a backup, unless somebody else has them by now', async () => {
+    await list();
+    customers.setNumber('projects', NORD, '555', there);
+    const other = mkdtempSync(join(tmpdir(), 'strataprox-numbers-'));
+    const here = new Customers(other);
+    here.numberBack(dir, 'projects', NORD, there);
+    expect(here.numberOf('projects', NORD)).toBe('555');
+    here.setNumber('projects', OFFICE, '100003', there);
+    here.numberBack(dir, 'projects', SUED, there);
+    expect(here.numberOf('projects', SUED)).toBe('100004');
+    rmSync(other, { recursive: true, force: true });
+  });
+});

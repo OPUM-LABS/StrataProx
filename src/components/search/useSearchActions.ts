@@ -5,7 +5,7 @@ import { setExpert, useExpert } from '../../lib/expert.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { showActivity } from '../../store/activity.ts';
-import { customerName } from '../../lib/rightsText.ts';
+import { customerLabel } from '../../lib/rightsText.ts';
 import { useAccess } from '../../store/access.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
@@ -94,7 +94,10 @@ export function useSearchActions({
         return action(
           `project-${p.id}`,
           (m) => m.projects.openNamed(p.name),
-          c && access.customers.length > 1 ? customerName(c, t) : '',
+          [
+            c && access.customers.length > 1 ? customerLabel(c, t) : '',
+            access.projects[p.id]?.number ?? '',
+          ].join(' '),
           () => {
             onLibraryResult(projectLibrary().switchTo(p.id));
             onShowProject();

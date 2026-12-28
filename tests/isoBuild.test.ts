@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import type { ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -113,11 +114,17 @@ done
       },
     });
   let store = newStore();
+  let label: ProjectLabel | null = null;
   const make = (t = tool, of = join(dir, 'one')) =>
     new IsoBuilder(
       of,
       store,
-      { active: () => active, token: () => 'strataprox:secret', fingerprint: () => 'AB:CD' },
+      {
+        active: () => active,
+        token: () => 'strataprox:secret',
+        fingerprint: () => 'AB:CD',
+        label: () => label,
+      },
       (l) => logs.push(l),
       { tool: t, packer },
     );
@@ -195,6 +202,13 @@ done
     expect(image).toContain(
       '{"host":"192.0.2.5","port":8443,"token":"strataprox:secret","fingerprint":"abcd"}',
     );
+    // Named after the project, as that is called now.
+    label = { code: '10001-100001', name: 'New site' };
+    expect((await iso.state()).built!.name).toBe('proxmox-ve_9.3-1_10001-100001_new-site.iso');
+    const named = iso.file();
+    named.stream.destroy();
+    expect(named.name).toBe('proxmox-ve_9.3-1_10001-100001_new-site.iso');
+    label = null;
     // Still offered after StrataProx restarts.
     expect((await make().state()).built).toEqual(s.built);
     const file = iso.file();

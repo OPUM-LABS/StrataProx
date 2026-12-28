@@ -5,6 +5,7 @@ import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { mayMake, useAccess } from '../../store/access.ts';
+import { projectCode } from '../../lib/ownNumbers.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
@@ -48,7 +49,9 @@ export function ProjectMenu({
   const [versions, setVersions] = useState<{ id: string; name: string } | null>(null);
   const customerOf = (id: string) => {
     const c = access.customers.find((x) => x.id === access.projects[id]?.customer);
-    return access.customers.length > 1 && c ? customerName(c, t) : '';
+    return access.customers.length > 1 && c
+      ? [customerName(c, t), projectCode(c.number, access.projects[id]?.number)].join(' ').trim()
+      : '';
   };
   const dates = useDateLocale();
   const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });

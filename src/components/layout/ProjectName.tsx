@@ -2,6 +2,7 @@ import { Eye, Pencil, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { projectCode } from '../../lib/ownNumbers.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { MetaSchema } from '../../model/schema.ts';
 import { useAccess } from '../../store/access.ts';
@@ -39,8 +40,15 @@ export function ProjectName() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {customer && (
-        <span className="truncate text-xs font-semibold text-accent-700 dark:text-accent-400">
-          {customerName(customer, t)}
+        <span className="flex min-w-0 items-baseline gap-2 text-xs text-accent-700 dark:text-accent-400">
+          <span className="truncate font-semibold" title={customerName(customer, t)}>
+            {customerName(customer, t)}
+          </span>
+          {own?.number && (
+            <span className="hidden shrink-0 font-mono sm:inline" title={t.projects.numbers.both}>
+              {projectCode(customer.number, own.number)}
+            </span>
+          )}
         </span>
       )}
       <span className="flex min-w-0 items-center gap-2">

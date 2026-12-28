@@ -126,6 +126,11 @@ async function serve() {
     mode === 'deploy'
       ? new Deployments(dataDir, log, {
           projects,
+          labelOf: (id) => {
+            if (!projects.ids().includes(id)) return null;
+            customers.numberAll('projects', [id]);
+            return customers.labelOf(id, projects.nameOf(id));
+          },
           fingerprint: () => certificates.current.fingerprint,
           dhcp: new InstallDhcp(join(dataDir, 'dhcp'), log, { port }),
           isos: new IsoStore(process.env.STRATAPROX_ISOS || join(dataDir, 'isos'), log),

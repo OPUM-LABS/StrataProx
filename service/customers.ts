@@ -5,6 +5,7 @@ import { OWN_CUSTOMER, type Customer } from '../src/lib/rights.ts';
 import { withFitChange, type CustomerFit, type FitChange } from '../src/lib/customerFit.ts';
 import { CUSTOMER_LOGO_MAX } from '../src/lib/customerLogo.ts';
 import type { CustomerMail } from '../src/lib/serviceTypes.ts';
+import { isNumber, nextNumber, projectCode, sameNumber, type NumberKind, type ProjectLabel } from '../src/lib/ownNumbers.ts'; // prettier-ignore
 import { ADDRESS } from '../src/lib/mailAddress.ts';
 import { readPrivate, writeBinaryPrivate, writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
@@ -29,6 +30,11 @@ interface File {
   /** By project and by connection, the customer; missing = the own one. */
   projects: Record<string, string>;
   servers: Record<string, string>;
+  /**
+   * By customer and by project. Those of what is gone stay in here: StrataProx gives none of them
+   * to another one, as it may stand on a stick or in a folder. Missing = from before there were any.
+   */
+  numbers?: Record<NumberKind, Record<string, string>>;
 }
 
 const MAX_CUSTOMERS = 500;
@@ -63,6 +69,10 @@ export class Customers {
     this.data = read ?? { version: 1, customers: [], projects: {}, servers: {} };
     if (!this.data.customers.some((c) => c.id === OWN_CUSTOMER))
       this.data.customers.unshift({ id: OWN_CUSTOMER, name: '', createdAt: '' });
+    this.numberAll(
+      'customers',
+      this.data.customers.map((c) => c.id),
+    );
   }
 
   private save(next: File) {
@@ -83,11 +93,46 @@ export class Customers {
     });
   }
 
+  private numbers = (kind: NumberKind) => this.data.numbers?.[kind] ?? {};
+  numberOf = (kind: NumberKind, id: string): string => this.numbers(kind)[id] ?? '';
+  /** What StrataProx would give the next one. */
+  nextNumber = (kind: NumberKind) => nextNumber(kind, Object.values(this.numbers(kind)));
+  private withNumbers(kind: NumberKind, numbers: Record<string, string>) {
+    const { customers = {}, projects = {} } = this.data.numbers ?? {};
+    return { ...this.data, numbers: { customers, projects, [kind]: numbers } };
+  }
+  /** Gives a number to those of them that have none. */
+  numberAll(kind: NumberKind, ids: readonly string[]) {
+    const numbers = { ...this.numbers(kind) };
+    const without = ids.filter((id) => !numbers[id]);
+    if (without.length === 0) return;
+    for (const id of without) numbers[id] = nextNumber(kind, Object.values(numbers));
+    this.save(this.withNumbers(kind, numbers));
+  }
+  /** `there`: whether another one with this number still is; one that is gone gives it back. */
+  setNumber(kind: NumberKind, id: string, given: string, there: (id: string) => boolean) {
+    const number = given.trim();
+    if (!isNumber(number)) throw new ServiceError('input');
+    const others = Object.entries(this.numbers(kind)).filter(([x]) => x !== id);
+    const same = others.filter(([, n]) => sameNumber(n, number));
+    if (same.some(([x]) => there(x))) throw new ServiceError('numberKnown');
+    const rest = others.filter(([, n]) => !sameNumber(n, number));
+    this.save(this.withNumbers(kind, { ...Object.fromEntries(rest), [id]: number }));
+  }
+  /** What names a project outside of StrataProx. */
+  labelOf = (project: string, name: string): ProjectLabel => ({
+    code: projectCode(
+      this.numberOf('customers', this.ofProject(project)),
+      this.numberOf('projects', project),
+    ),
+    name,
+  });
+
   /** All of them, the own one first, then by name. */
   list(): (Customer & { mail?: CustomerMail; logo?: string; fit?: CustomerFit })[] {
     return this.data.customers
       .map(({ id, name, mail, logo, fit }) => ({
-        ...{ id, name },
+        ...{ id, name, number: this.numberOf('customers', id) },
         ...(mail && { mail }),
         ...(logo && { logo }),
         ...(fit && { fit }),
@@ -116,15 +161,17 @@ export class Customers {
     return wanted;
   }
 
-  add(name: string): string {
+  /** `number`: their own, else the next free one. */
+  add(name: string, number = ''): string {
     const wanted = this.nameFrom(name);
     if (this.data.customers.length >= MAX_CUSTOMERS) throw new ServiceError('input');
     const id = randomBytes(6).toString('hex');
     const createdAt = new Date(this.now()).toISOString();
-    this.save({
-      ...this.data,
-      customers: [...this.data.customers, { id, name: wanted, createdAt }],
-    });
+    const added = [...this.data.customers, { id, name: wanted, createdAt }];
+    // First: with a number that cannot be, there is no new customer either.
+    if (number.trim()) this.setNumber('customers', id, number, this.has);
+    else this.numberAll('customers', [id]);
+    this.save({ ...this.data, customers: added });
     return id;
   }
   rename(id: string, name: string) {
@@ -203,7 +250,7 @@ export class Customers {
   }
 
   /** What a backup of StrataProx has of the customers; null = nothing that can be read. */
-  static in(dir: string): Pick<File, 'customers' | 'projects' | 'servers'> | null {
+  static in(dir: string): Pick<File, 'customers' | 'projects' | 'servers' | 'numbers'> | null {
     try {
       const read: unknown = JSON.parse(readFileSync(join(dir, 'customers.json'), 'utf8'));
       return isFile(read) ? read : null;
@@ -211,12 +258,23 @@ export class Customers {
       return null;
     }
   }
-  /** Whether what is here is the same: name, mail and picture. */
-  same(theirs: Kept): boolean {
+  /** Whether what is here is the same: name, number, mail and picture. */
+  same(theirs: Kept, number?: string): boolean {
     const now = this.data.customers.find((c) => c.id === theirs.id);
     const of = (c: Kept | undefined) =>
       JSON.stringify([c?.name, c?.mail ?? null, c?.logo ?? null, c?.fit ?? null]);
-    return of(now) === of(theirs);
+    return of(now) === of(theirs) && (!number || number === this.numberOf('customers', theirs.id));
+  }
+
+  /** The number something had in a backup, unless another one has it by now. */
+  numberBack(dir: string, kind: NumberKind, id: string, there: (id: string) => boolean) {
+    const then = Customers.in(dir)?.numbers?.[kind]?.[id];
+    try {
+      if (then) this.setNumber(kind, id, String(then), there);
+    } catch {
+      // Then it gets another one.
+    }
+    this.numberAll(kind, [id]);
   }
 
   /** Takes a customer out of a backup, under the same ID; one that is here gets what it had then. */
@@ -243,6 +301,7 @@ export class Customers {
         ? this.data.customers.map((c) => (c.id === id ? next : c))
         : [...this.data.customers, next],
     });
+    this.numberBack(dir, 'customers', id, this.has);
     if (theirs.mail) this.setMail(id, theirs.mail);
     if (!theirs.logo) return rmSync(join(this.logos, id), { force: true });
     try {
@@ -259,7 +318,7 @@ export class Customers {
     const rest = (list: Record<string, string>) =>
       Object.fromEntries(Object.entries(list).filter(([, c]) => c !== id));
     this.save({
-      version: 1,
+      ...this.data,
       customers: this.data.customers.filter((c) => c.id !== id),
       projects: rest(this.data.projects),
       servers: rest(this.data.servers),

@@ -1,3 +1,4 @@
+import { plainName, type ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { gzipSync } from 'node:zlib';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 
@@ -25,6 +26,8 @@ export interface ReaderTarget {
   fingerprint: string;
   /** The tag of the network StrataProx is reached in; null = untagged. */
   vlan: number | null;
+  /** Shown on the screen: a stick does not say of which project it is. */
+  label?: ProjectLabel | null;
 }
 
 const init = `#!/bin/sh
@@ -42,7 +45,8 @@ const read = `#!/bin/bash
 # StrataProx: reads this machine, reports it, and says how it goes on. It writes to no disk.
 cd /strataprox || exit 0
 say() { echo; echo "===== StrataProx ====="; printf '%s\\n' "$@"; echo "======================"; echo; }
-say "Reading this machine. Nothing on its disks is changed."
+project=$(cat ./project 2>/dev/null)
+say \${project:+"$project"} "Reading this machine. Nothing on its disks is changed."
 timeout 180 bash ./collect.sh --out /run/strataprox.json
 if [ ! -s /run/strataprox.json ]; then
   say "This machine could not be read. It goes on with the installer."
@@ -66,7 +70,7 @@ result=$?
 for link in "\${tagged[@]}"; do dhclient -r "$link" >/dev/null 2>&1; ip link del "$link" 2>/dev/null; done
 case $result in
   10)
-    say "StrataProx has read this machine. Nothing was changed." \\
+    say \${project:+"$project"} "StrataProx has read this machine. Nothing was changed." \\
       "It switches itself off now. You can take the stick out and start the next one."
     sleep 5; sync; echo o > /proc/sysrq-trigger; sleep 60 ;;
   3) say "Something with another certificate answers as StrataProx: nothing was sent." \\
@@ -136,7 +140,8 @@ const PROGRAM = 0o100755;
 const FILE = 0o100600;
 
 /** The archive for the ISO, to be loaded after the installer's own. */
-export function readerImage({ host, port, token, fingerprint, vlan }: ReaderTarget): Buffer {
+export function readerImage(target: ReaderTarget): Buffer {
+  const { host, port, token, fingerprint, vlan, label } = target;
   const config = {
     ...{ host, port, token },
     fingerprint: fingerprint.replaceAll(':', '').toLowerCase(),
@@ -144,6 +149,7 @@ export function readerImage({ host, port, token, fingerprint, vlan }: ReaderTarg
   const files: Record<string, string> = {
     ...{ hook, 'send.py': send, 'config.json': JSON.stringify(config) },
     ...{ 'collect.sh': COLLECTOR_SCRIPT, vlan: vlan === null ? '' : String(vlan) },
+    project: label ? `Project ${label.code} ${plainName(label.name)}`.trim() : '',
   };
   return gzipSync(
     cpio([

@@ -11,6 +11,7 @@ import { LINE_GO } from '../../lib/lineHelpGo.ts';
 import { goToPart } from '../../lib/places.ts';
 import { showField } from '../../lib/focusField.ts';
 import { homeEvents, type HomeItem } from '../../lib/projectHome.ts';
+import { projectCode } from '../../lib/ownNumbers.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { urgencyOf } from '../../lib/verdict.ts';
 import { useAccess } from '../../store/access.ts';
@@ -43,6 +44,7 @@ export function HomeView() {
   const { activeId } = useLibraryIndex();
   const access = useAccess();
   const customer = access.customers.find((x) => x.id === access.projects[activeId]?.customer);
+  const number = access.projects[activeId]?.number;
   const whose = access.customers.length > 1 ? customer : undefined;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -60,6 +62,12 @@ export function HomeView() {
               <a href={toHash({ view: 'customers', customer: whose.id })} className={linked}>
                 {customerName(whose, t)}
               </a>
+              {' · '}
+            </>
+          )}
+          {number && (
+            <>
+              {t.projects.numbers.of(projectCode(customer?.number, number))}
               {' · '}
             </>
           )}

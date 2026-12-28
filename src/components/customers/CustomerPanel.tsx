@@ -7,12 +7,14 @@ import { accessState, unlock } from '../../lib/accessApi.ts';
 import {
   customerLeaves,
   customers as allCustomers,
+  numberCustomer,
   renameCustomer,
   setCustomerLogo,
   setCustomerMail,
 } from '../../lib/customerApi.ts';
 import { customerRight, projectRight, OWN_CUSTOMER, type Rights } from '../../lib/rights.ts';
 import { customerLogo } from '../../lib/logoPicture.ts';
+import { isNumber } from '../../lib/ownNumbers.ts';
 import { customerName } from '../../lib/rightsText.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -22,6 +24,7 @@ import { serviceProjects } from '../../store/serviceProjects.ts';
 import { ProofForm } from '../access/ProofForm.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { CustomerLogo } from './CustomerLogo.tsx';
+import { NumberField } from './NumberField.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -51,8 +54,11 @@ export function CustomerPanel({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const why = useCallback(
-    (e: unknown) => setError(errors[e instanceof ServiceFailure ? e.code : 'offline']),
-    [errors],
+    (e: unknown) => {
+      const code = e instanceof ServiceFailure ? e.code : 'offline';
+      setError(code === 'known' ? c.known : errors[code]);
+    },
+    [errors, c],
   );
   const load = useCallback(async () => {
     try {
@@ -95,7 +101,19 @@ export function CustomerPanel({
           {c.saved}
         </p>
       )}
-      <Rename key={customer.name} name={customer.name} onSave={(n) => run(renameCustomer(id, n))} />
+      <Rename
+        key={`${customer.name} ${customer.number}`}
+        name={customer.name}
+        number={customer.number ?? ''}
+        onSave={(n, number) =>
+          run(
+            (async () => {
+              if (number !== customer.number) await numberCustomer(id, number);
+              if (n !== customer.name) await renameCustomer(id, n);
+            })(),
+          )
+        }
+      />
       <Logo customer={customer} name={name} onSave={(p) => run(setCustomerLogo(id, p))} />
       <Part title={c.people}>
         {people.length === 0 ? (
@@ -223,15 +241,25 @@ function Logo({
   );
 }
 
-function Rename({ name, onSave }: { name: string; onSave: (name: string) => void }) {
+function Rename({
+  name,
+  number,
+  onSave,
+}: {
+  name: string;
+  number: string;
+  onSave: (name: string, number: string) => void;
+}) {
   const c = useT().projects.customers;
   const [draft, setDraft] = useState(name);
+  const [own, setOwn] = useState(number);
+  const [wanted, wantedNumber] = [draft.trim(), own.trim()];
   return (
     <form
       className="flex flex-wrap items-end gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(draft.trim());
+        onSave(wanted, wantedNumber);
       }}
     >
       <Field label={c.rename} className="w-80 max-w-full">
@@ -246,7 +274,16 @@ function Rename({ name, onSave }: { name: string; onSave: (name: string) => void
           />
         )}
       </Field>
-      <Button type="submit" disabled={!draft.trim() || draft.trim() === name}>
+      <NumberField kind="customers" value={own} onChange={setOwn} />
+      <Button
+        type="submit"
+        disabled={
+          // The own one needs no name.
+          (!wanted && name !== '') ||
+          !isNumber(wantedNumber) ||
+          (wanted === name && wantedNumber === number)
+        }
+      >
         {c.save}
       </Button>
     </form>

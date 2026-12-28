@@ -38,11 +38,12 @@ function projectDeed(asked: Asked, path: string, given: Given): Said {
     const one = projects.deletedProjects().find((d) => d.key === key);
     return one && of(one.id, what === 'purge' ? 'projectPurged' : 'projectBack', one.name);
   }
-  const [, id, action] = /^([0-9a-f-]{36})(?:\/(remove|restore|mark))?$/.exec(path) ?? [];
+  const [, id, action] = /^([0-9a-f-]{36})(?:\/(remove|restore|mark|number))?$/.exec(path) ?? [];
   if (!id) return undefined;
   if (action === 'remove') return of(id, 'projectDeleted');
   if (action === 'restore')
     return { ...of(id, 'versionRestored'), detail: String(Number(given.revision)) };
+  if (action === 'number') return { ...of(id, 'projectNumbered'), detail: text(given, 'number') };
   if (action === 'mark') return { ...of(id, 'versionNamed'), detail: text(given, 'name') };
   const next = parseProjectFile(text(given, 'text'));
   const name = next.ok ? next.project.config.meta.name : projects.nameOf(id);
@@ -139,6 +140,8 @@ function customerDeed({ customers, projects, servers }: Asked, path: string, giv
       return null;
     case 'rename':
       return { event: 'customerRenamed', customer: id, about: customers.nameOf(id), detail: text(given, 'name') }; // prettier-ignore
+    case 'number':
+      return { event: 'customerNumbered', customer: id, about: customers.nameOf(id), detail: text(given, 'number') }; // prettier-ignore
     case 'project': {
       const project = text(given, 'project');
       return { event: 'projectMoved', project, projectName: projects.nameOf(project), customer: id }; // prettier-ignore

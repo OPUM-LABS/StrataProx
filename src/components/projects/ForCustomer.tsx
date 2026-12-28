@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { customerName } from '../../lib/rightsText.ts';
+import { customerLabel } from '../../lib/rightsText.ts';
 import { customerForNew, makesFor, useAccess, workFor } from '../../store/access.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -31,7 +31,7 @@ export function ForCustomer({ onChange }: { onChange?: (customer: string) => voi
         >
           {may.map((c) => (
             <option key={c.id} value={c.id}>
-              {customerName(c, t)}
+              {customerLabel(c, t)}
             </option>
           ))}
         </select>

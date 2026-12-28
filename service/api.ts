@@ -52,6 +52,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   noAnswer: 502,
   otherHostKey: 409,
   known: 409,
+  numberKnown: 409,
   busy: 409,
   stopped: 409,
   notFound: 404,
@@ -365,7 +366,8 @@ function projectApi(
   const shown = <T extends ProjectInfo>({ by: who, ...info }: T) => ({
     ...info,
     ...(who && scope.notes(info.id) && { by: who }),
-    ...{ customer: customerOf(info.id), right: scope.project(info.id) ?? undefined },
+    ...{ customer: customerOf(info.id), number: customers.numberOf('projects', info.id) },
+    right: scope.project(info.id) ?? undefined,
   });
   /** Of projects they may not see, they hear no more than that there are some. */
   const fitFor = (customer: string, fit: CustomerFit | undefined): CustomerFit | undefined => {
@@ -382,6 +384,11 @@ function projectApi(
   if (path === '') {
     if (given) return null;
     const { projects, deleted, purged, version, service } = p.list();
+    // Those from before there were numbers, in the order somebody would look for them.
+    customers.numberAll(
+      'projects',
+      [...projects].sort((a, b) => a.name.localeCompare(b.name)).map((x) => x.id),
+    );
     const mine = projects.filter((x) => scope.project(x.id));
     return json(200, {
       ...{ service, version: `${version}:${customers.changes}:${scope.stamp}`, build, me },
@@ -397,8 +404,8 @@ function projectApi(
       customers: customers
         .list()
         .filter((c) => scope.seesCustomer(c.id))
-        .map(({ id, name, logo, fit }) => ({
-          ...{ id, name, logo, fit: fitFor(id, fit) },
+        .map(({ id, name, number, logo, fit }) => ({
+          ...{ id, name, number, logo, fit: fitFor(id, fit) },
           right: scope.customer(id) ?? undefined,
         })),
     });
@@ -425,7 +432,8 @@ function projectApi(
     return json(200, {});
   }
   const [, id, action, n] =
-    /^([0-9a-f-]{36})(?:\/(remove|revisions|restore|mark)(?:\/(\d{1,9}))?)?$/.exec(path) ?? [];
+    /^([0-9a-f-]{36})(?:\/(remove|revisions|restore|mark|number)(?:\/(\d{1,9}))?)?$/.exec(path) ??
+    [];
   if (!id || (n && action !== 'revisions')) return null;
   const isNew = !p.ids().includes(id);
   const right = scope.project(id);
@@ -458,6 +466,12 @@ function projectApi(
       throw new ServiceError('denied');
   }
 
+  if (action === 'number') {
+    if (isNew) throw new ServiceError('notFound');
+    const there = new Set([...p.ids(), ...p.deletedProjects().map((x) => x.id)]);
+    customers.setNumber('projects', id, textIn(given, 'number'), (x) => there.has(x));
+    return json(200, {});
+  }
   if (action === 'mark') return json(200, p.mark(id, textIn(given, 'name')));
   if (base !== null && !Number.isInteger(base)) throw new ServiceError('input');
   const r =
@@ -471,7 +485,10 @@ function projectApi(
           : p.restore(id, base, Number(given.revision), by)
         : p.save(id, base, textIn(given, 'text'), { tag: textIn(given, 'tag'), by });
   if (!r) throw new ServiceError('input');
-  if (making) customers.giveProject(id, customer);
+  if (making) {
+    customers.giveProject(id, customer);
+    customers.numberAll('projects', [id]);
+  }
   // What an administrator connected for it is this customer's from now on.
   if (scope.admin && 'revision' in r)
     for (const s of p.connections(id))

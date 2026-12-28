@@ -59,8 +59,8 @@ export const projects = {
     chooseOther: 'Now choose the other one.',
     pick: 'Choose',
     chosen: 'Chosen',
-    find: 'Find a project',
-    notFound: (name: string) => `No project has “${name}” in its name.`,
+    find: 'Find by name or number',
+    notFound: (name: string) => `No project has “${name}” in its name or number.`,
     states: { planned: 'Planned', building: 'Being set up', running: 'Running' },
     change: (name: string) => `Change: ${name}`,
     goOn: 'Go on',
@@ -132,6 +132,15 @@ export const projects = {
   },
   /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
   /** Whose the projects are; only where several customers are looked after. */
+  numbers: {
+    customers: 'Customer number',
+    projects: 'Project number',
+    both: 'Customer number and project number',
+    of: (code: string) => `No. ${code}`,
+    hint: 'Filled in by StrataProx. Type your own if you have numbers already.',
+    wrong: (max: number) => `Up to ${max} digits or letters, and hyphens in between.`,
+    change: (name: string) => `Change the name or number of ${name}`,
+  },
   customers: {
     title: 'Customers and projects',
     forWhom: 'For which customer?',

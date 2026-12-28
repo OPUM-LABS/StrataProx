@@ -4,8 +4,15 @@ import { postJson, readJson } from './serviceApi.ts';
 /** Customers of the self-hosted edition, for administrators. */
 export const customers = async () =>
   (await readJson<{ customers: CustomerState[] }>('customers')).customers;
-export const addCustomer = async (name: string) =>
-  (await postJson<{ id: string }>('customers/add', { name })).id;
+/** The number StrataProx would give the next one. */
+export const nextCustomerNumber = async () => (await readJson<{ next: string }>('customers')).next;
+/** `number` '' = as StrataProx gives it. */
+export const addCustomer = async (name: string, number = '') =>
+  (await postJson<{ id: string }>('customers/add', { name, number })).id;
+export const numberCustomer = (id: string, number: string) =>
+  postJson('customers/number', { id, number });
+export const numberProject = (id: string, number: string) =>
+  postJson(`projects/${id}/number`, { number });
 export const renameCustomer = (id: string, name: string) =>
   postJson('customers/rename', { id, name });
 /** Moves a project to another customer, with the connections only it uses. */

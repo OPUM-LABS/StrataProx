@@ -1,4 +1,5 @@
 import type { Ended } from './activity.ts';
+import { isoName, type ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   createReadStream,
@@ -41,6 +42,8 @@ export interface IsoInputs {
   fingerprint: () => string;
   /** Whether there is a deployment; the ISO belongs to it. */
   active: () => boolean;
+  /** Whose it is; none in most tests. */
+  label?: (() => ProjectLabel | null) | undefined;
 }
 
 export class IsoBuilder {
@@ -120,9 +123,11 @@ export class IsoBuilder {
       offered: tool ? await this.store.offered() : null,
       ...this.store.state(),
       building: this.building,
-      built: this.built,
+      built: this.built && { ...this.built, name: this.name(this.built.from) },
     };
   }
+  /** With the numbers and the name of now: the file is only named when it is downloaded. */
+  private name = (from: string) => isoName(from, this.inputs.label?.() ?? null);
 
   download(name: string) {
     this.check();
@@ -215,7 +220,7 @@ export class IsoBuilder {
       rmSync(tmp, { recursive: true, force: true });
       this.building = null;
       this.built = {
-        name: `${name.replace(/\.iso$/, '')}-strataprox.iso`,
+        name: this.name(name),
         size: statSync(out).size,
         at: new Date().toISOString(),
         url: base,
@@ -252,6 +257,7 @@ export class IsoBuilder {
       token: this.inputs.token(),
       fingerprint: this.inputs.fingerprint(),
       vlan,
+      label: this.inputs.label?.() ?? null,
     }) }; // prettier-ignore
     for (const [path, data] of Object.entries(files)) {
       // As it came out of the ISO it cannot be written.
@@ -282,6 +288,10 @@ export class IsoBuilder {
     this.check();
     const out = join(this.dir, OUTPUT);
     if (!this.built || !existsSync(out)) throw new ServiceError('notFound');
-    return { stream: createReadStream(out), size: statSync(out).size, name: this.built.name };
+    return {
+      stream: createReadStream(out),
+      size: statSync(out).size,
+      name: this.name(this.built.from),
+    };
   }
 }

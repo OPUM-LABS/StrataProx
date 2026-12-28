@@ -219,7 +219,13 @@ export class Restore {
       // Of the own one only what was set for it.
       if (own && !c.mail && !c.logo) return [];
       const left = !known && Object.entries(theirs!.projects).some(([p, x]) => x === c.id && gone.has(p)); // prettier-ignore
-      const state = !known ? (left ? 'gone' : 'new') : customers.same(c) ? 'same' : 'different';
+      const state = !known
+        ? left
+          ? 'gone'
+          : 'new'
+        : customers.same(c, theirs?.numbers?.customers[c.id])
+          ? 'same'
+          : 'different';
       return [{ id: c.id, name: c.name, state }];
     });
     const list = Servers.in(dir);
@@ -350,7 +356,10 @@ export class Restore {
           }
           projects.takeBack(p.id, file, join(dir, 'projects', 'history', p.id), by, withIds);
           // Who may see one that is here is a matter of today.
-          if (!p.hereAt) customers.giveProject(p.id, whose);
+          if (p.hereAt) return;
+          customers.giveProject(p.id, whose);
+          const there = new Set(projects.ids());
+          customers.numberBack(dir, 'projects', p.id, (x) => there.has(x));
         });
         if (ok) done.counts.projects++;
       }

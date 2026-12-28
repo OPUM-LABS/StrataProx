@@ -21,6 +21,7 @@ administrators the settings.
 | ---------------------------------- | ------------------------------------------------------------------- |
 | start a project for them           | **New project** on their page                                       |
 | give them a project that is there  | **Move to another customer** on its card. Its connections go along. |
+| change their number                | **Settings** on their page                                          |
 | let somebody see only their things | [Settings → People](login.md#several-people)                        |
 | show their logo                    | **Settings** on their page → **Logo**                               |
 | send them a report every night     | **Settings** on their page. It says nothing about anybody else.     |
@@ -28,6 +29,18 @@ administrators the settings.
 
 The logo can be a PNG, JPG, WebP or SVG of any size. The browser makes a small picture of it. It is
 shown in StrataProx only; the documents carry [your own logo](own-logo.md) or the mark of StrataProx.
+
+### Numbers
+
+Every customer and every project has a number, so two projects with the same name cannot be mixed up. StrataProx fills
+them in: customers from `10001`, projects from `100001`. The length tells which is which.
+
+You have numbers of your own? Type them over: for a customer when you add them or in their **Settings**, for a project with
+the pencil on its card. Up to 10 digits or letters, with hyphens in between. The next ones then count on from the highest
+one. A number belongs to one customer or project only.
+
+You find them in the search, and both together, such as `10001-100001`, on the page of a project, in the name of the
+[installer ISO](install-proxmox-ve.md) and on the screen of a server that starts from it.
 
 ### Files
 

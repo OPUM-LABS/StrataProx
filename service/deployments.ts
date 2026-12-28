@@ -66,6 +66,7 @@ export class Deployments {
         return d?.state() ? { secret: d.auto.secret, iso: d.iso } : null;
       },
       deployed: () => [...this.made.keys()],
+      label: options.labelOf,
       ...(options.isoTool && { isoTool: options.isoTool }),
       ...(options.isoPacker && { isoPacker: options.isoPacker }),
       ...(options.now && { now: options.now }),
@@ -110,6 +111,7 @@ export class Deployments {
   private make = (id: string) =>
     new ProjectDeployment(join(this.root, id), this.log, {
       ...this.options,
+      label: () => this.options.labelOf?.(id) ?? null,
       read: {
         secret: () => this.readings.secretOf(id),
         machine: (macs) => this.readings.machine(id, macs),

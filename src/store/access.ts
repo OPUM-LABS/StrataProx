@@ -10,7 +10,7 @@ import { hasService, me } from '../lib/service.ts';
 export interface Access {
   customers: (Customer & { right?: Right })[];
   /** By project; one that is missing is only in this browser, so it is one's own. */
-  projects: Record<string, { right: Right; customer: string; open: string[] }>;
+  projects: Record<string, { right: Right; customer: string; number?: string; open: string[] }>;
   /** Who else may be there: people have names only then. */
   known: boolean;
 }

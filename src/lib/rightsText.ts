@@ -6,6 +6,12 @@ import type { CustomerState, UserRole } from './serviceTypes.ts';
 export const customerName = (c: { id: string; name: string }, t: Messages): string =>
   c.name || (c.id === OWN_CUSTOMER ? t.projects.customers.own : c.id);
 
+/** The same with the number in front, where one is chosen from a list. */
+export const customerLabel = (
+  c: { id: string; name: string; number?: string | undefined },
+  t: Messages,
+): string => [c.number, customerName(c, t)].filter(Boolean).join(' · ');
+
 /** What somebody may do, in one line. Pure. */
 export function rightsText(
   role: UserRole,

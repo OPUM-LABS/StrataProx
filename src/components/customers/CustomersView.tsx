@@ -14,6 +14,7 @@ import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { CustomerLogo } from './CustomerLogo.tsx';
 import { CustomerView } from './CustomerView.tsx';
+import { OwnNumber } from './OwnNumber.tsx';
 import { NewCustomer } from './NewCustomer.tsx';
 import { useCustomerCards } from './useCustomerCards.ts';
 
@@ -113,7 +114,9 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
   const standing = (x: (typeof all)[number]) => (x.ends > 0 ? 'needs' : standingOf(x.cards));
   const count = (s: Standing) => all.filter((x) => standing(x) === s).length;
   const wanted = find.trim().toLowerCase();
-  const shown = all.filter((x) => x.name.toLowerCase().includes(wanted));
+  const shown = all.filter((x) =>
+    `${x.customer.number ?? ''} ${x.name}`.toLowerCase().includes(wanted),
+  );
   return (
     <>
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -176,6 +179,8 @@ function All({ onOpen }: Pick<Props, 'onOpen'>) {
                   <span className="min-w-0">
                     <span className="block text-base font-semibold wrap-anywhere">{name}</span>
                     <span className="block text-sm text-slate-600 dark:text-slate-400">
+                      <OwnNumber kind="customers" number={customer.number} />
+                      {customer.number && ' · '}
                       {cs.projects(cards.length)}
                     </span>
                   </span>

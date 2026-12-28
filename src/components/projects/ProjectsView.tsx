@@ -2,7 +2,7 @@ import { ArrowRight, Building2, ChevronRight, Columns2, FolderInput, Plus } from
 import { useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { OWN_CUSTOMER } from '../../lib/rights.ts';
-import { customerName } from '../../lib/rightsText.ts';
+import { customerLabel, customerName } from '../../lib/rightsText.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { mayMake, useAccess, workFor } from '../../store/access.ts';
 import { toHash, type Route } from '../../lib/routes.ts';
@@ -19,6 +19,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { CustomerLogo } from '../customers/CustomerLogo.tsx';
+import { OwnNumber } from '../customers/OwnNumber.tsx';
 import { NewCustomer } from '../customers/NewCustomer.tsx';
 import { DeletedProjects } from './DeletedProjects.tsx';
 import { OrphanDeployments } from './OrphanDeployments.tsx';
@@ -76,12 +77,14 @@ export function ProjectsView({
   );
   const nameOf = (id: string) => {
     const c = access.customers.find((x) => x.id === access.projects[id]?.customer);
-    return c ? customerName(c, all) : '';
+    return c ? customerLabel(c, all) : '';
   };
   const many = projects.length >= MANY || access.customers.length >= MANY;
   const shown = many
     ? projects.filter((e) =>
-        `${e.name} ${nameOf(e.id)}`.toLowerCase().includes(find.trim().toLowerCase()),
+        `${e.name} ${access.projects[e.id]?.number ?? ''} ${nameOf(e.id)}`
+          .toLowerCase()
+          .includes(find.trim().toLowerCase()),
       )
     : projects;
   const here = projects.filter((e) => local.includes(e.id));
@@ -226,6 +229,7 @@ export function ProjectsView({
                       {name}
                     </a>
                   </h2>
+                  <OwnNumber kind="customers" number={c.number} />
                   <span className="text-sm text-slate-600 dark:text-slate-400">
                     {cs.projects(own.length)}
                   </span>

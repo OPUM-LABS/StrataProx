@@ -104,6 +104,8 @@ export type ServiceErrorCode =
   | 'address'
   | 'noAnswer'
   | 'known'
+  /** The number of another customer or project. */
+  | 'numberKnown'
   | 'notFound'
   | 'busy'
   /** Somebody stopped it before it was over. */
@@ -265,6 +267,8 @@ export interface ProjectInfo {
   tag?: string;
   /** Whose it is. */
   customer?: string;
+  /** Its own number (ownNumbers.ts). */
+  number?: string;
   /** What whoever asks may do with it. */
   right?: Right;
   /** Who has it open right now, without whoever asks. */

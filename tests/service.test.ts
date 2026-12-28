@@ -351,10 +351,10 @@ describe('the self-hosted service', TIMEOUT, () => {
       {
         me: { name: 'admin', role: 'admin' },
         whole: true,
-        customers: [{ id: 'own', name: '', right: 'edit' }],
+        customers: [{ id: 'own', name: '', number: '10001', right: 'edit' }],
         service: expect.stringMatching(/^[0-9a-f]{16}$/) as string,
         version: expect.any(String) as string,
-        projects: [expect.objectContaining({ id, revision: 1 })],
+        projects: [expect.objectContaining({ id, revision: 1, number: '100001' })],
         deleted: [],
         purged: [],
         build: expect.any(String),

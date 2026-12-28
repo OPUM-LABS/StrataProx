@@ -550,6 +550,7 @@ export const service: Translation<typeof en> = {
     noAnswer: 'Dort antwortet kein SSH-Server.',
     known:
       'Dieser Server ist schon verbunden. Ist er nicht in der Liste, schau unter „Für andere Projekte verbunden“.',
+    numberKnown: 'Diese Nummer ist schon vergeben.',
     notFound: 'StrataProx kennt diesen Server nicht mehr.',
     busy: 'Auf diesem Server läuft schon etwas.',
     input: 'StrataProx nimmt das nicht an.',

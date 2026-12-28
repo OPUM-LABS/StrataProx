@@ -552,6 +552,7 @@ export const service = {
       'The server shows another fingerprint than the one you confirmed. If it was installed again, connect it once more with “Connect a server”.',
     known:
       'This server is connected already. If it is not in the list, look under “Connected for other projects”.',
+    numberKnown: 'Another one has this number already.',
     notFound: 'StrataProx does not know this server any more.',
     busy: 'Something is running on this server already.',
     input: 'StrataProx does not accept this.',

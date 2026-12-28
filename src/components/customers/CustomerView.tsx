@@ -21,6 +21,7 @@ import { Button } from '../ui/Button.tsx';
 import { ClustersTogether } from './ClustersTogether.tsx';
 import { CustomerLogo } from './CustomerLogo.tsx';
 import { CustomerPanel } from './CustomerPanel.tsx';
+import { OwnNumber } from './OwnNumber.tsx';
 import { useCustomerCards, type CustomerProject } from './useCustomerCards.ts';
 
 const EVENTS = 8;
@@ -85,7 +86,11 @@ export function CustomerView({
         <CustomerLogo customer={customer} name={name} size="large" />
         <div className="min-w-0 flex-1 basis-60">
           <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{name}</h1>
-          <p className={`mt-1 ${muted}`}>{cs.projects(now.length)}</p>
+          <p className={`mt-1 ${muted}`}>
+            <OwnNumber kind="customers" number={customer.number} />
+            {customer.number && ' · '}
+            {cs.projects(now.length)}
+          </p>
         </div>
         {customer.right === 'edit' && (
           <Button

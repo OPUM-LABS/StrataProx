@@ -17,6 +17,7 @@ import {
   PBS_SECRET_TAG,
   renderClusterScript,
 } from '../src/engine/clusterScript.ts';
+import type { ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import {
   deployInstaller,
@@ -154,6 +155,10 @@ export interface Options {
   isoPacker?: string;
   /** The Proxmox VE ISOs kept for every project; by default next to the deployments. */
   isos?: IsoStore;
+  /** What a project is called in its ISO. */
+  labelOf?: (project: string) => ProjectLabel | null;
+  /** That of this deployment. */
+  label?: () => ProjectLabel | null;
   /** What was read of its servers before (readings.ts). */
   read?: { secret: () => string | null; machine: (macs: readonly string[]) => ReadMachine | null };
   /** The installer's DHCP server, one for all deployments; none in the tests that need none. */
@@ -283,6 +288,7 @@ export class ProjectDeployment {
       fingerprint = () => '',
       now = Date.now,
       isoTool,
+      label,
       isoPacker,
       isos,
       dhcp,
@@ -331,6 +337,7 @@ export class ProjectDeployment {
         active: () => this.stored !== null,
         token: () => this.auto.state().token,
         fingerprint,
+        label,
       },
       log,
       { ...(isoTool && { tool: isoTool }), ...(isoPacker && { packer: isoPacker }) },

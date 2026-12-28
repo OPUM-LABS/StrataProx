@@ -105,6 +105,8 @@ export const journal = {
     customerAdded: (a: string) => `Added a customer${about(a)}`,
     customerRemoved: (a: string) => `Customer has left, everything of theirs deleted${about(a)}`,
     customerRenamed: (a: string, d: string) => `Renamed a customer: ${a} is now ${d}`,
+    customerNumbered: (a: string, d: string) =>
+      `Changed the number of the customer${about(a)}, now ${d}`,
     customerMail: () => 'Changed who gets the nightly report of the customer',
     customerLogo: () => 'Changed the logo of the customer',
     fitChanged: () =>
@@ -116,6 +118,7 @@ export const journal = {
     connectionMoved: (a: string) => `Moved a connection to this customer${about(a)}`,
     projectAdded: (a: string) => `Added a project${about(a)}`,
     projectChanged: (a: string) => `Changed ${a}`,
+    projectNumbered: (a: string, d: string) => `Changed the number of ${a}, now ${d}`,
     projectDeleted: (a: string) => `Deleted a project${about(a)}`,
     versionNamed: (a: string, d: string) => `Kept a version of ${a}: ${d}`,
     versionRestored: (a: string, d: string) => `Went back to version ${d} of ${a}`,

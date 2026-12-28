@@ -265,6 +265,9 @@ describe('what the ISO gets beside Proxmox’s own files', () => {
       expect(of(name), name).not.toMatch(/\b(dd|mkfs|wipefs|sgdisk|parted|zpool|mount)\b/);
     }
     expect(of('vlan')).toBe('20');
+    expect(of('project')).toBe('');
+    const named = gunzipSync(readerImage({ ...target, label: { code: '10001-100001', name: 'Zürich "2"' } })).toString('latin1'); // prettier-ignore
+    expect(named).toContain('Project 10001-100001 Zurich 2');
     expect(JSON.parse(of('config.json'))).toEqual({ ...target, vlan: undefined, fingerprint: 'abcd' }); // prettier-ignore
   });
 

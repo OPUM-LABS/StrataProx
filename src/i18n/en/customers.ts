@@ -11,8 +11,8 @@ export const customers = {
       : unsure > 0
         ? `Nothing wrong found, but not everything is known of ${unsure} ${unsure === 1 ? 'customer' : 'customers'}`
         : 'No customer needs you now',
-  find: 'Search customers',
-  notFound: (what: string) => `No customer is called “${what}”.`,
+  find: 'Search by name or number',
+  notFound: (what: string) => `No customer has “${what}” as name or number.`,
   first:
     'So far everything is your own. Add a customer, then move their projects to them on the page “Projects”.',
   onlyService: 'Customers are there in the self-hosted StrataProx only.',
@@ -31,7 +31,8 @@ export const customers = {
   projects: 'Projects',
   events: 'What happened last',
   settings: 'Settings',
-  settingsText: 'Name, logo, who has access, and the nightly report. Only administrators see this.',
+  settingsText:
+    'Name, number, logo, who has access, and the nightly report. Only administrators see this.',
   logo: {
     title: 'Logo',
     choose: 'Choose a picture',

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { bareFacts, sameMachine } from '../src/engine/bareServers.ts';
 import { reportedFrom } from '../src/engine/reportedNetwork.ts';
 import { readCollectorFile } from '../src/engine/collector.ts';
@@ -52,6 +53,7 @@ export interface ReadingOptions {
   deployment: (project: string) => { secret: string; iso: IsoBuilder } | null;
   /** The projects with a deployment. */
   deployed: () => string[];
+  label?: ((project: string) => ProjectLabel | null) | undefined;
   isoTool?: string;
   isoPacker?: string;
   now?: () => number;
@@ -164,6 +166,7 @@ export class Readings {
         {
           active: () => this.stored.has(id),
           token: () => `strataprox:${this.need(id).secret}`,
+          label: () => this.options.label?.(id) ?? null,
           fingerprint,
         },
         this.log,

@@ -3,7 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import { makeBackup } from '../../lib/backupApi.ts';
 import { BACKUP_PARTS, type BackupPart } from '../../lib/backupTypes.ts';
 import { customers as customerList } from '../../lib/customerApi.ts';
-import { customerName } from '../../lib/rightsText.ts';
+import { customerLabel } from '../../lib/rightsText.ts';
 import type { CustomerState } from '../../lib/serviceTypes.ts';
 import { Button } from '../ui/Button.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -122,7 +122,7 @@ export function MakeForm({
                           checked={ids.every((id) => projects.has(id))}
                           onChange={(e) => setProjects(toggle(projects, ids, e.target.checked))}
                         />
-                        {customerName(c, T)}
+                        {customerLabel(c, T)}
                       </label>
                       {c.projects.map((p) => (
                         <label key={p.id} className="flex cursor-pointer items-start gap-2.5 pl-6">

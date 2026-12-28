@@ -32,6 +32,8 @@ export interface Customer {
   id: string;
   /** '' = the own one, as long as nobody named it. */
   name: string;
+  /** Theirs alone (ownNumbers.ts); missing = from a StrataProx without numbers. */
+  number?: string | undefined;
   /** Names the version of their logo; missing = there is none. */
   logo?: string | undefined;
   /** How their clusters get along. */

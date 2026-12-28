@@ -29,7 +29,7 @@ const LOOK = [
   /^\/api\/snippets$/,
 ];
 const EDIT = [
-  new RegExp(`^/api/projects/${ID}(/(remove|restore|mark))?$`),
+  new RegExp(`^/api/projects/${ID}(/(remove|restore|mark|number))?$`),
   /^\/api\/projects\/deleted\/[0-9A-Za-z-]{1,80}\/restore$/,
   // Whether they may change this customer is asked there.
   /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/,

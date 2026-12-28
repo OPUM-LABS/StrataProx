@@ -37,6 +37,9 @@ Later, in the [deployment](new-servers.md), the same stick
 management port and its boot disks.
 
 > [!CAUTION]
+> The ISO is for this project only. Its file name and the screen of the server show the [numbers](projects.md#numbers)
+> of the customer and the project.
+>
 > Keep the ISO to yourself. Whoever has it can read the token in it.
 
 ## RAID controllers
