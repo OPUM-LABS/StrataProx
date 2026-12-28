@@ -50,6 +50,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | find an older version of a project, or a deleted one               | [Projects](docs/projects.md)                                          |
 | compare my running servers with the plan                           | [Read servers](docs/read-servers.md)                                  |
 | set up new servers from the app                                    | [Set up new servers](docs/new-servers.md)                             |
+| take the hardware of empty servers into the design                 | [Read servers without Proxmox VE](docs/read-empty-servers.md)         |
 | install Proxmox VE on empty machines                               | [Install Proxmox VE](docs/install-proxmox-ve.md)                      |
 | give those machines addresses, as there is no DHCP server          | [DHCP for the installer](docs/dhcp.md)                                |
 | build a customer's cluster at my place, in a copy of their network | [Build a customer's cluster in staging](docs/customer-staging.md)     |

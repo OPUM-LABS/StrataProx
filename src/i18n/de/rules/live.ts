@@ -43,6 +43,15 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern; geschieht das schon, akzeptieren.',
   },
+  'live.raid': {
+    label: 'ZFS und Ceph bekommen jede Disk einzeln',
+    title: (n) =>
+      n === 1
+        ? 'Ein RAID-Controller steht zwischen den Disks und ZFS oder Ceph'
+        : `Auf ${n} Servern stehen RAID-Controller zwischen den Disks und ZFS oder Ceph`,
+    detail:
+      'Diese Disks sind Verbünde, die ein RAID-Controller aus echten Disks gemacht hat. ZFS und Ceph brauchen jede Disk einzeln: Sonst sehen sie nicht, wenn eine ausfällt, und können ihre Fehler nicht reparieren. Stell den Controller im Setup des Servers in den HBA-Modus um (F2, F9 oder Ctrl+R beim Start; auch IT-Modus, JBOD oder Non-RAID genannt). Das löscht diese Disks. Lies den Server danach noch einmal. Hat der Controller keinen solchen Modus, braucht es eine andere Karte.',
+  },
   'live.raidz1-large': {
     label: 'ZFS-Pools mit grossen Disks überstehen einen zweiten Ausfall',
     title: 'RAIDZ1 mit sehr grossen Disks',

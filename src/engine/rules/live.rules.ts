@@ -197,6 +197,24 @@ export const liveRules: Rule[] = [
     },
   },
   {
+    id: 'live.raid',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.primary',
+    live: 'servers',
+    docs: DOCS.zfs,
+    evaluate: ({ raid, t }) => {
+      // Not every read tells, so none is no proof that all is well.
+      if (raid.length === 0) return undefined;
+      const x = t.live['live.raid'];
+      const items = raid.map((r) => ({ name: r.host, note: `${r.disks.join(', ')} · ${r.controller}` })); // prettier-ignore
+      return {
+        ...{ severity: 'warning', title: x.title(raid.length), detail: x.detail, items },
+        inputs: { disks: raid.map((r) => `${r.host} ${r.disks.join(' ')}`).join(',') },
+      };
+    },
+  },
+  {
     id: 'live.backup-server',
     category: 'backup',
     step: 'backup',

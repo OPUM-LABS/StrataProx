@@ -82,7 +82,7 @@ import {
   serverWay,
   type GuideState,
 } from '../../lib/deployGuide.ts';
-import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoices.ts';
+import { keepChoices, readChoices, readingOf, type GuideChoices } from '../../lib/guideChoices.ts';
 import { serverState } from '../../lib/serverState.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { Countdown } from './Countdown.tsx';
@@ -364,7 +364,9 @@ function Started({
   const { checked } = install;
   const machines = install.state?.machines ?? NO_MACHINES;
   // What only the person knows, kept per deployment.
-  const [choices, setChoices] = useState(() => readChoices(state.createdAt));
+  const [choices, setChoices] = useState(() =>
+    readChoices(state.createdAt, readingOf(state.projectId ?? '')),
+  );
   const choose = (part: Partial<GuideChoices>) => {
     const next = { ...choices, ...part };
     setChoices(next);

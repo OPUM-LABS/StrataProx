@@ -1,13 +1,15 @@
 import type { Updates } from './updates.ts';
 import type { Activity } from './activity.ts';
 import type { ProjectDeployment } from './deploy.ts';
+import type { IsoBuilder } from './isoBuild.ts';
+import type { Readings } from './readings.ts';
 import { doingOf, doneBy, named, said } from './deeds.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Journal } from './journal.ts';
 import type { Deed, JournalState } from '../src/lib/journalEvents.ts';
 import type { Projects } from './projects.ts';
-import type { RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
+import type { DhcpSettings, DhcpState, RoundKind, RoundStep } from '../src/lib/serviceTypes.ts';
 import type { RoundRunner } from './rounds.ts';
 import { backupApi, type BackupContext } from './backupApi.ts';
 import type { Branding } from './branding.ts';
@@ -115,6 +117,89 @@ const textIn = (given: Given, name: string) => {
   return typeof v === 'string' ? v : '';
 };
 
+/** What a deployment and the reading before it both have: the ISO, and DHCP for the installer. */
+interface Installer {
+  iso: IsoBuilder;
+  dhcpState: () => DhcpState;
+  dhcpStart: (settings: DhcpSettings) => Promise<void>;
+  dhcpStop: () => void;
+}
+async function installerApi(
+  d: Installer,
+  path: string,
+  given: Given | null,
+): Promise<ApiAnswer | null> {
+  if (!given) {
+    if (path === 'iso') return json(200, await d.iso.state());
+    return path === 'dhcp' ? json(200, d.dhcpState()) : null;
+  }
+  switch (path) {
+    case 'iso/download':
+      await d.iso.download(textIn(given, 'name'));
+      return json(200, {});
+    case 'iso/build':
+      d.iso.build(
+        textIn(given, 'name'),
+        textIn(given, 'url'),
+        given.vlan === null || given.vlan === undefined ? null : Number(given.vlan),
+      );
+      return json(200, {});
+    case 'iso/cancel':
+      d.iso.cancel();
+      return json(200, {});
+    case 'iso/remove':
+      d.iso.remove(textIn(given, 'name'));
+      return json(200, {});
+    case 'dhcp/start':
+      await d.dhcpStart({
+        card: textIn(given, 'card'),
+        from: textIn(given, 'from'),
+        to: textIn(given, 'to'),
+        gateway: textIn(given, 'gateway'),
+        dns: textIn(given, 'dns'),
+      });
+      return json(200, {});
+    case 'dhcp/stop':
+      d.dhcpStop();
+      return json(200, {});
+    default:
+      return null;
+  }
+}
+
+/** Requests under `/api/reading/<project id>`: servers that have no Proxmox VE yet. */
+async function readingApi(
+  r: Readings,
+  id: string,
+  path: string,
+  given: Given | null,
+): Promise<ApiAnswer | null> {
+  if (path === '' && !given) return json(200, r.state(id));
+  if (path === '' && given) {
+    r.begin(id);
+    return json(200, {});
+  }
+  if (path === 'forget' && given) {
+    r.forget(id, textIn(given, 'machine'));
+    return json(200, {});
+  }
+  if (path === 'end' && given) {
+    r.end(id);
+    return json(200, {});
+  }
+  if (!/^(iso|dhcp)(\/|$)/.test(path)) return null;
+  return installerApi(
+    {
+      iso: r.iso(id),
+      dhcpState: () => r.dhcpState(id),
+      dhcpStart: (settings) => r.dhcpStart(id, settings),
+      dhcpStop: () => r.dhcpStop(id),
+    },
+    path,
+    given,
+  );
+}
+
 /**
  * Requests under `/api/deploy/<project id>`, one deployment per project; `query` only for the
  * output of a run. `/api/deploy` alone lists them all.
@@ -135,10 +220,9 @@ async function deployApi(
   }
   if (path === 'end' && given) return json(200, { left: await all.end(id, given.force === true) });
   const d: ProjectDeployment = all.of(id);
+  if (/^(iso|dhcp)(\/|$)/.test(path)) return installerApi(d, path, given);
   if (!given) {
     if (path === 'auto') return json(200, d.auto.state());
-    if (path === 'iso') return json(200, await d.iso.state());
-    if (path === 'dhcp') return json(200, d.dhcpState());
     if (n) return { status: 200, body: d.output(n, Number(query.get('from') ?? 0)) };
     return null;
   }
@@ -166,41 +250,18 @@ async function deployApi(
         textIn(given, 'machine'),
         server,
         textIn(given, 'managementMac'),
-        { property: textIn(disks, 'property'), pattern: textIn(disks, 'pattern') },
+        {
+          ...{ property: textIn(disks, 'property'), pattern: textIn(disks, 'pattern') },
+          ...(Array.isArray(disks.serials) && {
+            serials: disks.serials.slice(0, 16).map((x) => String(x).slice(0, 128)),
+          }),
+        },
         textIn(given, 'project'),
       );
       return json(200, {});
     }
     case 'auto/release':
       d.auto.release(textIn(given, 'machine'));
-      return json(200, {});
-    case 'iso/download':
-      await d.iso.download(textIn(given, 'name'));
-      return json(200, {});
-    case 'iso/build':
-      d.iso.build(
-        textIn(given, 'name'),
-        textIn(given, 'url'),
-        given.vlan === null || given.vlan === undefined ? null : Number(given.vlan),
-      );
-      return json(200, {});
-    case 'iso/cancel':
-      d.iso.cancel();
-      return json(200, {});
-    case 'dhcp/start':
-      await d.dhcpStart({
-        card: textIn(given, 'card'),
-        from: textIn(given, 'from'),
-        to: textIn(given, 'to'),
-        gateway: textIn(given, 'gateway'),
-        dns: textIn(given, 'dns'),
-      });
-      return json(200, {});
-    case 'dhcp/stop':
-      d.dhcpStop();
-      return json(200, {});
-    case 'iso/remove':
-      d.iso.remove(textIn(given, 'name'));
       return json(200, {});
     case 'keep-reading': {
       const r = await d.letRead(servers.readerBlock());
@@ -566,6 +627,8 @@ async function answer(
     const deploy = /^\/api\/deploy(?:\/([0-9a-f-]{36}|legacy)(?:\/(.*))?)?$/.exec(path);
     // A container installed only to read has none of this.
     if (deploy && !deployments) return null;
+    const reading = /^\/api\/reading\/([0-9a-f-]{36})(?:\/(.*))?$/.exec(path);
+    if (reading && !deployments) return null;
     const create = /^\/api\/guests\/([0-9a-f-]{36})(?:\/(\w+))?$/.exec(path);
     if (create && !guests) return null;
     const round = /^\/api\/rounds\/([0-9a-f-]{36})(?:\/(\w+))?$/.exec(path);
@@ -587,6 +650,8 @@ async function answer(
       if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
       if (deploy)
         return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null, asked);
+      if (reading)
+        return await readingApi(deployments!.readings, reading[1]!, reading[2] ?? '', null);
       if (project) {
         // The page says with it which one it has open.
         const open = query.get('open') ?? '';
@@ -681,6 +746,8 @@ async function answer(
       void security!.check(holes[1]!);
       return json(202, {});
     }
+    if (reading)
+      return await readingApi(deployments!.readings, reading[1]!, reading[2] ?? '', given);
     if (deploy && !deploy[1]) return null;
     if (deploy)
       return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given, asked);

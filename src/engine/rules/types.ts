@@ -4,6 +4,7 @@ import type { Locale } from '../../i18n/types.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import type { Guest } from '../../model/guests.ts';
 import type { LiveCluster } from '../liveCluster.ts';
+import type { RaidTrouble } from '../raidControllers.ts';
 import type { ProjectConfig, RiskAcceptance } from '../../model/schema.ts';
 
 export type Severity = 'critical' | 'warning' | 'info';
@@ -27,6 +28,8 @@ export interface RuleContext {
   d: Derived;
   /** The servers as last read; null = not read. */
   live: LiveCluster | null;
+  /** Servers whose RAID controller bundles disks that ZFS or Ceph needs one by one. */
+  raid: RaidTrouble[];
   /** The project's VMs and containers. */
   guests: readonly Guest[];
   /** Texts for the findings, in the language being evaluated. */

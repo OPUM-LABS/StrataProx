@@ -15,8 +15,11 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 export function AddressChoice({
   own,
   onChange,
+  reading = false,
   children,
 }: {
+  /** The servers are only read: they report, and nothing is installed yet. */
+  reading?: boolean;
   /** The network has a DHCP server of its own. */
   own: boolean;
   onChange: (own: boolean) => void;
@@ -24,8 +27,10 @@ export function AddressChoice({
   children: ReactNode;
 }) {
   const t = useT().service.deploy.guide.address;
+  const { reports } = useT().bare;
   const [picked, setPicked] = useState<boolean | null>(null);
   const there = picked ?? own;
+  const name = reading ? 'reading-address' : 'deploy-address';
   // Where the browser reaches it, the servers do as well: only its host can be another one.
   const port = window.location.port || '443';
   return (
@@ -33,7 +38,7 @@ export function AddressChoice({
       <fieldset className="grid gap-3 lg:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">{t.question}</legend>
         <Card
-          name="deploy-address"
+          name={name}
           on={!there}
           onPick={() => {
             setPicked(null);
@@ -49,7 +54,7 @@ export function AddressChoice({
           </div>
         </Card>
         <Card
-          name="deploy-address"
+          name={name}
           on={there}
           onPick={() => setPicked(true)}
           title={t.there}
@@ -62,10 +67,14 @@ export function AddressChoice({
               title={t.router}
               text="DHCP"
               strong
-              icon={<Router className="h-4 w-4" aria-hidden />}
+              // In the design there is less room beside the check.
+              icon={reading ? undefined : <Router className="h-4 w-4" aria-hidden />}
             />
             <Line />
-            <Box title={t.servers} icon={<Server className="h-4 w-4" aria-hidden />} />
+            <Box
+              title={t.servers}
+              icon={reading ? undefined : <Server className="h-4 w-4" aria-hidden />}
+            />
           </div>
         </Card>
       </fieldset>
@@ -83,13 +92,23 @@ export function AddressChoice({
             <p className={`mt-0.5 ${muted}`}>{t.portsText}</p>
           </div>
           <ul className="flex flex-col gap-2 text-sm">
-            <Way from="StrataProx" to={t.servers} port="TCP 22" what={t.ssh} />
-            <Way from="StrataProx" to={t.servers} port={`TCP ${port}`} what={t.asks} back />
-            <Way from={t.internet} to={t.servers} port="TCP 80, 443" what={t.packages} back />
-            <Way from="DNS, NTP" to={t.servers} port="53, UDP 123" what={t.names} back />
+            {!reading && <Way from="StrataProx" to={t.servers} port="TCP 22" what={t.ssh} />}
+            <Way
+              from="StrataProx"
+              to={t.servers}
+              port={`TCP ${port}`}
+              what={reading ? reports : t.asks}
+              back
+            />
+            {!reading && (
+              <>
+                <Way from={t.internet} to={t.servers} port="TCP 80, 443" what={t.packages} back />
+                <Way from="DNS, NTP" to={t.servers} port="53, UDP 123" what={t.names} back />
+              </>
+            )}
           </ul>
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            <li>{t.gateway}</li>
+            {!reading && <li>{t.gateway}</li>}
             <li>{t.address}</li>
           </ul>
           <a

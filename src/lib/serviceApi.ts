@@ -28,6 +28,7 @@ import type {
   MailSettings,
   MailState,
   ReadSchedule,
+  ReadingState,
   RoundJob,
   RoundKind,
   RoundStep,
@@ -48,10 +49,11 @@ export class ServiceFailure extends Error {
 
 /**
  * A deployment belongs to its project (one per project): `deploy/…` goes to the one of the
- * open project, unless `deployOf` names another.
+ * open project, unless `deployOf` names another. So does `reading/…`, for its servers that have no
+ * Proxmox VE yet.
  */
 const deployPath = (path: string, id = projectLibrary().getIndex().activeId) =>
-  path === 'deploy' || path.startsWith('deploy/') ? `deploy/${id}${path.slice(6)}` : path;
+  path.replace(/^(deploy|reading)(?=\/|$)/, (area) => `${area}/${id}`);
 
 /** Something was asked for that can take a while (store/activity.ts). */
 export const ASKED = 'strataprox:asked';
@@ -311,25 +313,36 @@ export const assignMachine = (
   machine: string,
   server: number,
   managementMac: string,
-  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL' | 'list'; pattern: string },
+  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL' | 'list'; pattern: string; serials?: string[] },
   project: string,
 ) => ask('deploy/auto/assign', { machine, server, managementMac, bootDisks, project });
 export const releaseMachine = (machine: string) => ask('deploy/auto/release', { machine });
-export const isoState = async () => (await (await ask('deploy/iso')).json()) as IsoState;
-export const downloadIso = (name: string) => ask('deploy/iso/download', { name });
-export const buildIso = (name: string, url: string, vlan: number | null) =>
-  ask('deploy/iso/build', { name, url, vlan });
-export const dhcpState = async () => (await (await ask('deploy/dhcp')).json()) as DhcpState;
-export const startDhcp = (settings: DhcpSettings) => ask('deploy/dhcp/start', settings);
-export const stopDhcp = () => ask('deploy/dhcp/stop', {});
+/** Whose ISO and DHCP: of the deployment, or of the reading before there is one. */
+export type InstallArea = 'deploy' | 'reading';
+export const isoState = async (of: InstallArea = 'deploy') =>
+  (await (await ask(`${of}/iso`)).json()) as IsoState;
+export const downloadIso = (name: string, of: InstallArea = 'deploy') =>
+  ask(`${of}/iso/download`, { name });
+export const buildIso = (
+  name: string,
+  url: string,
+  vlan: number | null,
+  of: InstallArea = 'deploy',
+) => ask(`${of}/iso/build`, { name, url, vlan });
+export const dhcpState = async (of: InstallArea = 'deploy') =>
+  (await (await ask(`${of}/dhcp`)).json()) as DhcpState;
+export const startDhcp = (settings: DhcpSettings, of: InstallArea = 'deploy') =>
+  ask(`${of}/dhcp/start`, settings);
+export const stopDhcp = (of: InstallArea = 'deploy') => ask(`${of}/dhcp/stop`, {});
 /** Removes a Proxmox VE ISO from the service's store, for every project. */
-export const removeIso = (name: string) => ask('deploy/iso/remove', { name });
-export const cancelIso = () => ask('deploy/iso/cancel', {});
+export const removeIso = (name: string, of: InstallArea = 'deploy') =>
+  ask(`${of}/iso/remove`, { name });
+export const cancelIso = (of: InstallArea = 'deploy') => ask(`${of}/iso/cancel`, {});
 /** The Proxmox VE ISO itself, streamed as it is. */
-export async function uploadIso(file: File): Promise<void> {
+export async function uploadIso(file: File, of: InstallArea = 'deploy'): Promise<void> {
   let r: Response;
   try {
-    r = await fetch(`./api/${deployPath('deploy/iso/upload')}`, {
+    r = await fetch(`./api/${deployPath(`${of}/iso/upload`)}`, {
       method: 'POST',
       body: file,
       cache: 'no-store',
@@ -343,7 +356,13 @@ export async function uploadIso(file: File): Promise<void> {
   throw new ServiceFailure(answer.error ?? 'offline');
 }
 /** Where the browser downloads the built ISO. */
-export const isoFile = () => `./api/${deployPath('deploy/iso/file')}`;
+export const isoFile = (of: InstallArea = 'deploy') => `./api/${deployPath(`${of}/iso/file`)}`;
+
+/** Servers without Proxmox VE, for the design (service/readings.ts). */
+export const readingState = async () => (await (await ask('reading')).json()) as ReadingState;
+export const beginReading = () => ask('reading', {});
+export const endReading = () => ask('reading/end', {});
+export const forgetRead = (machine: string) => ask('reading/forget', { machine });
 export const runStep = (
   server: number,
   step: DeployStep,

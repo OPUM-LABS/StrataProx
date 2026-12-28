@@ -8,7 +8,8 @@ import { connectionsIn } from './projects.ts';
 /**
  * What of the data folder belongs to which part of a backup. Left out on purpose: the ISOs and the
  * lists of known holes, which can be fetched again; the certificate StrataProx makes itself; the
- * setup code; the sign-ins, which the log has too; and what is only of a moment.
+ * setup code; the sign-ins, which the log has too; and what is only of a moment, as what servers without
+ * Proxmox VE told (reading/): once taken over, it is in the project.
  */
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

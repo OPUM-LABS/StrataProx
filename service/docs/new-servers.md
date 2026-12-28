@@ -16,6 +16,9 @@ every step, and each script runs as a dry run first.
   [Install Proxmox VE](install-proxmox-ve.md) first. Installed already? Say so in the design under
   “The servers are”: then the deployment has no step for it and asks for no ISO.
 
+Empty servers can also tell the design what is in them first:
+[Read servers without Proxmox VE](read-empty-servers.md).
+
 StrataProx can be in another network than the servers:
 [Build a customer's cluster in staging](customer-staging.md).
 

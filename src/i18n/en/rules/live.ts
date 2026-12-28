@@ -42,6 +42,15 @@ export const live = {
     detail:
       'The backup jobs leave these out. Copying them to another server protects against its failure, but a deleted or encrypted file is gone there too unless older snapshots are kept. Back them up separately; if that happens already, accept this.',
   },
+  'live.raid': {
+    label: 'ZFS and Ceph get each disk itself',
+    title: (n: number) =>
+      n === 1
+        ? 'A RAID controller stands between the disks and ZFS or Ceph'
+        : `RAID controllers stand between the disks and ZFS or Ceph on ${n} servers`,
+    detail:
+      'These disks are bundles a RAID controller made of real ones. ZFS and Ceph need every disk itself: otherwise they do not see one that fails, and cannot repair what it got wrong. Switch the controller to HBA mode in the setup of the server (F2, F9 or Ctrl+R while it starts; also called IT mode, JBOD or non-RAID). That erases these disks. Then read the server again. If the controller has no such mode, it needs another card.',
+  },
   'live.raidz1-large': {
     label: 'ZFS pools with large disks survive a second failure',
     title: 'RAIDZ1 with very large disks',

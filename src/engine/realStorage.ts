@@ -1,3 +1,4 @@
+import type { DiskFacts } from './bareDisks.ts';
 import {
   disksOn,
   isLocal,
@@ -7,7 +8,7 @@ import {
   type PlanStorage,
 } from '../model/extraStorage.ts';
 import type { DiskSet, ProjectConfig } from '../model/schema.ts';
-import { currentReads, type DiskUse, type ServerDisk, type ServerFacts } from '../model/serverFacts.ts'; // prettier-ignore
+import { currentReads, type DiskUse, type ServerFacts } from '../model/serverFacts.ts'; // prettier-ignore
 import { fewestDisks, oneDisk, withDisks, withDisksOn, withLayout } from '../model/storageEdit.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -37,7 +38,7 @@ export interface RealUse extends DiskUse {
 /** As printed on it, in decimal TB. */
 const nominal = (bytes: number): number =>
   (bytes < 1e12 ? Math.round(bytes / 1e9) / 1000 : Math.round(bytes / 1e10) / 100) || 0.001;
-const diskOf = (d: ServerDisk): RealDisk => ({
+export const diskOf = (d: DiskFacts): RealDisk => ({
   sizeTb: nominal(d.sizeBytes),
   media: d.transport === 'nvme' ? 'nvme' : d.rotational ? 'hdd' : 'ssd',
   bus: d.transport,

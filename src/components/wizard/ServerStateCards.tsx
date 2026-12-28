@@ -1,5 +1,6 @@
 import { Server, ServerCog, ShoppingCart } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
+import { readsBare } from '../../lib/service.ts';
 import { SERVER_STATES, type ServerState } from '../../lib/serverState.ts';
 import { Segmented } from '../ui/Segmented.tsx';
 
@@ -31,7 +32,12 @@ export function ServerStateCards({
       onChange={onChange}
       options={SERVER_STATES.map((id) => {
         const Icon = ICON[id];
-        return { value: id, ...m.states[id], icon: <Icon className="h-4 w-4" aria-hidden /> };
+        return {
+          value: id,
+          ...m.states[id],
+          ...(id === 'bare' && readsBare && { description: m.bareRead }),
+          icon: <Icon className="h-4 w-4" aria-hidden />,
+        };
       })}
     />
   );

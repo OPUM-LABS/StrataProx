@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { checkSettings, LEASE_MAX, suggestedRange } from '../../lib/dhcpRange.ts';
-import { dhcpState, ServiceFailure, startDhcp, stopDhcp } from '../../lib/serviceApi.ts';
+import {
+  dhcpState,
+  ServiceFailure,
+  startDhcp,
+  stopDhcp,
+  type InstallArea,
+} from '../../lib/serviceApi.ts';
 import type { DhcpSettings, DhcpState } from '../../lib/serviceTypes.ts';
 import { DOCKER_GUIDE } from '../../lib/appInfo.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -20,12 +26,16 @@ const POLL_MS = 5000;
 export function DhcpPanel({
   onAddress,
   onRunning,
+  of = 'deploy',
 }: {
+  /** Of the deployment, or of the reading before there is one. */
+  of?: InstallArea;
   onAddress: (address: string | null) => void;
   /** Whether a DHCP server of StrataProx runs, for the guide. */
   onRunning: (running: boolean) => void;
 }) {
   const t = useT().service.deploy.auto.dhcp;
+  const { dhcp: b } = useT().bare;
   const failures = useT().service.failures;
   const dates = useDateLocale();
   const [state, setState] = useState<DhcpState | null>(null);
@@ -42,7 +52,7 @@ export function DhcpPanel({
     (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
     [failures],
   );
-  const refresh = useCallback(() => dhcpState().then(setState, fail), [fail]);
+  const refresh = useCallback(() => dhcpState(of).then(setState, fail), [fail, of]);
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), POLL_MS);
@@ -98,11 +108,12 @@ export function DhcpPanel({
   );
 
   return (
-    <SubPanel title={t.title}>
+    <SubPanel title={of === 'reading' ? b.title : t.title}>
       <div className="flex flex-col gap-4 px-4 py-3">
-        <p className="text-sm">{t.text}</p>
+        <p className="text-sm">{of === 'reading' ? b.text : t.text}</p>
         {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
         {state.error && <Banner tone="warning" title={t.stopped(state.error)} />}
+        {state.idle && <Banner tone="info" title={b.idle} />}
         {!state.available ? (
           state.closedIn ? (
             <Banner tone="info" title={t.closedIn.title}>
@@ -120,7 +131,11 @@ export function DhcpPanel({
           <>
             <div className="flex flex-wrap items-center gap-3" role="status">
               <span className="text-sm">{t.running(running.card, running.from, running.to)}</span>
-              <Button variant="danger" disabled={working} onClick={() => void act(stopDhcp)}>
+              <Button
+                variant="danger"
+                disabled={working}
+                onClick={() => void act(() => stopDhcp(of))}
+              >
                 {t.stop}
               </Button>
             </div>
@@ -148,10 +163,10 @@ export function DhcpPanel({
             className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!bad) void act(() => startDhcp(form));
+              if (!bad) void act(() => startDhcp(form, of));
             }}
           >
-            <Field label={t.card} className="max-w-md">
+            <Field label={of === 'reading' ? b.card : t.card} className="max-w-md">
               {(id) => (
                 <select
                   id={id}

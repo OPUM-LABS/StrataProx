@@ -16,6 +16,7 @@ import type {
 } from '../model/serverFacts.ts';
 import { plausible, readWear, sinceBoot } from './measuredWear.ts';
 import { ISO_VOLUME, TEMPLATE_VOLUME } from '../model/guests.ts';
+import { readRaid } from './raidControllers.ts';
 import { readDevices, readMappings, readTemplates, readVolumes } from './deviceFacts.ts';
 import { readServices, readUps } from './serverHealth.ts';
 import { readWriters, type VmWrites } from './ssdWriters.ts';
@@ -178,6 +179,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const zfs = readZfs(str(storage.zpoolStatus));
   const power = readPower(operations.power, str(root.collectedAt));
   const diskUse = readDiskUse(root, disks);
+  const raid = readRaid(storage.disks, devices);
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -241,6 +243,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
       ? { replication: readReplication(cluster.replication) }
       : {}),
     ...(power ? { power } : {}),
+    ...(raid ? { raid } : {}),
   };
 }
 

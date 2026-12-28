@@ -9,7 +9,8 @@ import { goToElement, goToField } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { readsServers } from '../../lib/serverState.ts';
+import { readOverSsh, readsServers, serverState } from '../../lib/serverState.ts';
+import { readsBare } from '../../lib/service.ts';
 import { nodeCompute, roomName, twoRoomsInUse } from '../../model/derive.ts';
 import { differs } from '../../model/hardware.ts';
 import { patternName } from '../../model/naming.ts';
@@ -26,6 +27,8 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Info } from '../ui/Info.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { OutcomeTags } from '../ui/Outcomes.tsx';
+import { BareServers } from '../reading/BareServers.tsx';
+import { RaidMark } from '../reading/RaidMark.tsx';
 import { EditableName } from './EditableName.tsx';
 import { CollectorPanel } from './InventoryDialog.tsx';
 import { RemoveServers } from './RemoveServers.tsx';
@@ -45,7 +48,9 @@ export function ServersSection() {
   const removeServers = useProject((s) => s.removeServers);
   const inUse = useProject(isInUse);
   const changing = useProject((s) => !!s.change || !!s.preparing);
-  const reading = readsServers(config, Object.keys(reads).length);
+  const reading = readsServers(config, readOverSsh(reads));
+  // Without Proxmox VE there is no SSH: they start from the ISO of StrataProx and tell themselves.
+  const bare = readsBare && !config.meta.running && serverState(config) === 'bare';
   // Read from the panel, also when nobody said that they are there.
   const waiting = useLoadedReads(useLibraryIndex().activeId).length > 0;
   const [going, setGoing] = useState<{ count: number; only?: number } | null>(null);
@@ -115,6 +120,11 @@ export function ServersSection() {
           )}
           <OutcomeTags items={outcomes.servers} />
         </div>
+        {bare && (
+          <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+            <BareServers />
+          </div>
+        )}
         {(reading || waiting) && (
           <div
             data-field="inventory"
@@ -131,7 +141,7 @@ export function ServersSection() {
                 key={n.index}
                 node={n.index}
                 // With none read, the line above says it for all.
-                reading={reading && Object.keys(reads).length > 0}
+                reading={(reading || bare) && Object.keys(reads).length > 0}
                 stays={stays(n.index)}
                 onRemove={() => remove(n.index)}
               />
@@ -292,6 +302,9 @@ function ServerRow({
           ) : (
             reading && <span className={muted}>{l.notRead}</span>
           )}
+          {facts?.raid?.map((r) => (
+            <RaidMark key={r.state} raid={r} />
+          ))}
         </span>
       </span>
       {stays === null ? (

@@ -112,6 +112,21 @@ export const DiskUseSchema = z.object({
 });
 export type DiskUse = z.infer<typeof DiskUseSchema>;
 
+/**
+ * RAID controllers that keep the disks to themselves (engine/raidControllers.ts). `bundled`: these
+ * disks are bundles of real ones. `empty`: it shows none, so there are none or nobody set it up.
+ */
+export const RaidSchema = z
+  .array(
+    z.object({
+      name: text(200),
+      state: z.enum(['bundled', 'empty']),
+      disks: z.array(nameText()).max(512),
+    }),
+  )
+  .max(16);
+export type RaidFacts = z.infer<typeof RaidSchema>;
+
 /** A network interface as `ip -d link` and `ip addr` show it (loopback left out). */
 export const ServerIfaceSchema = z.object({
   name: nameText(),
@@ -711,6 +726,10 @@ export const ServerFactsSchema = z.object({
    * A new read replaces it.
    */
   outdated: z.boolean().optional(),
+  /** Missing = every disk is handed over by itself, or it cannot be told. */
+  raid: RaidSchema.optional(),
+  /** Read by the installer ISO, before there is Proxmox VE: only its hardware is known. */
+  bare: z.literal(true).optional(),
   /** Added in v1.5 (empty for reads stored before). */
   live: ServerLiveSchema.default(() => structuredClone(EMPTY_LIVE)),
 });
@@ -718,7 +737,7 @@ export type ServerFacts = z.infer<typeof ServerFactsSchema>;
 
 /** The reads that tell how the servers are set up now. */
 export const currentReads = (servers: Record<string, ServerFacts>): Record<string, ServerFacts> =>
-  Object.fromEntries(Object.entries(servers).filter(([, f]) => !f.outdated));
+  Object.fromEntries(Object.entries(servers).filter(([, f]) => !f.outdated && !f.bare));
 
 /** The servers name their guests, and there is none yet: what needs one waits for the first. */
 export function noGuestsYet(servers: Record<string, ServerFacts>): boolean {

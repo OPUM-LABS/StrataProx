@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -14,18 +15,22 @@ import type { Readable } from 'node:stream';
 import { vlanReady, type IsoState } from '../src/lib/serviceTypes.ts';
 import type { IsoStore } from './isoStore.ts';
 import { hasRoom } from './privateFile.ts';
+import { GRUB_CONFIG, menuWithReader, READER_IMAGE, readerImage } from './readerIso.ts';
 import { ServiceError } from './servers.ts';
 
 /**
  * Builds the installer ISO in the service (PLAN.md v2.0 item 6), so nobody needs a Proxmox or
  * Debian machine first: from a Proxmox VE ISO of the store it runs
  * `proxmox-auto-install-assistant prepare-iso` with the service's address, fingerprint and the
- * deployment's token. The built ISO is offered for download with a login; it lives in the
- * deployment's folder and goes with it, while the Proxmox VE ISO stays in the store.
+ * project's token, and adds what reads a machine first (readerIso.ts). The built ISO is offered for
+ * download with a login; it lives in the folder of the deployment, or of the reading before there
+ * is one, and goes with it, while the Proxmox VE ISO stays in the store.
  */
 
 export { ISO_SERVER, offeredIsos } from './isoStore.ts';
 const TOOL = 'proxmox-auto-install-assistant';
+/** Comes with it: it packs the ISO for Proxmox's tool too. */
+const PACKER = 'xorriso';
 const OUTPUT = 'proxmox-ve-strataprox.iso';
 /** What the built ISO was made from, so the page still offers it after a restart. */
 const BUILT = 'built.json';
@@ -46,6 +51,7 @@ export class IsoBuilder {
   private readonly inputs: IsoInputs;
   private readonly log: (line: string) => void;
   private readonly tool: string;
+  private readonly packer: string;
   private building: IsoState['building'] = null;
   private built: IsoState['built'] = null;
 
@@ -54,7 +60,7 @@ export class IsoBuilder {
     store: IsoStore,
     inputs: IsoInputs,
     log: (line: string) => void,
-    { tool = TOOL }: { tool?: string } = {},
+    { tool = TOOL, packer = PACKER }: { tool?: string; packer?: string } = {},
   ) {
     this.dir = join(dir, 'iso');
     this.store = store;
@@ -63,12 +69,32 @@ export class IsoBuilder {
     this.inputs = inputs;
     this.log = log;
     this.tool = tool;
+    this.packer = packer;
+    this.look();
+  }
+
+  /** What was built before, as it lies in the folder. */
+  private look() {
     try {
-      if (existsSync(join(this.dir, OUTPUT)))
-        this.built = JSON.parse(readFileSync(join(this.dir, BUILT), 'utf8')) as IsoState['built'];
+      this.built = existsSync(join(this.dir, OUTPUT))
+        ? (JSON.parse(readFileSync(join(this.dir, BUILT), 'utf8')) as IsoState['built'])
+        : null;
     } catch {
       this.built = null;
     }
+  }
+
+  /** Takes over the ISO another one built with the same token; its stick goes on working. */
+  takeFrom(other: IsoBuilder) {
+    if (other.busy || !other.built || !existsSync(join(other.dir, OUTPUT))) return;
+    rmSync(this.dir, { recursive: true, force: true });
+    renameSync(other.dir, this.dir);
+    other.built = null;
+    this.look();
+  }
+
+  get busy(): boolean {
+    return this.building?.running ?? false;
   }
 
   /** Whether the tool is installed here (only for 64-bit Intel/AMD). */
@@ -134,7 +160,7 @@ export class IsoBuilder {
     const at = /^https:\/\/([A-Za-z0-9.-]{1,253}|\[[0-9a-fA-F:]{2,45}\])(:\d{1,5})?$/.exec(base);
     if (!at) throw new ServiceError('address');
     if (!this.hasTool()) throw new ServiceError('noTool');
-    if (this.building?.running) throw new ServiceError('busy');
+    if (this.busy) throw new ServiceError('busy');
     // The tool writes its temporary files there too: the container's root is read-only.
     const tmp = join(this.dir, 'tmp');
     mkdirSync(tmp, { recursive: true, mode: 0o700 });
@@ -176,8 +202,15 @@ export class IsoBuilder {
     };
     child.stderr.on('data', (c: Buffer) => (errors = `${errors}${c.toString()}`.slice(-2000)));
     child.on('error', fail);
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       if (code !== 0 || !existsSync(out)) return fail(new Error(errors.trim() || `exit ${code}`));
+      let reads: boolean;
+      try {
+        reads = await this.addReader(out, tmp, base, vlan);
+      } catch (e) {
+        rmSync(out, { force: true });
+        return fail(e as Error);
+      }
       release();
       rmSync(tmp, { recursive: true, force: true });
       this.building = null;
@@ -188,6 +221,7 @@ export class IsoBuilder {
         url: base,
         vlan,
         from: name,
+        ...(reads && { reads }),
       };
       ended?.('done');
       this.log(`ISO built from ${name} for ${base}${vlan ? ` in VLAN ${vlan}` : ''}`);
@@ -196,6 +230,50 @@ export class IsoBuilder {
       } catch (e) {
         this.log(`The built ISO is only known until the next start: ${String(e)}`);
       }
+    });
+  }
+
+  /** Lets the ISO read a machine first. False when its start menu is another one than is known. */
+  private async addReader(out: string, tmp: string, base: string, vlan: number | null) {
+    const menu = join(tmp, 'grub.cfg');
+    await this.pack(['-osirrox', 'on', '-indev', out, '-extract', GRUB_CONFIG, menu], tmp);
+    const text = menuWithReader(readFileSync(menu, 'utf8'));
+    if (text === null) {
+      this.log(
+        'This ISO starts in another way than is known: it installs, but reads nothing first',
+      );
+      return false;
+    }
+    const { hostname, port } = new URL(base);
+    const image = join(tmp, 'strataprox.img');
+    const files = { [menu]: text, [image]: readerImage({
+      host: hostname.replace(/^\[|\]$/g, ''),
+      port: Number(port || 443),
+      token: this.inputs.token(),
+      fingerprint: this.inputs.fingerprint(),
+      vlan,
+    }) }; // prettier-ignore
+    for (const [path, data] of Object.entries(files)) {
+      // As it came out of the ISO it cannot be written.
+      rmSync(path, { force: true });
+      writeFileSync(path, data, { mode: 0o600 });
+    }
+    // Added at the end of the ISO, as Proxmox's tool does it: the start of it stays signed.
+    const add = ['-map', image, READER_IMAGE, '-map', menu, GRUB_CONFIG];
+    await this.pack(['-boot_image', 'any', 'keep', '-dev', out, ...add], tmp);
+    return true;
+  }
+
+  private pack(args: string[], tmp: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const env = { ...process.env, TMPDIR: tmp };
+      const child = spawn(this.packer, args, { cwd: tmp, stdio: ['ignore', 'ignore', 'pipe'], env }); // prettier-ignore
+      let said = '';
+      child.stderr.on('data', (c: Buffer) => (said = `${said}${c.toString()}`.slice(-2000)));
+      child.on('error', reject);
+      child.on('close', (code) =>
+        code === 0 ? resolve() : reject(new Error(said.trim().slice(-300) || `exit ${code}`)),
+      );
     });
   }
 

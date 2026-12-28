@@ -12,6 +12,7 @@ import {
   type OsdLayout,
   type ProjectConfig,
 } from '../model/schema.ts';
+import { dataDisksOf, type BootKind } from './bareDisks.ts';
 import { IFACE_NAME_RE } from '../model/schema.ts';
 import type { ServerDisk, ServerFacts, ServerNic } from '../model/serverFacts.ts';
 
@@ -24,6 +25,8 @@ import type { ServerDisk, ServerFacts, ServerNic } from '../model/serverFacts.ts
 export type Inventory = Pick<ServerFacts, 'host' | 'nics' | 'disks'> & {
   /** Ceph already runs there: a disk still free says nothing about its OSDs. */
   ceph?: boolean;
+  /** Without Proxmox VE: its boot disks are still free as well. */
+  bare?: boolean | undefined;
 };
 type InventoryNic = ServerNic;
 type InventoryDisk = ServerDisk;
@@ -108,8 +111,17 @@ function mediaOf(d: InventoryDisk): CephMedia {
 const toTb = (bytes: number) => Math.max(0.1, Math.min(100, Math.round(bytes / 1e10) / 100));
 
 /** OSD layout from the free disks: their count, the most common size and media. */
-export function inventoryOsdLayout(inv: Inventory): { layout: OsdLayout; mixed: boolean } | null {
+export function inventoryOsdLayout(
+  inv: Inventory,
+  bootDisk: BootKind = 'zfs-mirror',
+): { layout: OsdLayout; mixed: boolean } | null {
   if (inv.ceph) return null;
+  if (inv.bare) {
+    const data = dataDisksOf(inv.disks, bootDisk);
+    if (!data) return null;
+    const { disks, sizeTb, media } = data.set;
+    return { layout: { osdsPerNode: disks, osdSizeTb: sizeTb, media }, mixed: data.mixed };
+  }
   const free = freeDisks(inv);
   if (free.length === 0) return null;
   const count = new Map<string, { n: number; tb: number; media: CephMedia }>();
@@ -247,7 +259,7 @@ export function compareInventory(
 
   // Ceph disks
   if (config.storage.primary === 'ceph') {
-    const osd = inventoryOsdLayout(inv);
+    const osd = inventoryOsdLayout(inv, config.storage.bootDisk);
     const current = effectiveLayout(config, node);
     if (!osd) {
       if (!inv.ceph) lines.push({ kind: 'note', text: t.noFreeDisks });
@@ -339,7 +351,7 @@ export function applyInventory(config: ProjectConfig, node: number, inv: Invento
   }
 
   if (config.storage.primary === 'ceph') {
-    const osd = inventoryOsdLayout(inv);
+    const osd = inventoryOsdLayout(inv, config.storage.bootDisk);
     if (osd) {
       const c = next.storage.ceph;
       if (node === 1) {

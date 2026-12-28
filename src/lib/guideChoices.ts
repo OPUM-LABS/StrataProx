@@ -14,11 +14,17 @@ export interface GuideChoices {
 const KEY = `${STORAGE_PREFIX}:guide`;
 const NONE: GuideChoices = { ownDhcp: false };
 
-/** `of` names the deployment: a new one starts with nothing chosen. */
-export function readChoices(of: string): GuideChoices {
+/** Under which the choices for reading the servers of a project are kept. */
+export const readingOf = (project: string): string => `reading ${project}`;
+
+/**
+ * `of` names the deployment: a new one starts with nothing chosen, or with what was said when its
+ * servers were read (`before`).
+ */
+export function readChoices(of: string, before = ''): GuideChoices {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    const c = all[of] as Partial<GuideChoices> | undefined;
+    const c = (all[of] ?? all[before]) as Partial<GuideChoices> | undefined;
     const said = Object.entries(c?.answers ?? {}).filter(([, v]) => typeof v === 'boolean');
     return { ownDhcp: c?.ownDhcp === true, ...(said.length > 0 && { answers: Object.fromEntries(said) }) }; // prettier-ignore
   } catch {

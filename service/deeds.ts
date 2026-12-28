@@ -59,7 +59,8 @@ function projectDeed(asked: Asked, path: string, given: Given): Said {
     : { ...of(id, 'projectChanged', name), keys };
 }
 
-function deployDeed(asked: Asked, id: string, path: string, given: Given): Said {
+/** `reading`: of servers without Proxmox VE, for the design; it has the same ISO and DHCP. */
+function deployDeed(asked: Asked, id: string, path: string, given: Given, reading = false): Said {
   const { projects, customers, deployments } = asked;
   const state = deployments?.get(id)?.state();
   const host = (n: unknown) =>
@@ -73,9 +74,11 @@ function deployDeed(asked: Asked, id: string, path: string, given: Given): Said 
   });
   switch (path) {
     case '':
-      return of('deployStarted');
+      return of(reading ? 'readingStarted' : 'deployStarted');
     case 'end':
-      return of('deployEnded');
+      return of(reading ? 'readingEnded' : 'deployEnded');
+    case 'forget':
+      return of('machineReleased');
     case 'open':
       return of('deployOpened');
     case 'close':
@@ -229,6 +232,8 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
   if (project) return projectDeed(asked, project, given);
   const deploy = /^\/api\/deploy\/([0-9a-f-]{36}|legacy)(?:\/(.*))?$/.exec(path);
   if (deploy) return deployDeed(asked, deploy[1]!, deploy[2] ?? '', given);
+  const reading = /^\/api\/reading\/([0-9a-f-]{36})(?:\/(.*))?$/.exec(path);
+  if (reading) return deployDeed(asked, reading[1]!, reading[2] ?? '', given, true);
   const [, fit] = /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/.exec(path) ?? [];
   if (fit) {
     const accept = given.accept as { print?: unknown } | undefined;

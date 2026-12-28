@@ -32,6 +32,9 @@ export const me: User = (() => {
 /** Looks after StrataProx itself; without the service everybody does. */
 export const isAdmin = me.role === 'admin';
 
+/** Whether servers without Proxmox VE can be read here, from the ISO StrataProx builds. */
+export const readsBare = canDeploy && isAdmin;
+
 const CHECK_MS = 5 * 60_000;
 
 /** True once the service no longer knows the session. */

@@ -1020,7 +1020,7 @@ export const service: Translation<typeof en> = {
         stop: 'DHCP stoppen',
         running: (card, from, to) => `DHCP läuft auf ${card}: ${from} bis ${to}.`,
         other: (card) =>
-          `Eine andere Bereitstellung betreibt den DHCP-Server auf ${card}. Er antwortet auch den Maschinen dieses Projekts.`,
+          `Ein anderes Projekt benutzt den DHCP-Server auf ${card}. Er antwortet auch den Maschinen dieses Projekts.`,
         stopped: (why) => `DHCP hat von selbst gestoppt: ${why}`,
         leases: 'Vergebene Adressen',
         noLeases: 'Noch keine. Starte eine Maschine vom ISO.',
@@ -1034,7 +1034,7 @@ export const service: Translation<typeof en> = {
       },
       iso: 'Das Installations-ISO',
       isoText:
-        'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder häng es über die Fernwartung der Server ein. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Eine neue Bereitstellung braucht ein neues ISO.',
+        'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder häng es über die Fernwartung der Server ein. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Wurden die Server für die Planung ausgelesen, ist dieses ISO schon hier. Nach dem Ende einer Bereitstellung braucht die nächste ein neues ISO.',
       stored: 'ISOs von Proxmox VE in StrataProx',
       storedHint:
         'Für alle Projekte behalten, auch wenn eine Bereitstellung endet. Wähle das, aus dem gebaut wird.',
@@ -1090,6 +1090,13 @@ export const service: Translation<typeof en> = {
       startNext: 'Die nächste Maschine starten',
       howToStart: 'So startet eine Maschine vom ISO',
       hasIt: 'hat schon Proxmox VE',
+      asRead: (host) =>
+        `Er wurde für die Planung ausgelesen, also ist das ${host}. Port und Boot-Disks sind ausgefüllt: Schau sie an, bevor du zuweist.`,
+      disksTwo: 'Genau zwei davon, für den ZFS-Mirror der Planung.',
+      disksOne: 'Genau eine davon.',
+      disksBundled: 'RAID-Verbund, keine einzelne Disk',
+      disksGone:
+        'Die gewählten Boot-Disks steckten nicht darin, als sie sich gemeldet hat, also wurde nichts installiert oder gelöscht. Nimm sie zurück, wähl ihre Disks neu und weise sie zu.',
       asBefore: (host) =>
         `Port und Boot-Disks sind ausgefüllt wie bei ${host}, dem gleichen Modell. Schau sie an, bevor du zuweist.`,
       more: (done, total, next) =>

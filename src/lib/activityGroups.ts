@@ -93,6 +93,8 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
     case 'isoUpload':
     case 'isoBuild':
     case 'dhcp':
+      if (i.reading)
+        return { route: { view: 'wizard', step: 'servers' }, at: '[data-guide="reading"]' };
       return { route: { view: 'output', tab: 'node' }, at: section('deploy-auto') };
     case 'machine':
       return { route: { view: 'output', tab: 'node' }, at: '[data-guide="machines"]' };

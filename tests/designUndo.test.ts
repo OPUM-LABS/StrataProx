@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { bareFacts } from '../src/engine/bareServers.ts';
+import { factsOf } from '../src/engine/collector.ts';
 import { withPerson } from '../src/model/people.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { switchFaces, withDrawn } from '../src/engine/switchFaces.ts';
@@ -16,6 +18,7 @@ import {
   pickProjectData,
   type ProjectState,
 } from '../src/store/projectStore.ts';
+import { collected, machine } from './bareMachines.ts';
 
 /**
  * Every edit the pages of the design can make has a way back. An edit that has none is worse than
@@ -89,6 +92,8 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setNoCable: (s) => s().setNoCable(1, '0.0', true),
   setPortLayout: (s) => s().setPortLayout([{ ports: ['nic0'], roles: ['management'] } as never]),
   setRouter: (s) => s().setRouter({ kind: 'firewall' } as never),
+  takeBareServers: (s) =>
+    s().takeBareServers([{ node: 2, facts: bareFacts(factsOf(JSON.parse(collected(machine(2))) as never)) }]), // prettier-ignore
   updateAddressing: (s) => s().updateAddressing({ domain: 'example.org' }),
   updateBackup: (s) => s().updateBackup({ encrypt: !s().config.backup.encrypt }),
   updateCluster: (s) => s().updateCluster({ nodeCount: 5 }),
@@ -159,7 +164,7 @@ describe('every edit of the design has a way back', () => {
 
   it('and none that the pages use is missing here', () => {
     const used = new Set<string>();
-    for (const dir of ['wizard', 'health'])
+    for (const dir of ['wizard', 'health', 'reading'])
       for (const f of readdirSync(`src/components/${dir}`))
         for (const m of readFileSync(`src/components/${dir}/${f}`, 'utf8').matchAll(
           /(?:useProject\(\s*\(\w+\) => \w+|getState\(\))\.(\w+)/g,

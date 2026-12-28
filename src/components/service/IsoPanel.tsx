@@ -8,6 +8,7 @@ import {
   downloadIso,
   isoState,
   removeIso,
+  type InstallArea,
   ServiceFailure,
   uploadIso,
 } from '../../lib/serviceApi.ts';
@@ -33,13 +34,17 @@ const fileButton =
 export function IsoPanel({
   installAddress,
   onBuilt,
+  of = 'deploy',
 }: {
+  /** The deployment's, or that of the reading before there is one. */
+  of?: InstallArea;
   /** With its port. */
   installAddress: string | null;
   /** Whether the installer ISO is there, for the guide. */
   onBuilt: (built: boolean) => void;
 }) {
   const t = useT().service.deploy.auto;
+  const { iso: b } = useT().bare;
   const failures = useT().service.failures;
   const dates = useDateLocale();
   const uploadHint = useId();
@@ -60,7 +65,7 @@ export function IsoPanel({
     (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
     [failures],
   );
-  const refresh = useCallback(() => isoState().then(setState, fail), [fail]);
+  const refresh = useCallback(() => isoState(of).then(setState, fail), [fail, of]);
   const job = state?.job;
   const loading = !!job && !job.error && job.done <= job.total;
   const building = !!state?.building?.running;
@@ -101,7 +106,7 @@ export function IsoPanel({
   return (
     <SubPanel title={t.iso}>
       <div className="flex flex-col gap-5 px-4 py-3">
-        <p className="text-sm">{t.isoText}</p>
+        <p className="text-sm">{of === 'reading' ? b.text : t.isoText}</p>
         {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
 
         <section className="flex flex-col gap-2" aria-labelledby={`${uploadHint}-stored`}>
@@ -137,7 +142,8 @@ export function IsoPanel({
                     icon={<Trash2 className="h-4 w-4" aria-hidden />}
                     disabled={building && state.building?.from === s.name}
                     onClick={() =>
-                      window.confirm(t.removeConfirm(s.name)) && void act(() => removeIso(s.name))
+                      window.confirm(t.removeConfirm(s.name)) &&
+                      void act(() => removeIso(s.name, of))
                     }
                   >
                     {t.remove}
@@ -161,7 +167,7 @@ export function IsoPanel({
                   : t.uploading(gb(job?.done ?? 0), job?.total ? gb(job.total) : '…')}
               </span>
               {job?.kind === 'download' && (
-                <Button variant="ghost" onClick={() => void act(cancelIso)}>
+                <Button variant="ghost" onClick={() => void act(() => cancelIso(of))}>
                   {t.cancel}
                 </Button>
               )}
@@ -195,7 +201,7 @@ export function IsoPanel({
                   </Field>
                   <Button
                     icon={<Download className="h-4 w-4" aria-hidden />}
-                    onClick={() => void act(() => downloadIso(toDownload))}
+                    onClick={() => void act(() => downloadIso(toDownload, of))}
                   >
                     {t.download}
                   </Button>
@@ -214,7 +220,7 @@ export function IsoPanel({
                     e.target.value = '';
                     if (!file) return;
                     setSending(true);
-                    void act(() => uploadIso(file)).finally(() => setSending(false));
+                    void act(() => uploadIso(file, of)).finally(() => setSending(false));
                   }}
                 />
               </label>
@@ -231,7 +237,7 @@ export function IsoPanel({
             e.preventDefault();
             if (source)
               void act(() =>
-                buildIso(source.name, url.replace(/\/+$/, ''), vlan ? Number(vlan) : null),
+                buildIso(source.name, url.replace(/\/+$/, ''), vlan ? Number(vlan) : null, of),
               );
           }}
         >
@@ -297,7 +303,7 @@ export function IsoPanel({
 
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           {built && !building ? (
-            <IsoLink built={built} />
+            <IsoLink built={built} of={of} />
           ) : (
             <Button variant="primary" disabled icon={<Download className="h-4 w-4" aria-hidden />}>
               {t.fetch}
@@ -315,6 +321,11 @@ export function IsoPanel({
             )}
           </span>
         </div>
+        {of === 'reading' && built && !building && !built.reads && (
+          <Banner tone="warning" title={b.readsNot.title}>
+            {b.readsNot.text}
+          </Banner>
+        )}
       </div>
     </SubPanel>
   );

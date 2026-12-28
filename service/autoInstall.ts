@@ -5,7 +5,12 @@ import { bootDisksOk, fetchedAnswer, waitAnswer } from '../src/engine/answerFile
 import { firstBootScript } from '../src/engine/deployScript.ts';
 import { regionProblems } from '../src/engine/installRegions.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
-import { ANSWER_MINUTES, type InstallMachine, type InstallState } from '../src/lib/serviceTypes.ts';
+import {
+  ANSWER_MINUTES,
+  type InstallMachine,
+  type InstallState,
+  type ReadMachine,
+} from '../src/lib/serviceTypes.ts';
 import { sha512Crypt } from './crypt.ts';
 import { writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
@@ -103,6 +108,22 @@ export function againText(m: { reported?: unknown }): string {
   );
 }
 
+/** A disk that was chosen as a boot disk is not in the machine any more. */
+const disksGoneText = () =>
+  framed([
+    'The boot disks chosen for this machine are not in it, so nothing was installed or erased.',
+    'On the StrataProx page take it back, choose its disks again and assign it,',
+    'then type "exit" here: it restarts and asks again.',
+  ]);
+
+/** Without a deployment nothing can be installed; it comes this far when it was not read. */
+export const notReadText = () =>
+  framed([
+    'StrataProx got no report about the hardware of this machine; the reason stands above.',
+    'Nothing was installed or erased, as there is no deployment yet.',
+    'Type "exit" here to try it again, or enter this server by hand in the design.',
+  ]);
+
 const framed = (lines: string[]) =>
   `\n\n===== StrataProx =====\n${lines.join('\n')}\n======================\n\n`;
 /** How long after its answer a server may fetch its first-boot script and report. */
@@ -146,6 +167,10 @@ interface Stored {
 export interface InstallHost {
   /** Null when there is no deployment. */
   createdAt: () => string | null;
+  /** The token of the ISO its servers were read with (readings.ts); null = none was. */
+  secret?: () => string | null;
+  /** What was read of the machine with these cards; null = nothing. */
+  read?: (macs: readonly string[]) => ReadMachine | null;
   /** Planned servers: index and host name. */
   servers: () => { index: number; hostname: string }[];
   /** The project for the answers: the stored copy when the service keeps it. */
@@ -224,7 +249,8 @@ export class AutoInstall {
       } catch {
         this.data = null;
       }
-      this.data ??= { deployment, secret: random(), passwordHash: null, machines: [] };
+      const secret = this.host.secret?.() ?? random();
+      this.data ??= { deployment, secret, passwordHash: null, machines: [] };
     }
     return this.data;
   }
@@ -234,6 +260,13 @@ export class AutoInstall {
   }
 
   private stamp = () => new Date(this.now()).toISOString();
+
+  /** What the ISO of this deployment says who it is. */
+  get secret(): string {
+    return this.stored.secret;
+  }
+
+  private readOf = (m: StoredMachine) => this.host.read?.(m.nics.map((n) => n.mac)) ?? null;
 
   state(): InstallState {
     const s = this.stored;
@@ -257,10 +290,25 @@ export class AutoInstall {
         reported: m.reported,
         firstBootAt: startedAt(m),
         ...(m.keyMissing ? { keyMissing: true } : {}),
+        ...(m.disksGone ? { disksGone: true } : {}),
+        ...this.disksOf(m),
         ...(m.goesOn === undefined ? {} : { goesOn: m.goesOn }),
         ...(m.installedAs === undefined ? {} : { installedAs: m.installedAs }),
         ...(this.occupied.get(m.id) === m.lastSeen && !m.answeredAt ? { occupied: true } : {}),
       })),
+    };
+  }
+
+  /** Its disks as the ISO read them; nothing when it did not. */
+  private disksOf(m: StoredMachine): Pick<InstallMachine, 'disks' | 'bundled'> {
+    const facts = m.reported ? null : this.readOf(m)?.facts;
+    if (!facts) return {};
+    const bundled = (facts.raid ?? []).flatMap((r) => r.disks);
+    return {
+      disks: facts.disks.map(({ name, sizeBytes, rotational, transport, model, serial }) => ({
+        ...{ name, sizeBytes, rotational, transport, model, serial },
+      })),
+      ...(bundled.length > 0 && { bundled }),
     };
   }
 
@@ -286,7 +334,7 @@ export class AutoInstall {
     id: string,
     server: number,
     managementMac: string,
-    bootDisks: { property: string; pattern: string },
+    bootDisks: { property: string; pattern: string; serials?: string[] },
     project: string,
   ) {
     const s = this.stored;
@@ -296,9 +344,20 @@ export class AutoInstall {
     const planned = this.host.servers().find((x) => x.index === server);
     if (!planned) throw new ServiceError('input');
     if (!machine.nics.some((n) => n.mac === managementMac)) throw new ServiceError('input');
+    const { serials = [] } = bootDisks;
     if (!bootDisksOk(bootDisks)) throw new ServiceError('input');
     if (s.machines.some((m) => m !== machine && m.assigned?.server === server && !m.reported))
       throw new ServiceError('taken');
+    // The serial numbers stand for the names: as many of them, and only such as were read.
+    if (serials.length > 0) {
+      const read = this.readOf(machine)?.facts.disks ?? [];
+      const named = serials.map((x) => read.filter((d) => d.serial === x));
+      if (named.some((d) => d.length !== 1) || bootDisks.property !== 'list')
+        throw new ServiceError('input');
+      const names = named.map(([d]) => d!.name).sort();
+      if (names.join() !== bootDisks.pattern.trim().split(/\s+/).sort().join())
+        throw new ServiceError('input');
+    }
     const text = this.host.project(project);
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new ServiceError('input');
@@ -310,9 +369,13 @@ export class AutoInstall {
       assigned: {
         server,
         managementMac,
-        bootDisks: { property: bootDisks.property, pattern: bootDisks.pattern },
+        bootDisks: {
+          ...{ property: bootDisks.property, pattern: bootDisks.pattern },
+          ...(serials.length > 0 && { serials }),
+        },
         at: this.stamp(),
       },
+      disksGone: undefined,
       answeredAt: null,
       reported: null,
       firstBootAt: null,
@@ -343,6 +406,7 @@ export class AutoInstall {
         asksSince: undefined,
         upAt: undefined,
         keyMissing: undefined,
+        disksGone: undefined,
       });
     else s.machines = s.machines.filter((m) => m !== machine);
     this.save();
@@ -506,10 +570,17 @@ export class AutoInstall {
     }
     const parsed = parseProjectFile(machine.project);
     if (!parsed.ok) return { status: 404, message: waitingText(machine, ANSWER_MINUTES) };
+    const bootDisks = this.disksNow(machine, a.bootDisks);
+    machine.disksGone = bootDisks ? undefined : true;
+    if (!bootDisks) {
+      this.save();
+      this.log(`Install: the boot disks of ${this.name(a.server)} are not there, nothing sent`);
+      return { status: 404, message: disksGoneText() };
+    }
     const text = fetchedAnswer(parsed.project.config, a.server, {
       passwordHash: s.passwordHash,
       managementMac: a.managementMac,
-      bootDisks: a.bootDisks,
+      bootDisks,
       base,
       fingerprint: this.fingerprint(),
       reportToken: machine.reportToken,
@@ -519,6 +590,18 @@ export class AutoInstall {
     this.save();
     this.log(`Install: answer sent to ${this.name(a.server)}`);
     return { text };
+  }
+
+  /**
+   * The disks that were chosen, by the names they have now: it was read again when it started from
+   * the ISO, and names can be others each time. Null when one is not there: nothing may be erased.
+   */
+  private disksNow(m: StoredMachine, chosen: NonNullable<StoredMachine['assigned']>['bootDisks']) {
+    if (!chosen.serials?.length) return chosen;
+    const disks = this.readOf(m)?.facts.disks ?? [];
+    const names = chosen.serials.map((x) => disks.filter((d) => d.serial === x));
+    if (names.some((d) => d.length !== 1)) return null;
+    return { property: 'list' as const, pattern: names.map(([d]) => d!.name).join(' ') };
   }
 
   /** Whether a machine was assigned and gets its answer with the next request. */

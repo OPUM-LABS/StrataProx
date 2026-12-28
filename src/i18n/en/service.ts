@@ -1017,7 +1017,7 @@ export const service = {
         running: (card: string, from: string, to: string) =>
           `DHCP runs on ${card}: ${from} to ${to}.`,
         other: (card: string) =>
-          `Another deployment runs the DHCP server on ${card}. It answers this project’s machines too.`,
+          `Another project uses the DHCP server on ${card}. It answers this project’s machines too.`,
         stopped: (why: string) => `DHCP stopped by itself: ${why}`,
         leases: 'Addresses given',
         noLeases: 'None yet. Boot a machine from the ISO.',
@@ -1031,7 +1031,7 @@ export const service = {
       },
       iso: 'The installer ISO',
       isoText:
-        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick, or attach it over the remote maintenance of the servers. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
+        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick, or attach it over the remote maintenance of the servers. The token is in it: anyone who has the ISO can read it, so keep it to yourself. If the servers were read for the design, that ISO is here already. After a deployment was ended, a new one needs a new ISO.',
       stored: 'Proxmox VE ISOs in StrataProx',
       storedHint:
         'Kept for every project, also when a deployment ends. Choose the one to build from.',
@@ -1087,6 +1087,13 @@ export const service = {
       startNext: 'Start the next machine',
       howToStart: 'How a machine starts from the ISO',
       hasIt: 'has Proxmox VE already',
+      asRead: (host: string) =>
+        `It was read for the design, so this is ${host}. Its port and boot disks are filled in: look at them before you assign.`,
+      disksTwo: 'Exactly two of them, for the ZFS mirror of the plan.',
+      disksOne: 'Exactly one of them.',
+      disksBundled: 'RAID bundle, not a single disk',
+      disksGone:
+        'The boot disks you chose were not in it when it asked, so nothing was installed or erased. Take it back, choose its disks again and assign it.',
       asBefore: (host: string) =>
         `Port and boot disks are filled in as for ${host}, which is the same model. Look at them before you assign.`,
       more: (done: number, total: number, next: string) =>

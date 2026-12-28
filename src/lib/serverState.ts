@@ -1,4 +1,5 @@
 import type { ProjectConfig } from '../model/schema.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
 
 /** How far the servers are: not bought, there without Proxmox VE, or installed. */
 export const SERVER_STATES = ['planned', 'bare', 'installed'] as const;
@@ -17,6 +18,10 @@ export const keptAs = (state: ServerState): Kept => ({
   meta: { mode: state === 'planned' ? 'new' : 'existing' },
   install: { done: state === 'installed' },
 });
+
+/** Those read over SSH, and not by the installer ISO before there was Proxmox VE on them. */
+export const readOverSsh = (servers: Record<string, ServerFacts>): number =>
+  Object.values(servers).filter((f) => !f.bare).length;
 
 /** Whether the Servers step reads them: once Proxmox VE is there, or what was read is kept. */
 export const readsServers = (config: ProjectConfig, read: number): boolean =>

@@ -140,9 +140,14 @@ describe('every action', () => {
   const parts = () => asked({ servers: new Servers(dir, () => {}) });
 
   it('has an entry, or is left out on purpose', () => {
-    const deploy = /async function deployApi[\s\S]*?\n}\n/.exec(source('api.ts'))![0];
+    const of = (name: string) =>
+      cases(new RegExp(`async function ${name}[\\s\\S]*?\\n}\\n`).exec(source('api.ts'))![0]);
+    /** What a deployment and a reading both have. */
+    const installer = [...of('installerApi'), 'iso/upload'];
+    expect(installer.length).toBeGreaterThan(6);
     const paths = [
-      ...['', '/end', '/iso/upload', ...cases(deploy).map((c) => `/${c}`)].map((p) => `/api/deploy/${NORD}${p}`), // prettier-ignore
+      ...['', '/end', ...[...installer, ...of('deployApi')].map((c) => `/${c}`)].map((p) => `/api/deploy/${NORD}${p}`), // prettier-ignore
+      ...['', '/end', '/forget', ...installer.map((c) => `/${c}`)].map((p) => `/api/reading/${NORD}${p}`), // prettier-ignore
       ...cases(source('customerApi.ts')).map((c) => `/api/customers/${c}`),
       ...cases(source('fileApi.ts')).map((c) => `/api/files/${c}`),
       ...cases(source('snippets.ts')).map((c) => `/api/snippets/${c}`),
@@ -174,7 +179,7 @@ describe('every action', () => {
     // When one of these changes, the list above and deeds.ts have to follow.
     const forms = [...source('api.ts').matchAll(/\/\^\\\/api\\\/([a-z]+)/g)].map((m) => m[1]);
     // `customer-logo` is only read; `customer-fit` stands in the list above.
-    expect([...new Set(forms)].sort()).toEqual(['backup', 'customer', 'customers', 'deploy', 'files', 'guests', 'projects', 'rounds', 'security', 'servers', 'snippets']); // prettier-ignore
+    expect([...new Set(forms)].sort()).toEqual(['backup', 'customer', 'customers', 'deploy', 'files', 'guests', 'projects', 'reading', 'rounds', 'security', 'servers', 'snippets']); // prettier-ignore
     expect(source('api.ts')).toContain('(read|stop|look|remove|history|connect|disconnect)');
     expect(source('api.ts')).toContain('(check|accept|take-back)');
   });

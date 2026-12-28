@@ -20,6 +20,7 @@ import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads } from '../model/serverFacts.ts';
 import { stepOfField } from '../lib/designSteps.ts';
+import { raidTroubles } from './raidControllers.ts';
 import { liveCluster } from './liveCluster.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { networkRules } from './rules/network.rules.ts';
@@ -176,6 +177,7 @@ export function evaluate(
   const d = derive(config);
   // What was read before a server is installed anew says nothing about how it runs.
   const live = liveCluster(currentReads(servers), d.nodeCount);
+  const raid = raidTroubles(config, servers);
   const kinds = portKinds(config);
   const unread = new Set(unreadRules(config));
   const t = MESSAGES[locale].rules;
@@ -200,7 +202,7 @@ export function evaluate(
   };
 
   for (const rule of rules) {
-    const ctx = { config, d, live, guests, t, locale };
+    const ctx = { config, d, live, raid, guests, t, locale };
     const answer = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
     const found = answer && rule.ports ? withWhose(config, answer, t.network.portNamesOf) : answer;
     const rated =

@@ -2,18 +2,26 @@ import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { noteFetched, useFetched } from '../../lib/fetchedIso.ts';
-import { isoFile, isoState } from '../../lib/serviceApi.ts';
+import { isoFile, isoState, type InstallArea } from '../../lib/serviceApi.ts';
 import type { IsoState } from '../../lib/serviceTypes.ts';
 
 type Built = NonNullable<IsoState['built']>;
 
 /** Downloads the built ISO; once that was done it steps back, so it is no open task any more. */
-export function IsoLink({ built, used = false }: { built: Built; used?: boolean }) {
+export function IsoLink({
+  built,
+  used = false,
+  of = 'deploy',
+}: {
+  built: Built;
+  used?: boolean;
+  of?: InstallArea;
+}) {
   const t = useT().service.deploy.auto;
   const fetched = useFetched(built.at) || used;
   return (
     <a
-      href={isoFile()}
+      href={isoFile(of)}
       download={built.name}
       onClick={() => noteFetched(built.at)}
       className={`inline-flex w-fit items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
@@ -31,7 +39,9 @@ export function IsoLink({ built, used = false }: { built: Built; used?: boolean 
 /** The finished ISO where it is written to the stick, not only where it was built. */
 export function IsoDownload({
   used,
+  of = 'deploy',
 }: {
+  of?: InstallArea;
   /** A machine has started from it already, whoever downloaded it. */
   used: boolean;
 }) {
@@ -41,7 +51,7 @@ export function IsoDownload({
     if (ready) return;
     let gone = false;
     const look = () =>
-      void isoState().then(
+      void isoState(of).then(
         (s) => !gone && setBuilt(s.building?.running ? null : s.built),
         // The part that builds it says what is wrong.
         () => undefined,
@@ -53,6 +63,6 @@ export function IsoDownload({
       gone = true;
       window.clearInterval(timer);
     };
-  }, [ready]);
-  return built && <IsoLink built={built} used={used} />;
+  }, [ready, of]);
+  return built && <IsoLink built={built} used={used} of={of} />;
 }

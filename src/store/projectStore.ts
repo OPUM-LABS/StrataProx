@@ -61,6 +61,7 @@ import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
+import { keptAs, withBareServers, type Placed } from '../engine/bareServers.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
 import type { Taken } from '../engine/verifyServers.ts';
 import { guestsBack } from '../engine/changeGuests.ts';
@@ -238,6 +239,8 @@ export interface ProjectState extends ProjectData {
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
   /** Applies a collected server to the plan and keeps its facts as server `node`. */
   applyServer: (node: number, facts: ServerFacts) => void;
+  /** Servers without Proxmox VE, with the hardware they told the installer ISO. */
+  takeBareServers: (list: Placed[]) => void;
   /** Sets parts of the design to what the last read of these servers says. */
   takeFromServers: (parts: { node: number; what: Taken }[]) => void;
   /** Keeps a later read of server `node` without changing the plan (the check after setup). */
@@ -1144,6 +1147,23 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ...(asRuns && !change ? { asRuns: applyServer(asRuns, node, facts, servers) } : {}),
               });
             get().storeServer(node, facts);
+          },
+          takeBareServers: (list) => {
+            const { config, servers, guests, moves } = get();
+            const next = withBareServers(config, list, servers);
+            const kept = list.map((x) => [String(x.node), keptAs(next, x)] as const);
+            const all = { ...servers, ...Object.fromEntries(kept) };
+            set({
+              config: withGuestLoad(
+                { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } },
+                guests,
+                all,
+                moves,
+              ),
+              servers: all,
+              // It changes the design, so “Undo” takes the reads back with it.
+              reordered: {},
+            });
           },
           takeFromServers: (parts) => {
             const { change, asRuns, config, servers } = get();

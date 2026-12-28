@@ -1,6 +1,7 @@
 import type { Brand } from '../engine/report/brand.ts';
 import type { Licence, LicenceState } from './licence.ts';
 import type { AcceptedHole, SecurityReport } from '../model/securityFacts.ts';
+import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
 import type { Customer, Right, Rights } from './rights.ts';
 import type { OpenPart } from './scriptOutput.ts';
 /** What the self-hosted service and the app tell each other (PLAN.md v2.0 item 3). */
@@ -401,11 +402,24 @@ export interface InstallMachine {
   assigned: {
     server: number;
     managementMac: string;
-    bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL' | 'list'; pattern: string };
+    bootDisks: {
+      property: 'ID_SERIAL' | 'ID_MODEL' | 'list';
+      pattern: string;
+      /** Of disks that were read: found again by these, as names can change with every start. */
+      serials?: string[];
+    };
     at: string;
   } | null;
   /** When the installer got its answer. */
   answeredAt: string | null;
+  /** Its disks, when the ISO read it, and those a RAID controller hands over as one. */
+  disks?: Pick<
+    ServerDisk,
+    'name' | 'sizeBytes' | 'rotational' | 'transport' | 'model' | 'serial'
+  >[];
+  bundled?: string[];
+  /** Its boot disks were not in it any more when it asked: it got no answer. */
+  disksGone?: boolean;
   /** The installer's report at the end: the boot disks it used. */
   reported: { at: string; fqdn: string; bootDisks: string[] } | null;
   /** When it had started from its disk and let StrataProx in, or was given up on (`keyMissing`). */
@@ -478,6 +492,8 @@ export interface DhcpState {
   leases: { mac: string; ip: string; hostname: string | null; expires: string }[];
   /** Why it stopped by itself, e.g. dnsmasq could not open its port. */
   error: string | null;
+  /** Stopped because no new server was read for hours, and nobody installs one. */
+  idle?: boolean;
 }
 
 /** A Proxmox VE ISO in the service's store. */
@@ -518,7 +534,28 @@ export interface IsoState {
     /** The tag of the network the installer asks in, when it is tagged. */
     vlan: number | null;
     from: string;
+    /** It reads a machine first; missing in one built before, or from an unknown Proxmox VE ISO. */
+    reads?: boolean;
   } | null;
+}
+
+/** A machine without Proxmox VE that started from the ISO and told what is in it. */
+export interface ReadMachine {
+  id: string;
+  firstSeen: string;
+  /** When it was read last. */
+  at: string;
+  /** Only its hardware (engine/bareServers.ts). */
+  facts: ServerFacts;
+}
+
+/** Reading the servers of a project before there is a deployment. */
+export interface ReadingState {
+  /** Since when; null = not begun. */
+  since: string | null;
+  machines: ReadMachine[];
+  /** The project has a deployment: a machine goes on with the installation once it was read. */
+  installs: boolean;
 }
 
 export interface InstallState {
@@ -1082,6 +1119,8 @@ export interface ActivityItem {
   /** Of a guest. */
   guest?: number;
   phase?: 'preview' | 'create';
+  /** Of servers that are read for the design, before there is a deployment. */
+  reading?: true;
   /** Of a step in a round through the servers. */
   round?: RoundKind;
   does?: RoundStep;

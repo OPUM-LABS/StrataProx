@@ -107,6 +107,9 @@ export const wizard = {
   },
   mode: {
     question: 'How far are the servers?',
+    /** Where StrataProx can read them itself. */
+    bareRead:
+      'StrataProx reads their hardware from a USB stick, or you enter it by hand. The same stick installs Proxmox VE later.',
     states: {
       planned: {
         label: 'Not bought yet',

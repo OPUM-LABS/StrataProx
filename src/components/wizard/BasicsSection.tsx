@@ -1,5 +1,6 @@
 import { useT } from '../../i18n/index.ts';
 import { isInUse } from '../../lib/inUse.ts';
+import { readsBare } from '../../lib/service.ts';
 import { keepPlace } from '../../lib/scroll.ts';
 import { keptAs, SERVER_STATES, serverState } from '../../lib/serverState.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
@@ -85,7 +86,15 @@ export function BasicsSection() {
             <Segmented
               field="meta.mode"
               label={b.state}
-              hint={<Choices of={SERVER_STATES.map((id) => m.states[id])} />}
+              hint={
+                <Choices
+                  of={SERVER_STATES.map((id) =>
+                    id === 'bare' && readsBare
+                      ? { ...m.states[id], description: m.bareRead }
+                      : m.states[id],
+                  )}
+                />
+              }
               value={state}
               onChange={(next) =>
                 // What is still open stands above, and changes with the answer.

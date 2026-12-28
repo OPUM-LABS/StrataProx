@@ -38,6 +38,17 @@ export function portInWords(
   return M.engine.install.sheet.port(mine.name, place, speed, same.length);
 }
 
+/** What the port with the management network is called on this server; null = on none. */
+export function managementNic(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: number,
+): string | null {
+  const p = planForNode(config, node, plan);
+  const link = p.assignments.find((a) => a.role === 'management')?.link;
+  return p.links.find((l) => l.name === link)?.members[0]?.name ?? null;
+}
+
 /** The port that carries the management network on this server, in words; null = on none. */
 export function managementInWords(
   config: ProjectConfig,

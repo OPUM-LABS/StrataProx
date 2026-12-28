@@ -2,9 +2,10 @@ import type { Activity } from './activity.ts';
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
-import type { InstallAnswer } from './autoInstall.ts';
+import { notReadText, type InstallAnswer } from './autoInstall.ts';
 import { InstallDhcp } from './dhcp.ts';
 import { IsoStore } from './isoStore.ts';
+import { Readings } from './readings.ts';
 import { plannedIn, ProjectDeployment, type Options } from './deploy.ts';
 import { readPrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
@@ -26,6 +27,7 @@ export class Deployments {
   set activity(activity: Activity) {
     this.said = activity;
     this.options.isos!.activity = activity;
+    this.readings.activity = activity;
     for (const [id, d] of this.made) this.tell(id, d);
   }
   private tell(id: string, d: ProjectDeployment) {
@@ -36,6 +38,8 @@ export class Deployments {
   private readonly root: string;
   private readonly log: (line: string) => void;
   private readonly options: Options;
+  /** Servers that are read before there is a deployment. */
+  readonly readings: Readings;
   private readonly made = new Map<string, ProjectDeployment>();
   /** While one is being created, so a second request cannot take the same servers. */
   private creating = false;
@@ -49,6 +53,23 @@ export class Deployments {
       isos: options.isos ?? new IsoStore(join(dataDir, 'isos'), log),
       dhcp: options.dhcp ?? new InstallDhcp(join(dataDir, 'dhcp'), log),
     };
+    const { projects } = options;
+    this.readings = new Readings(dataDir, log, {
+      ...{ isos: this.options.isos!, dhcp: this.options.dhcp! },
+      fingerprint: options.fingerprint ?? (() => ''),
+      known: (id) =>
+        !projects ||
+        projects.ids().includes(id) ||
+        projects.deletedProjects().some((p) => p.id === id),
+      deployment: (id) => {
+        const d = this.made.get(id);
+        return d?.state() ? { secret: d.auto.secret, iso: d.iso } : null;
+      },
+      deployed: () => [...this.made.keys()],
+      ...(options.isoTool && { isoTool: options.isoTool }),
+      ...(options.isoPacker && { isoPacker: options.isoPacker }),
+      ...(options.now && { now: options.now }),
+    });
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     this.moveOld();
     for (const name of readdirSync(this.root))
@@ -80,11 +101,20 @@ export class Deployments {
   }
 
   private load(id: string): ProjectDeployment {
-    const d = new ProjectDeployment(join(this.root, id), this.log, this.options);
+    const d = this.make(id);
     this.made.set(id, d);
     this.tell(id, d);
     return d;
   }
+
+  private make = (id: string) =>
+    new ProjectDeployment(join(this.root, id), this.log, {
+      ...this.options,
+      read: {
+        secret: () => this.readings.secretOf(id),
+        machine: (macs) => this.readings.machine(id, macs),
+      },
+    });
 
   /** The deployment of a project; null when it has none. */
   get(id: string): ProjectDeployment | null {
@@ -143,7 +173,7 @@ export class Deployments {
         );
       if (mine.some(used)) throw new ServiceError('overlap');
       const dir = join(this.root, id);
-      const d = new ProjectDeployment(dir, this.log, this.options);
+      const d = this.make(id);
       try {
         await d.create(text, passphrase, id);
       } catch (e) {
@@ -151,7 +181,10 @@ export class Deployments {
         rmSync(dir, { recursive: true, force: true });
         throw e;
       }
+      // The stick the servers were read with installs them.
+      this.readings.handOver(id, d.iso);
       this.made.set(id, d);
+      this.tell(id, d);
     } finally {
       this.creating = false;
     }
@@ -191,6 +224,8 @@ export class Deployments {
       if (!('status' in r) || r.status !== 401) return r;
       refused = true;
     }
+    // The ISO of a reading, on a machine it could not read: there is nothing to install yet.
+    if (this.readings.knows(authorization)) return { status: 404, message: notReadText() };
     return { status: refused ? 401 : 404 };
   }
 

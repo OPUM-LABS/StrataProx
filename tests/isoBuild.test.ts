@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { gunzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { IsoBuilder, offeredIsos } from '../service/isoBuild.ts';
 import { IsoStore } from '../service/isoStore.ts';
@@ -29,6 +30,21 @@ const SUMS = [
   `${'5'.repeat(64)}  proxmox-backup-server_4.1-1.iso`,
   `${'6'.repeat(64)}  proxmox-ve_9.10-1.iso`,
 ].join('\n');
+
+/** As in Proxmox VE 9.3 after its tool has prepared it; shortened. */
+const MENU = `if [ -f auto-installer-mode.toml ]; then
+    menuentry 'Install Proxmox VE (Automated)' --class debian {
+        echo 'Loading Proxmox VE Automatic Installer ...'
+        linux /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent proxmox-start-auto-installer
+        echo 'Loading initial ramdisk ...'
+        initrd /boot/initrd.img
+    }
+fi
+menuentry 'Install Proxmox VE (Graphical)' --class debian {
+    linux /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent
+    initrd /boot/initrd.img
+}
+`;
 
 describe('the Proxmox VE ISOs offered', () => {
   it('are 9.2 or newer, for Intel/AMD, newest first', () => {
@@ -58,6 +74,26 @@ cp "$2" "$out"
 `,
   );
   chmodSync(tool, 0o755);
+  // Stands in for xorriso: hands out the start menu, and keeps what is added to the ISO.
+  const packer = join(dir, 'packer.sh');
+  const menu = join(dir, 'menu');
+  const added = join(dir, 'added');
+  mkdirSync(added);
+  writeFileSync(menu, MENU);
+  writeFileSync(
+    packer,
+    `#!/bin/sh
+[ -n "$FAIL_PACKER" ] && { echo "cannot write" >&2; exit 5; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -extract) cp '${menu}' "$3"; chmod 444 "$3"; shift 2 ;;
+    -map) cp "$2" "${added}/$(basename "$3")"; shift 2 ;;
+  esac
+  shift
+done
+`,
+  );
+  chmodSync(packer, 0o755);
   let active = true;
   let lists = 0;
   let sums: string | null = SUMS;
@@ -83,7 +119,7 @@ cp "$2" "$out"
       store,
       { active: () => active, token: () => 'strataprox:secret', fingerprint: () => 'AB:CD' },
       (l) => logs.push(l),
-      { tool: t },
+      { tool: t, packer },
     );
   const settle = async (iso: IsoBuilder) => {
     for (let i = 0; i < 200; i++) {
@@ -147,7 +183,18 @@ cp "$2" "$out"
       size: ISO.length,
       url: 'https://192.0.2.5:8443',
       from: 'proxmox-ve_9.3-1.iso',
+      reads: true,
     });
+    // Only the entry that installs by itself reads first.
+    const lines = readFileSync(join(added, 'grub.cfg'), 'utf8').split('\n');
+    expect(lines.filter((l) => /rdinit|strataprox/.test(l)).map((l) => l.trim())).toEqual([
+      'linux /boot/linux26 ro ramdisk_size=16777216 rw quiet splash=silent proxmox-start-auto-installer rdinit=/strataprox/init',
+      'initrd /boot/initrd.img /boot/strataprox.img',
+    ]);
+    const image = gunzipSync(readFileSync(join(added, 'strataprox.img'))).toString('latin1');
+    expect(image).toContain(
+      '{"host":"192.0.2.5","port":8443,"token":"strataprox:secret","fingerprint":"abcd"}',
+    );
     // Still offered after StrataProx restarts.
     expect((await make().state()).built).toEqual(s.built);
     const file = iso.file();
@@ -243,6 +290,29 @@ cp "$2" "$out"
       '--vlan-id',
       '20',
     ]);
+  });
+
+  it('leaves the ISO as it is when its start menu is another one, and says so', async () => {
+    writeFileSync(menu, MENU.replace('proxmox-start-auto-installer', 'something-new'));
+    rmSync(join(added, 'grub.cfg'));
+    const iso = make();
+    iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443');
+    const s = await settle(iso);
+    writeFileSync(menu, MENU);
+    expect(s.built).toMatchObject({ from: 'proxmox-ve_9.3-1.iso' });
+    expect(s.built).not.toHaveProperty('reads');
+    expect(existsSync(join(added, 'grub.cfg'))).toBe(false);
+  });
+
+  it('offers no half ISO when the reading cannot be added', async () => {
+    process.env.FAIL_PACKER = '1';
+    const iso = make();
+    iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443');
+    const s = await settle(iso);
+    delete process.env.FAIL_PACKER;
+    expect(s.building?.error).toBe('cannot write');
+    expect(s.built).toBeNull();
+    expect(existsSync(join(dir, 'one', 'iso', 'proxmox-ve-strataprox.iso'))).toBe(false);
   });
 
   it('shows what the tool said when the build fails', async () => {

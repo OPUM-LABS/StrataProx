@@ -62,7 +62,7 @@ import {
   openIn,
   problemsIn,
 } from '../src/lib/scriptOutput.ts';
-import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
+import type { DhcpSettings, DhcpState, ReadMachine } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
 import { readPrivate, writePrivate } from './privateFile.ts';
@@ -150,8 +150,12 @@ export interface Options {
   now?: () => number;
   /** Proxmox's ISO tool; tests give a stand-in. */
   isoTool?: string;
+  /** What adds the reading to the ISO; the same. */
+  isoPacker?: string;
   /** The Proxmox VE ISOs kept for every project; by default next to the deployments. */
   isos?: IsoStore;
+  /** What was read of its servers before (readings.ts). */
+  read?: { secret: () => string | null; machine: (macs: readonly string[]) => ReadMachine | null };
   /** The installer's DHCP server, one for all deployments; none in the tests that need none. */
   dhcp?: InstallDhcp;
 }
@@ -279,8 +283,10 @@ export class ProjectDeployment {
       fingerprint = () => '',
       now = Date.now,
       isoTool,
+      isoPacker,
       isos,
       dhcp,
+      read,
     }: Options = {},
   ) {
     this.projects = projects ?? null;
@@ -295,6 +301,7 @@ export class ProjectDeployment {
       this.dir,
       {
         createdAt: () => this.stored?.createdAt ?? null,
+        ...(read && { secret: read.secret, read: read.machine }),
         servers: () =>
           (this.stored?.servers ?? []).map(({ index, hostname }) => ({ index, hostname })),
         project: (given) => this.projectText(this.stored?.projectId, given),
@@ -326,7 +333,7 @@ export class ProjectDeployment {
         fingerprint,
       },
       log,
-      isoTool ? { tool: isoTool } : {},
+      { ...(isoTool && { tool: isoTool }), ...(isoPacker && { packer: isoPacker }) },
     );
     this.stored = readPrivate(
       this.file,

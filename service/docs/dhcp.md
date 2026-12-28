@@ -11,7 +11,8 @@ install network and install with [`--deploy`](../DEBIAN.md#allow-it-to-set-up-ne
 
 ## Start it
 
-On the page of the deployment, under “DHCP for the installer”:
+On the page of the deployment, under “DHCP for the installer”, or in the design when you
+[read empty servers](read-empty-servers.md):
 
 1. **Choose the network card in the install network.** The one marked “default route” is most likely your
    LAN: leave it alone.
@@ -21,7 +22,8 @@ On the page of the deployment, under “DHCP for the installer”:
    not start.
 
 Machines that got an address are listed on the page. The address for the installer ISO is filled in with
-that of the chosen card. DHCP stops when you stop it, when the deployment ends or when StrataProx stops.
+that of the chosen card. DHCP stops when you stop it, when the deployment ends or when StrataProx stops. Without
+a deployment it also stops when no new server was read for 4 hours.
 
 | It does not work                                     | What to do                                                                                         |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |

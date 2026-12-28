@@ -2,7 +2,7 @@ import { Plug, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Route } from '../../lib/hashNav.ts';
-import { readsServers } from '../../lib/serverState.ts';
+import { readOverSsh, readsServers } from '../../lib/serverState.ts';
 import { goToPart } from '../../lib/places.ts';
 import { ServiceFailure, startRead } from '../../lib/serviceApi.ts';
 import { showActivity } from '../../store/activity.ts';
@@ -25,7 +25,7 @@ export function ReadNow({ view }: { view: Route['view'] }) {
   const devices = useProject((s) => s.devices);
   const { state } = useConnections();
   // Servers without Proxmox VE cannot be read, also while StrataProx installs them.
-  const installed = useProject((s) => readsServers(s.config, Object.keys(s.servers).length));
+  const installed = useProject((s) => readsServers(s.config, readOverSsh(s.servers)));
   // While it sets them up, StrataProx reads them by itself, whenever a step needs it.
   const readable = useSettingUp() === false && installed;
   const [error, setError] = useState<ServiceFailure['code'] | null>(null);

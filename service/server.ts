@@ -7,6 +7,7 @@ import { accessApi } from './access.ts';
 import { api, statusFor } from './api.ts';
 import { indexFor, type BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
+import { MAX_READ } from './readings.ts';
 import type { GuestCreator } from './guests.ts';
 import type { RoundRunner } from './rounds.ts';
 import { accessDeed, doingOf, named, refusedAccess, rightsNow, said } from './deeds.ts';
@@ -229,6 +230,17 @@ export function createListener({
   async function installer(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = req.socket.remoteAddress ?? '';
     if (!deployments || tooMany(address)) return send(res, deployments ? 429 : 404);
+    if (path === '/install/read' && req.method === 'POST') {
+      const token = String(req.headers.authorization ?? '');
+      // Nothing is read from whoever does not have the token.
+      if (!deployments.readings.knows(token)) return send(res, 401, '', { Connection: 'close' });
+      const facts = await bodyOf(req, MAX_READ);
+      if (facts === null) return send(res, 413, '', { Connection: 'close' });
+      const { status, then } = deployments.readings.take(token, facts);
+      return then
+        ? send(res, status, JSON.stringify({ then }), { 'Content-Type': 'application/json' })
+        : send(res, status);
+    }
     const body = req.method === 'POST' ? await bodyOf(req, MAX_INSTALL_BODY) : '';
     if (body === null) return send(res, 413, '', { Connection: 'close' });
     const text = (t: string) => send(res, 200, t, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -334,11 +346,14 @@ export function createListener({
           ...(read ? {} : { Connection: 'close' }),
         });
       }
-      const iso = /^\/api\/deploy\/([0-9a-f-]{36}|legacy)\/iso\/(upload|file)$/.exec(path);
-      if (iso?.[2] === 'upload' && !read && deployments) {
+      const [, area, project, iso] =
+        /^\/api\/(deploy|reading)\/([0-9a-f-]{36}|legacy)\/iso\/(upload|file)$/.exec(path) ?? [];
+      const builder = (all: Deployments) =>
+        area === 'reading' ? all.readings.iso(project!) : all.of(project!).iso;
+      if (iso === 'upload' && !read && deployments) {
         // The Proxmox VE ISO itself, about 1.6 GB: streamed to disk, never held in memory.
         try {
-          await deployments.of(iso[1]!).iso.upload(req, Number(req.headers['content-length'] ?? 0));
+          await builder(deployments).upload(req, Number(req.headers['content-length'] ?? 0));
           const deed = doingOf(parts, path, null);
           if (deed) note(named(said(deed), customers));
           return send(res, 200, '{}', { 'Content-Type': 'application/json' });
@@ -352,10 +367,10 @@ export function createListener({
           );
         }
       }
-      if (iso?.[2] === 'file' && read && deployments) {
+      if (iso === 'file' && read && deployments) {
         let built;
         try {
-          built = deployments.of(iso[1]!).iso.file();
+          built = builder(deployments).file();
         } catch {
           return send(res, 404);
         }

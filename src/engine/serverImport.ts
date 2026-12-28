@@ -13,6 +13,7 @@ import {
 } from '../model/schema.ts';
 import type { Taken } from './verifyServers.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
+import { dataDisksOf } from './bareDisks.ts';
 import { installedRamGb } from './collector.ts';
 import {
   applyInventory,
@@ -111,6 +112,8 @@ function withHostName(
   known: Record<string, ServerFacts>,
 ): ProjectConfig {
   const host = hostOf(facts);
+  // Without Proxmox VE it has no name of its own yet.
+  if (facts.bare) return config;
   if (host === hostName(config, node) || !HostLabelSchema.safeParse(host).success) return config;
   const { network } = config;
   const count = nodeCountOf(config);
@@ -389,8 +392,11 @@ interface Tracked {
 }
 
 const layout = (c: ProjectConfig, node: number) => effectiveLayout(c, node);
-const freeDisks = (f: ServerFacts) =>
-  !f.ceph && f.disks.some((d) => !d.used && d.transport !== 'usb');
+const freeDisks = (f: ServerFacts, _node: number, { storage }: ProjectConfig) =>
+  !f.ceph &&
+  (f.bare
+    ? dataDisksOf(f.disks, storage.bootDisk) !== null
+    : f.disks.some((d) => !d.used && d.transport !== 'usb'));
 
 const TRACKED: Tracked[] = [
   {
@@ -410,7 +416,7 @@ const TRACKED: Tracked[] = [
   },
   {
     field: 'network.naming.pattern',
-    provided: (f) => HostLabelSchema.safeParse(hostOf(f)).success,
+    provided: (f) => !f.bare && HostLabelSchema.safeParse(hostOf(f)).success,
     show: hostName,
   },
   {

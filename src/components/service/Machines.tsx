@@ -1,12 +1,16 @@
 import { LoaderCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
+import { bootDisksOf } from '../../engine/bareDisks.ts';
+import { placeOf } from '../../engine/bareServers.ts';
 import { regionProblems } from '../../engine/installRegions.ts';
 import {
   bootDisksInWords,
   dataDisksInWords,
   managementInWords,
+  managementNic,
 } from '../../engine/installSheet.ts';
+import { diskOf } from '../../engine/realStorage.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { ranOut, silent, type InstallState } from '../../lib/deployGuide.ts';
@@ -24,6 +28,7 @@ import { InlineCode } from '../ui/InlineCode.tsx';
 import { StepText } from '../ui/StepText.tsx';
 import { Countdown } from './Countdown.tsx';
 import { IsoDownload } from './IsoDownload.tsx';
+import { useDisksText } from '../wizard/useDisksText.ts';
 import type { Install } from './useInstallState.ts';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
@@ -166,6 +171,7 @@ export function MachineOf({ machine: m, now }: { machine: InstallMachine; now: n
     );
   }
   if (!m.assigned) return null;
+  if (m.disksGone) return <p className="text-sm">{t.disksGone}</p>;
   if (ranOut(m, now)) return <p className="text-sm">{t.expired}</p>;
   const until = Date.parse(m.assigned.at) + ANSWER_MINUTES * 60_000;
   return (
@@ -297,24 +303,43 @@ function AssignForm({
   const mirror = config.storage.bootDisk === 'zfs-mirror';
   const plan = useNetworkPlan();
   const locale = useLocale();
+  const disksText = useDisksText();
   // null = not touched: then it follows the machines that are assigned while this one waits.
   const [picked, setServer] = useState<string | null>(null);
   const [pickedMac, setMac] = useState<string | null>(null);
   const [pickedDisks, setDisks] = useState<BootDisks | null>(null);
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const reads = useProject((s) => s.servers);
   // The next one the guide names; which machine it is, only the person knows.
   const next = servers.find((s) => missing.get(s.index) === 'next');
-  const server = picked ?? (next ? String(next.index) : '');
+  /** Read for the design before: it is known which one it is. */
+  const known = placeOf(reads, m, config.cluster.nodeCount);
+  const isKnown = known !== null && servers.some((s) => s.index === known);
+  const server = picked ?? (isKnown ? String(known) : next ? String(next.index) : '');
   /** As the last machine of the same make was assigned; everything can be changed. */
   const before = likeBefore(m, machines);
-  // The installer does not say which card has a cable: only one card is a sure choice.
-  const mac = pickedMac ?? before?.mac ?? (m.nics.length === 1 ? m.nics[0]!.mac : '');
-  const { property, pattern } = pickedDisks ??
-    before?.disks ?? { property: 'list' as const, pattern: '' };
   // Taken meanwhile by another machine: the choice must not stay on it.
   const chosen = servers.some((s) => String(s.index) === server) ? server : '';
-  const disks = { property, pattern: pattern.trim() };
+  // The design has the names of its ports, when it was read for it.
+  const wanted = isKnown && chosen === String(known) ? managementNic(config, plan, known) : null;
+  const planMac = m.nics.find((n) => n.name !== '' && n.name === wanted)?.mac;
+  // The installer does not say which card has a cable: only one card is a sure choice.
+  const mac = pickedMac ?? planMac ?? before?.mac ?? (m.nics.length === 1 ? m.nics[0]!.mac : '');
+  const { property, pattern } = pickedDisks ??
+    before?.disks ?? { property: 'list' as const, pattern: '' };
+  /** Its real disks, when the ISO read it: then they are ticked, not described. */
+  const own = m.disks ?? [];
+  // By the serial number: the same disk can have another name after the next start.
+  const wantedDisks = ticked ?? bootDisksOf(own, config.storage.bootDisk).map(keyOf);
+  const boot = own.filter((d) => wantedDisks.includes(keyOf(d)));
+  const disks = own.length > 0 ? withSerials(boot, own) : { property, pattern: pattern.trim() };
+  /** As the question before it erases them says it. */
+  const inWords = boot.map((d) => {
+    const about = [disksText([diskOf(d)]), d.model, d.serial].filter(Boolean).join(', ');
+    return `${d.name} (${about})`;
+  });
   const regionOk = regionProblems(config.install).length === 0;
-  const ready = regionOk && chosen !== '' && mac !== '' && bootDisksOk(disks, mirror);
+  const ready = regionOk && chosen !== '' && mac !== '' && bootDisksOk(disks, mirror) && (own.length === 0 || boot.length === (mirror ? 2 : 1)); // prettier-ignore
   const qemu = isQemu(m);
   const examples = diskExamples(property, qemu, mirror);
   const hintOf = qemu ? t.disksHintVm : t.disksHint;
@@ -326,7 +351,12 @@ function AssignForm({
       onSubmit={(e) => {
         e.preventDefault();
         const host = servers.find((s) => String(s.index) === chosen)?.hostname ?? '';
-        if (!window.confirm(t.assignConfirm(host, disks.pattern, m.serial || nameOf(m)))) return;
+        if (
+          !window.confirm(
+            t.assignConfirm(host, inWords.join(' + ') || disks.pattern, m.serial || nameOf(m)),
+          )
+        )
+          return;
         void act(async () => {
           // The answer is made from the copy the service keeps: send what changed here first.
           await serviceProjects()?.pass();
@@ -379,63 +409,150 @@ function AssignForm({
           </select>
         )}
       </Field>
-      <Field
-        label={t.disks}
-        hint={`${t.disksPlanned(bootDisksInWords(config, locale), chosen ? dataDisksInWords(config, Number(chosen), locale) : '')} ${hintOf[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
-        className="min-w-72 flex-1"
-      >
-        {(id, hint) => (
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              <select
-                aria-label={`${t.disks}: ${t.byName} / ${t.byModel} / ${t.bySerial}`}
-                className={`${inputClass} w-40! shrink-0`}
-                value={property}
-                onChange={(e) => {
-                  setDisks({ property: e.target.value as BootDisks['property'], pattern: '' });
-                }}
-              >
-                <option value="list">{t.byName}</option>
-                <option value="ID_MODEL">{t.byModel}</option>
-                <option value="ID_SERIAL">{t.bySerial}</option>
-              </select>
-              <input
-                id={id}
-                aria-describedby={hint}
-                placeholder={examples[0]}
-                className={`${inputClass} min-w-0 flex-1 font-mono`}
-                value={pattern}
-                onChange={(e) => setDisks({ property, pattern: e.target.value })}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-600 dark:text-slate-400">{t.examples}</span>
-              {examples.map((x) => (
-                <button
-                  key={x}
-                  type="button"
-                  className="rounded border border-slate-300 px-1.5 py-0.5 font-mono hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-                  onClick={() => setDisks({ property, pattern: x })}
+      {own.length > 0 ? (
+        <DiskList
+          disks={own}
+          bundled={m.bundled ?? []}
+          boot={boot}
+          mirror={mirror}
+          onBoot={setTicked}
+        />
+      ) : (
+        <Field
+          label={t.disks}
+          hint={`${t.disksPlanned(bootDisksInWords(config, locale), chosen ? dataDisksInWords(config, Number(chosen), locale) : '')} ${hintOf[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
+          className="min-w-72 flex-1"
+        >
+          {(id, hint) => (
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <select
+                  aria-label={`${t.disks}: ${t.byName} / ${t.byModel} / ${t.bySerial}`}
+                  className={`${inputClass} w-40! shrink-0`}
+                  value={property}
+                  onChange={(e) => {
+                    setDisks({ property: e.target.value as BootDisks['property'], pattern: '' });
+                  }}
                 >
-                  {x}
-                </button>
-              ))}
+                  <option value="list">{t.byName}</option>
+                  <option value="ID_MODEL">{t.byModel}</option>
+                  <option value="ID_SERIAL">{t.bySerial}</option>
+                </select>
+                <input
+                  id={id}
+                  aria-describedby={hint}
+                  placeholder={examples[0]}
+                  className={`${inputClass} min-w-0 flex-1 font-mono`}
+                  value={pattern}
+                  onChange={(e) => setDisks({ property, pattern: e.target.value })}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-600 dark:text-slate-400">{t.examples}</span>
+                {examples.map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    className="rounded border border-slate-300 px-1.5 py-0.5 font-mono hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+                    onClick={() => setDisks({ property, pattern: x })}
+                  >
+                    {x}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-      </Field>
+          )}
+        </Field>
+      )}
       {!regionOk && <p className="basis-full text-sm text-red-700 dark:text-red-400">{t.region}</p>}
-      <div className="basis-full">
-        <Fold title={t.disksHow.title}>
-          <StepText text={t.disksHow.text} className="text-sm" />
-        </Fold>
-      </div>
+      {own.length === 0 && (
+        <div className="basis-full">
+          <Fold title={t.disksHow.title}>
+            <StepText text={t.disksHow.text} className="text-sm" />
+          </Fold>
+        </div>
+      )}
       <div className="flex basis-full flex-col items-start gap-3">
-        {before && <p className="text-sm">{t.asBefore(hostname(before.server))}</p>}
+        {isKnown && chosen === String(known) ? (
+          <p className="text-sm">{t.asRead(hostname(known))}</p>
+        ) : (
+          before &&
+          own.length === 0 && <p className="text-sm">{t.asBefore(hostname(before.server))}</p>
+        )}
         <Button type="submit" variant="primary" disabled={!ready}>
           {t.assign}
         </Button>
       </div>
     </form>
+  );
+}
+
+type Disks = NonNullable<InstallMachine['disks']>;
+const keyOf = (d: Disks[number]) => d.serial || d.name;
+
+/** By their names, and by their serial numbers where each has its own: names can change. */
+function withSerials(chosen: Disks, all: Disks): BootDisks & { serials?: string[] } {
+  const sure = chosen.every((d) => d.serial && all.filter((x) => x.serial === d.serial).length === 1); // prettier-ignore
+  return {
+    ...{ property: 'list', pattern: chosen.map((d) => d.name).join(' ') },
+    ...(sure && chosen.length > 0 && { serials: chosen.map((d) => d.serial) }),
+  };
+}
+
+/** The disks that are in the machine; those for the system are ticked. */
+function DiskList({
+  disks,
+  bundled,
+  boot,
+  mirror,
+  onBoot,
+}: {
+  disks: Disks;
+  bundled: string[];
+  boot: Disks;
+  /** Two of them; else one. */
+  mirror: boolean;
+  onBoot: (keys: string[]) => void;
+}) {
+  const t = useT().service.deploy.auto;
+  const disksText = useDisksText();
+  const group = useId();
+  const change = (disk: Disks[number], on: boolean) => {
+    const others = mirror ? boot.filter((d) => d !== disk) : [];
+    onBoot([...others, ...(on ? [disk] : [])].map(keyOf));
+  };
+  return (
+    <fieldset className="min-w-72 flex-1 basis-96">
+      <legend className="mb-1 text-sm font-medium">{t.disks}</legend>
+      <ul className="divide-y divide-slate-200 rounded-sm border border-slate-300 bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-950">
+        {disks.map((d) => (
+          <li key={d.name}>
+            <label className="flex cursor-pointer items-baseline gap-2.5 px-3 py-1.5 text-sm">
+              <input
+                type={mirror ? 'checkbox' : 'radio'}
+                name={group}
+                checked={boot.includes(d)}
+                onChange={(e) => change(d, e.target.checked)}
+              />
+              <span className="w-20 shrink-0 font-mono text-[13px]">{d.name}</span>
+              <span className="w-28 shrink-0">{disksText([diskOf(d)])}</span>
+              <span className={`${muted} min-w-0 wrap-anywhere`}>
+                {[d.model, d.serial].filter(Boolean).join(' · ')}
+                {bundled.includes(d.name) && (
+                  <span className="font-medium text-amber-800 dark:text-amber-300">
+                    {' '}
+                    {t.disksBundled}
+                  </span>
+                )}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className={`mt-1 ${muted}`}>
+        {boot.length === (mirror ? 2 : 1) ? '' : `${mirror ? t.disksTwo : t.disksOne} `}
+        {t.disksErased}
+      </p>
+    </fieldset>
   );
 }

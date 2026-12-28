@@ -14,7 +14,12 @@ const KEEP = 60;
 const ASKS = 5 * 60_000;
 
 type Begun = Pick<ActivityItem, 'kind' | 'name'> &
-  Partial<Pick<ActivityItem, 'project' | 'server' | 'of' | 'guest' | 'phase' | 'round' | 'does'>>;
+  Partial<
+    Pick<
+      ActivityItem,
+      'project' | 'server' | 'of' | 'guest' | 'phase' | 'round' | 'does' | 'reading'
+    >
+  >;
 /** How it ended; null = as if it had never been, so nobody is told. */
 export type Ended = (state: 'done' | 'failed' | 'stopped' | null, detail?: string, more?: Partial<Begun>) => void; // prettier-ignore
 /** Of one that runs: how far it is, from 0 to 1. */
@@ -62,7 +67,11 @@ export class Activity {
   }
 
   private deploying(all: Deployments): ActivityItem[] {
-    return all.each().flatMap(({ id: project, deployment }) => {
+    const reading = all.readings.dhcps().map(({ project, card, at }): ActivityItem => ({
+      ...{ project, id: `${project}-dhcp-${at}`, kind: 'dhcp', state: 'running' },
+      ...{ name: card, since: at, reading: true },
+    }));
+    const deployments = all.each().flatMap(({ id: project, deployment }) => {
       const s = deployment.state();
       if (!s) return [];
       const own = { project, projectName: s.project };
@@ -137,5 +146,6 @@ export class Activity {
         ...(dhcp ? [{ ...own, id: `${project}-dhcp-${dhcp.at}`, kind: 'dhcp' as const, state: 'running' as const, name: dhcp.card, since: dhcp.at }] : []), // prettier-ignore
       ];
     });
+    return [...deployments, ...reading];
   }
 }

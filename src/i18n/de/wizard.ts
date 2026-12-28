@@ -104,6 +104,8 @@ export const wizard: Translation<typeof en> = {
   },
   mode: {
     question: 'Wie weit sind die Server?',
+    bareRead:
+      'StrataProx liest ihre Hardware von einem USB-Stick aus, oder du trägst sie von Hand ein. Mit demselben Stick wird später Proxmox VE installiert.',
     states: {
       planned: {
         label: 'Noch nicht gekauft',
