@@ -50,7 +50,6 @@ export function ToldSection() {
   const [open, setOpen] = useState<string | null>(null);
   const t = useT();
   const a = t.admin.told;
-  const b = t.wizard.backup;
   const running = config.meta.running === true;
   // The mails stand together.
   const kinds = channelsOf(config);
@@ -115,12 +114,9 @@ export function ToldSection() {
           {targets.length > 0 && !targets.some((x) => x.told !== 'updates') && (
             <p className={warn}>{a.noFailures}</p>
           )}
-          {targets.length > 0 &&
-            (running ? (
-              <p className="text-[13px] text-slate-600 dark:text-slate-400">{b.channelTest}</p>
-            ) : (
-              <StepHint field="notifications.channel" step="alerts.target" text={a.secrets} />
-            ))}
+          {targets.length > 0 && !running && (
+            <StepHint field="notifications.channel" step="alerts.target" text={a.secrets} />
+          )}
           {hasService && (
             <p className="text-[13px] text-slate-600 dark:text-slate-400">
               {t.service.mail.here}{' '}
@@ -258,6 +254,7 @@ function MailServer() {
 
 function AddTarget({ onPick }: { onPick: (kind: NotifyChannel) => void }) {
   const n = useProject((s) => s.config.notifications);
+  const running = useProject((s) => s.config.meta.running === true);
   const [asked, setAsked] = useState(false);
   const t = useT();
   const a = t.admin.told;
@@ -267,7 +264,10 @@ function AddTarget({ onPick }: { onPick: (kind: NotifyChannel) => void }) {
         <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setAsked(true)}>
           {a.add}
         </Button>
-        <More>{a.why}</More>
+        <More>
+          {a.why}
+          {n.channel !== 'none' && running && ` ${t.wizard.backup.channelTest}`}
+        </More>
       </span>
     );
   return (

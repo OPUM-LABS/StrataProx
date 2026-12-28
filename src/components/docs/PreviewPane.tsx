@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.ts';
 import { printDocument } from '../../lib/printing.ts';
 import { registerSection } from '../../lib/sections.ts';
 import { Button } from '../ui/Button.tsx';
+import { Info } from '../ui/Info.tsx';
 import { ReportDocument } from './ReportDocument.tsx';
 
 /**
@@ -15,10 +16,13 @@ export function PreviewPane({
   report,
   onWord,
   busy,
+  failed,
 }: {
   report: Report;
   onWord: () => void;
   busy: boolean;
+  /** The Word file could not be made. */
+  failed: boolean;
 }) {
   const d = useT().output.docs;
   const root = useRef<HTMLElement>(null);
@@ -41,6 +45,9 @@ export function PreviewPane({
         <h2 id="docs-preview-title" className="min-w-0 flex-1 truncate text-base font-semibold">
           {d.preview}
         </h2>
+        <Info of={d.printOrPdf}>
+          {d.pdfText} {d.wordText}
+        </Info>
         <Button icon={<Printer className="h-4 w-4" aria-hidden />} onClick={printDocument}>
           {d.printOrPdf}
         </Button>
@@ -54,6 +61,9 @@ export function PreviewPane({
           {d.word}
         </Button>
       </div>
+      <p role="status" className="px-3 text-sm text-red-700 not-empty:py-2 dark:text-red-400">
+        {failed && d.failed}
+      </p>
       <div
         ref={pane}
         data-scroll-pane

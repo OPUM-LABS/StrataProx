@@ -10,6 +10,7 @@ import { useMayEdit } from '../../store/useMayEdit.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { SectionInfoContext } from '../ui/sectionInfo.ts';
 import { goToOpenItem } from '../wizard/goToOpenItem.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 
@@ -31,49 +32,58 @@ export function ApprovalSection() {
   const state = approvalOf(pickProjectData(project));
   const valid = state !== null && state.changed.length === 0;
   const names = [...new Set((state?.changed ?? []).map((k) => keyLabel(k, t)))];
+  const said =
+    state &&
+    (valid ? a.given : a.ended)(
+      approvedBy(state.approval),
+      new Date(state.approval.at).toLocaleDateString(dates, { dateStyle: 'long' }),
+    );
   return (
-    <FormSection id="docs-approval" title={a.title} description={a.intro}>
-      {state && (
-        <div
-          role="status"
-          className={`flex items-start gap-2 rounded-md border-l-4 px-3 py-2 text-sm ${valid ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-500/10' : 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'}`}
-        >
-          {valid ? (
-            <BadgeCheck
-              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
-              aria-hidden
-            />
-          ) : (
-            <TriangleAlert
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
-              aria-hidden
-            />
-          )}
-          <div className="min-w-0">
-            <p className="font-semibold wrap-anywhere">
-              {(valid ? a.given : a.ended)(
-                approvedBy(state.approval),
-                new Date(state.approval.at).toLocaleDateString(dates, { dateStyle: 'long' }),
-              )}
-            </p>
-            {!valid && (
-              <p>
-                {a.changed(names.slice(0, SHOWN).join(', '))}
-                {names.length > SHOWN && ` ${t.projects.whatChanged.more(names.length - SHOWN)}`}
-              </p>
+    <SectionInfoContext
+      value={{ 'docs-approval': { text: said ?? a.notYet, isDefault: false, folded: true } }}
+    >
+      <FormSection id="docs-approval" title={a.title} description={a.intro}>
+        {state && (
+          <div
+            role="status"
+            className={`flex items-start gap-2 rounded-md border-l-4 px-3 py-2 text-sm ${valid ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-500/10' : 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'}`}
+          >
+            {valid ? (
+              <BadgeCheck
+                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                aria-hidden
+              />
+            ) : (
+              <TriangleAlert
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+                aria-hidden
+              />
             )}
+            <div className="min-w-0">
+              <p className="font-semibold wrap-anywhere">{said}</p>
+              {!valid && (
+                <p>
+                  {a.changed(names.slice(0, SHOWN).join(', '))}
+                  {names.length > SHOWN && ` ${t.projects.whatChanged.more(names.length - SHOWN)}`}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
-      {mayEdit &&
-        (valid ? (
-          <Button className="w-fit" onClick={() => approve(null)}>
-            {a.takeBack}
-          </Button>
-        ) : (
-          <ApproveForm key={state?.approval.at ?? ''} again={state !== null} onApprove={approve} />
-        ))}
-    </FormSection>
+        )}
+        {mayEdit &&
+          (valid ? (
+            <Button className="w-fit" onClick={() => approve(null)}>
+              {a.takeBack}
+            </Button>
+          ) : (
+            <ApproveForm
+              key={state?.approval.at ?? ''}
+              again={state !== null}
+              onApprove={approve}
+            />
+          ))}
+      </FormSection>
+    </SectionInfoContext>
   );
 }
 

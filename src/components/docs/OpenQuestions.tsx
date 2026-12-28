@@ -7,7 +7,6 @@ import {
   questionSetting,
   type Answer,
 } from '../../engine/confirm.ts';
-import { useState } from 'react';
 import { chapterOn } from '../../engine/report/build.ts';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -32,15 +31,13 @@ export function OpenQuestions() {
   const planned = plannedAnswers(config, t);
   const all = new Set(openQuestions(config));
   const left = asked.filter((id) => all.has(id)).length;
-  // Not folded away by the last answer.
-  const [doneBefore] = useState(left === 0);
   if (asked.length === 0) return null;
   return (
     <FormSection
       id="docs-confirm"
       title={left > 0 ? d.title(left) : d.done}
       description={d.intro}
-      startsFolded={doneBefore}
+      startsFolded
     >
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">
         {asked.map((id) => {

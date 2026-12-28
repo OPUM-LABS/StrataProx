@@ -539,7 +539,11 @@ export function searchEntries(
       bar.documentation,
       '#/docs',
       [section(id)],
-      id === 'docs-export' ? 'word pdf print drucken' : '',
+      id === 'docs-preview'
+        ? 'export word pdf print drucken'
+        : id === 'docs-export'
+          ? 'export copy onenote outlook teams markdown kopieren'
+          : '',
     );
 
   const step = (tab: OutputTab, s: PlanStep) =>

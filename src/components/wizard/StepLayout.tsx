@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
+import { isInUse } from '../../lib/inUse.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
@@ -48,6 +49,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   );
 
   /** Set up: there is nothing to go through step by step any more. */
+  const inUse = useProject(isInUse);
   const settled = useProject((s) => s.deployed?.complete === true && !s.change);
   return (
     <div ref={root} className="flex flex-col gap-5">
@@ -77,7 +79,8 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         <SectionInfoContext value={infos}>
           <ShortContext value={expert}>{children}</ShortContext>
         </SectionInfoContext>
-        {!next && <DesignSummary infos={infos} />}
+        {/* Of a cluster in use, the column on the left and each page say it already. */}
+        {!next && !inUse && <DesignSummary infos={infos} />}
       </div>
 
       <footer className="flex items-center justify-between gap-3 pt-2">

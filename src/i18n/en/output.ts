@@ -818,6 +818,7 @@ export const output = {
       title: 'Checked and approved',
       intro:
         'Have you checked everything, and do you stand for it? Then the documents say so with your name, instead of “without warranty”.',
+      notYet: 'Not approved yet',
       given: (who: string, on: string) => `Approved by ${who} on ${on}`,
       ended: (who: string, on: string) => `The approval by ${who} of ${on} no longer counts`,
       changed: (what: string) =>
@@ -847,6 +848,7 @@ export const output = {
         'To print and hang up: where to sign in, what to do for each failure, switching everything off and on.',
     } satisfies Record<ReportLevel, string>,
     contents: 'Chapters',
+    chosen: (n: number, all: number) => `${n} of ${all}`,
     contentsNote: 'Each level remembers its own chapters. Chapters without content are not listed.',
     costsNote: 'Prices appear only in the chapter “Licence costs”.',
     security: 'Security concept',
@@ -867,15 +869,12 @@ export const output = {
     introductionHint:
       'Optional, e.g. the goal of the project. It stands at the start of the document.',
     language: 'Language',
-    exportTitle: 'Export',
+    exportTitle: 'Other formats',
     word: 'Word',
     wordText: 'A .docx with Word’s own heading styles, so your template can be applied.',
-    downloadWord: 'Download .docx',
-    pdf: 'PDF',
     pdfText: 'Opens the print dialog. Choose “Save as PDF” there.',
     changeOpen: (name: string) => `The document shows the cluster before the change “${name}”`,
     changeOpenText: 'As soon as you finish the change, it shows the target.',
-    print: 'Print…',
     printOrPdf: 'Print or PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText: 'Copies headings, lists and tables to paste. Copy the diagram separately.',

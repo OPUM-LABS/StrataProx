@@ -1,5 +1,5 @@
 import { toHash } from '../../lib/hashNav.ts';
-import { ClipboardCopy, FileText, FileType, Printer } from 'lucide-react';
+import { ClipboardCopy, FileText } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { chapterOn, chapterTitle, levelTitle } from '../../engine/report/build.ts';
 import { reportHtml } from '../../engine/report/html.ts';
@@ -10,7 +10,6 @@ import { LOCALES, LOCALE_LABEL, useLocale, useT } from '../../i18n/index.ts';
 import { copyHtml, copyPng } from '../../lib/clipboard.ts';
 import { downloadBytes, downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { printDocument } from '../../lib/printing.ts';
 import { scrollToElement } from '../../lib/scroll.ts';
 import { svgToPng } from '../../lib/svgPng.ts';
 import {
@@ -24,7 +23,10 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Info } from '../ui/Info.tsx';
+import { SectionInfoContext, type SectionInfo } from '../ui/sectionInfo.ts';
 import { Segmented } from '../ui/Segmented.tsx';
+import { QuietContext } from '../ui/short.ts';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ApprovalSection } from './ApprovalSection.tsx';
@@ -77,6 +79,20 @@ export function DocsView() {
   // A document changed since is no longer the one copied.
   const copied = (action: Action) =>
     done?.action === action && done.ok && done.report === report ? d.copied : null;
+
+  const levels = running ? d.running.levels : d.levels;
+  const info = (text: string) => ({ text, isDefault: false, folded: true });
+  const chosen = available.filter((id) => chapterOn(settings, id, running)).length;
+  /** What is seldom changed is one line, with how it is set. */
+  const infos: Record<string, SectionInfo> = {
+    'docs-set-contents': info(d.chosen(chosen, available.length)),
+    'docs-set-security': info(d.frameworks[settings.framework ?? 'none']),
+    'docs-set-title': info(
+      [settings.customer, settings.company, LOCALE_LABEL[settings.language ?? ui]]
+        .filter(Boolean)
+        .join(' · '),
+    ),
+  };
 
   const [saving, setSaving] = useState(false);
   const word = () => {
@@ -138,162 +154,168 @@ export function DocsView() {
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <FormSection id="docs-level" title={d.level}>
-            <Segmented
-              label={d.level}
-              hideLabel
-              variant="cards"
-              columns={2}
-              value={settings.level}
-              options={REPORT_LEVELS.map((l) => ({
-                value: l,
-                label: levelTitle(l, running, ui),
-                description: running ? d.running.levels[l] : d.levels[l],
-              }))}
-              onChange={(level) => update({ level })}
-            />
-          </FormSection>
-
-          <FormSection id="docs-set-contents" title={d.contents}>
-            <PanelRow
-              bare
-              cols={3}
-              note={`${d.contentsNote}${running && (settings.level === 'design' || settings.level === 'full') ? ` ${d.running.contentsNote}` : ''}${available.includes('costs') ? ` ${d.costsNote}` : ''}`}
-            >
-              {available.map((id) => (
-                <label key={id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={chapterOn(settings, id, running)}
-                    onChange={(e) => toggle(id, e.target.checked)}
-                    className="h-4 w-4 accent-accent-500"
-                  />
-                  {chapterTitle(id, running, ui)}
-                </label>
-              ))}
-            </PanelRow>
-          </FormSection>
-
-          <OpenQuestions />
-
-          <HelpSection key={settings.level} folded={settings.level !== 'emergency'} />
-
-          {chapterOn(settings, 'security', running) && (
-            <FormSection id="docs-set-security" title={d.security}>
-              <PanelRow bare cols={1} note={d.frameworkHint}>
+        <SectionInfoContext value={infos}>
+          <div className="flex min-w-0 flex-col gap-4">
+            <FormSection id="docs-level" title={d.level}>
+              <QuietContext value={true}>
                 <Segmented
-                  label={d.framework}
-                  value={settings.framework ?? 'none'}
-                  options={(['none', ...SECURITY_FRAMEWORKS] as const).map((f) => ({
-                    value: f,
-                    label: d.frameworks[f],
+                  label={d.level}
+                  hideLabel
+                  variant="cards"
+                  columns={2}
+                  value={settings.level}
+                  hint={levels[settings.level]}
+                  options={REPORT_LEVELS.map((l) => ({
+                    value: l,
+                    label: levelTitle(l, running, ui),
+                    description: levels[l],
                   }))}
-                  onChange={(f) => update({ framework: f === 'none' ? null : f })}
+                  onChange={(level) => update({ level })}
+                />
+              </QuietContext>
+            </FormSection>
+
+            <FormSection id="docs-set-contents" title={d.contents}>
+              <PanelRow
+                bare
+                cols={3}
+                note={`${d.contentsNote}${running && (settings.level === 'design' || settings.level === 'full') ? ` ${d.running.contentsNote}` : ''}${available.includes('costs') ? ` ${d.costsNote}` : ''}`}
+              >
+                {available.map((id) => (
+                  <label key={id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={chapterOn(settings, id, running)}
+                      onChange={(e) => toggle(id, e.target.checked)}
+                      className="h-4 w-4 accent-accent-500"
+                    />
+                    {chapterTitle(id, running, ui)}
+                  </label>
+                ))}
+              </PanelRow>
+            </FormSection>
+
+            <OpenQuestions />
+
+            <HelpSection key={settings.level} folded={settings.level !== 'emergency'} />
+
+            {chapterOn(settings, 'security', running) && (
+              <FormSection id="docs-set-security" title={d.security}>
+                <PanelRow bare cols={1} note={d.frameworkHint}>
+                  <Segmented
+                    label={d.framework}
+                    value={settings.framework ?? 'none'}
+                    options={(['none', ...SECURITY_FRAMEWORKS] as const).map((f) => ({
+                      value: f,
+                      label: d.frameworks[f],
+                    }))}
+                    onChange={(f) => update({ framework: f === 'none' ? null : f })}
+                  />
+                </PanelRow>
+              </FormSection>
+            )}
+
+            <FormSection id="docs-set-title" title={d.titlePage}>
+              <PanelRow bare>
+                <Field label={d.customer}>
+                  {(id) => (
+                    <ValidatedInput
+                      id={id}
+                      value={settings.customer}
+                      parse={parseCustomer}
+                      onCommit={(customer) => update({ customer })}
+                    />
+                  )}
+                </Field>
+                <Field label={d.company}>
+                  {(id) => (
+                    <ValidatedInput
+                      id={id}
+                      value={settings.company}
+                      parse={parseCompany}
+                      onCommit={(company) => update({ company })}
+                    />
+                  )}
+                </Field>
+              </PanelRow>
+              <PanelRow bare cols={1}>
+                <OwnLogo />
+                <Field label={d.introduction} hint={d.introductionHint}>
+                  {(id, describedBy) => (
+                    <textarea
+                      id={id}
+                      aria-describedby={describedBy}
+                      rows={3}
+                      maxLength={4000}
+                      value={settings.intro}
+                      onChange={(e) => update({ intro: e.target.value.slice(0, 4000) })}
+                      className={inputClass}
+                    />
+                  )}
+                </Field>
+              </PanelRow>
+              <PanelRow bare cols={1}>
+                <Segmented
+                  label={d.language}
+                  value={settings.language ?? ui}
+                  options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
+                  onChange={(language) => update({ language })}
                 />
               </PanelRow>
             </FormSection>
-          )}
 
-          <FormSection id="docs-set-title" title={d.titlePage}>
-            <PanelRow bare>
-              <Field label={d.customer}>
-                {(id) => (
-                  <ValidatedInput
-                    id={id}
-                    value={settings.customer}
-                    parse={parseCustomer}
-                    onCommit={(customer) => update({ customer })}
-                  />
-                )}
-              </Field>
-              <Field label={d.company}>
-                {(id) => (
-                  <ValidatedInput
-                    id={id}
-                    value={settings.company}
-                    parse={parseCompany}
-                    onCommit={(company) => update({ company })}
-                  />
-                )}
-              </Field>
-            </PanelRow>
-            <PanelRow bare cols={1}>
-              <OwnLogo />
-              <Field label={d.introduction} hint={d.introductionHint}>
-                {(id, describedBy) => (
-                  <textarea
-                    id={id}
-                    aria-describedby={describedBy}
-                    rows={3}
-                    maxLength={4000}
-                    value={settings.intro}
-                    onChange={(e) => update({ intro: e.target.value.slice(0, 4000) })}
-                    className={inputClass}
-                  />
-                )}
-              </Field>
-            </PanelRow>
-            <PanelRow bare cols={1}>
-              <Segmented
-                label={d.language}
-                value={settings.language ?? ui}
-                options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
-                onChange={(language) => update({ language })}
-              />
-            </PanelRow>
-          </FormSection>
+            <ApprovalSection />
 
-          <ApprovalSection />
-
-          <FormSection id="docs-export" title={d.exportTitle}>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-              <ExportCard icon={FileType} title={d.word} text={d.wordText}>
-                <Button variant="primary" busy={saving} disabled={saving} onClick={word}>
-                  {d.downloadWord}
-                </Button>
-              </ExportCard>
-              <ExportCard icon={Printer} title={d.pdf} text={d.pdfText}>
-                <Button onClick={printDocument}>{d.print}</Button>
-              </ExportCard>
-              <ExportCard icon={ClipboardCopy} title={d.copy} text={d.copyText}>
-                <Button
-                  onClick={() =>
-                    void copyHtml(reportHtml(report), reportMarkdown(report)).then(finish('copy'))
-                  }
-                >
-                  {copied('copy') ?? d.copyFormatted}
-                </Button>
-                <Button onClick={() => void diagram().catch(() => finish('word')(false))}>
-                  {copied('diagram') ?? d.copyDiagram}
-                </Button>
-              </ExportCard>
-              <ExportCard icon={FileText} title={d.markdown} text={d.markdownText}>
-                <Button
-                  onClick={() =>
-                    downloadText(
-                      documentName(name, report, 'md'),
-                      reportMarkdown(report),
-                      'text/markdown',
-                    )
-                  }
-                >
-                  {d.downloadMarkdown}
-                </Button>
-              </ExportCard>
-            </div>
-            <p role="status" className="text-sm text-red-700 dark:text-red-400">
-              {done && !done.ok && (done.action === 'diagram' ? d.diagramSaved : d.failed)}
-            </p>
-          </FormSection>
-        </div>
-        <PreviewPane report={report} onWord={word} busy={saving} />
+            <FormSection id="docs-export" title={d.exportTitle}>
+              <ul className="-my-2.5 divide-y divide-slate-200 dark:divide-slate-800">
+                <ExportLine icon={ClipboardCopy} title={d.copy} text={d.copyText}>
+                  <Button
+                    onClick={() =>
+                      void copyHtml(reportHtml(report), reportMarkdown(report)).then(finish('copy'))
+                    }
+                  >
+                    {copied('copy') ?? d.copyFormatted}
+                  </Button>
+                  <Button onClick={() => void diagram().catch(() => finish('diagram')(false))}>
+                    {copied('diagram') ?? d.copyDiagram}
+                  </Button>
+                </ExportLine>
+                <ExportLine icon={FileText} title={d.markdown} text={d.markdownText}>
+                  <Button
+                    onClick={() =>
+                      downloadText(
+                        documentName(name, report, 'md'),
+                        reportMarkdown(report),
+                        'text/markdown',
+                      )
+                    }
+                  >
+                    {d.downloadMarkdown}
+                  </Button>
+                </ExportLine>
+              </ul>
+              <p role="status" className="text-sm text-red-700 dark:text-red-400">
+                {done &&
+                  !done.ok &&
+                  done.action !== 'word' &&
+                  (done.action === 'diagram' ? d.diagramSaved : d.failed)}
+              </p>
+            </FormSection>
+          </div>
+        </SectionInfoContext>
+        <PreviewPane
+          report={report}
+          onWord={word}
+          busy={saving}
+          failed={done?.action === 'word' && !done.ok}
+        />
       </div>
     </div>
   );
 }
 
-function ExportCard({
+/** One way to take the document along; what it is good for opens beside its name. */
+function ExportLine({
   icon: Icon,
   title,
   text,
@@ -305,13 +327,13 @@ function ExportCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 p-4 dark:border-slate-800">
-      <h3 className="flex items-center gap-2 text-sm font-semibold">
+    <li className="flex flex-col gap-2 py-2.5">
+      <h3 className="flex items-center gap-2 text-sm font-medium">
         <Icon className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
         {title}
+        <Info of={title}>{text}</Info>
       </h3>
-      <p className="flex-1 text-xs text-slate-600 dark:text-slate-400">{text}</p>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
-    </div>
+    </li>
   );
 }

@@ -842,6 +842,7 @@ export const output: Translation<typeof en> = {
       intro:
         'Hast du alles geprüft und stehst dafür ein? Dann steht das mit deinem Namen in den Dokumenten, statt „ohne Gewähr“.',
       given: (who, on) => `Freigegeben von ${who} am ${on}`,
+      notYet: 'Noch nicht freigegeben',
       ended: (who, on) => `Die Freigabe von ${who} vom ${on} gilt nicht mehr`,
       changed: (what) =>
         `Die Planung hat sich seither geändert: ${what}. In den Dokumenten steht wieder „ohne Gewähr“, bis jemand den Plan neu geprüft hat.`,
@@ -871,6 +872,7 @@ export const output: Translation<typeof en> = {
         'Zum Ausdrucken und Aufhängen: wo anmelden, was bei welchem Ausfall tun, alles aus- und einschalten.',
     },
     contents: 'Kapitel',
+    chosen: (n, all) => `${n} von ${all}`,
     contentsNote:
       'Jede Stufe merkt sich ihre eigenen Kapitel. Kapitel ohne Inhalt sind nicht aufgeführt.',
     costsNote: 'Preise stehen nur im Kapitel „Lizenzkosten“.',
@@ -891,16 +893,13 @@ export const output: Translation<typeof en> = {
     introduction: 'Einleitung',
     introductionHint: 'Optional, z. B. das Ziel des Projekts. Sie steht am Anfang des Dokuments.',
     language: 'Sprache',
-    exportTitle: 'Exportieren',
+    exportTitle: 'Andere Formate',
     word: 'Word',
     wordText:
       'Eine .docx mit den Überschriften-Formatvorlagen von Word, damit sich deine Vorlage anwenden lässt.',
-    downloadWord: '.docx herunterladen',
-    pdf: 'PDF',
     pdfText: 'Öffnet den Druckdialog. Wähle dort „Als PDF speichern“.',
     changeOpen: (name) => `Das Dokument zeigt den Cluster vor der Änderung „${name}“`,
     changeOpenText: 'Sobald du die Änderung abschliesst, zeigt es das Ziel.',
-    print: 'Drucken…',
     printOrPdf: 'Drucken oder PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText:
