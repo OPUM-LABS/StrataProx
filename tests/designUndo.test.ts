@@ -5,6 +5,7 @@ import { bareFacts } from '../src/engine/bareServers.ts';
 import { factsOf } from '../src/engine/collector.ts';
 import { withPerson } from '../src/model/people.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { withSwitchCopy } from '../src/engine/switchCopy.ts';
 import { switchFaces, withDrawn } from '../src/engine/switchFaces.ts';
 import { withBackupNas } from '../src/model/backupEdit.ts';
 import { withoutRoom, withSecondRoom } from '../src/model/roomEdit.ts';
@@ -218,6 +219,16 @@ describe('every edit of the design has a way back', () => {
       history.undo();
       expect(project()).toEqual(state);
     }
+  });
+
+  it('also a switch that was duplicated', () => {
+    const { s, history, project } = setup();
+    const start = project();
+    const [face] = switchFaces(s().config, planNetwork(s().config), {}, 'en', true);
+    s().changeSwitches((c) => withSwitchCopy(c, face!));
+    expect(project()).not.toEqual(start);
+    history.undo();
+    expect(project()).toEqual(start);
   });
 
   it('also a switch with everything that was set on it', () => {

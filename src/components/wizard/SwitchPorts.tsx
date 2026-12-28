@@ -1,23 +1,24 @@
-import { Copy, Plus } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import {
-  rowsOf,
+  mostPorts,
+  samePorts,
+  speedsOf,
   withDrawn,
-  withGroups,
-  withRows,
+  withPortCount,
+  withPortsLike,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { MAX_SWITCH_GROUPS, NIC_SPEEDS, type NicSpeed, type SwitchPortGroup } from '../../model/schema.ts'; // prettier-ignore
+import type { NicSpeed } from '../../model/schema.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { inputClass } from '../ui/Field.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 
 /** The colour of a speed, as on the ports in the drawing. */
-export const SpeedMark = ({ speed }: { speed: NicSpeed }) => (
+const SpeedMark = ({ speed }: { speed: NicSpeed }) => (
   <span
     aria-hidden
     className="h-3 w-3 shrink-0 rounded-xs bg-(--speed) dark:bg-(--speed-dark)"
@@ -25,87 +26,68 @@ export const SpeedMark = ({ speed }: { speed: NicSpeed }) => (
   />
 );
 
-/** How many ports of which speed a switch has: counted here, drawn below. */
+/** How many ports a switch has, and of which speeds: those are set in the picture below. */
 export function SwitchPorts({
   face,
   like,
   marked,
+  onChoose,
 }: {
   face: SwitchFace;
   /** Others whose ports somebody has said, to take over. */
   like: readonly SwitchFace[];
   marked: boolean;
+  /** Selects these ports in the picture. */
+  onChoose: (ports: number[]) => void;
 }) {
   const t = useT();
   const s = t.wizard.faces;
   const set = useProject((x) => x.setSwitchFaces);
-  const { groups } = face;
   const all = () => withDrawn(projectStore.getState().config.switchFaces, face);
-  const change = (i: number, patch: Partial<SwitchPortGroup>) =>
-    set(withGroups(all(), face, groups.map((x, k) => (k === i ? { ...x, ...patch } : x)))); // prettier-ignore
   return (
     <div
       data-field={marked ? 'network.switch.portsPerSwitch' : undefined}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
     >
-      <span className="font-medium">{s.count}</span>
-      {groups.map((group, i) => (
-        <span key={i} className="inline-flex items-center gap-2">
-          <SpeedMark speed={group.speed} />
-          <NumberStepper
-            value={group.count}
-            min={1}
-            max={128}
-            ariaLabel={s.countAria(face.title, i + 1)}
-            onChange={(count) => change(i, { count })}
-          />
-          <span className="text-slate-600 dark:text-slate-400">×</span>
-          <select
-            aria-label={s.speedAria(face.title, i + 1)}
-            value={group.speed}
-            onChange={(e) => change(i, { speed: e.target.value as NicSpeed })}
-            className={`${inputClass} w-auto!`}
-          >
-            {NIC_SPEEDS.map((x) => (
-              <option key={x} value={x}>
-                {t.common.num(NIC_SPEED_LABEL[x])}
-              </option>
-            ))}
-          </select>
-        </span>
-      ))}
-      {groups.length < MAX_SWITCH_GROUPS && (
-        <Button
-          variant="ghost"
-          className="px-2!"
-          aria-label={s.addGroup}
-          title={s.addGroup}
-          icon={<Plus className="h-4 w-4" aria-hidden />}
-          onClick={() =>
-            set(
-              withGroups(
-                all(),
-                face,
-                [...groups, { count: 4, speed: '10G', name: '' }],
-                [...groups.map((_, k) => k), null],
-              ),
-            )
-          }
+      <span className="inline-flex items-center gap-2">
+        <span className="font-medium">{s.count}</span>
+        <NumberStepper
+          value={face.ports.length}
+          min={1}
+          max={mostPorts(face)}
+          ariaLabel={s.portsOf(face.title)}
+          onChange={(count) => set(withPortCount(all(), face, count))}
         />
-      )}
+      </span>
+      <ul aria-label={s.speeds} className="flex flex-wrap gap-1.5">
+        {speedsOf(face).map(({ speed, count }) => (
+          <li key={speed}>
+            <button
+              type="button"
+              title={s.selectSpeed}
+              onClick={() =>
+                onChoose(face.ports.filter((p) => p.speed === speed).map((p) => p.number))
+              }
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-[13px] hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
+            >
+              <SpeedMark speed={speed} />
+              {count} × {t.common.num(NIC_SPEED_LABEL[speed])}
+              <span className="sr-only">: {s.selectSpeed}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
       {/* Two of one model are entered once. */}
       {like
-        .filter((o) => JSON.stringify(o.groups) !== JSON.stringify(groups))
+        // Each kind of switch once.
+        .filter((o, i) => !samePorts(o, face) && like.findIndex((x) => samePorts(x, o)) === i)
         .slice(0, 2)
         .map((o) => (
           <Button
             key={o.id}
             className="px-2! py-1! text-xs!"
             icon={<Copy className="h-3.5 w-3.5" aria-hidden />}
-            onClick={() => {
-              const next = withGroups(all(), face, o.groups.map((g) => ({ ...g })), o.groups.map((_, k) => (k < groups.length ? k : null))); // prettier-ignore
-              set(withRows(next, face.id, rowsOf(o)));
-            }}
+            onClick={() => set(withPortsLike(all(), face, o))}
           >
             {s.sameAs(o.title)}
           </Button>

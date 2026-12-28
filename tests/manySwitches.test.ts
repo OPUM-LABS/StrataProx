@@ -12,7 +12,8 @@ import { oobPlan } from '../src/engine/oobPlan.ts';
 import { switchesInOrder } from '../src/engine/rackPlan.ts';
 import { roomLinks } from '../src/engine/roomLinks.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
-import { suggestedGroups, switchFaces, withGroups, withItem } from '../src/engine/switchFaces.ts';
+import { withSwitchCopy } from '../src/engine/switchCopy.ts';
+import { samePorts, suggestedGroups, switchFaces, withGroups, withItem, withPortSpeed } from '../src/engine/switchFaces.ts'; // prettier-ignore
 import { switchCabling } from '../src/engine/switchFailure.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { buildTopology } from '../src/engine/topology.ts';
@@ -362,5 +363,60 @@ describe('a switch that goes', () => {
     expect(Object.values(next.network.naming.devices ?? {})).toEqual(['fourth']);
     expect(allSwitches(withoutSwitches(c, [1, 3]))).toHaveLength(2);
     expect(canGo(withSwitchCount(c, 1), 0)).toBe(false);
+  });
+});
+
+describe('a duplicated switch', () => {
+  const faces = (c: ProjectConfig) => switchFaces(c, planNetwork(c), {}, 'en', true);
+  const face = (c: ProjectConfig, index: number) => faces(c).find((f) => f.id === switchId(index))!;
+
+  it('has the ports, speeds and abilities of the other one, and nothing plugged in', () => {
+    let c = withSwitchCount(base(), 4);
+    const from = allSwitches(c).at(-1)!;
+    c.switchFaces = withGroups(c.switchFaces, face(c, from), [{ count: 24, speed: '1G', name: '' }, { count: 4, speed: '10G', name: 'sfp' }]); // prettier-ignore
+    c.switchFaces = withPortSpeed(c.switchFaces, face(c, from), face(c, from).ports.slice(0, 8), '25G'); // prettier-ignore
+    c.switchFaces = withItem(c.switchFaces, face(c, from), 3).next;
+    c = withAbility(c, from, { vlan: false, lacp: false });
+    c.network.naming.devices = { [switchKey(from)]: 'core' };
+    c.power.watts = { [switchKey(from)]: 77 };
+    const next = withSwitchCopy(c, face(c, from));
+    const to = allSwitches(next).find((i) => !allSwitches(c).includes(i))!;
+    expect(ProjectConfigSchema.safeParse(next).success).toBe(true);
+    expect(allSwitches(next)).toHaveLength(5);
+    expect(samePorts(face(next, from), face(next, to))).toBe(true);
+    expect(face(next, to).ports.filter((p) => p.speed === '25G')).toHaveLength(8);
+    expect([canVlan(next, to), canLacp(next, to)]).toEqual([false, false]);
+    expect(next.power.watts).toMatchObject({ [switchKey(to)]: 77 });
+    // Those are the other one's alone.
+    expect(next.network.naming.devices).toEqual({ [switchKey(from)]: 'core' });
+    expect(face(next, to).cables).toEqual([]);
+    // It stands right below, and every cable stays where it was; only its own management port is new.
+    const order = switchesInOrder(next).map((x) => x.index);
+    expect(order.indexOf(to)).toBe(order.indexOf(from) + 1);
+    const where = (x: ProjectConfig, i: number) =>
+      face(x, i).ports.flatMap((p) => (p.cable ? [`${p.cable.key} ${p.number}`] : []));
+    const own = `oob/${switchKey(to)}`;
+    for (const i of allSwitches(c))
+      expect(
+        where(next, i).filter((x) => !x.startsWith(own)),
+        String(i),
+      ).toEqual(where(c, i));
+  });
+
+  it('can be any of them, also one whose ports are only assumed, up to as many as there can be', () => {
+    for (const count of [1, 2, 3, 5]) {
+      const c = withSwitchCount(base(), count);
+      for (const i of allSwitches(c)) {
+        const next = withSwitchCopy(c, face(c, i));
+        const to = allSwitches(next).find((x) => !allSwitches(c).includes(x))!;
+        expect(ProjectConfigSchema.safeParse(next).success).toBe(true);
+        expect(allSwitches(next)).toHaveLength(count + 1);
+        expect(face(next, to).guessed).toBe(false);
+        expect(face(next, to).groups).toEqual(face(c, i).groups);
+        expect(face(next, i).groups).toEqual(face(c, i).groups);
+      }
+    }
+    const full = withSwitchCount(base(), MAX_SWITCHES);
+    expect(withSwitchCopy(full, face(full, 0))).toBe(full);
   });
 });

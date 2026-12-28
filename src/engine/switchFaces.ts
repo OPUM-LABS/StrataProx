@@ -134,6 +134,8 @@ function portCalled(ports: readonly FacePort[], read: string): FacePort | null {
   return (told && !told.name && ports.find((p) => p.label === String(told.number))) || null;
 }
 
+/** As in `SwitchPortGroupSchema`. */
+const MAX_BLOCK = 128;
 const SIZES = [8, 16, 24, 48];
 /** As switches come, with a little room for what else there is. */
 const upTo = (n: number) =>
@@ -510,6 +512,51 @@ export function withGroups(
     ...(face.byUser ? { place } : {}),
   });
 }
+
+/** A port more or less at the end; `most` in one block. */
+export function withPortCount(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  count: number,
+): SwitchFacesConfig {
+  const groups = face.groups.map((g) => ({ ...g }));
+  let over = face.ports.length - Math.max(1, count);
+  while (over > 0) {
+    const end = groups.at(-1)!;
+    const gone = Math.min(over, end.count);
+    end.count -= gone;
+    over -= gone;
+    if (end.count === 0) groups.pop();
+  }
+  const end = groups.at(-1)!;
+  end.count = Math.min(MAX_BLOCK, end.count - over);
+  return withGroups(all, face, groups);
+}
+/** The ports a switch can have when only its last block grows. */
+export const mostPorts = (face: SwitchFace): number =>
+  face.ports.length - (face.groups.at(-1)?.count ?? 0) + MAX_BLOCK;
+
+/** The ports another switch has, each with its speed: two of one model are entered once. */
+export function withPortsLike(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  other: SwitchFace,
+): SwitchFacesConfig {
+  const from = other.groups.map((_, k) => (k < face.groups.length ? k : null));
+  const next = withGroups(all, face, other.groups.map((g) => ({ ...g })), from); // prettier-ignore
+  const speeds = Object.fromEntries(
+    other.ports
+      .filter((p) => p.speed !== other.groups[p.group]!.speed)
+      .map((p) => [String(p.number), p.speed]),
+  );
+  const own = Object.keys(speeds).length > 0 ? speeds : undefined;
+  return withRows(withFace(next, face.id, { speeds: own }), face.id, rowsOf(other));
+}
+/** Whether two switches have the same ports, whatever is plugged in. */
+export const samePorts = (a: SwitchFace, b: SwitchFace): boolean => {
+  const of = (f: SwitchFace) => JSON.stringify(f.ports.map((p) => [p.label, p.group, p.speed]));
+  return of(a) === of(b);
+};
 
 /** Another speed for these ports. */
 export function withPortSpeed(

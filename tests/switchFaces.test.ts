@@ -14,6 +14,7 @@ import {
   portList,
   portRows,
   portsInUse,
+  samePorts,
   sharedItemName,
   rowsOf,
   speedsOf,
@@ -26,7 +27,9 @@ import {
   withItem,
   withItemNames,
   withItems,
+  withPortCount,
   withPortSpeed,
+  withPortsLike,
   withoutFace,
   withoutItems,
   withReadPlaces,
@@ -202,6 +205,48 @@ describe('the switches from the front', () => {
     // Back to that of the others: nothing is left of it.
     c.switchFaces = withPortSpeed(c.switchFaces, f, [f.ports[port.number + 3]!], port.speed);
     expect(c.switchFaces.faces['0']).not.toHaveProperty('speeds');
+  });
+
+  it('are counted: more come at the end, and fewer go from there', () => {
+    const c = drawn(sample());
+    const face = () => facesOf(c)[0]!;
+    c.switchFaces = withGroups(c.switchFaces, face(), [{ count: 48, speed: '1G', name: '' }, { count: 4, speed: '10G', name: 'sfp' }]); // prettier-ignore
+    c.switchFaces = withPortSpeed(c.switchFaces, face(), face().ports.slice(24, 32), '25G');
+    // What stands above the picture is counted from it, so no speed is missing there.
+    const speeds = () => Object.fromEntries(speedsOf(face()).map((x) => [x.speed, x.count]));
+    expect(speeds()).toEqual({ '1G': 40, '25G': 8, '10G': 4 });
+    const count = (n: number) => (c.switchFaces = withPortCount(c.switchFaces, face(), n));
+    count(56);
+    expect(face().groups.map((g) => g.count)).toEqual([48, 8]);
+    expect(speeds()).toEqual({ '1G': 40, '25G': 8, '10G': 8 });
+    // Past the last block: that one is gone, and the speeds of the others stay.
+    count(40);
+    expect(face().groups.map((g) => g.count)).toEqual([40]);
+    expect(speeds()).toEqual({ '1G': 32, '25G': 8 });
+    count(0);
+    expect(face().ports).toHaveLength(1);
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+    // Every cable is still somewhere: in the port that is left, or without one.
+    expect(portsInUse(face()) + face().homeless.length).toBe(face().cables.length);
+  });
+
+  it('are taken over from another switch, with the speeds that were set in the picture', () => {
+    const c = drawn(sample());
+    const face = (i: number) => facesOf(c)[i]!;
+    c.switchFaces = withGroups(c.switchFaces, face(0), [{ count: 24, speed: '1G', name: '' }, { count: 4, speed: '25G', name: 'sfp' }]); // prettier-ignore
+    c.switchFaces = withPortSpeed(c.switchFaces, face(0), face(0).ports.slice(0, 8), '10G');
+    c.switchFaces = withRows(c.switchFaces, '0', 'one');
+    expect(samePorts(face(0), face(1))).toBe(false);
+    const own = facesOf(c)[1]!.cables.length;
+    c.switchFaces = withPortsLike(c.switchFaces, face(1), face(0));
+    expect(samePorts(face(0), face(1))).toBe(true);
+    expect(face(1).ports.slice(0, 9).map((p) => p.speed)).toEqual([...Array<string>(8).fill('10G'), '1G']); // prettier-ignore
+    expect(rowsOf(face(1))).toBe('one');
+    expect(face(1).cables).toHaveLength(own);
+    // Only a speed set in the picture is a difference, too.
+    c.switchFaces = withPortSpeed(c.switchFaces, face(0), [face(0).ports[0]!], '100G');
+    expect(samePorts(face(0), face(1))).toBe(false);
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
   });
 
   it('change several ports at once: speed, devices and place', () => {
