@@ -19,7 +19,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/plan-light.webp">
-  <img src="docs/images/plan.webp" width="900" alt="The design of a cluster of three servers with Ceph: a diagram of its servers, switches and networks, what each port carries, and a design check with health 100">
+  <img src="docs/images/plan.webp" width="900" alt="A running cluster of three servers with Ceph: its switches with their ports, the servers with their disks, the networks between them, a green light on each device, how full the storage is, and a design check with health 100">
 </picture>
 
 </div>
@@ -75,17 +75,17 @@ writes the documentation a company needs.
 
 ## See it
 
-| Seven steps, checked as you go                                                                                                                    | Scripts for every server                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [![The step “Storage”: each storage with its disks and how much fits on it](docs/images/design.webp)](docs/images/design.webp)                    | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                                    |
-| **What to order**                                                                                                                                 | **Documents for others**                                                                                                                 |
-| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                                    | [![The preview of a document, checked and approved by name](docs/images/documents.webp)](docs/images/documents.webp)                     |
-| **Where a project stands**                                                                                                                        | **What needs you today**                                                                                                                 |
-| [![The home of a project: the next step, what is still open, what there is and what happened last](docs/images/home.webp)](docs/images/home.webp) | [![The page “Today” of a running cluster: what is wrong and two tasks that are due](docs/images/today.webp)](docs/images/today.webp)     |
-| **Known vulnerabilities**                                                                                                                         | **Move VMs from VMware or Hyper-V**                                                                                                      |
-| [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp)               | [![The guide for moving VMs: what is done and what comes next](docs/images/move.webp)](docs/images/move.webp)                            |
-| **Several customers, each with their own people**                                                                                                 | **Everything about one customer**                                                                                                        |
-| [![The page “Customers” with their logos and who needs you](docs/images/customers.webp)](docs/images/customers.webp)                              | [![The page of a customer: what needs you, their projects and what happened last](docs/images/customer.webp)](docs/images/customer.webp) |
+| Seven steps, checked as you go                                                                                                                    | Scripts for every server                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![The step “Storage”: each storage with its disks and how much fits on it](docs/images/design.webp)](docs/images/design.webp)                    | [![The stage “Per server” with its setup script](docs/images/scripts.webp)](docs/images/scripts.webp)                                               |
+| **What to order**                                                                                                                                 | **Documents for others**                                                                                                                            |
+| [![The list of what to order](docs/images/order.webp)](docs/images/order.webp)                                                                    | [![The preview of a document, checked and approved by name](docs/images/documents.webp)](docs/images/documents.webp)                                |
+| **Where a project stands**                                                                                                                        | **What needs you today**                                                                                                                            |
+| [![The home of a project: the next step, what is still open, what there is and what happened last](docs/images/home.webp)](docs/images/home.webp) | [![The page “Today” of a running cluster: what is wrong, how urgent it is, and what is still open](docs/images/today.webp)](docs/images/today.webp) |
+| **Known vulnerabilities**                                                                                                                         | **Move VMs from VMware or Hyper-V**                                                                                                                 |
+| [![The page “Security”: what is used in attacks, what to update, by machine](docs/images/security.webp)](docs/images/security.webp)               | [![The guide for moving VMs: what is done and what comes next](docs/images/move.webp)](docs/images/move.webp)                                       |
+| **Several customers, each with their own people**                                                                                                 | **Everything about one customer**                                                                                                                   |
+| [![The page “Customers” with their logos and who needs you](docs/images/customers.webp)](docs/images/customers.webp)                              | [![The page of a customer: what needs you, their projects and what happened last](docs/images/customer.webp)](docs/images/customer.webp)            |
 
 ## Get started
 
