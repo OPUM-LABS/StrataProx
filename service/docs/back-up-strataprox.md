@@ -30,7 +30,7 @@ You find it in the menu under **Backup of StrataProx**. Only administrators see 
 
 | Part             | What it is                                                                     |
 | ---------------- | ------------------------------------------------------------------------------ |
-| Projects         | with their customers, older versions and the deleted ones                      |
+| Projects         | with their customers, snippets, older versions and the deleted ones            |
 | Files            | [of customers and projects](projects.md#files), beside the nightly backups     |
 | Connections      | the servers StrataProx reads, with every kept night, and its key               |
 | People           | who can sign in, with rights, password and authenticator (never in clear text) |

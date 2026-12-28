@@ -1,4 +1,4 @@
-import { FileText, PackageCheck, Paperclip } from 'lucide-react';
+import { FileText, PackageCheck, Paperclip, SquareTerminal } from 'lucide-react';
 import { hasService } from '../../lib/service.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { askedQuestions } from '../../engine/confirm.ts';
@@ -14,7 +14,7 @@ import { useDocumentConfig, useReport } from './useReport.ts';
  * then the document's chapters. Those keep the document's language, like the headings they
  * lead to; a mark names it when it is not the app's.
  */
-export function DocsRail({ current }: { current: 'docs' | 'output' | 'files' }) {
+export function DocsRail({ current }: { current: 'docs' | 'output' | 'files' | 'snippets' }) {
   const { report } = useReport();
   const config = useDocumentConfig();
   const settings = config.report;
@@ -41,7 +41,14 @@ export function DocsRail({ current }: { current: 'docs' | 'output' | 'files' }) 
           : []),
         // Only the self-hosted StrataProx keeps any.
         ...(hasService
-          ? [{ route: { view: 'files' } as const, title: t.files.title, icon: Paperclip }]
+          ? [
+              { route: { view: 'files' } as const, title: t.files.title, icon: Paperclip },
+              {
+                route: { view: 'snippets' } as const,
+                title: t.snippets.title,
+                icon: SquareTerminal,
+              },
+            ]
           : []),
       ]}
     />

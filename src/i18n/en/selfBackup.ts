@@ -248,6 +248,9 @@ export const selfBackup = {
       certificate: 'Own certificate',
       plan: 'Schedule and passphrase of the backups',
     } satisfies Record<RestoreSetting, string>,
+    snippets: 'Snippets',
+    snippetsText: (n: number) =>
+      n === 1 ? '1 snippet is missing here' : `${n} snippets are missing here`,
     files: 'Files of customers',
     filesText: (n: number, size: string) =>
       `${n === 1 ? '1 file is' : `${n} files are`} missing here, ${size}`,
@@ -265,6 +268,7 @@ export const selfBackup = {
     counts: {
       projects: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
       files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
+      snippets: (n: number) => (n === 1 ? '1 snippet' : `${n} snippets`),
       connections: (n: number) => (n === 1 ? '1 connection' : `${n} connections`),
       people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
       settings: (n: number) => (n === 1 ? '1 setting' : `${n} settings`),

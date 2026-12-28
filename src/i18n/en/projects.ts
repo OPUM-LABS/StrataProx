@@ -176,8 +176,8 @@ export const projects = {
       text: 'Give them their documents first. Then everything of theirs can go for good.',
       handOver: 'Projects → open → Documentation → Pass on & hand over',
       go: 'Delete everything of theirs',
-      list: (projects: number, deleted: number, servers: number, files: number) =>
-        `Deleted for good: ${projects} ${projects === 1 ? 'project' : 'projects'} with all versions${deleted ? `, ${deleted} deleted before` : ''}, ${servers} ${servers === 1 ? 'connection' : 'connections'} with everything that was read${files ? `, ${files} ${files === 1 ? 'file' : 'files'}` : ''}, and the report by email. It cannot be brought back.`,
+      list: (projects: number, deleted: number, servers: number, files: number, snippets: number) =>
+        `Deleted for good: ${projects} ${projects === 1 ? 'project' : 'projects'} with all versions${deleted ? `, ${deleted} deleted before` : ''}, ${servers} ${servers === 1 ? 'connection' : 'connections'} with everything that was read${files ? `, ${files} ${files === 1 ? 'file' : 'files'}` : ''}${snippets ? `, ${snippets} ${snippets === 1 ? 'snippet' : 'snippets'}` : ''}, and the report by email. It cannot be brought back.`,
       first: (hosts: string) =>
         `The key of StrataProx stays on their servers: ${hosts}. Take it off first, as long as the connection is there: Settings → Connections → “Remove, also on the server”.`,
       people: 'These people have no other customer. Remove them, too:',

@@ -37,6 +37,7 @@ export const common = {
       page: 'Pages and sections',
       step: 'Plan steps',
       guide: 'Guide',
+      snippet: 'Snippets',
     },
     close: 'Close',
     inGerman: 'Language: German',

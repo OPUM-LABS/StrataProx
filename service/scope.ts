@@ -42,6 +42,13 @@ export class Scope {
   team(customer: string): boolean {
     return this.admin || this.rights.team === true || this.customer(customer) === 'edit';
   }
+  /**
+   * What is for all customers is of the own team: whoever has rights for every customer, or is said
+   * to be of the team, sees it; a customer who can sign in does not.
+   */
+  get everyone(): Right | null {
+    return this.admin ? 'edit' : (this.rights.all ?? (this.rights.team === true ? 'view' : null));
+  }
   server(id: string): Right | null {
     if (this.admin) return 'edit';
     const customer = this.customers.ofServer(id);

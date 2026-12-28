@@ -10,6 +10,7 @@ import { branding as deBranding } from './de/branding.ts';
 import { common as deCommon } from './de/common.ts';
 import { customers as deCustomers } from './de/customers.ts';
 import { files as deFiles } from './de/files.ts';
+import { snippets as deSnippets } from './de/snippets.ts';
 import { guests as deGuests } from './de/guests.ts';
 import { guided as deGuided } from './de/guided.ts';
 import { health as deHealth } from './de/health.ts';
@@ -40,6 +41,7 @@ import { branding } from './en/branding.ts';
 import { common } from './en/common.ts';
 import { customers } from './en/customers.ts';
 import { files } from './en/files.ts';
+import { snippets } from './en/snippets.ts';
 import { guests } from './en/guests.ts';
 import { guided } from './en/guided.ts';
 import { health } from './en/health.ts';
@@ -78,6 +80,7 @@ export const en = {
   common,
   customers,
   files,
+  snippets,
   app,
   health,
   home,
@@ -114,6 +117,7 @@ export const de: Translation<Messages> = {
   common: deCommon,
   customers: deCustomers,
   files: deFiles,
+  snippets: deSnippets,
   app: deApp,
   health: deHealth,
   home: deHome,

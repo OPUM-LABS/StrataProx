@@ -190,6 +190,8 @@ export interface RestoreView {
   log: number;
   /** Files that are missing here, and of those the ones whose bytes are nowhere to be found. */
   files: { count: number; size: number; lost: number };
+  /** Snippets that are missing here. */
+  snippets: number;
   deployments: { id: string; project: string; hosts: string[] }[];
 }
 
@@ -202,6 +204,7 @@ export interface RestoreChoice {
   settings: RestoreSetting[];
   log: boolean;
   files: boolean;
+  snippets: boolean;
   deployments: string[];
 }
 
@@ -210,7 +213,7 @@ export interface RestoreDone {
   before: string;
   /** Codes that are shown only this once. */
   invited: { name: string; code: string; until: string }[];
-  counts: { projects: number; connections: number; people: number; settings: number; files: number }; // prettier-ignore
+  counts: { projects: number; connections: number; people: number; settings: number; files: number; snippets: number }; // prettier-ignore
   /** What could not be taken, by name. */
   failed: {
     what: 'project' | 'connection' | 'person' | 'setting' | 'deployment' | 'file';

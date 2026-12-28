@@ -252,6 +252,8 @@ export const selfBackup: Translation<typeof en> = {
       certificate: 'Eigenes Zertifikat',
       plan: 'Zeitplan und Passphrase der Backups',
     },
+    snippets: 'Snippets',
+    snippetsText: (n) => (n === 1 ? '1 Snippet fehlt hier' : `${n} Snippets fehlen hier`),
     files: 'Dateien der Kunden',
     filesText: (n, size) => `${n === 1 ? '1 Datei fehlt' : `${n} Dateien fehlen`} hier, ${size}`,
     filesLost: (n) =>
@@ -268,6 +270,7 @@ export const selfBackup: Translation<typeof en> = {
     counts: {
       projects: (n) => (n === 1 ? '1 Projekt' : `${n} Projekte`),
       files: (n) => (n === 1 ? '1 Datei' : `${n} Dateien`),
+      snippets: (n) => (n === 1 ? '1 Snippet' : `${n} Snippets`),
       connections: (n) => (n === 1 ? '1 Verbindung' : `${n} Verbindungen`),
       people: (n) => (n === 1 ? '1 Person' : `${n} Personen`),
       settings: (n) => (n === 1 ? '1 Einstellung' : `${n} Einstellungen`),

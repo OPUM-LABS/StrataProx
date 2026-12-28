@@ -1126,6 +1126,13 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Snippets** (2026-12-28; step 2 of the files, self-hosted only). Commands and scripts for one customer
+  or for all, with tags, on a page under Documentation and in the search. `engine/snippets.ts` puts in what
+  the plan knows: only the names in `PLACEHOLDERS` count, never after a `$`, so the braces of a script stay.
+  `{?name}` is asked for, and so is what the plan does not have; nothing is copied before all is there. Kept in
+  one file (`service/snippets.ts`), part of the backup with the projects. Those for all customers are of the
+  own team: a customer who signs in does not see them. A change names the state it began with, so nobody
+  overwrites a colleague. StrataProx never runs one, and warns of what looks like a password.
 - ✅ **Files of customers and projects, step 1** (2026-12-28; self-hosted only). One store
   (`service/fileStore.ts`): a file belongs to a customer and maybe to one of their projects, whose rights
   count for it (`service/fileApi.ts`). They lie in a folder of their own (`STRATAPROX_FILES`), each with a
@@ -1135,8 +1142,6 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   backup (`service/fileBackup.ts`) each goes once, encrypted, into `files` beside the nightly ones and to
   the copy on another computer; one made by hand has them inside. Pages: “Files” under Documentation, the
   box on the page of a customer, and the scan of the signed record in the list for the handover.
-  - _Step 2:_ snippets: commands and scripts with placeholders from the plan, for one customer or all, in
-    the search. StrataProx shows and copies them, and never runs them.
   - _Step 3:_ files at the order list, a finished change, a rack or a server; end dates of contracts and
     warranties under Tasks.
 - ✅ **Every part of the main drawing answers the pointer** (2026-12-28). `engine/topologyReach.ts` says

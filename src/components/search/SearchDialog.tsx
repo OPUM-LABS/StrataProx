@@ -3,11 +3,12 @@ import {
   Box,
   FileText,
   ListChecks,
+  type LucideIcon,
   Search,
   Server,
   SlidersHorizontal,
+  SquareTerminal,
   Zap,
-  type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { builtConfig } from '../../engine/asBuilt.ts';
@@ -24,7 +25,11 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { goToElement, showField } from '../../lib/focusField.ts';
 import { canDeploy, hasService, isAdmin } from '../../lib/service.ts';
 import { hasCeph } from '../../model/extraStorage.ts';
+import { FOR_ALL } from '../../lib/snippetTypes.ts';
+import { useAccess } from '../../store/access.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { lookUpSnippets, useSnippets } from '../../store/snippets.ts';
 import { useServerViews } from '../operation/useServerViews.ts';
 
 export interface SearchAction {
@@ -42,6 +47,7 @@ const ICONS: Record<SearchGroup, LucideIcon> = {
   page: FileText,
   step: ListChecks,
   guide: BookOpen,
+  snippet: SquareTerminal,
 };
 
 /**
@@ -76,6 +82,25 @@ export function SearchDialog({
     if (!el.open) el.showModal();
   }, []);
 
+  const kept = useSnippets();
+  const { activeId } = useLibraryIndex();
+  const customer = useAccess().projects[activeId]?.customer;
+  useEffect(() => {
+    // Without them the rest is found all the same.
+    lookUpSnippets().catch(() => undefined);
+  }, []);
+  /** For everybody, and of the customer of the open project. */
+  const snippets = useMemo(
+    () =>
+      (kept?.snippets ?? [])
+        .filter((s) => s.customer === FOR_ALL || s.customer === customer)
+        .map((s): SearchEntry => ({
+          ...{ id: `snippet-${s.id}`, group: 'snippet', title: s.title, place: s.tags.join(', ') },
+          words: `snippet ${s.note ?? ''} ${s.text.slice(0, 300)}`,
+          target: { kind: 'page', hash: '#/snippets', selectors: [`[data-snippet="${s.id}"]`] },
+        })),
+    [kept, customer],
+  );
   const views = useServerViews();
   const hosts = useMemo(
     () =>
@@ -100,6 +125,7 @@ export function SearchDialog({
         words: a.words,
         target: { kind: 'run', run: a.run },
       })),
+      ...snippets,
       ...searchEntries(
         config,
         guests,
@@ -118,7 +144,7 @@ export function SearchDialog({
         services,
       ),
     ],
-    [actions, config, guests, plan, locale, built, hosts, services],
+    [actions, snippets, config, guests, plan, locale, built, hosts, services],
   );
   const groups = useMemo(() => grouped(search(entries, query)), [entries, query]);
   const shown = groups.flatMap(([, items]) => items);

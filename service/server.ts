@@ -34,6 +34,7 @@ import { mayAsk } from './roles.ts';
 import { Scope } from './scope.ts';
 import { disposition, fetchFile, newFileFrom, takeFile } from './fileApi.ts';
 import type { FileStore } from './fileStore.ts';
+import type { Snippets } from './snippets.ts';
 import { FIRST_USER, shownName } from '../src/lib/serviceTypes.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
@@ -85,6 +86,7 @@ export interface ServiceOptions {
   restore?: Restore | null;
   /** The files of customers; missing in most tests. */
   files?: FileStore | null;
+  snippets?: Snippets | null;
   /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
@@ -162,6 +164,7 @@ export function createListener({
   backups = null,
   restore = null,
   files = null,
+  snippets = null,
   certificates = null,
   settings = null,
   customers,
@@ -304,6 +307,7 @@ export function createListener({
           updates,
           activity,
           files,
+          snippets,
         },
         ...{ customers, presence, build: app.build },
         scope: new Scope(user, customers, projects),
@@ -464,7 +468,7 @@ export function createListener({
               user.role === 'admin'
                 ? {
                     ...{ customers, projects, servers, security, deployments },
-                    ...{ login, journal, files },
+                    ...{ login, journal, files, snippets },
                     session,
                     who,
                   }

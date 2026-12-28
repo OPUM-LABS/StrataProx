@@ -76,6 +76,7 @@ export const journal: Translation<typeof en> = {
     customers: 'Kunden',
     projects: 'Projekte',
     files: 'Dateien',
+    snippets: 'Snippets',
     connections: 'Verbindungen',
     servers: 'Arbeiten an Servern',
     staging: 'Neue Server einrichten',
@@ -127,6 +128,9 @@ export const journal: Translation<typeof en> = {
     fileBack: (a) => `Hat eine entfernte Datei zurückgeholt${about(a)}`,
     filePurged: (a) => `Hat eine Datei endgültig gelöscht${about(a)}`,
     filesFolder: (a) => `Hat gesagt, in welchem Ordner die Dateien liegen${about(a)}`,
+    snippetAdded: (a) => `Hat ein Snippet hinzugefügt${about(a)}`,
+    snippetChanged: (a) => `Hat ein Snippet geändert${about(a)}`,
+    snippetRemoved: (a) => `Hat ein Snippet gelöscht${about(a)}`,
     connectionAdded: (a) => `Hat einen Server verbunden${about(a)}`,
     connectionRenewed: (a) => `Hat die Verbindung neu eingerichtet${about(a)}`,
     connectionEnded: (a) =>

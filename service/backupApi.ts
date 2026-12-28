@@ -58,6 +58,7 @@ export function choiceFrom(given: Given): RestoreChoice {
     ),
     log: given.log === true,
     files: given.files === true,
+    snippets: given.snippets === true,
     deployments: texts(given.deployments),
   };
 }

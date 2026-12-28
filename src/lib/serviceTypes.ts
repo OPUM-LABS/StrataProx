@@ -115,6 +115,10 @@ export type ServiceErrorCode =
   | 'differs'
   /** Files of customers: their folder is not there or cannot be written; one is too large. */
   | 'filesFolder'
+  /** Somebody else changed the snippet meanwhile. */
+  | 'snippetNewer'
+  /** Somebody else deleted it, or it never was theirs to see. */
+  | 'snippetGone'
   | 'fileSize'
   | 'running'
   | 'dryFirst'
@@ -935,6 +939,7 @@ export interface CustomerState extends Customer {
   servers: { id: string; name: string; address: string }[];
   /** Files that are kept for them; missing = this StrataProx keeps none. */
   files?: number;
+  snippets?: number;
 }
 /** A customer has left; on these addresses the key of StrataProx is still let in. */
 export interface CustomerLeft {

@@ -24,7 +24,7 @@ const OTHER = 'another long passphrase';
 const NORD = '11111111-1111-4111-8111-111111111111';
 const DAY = 86_400_000;
 const SECRET = 'signed by Nordlicht';
-const NOTHING: RestoreChoice = { customers: [], projects: {}, connections: [], people: {}, settings: [], log: false, files: false, deployments: [] }; // prettier-ignore
+const NOTHING: RestoreChoice = { customers: [], projects: {}, connections: [], people: {}, settings: [], log: false, files: false, snippets: false, deployments: [] }; // prettier-ignore
 
 let root = '';
 let now = 0;

@@ -74,7 +74,8 @@ export function wantedFiles(
 
   if (parts.includes('projects')) {
     if (!only) {
-      add('customers.json', ...under(dataDir, 'customer-logos'), ...under(dataDir, 'projects'));
+      add('customers.json', 'snippets.json');
+      add(...under(dataDir, 'customer-logos'), ...under(dataDir, 'projects'));
     } else {
       const all = jsonIn(join(dataDir, 'customers.json')) as CustomerFile | null;
       const pick = (list: Record<string, string> = {}, ids: ReadonlySet<string>) =>

@@ -156,6 +156,18 @@ function serverName(servers: Asked['servers'], id: string): string {
   return s ? s.last?.name || s.address : '';
 }
 
+/** Which one, never what is in it. */
+function snippetDeed({ snippets }: Asked, path: string, given: Given): Said {
+  if (path !== 'save' && path !== 'remove') return undefined;
+  const now = snippets?.find(text(given, 'id'));
+  const customer = path === 'save' ? text(given, 'customer') : (now?.customer ?? '');
+  return {
+    event: path === 'remove' ? 'snippetRemoved' : text(given, 'id') ? 'snippetChanged' : 'snippetAdded', // prettier-ignore
+    about: now?.title || text(given, 'title').trim().slice(0, 120),
+    ...(customer && { customer }),
+  };
+}
+
 function filesDeed({ files, projects }: Asked, path: string, given: Given): Said {
   if (path === 'begin') return { event: 'filesFolder', about: files?.dir ?? '' };
   const events: Record<string, JournalEvent> = {
@@ -270,6 +282,8 @@ export function deedOf(asked: Asked, path: string, given: Given): Said {
   }
   const [, kept] = /^\/api\/files\/([a-z]+)$/.exec(path) ?? [];
   if (kept) return filesDeed(asked, kept, given);
+  const [, noted] = /^\/api\/snippets\/([a-z]+)$/.exec(path) ?? [];
+  if (noted) return snippetDeed(asked, noted, given);
   const [, own] = /^\/api\/backup\/([a-z/]+)$/.exec(path) ?? [];
   if (own) return backupDeed(own, given);
   const address = text(given, 'address');

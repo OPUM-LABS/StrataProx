@@ -35,6 +35,7 @@ import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
 import { FilesView } from './components/files/FilesView.tsx';
+import { SnippetsView } from './components/snippets/SnippetsView.tsx';
 import { ConnectionsView } from './components/operation/ConnectionsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
 import { RestoreTestView } from './components/guided/RestoreTestView.tsx';
@@ -269,6 +270,8 @@ export default function App() {
     (operation !== null ||
       route.view === 'home' ||
       route.view === 'docs' ||
+      // Commands are for the servers as they are.
+      route.view === 'snippets' ||
       (route.view === 'output' && route.tab !== 'order'));
   // Pages that are not about the open project, or need all the width.
   const fullWidth =
@@ -292,6 +295,7 @@ export default function App() {
     !handsOver &&
     route.view !== 'docs' &&
     route.view !== 'files' &&
+    route.view !== 'snippets' &&
     route.view !== 'ups' &&
     route.view !== 'nic-names' &&
     route.view !== 'health';
@@ -372,9 +376,18 @@ export default function App() {
                   connections={hasService && !built}
                   onSelect={goToStep}
                 />
-              ) : route.view === 'docs' || route.view === 'files' || handsOver ? (
+              ) : route.view === 'docs' ||
+                route.view === 'files' ||
+                route.view === 'snippets' ||
+                handsOver ? (
                 <DocsRail
-                  current={route.view === 'files' ? 'files' : handsOver ? 'output' : 'docs'}
+                  current={
+                    route.view === 'files' || route.view === 'snippets'
+                      ? route.view
+                      : handsOver
+                        ? 'output'
+                        : 'docs'
+                  }
                 />
               ) : route.view === 'guests' || route.view === 'moves' || route.view === 'services' ? (
                 <GuestsRail />
@@ -483,6 +496,8 @@ export default function App() {
               <DocsView />
             ) : route.view === 'files' ? (
               <FilesView />
+            ) : route.view === 'snippets' ? (
+              <SnippetsView key={activeId} />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
             ) : route.view === 'trouble' ? (

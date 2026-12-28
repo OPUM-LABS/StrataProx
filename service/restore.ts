@@ -29,6 +29,7 @@ import type { Projects } from './projects.ts';
 import type { Security } from './security.ts';
 import { ServiceError, Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
+import type { Snippets } from './snippets.ts';
 import type { Who } from './signIns.ts';
 import { certificateProblem, type Certificates } from './tls.ts';
 
@@ -61,6 +62,7 @@ export interface RestoreParts {
   journal?: Journal | null;
   deployments?: Deployments | null;
   files?: FileStore | null;
+  snippets?: Snippets | null;
 }
 
 const jsonIn = (dir: string, name: string): unknown => {
@@ -251,6 +253,8 @@ export class Restore {
         return [{ id, state: same ? ('same' as const) : now === null ? ('new' as const) : ('different' as const) }]; // prettier-ignore
       }),
       log: journal?.countMissing(dir) ?? 0,
+      // Those of a customer of the backup too: they come along with them.
+      snippets: this.parts.snippets?.missing(dir, () => true).length ?? 0,
       files: this.missingFiles().reduce(
         (n, f) => ({
           count: n.count + 1,
@@ -290,7 +294,7 @@ export class Restore {
       }
       const done: RestoreDone = {
         ...{ before, invited: [], failed: [] },
-        counts: { projects: 0, connections: 0, people: 0, settings: 0, files: 0 },
+        counts: { projects: 0, connections: 0, people: 0, settings: 0, files: 0, snippets: 0 },
       };
       const attempt = (
         what: RestoreDone['failed'][number]['what'],
@@ -378,6 +382,13 @@ export class Restore {
           done.counts.settings++;
       if (choice.log) attempt('setting', 'log', () => journal?.takeBack(dir));
       if (choice.files) await this.takeFiles(done);
+      if (choice.snippets)
+        attempt('setting', 'snippets', () => {
+          const { snippets } = this.parts;
+          const missing = snippets?.missing(dir, customers.has) ?? [];
+          snippets?.takeBack(missing);
+          done.counts.snippets = missing.length;
+        });
       for (const d of view.deployments)
         if (choice.deployments.includes(d.id))
           attempt('deployment', d.project, () => {

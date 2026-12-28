@@ -24,6 +24,7 @@ import { isCompared, parseFitChange, type CustomerFit } from '../src/lib/custome
 import type { Customers } from './customers.ts';
 import { fileApi } from './fileApi.ts';
 import type { FileStore } from './fileStore.ts';
+import { snippetApi, type Snippets } from './snippets.ts';
 import type { Presence } from './presence.ts';
 import { connectionsIn } from './projects.ts';
 import type { Scope } from './scope.ts';
@@ -101,6 +102,8 @@ const STATUS: Record<ServiceError['code'], number> = {
   backupShell: 409,
   unlock: 403,
   filesFolder: 409,
+  snippetNewer: 409,
+  snippetGone: 404,
   fileSize: 413,
 };
 
@@ -446,6 +449,7 @@ export interface Asked {
   activity?: Activity | null;
   /** The files of customers; missing in most tests. */
   files?: FileStore | null;
+  snippets?: Snippets | null;
   scope: Scope;
   /** For administrators: what customers are changed with. */
   customerContext?: CustomerContext | null;
@@ -533,6 +537,14 @@ async function answer(
       if (!files) return null;
       const given = body === null ? null : givenIn(body);
       const r = fileApi({ files, customers, projects: asked.projects, scope, by }, kept[1] ?? '', given); // prettier-ignore
+      return r && json(200, r);
+    }
+    const noted = /^\/api\/snippets(?:\/([a-z]+))?$/.exec(path);
+    if (noted) {
+      const { snippets } = asked;
+      if (!snippets) return null;
+      const given = body === null ? null : givenIn(body);
+      const r = snippetApi({ snippets, customers, scope, by }, noted[1] ?? '', given);
       return r && json(200, r);
     }
     const fit = /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/.exec(path)?.[1];

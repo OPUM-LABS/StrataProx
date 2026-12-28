@@ -78,6 +78,7 @@ export const journal = {
     customers: 'Customers',
     projects: 'Projects',
     files: 'Files',
+    snippets: 'Snippets',
     connections: 'Connections',
     servers: 'Work on servers',
     staging: 'Setting up new servers',
@@ -127,6 +128,9 @@ export const journal = {
     fileBack: (a: string) => `Brought back a removed file${about(a)}`,
     filePurged: (a: string) => `Deleted a file for good${about(a)}`,
     filesFolder: (a: string) => `Said which folder the files are in${about(a)}`,
+    snippetAdded: (a: string) => `Added a snippet${about(a)}`,
+    snippetChanged: (a: string) => `Changed a snippet${about(a)}`,
+    snippetRemoved: (a: string) => `Deleted a snippet${about(a)}`,
     connectionAdded: (a: string) => `Connected a server${about(a)}`,
     connectionRenewed: (a: string) => `Set up the connection again${about(a)}`,
     connectionEnded: (a: string) => `Took the key off the server and removed the connection${about(a)}`, // prettier-ignore

@@ -175,8 +175,8 @@ export const projects: Translation<typeof en> = {
       text: 'Gib ihm zuerst seine Dokumente. Dann kann alles von ihm endgültig weg.',
       handOver: 'Projekte → öffnen → Dokumentation → Export & Übergabe',
       go: 'Alles von ihm löschen',
-      list: (projects, deleted, servers, files) =>
-        `Endgültig gelöscht werden: ${projects} ${projects === 1 ? 'Projekt' : 'Projekte'} mit allen Versionen${deleted ? `, ${deleted} früher gelöschte` : ''}, ${servers} ${servers === 1 ? 'Verbindung' : 'Verbindungen'} mit allem, was gelesen wurde${files ? `, ${files} ${files === 1 ? 'Datei' : 'Dateien'}` : ''}, und der Bericht per E-Mail. Das lässt sich nicht zurückholen.`,
+      list: (projects, deleted, servers, files, snippets) =>
+        `Endgültig gelöscht werden: ${projects} ${projects === 1 ? 'Projekt' : 'Projekte'} mit allen Versionen${deleted ? `, ${deleted} früher gelöschte` : ''}, ${servers} ${servers === 1 ? 'Verbindung' : 'Verbindungen'} mit allem, was gelesen wurde${files ? `, ${files} ${files === 1 ? 'Datei' : 'Dateien'}` : ''}${snippets ? `, ${snippets} ${snippets === 1 ? 'Snippet' : 'Snippets'}` : ''}, und der Bericht per E-Mail. Das lässt sich nicht zurückholen.`,
       first: (hosts) =>
         `Der Schlüssel von StrataProx bleibt auf seinen Servern: ${hosts}. Nimm ihn zuerst weg, solange die Verbindung da ist: Einstellungen → Verbindungen → „Entfernen, auch auf dem Server“.`,
       people: 'Diese Personen haben keinen anderen Kunden. Auch entfernen:',

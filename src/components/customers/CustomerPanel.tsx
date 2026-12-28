@@ -396,6 +396,7 @@ function Leave({
               customer.deleted,
               customer.servers.length,
               customer.files ?? 0,
+              customer.snippets ?? 0,
             )}
           </p>
           {customer.servers.length > 0 && (

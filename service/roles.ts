@@ -26,6 +26,7 @@ const LOOK = [
   // Which of them are theirs is asked there (fileApi.ts).
   /^\/api\/files\/(own|[0-9a-f]{12})$/,
   /^\/api\/files\/file\/[0-9a-f]{16}$/,
+  /^\/api\/snippets$/,
 ];
 const EDIT = [
   new RegExp(`^/api/projects/${ID}(/(remove|restore|mark))?$`),
@@ -33,6 +34,7 @@ const EDIT = [
   // Whether they may change this customer is asked there.
   /^\/api\/customer-fit\/(own|[0-9a-f]{12})$/,
   /^\/api\/files\/(upload|change|remove|back)$/,
+  /^\/api\/snippets\/(save|remove)$/,
   new RegExp(`^/api/servers/${SERVER}/(read|stop|look)$`),
   new RegExp(`^/api/security/${SERVER}/(check|accept|take-back)$`),
 ];

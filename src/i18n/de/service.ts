@@ -609,6 +609,10 @@ export const service: Translation<typeof en> = {
     dhcpRights:
       'StrataProx darf hier kein DHCP-Server sein. Führ install.sh --deploy nochmals aus, das erlaubt es; mit Docker nimm compose.host.yaml oder compose.macvlan.yaml.',
     noVsphere: 'Was dort antwortet, ist kein vCenter und kein ESXi-Host.',
+    snippetGone:
+      'Dieses Snippet gibt es nicht mehr: Jemand hat es gelöscht. Brauchst du noch, was du geschrieben hast, kopier es in ein neues.',
+    snippetNewer:
+      'Jemand anders hat dieses Snippet inzwischen geändert. Kopier, was du geschrieben hast, schliess es und öffne es nochmals: Dann siehst du den neuen Stand.',
     filesFolder:
       'Der Ordner für die Dateien ist nicht da, oder StrataProx darf nicht hineinschreiben. Es wurde nichts geändert. Ist es eine Netzwerk-Freigabe, schau, ob sie eingehängt ist.',
     fileSize: 'Die Datei ist grösser als 200 MB. So grosse behält StrataProx nicht.',

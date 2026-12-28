@@ -22,7 +22,8 @@ import type { ProjectConfig, Service } from '../model/schema.ts';
  * Titles are in the language shown, but the other language and related words match too. Pure.
  */
 
-export type SearchGroup = 'action' | 'server' | 'guest' | 'setting' | 'page' | 'step' | 'guide';
+export type SearchGroup =
+  'action' | 'snippet' | 'server' | 'guest' | 'setting' | 'page' | 'step' | 'guide';
 
 export type SearchTarget =
   | { kind: 'field'; step: WizardStep; field: string; via: string[] }

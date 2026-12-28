@@ -57,7 +57,7 @@ const PLAIN_VIEWS = [
     'loss',
     'check',
   ] as const),
-  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'files', 'backups', 'deploy', 'moves', 'services'] as const), // prettier-ignore
+  ...(['connections', 'nic-names', 'rebuild', 'updates', 'security', 'restore-test', 'import', 'ups', 'access', 'log', 'files', 'snippets', 'backups', 'deploy', 'moves', 'services'] as const), // prettier-ignore
 ] as const;
 
 export type Route =
@@ -85,6 +85,8 @@ export type Route =
   | { view: 'log' }
   /** What is kept for the open project: self-hosted only. */
   | { view: 'files' }
+  /** Commands somebody keeps: self-hosted only. */
+  | { view: 'snippets' }
   /** The backup of StrataProx itself. */
   | { view: 'backups' }
   /** Sets up new servers over SSH, self-hosted only (v2.0 item 5). */
@@ -170,7 +172,8 @@ export function parseHash(hash: string): Route {
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
   if (view === 'servers')
     return /^[1-9]\d?$/.test(sub ?? '') ? { view, node: Number(sub) } : { view };
-  if (isOneOf(PLAIN_VIEWS, view)) return { view };
+  // More kinds than TypeScript takes apart by itself; each is one of `Route`.
+  if (isOneOf(PLAIN_VIEWS, view)) return { view } as Route;
   // Once the last stage of the plan.
   if (view === 'output' && sub === 'operate') return { view: 'operation' };
   if (view === 'output')

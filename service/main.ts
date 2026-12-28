@@ -11,6 +11,7 @@ import { Restore } from './restore.ts';
 import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
 import { FileStore } from './fileStore.ts';
+import { Snippets } from './snippets.ts';
 import { IsoStore } from './isoStore.ts';
 import { Customers } from './customers.ts';
 import { Deployments } from './deployments.ts';
@@ -78,6 +79,7 @@ async function serve() {
   const settings = new ServiceSettings(dataDir);
   const projects = new Projects(dataDir, log);
   const customers = new Customers(dataDir, log);
+  const snippets = new Snippets(dataDir, log);
   const mail = new NightMail(dataDir, log);
   const channels = new Channels(dataDir, log);
   const branding = new Branding(dataDir, log);
@@ -146,7 +148,7 @@ async function serve() {
     backups,
     {
       ...{ login, projects, customers, servers, settings, mail, channels, branding, security },
-      ...{ certificates, journal, deployments, files },
+      ...{ certificates, journal, deployments, files, snippets },
     },
     log,
   );
@@ -176,6 +178,7 @@ async function serve() {
         backups,
         restore,
         files,
+        snippets,
       },
       ...{ certificates, settings, customers, journal, log },
     }),

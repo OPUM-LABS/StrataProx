@@ -27,6 +27,7 @@ export const common: Translation<typeof en> = {
       page: 'Seiten und Abschnitte',
       step: 'Planschritte',
       guide: 'Ratgeber',
+      snippet: 'Snippets',
     },
     close: 'Schliessen',
     inGerman: 'Sprache: Deutsch',

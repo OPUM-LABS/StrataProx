@@ -98,7 +98,7 @@ export function RestorePanel({
   const patch = (p: Partial<RestoreChoice>) => setChoice((c) => ({ ...c, ...p }));
   const inList = (list: string[], id: string, on: boolean) =>
     on ? [...list.filter((x) => x !== id), id] : list.filter((x) => x !== id);
-  const counted = countChoice(choice, v.files.count - v.files.lost);
+  const counted = countChoice(choice, v.files.count - v.files.lost, v.snippets);
   const what = counted.map(([k, n]) => (k === 'log' ? t.counts.log : t.counts[k](n)));
   const nameOf = (id: string) => customerName(v.customers.find((c) => c.id === id) ?? { id, name: '' }, T); // prettier-ignore
   const several = new Set(v.projects.map((p) => p.customer)).size > 1;
@@ -177,6 +177,7 @@ export function RestorePanel({
     v.settings.every((s) => s.state === 'same') &&
     v.log === 0 &&
     v.files.count === 0 &&
+    v.snippets === 0 &&
     v.deployments.length === 0;
   const close = () => void act(closeBackup);
   return (
@@ -323,6 +324,18 @@ export function RestorePanel({
                 v.files.count === v.files.lost,
               ),
             )}
+          {v.snippets > 0 &&
+            part(
+              t.snippets,
+              null,
+              line(
+                'snippets',
+                choice.snippets,
+                (snippets) => patch({ snippets }),
+                t.snippets,
+                t.snippetsText(v.snippets),
+              ),
+            )}
           {v.log > 0 &&
             part(
               t.log,
@@ -382,9 +395,9 @@ export function RestoredPanel({ done, onClose }: { done: RestoreDone; onClose: (
   const t = useT().selfBackup.restore;
   const shown = useShown();
   const { counts } = done;
-  const what = (['projects', 'connections', 'people', 'settings'] as const).flatMap((k) =>
-    counts[k] > 0 ? [t.counts[k](counts[k])] : [],
-  );
+  const what = (
+    ['projects', 'files', 'snippets', 'connections', 'people', 'settings'] as const
+  ).flatMap((k) => (counts[k] > 0 ? [t.counts[k](counts[k])] : []));
   const failed = done.failed.map((f) =>
     f.what === 'setting' && f.name in t.setting
       ? t.setting[f.name as keyof typeof t.setting]

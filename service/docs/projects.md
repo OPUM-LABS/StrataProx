@@ -60,6 +60,33 @@ Files that lie in the data folder until then move there at the next start. Betwe
 StrataProx and copy everything, also `strataprox-files.json`: by that StrataProx knows its folder. If a share is not
 mounted, the page says so and nothing is written into the empty folder.
 
+### Snippets
+
+Commands and scripts you need again and again, under **Documentation → Snippets**. The search (⌘K or Ctrl K) finds them too.
+
+**What stands in the plan is filled in by itself.** Write a placeholder, and the page shows the command for the open
+project and the server you choose:
+
+| Placeholder                                             | Becomes                                                                          |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `{server}`, `{server-ip}`                               | name and management address of the chosen server, or of every server in turn     |
+| `{servers}`, `{server-ips}`                             | those of all servers, with spaces between them                                   |
+| `{cluster}`, `{domain}`                                 | name of the cluster, domain                                                      |
+| `{gateway}`, `{dns}`                                    | gateway of the management network, DNS server                                    |
+| `{storage}`                                             | the storage of new VMs                                                           |
+| `{backup-server}`, `{backup-storage}`, `{backup-store}` | address of the backup server, its name as a storage in Proxmox VE, its datastore |
+| `{today}`                                               | the date                                                                         |
+| `{?VM ID}`                                              | asked for each time (**Ask each time**); the name is yours                       |
+
+What the plan does not have is asked for as well. Everything else in braces stays as it is, such as `${VAR}` in a script.
+
+- **For one customer or for all.** Those for all customers are only seen by your own team: administrators, and people with
+  rights for every customer or marked as part of the team.
+- **StrataProx never runs a snippet.** You copy it.
+- **No passwords in there.** Write `{?Password}`, then it is asked for each time. The page warns if something looks like one.
+
+They are in the [backup of StrataProx](back-up-strataprox.md), and in no shared link. If a customer leaves, theirs are deleted.
+
 ### Several clusters of one customer
 
 With two projects or more, their page has the box “How the clusters fit together”. It compares the designs, never one

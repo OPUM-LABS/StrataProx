@@ -327,6 +327,12 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
       'file files document documents upload attachment repository delivery note contract signed scan pdf photo picture datei dateien dokument dokumente ablage hochladen anhang lieferschein vertrag unterschrieben foto bild',
   },
   {
+    ...{ id: 'snippets', title: (t) => t.snippets.title, place: (t) => t.app.topBar.documentation },
+    ...{ route: { view: 'snippets' }, needs: 'service' },
+    words:
+      'snippet snippets command commands script scripts pastebin paste cheat sheet shell bash placeholder befehl befehle skript skripte vorlage spickzettel platzhalter merken',
+  },
+  {
     ...{ id: 'compare', title: (t) => t.projects.compareView.title, route: { view: 'compare' } },
     words: 'compare projects versions difference vergleichen unterschied',
   },

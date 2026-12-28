@@ -4,6 +4,7 @@ import type { Customers } from './customers.ts';
 import type { Deployments } from './deployments.ts';
 import type { FileStore } from './fileStore.ts';
 import type { Journal } from './journal.ts';
+import type { Snippets } from './snippets.ts';
 import type { Login } from './login.ts';
 import type { Projects } from './projects.ts';
 import type { Security } from './security.ts';
@@ -20,6 +21,7 @@ export interface CustomerContext {
   deployments: Deployments | null;
   login: Login;
   files?: FileStore | null;
+  snippets?: Snippets | null;
   journal?: Journal | null;
   session: string;
   who: Who;
@@ -34,6 +36,7 @@ export function customerList({
   projects,
   servers,
   files,
+  snippets,
 }: CustomerContext): CustomerState[] {
   const connections = servers.state().servers;
   const deleted = projects.deletedProjects();
@@ -49,6 +52,7 @@ export function customerList({
       .filter((s) => customers.ofServer(s.id) === c.id)
       .map((s) => ({ id: s.id, name: s.last?.name || s.address, address: s.address })),
     ...(files && { files: files.list((f) => f.customer === c.id).length }),
+    ...(snippets && { snippets: snippets.list((s) => s.customer === c.id).length }),
   }));
 }
 
@@ -66,6 +70,7 @@ function leave(x: CustomerContext, id: string, people: string[]) {
   return login.whileUnlocked(x.session, (by): CustomerLeft => {
     // First: when their folder is not there, nothing is gone yet.
     x.files?.forget(id);
+    x.snippets?.forget(id);
     for (const name of people)
       if (name !== by.name && login.users().some((u) => u.name === name && u.role !== 'admin'))
         login.removeUser(x.who, x.session, name);
