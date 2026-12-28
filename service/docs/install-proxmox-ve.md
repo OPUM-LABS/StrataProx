@@ -15,7 +15,8 @@ installs itself with its final name and address.
 
 1. **Set the root password** of the installed servers.
 2. **Build the ISO:** choose a Proxmox VE ISO, 9.2 or newer. StrataProx downloads it from Proxmox and
-   checks it. No internet? Upload the Proxmox VE ISO instead.
+   checks it. No internet? Upload the Proxmox VE ISO instead. It is kept for every project: if one is
+   “Ready, nothing to download”, build right away.
 3. **Download the built ISO** and write it to a USB stick, or attach it over the remote
    maintenance of the servers (iDRAC, iLO, IPMI).
 4. **Set its boot order: the disk first, then the ISO.** An empty disk is skipped, so the machine starts from

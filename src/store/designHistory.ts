@@ -146,9 +146,10 @@ export function createDesignHistory(
     )
       return clear();
     const at = now().getTime();
+    // Servers with the hardware that is planned already change nothing but the reads.
+    const reordered = (to as Shown).reordered !== (from as Shown).reordered;
     // A read, or the project as somebody else saved it: both bring the servers anew.
-    if (to.servers !== from.servers && (to as Shown).reordered === (from as Shown).reordered)
-      outsideAt = at;
+    if (to.servers !== from.servers && !reordered) outsideAt = at;
     if (to.config === from.config && ALONG.every((k) => to[k] === from[k])) return;
     const parts = changed(from, to);
     if (parts.size === 0) return;
@@ -157,7 +158,7 @@ export function createDesignHistory(
     if (page && last && at - last.at < AT_ONCE_MS) {
       last.parts = joined(last.parts, parts);
       last.what = '';
-    } else if (page && isDesign(parts)) {
+    } else if (page && (reordered || isDesign(parts))) {
       const what = [...parts].flatMap(([k, p]) => places(p.before, p.after, k)).join('|');
       if (last && last.what === what && at - last.at < TYPING_MS) {
         last.parts = joined(last.parts, parts);

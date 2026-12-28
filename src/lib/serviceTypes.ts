@@ -1,3 +1,4 @@
+import type { ReportedFrom } from '../engine/reportedNetwork.ts';
 import type { Brand } from '../engine/report/brand.ts';
 import type { Licence, LicenceState } from './licence.ts';
 import type { AcceptedHole, SecurityReport } from '../model/securityFacts.ts';
@@ -547,6 +548,8 @@ export interface ReadMachine {
   at: string;
   /** Only its hardware (engine/bareServers.ts). */
   facts: ServerFacts;
+  /** Where it reported from; missing = not told, or read before StrataProx kept it. */
+  from?: ReportedFrom;
 }
 
 /** Reading the servers of a project before there is a deployment. */

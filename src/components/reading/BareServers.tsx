@@ -1,20 +1,11 @@
-import { ScanSearch, Square } from 'lucide-react';
+import { ArrowDown, ScanSearch, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { placeOf, sameHardware } from '../../engine/bareServers.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
-import type { ReadMachine } from '../../lib/serviceTypes.ts';
 import { keepChoices, readChoices, readingOf } from '../../lib/guideChoices.ts';
-import {
-  beginReading,
-  dhcpState,
-  endReading,
-  forgetRead,
-  isoState,
-  stopDhcp,
-} from '../../lib/serviceApi.ts';
+import { beginReading, dhcpState, endReading, isoState, stopDhcp } from '../../lib/serviceApi.ts';
+import { goToGuide } from '../../lib/scroll.ts';
 import type { StepState } from '../ui/StepGuide.tsx';
-import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { AddressChoice } from '../service/AddressChoice.tsx';
@@ -28,22 +19,25 @@ import { Fold } from '../ui/Fold.tsx';
 import { Info } from '../ui/Info.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { StepText } from '../ui/StepText.tsx';
-import { ReadMachines } from './ReadMachines.tsx';
-import { useReadingState } from './useReadingState.ts';
+import type { ReadPlaces } from './useReadPlaces.ts';
+import type { ReadingLink } from './useReadingState.ts';
 
 /**
  * Servers that are there without Proxmox VE: StrataProx reads them for the design, before anything
  * is installed (service/readings.ts). Only the self-hosted StrataProx that may deploy has this.
+ * What they told stands in the list of the servers, each in its own row (ReadMachine.tsx).
  */
-export function BareServers() {
-  const { activeId } = useLibraryIndex();
-  // Another project has other servers, and another ISO.
-  return <Reading key={activeId} project={activeId} />;
-}
-
-function Reading({ project }: { project: string }) {
+export function BareServers({
+  project,
+  link: { state, error, working, dismiss, act },
+  open,
+}: {
+  project: string;
+  link: ReadingLink;
+  /** Those that reported and are not in the design yet. */
+  open: ReadPlaces['open'];
+}) {
   const t = useT().bare;
-  const { state, error, working, dismiss, act } = useReadingState();
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   if (!state) return null;
@@ -77,14 +71,9 @@ function Reading({ project }: { project: string }) {
         </div>
       </div>
     );
-  /** One that was changed and read again has to be looked at once more. */
-  const taken = ({ facts }: ReadMachine) => {
-    const node = placeOf(servers, facts, planned);
-    return node !== null && sameHardware(servers[String(node)]!, facts);
-  };
-  const done = read >= planned && machines.every(taken);
-  const list = machines.length > 0 && (
-    <ReadMachines machines={machines} onForget={(id) => void act(() => forgetRead(id))} />
+  const done = read >= planned && open.length === 0;
+  const steps = !installs && (
+    <Steps project={project} seen={machines.map((m) => m.at)} open={open.length} />
   );
   return (
     <div data-guide="reading" className="flex flex-col gap-3">
@@ -96,19 +85,8 @@ function Reading({ project }: { project: string }) {
       </h3>
       {wrong}
       {installs && <p className="text-sm">{t.installs}</p>}
-      {!done && list}
       {!installs && <StillGiving done={done} act={act} />}
-      {done ? (
-        // The servers stand below with what was read, so not a second time here.
-        <Fold title={t.more}>
-          <div className="flex flex-col gap-3">
-            {list}
-            {!installs && <Steps project={project} none={false} />}
-          </div>
-        </Fold>
-      ) : (
-        !installs && <Steps project={project} none={machines.length === 0} />
-      )}
+      {done && steps ? <Fold title={t.more}>{steps}</Fold> : steps}
       {!installs && (
         <div>
           <Button
@@ -128,11 +106,14 @@ function Reading({ project }: { project: string }) {
 /** What has to be there once, then what is done at each server. */
 function Steps({
   project,
-  none,
+  seen,
+  open,
 }: {
   project: string;
-  /** Nobody has reported yet. */
-  none: boolean;
+  /** When each machine reported last; empty as long as nobody has. */
+  seen: string[];
+  /** How many reported and wait below to be taken over. */
+  open: number;
 }) {
   const t = useT().bare;
   const media = useT().engine.checklist['install.service'];
@@ -187,15 +168,26 @@ function Steps({
         <IsoPanel of="reading" installAddress={address} onBuilt={setIso} />
       </GuidePart>
       <GuidePart {...part('start', 'c')}>
-        <IsoDownload of="reading" used={!none} />
+        <IsoDownload of="reading" seen={seen} />
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
           {t.steps.map((x) => (
             <li key={x}>{x}</li>
           ))}
         </ol>
-        {none && (
+        {seen.length === 0 && (
           <p role="status" className="text-sm font-medium">
             {t.waiting}
+          </p>
+        )}
+        {open > 0 && (
+          <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+            <span className="font-semibold">{t.reported(open)}</span>
+            <Button
+              icon={<ArrowDown className="h-4 w-4" aria-hidden />}
+              onClick={() => goToGuide('reported')}
+            >
+              {t.showReported}
+            </Button>
           </p>
         )}
         <Fold title={media.mediaTitle}>

@@ -26,7 +26,7 @@ export const bare = {
     'Write the ISO to a USB stick, or attach it over the remote maintenance (iDRAC, iLO, IPMI).',
     'Plug one network cable into the server, in the network from step a. The others can wait.',
     'Start the server from the stick, for example with the boot menu (often F11 or F12).',
-    'After a few minutes it appears on this page and switches itself off. Take the stick to the next one.',
+    'After a few minutes it appears in the list of the servers below and switches itself off. Take the stick to the next one.',
   ],
   waiting: 'No server has reported yet. This page looks for them by itself.',
   silent: {
@@ -37,21 +37,55 @@ export const bare = {
 - **It shows the installer:** it could not be read. Nothing is installed or erased; switch it off and enter it by hand.`,
   },
   machines: {
-    title: 'Servers that reported',
     becomes: (machine: string) => `${machine} becomes`,
     added: (n: number) => `server ${n}, added`,
     leaveOut: 'leave out',
     noSerial: 'no serial number',
+    from: (address: string) => `reported from ${address}`,
     serialWhere: 'The serial number is also on the tag at the front of the server.',
     inside: (sockets: number, cores: number, ramGb: number) =>
       `${sockets} × ${cores} cores, ${ramGb} GB RAM`,
     noDisks: 'no disks',
     boot: (disks: string) => `System: ${disks}`,
     data: (disks: string) => `Data: ${disks}`,
-    taken: 'in the design',
-    changed: 'changed since',
+    isServer: 'This is',
+    states: {
+      new: 'Has reported',
+      changed: 'Has reported, with other hardware than before',
+      moved: 'Moves here',
+      taken: 'In the design',
+      out: 'Left out',
+    },
+    which: (host: string) => `Not ${host}? Choose another server for this machine`,
     forget: (machine: string) => `Forget ${machine}`,
   },
+  reported: (n: number) => (n === 1 ? '1 server has reported.' : `${n} servers have reported.`),
+  reportedText: (n: number): string =>
+    n === 1
+      ? 'What is in it stands below, in the row of the server it becomes. You can name it there.'
+      : 'What is in them stands below, each in the row of the server it becomes. You can name them there.',
+  later: {
+    word: 'later',
+    title:
+      'The address the server gets when Proxmox VE is installed, as the design plans it. The one it reported from was only for reading. Click to change the network.',
+    aria: (host: string, address: string) => `${host} later gets ${address}: change the network`,
+  },
+  network: {
+    title: (net: string) => `Will the servers run in ${net}?`,
+    text: (planned: string) =>
+      `They reported from there, but the design still plans their addresses in ${planned}.`,
+    first: 'Address of the first server',
+    says: (first: string, last: string, gateway: string) =>
+      `${first === last ? `${first} has to be free` : `${first} to ${last} have to be free`}, also from the DHCP server there. Gateway: ${gateway}.`,
+    yes: 'Yes, plan them there',
+    no: (planned: string) => `No, keep ${planned}`,
+    address: 'Enter an IPv4 address.',
+    outside: (net: string) => `Not all servers have room in ${net} from there.`,
+    highest: (n: number) =>
+      `Too high: the first server can have the number ${n} in its network at most.`,
+    gateway: 'One of the servers would get the address of the gateway.',
+  },
+  showReported: 'Show in the list',
   take: (n: number) => (n === 1 ? 'Take it into the design' : `Take ${n} servers into the design`),
   takeAdding: (n: number, planned: number) =>
     `Take ${n === 1 ? 'it' : `${n} servers`} over and plan ${planned} servers`,

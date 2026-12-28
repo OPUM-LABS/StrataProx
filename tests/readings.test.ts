@@ -105,8 +105,10 @@ describe('reading servers for the design', { timeout: 30_000 }, () => {
       ...{ bare: true, host: '', management: null, dns: null, pveVersion: '' },
       hardware: { product: 'Server 1000', serial: 'EXAMPLE-1' },
     });
-    // Neither the address of the installer nor what runs in it.
-    expect(readFileSync(join(data, 'reading', id, 'reading.json'), 'utf8')).not.toContain('198.51.100'); // prettier-ignore
+    // The address of the installer stays with the reading, for the question where the servers will
+    // run; what goes into the project does not have it.
+    expect(one!.from).toEqual({ cidr: '198.51.100.201/24', gateway: '198.51.100.1', dns: '198.51.100.1' }); // prettier-ignore
+    expect(JSON.stringify(one!.facts)).not.toContain('198.51.100');
   });
 
   it('knows a machine that starts again, whatever its clock says', () => {

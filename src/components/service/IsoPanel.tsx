@@ -1,5 +1,5 @@
 import { isoUrlProblem, withHttps } from '../../lib/isoUrl.ts';
-import { Download, Trash2, Upload } from 'lucide-react';
+import { CircleCheck, Download, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import {
@@ -16,6 +16,7 @@ import { vlanReady, type IsoState } from '../../lib/serviceTypes.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 import { IsoLink } from './IsoDownload.tsx';
 
@@ -28,8 +29,8 @@ const fileButton =
 
 /**
  * The one installer ISO, built by the service (v2.0 item 6): no Proxmox or Debian machine and
- * no command needed. The Proxmox VE ISOs stay in the service for every project; choose one,
- * build, download the result.
+ * no command needed. The Proxmox VE ISOs stay in the service for every project: with one there,
+ * building is the next step, and getting another one is folded away.
  */
 export function IsoPanel({
   installAddress,
@@ -59,7 +60,8 @@ export function IsoPanel({
   const typed = edited ?? (installAddress ? `https://${installAddress}` : here);
   const url = withHttps(typed);
   const setUrl = setEdited;
-  const [vlan, setVlan] = useState('');
+  // As in the built one, until changed here.
+  const [editedVlan, setVlan] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const fail = useCallback(
     (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
@@ -98,10 +100,87 @@ export function IsoPanel({
   const source = stored.find((s) => s.name === picked) ?? stored[0] ?? null;
   const missing = (state.offered ?? []).filter((o) => !stored.some((s) => s.name === o.name));
   const toDownload = missing.find((o) => o.name === offer)?.name ?? missing[0]?.name ?? '';
+  // Only a newer one is worth a word while one is there.
+  const newer =
+    source &&
+    missing[0] &&
+    missing[0].name.localeCompare(stored[0]!.name, 'en', { numeric: true }) > 0
+      ? missing[0].name
+      : null;
+  const built = state.built;
+  const vlan = editedVlan ?? (built?.vlan ? String(built.vlan) : '');
+  const base = url.replace(/\/+$/, '');
+  // The built one is what is asked for here: building is no open step any more.
+  const upToDate =
+    !!built &&
+    built.from === source?.name &&
+    (edited === null || built.url === base) &&
+    vlan === (built.vlan ? String(built.vlan) : '');
   const urlWrong = isoUrlProblem(url);
   const vlanBad = vlan !== '' && !(/^\d{1,4}$/.test(vlan) && +vlan >= 1 && +vlan <= 4094);
   const vlanOld = vlan !== '' && !!source && !vlanReady(source.name);
-  const built = state.built;
+
+  const add = (
+    <>
+      <div className="flex flex-wrap items-end gap-3">
+        {state.offered === null ? (
+          <Banner tone="warning" title={t.offline} />
+        ) : missing.length === 0 ? (
+          <p className="text-sm">{t.allStored}</p>
+        ) : (
+          <>
+            <Field label={t.source}>
+              {(id) => (
+                <select
+                  id={id}
+                  className={`${inputClass} w-64! font-mono`}
+                  value={toDownload}
+                  onChange={(e) => setOffer(e.target.value)}
+                >
+                  {missing.map((o) => (
+                    <option key={o.name} value={o.name}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Button
+              variant={source ? 'secondary' : 'primary'}
+              icon={<Download className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                // Whoever fetches one wants to build from it.
+                setPicked(toDownload);
+                void act(() => downloadIso(toDownload, of));
+              }}
+            >
+              {t.download}
+            </Button>
+          </>
+        )}
+        <label className={fileButton}>
+          <Upload className="h-4 w-4" aria-hidden />
+          {t.upload}
+          <input
+            type="file"
+            accept=".iso"
+            className="sr-only"
+            aria-describedby={uploadHint}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              setSending(true);
+              void act(() => uploadIso(file, of)).finally(() => setSending(false));
+            }}
+          />
+        </label>
+      </div>
+      <p id={uploadHint} className={muted}>
+        {t.uploadHint}
+      </p>
+    </>
+  );
 
   return (
     <SubPanel title={t.iso}>
@@ -114,7 +193,7 @@ export function IsoPanel({
             <h4 id={`${uploadHint}-stored`} className={heading}>
               {t.stored}
             </h4>
-            <p className={muted}>{t.storedHint}</p>
+            <p className={muted}>{stored.length > 1 ? t.storedHint : t.storedOnce}</p>
           </div>
           {stored.length === 0 ? (
             <p className="text-sm">{t.noneStored}</p>
@@ -122,21 +201,31 @@ export function IsoPanel({
             <ul className="flex flex-col divide-y divide-slate-200 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
               {stored.map((s) => (
                 <li key={s.name} className="flex flex-wrap items-center gap-3 px-3 py-2">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`${uploadHint}-source`}
-                      checked={source?.name === s.name}
-                      onChange={() => setPicked(s.name)}
-                    />
+                  <label
+                    className={`flex min-w-0 flex-1 basis-44 items-center gap-2 ${stored.length > 1 ? 'cursor-pointer' : ''}`}
+                  >
+                    {stored.length > 1 && (
+                      <input
+                        type="radio"
+                        name={`${uploadHint}-source`}
+                        checked={source?.name === s.name}
+                        onChange={() => setPicked(s.name)}
+                      />
+                    )}
                     <span className="min-w-0">
-                      <span className="block truncate font-mono text-sm">{s.name}</span>
+                      <span className="block font-mono text-sm break-all">{s.name}</span>
                       <span className={`block ${muted}`}>
                         {gb(s.size)} · {new Date(s.at).toLocaleDateString(dates)} ·{' '}
                         {s.sha256 === null ? t.checking : s.verified ? t.checked : t.unchecked}
                       </span>
                     </span>
                   </label>
+                  {source?.name === s.name && s.sha256 !== null && (
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300">
+                      <CircleCheck className="h-4 w-4 shrink-0" aria-hidden />
+                      {t.storedReady}
+                    </span>
+                  )}
                   <Button
                     variant="danger"
                     icon={<Trash2 className="h-4 w-4" aria-hidden />}
@@ -154,91 +243,41 @@ export function IsoPanel({
           )}
         </section>
 
-        <section className="flex flex-col gap-3" aria-labelledby={`${uploadHint}-add`}>
-          <h4 id={`${uploadHint}-add`} className={heading}>
-            {t.add}
-          </h4>
-          {job?.error && <Banner tone="error" title={t.failed(t.kinds[job.kind], job.error)} />}
-          {loading || sending ? (
-            <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
-              <span>
-                {job?.kind === 'download'
-                  ? t.downloading(job.name ?? '', gb(job.done), job.total ? gb(job.total) : '…')
-                  : t.uploading(gb(job?.done ?? 0), job?.total ? gb(job.total) : '…')}
-              </span>
-              {job?.kind === 'download' && (
-                <Button variant="ghost" onClick={() => void act(() => cancelIso(of))}>
-                  {t.cancel}
-                </Button>
-              )}
-              {job && job.total > 0 && (
-                <progress className="w-full" value={job.done} max={job.total} />
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-end gap-3">
-              {state.offered === null ? (
-                <Banner tone="warning" title={t.offline} />
-              ) : missing.length === 0 ? (
-                <p className="text-sm">{t.allStored}</p>
-              ) : (
-                <>
-                  <Field label={t.source}>
-                    {(id) => (
-                      <select
-                        id={id}
-                        className={`${inputClass} w-64! font-mono`}
-                        value={toDownload}
-                        onChange={(e) => setOffer(e.target.value)}
-                      >
-                        {missing.map((o) => (
-                          <option key={o.name} value={o.name}>
-                            {o.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </Field>
-                  <Button
-                    icon={<Download className="h-4 w-4" aria-hidden />}
-                    onClick={() => void act(() => downloadIso(toDownload, of))}
-                  >
-                    {t.download}
-                  </Button>
-                </>
-              )}
-              <label className={fileButton}>
-                <Upload className="h-4 w-4" aria-hidden />
-                {t.upload}
-                <input
-                  type="file"
-                  accept=".iso"
-                  className="sr-only"
-                  aria-describedby={uploadHint}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    setSending(true);
-                    void act(() => uploadIso(file, of)).finally(() => setSending(false));
-                  }}
-                />
-              </label>
-            </div>
-          )}
-          <p id={uploadHint} className={muted}>
-            {t.uploadHint}
-          </p>
-        </section>
+        {job?.error && <Banner tone="error" title={t.failed(t.kinds[job.kind], job.error)} />}
+        {loading || sending ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+            <span>
+              {job?.kind === 'download'
+                ? t.downloading(job.name ?? '', gb(job.done), job.total ? gb(job.total) : '…')
+                : t.uploading(gb(job?.done ?? 0), job?.total ? gb(job.total) : '…')}
+            </span>
+            {job?.kind === 'download' && (
+              <Button variant="ghost" onClick={() => void act(() => cancelIso(of))}>
+                {t.cancel}
+              </Button>
+            )}
+            {job && job.total > 0 && (
+              <progress className="w-full" value={job.done} max={job.total} />
+            )}
+          </div>
+        ) : source ? (
+          <Fold title={t.another} text={newer ? t.newer(newer) : t.anotherText}>
+            {add}
+          </Fold>
+        ) : (
+          <section className="flex flex-col gap-3" aria-labelledby={`${uploadHint}-add`}>
+            <h4 id={`${uploadHint}-add`} className={heading}>
+              {t.add}
+            </h4>
+            {add}
+          </section>
+        )}
 
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (source)
-              void act(() =>
-                buildIso(source.name, url.replace(/\/+$/, ''), vlan ? Number(vlan) : null, of),
-              );
+            if (source) void act(() => buildIso(source.name, base, vlan ? Number(vlan) : null, of));
           }}
         >
           <div className="flex flex-wrap items-end gap-3">
@@ -257,7 +296,7 @@ export function IsoPanel({
             <Field
               label={t.vlan}
               hint={vlanOld ? t.vlanOld : vlanBad ? t.vlanBad : t.vlanHint}
-              className="w-56"
+              className="w-80 max-w-full"
             >
               {(id, hint) => (
                 <input
@@ -274,11 +313,11 @@ export function IsoPanel({
             </Field>
             <Button
               type="submit"
-              variant="primary"
+              variant={upToDate ? 'secondary' : 'primary'}
               busy={building}
               disabled={building || !source || urlWrong !== null || vlanBad || vlanOld}
             >
-              {t.build}
+              {upToDate ? t.buildAgain : t.build}
             </Button>
           </div>
           {/* Never a grey button without its reason. */}
@@ -305,7 +344,7 @@ export function IsoPanel({
           {built && !building ? (
             <IsoLink built={built} of={of} />
           ) : (
-            <Button variant="primary" disabled icon={<Download className="h-4 w-4" aria-hidden />}>
+            <Button disabled icon={<Download className="h-4 w-4" aria-hidden />}>
               {t.fetch}
             </Button>
           )}

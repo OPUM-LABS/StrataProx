@@ -38,12 +38,12 @@ export function IsoLink({
 
 /** The finished ISO where it is written to the stick, not only where it was built. */
 export function IsoDownload({
-  used,
+  seen,
   of = 'deploy',
 }: {
   of?: InstallArea;
-  /** A machine has started from it already, whoever downloaded it. */
-  used: boolean;
+  /** When the machines were last heard: one after the build started from it, whoever downloaded it. */
+  seen: string[];
 }) {
   const [built, setBuilt] = useState<Built | null>(null);
   const ready = built !== null;
@@ -64,5 +64,5 @@ export function IsoDownload({
       window.clearInterval(timer);
     };
   }, [ready, of]);
-  return built && <IsoLink built={built} used={used} of={of} />;
+  return built && <IsoLink built={built} used={seen.some((at) => at > built.at)} of={of} />;
 }

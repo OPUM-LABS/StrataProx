@@ -7,6 +7,7 @@ import {
   placesFor,
   sameMachine,
   withBareServers,
+  withoutMoved,
 } from '../src/engine/bareServers.ts';
 import { parseCollected } from '../src/engine/collector.ts';
 import { raidTroubles } from '../src/engine/raidControllers.ts';
@@ -156,6 +157,17 @@ describe('which server a machine becomes', () => {
     expect(placesFor(list, servers, 3)).toEqual({ m1: 3, m2: 1, m3: 2 });
     expect(placesFor(list.slice(1), servers, 3)).toEqual({ m2: 1, m3: 2 });
     expect(sameMachine(list[0]!.facts, list[1]!.facts)).toBe(false);
+  });
+
+  it('leaves its old place when it becomes another one', () => {
+    const [one, two, three] = list.map((x) => x.facts) as [ServerFacts, ServerFacts, ServerFacts];
+    const servers = { 1: one, 2: two };
+    // To an empty place, to that of another one, and both the other way round.
+    expect(withoutMoved(servers, [{ node: 3, facts: one }])).toEqual({ 2: two });
+    expect(withoutMoved(servers, [{ node: 2, facts: one }])).toEqual({ 2: two });
+    expect(withoutMoved(servers, [{ node: 2, facts: one }, { node: 1, facts: two }])).toEqual({}); // prettier-ignore
+    // Read again, or a new one: the others stay.
+    expect(withoutMoved(servers, [{ node: 1, facts: one }, { node: 3, facts: three }])).toEqual(servers); // prettier-ignore
   });
 });
 

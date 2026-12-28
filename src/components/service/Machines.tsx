@@ -115,7 +115,7 @@ export function NewMachines({
       <details className="text-sm" open={machines.length === 0 || undefined}>
         <summary className="cursor-pointer font-medium">{t.howToStart}</summary>
         <div className="mt-2 flex flex-col gap-3">
-          <IsoDownload used={machines.length > 0} />
+          <IsoDownload seen={machines.map((m) => m.lastSeen)} />
           <ol className="flex list-decimal flex-col gap-1 pl-5">
             {g.machineSteps.map((x) => (
               <li key={x}>{x}</li>

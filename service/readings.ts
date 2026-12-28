@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { bareFacts, sameMachine } from '../src/engine/bareServers.ts';
+import { reportedFrom } from '../src/engine/reportedNetwork.ts';
 import { readCollectorFile } from '../src/engine/collector.ts';
 import type {
   DhcpSettings,
@@ -225,9 +226,12 @@ export class Readings {
     const before = s.machines.find((m) => sameMachine(m.facts, facts));
     if (!before && s.machines.length >= MAX_MACHINES) return { status: 429 };
     // The clock of a new server can be anywhere.
-    const now = { at, facts: { ...kept.data, collectedAt: at } };
-    if (before) Object.assign(before, now);
-    else s.machines.push({ id: machineId(macs), firstSeen: at, ...now });
+    const from = reportedFrom(read.parse.value);
+    const now = { at, facts: { ...kept.data, collectedAt: at }, ...(from && { from }) };
+    if (before) {
+      delete before.from;
+      Object.assign(before, now);
+    } else s.machines.push({ id: machineId(macs), firstSeen: at, ...now });
     this.save(id);
     const { hardware } = facts;
     this.log(`Machine read: ${hardware.product || 'unknown'} (${hardware.serial || macs[0]})`);

@@ -19,12 +19,18 @@ No deployment and no passphrase are needed.
 In the design, under **Servers**, choose “There, without Proxmox VE” and then **“Read the servers”**.
 
 1. **Addresses for the servers:** say who gives them out, StrataProx or a DHCP server that is there.
-2. **The ISO:** choose a Proxmox VE ISO, 9.2 or newer, and build.
+2. **The ISO:** if a Proxmox VE ISO is “Ready, nothing to download”, build right away. Otherwise download
+   one first, 9.2 or newer.
 3. **Start the servers,** one after the other, with one network cable in. After a few minutes a server
-   appears on the page and switches itself off.
+   appears in the list of the servers, in the row of the one it becomes, and switches itself off.
 4. **Say which one is which.** They are filled in by the order they reported; the serial number stands
-   beside each.
+   beside each. In the same row you can give the server its name.
 5. **Take them into the design.** “Undo” brings back what was there.
+6. **Say where they will run.** If the design plans them in another network than the one they reported from,
+   StrataProx asks. “Yes, plan them there” changes the addresses of the servers, the gateway and the DNS server.
+
+The address beside “later” is the one a server gets when Proxmox VE is installed. The one it reported from
+was only for reading.
 
 Later, in the [deployment](new-servers.md), the same stick
 [installs them](install-proxmox-ve.md). StrataProx knows each one again and fills in its name, its

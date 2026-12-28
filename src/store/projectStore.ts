@@ -60,8 +60,9 @@ import { renumbered, withoutGuest } from '../engine/services.ts';
 import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
+import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
 import { keepPower } from '../engine/measuredPower.ts';
-import { keptAs, withBareServers, type Placed } from '../engine/bareServers.ts';
+import { keptAs, withBareServers, withoutMoved, type Placed } from '../engine/bareServers.ts';
 import { applyServer, takeFromServer } from '../engine/serverImport.ts';
 import type { Taken } from '../engine/verifyServers.ts';
 import { guestsBack } from '../engine/changeGuests.ts';
@@ -241,6 +242,8 @@ export interface ProjectState extends ProjectData {
   applyServer: (node: number, facts: ServerFacts) => void;
   /** Servers without Proxmox VE, with the hardware they told the installer ISO. */
   takeBareServers: (list: Placed[]) => void;
+  /** Plans the servers in the network they reported from, the first one at `first`. */
+  planServersIn: (net: OtherNetwork, first: string) => void;
   /** Sets parts of the design to what the last read of these servers says. */
   takeFromServers: (parts: { node: number; what: Taken }[]) => void;
   /** Keeps a later read of server `node` without changing the plan (the check after setup). */
@@ -1149,7 +1152,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             get().storeServer(node, facts);
           },
           takeBareServers: (list) => {
-            const { config, servers, guests, moves } = get();
+            const { config, guests, moves } = get();
+            const servers = withoutMoved(get().servers, list);
             const next = withBareServers(config, list, servers);
             const kept = list.map((x) => [String(x.node), keptAs(next, x)] as const);
             const all = { ...servers, ...Object.fromEntries(kept) };
@@ -1165,6 +1169,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               reordered: {},
             });
           },
+          planServersIn: (net, first) => setConfig((c) => withServersIn(c, net, first)),
           takeFromServers: (parts) => {
             const { change, asRuns, config, servers } = get();
             // The state before a change stays as it was.

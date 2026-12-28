@@ -1035,6 +1035,8 @@ export const service = {
       stored: 'Proxmox VE ISOs in StrataProx',
       storedHint:
         'Kept for every project, also when a deployment ends. Choose the one to build from.',
+      storedOnce: 'Kept for every project, so each version is downloaded only once.',
+      storedReady: 'Ready, nothing to download',
       noneStored: 'None yet: download one from Proxmox or upload one.',
       checked: 'checked against Proxmox’s list',
       unchecked: 'not on Proxmox’s list, or not reached',
@@ -1043,6 +1045,9 @@ export const service = {
       removeConfirm: (name: string) =>
         `Remove ${name} from StrataProx? It is gone for every project; ISOs built from it stay.`,
       add: 'Add an ISO',
+      another: 'Use another Proxmox VE ISO',
+      anotherText: 'Only if you want another version, or have the ISO yourself.',
+      newer: (name: string) => `Proxmox offers a newer one: ${name}`,
       source: 'From Proxmox',
       download: 'Download',
       allStored: 'StrataProx has every ISO Proxmox offers.',
@@ -1062,6 +1067,7 @@ export const service = {
       vlanOld: 'This ISO is older than 9.3: its installer knows no VLAN. Choose 9.3 or newer.',
       builtVlan: (vlan: number) => `asks in VLAN ${vlan}`,
       build: 'Build the ISO',
+      buildAgain: 'Build it again',
       chooseFirst: 'Choose a Proxmox VE ISO above first.',
       cancel: 'Cancel',
       downloading: (name: string, done: string, total: string) =>
@@ -1072,7 +1078,7 @@ export const service = {
       kinds: { download: 'download', upload: 'upload', build: 'build' },
       built: (name: string, size: string, at: string) => `${name}, ${size}, built ${at}.`,
       notBuilt: 'Not built yet.',
-      fetch: 'Download the ISO',
+      fetch: 'Download the built ISO',
       fetchAgain: 'Download again',
       noArch:
         'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',

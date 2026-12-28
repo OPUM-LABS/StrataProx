@@ -114,6 +114,14 @@ export interface Placed {
   facts: ServerFacts;
 }
 
+/** The reads without those of machines that become another server: one machine is one server. */
+export const withoutMoved = (servers: Reads, list: readonly Placed[]): Reads =>
+  Object.fromEntries(
+    Object.entries(servers).filter(
+      ([n, f]) => !list.some((x) => x.node !== Number(n) && sameMachine(x.facts, f)),
+    ),
+  );
+
 /** The read as the project keeps it: under the name the server gets. */
 export const keptAs = (config: ProjectConfig, { node, facts }: Placed): ServerFacts => {
   const host = hostName(config, node);

@@ -1038,6 +1038,8 @@ export const service: Translation<typeof en> = {
       stored: 'ISOs von Proxmox VE in StrataProx',
       storedHint:
         'Für alle Projekte behalten, auch wenn eine Bereitstellung endet. Wähle das, aus dem gebaut wird.',
+      storedOnce: 'Für alle Projekte behalten: Jede Version wird nur einmal heruntergeladen.',
+      storedReady: 'Bereit, nichts herunterzuladen',
       noneStored: 'Noch keines: Lade eines von Proxmox oder lade eines hoch.',
       checked: 'mit der Liste von Proxmox geprüft',
       unchecked: 'nicht auf der Liste von Proxmox, oder sie war nicht erreichbar',
@@ -1046,6 +1048,9 @@ export const service: Translation<typeof en> = {
       removeConfirm: (name) =>
         `${name} aus StrataProx entfernen? Es ist dann für alle Projekte weg; daraus gebaute ISOs bleiben.`,
       add: 'Ein ISO hinzufügen',
+      another: 'Ein anderes ISO von Proxmox VE verwenden',
+      anotherText: 'Nur wenn du eine andere Version willst oder das ISO selbst hast.',
+      newer: (name) => `Proxmox bietet ein neueres an: ${name}`,
       source: 'Von Proxmox',
       download: 'Herunterladen',
       allStored: 'StrataProx hat jedes ISO, das Proxmox anbietet.',
@@ -1066,6 +1071,7 @@ export const service: Translation<typeof en> = {
         'Dieses ISO ist älter als 9.3: Sein Installationsprogramm kennt kein VLAN. Wähle 9.3 oder neuer.',
       builtVlan: (vlan) => `fragt im VLAN ${vlan}`,
       build: 'ISO erstellen',
+      buildAgain: 'Nochmals erstellen',
       chooseFirst: 'Wähle zuerst oben ein ISO von Proxmox VE.',
       cancel: 'Abbrechen',
       downloading: (name, done, total) => `Lädt ${name} herunter: ${done} von ${total} …`,
@@ -1075,7 +1081,7 @@ export const service: Translation<typeof en> = {
       kinds: { download: 'Herunterladen', upload: 'Hochladen', build: 'Erstellen' },
       built: (name, size, at) => `${name}, ${size}, erstellt ${at}.`,
       notBuilt: 'Noch nicht erstellt.',
-      fetch: 'ISO herunterladen',
+      fetch: 'Erstelltes ISO herunterladen',
       fetchAgain: 'Nochmals herunterladen',
       noArch:
         'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib StrataProx auf so einer Maschine, um selbst zu installieren.',

@@ -28,7 +28,7 @@ export const bare: Translation<typeof en> = {
     'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI).',
     'Steck ein Netzwerkkabel am Server ein, im Netz aus Schritt a. Die anderen können warten.',
     'Starte den Server vom Stick, zum Beispiel über das Boot-Menü (oft F11 oder F12).',
-    'Nach ein paar Minuten erscheint er auf dieser Seite und schaltet sich aus. Nimm den Stick zum nächsten mit.',
+    'Nach ein paar Minuten erscheint er unten in der Liste der Server und schaltet sich aus. Nimm den Stick zum nächsten mit.',
   ],
   waiting: 'Noch hat sich kein Server gemeldet. Diese Seite schaut selbst nach ihnen.',
   silent: {
@@ -39,20 +39,54 @@ export const bare: Translation<typeof en> = {
 - **Er zeigt den Installer:** Er liess sich nicht auslesen. Es wird nichts installiert oder gelöscht; schalte ihn aus und trag ihn von Hand ein.`,
   },
   machines: {
-    title: 'Server, die sich gemeldet haben',
     becomes: (machine) => `${machine} wird`,
     added: (n) => `Server ${n}, kommt dazu`,
     leaveOut: 'weglassen',
     noSerial: 'keine Seriennummer',
+    from: (address) => `gemeldet von ${address}`,
     serialWhere: 'Die Seriennummer steht auch auf dem Schild vorne am Server.',
     inside: (sockets, cores, ramGb) => `${sockets} × ${cores} Kerne, ${ramGb} GB RAM`,
     noDisks: 'keine Disks',
     boot: (disks) => `System: ${disks}`,
     data: (disks) => `Daten: ${disks}`,
-    taken: 'in der Planung',
-    changed: 'seither verändert',
+    isServer: 'Das ist',
+    states: {
+      new: 'Hat sich gemeldet',
+      changed: 'Hat sich gemeldet, mit anderer Hardware als vorher',
+      moved: 'Kommt hierher',
+      taken: 'In der Planung',
+      out: 'Weggelassen',
+    },
+    which: (host) => `Nicht ${host}? Einen anderen Server für diese Maschine wählen`,
     forget: (machine) => `${machine} vergessen`,
   },
+  reported: (n) => (n === 1 ? '1 Server hat sich gemeldet.' : `${n} Server haben sich gemeldet.`),
+  reportedText: (n) =>
+    n === 1
+      ? 'Was darin steckt, steht unten in der Zeile des Servers, der er wird. Dort kannst du ihn auch benennen.'
+      : 'Was darin steckt, steht unten, jeder in der Zeile des Servers, der er wird. Dort kannst du sie auch benennen.',
+  later: {
+    word: 'später',
+    title:
+      'Die Adresse, die der Server bei der Installation von Proxmox VE bekommt, wie die Planung sie vorsieht. Die, von der er sich gemeldet hat, war nur zum Auslesen. Klick, um das Netz zu ändern.',
+    aria: (host, address) => `${host} bekommt später ${address}: das Netz ändern`,
+  },
+  network: {
+    title: (net) => `Laufen die Server später in ${net}?`,
+    text: (planned) =>
+      `Von dort haben sie sich gemeldet, aber die Planung sieht ihre Adressen noch in ${planned} vor.`,
+    first: 'Adresse des ersten Servers',
+    says: (first, last, gateway) =>
+      `${first === last ? `${first} muss frei sein` : `${first} bis ${last} müssen frei sein`}, auch vom DHCP-Server dort. Gateway: ${gateway}.`,
+    yes: 'Ja, dort planen',
+    no: (planned) => `Nein, ${planned} behalten`,
+    address: 'Gib eine IPv4-Adresse ein.',
+    outside: (net) => `Von dort an haben nicht alle Server Platz in ${net}.`,
+    highest: (n) =>
+      `Zu hoch: Der erste Server kann in seinem Netz höchstens die Nummer ${n} haben.`,
+    gateway: 'Einer der Server bekäme die Adresse des Gateways.',
+  },
+  showReported: 'In der Liste zeigen',
   take: (n) => (n === 1 ? 'In die Planung übernehmen' : `${n} Server in die Planung übernehmen`),
   takeAdding: (n, planned) =>
     `${n === 1 ? 'Übernehmen' : `${n} Server übernehmen`} und ${planned} Server planen`,

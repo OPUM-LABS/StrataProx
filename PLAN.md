@@ -1126,6 +1126,19 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **A server that was read stands in one place** (asked 2026-12-28, after the first read in the lab): it
+  showed above the steps, and once more in the list below, where its name is. Now the steps are on top and what
+  they bring is in the row of the server it becomes (`reading/ReadMachine.tsx`, `useReadPlaces.ts`), with one
+  button above the list. The planned address says “later”, as it looked like the one the server has. A read
+  tells the network it came from (`engine/reportedNetwork.ts`, kept with the reading, not in the project); if the
+  design plans another one, StrataProx asks once whether the servers will run there. It never changes that by
+  itself: it can be a network for the setup only. A machine that becomes another
+  server leaves its old row, and “Undo” also covers servers that have what is planned already.
+- ✅ **A Proxmox VE ISO that is there needs no download** (asked 2026-12-28): the ISO panel, in the deployment and
+  when reading servers, offered to download another version between the chosen ISO and the build button. Now the
+  kept one says “Ready, nothing to download”, and getting another is folded away; only a newer one is named there.
+  Without any, downloading is the highlighted step. What is downloaded is chosen for the build. Once built,
+  building steps back (“Build it again”) until the version, the address or the VLAN is changed.
 - ✅ **Read the servers** (2026-12-28), for "There, without Proxmox VE" in the self-hosted edition. Each server
   starts once from a stick, tells its hardware and switches itself off; the same ISO installs it later.
   1. _The ISO_ (`service/readerIso.ts`): beside what `prepare-iso` makes, one small archive and two words in the

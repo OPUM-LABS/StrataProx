@@ -94,6 +94,11 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setRouter: (s) => s().setRouter({ kind: 'firewall' } as never),
   takeBareServers: (s) =>
     s().takeBareServers([{ node: 2, facts: bareFacts(factsOf(JSON.parse(collected(machine(2))) as never)) }]), // prettier-ignore
+  planServersIn: (s) =>
+    s().planServersIn(
+      { subnet: '192.0.2.0/24', gateway: '192.0.2.1', dns: '192.0.2.1' },
+      '192.0.2.21',
+    ),
   updateAddressing: (s) => s().updateAddressing({ domain: 'example.org' }),
   updateBackup: (s) => s().updateBackup({ encrypt: !s().config.backup.encrypt }),
   updateCluster: (s) => s().updateCluster({ nodeCount: 5 }),
@@ -191,6 +196,28 @@ describe('every edit of the design has a way back', () => {
     expect(project()).toEqual(there);
     for (let i = 0; i < 3; i++) history.undo();
     expect(project()).toEqual(start);
+  });
+
+  it('also a read server that has what is planned already, and one that becomes another', () => {
+    const { s, history, project } = setup();
+    const facts = (n: number) => bareFacts(factsOf(JSON.parse(collected(machine(n))) as never));
+    const states = [project()];
+    // Three alike: the second one changes nothing but the reads. Then the first moves to the last.
+    for (const [node, n] of [
+      [1, 1],
+      [2, 2],
+      [3, 1],
+    ] as const) {
+      // prettier-ignore
+      s().takeBareServers([{ node, facts: facts(n) }]);
+      states.push(project());
+    }
+    expect(Object.keys(s().servers)).toEqual(['2', '3']);
+    expect(history.view().count).toBe(3);
+    for (const state of states.slice(0, -1).reverse()) {
+      history.undo();
+      expect(project()).toEqual(state);
+    }
   });
 
   it('also a switch with everything that was set on it', () => {

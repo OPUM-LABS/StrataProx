@@ -7,6 +7,8 @@ import { STORAGE_PREFIX } from './appInfo.ts';
  */
 export interface GuideChoices {
   ownDhcp: boolean;
+  /** The network the servers reported from, when they will not run in it. */
+  otherNetwork?: string;
   /** What was said to the questions of the setup script, for the servers planned alike. */
   answers?: SameAnswers;
 }
@@ -26,7 +28,11 @@ export function readChoices(of: string, before = ''): GuideChoices {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     const c = (all[of] ?? all[before]) as Partial<GuideChoices> | undefined;
     const said = Object.entries(c?.answers ?? {}).filter(([, v]) => typeof v === 'boolean');
-    return { ownDhcp: c?.ownDhcp === true, ...(said.length > 0 && { answers: Object.fromEntries(said) }) }; // prettier-ignore
+    return {
+      ownDhcp: c?.ownDhcp === true,
+      ...(typeof c?.otherNetwork === 'string' && { otherNetwork: c.otherNetwork }),
+      ...(said.length > 0 && { answers: Object.fromEntries(said) }),
+    };
   } catch {
     return NONE;
   }

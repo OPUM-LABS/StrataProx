@@ -1,11 +1,12 @@
-import { ArrowRight, ChevronDown, Plus, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeftRight, ArrowRight, ChevronDown, Plus, Trash2, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { removable, removalBlocker } from '../../engine/changePlan.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { identity } from '../../engine/serverImport.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { goToElement, goToField } from '../../lib/focusField.ts';
+import { forgetRead } from '../../lib/serviceApi.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -29,6 +30,11 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { OutcomeTags } from '../ui/Outcomes.tsx';
 import { BareServers } from '../reading/BareServers.tsx';
 import { RaidMark } from '../reading/RaidMark.tsx';
+import { NetworkQuestion } from '../reading/NetworkQuestion.tsx';
+import { ReadMachine } from '../reading/ReadMachine.tsx';
+import { ReadyToTake } from '../reading/ReadyToTake.tsx';
+import { useReadingState } from '../reading/useReadingState.ts';
+import { useReadPlaces, type PlacedMachine } from '../reading/useReadPlaces.ts';
 import { EditableName } from './EditableName.tsx';
 import { CollectorPanel } from './InventoryDialog.tsx';
 import { RemoveServers } from './RemoveServers.tsx';
@@ -52,7 +58,12 @@ export function ServersSection() {
   // Without Proxmox VE there is no SSH: they start from the ISO of StrataProx and tell themselves.
   const bare = readsBare && !config.meta.running && serverState(config) === 'bare';
   // Read from the panel, also when nobody said that they are there.
-  const waiting = useLoadedReads(useLibraryIndex().activeId).length > 0;
+  const { activeId } = useLibraryIndex();
+  const waiting = useLoadedReads(activeId).length > 0;
+  const link = useReadingState(bare ? activeId : null);
+  const places = useReadPlaces(link.state?.machines ?? []);
+  /** A machine that is in the design already, looked at again to say which one it is. */
+  const [again, setAgain] = useState<string | null>(null);
   const [going, setGoing] = useState<{ count: number; only?: number } | null>(null);
   const [each, setEach] = useState(false);
   const { outcomes } = useOutcomes();
@@ -68,7 +79,20 @@ export function ServersSection() {
   const isSet = (node: number) =>
     serverParts(config, node).length > 0 || reads[String(node)] !== undefined;
 
-  const plain = nodes.filter((n) => !isSet(n.index));
+  /** What reported stands in the row of the server it becomes, until it is in the design. */
+  const machineOf = (node: number) => places.placed.find((x) => x.node === node);
+  const shown = (x: PlacedMachine) => x.state !== 'taken' || again === x.machine.id;
+  const reported = (x: PlacedMachine) => (
+    <ReadMachine
+      placed={x}
+      names={places.names}
+      onPlace={(node) => places.choose(x.machine.id, node)}
+      onForget={() => void link.act(() => forgetRead(x.machine.id))}
+    />
+  );
+  const beyond = places.placed.filter((x) => x.node === 0 || x.node > count);
+
+  const plain = nodes.filter((n) => !isSet(n.index) && !machineOf(n.index));
   const together = !each && count > LISTED && plain.length > 2 ? plain : [];
 
   const fewer = (n: number) => {
@@ -122,7 +146,7 @@ export function ServersSection() {
         </div>
         {bare && (
           <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
-            <BareServers />
+            <BareServers project={activeId} link={link} open={places.open} />
           </div>
         )}
         {(reading || waiting) && (
@@ -133,19 +157,47 @@ export function ServersSection() {
             <CollectorPanel listed={false} />
           </div>
         )}
+        <ReadyToTake
+          places={places}
+          planned={count}
+          onTake={() => {
+            places.take();
+            setAgain(null);
+          }}
+        />
+        {bare && places.open.length === 0 && (
+          <NetworkQuestion key={activeId} project={activeId} placed={places.placed} />
+        )}
         <ul className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {nodes
             .filter((n) => !together.includes(n))
-            .map((n) => (
-              <ServerRow
-                key={n.index}
-                node={n.index}
-                // With none read, the line above says it for all.
-                reading={(reading || bare) && Object.keys(reads).length > 0}
-                stays={stays(n.index)}
-                onRemove={() => remove(n.index)}
-              />
-            ))}
+            .map((n) => {
+              const machine = machineOf(n.index);
+              return (
+                <ServerRow
+                  key={n.index}
+                  node={n.index}
+                  later={bare}
+                  {...(machine && shown(machine) && { reported: reported(machine) })}
+                  {...(machine?.state === 'taken' && {
+                    onWhich: () =>
+                      setAgain(again === machine.machine.id ? null : machine.machine.id),
+                  })}
+                  // With none read, the line above says it for all.
+                  reading={(reading || bare) && Object.keys(reads).length > 0}
+                  stays={stays(n.index)}
+                  onRemove={() => remove(n.index)}
+                />
+              );
+            })}
+          {beyond.map((x) => (
+            <li key={x.machine.id} className="flex flex-col gap-2 px-4 py-2.5 text-sm">
+              {x.node > 0 && (
+                <span className="font-mono text-[13px]">{t.bare.machines.added(x.node)}</span>
+              )}
+              {reported(x)}
+            </li>
+          ))}
           {together.length > 0 && (
             <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm">
               <span className="min-w-0 flex-1 basis-60">
@@ -213,11 +265,20 @@ export function ServersSection() {
 /** One server: its name, address, room and hardware, and whether it was read. */
 function ServerRow({
   node,
+  later,
   reading,
   stays,
   onRemove,
+  reported,
+  onWhich,
 }: {
   node: number;
+  /** Nothing is installed on it yet: its address is one of the plan. */
+  later: boolean;
+  /** The machine that reported and becomes this one. */
+  reported?: ReactNode;
+  /** It was read from the stick: shows which machine it is, to choose another server for it. */
+  onWhich?: () => void;
   /** The servers are there, so whether it was read says something. */
   reading: boolean;
   /** Why it cannot be taken away. */
@@ -240,91 +301,123 @@ function ServerRow({
   const hw = nodeCompute(config, node);
   const at = facts && Date.parse(facts.collectedAt) ? new Date(facts.collectedAt) : null;
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(7rem,1fr)_7.5rem] lg:grid-cols-[minmax(7rem,1fr)_7.5rem_minmax(0,1.6fr)]">
-        <EditableName
-          name={hostname}
-          value={hostname === pattern ? '' : hostname}
-          placeholder={pattern}
-          // Empty = as the pattern says.
-          parse={(text) =>
-            text.trim() ? parseHost(text.toLowerCase()) : { ok: true as const, value: '' }
-          }
-          onCommit={(name) => setName(`server-${node}`, name)}
-          label={t.wizard.names.nameOf(hostname)}
-        />
-        <span className="font-mono text-[13px]">{roleIp(plan, 'management', info)}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-          {twoRoomsInUse(config) && (
-            <select
-              aria-label={l.roomOf(hostname)}
-              value={config.rooms.servers[node - 1] ?? 'a'}
-              onChange={(e) =>
-                change((c) => withDeviceRoom(c, `server-${node}`, e.target.value as 'a' | 'b'))
-              }
-              className="h-7 rounded-sm border border-slate-300 bg-white px-1.5 text-[13px] dark:border-slate-700 dark:bg-slate-950"
-            >
-              {(['a', 'b'] as const).map((r) => (
-                <option key={r} value={r}>
-                  {t.wizard.cluster.sites.roomOption(roomName(config, r))}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            onClick={
-              () =>
-              goToField('cluster', differs(config, node) ? 'cluster.compute.nodes' : 'cluster.compute.coresPerSocket') // prettier-ignore
+    <li className="flex flex-col gap-2 px-4 py-2.5">
+      <div className="flex items-center gap-3">
+        <span
+          className={`grid min-w-0 flex-1 grid-cols-1 items-center gap-x-4 gap-y-1 text-sm ${later ? 'sm:grid-cols-[minmax(7rem,1fr)_11rem] lg:grid-cols-[minmax(7rem,1fr)_11rem_minmax(0,1.6fr)]' : 'sm:grid-cols-[minmax(7rem,1fr)_7.5rem] lg:grid-cols-[minmax(7rem,1fr)_7.5rem_minmax(0,1.6fr)]'}`}
+        >
+          <EditableName
+            name={hostname}
+            value={hostname === pattern ? '' : hostname}
+            placeholder={pattern}
+            // Empty = as the pattern says.
+            parse={(text) =>
+              text.trim() ? parseHost(text.toLowerCase()) : { ok: true as const, value: '' }
             }
-            className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-[13px] underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
-            aria-label={l.hardwareAria(hostname)}
-          >
-            {hw.cores > 0 || hw.ramPerNodeGb > 0
-              ? l.hardware(hw.cores, hw.ramPerNodeGb)
-              : l.hardwareOpen}
-            <ArrowRight className="h-3 w-3" aria-hidden />
-          </button>
-          {facts ? (
-            <span className="inline-flex items-center gap-1 text-[13px]">
-              {at ? l.read(at.toLocaleDateString(dates)) : l.readOnce}
-              <Info of={hostname}>{identity(facts, locale)}</Info>
+            onCommit={(name) => setName(`server-${node}`, name)}
+            label={t.wizard.names.nameOf(hostname)}
+          />
+          <span className="text-[13px]">
+            {later ? (
               <button
                 type="button"
-                onClick={() => forget(node)}
-                aria-label={t.wizard.inventory.forget(hostname)}
-                title={t.wizard.inventory.forget(hostname)}
-                className="cursor-pointer rounded-sm p-0.5 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-800"
+                onClick={() => goToField('network', 'network.addressing.vlans.management.subnet')}
+                title={t.bare.later.title}
+                aria-label={t.bare.later.aria(hostname, roleIp(plan, 'management', info) ?? '')}
+                className="cursor-pointer rounded-sm text-left underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
+                {t.bare.later.word}{' '}
+                <span className="font-mono">{roleIp(plan, 'management', info)}</span>
               </button>
-            </span>
-          ) : (
-            reading && <span className={muted}>{l.notRead}</span>
-          )}
-          {facts?.raid?.map((r) => (
-            <RaidMark key={r.state} raid={r} />
-          ))}
+            ) : (
+              <span className="font-mono">{roleIp(plan, 'management', info)}</span>
+            )}
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            {twoRoomsInUse(config) && (
+              <select
+                aria-label={l.roomOf(hostname)}
+                value={config.rooms.servers[node - 1] ?? 'a'}
+                onChange={(e) =>
+                  change((c) => withDeviceRoom(c, `server-${node}`, e.target.value as 'a' | 'b'))
+                }
+                className="h-7 rounded-sm border border-slate-300 bg-white px-1.5 text-[13px] dark:border-slate-700 dark:bg-slate-950"
+              >
+                {(['a', 'b'] as const).map((r) => (
+                  <option key={r} value={r}>
+                    {t.wizard.cluster.sites.roomOption(roomName(config, r))}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={
+                () =>
+              goToField('cluster', differs(config, node) ? 'cluster.compute.nodes' : 'cluster.compute.coresPerSocket') // prettier-ignore
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-[13px] underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
+              aria-label={l.hardwareAria(hostname)}
+            >
+              {hw.cores > 0 || hw.ramPerNodeGb > 0
+                ? l.hardware(hw.cores, hw.ramPerNodeGb)
+                : l.hardwareOpen}
+              <ArrowRight className="h-3 w-3" aria-hidden />
+            </button>
+            {facts ? (
+              <span className="inline-flex items-center gap-1 text-[13px]">
+                {at ? l.read(at.toLocaleDateString(dates)) : l.readOnce}
+                <Info of={hostname}>{identity(facts, locale)}</Info>
+                <button
+                  type="button"
+                  onClick={() => forget(node)}
+                  aria-label={t.wizard.inventory.forget(hostname)}
+                  title={t.wizard.inventory.forget(hostname)}
+                  className="cursor-pointer rounded-sm p-0.5 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+                {onWhich && (
+                  <button
+                    type="button"
+                    onClick={onWhich}
+                    aria-expanded={!!reported}
+                    aria-label={t.bare.machines.which(hostname)}
+                    title={t.bare.machines.which(hostname)}
+                    className="cursor-pointer rounded-sm p-0.5 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-800"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                )}
+              </span>
+            ) : (
+              reading && !reported && <span className={muted}>{l.notRead}</span>
+            )}
+            {facts?.raid?.map((r) => (
+              <RaidMark key={r.state} raid={r} />
+            ))}
+          </span>
         </span>
-      </span>
-      {stays === null ? (
-        <Button
-          variant="danger"
-          className="px-1.5! py-1.5!"
-          icon={<Trash2 className="h-4 w-4" aria-hidden />}
-          aria-label={l.remove(hostname)}
-          title={l.remove(hostname)}
-          onClick={onRemove}
-        />
-      ) : (
-        <Explained
-          text={stays}
-          ariaLabel={l.remove(hostname)}
-          className="cursor-help rounded-sm p-1.5 text-slate-500 opacity-60 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400"
-        >
-          <Trash2 className="h-4 w-4" aria-hidden />
-        </Explained>
-      )}
+        {stays === null ? (
+          <Button
+            variant="danger"
+            className="px-1.5! py-1.5!"
+            icon={<Trash2 className="h-4 w-4" aria-hidden />}
+            aria-label={l.remove(hostname)}
+            title={l.remove(hostname)}
+            onClick={onRemove}
+          />
+        ) : (
+          <Explained
+            text={stays}
+            ariaLabel={l.remove(hostname)}
+            className="cursor-help rounded-sm p-1.5 text-slate-500 opacity-60 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden />
+          </Explained>
+        )}
+      </div>
+      {reported}
     </li>
   );
 }
