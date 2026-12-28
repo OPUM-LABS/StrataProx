@@ -116,7 +116,7 @@ export const wizard = {
       bare: {
         label: 'There, without Proxmox VE',
         description:
-          'You enter their hardware by hand. The deployment plan installs Proxmox VE once the design is finished.',
+          'Nothing to prepare: enter what you know of their hardware. The deployment plan installs Proxmox VE, then StrataProx compares the real hardware with your design.',
       },
       installed: {
         label: 'Proxmox VE is installed',
@@ -124,8 +124,6 @@ export const wizard = {
           'StrataProx reads the hardware from the servers. The installation drops out of the deployment plan.',
       },
     },
-    readInstead:
-      'If you would rather read the hardware than type it in: install Proxmox VE on each server first, then choose “Proxmox VE is installed”.',
   },
   inventory: {
     stepTitle: 'Read your servers',

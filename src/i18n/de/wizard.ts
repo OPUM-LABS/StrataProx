@@ -113,7 +113,7 @@ export const wizard: Translation<typeof en> = {
       bare: {
         label: 'Da, ohne Proxmox VE',
         description:
-          'Du gibst ihre Hardware von Hand ein. Der Bereitstellungsplan installiert Proxmox VE, sobald die Planung fertig ist.',
+          'Nichts vorzubereiten: Gib ein, was du von ihrer Hardware weisst. Der Bereitstellungsplan installiert Proxmox VE, danach vergleicht StrataProx die echte Hardware mit deiner Planung.',
       },
       installed: {
         label: 'Proxmox VE ist installiert',
@@ -121,8 +121,6 @@ export const wizard: Translation<typeof en> = {
           'StrataProx liest die Hardware von den Servern. Die Installation entfällt im Bereitstellungsplan.',
       },
     },
-    readInstead:
-      'Willst du die Hardware lieber einlesen als eintippen: Installiere zuerst Proxmox VE auf jedem Server, dann wähle „Proxmox VE ist installiert“.',
   },
   inventory: {
     stepTitle: 'Deine Server einlesen',

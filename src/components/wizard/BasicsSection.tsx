@@ -97,9 +97,6 @@ export function BasicsSection() {
               }
               options={SERVER_STATES.map((id) => ({ value: id, label: m.states[id].label }))}
             />
-            {state === 'bare' && (
-              <p className="text-[13px] text-slate-600 dark:text-slate-400">{m.readInstead}</p>
-            )}
           </PanelRow>
         )}
       </div>
