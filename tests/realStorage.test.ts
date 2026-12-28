@@ -3,7 +3,6 @@ import { importCluster } from '../src/engine/clusterImport.ts';
 import { factsOf } from '../src/engine/collector.ts';
 import { readPoolLayouts } from '../src/engine/diskUse.ts';
 import {
-  besideProxmox,
   diskDifferences,
   realUses,
   unusedDisks,
@@ -16,6 +15,7 @@ import { buildTopology, type TopologyOptions } from '../src/engine/topology.ts';
 import { poolsOf } from '../src/engine/topologyLive.ts';
 import { reachOf, saysOf } from '../src/engine/topologyReach.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
+import { storageTable } from '../src/engine/storageTable.ts';
 import { fillLines } from '../src/engine/storageFill.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { disksOn, planStorages } from '../src/model/extraStorage.ts';
@@ -149,9 +149,20 @@ describe('what the disks of a server are for', () => {
   });
 
   it('names the containers with folders on it, on their server only', () => {
-    const [deep, quick, log] = besideProxmox(servers);
-    expect([deep!.name, quick!.name, log!.name]).toEqual(['deep', 'quick', '/mnt/log']);
-    expect(deep!.on.map((u) => [u.host, u.guests.map((g) => g.name)])).toEqual([['pve1', ['media']], ['pve2', []]]); // prettier-ignore
+    const on = (node: number, name: string) =>
+      realUses(servers, node)!
+        .find((u) => u.name === name)!
+        .guests.map((g) => g.name);
+    expect([on(1, 'deep'), on(1, 'quick'), on(2, 'deep')]).toEqual([['media'], ['media'], []]);
+  });
+
+  it('takes all disks of Ceph as one, though each is a volume group of its own', () => {
+    const [raw] = raws();
+    const osd = (d: string) => disk(d, 3.84, nvme, [lvm(`ceph--${d}-osd`)]);
+    raw!.storage.disks.blockdevices = [system('sda', 0.75), osd('nvme0n1'), osd('nvme1n1')];
+    raw!.storage.pvs = { report: [{ pv: [['/dev/sdap3', 'pve'], ['/dev/nvme0n1', 'ceph-1'], ['/dev/nvme1n1', 'ceph-2']].map(([pv_name, vg_name]) => ({ pv_name, vg_name })) }] }; // prettier-ignore
+    delete raw!.storage.zpoolStatus;
+    expect(factsOf(raw!).diskUse!.map((u) => [u.kind, u.disks])).toEqual([['system', ['sda']], ['ceph', ['nvme0n1', 'nvme1n1']]]); // prettier-ignore
   });
 
   it('reads the layouts, without spares, logs and a disk that is being replaced twice', () => {
@@ -161,6 +172,66 @@ describe('what the disks of a server are for', () => {
       { name: 'b', layout: 'single', disks: 1 },
       { name: 'c', layout: 'stripe', disks: 2 },
     ]);
+  });
+});
+
+describe('the table of the storages', () => {
+  const imported = (list: Raw[]) => {
+    const r = importCluster(list, createDefaultProject());
+    if (!r.ok) throw new Error(r.error);
+    return r.project;
+  };
+  const { config } = imported(raws());
+  const table = storageTable(config, servers)!;
+
+  it('has every storage once, with what each server gives it', () => {
+    expect(table.columns.map((c) => c.servers.map((s) => s.host))).toEqual([['pve1'], ['pve2'], ['pve3']]); // prettier-ignore
+    expect(table.rows.map((r) => [r.kind, r.name, r.cells.map((c) => c.length).join('')])).toEqual([
+      ['system', '', '111'],
+      ['storage', 'vm-fast', '110'],
+      ['storage', 'incoming', '100'],
+      ['beside', 'deep', '110'],
+      ['beside', 'quick', '100'],
+      ['beside', '/mnt/log', '001'],
+    ]);
+    // On the same disks as the system: no row of its own.
+    expect(table.rows[0]!.storages).toEqual(['local']);
+    expect(table.rows.filter((r) => r.main).map((r) => r.name)).toEqual(['vm-fast']);
+  });
+
+  it('says what needs a look, the worst first, and nothing twice', () => {
+    expect(table.looks).toMatchObject([
+      { what: 'full', percent: 86, host: 'pve1', row: 'zfs deep' },
+    ]);
+    const worse = structuredClone(servers);
+    const told = {
+      used: 90,
+      hours: 9000,
+      written: 1e14,
+      healthy: true,
+      errors: null,
+      recent: null,
+    };
+    worse['2']!.disks.find((d) => d.name === 'nvme0n1')!.wear = told;
+    worse['1']!.disks.find((d) => d.name === 'sdd')!.wear = { ...told, used: null, moved: 4 };
+    worse['1']!.zfs = [{ name: 'quick', well: false }];
+    expect(storageTable(config, worse)!.looks.map((l) => [l.what, l.row, l.host, l.bad])).toEqual([
+      ['full', 'zfs deep', 'pve1', true],
+      ['pool', 'zfs quick', 'pve1', true],
+      ['disk', 'vm-fast', 'pve2', true],
+      ['disk', 'zfs deep', 'pve1', false],
+    ]);
+  });
+
+  it('puts servers that are alike into one column when there are many, and says who was not read', () => {
+    const c = structuredClone(config);
+    c.cluster.nodeCount = 6;
+    // 4 and 5 are like 3; nobody read 6.
+    const like = (host: string) => ({ ...structuredClone(servers['3']!), host });
+    const many = storageTable(c, { ...servers, '4': like('pve4'), '5': like('pve5') })!;
+    expect(many.columns.map((x) => [x.servers.length, x.unread])).toEqual([[1, false], [1, false], [3, false], [1, true]]); // prettier-ignore
+    expect(many.rows[0]!.cells.map((x) => x.length)).toEqual([1, 1, 3, 0]);
+    expect(storageTable(c, {})).toBeNull();
   });
 });
 

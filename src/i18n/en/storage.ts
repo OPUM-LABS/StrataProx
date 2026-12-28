@@ -149,6 +149,7 @@ export const storage = {
       },
     },
     ssdWear: {
+      count: (n: number) => (n === 1 ? '1 disk' : `${n} disks`),
       title: 'Health of the disks',
       description:
         'What the disks report about themselves (S.M.A.R.T.), as of the last time you read the servers.',
@@ -347,15 +348,11 @@ export const storage = {
   },
   /** What the last read found on the disks of a running cluster (engine/realStorage.ts). */
   real: {
-    asRead: 'On the servers, as last read',
     differs: 'The servers have other disks than the design says',
     difference: (host: string, real: string, design: string) =>
       `on ${host}: ${real}${design ? `, the design says ${design}` : ', not in the design yet'}`,
     take: 'Take over the real disks',
-    beside: 'Also on the servers',
-    besideText:
-      'No storages of Proxmox VE, but other systems need them. StrataProx only shows them.',
-    kinds: { zfs: 'ZFS pool', folder: 'folder on disks of its own', volume: 'volume group' },
+    kinds: { zfs: 'ZFS pool', folder: 'folder', volume: 'volume group' },
     layouts: {
       stripe: 'no redundancy',
       mirror: 'mirror',
@@ -368,14 +365,34 @@ export const storage = {
     disksOpen: 'Disks not known: read the servers again',
     spaceOpen: 'Space not known',
     used: (used: string, all: string, percent: number) => `${used} of ${all} · ${percent} %`,
-    usedBy: (names: string, more: number) => `used by ${names}${more ? ` and ${more} more` : ''}`,
-    containers: (n: number) => (n === 1 ? 'used by 1 container' : `used by ${n} containers`),
-    noBackup: 'not in the backup jobs',
+    usedBy: (names: string) => `Used by ${names}.`,
     noBackupText:
-      'Containers see folders of it. The backup jobs of Proxmox VE leave such folders out: back them up another way.',
+      'The backup jobs of Proxmox VE leave these folders out: back them up another way.',
     unused: (disks: string) => `Not used, as far as the read tells: ${disks}`,
     readAgain:
       'Read the servers again: then each one is shown with its real disks and its ZFS pools.',
+    proxmox: 'Proxmox VE itself',
+    shared: 'for all servers',
+    short: {
+      stripe: 'striped',
+      mirror: 'mirror',
+      raidz1: 'RAIDZ1',
+      raidz2: 'RAIDZ2',
+      raidz3: 'RAIDZ3',
+      other: 'several layouts',
+    },
+    looks: (n: number) => (n === 1 ? '1 thing to look at' : `${n} things to look at`),
+    on: (what: string, host: string) => `${what} on ${host}`,
+    isFull: (percent: number) => `${percent} % full`,
+    poolBad: 'the pool reports errors or lacks a disk',
+    look: 'needs a look',
+    notHere: 'not on this server',
+    unread: 'not read',
+    fullest: (host: string) => `The fullest, ${host}:`,
+    settings: 'Settings',
+    settingsOf: (name: string) => `Settings of ${name}`,
+    allDisks: 'All disks and their health',
+    disksAre: (n: number, state: string) => `${n === 1 ? '1 disk' : `${n} disks`}: ${state}`,
   },
   /** Disks and space of a main storage other than Ceph. */
   capacity: {

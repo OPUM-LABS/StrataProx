@@ -85,31 +85,6 @@ export const isBeside = (u: DiskUse): u is DiskUse & { kind: 'zfs' | 'folder' | 
 /** Of a folder where it is mounted: its volume group says little. */
 export const placeName = (u: DiskUse): string => (u.kind === 'folder' && u.path) || u.name;
 
-export interface SharedPlace {
-  /** The name it has on every server. */
-  name: string;
-  kind: 'zfs' | 'folder' | 'volume';
-  on: RealUse[];
-}
-/** Pools and folders with files that are no storage of Proxmox VE, by name, with all servers. */
-export function besideProxmox(servers: Servers): SharedPlace[] {
-  const out = new Map<string, SharedPlace>();
-  for (const node of Object.keys(currentReads(servers))
-    .map(Number)
-    .sort((a, b) => a - b))
-    for (const u of realUses(servers, node) ?? []) {
-      if (!isBeside(u)) continue;
-      const name = placeName(u);
-      const key = `${u.kind} ${name}`;
-      const there = out.get(key);
-      if (there) there.on.push(u);
-      else out.set(key, { name, kind: u.kind, on: [u] });
-    }
-  // What containers use comes before a disk nobody needs.
-  const used = (p: SharedPlace) => p.on.reduce((n, u) => n + u.guests.length, 0);
-  return [...out.values()].sort((a, b) => used(b) - used(a) || a.name.localeCompare(b.name));
-}
-
 /** The entry of a server that holds this storage. */
 export const realUseOf = (servers: Servers, node: number, id: string): RealUse | undefined =>
   realUses(servers, node)?.find((u) => u.storages.includes(id));

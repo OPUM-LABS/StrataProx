@@ -26,6 +26,8 @@ export interface StoreFill {
   /** '' = it is there for all servers. */
   host: string;
   share: number;
+  usedBytes: number;
+  totalBytes: number;
 }
 
 /** Every storage that says how full it is, the fullest first. */
@@ -40,7 +42,10 @@ export function storageFills(servers: Record<string, ServerFacts>): StoreFill[] 
       const host = SHARED.has(s.type) ? '' : f.host;
       const key = `${host}/${s.id}`;
       if (!out.has(key))
-        out.set(key, { id: s.id, type: s.type, host, share: s.usedBytes / s.totalBytes });
+        out.set(key, {
+          ...{ id: s.id, type: s.type, host, share: s.usedBytes / s.totalBytes },
+          ...{ usedBytes: s.usedBytes, totalBytes: s.totalBytes },
+        });
     }
   return [...out.values()].sort((a, b) => b.share - a.share);
 }

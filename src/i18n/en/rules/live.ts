@@ -151,14 +151,14 @@ export const live = {
     pending: (n: number) => (n === 1 ? '1 sector cannot be read' : `${n} sectors cannot be read`),
     moved: (n: number) => (n === 1 ? '1 bad sector replaced' : `${n} bad sectors replaced`),
     spinsDetail:
-      'A hard disk replaces bad sectors by spare ones. A few may stay as they are for years; when the number grows, or sectors cannot be read, it often fails soon. Keep a disk of the same size ready and replace it then, in a pool one after the other. The finding comes back when the number goes up, even if it was accepted.',
+      'A hard disk whose bad sectors grow in number often fails soon. Keep a spare one of the same size ready.',
     errorsDetail:
-      'A read error means that the SSD could not give back data it had stored. The count covers its whole life and never goes down. Check the backups, install the newest firmware from its maker, and replace it if the count goes up; this finding then comes back even if it was accepted.',
+      'An SSD with read errors could not give back data it had stored. Check the backups, update its firmware, and replace it if the count goes up.',
     writers: (list: string) => `mostly written by ${list}`,
     left: (years: string, gbPerDay: string) =>
       `about ${years} ${years === '1' ? 'year' : 'years'} left ${gbPerDay ? `at ${gbPerDay} GB per day as now` : 'if it goes on like this'}`,
     detail:
-      'Order a replacement in time and replace one SSD after the other. SSDs in a mirror get the same writes, so both often wear out at the same time. If one wears out quickly, look for what writes so much: backups, logs, databases, or ZFS and Ceph on consumer SSDs. The Storage step shows it for each SSD.',
+      'Order a replacement in time, and replace the disks of a mirror one after the other. What writes so much is shown at each SSD in the Storage step.',
   },
   'live.services': {
     label: 'No service keeps failing',

@@ -1,17 +1,25 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { canAddExtra, planStorages } from '../../model/extraStorage.ts';
+import { storageHosts } from '../../engine/perServer.ts';
+import { scrollBehavior } from '../../lib/scroll.ts';
+import { canAddExtra, isLocal, planStorages, type PlanStorage } from '../../model/extraStorage.ts';
 import { MAX_EXTRA_STORAGES } from '../../model/schema.ts';
-import { withNewStorage } from '../../model/storageEdit.ts';
+import { kindOf, withNewStorage } from '../../model/storageEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InactiveNote } from '../ui/InactiveNote.tsx';
 import { KindPicker } from './KindPicker.tsx';
-import { BesideProxmox, OtherDisks } from './RealPlaces.tsx';
+import { OtherDisks } from './OtherDisks.tsx';
+import { StorageTable } from './StorageTable.tsx';
+import { useReal } from './useReal.ts';
 import { StorageCard } from './StorageCard.tsx';
 import { SystemCard } from './StorageDisks.tsx';
+
+/** The settings of a storage, folded under the table; '' = of the system. */
+const foldOf = (id: string) => `storage-settings-${id || 'system'}`;
 
 /** The storages of the design, all of one kind of card, as Proxmox VE lists them. */
 export function StoragesSection() {
@@ -22,6 +30,18 @@ export function StoragesSection() {
   const [adding, setAdding] = useState(false);
   const all = planStorages(config);
   const full = !canAddExtra(config);
+  const { table } = useReal();
+  const kindText = (p: PlanStorage) =>
+    [isLocal(p) ? t.storage.step.extra.kinds[p.kind] : l.kinds[kindOf(p)], storageHosts(config, p)]
+      .filter(Boolean)
+      .join(' · ');
+  const showSettings = (id: string) => {
+    const el = document.getElementById(foldOf(id));
+    if (!(el instanceof HTMLDetailsElement)) return;
+    el.open = true;
+    el.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+    el.querySelector('summary')?.focus({ preventScroll: true });
+  };
   return (
     <FormSection
       id="storage"
@@ -29,16 +49,41 @@ export function StoragesSection() {
       terms={['ceph', 'osd', 'zfsReplication']}
     >
       <OtherDisks />
-      <StorageCard p={all[0]!} at={0} />
-      {all.length > 1 && (
-        <div data-field="storage.extra" className="flex flex-col gap-4">
-          {all.slice(1).map((p, i) => (
-            <StorageCard key={p.index} p={p} at={i + 1} />
-          ))}
-        </div>
+      {table ? (
+        <>
+          <StorageTable table={table} onSettings={showSettings} />
+          <h3 className="text-sm font-semibold">{t.storage.real.settings}</h3>
+          <div className="flex flex-col gap-1.5">
+            <Fold id={foldOf(all[0]!.id)} title={all[0]!.id} text={kindText(all[0]!)}>
+              <StorageCard p={all[0]!} at={0} />
+            </Fold>
+            {all.length > 1 && (
+              <div data-field="storage.extra" className="flex flex-col gap-1.5">
+                {all.slice(1).map((p, i) => (
+                  <Fold key={p.index} id={foldOf(p.id)} title={p.id} text={kindText(p)}>
+                    <StorageCard p={p} at={i + 1} />
+                  </Fold>
+                ))}
+              </div>
+            )}
+            <Fold id={foldOf('')} title={t.storage.disks.system} text={t.storage.disks.systemIs}>
+              <SystemCard />
+            </Fold>
+          </div>
+        </>
+      ) : (
+        <>
+          <StorageCard p={all[0]!} at={0} />
+          {all.length > 1 && (
+            <div data-field="storage.extra" className="flex flex-col gap-4">
+              {all.slice(1).map((p, i) => (
+                <StorageCard key={p.index} p={p} at={i + 1} />
+              ))}
+            </div>
+          )}
+          <SystemCard />
+        </>
       )}
-      <SystemCard />
-      <BesideProxmox />
       {adding && !full ? (
         <div className="rounded-sm border border-slate-300 bg-white px-4 py-3.5 dark:border-slate-700 dark:bg-slate-900">
           <KindPicker

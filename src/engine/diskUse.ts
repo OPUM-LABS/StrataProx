@@ -212,7 +212,12 @@ export function readDiskUse(
     // As the device mapper writes it.
     const prefix = `${vg.replace(/-/g, '--')}-`;
     if (vg.startsWith('ceph-')) {
-      add({ kind: 'ceph', name: 'Ceph', storages: [], disks: mine.map((d) => d.name) });
+      // Each of its disks is a group of its own.
+      const there = out.find((u) => u.kind === 'ceph');
+      if (there) {
+        there.disks = [...new Set([...there.disks, ...mine.map((d) => d.name)])];
+        mine.forEach((d) => taken.add(d.name));
+      } else add({ kind: 'ceph', name: 'Ceph', storages: [], disks: mine.map((d) => d.name) });
       continue;
     }
     const inGroup = mine

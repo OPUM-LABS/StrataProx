@@ -151,14 +151,14 @@ export const live: Translation<typeof en> = {
     pending: (n) => (n === 1 ? '1 Sektor nicht lesbar' : `${n} Sektoren nicht lesbar`),
     moved: (n) => (n === 1 ? '1 defekter Sektor ersetzt' : `${n} defekte Sektoren ersetzt`),
     spinsDetail:
-      'Eine Festplatte ersetzt defekte Sektoren durch Reserven. Bei wenigen kann es jahrelang bleiben; steigt die Zahl oder sind Sektoren nicht lesbar, fällt sie oft bald aus. Halt eine gleich grosse bereit und ersetz sie dann, in einem Pool eine nach der anderen. Der Befund kommt wieder, wenn die Zahl steigt, auch nach dem Akzeptieren.',
+      'Eine Festplatte mit immer mehr defekten Sektoren fällt oft bald aus. Halt eine gleich grosse bereit.',
     errorsDetail:
-      'Bei einem Lesefehler konnte die SSD gespeicherte Daten nicht zurückgeben. Die Zahl gilt für ihre ganze Lebenszeit und sinkt nie. Backups prüfen, die neuste Firmware des Herstellers installieren und die SSD ersetzen, wenn die Zahl steigt; dieser Befund kommt dann auch nach dem Akzeptieren wieder.',
+      'Eine SSD mit Lesefehlern konnte gespeicherte Daten nicht zurückgeben. Prüf die Backups, aktualisier ihre Firmware und ersetz sie, wenn die Zahl steigt.',
     writers: (list) => `am meisten schreibt: ${list}`,
     left: (years, gbPerDay) =>
       `noch etwa ${years} ${years === '1' ? 'Jahr' : 'Jahre'}${gbPerDay ? ` mit ${gbPerDay} GB pro Tag wie zurzeit` : ', wenn es so weitergeht'}`,
     detail:
-      'Rechtzeitig Ersatz bestellen und eine SSD nach der anderen ersetzen. SSDs in einem Mirror erhalten dieselben Schreibvorgänge und sind darum oft gleichzeitig am Ende. Nutzt sich eine schnell ab, nach der Ursache suchen: Backups, Logs, Datenbanken oder ZFS und Ceph auf Consumer-SSDs. Der Schritt Speicher zeigt sie für jede SSD.',
+      'Bestell rechtzeitig Ersatz, und ersetz die Disks eines Mirrors eine nach der anderen. Was so viel schreibt, steht im Schritt Speicher bei jeder SSD.',
   },
   'live.services': {
     label: 'Kein Dienst schlägt dauernd fehl',

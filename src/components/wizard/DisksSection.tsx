@@ -17,8 +17,6 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { SetCells } from './DiskCells.tsx';
 import { EXAMPLE, selectClass } from './diskSets.ts';
 import { InventoryButton } from './InventoryDialog.tsx';
-import { isInUse } from '../../lib/inUse.ts';
-import { RealServer } from './RealServer.tsx';
 import { useReal } from './useReal.ts';
 import { ServerDisks } from './ServerDisks.tsx';
 import { SharedDevice } from './SharedDevice.tsx';
@@ -39,9 +37,7 @@ export function DisksSection() {
   /** The server whose own disks are being entered. */
   const [open, setOpen] = useState<number | null>(null);
   const d = t.storage.disks;
-  /** In a running cluster, each server as it is. */
-  const { uses, toneOf } = useReal();
-  const inUse = useProject((s) => isInUse(s) && !s.change);
+  const { inUse, table } = useReal();
   const shared: InServer[] = planStorages(config).flatMap((p, at) =>
     p.kind === 'shared-file' || p.kind === 'shared-block' ? [{ p, at }] : [],
   );
@@ -55,7 +51,6 @@ export function DisksSection() {
   /** Servers with the same disks are drawn once; one that is being changed stands alone. */
   const groups = new Map<string, Node[]>();
   for (const n of allNodes(config)) {
-    if (uses.has(n.index)) continue;
     const key =
       n.index === open
         ? 'open'
@@ -66,23 +61,13 @@ export function DisksSection() {
           );
     groups.set(key, [...(groups.get(key) ?? []), n]);
   }
+  // The table of the storages says it for each server.
+  if (table) return null;
   return (
     <FormSection id="disks" title={t.wizard.guide.titles.disks}>
       <div data-field="storage.ceph.nodes" className="flex flex-col gap-2">
         {shared.length > 0 && <h3 className="text-sm font-semibold">{d.inServers}</h3>}
-        {allNodes(config).map(
-          (n) =>
-            uses.has(n.index) && (
-              <RealServer
-                key={n.index}
-                node={n.index}
-                host={n.hostname}
-                uses={uses.get(n.index)!}
-                toneOf={toneOf}
-              />
-            ),
-        )}
-        {inUse && uses.size === 0 && <p className="text-[13px]">{t.storage.real.readAgain}</p>}
+        {inUse && <p className="text-[13px]">{t.storage.real.readAgain}</p>}
         {[...groups.values()].map((nodes) => (
           <Alike
             key={nodes[0]!.index}

@@ -31,8 +31,6 @@ import { ServerMark } from '../ui/ServerMark.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { Cell, Grade, SetCells } from './DiskCells.tsx';
 import { EXAMPLE, selectClass } from './diskSets.ts';
-import { RealRow } from './RealRow.tsx';
-import { useReal } from './useReal.ts';
 import { BOOT_TONE } from './storageTone.ts';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -146,28 +144,6 @@ export function StorageDisks({ p }: { p: PlanStorage }) {
   );
 }
 
-/** The boot disks of each server, as last read: old and new servers seldom have the same. */
-function SystemOnServers() {
-  const { uses } = useReal();
-  const mine = [...uses.values()].flat().filter((u) => u.kind === 'system');
-  if (mine.length === 0) return null;
-  return (
-    <ul className="@container divide-y divide-slate-200 border-t border-slate-200 px-4 dark:divide-slate-800 dark:border-slate-800">
-      {mine.map((u) => (
-        <RealRow
-          key={u.node}
-          use={u}
-          name={
-            <span translate="no" className="font-mono">
-              {u.host}
-            </span>
-          }
-        />
-      ))}
-    </ul>
-  );
-}
-
 /** The disks Proxmox VE itself is on: no storage of its own, but disks all the same. */
 export function SystemCard() {
   const config = useProject((s) => s.config);
@@ -243,7 +219,6 @@ export function SystemCard() {
         )}
         {gb >= 1000 && <span className="sr-only">{formatTb(gb / 1000)}</span>}
       </Line>
-      <SystemOnServers />
       <div className="px-4 pb-3 empty:hidden">
         <Outcomes items={outcomes.boot} />
       </div>

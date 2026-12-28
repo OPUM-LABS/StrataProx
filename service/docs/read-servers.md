@@ -63,12 +63,14 @@ is slow or dying, too little RAM, a full storage, a backup that runs. It changes
 
 ## The disks as they really are
 
-No two servers alike, old and new disks, pools that only containers use: after a read, **Design → Storage** shows each
-server with what is really in it.
+Once a cluster runs, **Design → Storage** is one table: a row for each storage, a column for each server, and in each cell
+the disks with how full they are. ZFS pools and folders that are no storage in Proxmox VE stand in it too; StrataProx only
+shows them.
 
-- **Where the storages are:** the system, every storage and every pool of each server, with its disks and how full it is.
-- **Also on the servers:** ZFS pools and folders that are no storage in Proxmox VE, and the containers that use them.
-  StrataProx shows them and changes nothing about them. The backup jobs of Proxmox VE leave them out.
+- **What needs a look** stands above the table: a storage or pool that gets full, a worn SSD, a hard disk with bad sectors.
+- **Click a cell** for its disks with their health, the layout of the pool, and the containers that use it.
+- **Click a name** for the settings of the storage.
+- **More than four servers?** Those with the same disks share a column, which shows the fullest one.
 - **The servers have other disks than the design says?** Then **“Take over the real disks”** puts them into the design.
   Nothing changes on the servers.
 
