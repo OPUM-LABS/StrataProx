@@ -2,6 +2,7 @@ import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { isMetro } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import { namedNics } from '../model/nicNames.ts';
+import { isWithoutCable } from '../model/noCable.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { ownDatastore } from './backupServerView.ts';
@@ -69,6 +70,7 @@ export function liveLooks(
         const name = names.find((n) => n.slot === m.slot)?.name ?? m.name;
         const port = own.live.ifaces.find((x) => x.name === name);
         if (at === undefined || !port) return;
+        if (!port.up && isWithoutCable(config, node, m.ref)) return;
         const sw = seen.get(at) ?? { up: new Set(), all: new Set() };
         sw.all.add(node);
         if (port.up) sw.up.add(node);

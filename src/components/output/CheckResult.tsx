@@ -5,6 +5,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { goToStep } from '../../lib/goToStep.ts';
 import type { OutputTab } from '../../lib/routes.ts';
+import { portRef } from '../../model/noCable.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useNow } from '../operation/useOperation.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -32,10 +33,14 @@ export function CheckResult({
   take?: boolean;
   children?: ReactNode;
 }) {
-  const c = useT().output.check;
+  const t = useT();
+  const c = t.output.check;
+  const noCable = t.wizard.portTable.confirm;
   const dates = useDateLocale();
   const now = useNow();
   const takeOver = useProject((s) => s.takeFromServers);
+  const setNoCable = useProject((s) => s.setNoCable);
+  const config = useProject((s) => s.config);
   const plan = useDeploymentPlan();
   const running = useProject((s) => s.config.meta.running === true);
   /** The page of the plan with this step; none for a cluster in use, where nobody may run it. */
@@ -108,6 +113,22 @@ export function CheckResult({
                     >
                       {c.toSetting}
                     </button>
+                  )}
+                  {take && running && l.noLink && (
+                    <Button
+                      onClick={() => {
+                        for (const node of l.nodes)
+                          for (const name of l.noLink!) {
+                            const ref = portRef(config, node, name);
+                            if (ref) setNoCable(node, ref, true);
+                          }
+                      }}
+                    >
+                      {noCable}
+                      <span className="sr-only">
+                        : {`${l.hosts.join(', ')} ${l.noLink.join(', ')}`}
+                      </span>
+                    </Button>
                   )}
                   {take && l.take && (
                     <Button

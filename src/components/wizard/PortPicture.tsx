@@ -66,12 +66,18 @@ const ALONE = 'alone';
  * Which port carries what, for the servers that are alike or for each one on its own: another
  * make has other ports, and calls them otherwise.
  */
-export function PortPicture() {
+export function PortPicture({
+  host,
+  onHost,
+}: {
+  /** Chosen elsewhere on the page. */
+  host: string | null;
+  onHost: (host: string) => void;
+}) {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const views = useMemo(() => portViews(config, plan), [config, plan]);
-  const [chosen, setChosen] = useState(0);
-  const view = views.find((v) => v.node === chosen) ?? views[0]!;
+  const view = views.find((v) => host && v.hosts.split(', ').includes(host)) ?? views[0]!;
   const t = useT().wizard.portLayout;
   return (
     <Ports
@@ -83,7 +89,7 @@ export function PortPicture() {
             label={t.portsOf}
             choices={views.map((v) => ({ key: v.node, label: v.hosts }))}
             value={view.node}
-            onChange={setChosen}
+            onChange={(node) => onHost(views.find((v) => v.node === node)!.hosts.split(', ')[0]!)}
           />
         )
       }

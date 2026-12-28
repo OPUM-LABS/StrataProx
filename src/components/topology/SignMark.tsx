@@ -31,6 +31,16 @@ export function SignMark({ kind, x = 8, y = 8 }: { kind: SignKind; x?: number; y
           />{' '}
           {/* prettier-ignore */}
         </>
+      ) : kind === 'noCable' ? (
+        <>
+          <circle r={5.5} className="fill-slate-200 dark:fill-slate-700" />
+          <path
+            d="M-2.6 0 H2.6"
+            className="fill-none stroke-slate-600 dark:stroke-slate-300"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
+        </>
       ) : (
         <>
           <rect

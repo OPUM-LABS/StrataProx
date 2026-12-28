@@ -55,6 +55,7 @@ export const verify: Translation<typeof en> = {
   portMissing: (port) => `${port} gibt es nicht`,
   notInBond: (port, bond) => `${port} ist nicht in ${bond}`,
   portDown: (port) => `${port} hat keinen Link`,
+  noCable: (port) => `${port} hat mit Absicht kein Kabel`,
   portSpeed: (port, actual, planned) => `${port} läuft mit ${actual}, geplant ${planned}`,
   bondUp: (bond, ports, speed) =>
     `${bond}: ${ports} aktiv${speed ? ` mit ${speed}` : ' (Geschwindigkeit nicht gemeldet)'}`,

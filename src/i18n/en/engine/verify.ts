@@ -56,6 +56,7 @@ export const verify = {
   portMissing: (port: string) => `${port} does not exist`,
   notInBond: (port: string, bond: string) => `${port} is not in ${bond}`,
   portDown: (port: string) => `${port} has no link`,
+  noCable: (port: string) => `${port} has no cable, on purpose`,
   portSpeed: (port: string, actual: string, planned: string) =>
     `${port} runs at ${actual}, planned ${planned}`,
   bondUp: (bond: string, ports: string, speed: string | null) =>

@@ -12,6 +12,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkTable } from './NetworkTable.tsx';
 import { RouterQuestion } from './RouterQuestion.tsx';
 import { StorageTraffic } from './StorageTraffic.tsx';
+import { useAsItRuns } from './useNetworkTable.ts';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
 
@@ -21,6 +22,8 @@ export function NetworksSection() {
   const config = useProject((s) => s.config);
   const updateAddressing = useProject((s) => s.updateAddressing);
   const plan = useNetworkPlan();
+  // The table above says what most come for.
+  const runs = useAsItRuns();
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const a = config.network.addressing;
@@ -39,6 +42,7 @@ export function NetworksSection() {
   return (
     <FormSection
       id="networks"
+      {...(runs && { startsFolded: true })}
       title={g.titles.networks}
       question={g.questions.networks}
       terms={plan.derived.isCluster ? ['corosync', 'vlan', 'fullMesh', 'jumbo'] : ['vlan', 'jumbo']}

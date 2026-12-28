@@ -10,6 +10,7 @@ import {
   ZFS_POOL,
   type PlanStorage,
 } from '../model/extraStorage.ts';
+import { isWithoutCable } from '../model/noCable.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -53,6 +54,8 @@ export interface CheckLine {
   step?: string;
   /** What the design can take over from the server. */
   take?: Taken;
+  /** Nothing but ports without a link: they may have no cable on purpose. */
+  noLink?: string[];
 }
 /** Parts of the design that can be set to what a server reports. */
 export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge' | 'moreBridges';
@@ -357,7 +360,14 @@ export function verifyServers(
     for (const l of named ? plan.links : []) {
       if (l.purposes.length === 1 && l.purposes[0] === 'unused') continue;
       const step = key(l.kind === 'bond' ? 'network.bonds' : 'network.deploy');
+      const isMeant = (m: (typeof l.members)[number]) =>
+        iface(m.name)?.up === false && isWithoutCable(config, node.index, m.ref);
+      const meant = l.members.filter(isMeant);
+      if (meant.length > 0)
+        add(lines, step, 'pass', t.noCable(meant.map((m) => m.name).join(', ')));
+      if (meant.length === l.members.length) continue;
       const problems: string[] = [];
+      const dark: string[] = [];
       let fastest = l.gbps;
       if (l.kind === 'bond') {
         const b = iface(l.name);
@@ -366,20 +376,23 @@ export function verifyServers(
           continue;
         }
       }
-      for (const m of l.members) {
+      for (const m of l.members.filter((x) => !isMeant(x))) {
         const port = iface(m.name);
         const speed = nic(m.name)?.speedMbps ?? null;
         if (!port) problems.push(t.portMissing(m.name));
         else if (l.kind === 'bond' && port.master !== l.name)
           problems.push(t.notInBond(m.name, l.name));
-        else if (!port.up) problems.push(t.portDown(m.name));
-        else if (speed !== null && speed < l.gbps * 1000)
+        else if (!port.up) {
+          dark.push(m.name);
+          problems.push(t.portDown(m.name));
+        } else if (speed !== null && speed < l.gbps * 1000)
           problems.push(t.portSpeed(m.name, gbe(speed / 1000), gbe(l.gbps)));
         else if (speed !== null) fastest = Math.max(fastest, speed / 1000);
       }
-      const names = l.members.map((m) => m.name).join(', ');
+      const there = l.members.filter((m) => !isMeant(m));
+      const names = there.map((m) => m.name).join(', ');
       // Virtual cards tell no speed: up, but not proven to run as planned.
-      const told = l.members.every((m) => (nic(m.name)?.speedMbps ?? null) !== null);
+      const told = there.every((m) => (nic(m.name)?.speedMbps ?? null) !== null);
       // Faster than planned is no fault.
       const speed = !told
         ? null
@@ -389,13 +402,15 @@ export function verifyServers(
       if (problems.length > 0) {
         // A single port is named in its own problem already.
         const single = l.kind === 'nic' && l.members.length === 1;
+        const onlyDown = dark.length === problems.length;
         add(
           lines,
           step,
           'fail',
           single ? problems.join('; ') : `${l.name}: ${problems.join('; ')}`,
-          { step: 'network' },
+          { step: 'network', ...(onlyDown && { field: 'network.noCable' }) },
         );
+        if (onlyDown) lines.at(-1)!.noLink = dark;
       } else
         add(
           lines,

@@ -155,6 +155,7 @@ export const topology = {
     warning: 'warning',
     critical: 'critical',
     down: 'down when last read',
+    noCable: 'no cable, on purpose',
     shown: (shown: number, total: number) =>
       shown === total
         ? 'All open warnings are marked.'
@@ -181,6 +182,10 @@ export const topology = {
       restart: 'Short interruption: the guests of the failed servers start again on the others.',
       outage: 'Outage: some services stop until the failed part is back.',
     },
+    noSpareCable: (host: string, link: string) =>
+      `${host}: ${link} is down, as its other port has no cable.`,
+    noRingCable: (host: string) =>
+      `${host}: Corosync has no link left, as the other port has no cable. The server is on its own.`,
     vmDown: (link: string) => `${link} is down: the VMs lose their network.`,
     cephPublicDown: (link: string) =>
       `${link} is down: Ceph's public network is gone, VM disks stall.`,

@@ -229,6 +229,7 @@ export const projects = {
       'network.switch': 'Switches between the servers',
       'network.portSwitch': 'Which switch a port goes to',
       'network.cables': 'Cables',
+      'network.noCable': 'Ports without a cable, on purpose',
       'network.nodePorts': 'Which network uses which port',
       'network.nodeNicNames': 'Names of the network cards',
       'network.naming': 'Names of servers and devices',

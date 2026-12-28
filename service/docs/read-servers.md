@@ -84,6 +84,20 @@ read, not the folders on it.
 Is it not there yet? Then the collector is from before: set the server up again once, as
 [above](#the-server-does-not-accept-the-key-or-its-collector-is-too-old).
 
+## Networks, and ports without a cable
+
+**Design → Networking** is one table too: a row for each bridge or network, a column for each server, and in each cell the
+port, its speed, its switch and whether it had a link at the last read. The settings are folded below it.
+
+A port without a link stands above the table and is marked in the drawing. If you unplugged it for good, click the cell and
+choose **No cable, on purpose**. **Operation → Servers vs. design** has the same button. Then:
+
+- it is no fault in the drawing and no difference to the design any more,
+- it does not count as a second way when you simulate a failure,
+- it ends by itself once a read finds a link on that port.
+
+Nothing changes on the servers: the bridge stays as it is.
+
 ## Ceph in numbers
 
 With Ceph, **Operation → Ceph** shows after each read how full and how fast every disk is, the pools, and whether all

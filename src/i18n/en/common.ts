@@ -29,6 +29,7 @@ export const common = {
     off: 'Not used in this plan yet. Opens the choice it depends on.',
     later: 'Shows something once there is a cluster.',
     portUse: 'What each port is used for',
+    noCable: 'Ports without a cable',
     groups: {
       action: 'Actions',
       server: 'Servers',

@@ -44,6 +44,7 @@ import { switchWord } from './switchNames.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
 import { networkSwitches } from '../model/switches.ts';
 import { allNodes } from './networkRenderer.ts';
+import { withoutSpareCables } from './withoutCable.ts';
 import {
   simulateSwitchFailure,
   uplinksOf,
@@ -141,11 +142,19 @@ export function worstServer(config: ProjectConfig): number {
   return hosts.reduce((best, h) => (h.rawTb > hosts[best - 1]!.rawTb ? h.node : best), 1);
 }
 
-export function simulateFailure(
+export const simulateFailure = (
   config: ProjectConfig,
   plan: NetworkPlan,
   scenario: FailureScenario,
   locale: Locale = 'en',
+): FailureSim => withoutSpareCables(config, plan, planned(config, plan, scenario, locale), locale);
+
+/** As it is with every cable of the plan in place. */
+function planned(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  scenario: FailureScenario,
+  locale: Locale,
 ): FailureSim {
   switch (scenario.kind) {
     case 'switch': {

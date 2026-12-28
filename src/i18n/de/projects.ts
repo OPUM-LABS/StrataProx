@@ -227,6 +227,7 @@ export const projects: Translation<typeof en> = {
       'network.switch': 'Switches zwischen den Servern',
       'network.portSwitch': 'Welcher Port an welchen Switch geht',
       'network.cables': 'Kabel',
+      'network.noCable': 'Ports ohne Kabel, mit Absicht',
       'network.nodePorts': 'Welches Netz welchen Port nutzt',
       'network.nodeNicNames': 'Namen der Netzwerkkarten',
       'network.naming': 'Namen von Servern und Geräten',

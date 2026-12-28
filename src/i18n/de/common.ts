@@ -19,6 +19,7 @@ export const common: Translation<typeof en> = {
     off: 'In diesem Plan noch nicht genutzt. Öffnet die Auswahl, von der es abhängt.',
     later: 'Zeigt etwas, sobald es einen Cluster gibt.',
     portUse: 'Wofür jeder Port da ist',
+    noCable: 'Ports ohne Kabel',
     groups: {
       action: 'Aktionen',
       server: 'Server',

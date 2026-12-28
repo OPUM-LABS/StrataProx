@@ -64,6 +64,7 @@ import { SwitchAbilities } from './SwitchAbilities.tsx';
 import { SwitchHeader } from './SwitchHeader.tsx';
 import { SpeedMark, SwitchPorts } from './SwitchPorts.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+import { useAsItRuns } from './useNetworkTable.ts';
 
 const parseName = zodParser(SwitchPortGroupSchema.shape.name.unwrap());
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
@@ -75,6 +76,8 @@ export function SwitchPortsSection() {
   const change = useProject((s) => s.changeSwitches);
   const updateNetwork = useProject((s) => s.updateNetwork);
   const plan = useNetworkPlan();
+  // The table above says what most come for.
+  const runs = useAsItRuns();
   const locale = useLocale();
   const t = useT();
   const s = t.wizard.faces;
@@ -105,6 +108,7 @@ export function SwitchPortsSection() {
   return (
     <FormSection
       id="switch-ports"
+      {...(runs && { startsFolded: true })}
       title={g.titles.switchPorts}
       question={g.questions.switchPorts}
       terms={['vlan', 'lacp', 'mlag']}

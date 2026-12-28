@@ -35,6 +35,7 @@ import {
   withPortCables,
   withThere,
 } from '../model/order.ts';
+import { noCableWithoutRow, withCablesSeen, withoutCable } from '../model/noCable.ts';
 import type {
   CableChoice,
   Currency,
@@ -199,6 +200,8 @@ export interface ProjectState extends ProjectData {
   /** Sets the manual port assignment; `undefined` = automatic. */
   /** `node`: where that server has ports of its own, only there. */
   setPortLayout: (layout: PortLink[] | undefined, node?: number) => void;
+  /** Whether a port of a server has no cable on purpose. It says how the cluster is. */
+  setNoCable: (node: number, ref: string, on: boolean) => void;
   /** What connects the networks; undefined = nobody has said. */
   setRouter: (router: Config['network']['router']) => void;
   updateSdn: (patch: Partial<Omit<Config['network']['sdn'], 'vnets'>>) => void;
@@ -793,6 +796,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 sdn: { ...c.network.sdn, vnets: c.network.sdn.vnets.filter((_, i) => i !== index) },
               },
             })),
+          setNoCable: (node, ref, on) => setConfig((c) => withoutCable(c, node, ref, on), true),
           removeNicGroup: (index) =>
             setConfig((c) => {
               if (c.network.nicGroups.length <= 1) return c;
@@ -802,6 +806,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               };
               network.cables = cablesWithoutRow(c.network.cables, index);
               if (!network.cables) delete network.cables;
+              network.noCable = noCableWithoutRow(c, index);
+              if (!network.noCable) delete network.noCable;
               // Port references are `group.position`: drop the group, shift the later ones.
               if (c.network.portLayout) {
                 network.portLayout = c.network.portLayout
@@ -1164,14 +1170,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...all,
               [String(node)]: keepPower(all[String(node)], facts),
             }));
-            // Which Ceph runs is a fact, and new servers have to get the same.
-            set(({ servers, config, asRuns, change }) => ({
-              config: withCephRelease(config, servers),
-              ...(asRuns && { asRuns: withCephRelease(asRuns, servers) }),
-              ...(change && {
-                change: { ...change, before: withCephRelease(change.before, servers) },
-              }),
-            }));
+            // Which Ceph runs is a fact, and new servers have to get the same. So is a link.
+            set(({ servers, config, asRuns, change }) => {
+              const seen = (c: Config) => withCablesSeen(withCephRelease(c, servers), node, facts);
+              return {
+                config: seen(config),
+                ...(asRuns && { asRuns: seen(asRuns) }),
+                ...(change && { change: { ...change, before: seen(change.before) } }),
+              };
+            });
           },
           removeServers: (nodes) => {
             set((s) => {

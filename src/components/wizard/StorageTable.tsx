@@ -8,7 +8,6 @@ import {
   shareOf,
   type Look,
   type StorageTable as Table,
-  type TableColumn,
   type TableRow,
 } from '../../engine/storageTable.ts';
 import { useT } from '../../i18n/index.ts';
@@ -17,11 +16,20 @@ import { currentReads, type ServerDisk } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { Button } from '../ui/Button.tsx';
+import { LooksList } from './LooksList.tsx';
+import { ServerColumn } from './ServerColumn.tsx';
+import {
+  cellButton,
+  cornerCell,
+  rowHead,
+  tableFrame,
+  tableMuted as muted,
+  tableWarn as warn,
+  tableWidth,
+} from './tableStyles.ts';
 import { HEALTH_TAG, useDiskHealth } from './useDiskHealth.ts';
 import { useDisksText } from './useDisksText.ts';
 
-const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
-const warn = 'text-amber-800 dark:text-amber-300';
 const link =
   'cursor-pointer text-left font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
 
@@ -119,31 +127,19 @@ export function StorageTable({
       )}
       {/* `relative`: what only a screen reader hears must not stand out of it. */}
       <div data-field="storage.ceph.nodes" className="relative overflow-x-auto">
-        <table
-          className="w-full table-fixed border-separate border-spacing-1 text-sm"
-          style={{ minWidth: `${9 + columns.length * 9}rem` }}
-        >
+        <table className={tableFrame} style={tableWidth(columns.length)}>
           <thead>
             <tr>
-              <td className="sticky left-0 z-[1] w-[6.5rem] bg-white sm:w-[9rem] dark:bg-slate-900" />
+              <td className={cornerCell} />
               {columns.map((c) => (
-                <th
-                  key={c.servers[0]!.node}
-                  scope="col"
-                  className="px-2 pb-1 text-left align-bottom font-mono text-[13px] font-semibold"
-                >
-                  <ColumnName column={c} />
-                </th>
+                <ServerColumn key={c.servers[0]!.node} column={c} />
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((x) => (
               <tr key={x.key}>
-                <th
-                  scope="row"
-                  className="sticky left-0 z-[1] bg-white py-1.5 pr-2 text-left align-middle font-normal dark:bg-slate-900"
-                >
+                <th scope="row" className={rowHead}>
                   {x.kind === 'beside' ? (
                     <span translate="no" className="font-medium wrap-anywhere">
                       {x.name}
@@ -223,22 +219,6 @@ export function StorageTable({
   );
 }
 
-/** One server, or how many alike. */
-function ColumnName({ column: { servers, unread } }: { column: TableColumn }) {
-  const r = useT().storage.real;
-  const names = servers.map((s) => s.host);
-  return (
-    <span
-      translate="no"
-      title={names.length > 1 ? names.join(', ') : undefined}
-      className="wrap-anywhere"
-    >
-      {names.length > 2 ? `${names[0]} … ${names.at(-1)} (${names.length})` : names.join(', ')}
-      {unread && <span className={`block font-sans font-normal ${muted}`}>{r.unread}</span>}
-    </span>
-  );
-}
-
 function Cell({
   uses,
   name,
@@ -258,12 +238,7 @@ function Cell({
   const one = fullest(uses);
   const layout = one.layout && one.layout !== 'single' ? r.short[one.layout] : '';
   return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={onClick}
-      className={`h-full w-full cursor-pointer rounded-sm border px-2.5 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-accent-500 ${open ? 'border-accent-500 bg-accent-500/10' : 'border-slate-300 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'}`}
-    >
+    <button type="button" aria-expanded={open} onClick={onClick} className={cellButton(open)}>
       <span className="sr-only">{name}: </span>
       <span className="flex items-start justify-between gap-1">
         <span className="min-w-0 wrap-anywhere">
@@ -312,28 +287,13 @@ function Looks({
     return `${disk.name}, ${why}`;
   };
   return (
-    <section
-      aria-label={r.looks(looks.length)}
-      className="rounded-sm border-l-4 border-amber-500 bg-amber-50 px-4 py-2.5 text-sm dark:bg-amber-500/10"
-    >
-      <h3 className="font-semibold">{r.looks(looks.length)}</h3>
-      <ul>
-        {looks.map((x, i) => (
-          <li key={i} className="py-0.5">
-            <button
-              type="button"
-              onClick={() => onChoose(x)}
-              className="cursor-pointer text-left hover:underline focus-visible:outline-2 focus-visible:outline-accent-500"
-            >
-              <span className="font-medium">
-                {x.host ? r.on(nameOf(x.row), x.host) : nameOf(x.row)}
-              </span>
-              {`: ${say(x)}`}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <LooksList
+      looks={looks.map((x) => ({
+        where: x.host ? r.on(nameOf(x.row), x.host) : nameOf(x.row),
+        what: say(x),
+        onChoose: () => onChoose(x),
+      }))}
+    />
   );
 }
 

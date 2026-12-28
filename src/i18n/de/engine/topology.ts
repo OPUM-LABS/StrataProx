@@ -156,6 +156,7 @@ export const topology: Translation<typeof en> = {
     warning: 'Warnung',
     critical: 'kritisch',
     down: 'beim letzten Einlesen aus',
+    noCable: 'ohne Kabel, mit Absicht',
     shown: (shown, total) =>
       shown === total
         ? 'Alle offenen Warnungen sind markiert.'
@@ -182,6 +183,9 @@ export const topology: Translation<typeof en> = {
       restart: 'Kurzer Unterbruch: Die Gäste der ausgefallenen Server starten auf den anderen neu.',
       outage: 'Ausfall: Einige Dienste stehen, bis das ausgefallene Teil wieder läuft.',
     },
+    noSpareCable: (host, link) => `${host}: ${link} ist weg, denn der andere Port hat kein Kabel.`,
+    noRingCable: (host) =>
+      `${host}: Corosync hat keinen Link mehr, denn der andere Port hat kein Kabel. Der Server steht allein da.`,
     vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,
     cephPublicDown: (link) =>
       `${link} ist ausgefallen: Das Public-Netz von Ceph fehlt, VM-Disks hängen.`,

@@ -251,6 +251,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'bond lacp bridge vmbr0 corosync traffic aggregate verkehr',
   },
   {
+    field: 'network.noCable',
+    step: 'network',
+    label: (t) => t.common.search.noCable,
+    words: 'unused port no link down unplugged cable kabel unbenutzt kein link ausgesteckt',
+  },
+  {
     field: 'network.router',
     step: 'network',
     label: (t) => t.wizard.router.title,

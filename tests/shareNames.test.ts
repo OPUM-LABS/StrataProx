@@ -44,6 +44,7 @@ function texts(schema: unknown): Set<string> {
 const STAYS = [
   ...['meta.unread[]', 'meta.answers{}', 'meta.confirmed[]', 'meta.createdAt', 'meta.updatedAt'],
   ...['cluster.qdeviceAddress', 'network.nicGroups[].names[]', 'network.nodeNicNames{}[][]'],
+  'network.noCable{}[]',
   ...['network.portLayout[].ports[]', 'network.nodePorts{}.nicGroups[].names[]'],
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
   'network.bridges[].subnet',

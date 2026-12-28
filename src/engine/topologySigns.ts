@@ -2,6 +2,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { planStorages } from '../model/extraStorage.ts';
+import { isWithoutCable } from '../model/noCable.ts';
 import { nameableDevices } from '../model/naming.ts';
 import { switchKey } from '../model/switches.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -89,8 +90,8 @@ export function nameKeyOf(id: string, config: ProjectConfig): string | null {
 
 // ------------------------------------------------------------------- signs
 
-export type SignKind = 'critical' | 'down' | 'warning';
-const ORDER: readonly SignKind[] = ['critical', 'down', 'warning'];
+export type SignKind = 'critical' | 'down' | 'warning' | 'noCable';
+const ORDER: readonly SignKind[] = ['critical', 'down', 'warning', 'noCable'];
 
 /** Where a sign belongs, before anything is laid out. */
 type Place =
@@ -208,11 +209,20 @@ export interface LiveState {
   unread: string[];
 }
 
-/** Ports of a link that are up on a server; null = the read does not have this link. */
-function portsUp(link: Link, facts: ServerFacts): { up: number; all: number } | null {
+/**
+ * Ports of a link that are up on a server, without those that have no cable on purpose; null = the
+ * read does not have this link.
+ */
+function portsUp(
+  link: Link,
+  facts: ServerFacts,
+  meant: readonly string[],
+): { up: number; all: number } | null {
   const iface = facts.live.ifaces.find((i) => i.name === link.name);
   if (!iface) return null;
-  const members = facts.live.ifaces.filter((i) => i.master === link.name && i.kind === 'nic');
+  const members = facts.live.ifaces.filter(
+    (i) => i.master === link.name && i.kind === 'nic' && !meant.includes(i.name),
+  );
   if (link.kind !== 'bond' || members.length === 0) return { up: iface.up ? 1 : 0, all: 1 };
   return { up: iface.up ? members.filter((m) => m.up).length : 0, all: members.length };
 }
@@ -253,14 +263,23 @@ export function liveState(
     }
     for (const link of planForNode(config, n.index, plan).links) {
       if (link.purposes.includes('unused')) continue;
-      const ports = portsUp(link, own);
+      const at = { on: 'port', node: n.index, link: link.name } as const;
+      const target = { step: 'network', field: 'network.noCable' } as const;
+      const meant = link.members
+        .filter((m) => isWithoutCable(config, n.index, m.ref))
+        .filter((m) => !own.live.ifaces.some((i) => i.name === m.name && i.up))
+        .map((m) => m.name);
+      if (meant.length > 0)
+        signs.push({ kind: 'noCable', text: `${host}: ${meant.join(', ')}`, place: at, target });
+      if (meant.length === link.members.length) continue;
+      const ports = portsUp(link, own, meant);
       if (!ports || ports.up === ports.all) continue;
       links++;
       signs.push({
-        kind: 'down',
+        ...{ kind: 'down', target },
         text:
           ports.up === 0 ? t.link(host, link.name) : t.ports(host, link.name, ports.up, ports.all),
-        place: { on: 'port', node: n.index, link: link.name },
+        place: at,
       });
     }
     for (const s of own.live.storageStatus ?? [])

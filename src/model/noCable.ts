@@ -1,0 +1,80 @@
+import { namedNics } from './nicNames.ts';
+import type { ProjectConfig } from './schema.ts';
+import type { ServerFacts } from './serverFacts.ts';
+
+/**
+ * Ports that carry a network in the design and have no cable, on purpose: somebody said so. It
+ * tells how the cluster is and changes nothing on it. A read that finds a link again ends it, so
+ * that a port in use is watched as before. Pure.
+ */
+
+type Refs = ProjectConfig['network']['noCable'];
+
+/** Without servers that have nothing left; undefined = none at all. */
+const filled = (all: NonNullable<Refs>): Refs => {
+  const left = Object.entries(all).filter(([, refs]) => refs.length > 0);
+  return left.length > 0 ? Object.fromEntries(left) : undefined;
+};
+const withRefs = (config: ProjectConfig, refs: Refs): ProjectConfig => {
+  const network = { ...config.network, noCable: refs };
+  if (!refs) Reflect.deleteProperty(network, 'noCable');
+  return { ...config, network };
+};
+
+/** How the design refers to a port of a server (`group.position`), by its name. */
+export function portRef(config: ProjectConfig, node: number, name: string): string | undefined {
+  const nic = namedNics(config, node).find((n) => n.name === name);
+  return nic && `${nic.group}.${nic.position}`;
+}
+
+/** Whether somebody said that this port (`group.position`) has no cable. */
+export const isWithoutCable = (config: ProjectConfig, node: number, ref: string): boolean =>
+  config.network.noCable?.[String(node)]?.includes(ref) ?? false;
+
+export function withoutCable(
+  config: ProjectConfig,
+  node: number,
+  ref: string,
+  on: boolean,
+): ProjectConfig {
+  const key = String(node);
+  const others = (config.network.noCable?.[key] ?? []).filter((r) => r !== ref);
+  const refs = on ? [...others, ref].sort() : others;
+  return withRefs(config, filled({ ...config.network.noCable, [key]: refs }));
+}
+
+/** After a read: a port with a link has a cable again. */
+export function withCablesSeen(
+  config: ProjectConfig,
+  node: number,
+  facts: ServerFacts,
+): ProjectConfig {
+  const mine = config.network.noCable?.[String(node)];
+  if (!mine) return config;
+  const names = new Map(namedNics(config, node).map((n) => [`${n.group}.${n.position}`, n.name]));
+  const left = mine.filter(
+    (ref) => !facts.live.ifaces.some((i) => i.name === names.get(ref) && i.up),
+  );
+  return left.length === mine.length
+    ? config
+    : withRefs(config, filled({ ...config.network.noCable, [String(node)]: left }));
+}
+
+/** Without a row of the shared ports; those of servers with ports of their own stay. */
+export function noCableWithoutRow(config: ProjectConfig, index: number): Refs {
+  const { noCable, nodePorts } = config.network;
+  if (!noCable) return undefined;
+  return filled(
+    Object.fromEntries(
+      Object.entries(noCable).map(([node, refs]) => [
+        node,
+        nodePorts?.[node]
+          ? refs
+          : refs.flatMap((ref) => {
+              const [group, position] = ref.split('.').map(Number) as [number, number];
+              return group === index ? [] : [`${group > index ? group - 1 : group}.${position}`];
+            }),
+      ]),
+    ),
+  );
+}

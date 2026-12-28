@@ -734,6 +734,10 @@ export const NetworkSchema = z.object({
     .array(PortLinkSchema)
     .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
     .optional(),
+  /** Ports that have no cable on purpose, by node number (model/noCable.ts). */
+  noCable: z
+    .record(NodeKeySchema, z.array(PortRefSchema).max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP))
+    .optional(),
   /**
    * Servers with ports of their own, keyed by node number: they replace `nicGroups`,
    * `nodeNicNames` and `portLayout` there (see `configForNode`). Nodes beyond the node count

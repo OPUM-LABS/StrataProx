@@ -86,6 +86,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setNodeNicName: (s) => s().setNodeNicName(1, 0, 0, 'eno9'),
   setOrderModel: (s) => s().setOrderModel('servers', 'Example 1000'),
   setPortCables: (s) => s().setPortCables(['nic0'], { kind: 'cat6a' } as never),
+  setNoCable: (s) => s().setNoCable(1, '0.0', true),
   setPortLayout: (s) => s().setPortLayout([{ ports: ['nic0'], roles: ['management'] } as never]),
   setRouter: (s) => s().setRouter({ kind: 'firewall' } as never),
   updateAddressing: (s) => s().updateAddressing({ domain: 'example.org' }),

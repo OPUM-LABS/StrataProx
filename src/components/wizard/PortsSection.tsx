@@ -1,6 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useMemo } from 'react';
-import { useT } from '../../i18n/index.ts';
+import { useMemo, useState } from 'react';
+import { nicsByServer } from '../../engine/perServer.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import { scrollBehavior } from '../../lib/scroll.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, isHomelab } from '../../model/derive.ts';
 import {
   MAX_NIC_GROUPS,
@@ -10,6 +12,7 @@ import {
 } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
@@ -18,10 +21,15 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { OwnPorts } from './OwnPorts.tsx';
 import { PortPicture } from './PortPicture.tsx';
+import { PortsTable } from './PortsTable.tsx';
+import { useNetworkTable } from './useNetworkTable.ts';
 import { useOutcomes } from './useOutcomes.ts';
 
 /** Ports slower than this have no RDMA, so nobody is asked. */
 const RDMA_GBPS = 25;
+
+/** Everything that changes the ports, folded under the table. */
+const SETTINGS = 'port-settings';
 
 /** “Server ports”: which ones there are, what each carries, and the switch it goes to. */
 export function PortsSection() {
@@ -36,14 +44,24 @@ export function PortsSection() {
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
-
-  return (
-    <FormSection
-      id="ports"
-      title={g.titles.ports}
-      question={g.questions.ports}
-      terms={['bond', 'lacp']}
-    >
+  const locale = useLocale();
+  const table = useNetworkTable();
+  const [host, setHost] = useState<string | null>(null);
+  const arrange = (of: string) => {
+    setHost(of);
+    const el = document.getElementById(SETTINGS);
+    if (!(el instanceof HTMLDetailsElement)) return;
+    el.open = true;
+    window.setTimeout(
+      () =>
+        el
+          .querySelector('[data-field="network.portLayout"]')
+          ?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }),
+      0,
+    );
+  };
+  const settings = (
+    <>
       <SubPanel
         title={n.portsTitle}
         field="network.nicGroups"
@@ -132,7 +150,24 @@ export function PortsSection() {
       </SubPanel>
       <OwnPorts />
 
-      <PortPicture />
+      <PortPicture host={host} onHost={setHost} />
+    </>
+  );
+  return (
+    <FormSection
+      id="ports"
+      title={g.titles.ports}
+      question={g.questions.ports}
+      terms={['bond', 'lacp']}
+    >
+      <div data-field="network.noCable" className="flex flex-col gap-4">
+        {table ? <PortsTable table={table} onArrange={arrange} /> : settings}
+      </div>
+      {table && (
+        <Fold id={SETTINGS} title={t.wizard.portTable.settings} text={nicsByServer(config, locale)}>
+          {settings}
+        </Fold>
+      )}
       <Outcomes items={outcomes.ports} />
     </FormSection>
   );

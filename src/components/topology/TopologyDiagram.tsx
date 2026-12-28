@@ -767,7 +767,7 @@ function SignLegend({
 }) {
   const t = useT().engine.topology;
   const dates = useDateLocale();
-  const kinds = (['critical', 'warning', 'down'] satisfies SignKind[]).filter((k) =>
+  const kinds = (['critical', 'warning', 'down', 'noCable'] satisfies SignKind[]).filter((k) =>
     spots.some((s) => s.kind === k),
   );
   const l = t.live;
