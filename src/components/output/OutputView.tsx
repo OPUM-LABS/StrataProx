@@ -10,6 +10,7 @@ import {
   isDone,
   isTest,
   planProgress,
+  shownProgress,
   stepsProgress,
   type DoneStep,
 } from '../../engine/deploymentPlan.ts';
@@ -20,7 +21,9 @@ import {
   installPath,
   leftCluster,
   readsOfBefore,
+  fromIso,
 } from '../../lib/deployGuide.ts';
+import { goToGuide } from '../../lib/scroll.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -138,6 +141,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const t = useT();
   const isCluster = plan.nodes.length > 1;
   const total = planProgress(plan, state);
+  const shown = shownProgress(plan, state);
   /** A running cluster was not built from this plan: it is only opened to build another one. */
   const [second, setSecond] = useState(false);
   const closed = config.meta.running === true && !second && RUNNING_TABS.includes(tab);
@@ -173,7 +177,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
     deployGuide({
       deployment,
       path,
-      already: serverState(config) === 'installed',
+      already: serverState(config) === 'installed' && !fromIso(machines),
       ...installs,
       network: true,
       iso: true,
@@ -265,7 +269,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         <header>
           <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
             {t.output.view.eyebrow} · {config.meta.name}
-            {!config.meta.running && ` · ${t.output.view.totalProgress(total.done, total.total)}`}
+            {!config.meta.running && ` · ${t.output.view.totalProgress(shown.done, shown.total)}`}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
@@ -361,7 +365,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               </Banner>
             )}
             <Summary
-              progress={total}
+              progress={shown}
               open={!config.meta.running && total.done > 0 && <OpenSteps onGo={go} tests="all" />}
               onResetProgress={
                 settled
@@ -560,7 +564,11 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
                   (s) => backupByApp || s.script !== plan.pbsScript?.filename,
                 )}
                 ran={ran}
-                onServers={() => onTabChange('node')}
+                onServers={() => {
+                  // To the server that runs the script, not to the top of the page.
+                  go('node', 'deploy-servers');
+                  goToGuide(`host ${plan.nodes[0]!.hostname}`, 5000);
+                }}
               />
             )}
             <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />

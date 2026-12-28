@@ -40,8 +40,9 @@ import {
 import { poolsOn, storageCapacity } from './storageCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
+import { switchWord } from './switchNames.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
-import { letterOf, networkSwitches } from '../model/switches.ts';
+import { networkSwitches } from '../model/switches.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
   simulateSwitchFailure,
@@ -49,6 +50,7 @@ import {
   type FailureEffect,
   type LinkState,
   type Severity,
+  type SwitchVerdict,
 } from './switchFailure.ts';
 
 /**
@@ -68,7 +70,11 @@ export type FailureScenario =
   /** What connects the networks: a firewall or the internet router, one of them. */
   | { kind: 'router' };
 
-export type Verdict = 'ok' | 'degraded' | 'outage';
+/**
+ * `partly`: the guests run on, but something people use is out of reach. `restart`: guests are
+ * down for a moment and start again on another server.
+ */
+export type Verdict = SwitchVerdict | 'restart';
 
 export interface FailureSim {
   scenario: FailureScenario;
@@ -85,6 +91,9 @@ export interface FailureSim {
 export const sameScenario = (a: FailureScenario | null | undefined, b: FailureScenario) =>
   a !== null && a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
+const RESTARTS = { restarts: true } as const;
+const CUTS = { cuts: true } as const;
+
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 
 function finish(
@@ -100,7 +109,13 @@ function finish(
     left[l.name] = l.members.length;
   }
   // A lost server, disk or cable always costs redundancy, so it is never better than degraded.
-  const verdict: Verdict = effects.some((e) => e.severity === 'critical') ? 'outage' : 'degraded';
+  const verdict: Verdict = effects.some((e) => e.severity === 'critical')
+    ? 'outage'
+    : effects.some((e) => e.restarts)
+      ? 'restart'
+      : effects.some((e) => e.cuts)
+        ? 'partly'
+        : 'degraded';
   return {
     scenario,
     verdict,
@@ -190,7 +205,11 @@ function serverEffects(
   const nodes = allNodes(config);
   const host = nodes[node - 1]?.hostname ?? `#${node}`;
   const effects: FailureEffect[] = [];
-  const add = (severity: Severity, text: string) => effects.push({ severity, text });
+  const add = (
+    severity: Severity,
+    text: string,
+    more: Omit<FailureEffect, 'severity' | 'text'> = {},
+  ) => effects.push({ severity, text, ...more });
   if (nodes.length === 1) {
     add('critical', t.server.standalone);
     return effects;
@@ -209,10 +228,10 @@ function serverEffects(
     if (config.cluster.haRequired) {
       const s = computeSizing(config);
       const use = s.ramUseAfterFailure;
-      if (use === null) add('info', t.server.haUnknown(host));
+      if (use === null) add('info', t.server.haUnknown(host), RESTARTS);
       else if (use > 1) add('critical', t.server.haNoRoom(host, pct(use)));
-      else if (use > RAM_TIGHT) add('warning', t.server.haTight(host, pct(use)));
-      else add('info', t.server.haRestarts(host, pct(use)));
+      else if (use > RAM_TIGHT) add('warning', t.server.haTight(host, pct(use)), RESTARTS);
+      else add('info', t.server.haRestarts(host, pct(use)), RESTARTS);
       const cpu = s.vcpuRatioAfterFailure;
       if (cpu !== null && cpu > VCPU_HIGH) add('warning', t.server.vcpuHigh(formatRatio(cpu)));
       // Its guests are down, whatever else runs on.
@@ -395,7 +414,11 @@ function siteEffects(
   const own = siteName(config, site);
   const other = siteName(config, site === 0 ? 1 : 0);
   const effects: FailureEffect[] = [];
-  const add = (severity: Severity, text: string) => effects.push({ severity, text });
+  const add = (
+    severity: Severity,
+    text: string,
+    more: Omit<FailureEffect, 'severity' | 'text'> = {},
+  ) => effects.push({ severity, text, ...more });
   const hosts = allNodes(config);
   add(
     'info',
@@ -433,13 +456,16 @@ function siteEffects(
   // The switches in the room go down with it.
   const all = networkSwitches(config);
   const switchesHere = all.filter((i) => switchRoom(config, i) === room);
-  if (switchesHere.length === all.length) add('critical', t.site.switchesDown(own, other));
+  // Of servers in the other room only where there are some.
+  if (switchesHere.length === all.length && lost.length < d.nodeCount)
+    add('critical', t.site.switchesDown(own, other));
+  else if (switchesHere.length === all.length) add('critical', t.site.allSwitchesDown(own));
   else if (switchesHere.length > 0) {
-    const letters = (list: number[]) => list.map((i) => letterOf(config, i)).join(', ');
+    const letters = (list: number[]) => list.map((i) => switchWord(config, i)).join(', ');
     const left = all.filter((i) => !switchesHere.includes(i));
     add('warning', t.site.switchDown(letters(switchesHere), own, letters(left)));
     for (const e of simulateSwitchFailure(config, plan, switchesHere, locale).effects)
-      if (e.severity !== 'info') effects.push(e);
+      if (e.severity !== 'info' || e.cuts) effects.push(e);
   }
   const router = routerOf(config);
   if (
@@ -452,7 +478,7 @@ function siteEffects(
     else add('critical', r.inRoom(r.the[router.kind], own));
   }
   const backupHere = backupRoom(config) === room;
-  if (backupHere) add('warning', t.site.backupDown(own));
+  if (backupHere) add('warning', t.site.backupDown(own), CUTS);
 
   // HA restarts the guests at the other site, if they fit.
   if (quorate && !storageLost && lost.length) {
@@ -460,12 +486,12 @@ function siteEffects(
       const s = computeSizing(config);
       const c = config.cluster.compute;
       const left = s.hosts.filter((h) => !lost.includes(h.node)).reduce((a, h) => a + h.guestGb, 0);
-      if (!s.ramKnown) add('info', t.server.haUnknown(name));
+      if (!s.ramKnown) add('info', t.server.haUnknown(name), RESTARTS);
       else {
         const use = left > 0 ? c.plannedRamGb / left : Infinity;
         if (use > 1) add('critical', t.server.haNoRoom(name, pct(use)));
-        else if (use > RAM_TIGHT) add('warning', t.server.haTight(name, pct(use)));
-        else add('info', t.server.haRestarts(name, pct(use)));
+        else if (use > RAM_TIGHT) add('warning', t.server.haTight(name, pct(use)), RESTARTS);
+        else add('info', t.server.haRestarts(name, pct(use)), RESTARTS);
       }
       if (s.cpuKnown) {
         const cores = s.hosts
@@ -484,7 +510,7 @@ function siteEffects(
       .map((c) => m.storage.step.extra.contents[c])
       .join(', ');
     if (holdsDisks(p)) add('critical', t.site.extraLost(p.id, own));
-    else add('warning', t.site.extraOutOfReach(p.id, holds, own));
+    else add('warning', t.site.extraOutOfReach(p.id, holds, own), CUTS);
   }
   const local = localDiskExtras(config, lost);
   if (local) add('warning', t.site.localExtra(local, name));
@@ -601,7 +627,7 @@ export function failureOptions(
     for (const index of there)
       out.push({
         scenario: { kind: 'switch', index },
-        label: there.length === 1 ? t.failsSingle : t.fails(letterOf(config, index)),
+        label: there.length === 1 ? t.failsSingle : t.fails(switchWord(config, index)),
       });
   const router = routerOf(config);
   if (router)

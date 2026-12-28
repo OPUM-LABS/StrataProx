@@ -57,6 +57,7 @@ import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { RemoveSwitches } from './RemoveSwitches.tsx';
 import { SwitchFront, type Choice } from './SwitchFront.tsx';
+import { SideScroll } from '../ui/SideScroll.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
 import { SwitchPortsCard } from './SwitchPortsCard.tsx';
 import { SwitchAbilities } from './SwitchAbilities.tsx';
@@ -84,6 +85,7 @@ export function SwitchPortsSection() {
     () => switchFaces(config, plan, servers, locale, true),
     [config, plan, servers, locale],
   );
+  const short = faces.filter((f) => f.homeless.length > 0);
   const order = useMemo(() => switchesInOrder(config, locale), [config, locale]);
   const racked = config.racks !== undefined && config.racks.use !== 'none';
   const [moved, setMoved] = useState('');
@@ -133,6 +135,8 @@ export function SwitchPortsSection() {
           face={f}
           place={order.find((o) => o.index === switchIndex(f.id))?.place ?? null}
           order={order.map((o) => o.index)}
+          like={faces.filter((o) => o !== f && !o.guessed)}
+          marked={short.length > 0 ? short.includes(f) : f === faces[0]}
           onMoved={setMoved}
         />
       ))}
@@ -163,8 +167,14 @@ function Face({
   face,
   place,
   order,
+  like,
+  marked,
   onMoved,
 }: {
+  /** Others whose ports somebody has said, to take over. */
+  like: readonly SwitchFace[];
+  /** What is said about too few ports is about this one. */
+  marked: boolean;
   face: SwitchFace;
   place: SwitchPlace | null;
   order: readonly number[];
@@ -252,7 +262,7 @@ function Face({
           </Info>
         </span>
       </div>
-      <SwitchPorts face={face} />
+      <SwitchPorts face={face} like={like} marked={marked} />
       {(maintained || needsModule) && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           {maintained ? s.maintained : s.modules}
@@ -294,7 +304,7 @@ function Face({
       )}
       {/* The card may stand out of the picture, which scrolls by itself where it is narrow. */}
       <div className="relative">
-        <div className="overflow-x-auto" data-front>
+        <SideScroll data-front more={s.morePorts}>
           <SwitchFront
             face={face}
             chosen={chosen}
@@ -307,7 +317,7 @@ function Face({
               setSeveral(false);
             }}
           />
-        </div>
+        </SideScroll>
         {many && ports.length > 0 ? (
           <SwitchPortsCard face={face} ports={ports} onClose={close} />
         ) : (

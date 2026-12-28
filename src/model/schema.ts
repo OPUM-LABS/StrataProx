@@ -1187,6 +1187,8 @@ export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
   /** What the `other` solution is called, such as Bacula; StrataProx does not set it up. */
   product: z.string().trim().max(60, { error: 'At most 60 characters' }).optional(),
+  /** Its server stands in another building; missing = here, or nobody has said. */
+  productAway: z.literal(true).optional(),
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
   /** Address of the Proxmox Backup Server. Added in v1.15. */
   pbsAddress: DeviceAddressSchema.default(''),

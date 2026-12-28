@@ -75,6 +75,7 @@ export const topology = {
     building: 'Other room in the building',
     external: 'External',
   },
+  ups: (n: number, va: string) => `${n === 1 ? 'UPS' : `${n} UPS`}${va && ` ${va} VA`}`,
   siteLabel: (letter: string, servers: number) =>
     `Room ${letter} · ${servers} server${servers === 1 ? '' : 's'}`,
   sanMetroTitle: (side: string) => `SAN ${side}`,
@@ -153,6 +154,9 @@ export const topology = {
     verdict: {
       ok: 'Nothing stops: everything keeps running.',
       degraded: 'Everything keeps running, with less redundancy or headroom.',
+      partly:
+        'The guests keep running, but something is out of reach until the failed part is back.',
+      restart: 'Short interruption: the guests of the failed servers start again on the others.',
       outage: 'Outage: some services stop until the failed part is back.',
     },
     vmDown: (link: string) => `${link} is down: the VMs lose their network.`,
@@ -177,6 +181,10 @@ export const topology = {
     oobLost: (ports: string) => `Out-of-band access is gone for: ${ports}.`,
     qdeviceOtherSwitch: (letter: string) =>
       `The QDevice keeps its vote over its NIC on Switch ${letter}.`,
+    ownDown: (names: string, sw: string) =>
+      `No connection, as they hang on Switch ${sw} only: ${names}.`,
+    ownNameless: (n: number, sw: string) =>
+      `${n} other ${n === 1 ? 'device' : 'devices'} on Switch ${sw} ${n === 1 ? 'loses its' : 'lose their'} connection.`,
     managerDown:
       'The Datacenter Manager is unreachable: the clusters run on, only the view of all of them is missing.',
     backupHostDown: (letter: string) =>
@@ -239,6 +247,8 @@ export const topology = {
       downNoServers: (site: string) => `${site} is down; no server stands in it.`,
       switchesDown: (site: string, other: string) =>
         `Every switch stands in room ${site}: the servers in room ${other} lose the network and each other, and the cluster stops.`,
+      allSwitchesDown: (site: string) =>
+        `Every switch stands in room ${site} too: nothing in the other rooms has a network.`,
       switchDown: (sw: string, site: string, other: string) =>
         `Switch ${sw} stands in room ${site} and goes down with it: the servers left run on Switch ${other} alone, without redundancy.`,
       qdeviceDown: (site: string) =>

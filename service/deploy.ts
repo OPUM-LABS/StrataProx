@@ -39,7 +39,6 @@ import {
   QDEVICE_SERVER,
   DEPLOY_STEPS,
   hasDryRun,
-  isMember,
   letsIn,
   mayApply,
   splitAddress,
@@ -706,12 +705,9 @@ export class ProjectDeployment {
     if (known === 'join' && this.running.has(first.index)) throw new ServiceError('busy');
     if (known === 'join' && (!apply || index === first.index || !stored.cluster || !first.hostKey))
       throw new ServiceError('input');
-    // It asks which disks before it does anything. Only on servers this deployment installed, and
-    // before they are in the cluster: then what the disks hold is of before.
-    if (
-      known === 'disks' &&
-      (!apply || !this.auto.installed(index) || isMember(stored.runs, index) === true)
-    )
+    // It asks which disks before it does anything. Only on servers this deployment installed: what
+    // the disks hold is of before. In the cluster the script leaves out what belongs to that.
+    if (known === 'disks' && (!apply || !this.auto.installed(index)))
       throw new ServiceError('input');
     if (apply && known !== 'join' && known !== 'disks' && !hasDryRun(known))
       throw new ServiceError('input');

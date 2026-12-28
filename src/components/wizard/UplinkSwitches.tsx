@@ -1,9 +1,10 @@
+import { switchWord } from '../../engine/switchNames.ts';
 import { useId, type ReactNode } from 'react';
 import { roomName, switchRoom } from '../../model/derive.ts';
 import type { UplinkSwitch } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useT } from '../../i18n/index.ts';
-import { letterOf, networkSwitches, pairFrom, uplinkOf } from '../../model/switches.ts';
+import { networkSwitches, pairFrom, uplinkOf } from '../../model/switches.ts';
 import { Field, inputClass } from '../ui/Field.tsx';
 
 interface UplinkSwitchesProps {
@@ -42,7 +43,7 @@ export function UplinkSwitches({
   const there = networkSwitches(config);
   if (there.length > 2) {
     // With more than two, a list says it better than one box for each.
-    const letters = (way: readonly number[]) => way.map((i) => letterOf(config, i)).join(' + ');
+    const letters = (way: readonly number[]) => way.map((i) => switchWord(config, i)).join(' + ');
     const pairs = there
       .map((i) => pairFrom(config, i))
       .filter((w, i, all) => all.findIndex((x) => x.toSorted().join() === w.toSorted().join()) === i); // prettier-ignore
@@ -88,7 +89,10 @@ export function UplinkSwitches({
       >
         {[0, 1].map((i) => {
           const checked = on(i);
-          const text = t.wizard.uplinks.option('AB'[i]!, roomName(config, switchRoom(config, i)));
+          const text = t.wizard.uplinks.option(
+            switchWord(config, i),
+            t.wizard.cluster.sites.roomOption(roomName(config, switchRoom(config, i))),
+          );
           return (
             <label key={i} className="relative cursor-pointer">
               <input

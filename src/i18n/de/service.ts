@@ -703,6 +703,25 @@ export const service: Translation<typeof en> = {
       installing: (host) =>
         `${host} wird gerade vom ISO installiert. Warte, bis er von seiner Disk neu gestartet ist.`,
     },
+    same: {
+      title: (hosts) => `${hosts} genauso einrichten?`,
+      text: 'Ein Server ist eingerichtet. StrataProx kann auf den anderen dasselbe tun, nebeneinander: Probelauf, Skript, Neustart. Diese Fragen beantwortet es wie du:',
+      questions: {
+        updates: 'Updates installieren',
+        names: 'Den Netzwerkkarten die Namen des Plans geben',
+        network: 'Die neue Netzwerk-Konfiguration anwenden',
+        restart: 'Den Server neu starten',
+      },
+      yes: 'Ja',
+      no: 'Nein',
+      button: (hosts) => `${hosts} einrichten`,
+      going: (hosts) => `${hosts}: wird genauso eingerichtet`,
+      goingText:
+        'Lass diese Seite offen. Was das Skript sonst fragt, wartet auf dich, und ein Problem hält es an.',
+      byHand: 'Von Hand weitermachen',
+      stopped: (hosts) => `${hosts}: Etwas war anders`,
+      stoppedText: 'Was, sagt der Kasten dieses Servers. Mach dort von Hand weiter.',
+    },
     guide: {
       title: 'Schritt für Schritt',
       steps: {
@@ -836,7 +855,7 @@ export const service: Translation<typeof en> = {
         },
         leftOut: {
           title: (host) => `über das Ausgelassene auf ${host} entscheiden`,
-          text: 'Du hast Nein gesagt, als das Skript fragte; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führe das Skript erneut aus, zuerst als Probelauf: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
+          text: 'Du hast Nein gesagt, als das Skript fragte, oder eine Frage leer gelassen; der Kasten dieses Servers nennt, was es war. Um es nachzuholen, führe das Skript erneut aus, zuerst als Probelauf: Es fragt noch einmal. Sollen Disks draussen bleiben, plane in der Planung weniger pro Server.',
         },
         finish: {
           title: () => 'das Ergebnis ansehen und die Bereitstellung beenden',
@@ -1205,7 +1224,12 @@ export const service: Translation<typeof en> = {
           : 'Der Cluster führt ihn nicht mehr. Installiere Proxmox VE auf der neuen Maschine, dann verbinde sie wieder.',
       fromIso: 'Vom ISO gestartet, nicht von seiner Disk',
       leftDisks: (names) => `Von Ceph nicht verwendet, weil du sie ausgelassen hast: ${names}`,
-      missing: (what) => `Hier fehlt: ${what}`,
+      missing: (what) => `Nicht vollständig: ${what}`,
+      later: (steps) =>
+        `Auf später verschoben: ${steps}. Fang hier mit dem Probelauf an: Das Skript fragt dann noch einmal`,
+      laterTitle: (n) => (n === 1 ? '1 Schritt ist noch offen' : `${n} Schritte sind noch offen`),
+      laterText:
+        'Eine Frage blieb leer, also machte das Skript ohne sie weiter. Solange die Bereitstellung offen ist, kann das Skript es nachholen: Führe es auf dem ersten Server noch einmal aus und antworte. Nach dem Beenden erledigst du diese Schritte von Hand.',
       toFirst: (host) => `Zum Skript, auf ${host}`,
       firewallOff:
         'Die Firewall ist aus. Um sie einzuschalten, beginne hier mit dem Probelauf: Das Skript fragt danach noch einmal',
@@ -1356,7 +1380,7 @@ export const service: Translation<typeof en> = {
       osd: {
         title: (host) => `Welche Disks von ${host} soll Ceph bekommen?`,
         intro:
-          'Alle sind leer. Die gewählten werden Ceph-Disks (OSDs), und alles darauf geht verloren. Eine Disk, die du auslässt, bleibt, wie sie ist; der nächste Lauf fragt wieder danach.',
+          'Alle sind leer. Die gewählten werden Ceph-Disks (OSDs), und alles darauf geht verloren. Eine Disk, die du auslässt, bleibt, wie sie ist; der nächste Lauf fragt wieder danach. Nach einer Disk, die du seit dem letzten Lesen geleert hast, wird gleich danach einzeln gefragt.',
         use: (n) =>
           n === 0
             ? 'Disks verwenden'

@@ -1,3 +1,4 @@
+import { backupsAway } from '../model/backupTargets.ts';
 import { derive } from '../model/derive.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { currentReads, noGuestsYet, type LiveGuest } from '../model/serverFacts.ts';
@@ -157,8 +158,7 @@ function offsiteItem(project: ProjectData, now: number): ReadyItem {
   // In the same building it burns with the rest.
   if (backup.offsiteCopy && config.rooms.offsite === 'building')
     return { id, state: 'missing', why: 'sameBuilding' };
-  if (backup.offsiteCopy || (derive(config).usesPbs && backup.pbsPlacement === 'remote'))
-    return { id, state: 'ok' };
+  if (backupsAway(config)) return { id, state: 'ok' };
   // An import cannot tell; until someone answers, the design only says what it starts with.
   if (meta.running && meta.unread?.includes('backup.no-offsite')) return { id, state: 'unknown' };
   const taken = accepted(project, id, 'backup.no-offsite');

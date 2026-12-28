@@ -648,6 +648,14 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     on: usesOther,
   },
   {
+    field: 'backup.productAway',
+    step: 'backup',
+    label: (t) => t.wizard.backup.productAway,
+    words: 'bacula other building offsite place ort anderes gebäude standort',
+    via: 'backup.solution',
+    on: usesOther,
+  },
+  {
     field: 'backup.pbsPlacement',
     step: 'backup',
     label: (t) => t.backups.place,

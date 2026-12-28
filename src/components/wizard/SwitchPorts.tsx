@@ -1,7 +1,13 @@
-import { Plus } from 'lucide-react';
+import { Copy, Plus } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
-import { withDrawn, withGroups, type SwitchFace } from '../../engine/switchFaces.ts';
+import {
+  rowsOf,
+  withDrawn,
+  withGroups,
+  withRows,
+  type SwitchFace,
+} from '../../engine/switchFaces.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { MAX_SWITCH_GROUPS, NIC_SPEEDS, type NicSpeed, type SwitchPortGroup } from '../../model/schema.ts'; // prettier-ignore
@@ -20,7 +26,16 @@ export const SpeedMark = ({ speed }: { speed: NicSpeed }) => (
 );
 
 /** How many ports of which speed a switch has: counted here, drawn below. */
-export function SwitchPorts({ face }: { face: SwitchFace }) {
+export function SwitchPorts({
+  face,
+  like,
+  marked,
+}: {
+  face: SwitchFace;
+  /** Others whose ports somebody has said, to take over. */
+  like: readonly SwitchFace[];
+  marked: boolean;
+}) {
   const t = useT();
   const s = t.wizard.faces;
   const set = useProject((x) => x.setSwitchFaces);
@@ -30,7 +45,7 @@ export function SwitchPorts({ face }: { face: SwitchFace }) {
     set(withGroups(all(), face, groups.map((x, k) => (k === i ? { ...x, ...patch } : x)))); // prettier-ignore
   return (
     <div
-      data-field="network.switch.portsPerSwitch"
+      data-field={marked ? 'network.switch.portsPerSwitch' : undefined}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
     >
       <span className="font-medium">{s.count}</span>
@@ -78,6 +93,23 @@ export function SwitchPorts({ face }: { face: SwitchFace }) {
           }
         />
       )}
+      {/* Two of one model are entered once. */}
+      {like
+        .filter((o) => JSON.stringify(o.groups) !== JSON.stringify(groups))
+        .slice(0, 2)
+        .map((o) => (
+          <Button
+            key={o.id}
+            className="px-2! py-1! text-xs!"
+            icon={<Copy className="h-3.5 w-3.5" aria-hidden />}
+            onClick={() => {
+              const next = withGroups(all(), face, o.groups.map((g) => ({ ...g })), o.groups.map((_, k) => (k < groups.length ? k : null))); // prettier-ignore
+              set(withRows(next, face.id, rowsOf(o)));
+            }}
+          >
+            {s.sameAs(o.title)}
+          </Button>
+        ))}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { CalendarClock, ChevronRight, CircleAlert, ListChecks, TerminalSquare } from 'lucide-react';
 import { useContext, type ReactNode } from 'react';
+import { FILED } from '../../lib/handover.ts';
+import { isHandedOver } from '../../lib/inUse.ts';
 import { StepsLocked } from './stepsLocked.ts';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useExpert } from '../../lib/expert.ts';
@@ -95,7 +97,9 @@ function PlanStepItem({
   const t = useT();
   const id = `plan-${step.key}`;
   const later = turn === 'later' && !done;
-  const locked = useContext(StepsLocked) && done;
+  // What a script did stays a record; what a person ticked, that person can take back.
+  const handedOver = useProject(isHandedOver);
+  const locked = useContext(StepsLocked) && done && (step.kind !== 'hand' || handedOver);
   return (
     <li>
       <FormSection
@@ -128,7 +132,9 @@ function PlanStepItem({
             <span
               className={`rounded px-1.5 py-0.5 text-xs font-medium ${turn === 'now' ? 'bg-accent-500 text-slate-950' : 'bg-slate-500/10 text-slate-800 dark:text-slate-300'}`}
             >
-              {t.output.view.turn[turn]}
+              {turn === 'later' && step.id === FILED
+                ? t.output.view.filedLater
+                : t.output.view.turn[turn]}
             </span>
           ) : (
             step.every && (

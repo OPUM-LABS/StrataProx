@@ -50,6 +50,7 @@ export type ExportProject = Pick<
       | 'taskLog'
       | 'backupServer'
       | 'restoreTests'
+      | 'deployed'
       | 'services'
       | 'approval'
       | 'change'

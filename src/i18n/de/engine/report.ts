@@ -217,8 +217,8 @@ export const report: Translation<typeof en> = {
         `Fahre zuerst die Dienste herunter, einen nach dem anderen, jeden von seiner letzten VM bis zur ersten: ${names}. Die VMs stehen in der Tabelle der Dienste.`,
       intro:
         'Für Arbeiten an der Stromversorgung oder einen Umzug. Genug Zeit nehmen: 20 bis 30 Minuten.',
-      guests: (ha) =>
-        `Alle Gäste herunterfahren: bei jedem Server im Menü „Bulk Actions“ alle herunterfahren. Den Backup-Server zuletzt, falls er ein Gast ist.${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
+      guests: (ha, backup) =>
+        `Alle Gäste herunterfahren: bei jedem Server im Menü „Bulk Actions“ alle herunterfahren.${backup ? ' Den Backup-Server zuletzt, denn er ist einer davon.' : ''}${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
       check: 'Warten, bis kein Gast mehr läuft: `qm list` und `pct list` auf jedem Server.',
       cephFlag:
         'Ceph sagen, dass die Server absichtlich ausgehen: `ceph osd set noout`. Es beginnt dann nicht zu reparieren.',
@@ -229,7 +229,8 @@ export const report: Translation<typeof en> = {
       serversLast: (names) =>
         `Die Server herunterfahren: zuerst die ohne Ceph-Monitor (${names}), dann die anderen: \`shutdown -h now\`.`,
       storage: 'Dann den zentralen Speicher, in seiner eigenen Weboberfläche.',
-      rest: 'Zuletzt den Backup-Server, weitere Geräte wie ein NAS, die Switches und die USV.',
+      rest: (devices, ups) =>
+        `Zuletzt ${devices && `${devices}, `}die Switches${ups ? ' und die USV' : ''} ausschalten.`,
     },
     on: {
       services: (names) =>
@@ -245,8 +246,7 @@ export const report: Translation<typeof en> = {
       },
       firewallVm:
         'Die VM der Firewall vor allen anderen starten: Bis sie läuft, gibt es kein Internet und keinen Weg zwischen den Netzen. Dafür im Netz der Server sitzen.',
-      others:
-        'Die dritte Stimme (QDevice), den Backup-Server und weitere Geräte wie ein NAS einschalten.',
+      others: (devices) => `Einschalten: ${devices}.`,
       server: 'Den Server einschalten.',
       servers: 'Alle Server einschalten.',
       serversMonitor: 'Die Server einschalten: zuerst die mit Ceph-Monitor, dann die anderen.',
@@ -260,7 +260,8 @@ export const report: Translation<typeof en> = {
       hand: (names) => `Diese von Hand starten: ${names}.`,
       ha: (names) =>
         `Mit Hochverfügbarkeit: ${names}. Nach einem Stromausfall starten sie von selbst; wurden sie vorher heruntergefahren, von Hand starten.`,
-      check: 'Prüfen, ob die Backups und die wichtigsten Dienste wieder laufen.',
+      check: (backups) =>
+        `Prüfen, ob ${backups ? 'die Backups und ' : ''}die wichtigsten Dienste wieder laufen.`,
     },
   },
 
@@ -502,6 +503,10 @@ export const report: Translation<typeof en> = {
     onlySwitch: 'Der Netzwerk-Switch',
     switchNone:
       'Der zweite Switch übernimmt. Bis zur Reparatur sind Geschwindigkeit und Ausfallschutz geringer.',
+    switchManagement:
+      'Ist es der mit dem Management-Netz, kann bis zum Ersatz niemand die Server verwalten; die virtuellen Maschinen betrifft das nicht.',
+    switchOwn: (names) =>
+      `Nur an einem Switch angeschlossen, also ohne Netz, wenn dieser ausfällt: ${names}.`,
     switchStop:
       'Verbindungen gehen verloren: Einige oder alle Systeme sind nicht erreichbar, bis er ersetzt ist.',
     storage: 'Der zentrale Speicher',
@@ -862,12 +867,14 @@ export const report: Translation<typeof en> = {
     given: {
       docs: 'Dokumentation: technisches Konzept und vollständiger Plan',
       project: 'Projektdatei und Konfigurationsdateien',
+      projectOnly: 'Projektdatei',
       passwords: 'Passwörter der Server (root) und ihrer Fernwartung',
       accounts: 'Administratorkonten mit zweitem Faktor',
       backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',
       licences: 'Subscription-Schlüssel und ihre Ablaufdaten',
       windows: 'Nachweis der Windows-Server-Lizenzen und CALs, mit ihren Schlüsseln',
       routines: 'Routinen für den Betrieb (Updates, Kontrollen, Restore-Tests) erklärt',
+      routinesOnly: 'Routinen für den Betrieb (Updates, Kontrollen) erklärt',
       contacts: 'Ansprechpersonen für Support und Notfälle',
     },
     signTitle: 'Unterschriften',

@@ -24,6 +24,7 @@ describe('the Operation page', () => {
       const ha = c.cluster.haRequired && c.cluster.deployment === 'cluster';
       expect(oneTime.map((x) => x.id)).toEqual([
         ...['operate.firewall-on', 'security.2fa'],
+        ...(c.notifications.channel !== 'none' ? ['operate.test-message'] : []),
         ...(ha ? ['ha.resources'] : []),
       ]);
       expect(operate(c)[0]!.id).toBe('operate.firewall-on');
@@ -34,6 +35,7 @@ describe('the Operation page', () => {
     expect(ids(sample('ceph-3-node'))).toEqual([
       'operate.firewall-on',
       'security.2fa',
+      'operate.test-message',
       'ha.resources',
       'operate.updates',
       'operate.backup-check',

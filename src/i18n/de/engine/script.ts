@@ -109,7 +109,8 @@ export const script: Translation<typeof en> = {
       '! Das alte Netzwerk ist zurück. Prüf die Kabel, die Ports des Switches und die VLANs, dann führ dieses Skript noch einmal aus.',
     upgradeGuests:
       'i Auf diesem Server laufen Gäste, darum installiert --yes allein keine Updates. Mit Updates: --upgrade.',
-    askReload: 'Neue Netzwerkkonfiguration jetzt anwenden (ifreload -a)?',
+    askReload:
+      'Die neue Netzwerk-Konfiguration jetzt anwenden? Meldet sich der Server nicht zurück, kommt die alte nach ein paar Minuten von selbst wieder.',
     reloadLater: 'Nicht angewendet. Später: dieses Skript erneut ausführen, es fragt noch einmal.',
     upgradeHint: 'Updates nicht installiert. Später: dieses Skript erneut ausführen.',
     changed: 'Geändert: %s',

@@ -1,4 +1,4 @@
-import type { Messages } from '../i18n/messages.ts';
+import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
@@ -51,6 +51,9 @@ export function valueText(v: unknown, t: Messages): string {
   return typeof v === 'string' && v.length <= 60 ? v : '';
 }
 
+/** Part of an area with a name of its own: `network.switch`. */
+const partOf = (path: Path): string => path.slice(0, 2).join('.');
+
 /** What a path is called; `config` first for the design. */
 export function pathLabel(path: Path, t: Messages): { label: string; field?: string } {
   const w = t.projects.whatChanged;
@@ -59,8 +62,8 @@ export function pathLabel(path: Path, t: Messages): { label: string; field?: str
     return { label: (w.parts as Record<string, string>)[String(part)] ?? w.other };
   const s = settingAt(rest);
   if (s) return { label: s.label(t), field: s.field };
-  const area = (w.areas as Record<string, string>)[String(rest[0])] ?? w.other;
-  return { label: area };
+  const names = w.areas as Record<string, string>;
+  return { label: names[partOf(rest)] ?? names[String(rest[0])] ?? w.other };
 }
 
 /** Read from the servers, not changed by anybody. */
@@ -68,17 +71,23 @@ const READ = new Set(['servers', 'backupServer', 'asRuns']);
 
 /** What somebody changed, as the names of settings (`config.storage.primary`) and parts. */
 export function changedKeys(before: ProjectData, after: ProjectData): string[] {
+  const areas = MESSAGES.en.projects.whatChanged.areas;
   const all: { path: Path; a: unknown; b: unknown }[] = [];
   leaves(before, after, [], all);
   const keys = all
     .filter(({ path }) => !READ.has(String(path[0])) && !QUIET.has(String(path.at(-1))))
     .map(({ path: [part, ...rest] }) =>
-      part === 'config' ? `config.${settingAt(rest)?.field ?? String(rest[0])}` : String(part),
+      part === 'config'
+        ? `config.${settingAt(rest)?.field ?? (partOf(rest) in areas ? partOf(rest) : String(rest[0]))}`
+        : String(part),
     );
   return [...new Set(keys)];
 }
 /** What such a name is called. */
 export const keyLabel = (key: string, t: Messages): string => pathLabel(key.split('.'), t).label;
+
+/** `pbs+veeam` or `none` is how the file says it, no word for a person. */
+const isCode = (v: unknown): boolean => typeof v === 'string' && /^[a-z]+(?:[-+_][a-z]+)*$/.test(v);
 
 export function whatChanged(before: ProjectData, after: ProjectData, t: Messages): Changed[] {
   const all: { path: Path; a: unknown; b: unknown }[] = [];
@@ -89,7 +98,11 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
     const { label, field } = pathLabel(path, t);
-    const [from, to] = [valueText(a, t), valueText(b, t)];
+    // One side that cannot be said makes the other look like all of it.
+    const say = [a, b].every(
+      (v) => v === undefined || v === '' || (valueText(v, t) !== '' && !isCode(v)),
+    );
+    const [from, to] = say ? [valueText(a, t), valueText(b, t)] : ['', ''];
     const known = out.get(label);
     // Several values of one setting: that it changed is enough.
     if (known) Object.assign(known, { from: '', to: '' });

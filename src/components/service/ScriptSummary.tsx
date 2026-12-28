@@ -60,8 +60,11 @@ function Line({ line, mono }: { line: OutputLine; mono: boolean }) {
 export function ScriptSummary({
   text,
   mono = false,
+  going = false,
 }: {
   text: string;
+  /** It still runs, or asks something: nothing is all right yet. */
+  going?: boolean;
   /** The details of its lines are commands. */
   mono?: boolean;
 }) {
@@ -88,7 +91,8 @@ export function ScriptSummary({
             s.open && t.stillOpen,
           ]
             .filter(Boolean)
-            .join(', ') || (right && quiet ? t.allRight : '');
+            .join(', ') ||
+          (right && quiet && !(going && i === sections.length - 1) ? t.allRight : '');
         return (
           <details
             key={i}

@@ -1,3 +1,5 @@
+import { useProject } from '../../store/projectStore.ts';
+import { isInUse } from '../../lib/inUse.ts';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -81,11 +83,13 @@ export function LookAheadBar() {
   const t = useT();
   const l = t.output.view.lookAhead;
   const from = useLookAhead();
+  /** Set up already: nothing to wait for, only the way back. */
+  const over = useProject(isInUse);
   if (!from) return null;
   return (
     <div className="sticky bottom-4 z-20 rounded-lg bg-white shadow-lg dark:bg-slate-900 print:hidden">
-      <Banner tone="info" title={l.title} onDismiss={endLookAhead}>
-        <p>{l.text}</p>
+      <Banner tone="info" title={over ? l.over : l.title} onDismiss={endLookAhead}>
+        {!over && <p>{l.text}</p>}
         <Button
           variant="primary"
           className="mt-2"

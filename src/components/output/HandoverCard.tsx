@@ -121,13 +121,22 @@ export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
   };
   // Done just now they stay, to be undone where they were pressed.
   const today = localDay();
+  /** Done already when the page was opened. */
+  const [before] = useState(
+    () => new Set(plan.operate.filter((s) => routinesDone?.[s.key] || isDone(ticks, s.key)).map((s) => s.key)), // prettier-ignore
+  );
   const never = routinesOf(plan.operate, routinesDone, today, log)
     .filter(
       (r) =>
         r.every && r.state !== 'waits' && (r.last ? r.last === today : !isDone(ticks, r.step.key)),
     )
-    // In the order of the plan: one that was just done stays where it was pressed.
-    .sort((a, b) => plan.operate.indexOf(a.step) - plan.operate.indexOf(b.step));
+    // What is open comes first, in the order of the plan; one that is done now stays where it was
+    // pressed.
+    .sort(
+      (a, b) =>
+        Number(before.has(a.step.key)) - Number(before.has(b.step.key)) ||
+        plan.operate.indexOf(a.step) - plan.operate.indexOf(b.step),
+    );
   /** What is left of an item, by name; what can be done right here is in it. */
   const parts: Partial<Record<HandoverId, ReactNode>> = {
     steps: <OpenSteps onGo={onGo} />,

@@ -682,6 +682,7 @@ export const wizard: Translation<typeof en> = {
       notGiven: 'noch nicht angegeben',
       oneRoom: 'alles in einem Raum',
       twoRooms: (a, b) => `in zwei Räumen: ${a} und ${b}`,
+      rooms: (n) => `in ${n} Räumen`,
       compute: (sockets, cores, ram) =>
         `${sockets === 1 ? '' : `${sockets}× `}${cores} Kerne · ${ram} GB RAM pro Server`,
       noSub: 'ohne Subscription',
@@ -701,7 +702,7 @@ export const wizard: Translation<typeof en> = {
       keeps: (n) => `behält ${n} Backups`,
       encrypted: 'verschlüsselt',
       data: (tb) => `${tb} zu sichern`,
-      upkeep: (updates, restore) => `Updates ${updates} · Restore-Test ${restore}`,
+      upkeep: (updates, restore) => `Updates ${updates}${restore && ` · Restore-Test ${restore}`}`,
       noAddress: 'noch keine Adresse',
       ups: (n) => (n === 1 ? '1 USV' : `${n} USVs`),
       onlyRoot: 'nur root',
@@ -723,6 +724,7 @@ export const wizard: Translation<typeof en> = {
       offsite: 'externe Kopie',
       oneRoom: 'ein Raum',
       twoRooms: 'zwei Räume',
+      rooms: (n) => `${n} Räume`,
       racks: (n) => (n === 1 ? '1 Rack' : `${n} Racks`),
       noUps: 'keine USV',
       ups: 'USV',
@@ -867,6 +869,8 @@ export const wizard: Translation<typeof en> = {
     speed: 'Tempo',
     name: 'Name vor der Nummer',
     nameHint: 'Wie der Switch sie nennt, etwa ether oder sfp-sfpplus. Leer = nur Nummern.',
+    morePorts: 'Rechts sind weitere Ports',
+    sameAs: (sw) => `Gleiche Ports wie ${sw}`,
     addGroup: 'Ports mit einem anderen Tempo hinzufügen',
     removeGroup: (n) => `Zeile ${n} entfernen`,
     startOver: 'Neu anfangen',
@@ -1179,6 +1183,9 @@ export const wizard: Translation<typeof en> = {
   backup: {
     title: 'Backup',
     product: 'Name des Produkts',
+    productAway: 'Es steht in einem anderen Gebäude',
+    productAwayHint:
+      'Dann überstehen die Backups hier einen Brand, und es braucht dafür keine zweite Kopie.',
     productHint: 'Er steht im Plan und in den Dokumenten.',
     productExample: 'z. B. Bacula',
     offsiteLabel: 'Externe Kopie (3-2-1-Regel)',
@@ -1331,7 +1338,7 @@ ${
       'Die Adresse gibst du direkt in Proxmox VE ein, unter Rechenzentrum → Benachrichtigungen. Oft steckt das Geheimnis in ihr (Slack, Teams), darum speichert StrataProx sie nicht.',
     showStep: 'Den Schritt im Bereitstellungsplan zeigen',
     passwords:
-      'Die Passwörter setzt du auf einem Server: Nach dem Cluster-Skript steht dort für jeden Benutzer ein Befehl. StrataProx sieht sie nie.',
+      'Das Cluster-Skript fragt für jeden Benutzer nach einem ersten Passwort. Es geht direkt an Proxmox VE und wird hier nirgends behalten. Bleibt es leer, nennt das Skript den Befehl, um es später auf einem Server zu setzen.',
     passwordsRunning:
       'Die Passwörter setzt du in Proxmox VE: Rechenzentrum → Berechtigungen → Benutzer. StrataProx sieht sie nie.',
     updateEvery: 'Updates',
@@ -1468,6 +1475,9 @@ ${
     save: 'Als Bild speichern',
     saveFailed: 'Das Bild liess sich nicht erstellen',
     expand: 'Breite Ansicht',
+    size: 'Grösse',
+    smaller: 'Kleiner',
+    larger: 'Grösser',
     closeExpanded: 'Schliessen',
     title: 'Live-Topologie',
     show: 'Diagramm öffnen',

@@ -4,6 +4,7 @@ import { deployment, ServiceFailure } from '../../lib/serviceApi.ts';
 import type { Deployment } from '../../lib/serviceTypes.ts';
 
 const POLL_MS = 1000;
+const QUIET_MS = 10_000;
 
 /** The deployment of the open project, for every stage of the plan. */
 export interface DeploymentLink {
@@ -22,7 +23,11 @@ export function useDeployment(on: boolean): DeploymentLink {
   const { failures } = useT().service;
   const [state, setState] = useState<Deployment | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const refresh = useCallback(async () => setState(await deployment()), []);
+  const refresh = useCallback(async () => {
+    const next = await deployment();
+    // Nothing new: the page has nothing to work out again.
+    setState((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+  }, []);
   const fail = useCallback(
     (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
     [failures],
@@ -44,8 +49,12 @@ export function useDeployment(on: boolean): DeploymentLink {
   }, [on, fail]);
   const busy = state?.runs.some((r) => !r.end) ?? false;
   useEffect(() => {
-    if (!on || !busy) return;
-    const timer = window.setInterval(() => void refresh().catch(() => undefined), POLL_MS);
+    if (!on) return;
+    // Quiet here, a colleague can still start something in another browser.
+    const look = () => {
+      if (busy || !document.hidden) void refresh().catch(() => undefined);
+    };
+    const timer = window.setInterval(look, busy ? POLL_MS : QUIET_MS);
     return () => window.clearInterval(timer);
   }, [on, busy, refresh]);
   return { state: on ? state : null, busy, error, dismiss: () => setError(null), act };

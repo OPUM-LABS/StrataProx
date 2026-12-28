@@ -6,7 +6,13 @@ import { namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
 import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { guestVlans } from './guestVlans.ts';
-import { guestNetwork, planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
+import {
+  guestNetwork,
+  planForNode,
+  type Link,
+  type NetworkPlan,
+  type RoleAssignment,
+} from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceLabel } from './deviceList.ts';
@@ -91,6 +97,12 @@ function linkVlans(
   if (typeof untagged === 'number') tagged.delete(untagged);
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
 }
+
+/** The network of a device beside the servers, as its port on a switch is set up: untagged. */
+export const deviceVlan = (config: ProjectConfig, a: RoleAssignment): number | 'native' =>
+  a.vlan ??
+  (a.role === 'vm' ? guestNetwork(config) : config.network.addressing.vlans[a.role]).id ??
+  'native';
 
 export function switchPortPlan(
   config: ProjectConfig,

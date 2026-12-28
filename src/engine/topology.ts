@@ -1,3 +1,4 @@
+import { productAway } from '../model/backupTargets.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { deviceName, shortName } from '../model/naming.ts';
 import {
@@ -62,6 +63,8 @@ import {
 } from './switchFailure.ts';
 import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
 import { peerPairs } from './cables.ts';
+import { rackPlan } from './rackPlan.ts';
+import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
 import { disksOn, disksStay, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
@@ -667,6 +670,7 @@ export function buildTopology(
         : backup.pbsPlacement === 'vm'
           ? null
           : backupHostRoom;
+    if (b.id === 'other-backup') return productAway(config) ? 'offsite' : null;
     if (b.id === 'pdm') return managerRoom(config);
     if (b.id === 'veeam') return backupHostRoom;
     if (b.id === 'router') return ownDevice ? (config.rooms.router ?? 'a') : null;
@@ -856,6 +860,13 @@ export function buildTopology(
   const narrowSides = !wide && hosts.length > 0;
   if (narrowSides) {
     const row = [...hosts, ...(offsite ? [offsite] : [])];
+    // Rooms are no areas here, so a device in another one than the servers says so.
+    for (const b of hosts) {
+      const room = placeOf(b);
+      if (!room || (room === soleRoom && !twoRooms)) continue;
+      const where = room === 'c' ? t.rooms.c : room === 'offsite' ? '' : t.failure.site.name(siteName(config, roomSite(room))); // prettier-ignore
+      if (where) b.sub = [where, b.sub].filter(Boolean).join(' · ');
+    }
     const gap = 12;
     const bw = (W - 2 * PAD - gap * (row.length - 1)) / row.length;
     row.forEach((b, i) => Object.assign(b, { x: PAD + i * (bw + gap), y: top, w: bw, h: SIDE_H }));
@@ -1430,7 +1441,7 @@ export function buildTopology(
               traffic: linkTraffic(cable.link, cable.plan, cephPublic),
             }
           : { about, tone: 'muted' };
-        return { part, rank: cable?.li ?? uplinks.length, owner: { node, member } };
+        return { key: c.key, part, rank: cable?.li ?? uplinks.length, owner: { node, member } };
       }
       const storage = storages.find((p) => device === `nas-${p.id}` || device === `san-${p.id}`);
       const [tone, traffic]: [Tone, Traffic[]] = storage
@@ -1446,7 +1457,7 @@ export function buildTopology(
                 : ['muted', []];
       const rank = uplinks.length + (['device', 'server', 'mgmt', 'peer', 'own'].indexOf(c.of) + 1);
       const owner = storage ? boxOf(storage) : device.startsWith('router') ? 'router' : device;
-      return { part: { about, tone, traffic } as PartOf, rank, owner: { device: owner } };
+      return { key: c.key, part: { about, tone, traffic } as PartOf, rank, owner: { device: owner } }; // prettier-ignore
     });
     const sorted = list.toSorted((a, b) => a.rank - b.rank);
     // The number of ports that is asked for is that of the switches of the cluster.
@@ -1456,13 +1467,23 @@ export function buildTopology(
     }));
     const strip = { x: sw.x, y: sw.y + sw.h - PORTS_H, w: sw.w, h: PORTS_H };
     const area = { x: sw.x + 14, y: strip.y + 2, w: sw.w - 28, h: PORTS_H - 4 };
-    return { sw, strip, area, free, used: sorted.map((x) => x.part), owned: sorted.map((x) => x.owner) }; // prettier-ignore
+    // Somebody has said which ports there are: each cable is in the port it has on that page.
+    const byKey = new Map(list.map((x) => [x.key, x]));
+    const order = face?.ports.length
+      ? face.ports.map((p) => (p.cable ? byKey.get(p.cable.key)!.part : (free[0] ?? { about: texts.freePort, tone: 'muted' as Tone, free: true as const }))) // prettier-ignore
+      : undefined;
+    const owners = new Map(list.map((x) => [x.part, x.owner]));
+    return { sw, strip, area, free, used: sorted.map((x) => x.part), order, of: owners };
   };
   /** Of all of them at once: the same switches look the same. */
   const putPorts = (list: ReturnType<typeof portsOf>[]) =>
     placeParts(list, PORTS, true).forEach((parts, i) => {
-      const { sw, strip, owned } = list[i]!;
-      owned.forEach((owner, k) => parts[k] && owners.set(parts[k], owner));
+      const { sw, strip, used, order, of } = list[i]!;
+      const drawn = order && parts.length === order.length ? order : used;
+      parts.forEach((p, k) => {
+        const owner = drawn[k] && of.get(drawn[k]);
+        if (owner) owners.set(p, owner);
+      });
       sw.front = { ...strip, parts };
     });
   putPorts(slotsOf.map((si) => portsOf(si, switchAt.get(si)!)));
@@ -2017,15 +2038,21 @@ export function buildTopology(
         ...{ tone: 'management', traffic: ['management'], steps: ['network'] },
       }
     : null;
+  /** The room of the maintenance switch, when two are drawn: it stands in it, under the rest. */
+  const oobRoom = wide && twoRooms && splitX !== undefined ? config.rooms.oob : null;
   const putOob = () => {
     if (!oobBox) return;
     const parts = [...nodes, ...boxes, ...rooms];
+    if (oobRoom && splitX !== undefined) {
+      oobBox.x = oobRoom === 'a' ? PAD : splitX + 4 + ROOM_PAD;
+      oobBox.w = (oobRoom === 'a' ? splitX - 4 - ROOM_PAD : W - PAD) - oobBox.x;
+    }
     oobBox.y = Math.max(...parts.map((b) => b.y + (b.h || 14))) + 14;
     putPorts([portsOf(THIRD_SWITCH, oobBox)]);
     boxes.push(oobBox);
   };
-  // In its room; where there are two, below both.
-  if (!twoRooms) putOob();
+  // In its room; where there are two and none is drawn as an area, below both.
+  if (!twoRooms || oobRoom) putOob();
 
   // ---- Rooms as areas (wide): A, or A and B split between their servers, from the frame
   // top down to the last part standing in them. The metro witness stands outside, below.
@@ -2036,11 +2063,19 @@ export function buildTopology(
     const h = roomBottom - roomTop;
     const left = PAD - ROOM_PAD;
     const right = W - PAD + ROOM_PAD;
+    const racks = rackPlan(config, locale)?.racks ?? [];
     const label = (site: 0 | 1) => {
       const count = serversAt(config, site).length;
-      return count
-        ? t.siteLabel(siteName(config, site), count)
-        : t.failure.site.name(siteName(config, site));
+      const here = racks.filter((r) => r.room === siteRoom(site)).map((r) => r.name);
+      const ups = upsRooms(config).find((r) => r.room === siteRoom(site))?.units ?? [];
+      const va = ups.reduce((sum, u) => sum + (u.va ?? 0), 0);
+      return [
+        count
+          ? t.siteLabel(siteName(config, site), count)
+          : t.failure.site.name(siteName(config, site)),
+        ...(here.length > 0 ? [here.join(', ')] : []),
+        ...(ups.length > 0 ? [t.ups(ups.length, va > 0 ? num(String(va)) : '')] : []),
+      ].join(' · ');
     };
     if (twoRooms && splitX !== undefined)
       rooms.push(
@@ -2058,7 +2093,7 @@ export function buildTopology(
       });
   }
 
-  if (twoRooms) putOob();
+  if (twoRooms && !oobRoom) putOob();
 
   const sideBottom = Math.max(0, ...boxes.map((b) => b.y + b.h), ...rooms.map((r) => r.y + r.h));
   const height = Math.max(y + 8, bottom + 24, sideBottom + 12);

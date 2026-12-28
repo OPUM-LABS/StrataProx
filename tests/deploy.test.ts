@@ -760,10 +760,11 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     expect(output()).toContain('> sdb is empty now (serial number S1).');
     expect([box.fsOf('sdb'), box.fsOf('sda3')]).toEqual(['', 'zfs_member']);
 
-    // In the cluster its disks are its own.
+    // In a cluster whose settings it cannot read, the script itself clears nothing.
     const undo = pve('corosync.conf', `totem {\n  cluster_name: ${cluster}\n}\n`);
     await run('check');
-    expect(() => clear()).toThrow(no);
+    await clear();
+    expect(d.state()!.runs[0]).toMatchObject({ step: 'disks', result: 'failed' });
     undo();
     await run('check');
     auto.mockRestore();

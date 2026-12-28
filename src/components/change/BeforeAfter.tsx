@@ -63,16 +63,22 @@ export function BeforeAfter({
       </ul>
     </div>
   );
+  /** The same servers on both sides would only make somebody look for a difference. */
+  const servers =
+    picture.facts.length === 0 ||
+    [...picture.before, ...picture.after].some((s) => s.fate !== 'stays');
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-        {side(c.before, picture.before)}
-        <ArrowRight
-          aria-hidden
-          className="mx-auto h-5 w-5 shrink-0 rotate-90 text-slate-500 dark:text-slate-400 md:rotate-0"
-        />
-        {side(c.after, picture.after)}
-      </div>
+      {servers && (
+        <div className="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
+          {side(c.before, picture.before)}
+          <ArrowRight
+            aria-hidden
+            className="mx-auto h-5 w-5 shrink-0 rotate-90 text-slate-500 dark:text-slate-400 md:rotate-0"
+          />
+          {side(c.after, picture.after)}
+        </div>
+      )}
       {picture.facts.length > 0 && (
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={c.facts}>
           <table className="w-full text-left text-sm">

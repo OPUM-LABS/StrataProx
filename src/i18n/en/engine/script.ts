@@ -105,7 +105,8 @@ export const script = {
       '! The old network is back. Check the cables, the ports of the switch and the VLANs, then run this script again.',
     upgradeGuests:
       'i Guests run on this server, so --yes alone installs no updates. With them: --upgrade.',
-    askReload: 'Apply the new network configuration now (ifreload -a)?',
+    askReload:
+      'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.',
     reloadLater: 'Not applied. Later: run this script again, it asks once more.',
     upgradeHint: 'Updates not installed. Later: run this script again.',
     changed: 'Changed: %s',

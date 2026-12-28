@@ -162,7 +162,7 @@ describe('the index of settings', () => {
   const marked = new Set(
     [
       ...`${read('src/components/wizard')}${read('src/components/moves')}`.matchAll(
-        /(?:data-)?field="([\w.]+)"/g,
+        /(?:data-)?field=(?:"|\{\w+ \? ')([\w.]+)["']/g,
       ),
     ].map((m) => m[1]!),
   );

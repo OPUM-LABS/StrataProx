@@ -1,5 +1,6 @@
+import { PassingBanner } from './components/ui/PassingBanner.tsx';
 import type { FreeStart } from './model/freeStart.ts';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HomeView } from './components/home/HomeView.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
@@ -127,6 +128,7 @@ export default function App() {
   const saveFailed = useSaveFailed();
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
+  const noOutcome = useCallback(() => setImportOutcome(null), []);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [disclaimerSeen, setDisclaimerSeen] = useState(
     () => localStorage.getItem(DISCLAIMER_KEY) === 'seen',
@@ -440,11 +442,7 @@ export default function App() {
               </Banner>
             )}
             {importOutcome?.ok === true && (
-              <Banner
-                tone="success"
-                title={t.projects.imported(importOutcome.name)}
-                onDismiss={() => setImportOutcome(null)}
-              />
+              <PassingBanner title={t.projects.imported(importOutcome.name)} onGone={noOutcome} />
             )}
             {importOutcome?.ok === false && (
               <Banner

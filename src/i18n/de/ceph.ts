@@ -56,7 +56,7 @@ export const ceph: Translation<typeof en> = {
   pools: 'Pools',
   pool: 'Pool',
   copies: 'Kopien',
-  copiesOf: (size, min) => `${size}, läuft mit ${min}`,
+  copiesOf: (size, min) => (min > 0 ? `${size}, läuft mit ${min}` : String(size)),
   stored: 'Daten darin',
   free: 'Passt noch hinein',
   trendFull: (when) => `Geht es so weiter, ist ${when} alles voll.`,

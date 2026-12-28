@@ -209,8 +209,8 @@ export const report = {
       services: (names: string) =>
         `Shut down the services first, one after the other, each from its last VM to its first: ${names}. The table of the services has the VMs.`,
       intro: 'For works on the power supply or a move. Take the time: 20 to 30 minutes.',
-      guests: (ha: boolean) =>
-        `Shut down all guests: for each server, Bulk Actions → Bulk Shutdown. The backup server last, if it is a guest.${ha ? ' High availability then leaves them off.' : ''}`,
+      guests: (ha: boolean, backup: boolean) =>
+        `Shut down all guests: for each server, Bulk Actions → Bulk Shutdown.${backup ? ' The backup server last, as it is one of them.' : ''}${ha ? ' High availability then leaves them off.' : ''}`,
       check: 'Wait until no guest runs any more: `qm list` and `pct list` on every server.',
       cephFlag:
         'Tell Ceph that the servers go off on purpose: `ceph osd set noout`. It then does not start to repair.',
@@ -221,7 +221,8 @@ export const report = {
       serversLast: (names: string) =>
         `Shut down the servers: first those without a Ceph monitor (${names}), then the others: \`shutdown -h now\`.`,
       storage: 'Then the central storage, in its own web interface.',
-      rest: 'Last the backup server, other devices such as a NAS, the switches and the UPS.',
+      rest: (devices: string, ups: boolean) =>
+        `Last ${devices && `${devices}, `}the switches${ups ? ' and the UPS' : ''}.`,
     },
     on: {
       services: (names: string) =>
@@ -237,8 +238,7 @@ export const report = {
       },
       firewallVm:
         'Start the VM of the firewall before all others: until it runs, there is no internet and no way between the networks. Sit in the network of the servers for this.',
-      others:
-        'Switch on the third vote (QDevice), the backup server and other devices such as a NAS.',
+      others: (devices: string) => `Switch on: ${devices}.`,
       server: 'Switch on the server.',
       servers: 'Switch on all servers.',
       serversMonitor: 'Switch on the servers: first those with a Ceph monitor, then the others.',
@@ -252,7 +252,8 @@ export const report = {
       hand: (names: string) => `Start these by hand: ${names}.`,
       ha: (names: string) =>
         `Under high availability: ${names}. After a power failure they start by themselves; if they were shut down before, start them by hand.`,
-      check: 'Check that backups and the most important services work again.',
+      check: (backups: boolean) =>
+        `Check that ${backups ? 'backups and ' : ''}the most important services work again.`,
     },
   },
 
@@ -481,6 +482,10 @@ export const report = {
     switch: 'One network switch',
     onlySwitch: 'The network switch',
     switchNone: 'The second switch takes over. Until the repair, speed and protection are reduced.',
+    switchManagement:
+      'If it is the one with the management network, nobody can administer the servers until it is replaced; the virtual machines are not affected.',
+    switchOwn: (names: string) =>
+      `Connected to one switch only, so without a network if that one fails: ${names}.`,
     switchStop: 'Connections are lost: some or all systems cannot be reached until it is replaced.',
     storage: 'The central storage',
     storageStop: 'All virtual machines on it stop until it is repaired or restored elsewhere.',
@@ -827,12 +832,14 @@ export const report = {
     given: {
       docs: 'Documentation: technical design and complete plan',
       project: 'Project file and configuration files',
+      projectOnly: 'Project file',
       passwords: 'Passwords of the servers (root) and of their remote management',
       accounts: 'Administrator accounts with a second factor',
       backupKey: 'Key of the encrypted backups, kept outside the installation',
       licences: 'Subscription keys and their expiry dates',
       windows: 'Proof of the Windows Server licences and CALs, with their keys',
       routines: 'Routines for running it (updates, checks, restore tests) explained',
+      routinesOnly: 'Routines for running it (updates, checks) explained',
       contacts: 'Contacts for support and emergencies',
     },
     signTitle: 'Signatures',

@@ -1,3 +1,4 @@
+import { switchWord } from '../switchNames.ts';
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
 import { isHomelab } from '../../model/derive.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
@@ -234,10 +235,11 @@ export const networkRules: Rule[] = [
       if (cannot.length === 0) return config.network.switch.own ? null : undefined;
       const r = t.network['network.switch-vlan'];
       const letters = cannot.map((s) => s.letter);
+      const words = cannot.map((s) => s.name ?? s.letter);
       return {
         severity: 'critical',
-        title: r.title(letters.join(', ')),
-        detail: r.detail(letters),
+        title: r.title(words.join(', ')),
+        detail: r.detail(words),
         inputs: { switches: letters.join() },
       };
     },
@@ -686,7 +688,7 @@ export const networkRules: Rule[] = [
         detail: t.network['network.switch-ports'].detail(
           needed,
           ports.available,
-          over.map((s) => s.letter),
+          over.map((s) => s.name ?? s.letter),
           ports.switches.length,
         ),
         inputs: { needed, available: ports.available },
@@ -730,7 +732,7 @@ export const networkRules: Rule[] = [
       const letter = letterOf(config, routerSwitch(config));
       return {
         severity: config.cluster.haRequired && router.kind === 'firewall' ? 'warning' : 'info',
-        title: r.title[router.kind](letter),
+        title: r.title[router.kind](switchWord(config, routerSwitch(config))),
         detail: r.detail[router.kind],
         inputs: { kind: router.kind, switch: letter },
       };

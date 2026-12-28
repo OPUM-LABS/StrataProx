@@ -889,6 +889,14 @@ export const checklist = {
     detail:
       'The installation gave all of them the same one. Set a new one on each server and write it down where the cluster does not take it along. In the web interface: the server → Shell, then `passwd`.',
   },
+  'operate.test-message': {
+    title: 'Send a test message, and see whether it arrives',
+    detail:
+      'Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.',
+    ceph: '# the same for the mails of Ceph',
+    cephSsl:
+      'Ceph sends its mails by itself, over port 465 with SSL, as it knows no STARTTLS: the mail server has to accept that too.',
+  },
   'operate.windows-activation': {
     title: 'Activate the Windows servers',
     ways: {
@@ -1143,7 +1151,7 @@ ${windows ? 'The Windows licences of the old hosts may be used on the new server
   'operate.lifecycle': {
     title: 'Check the support status',
     detail: (version: number, subscription: boolean) =>
-      `Look up when Proxmox VE ${version} stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time${subscription ? '; renew the subscriptions' : ''}.`,
+      `${version === 9 ? 'Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. ' : ''}Look up when Proxmox VE ${version} stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time${subscription ? '; renew the subscriptions' : ''}.`,
   },
 
   perServer: {

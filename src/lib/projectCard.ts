@@ -1,7 +1,7 @@
 import { isInUse } from './inUse.ts';
 import { builtConfig } from '../engine/asBuilt.ts';
 import { isBuilt } from '../engine/changePicture.ts';
-import { buildDeploymentPlan, planProgress } from '../engine/deploymentPlan.ts';
+import { buildDeploymentPlan, planProgress, shownProgress } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { evaluate } from '../engine/rulesEngine.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -84,7 +84,7 @@ export function projectCard(
     score,
     critical: counts.critical,
     warnings: counts.warning,
-    progress: { done: progress.done, total: progress.total },
+    progress: shownProgress(plan, checklistState),
     problems:
       inUse && !health.stale ? problemsOf(health).length + liveWarnings(findings).length : 0,
     due: inUse

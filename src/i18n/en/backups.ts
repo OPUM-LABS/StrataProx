@@ -50,6 +50,8 @@ export const backups = {
   encryptHint:
     'On the servers, before they leave. Neither the backup server nor the offsite copy can read them. Without the key nothing can be restored.',
   toStorage: 'More about it under Storage',
+  way: (link: string, speed: string) =>
+    `The backups go over ${link} with ${speed}, the network of the management. With much data, plan faster ports for that network.`,
   otherNote: 'You set it up yourself; StrataProx does not see its jobs.',
   veeamNote: 'Its jobs are set up in Veeam.',
   noJob: 'No job writes here.',

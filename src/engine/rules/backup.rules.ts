@@ -1,3 +1,4 @@
+import { productAway } from '../../model/backupTargets.ts';
 import { withName } from '../../model/naming.ts';
 import { deviceLabel } from '../deviceList.ts';
 import { leastRuntime, upsForServers, upsRooms } from '../../model/ups.ts';
@@ -102,6 +103,7 @@ export const backupRules: Rule[] = [
     evaluate: ({ config, d, t }) => {
       if (!d.hasBackup || config.backup.offsiteCopy) return null;
       if (d.usesPbs && !d.usesVeeam && config.backup.pbsPlacement === 'remote') return null;
+      if (productAway(config)) return null;
       return {
         severity: 'warning',
         title: t.backup['backup.no-offsite'].title,

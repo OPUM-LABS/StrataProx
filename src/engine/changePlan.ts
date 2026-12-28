@@ -1633,7 +1633,9 @@ export function buildChangePlan(
               .filter((r) => r.mtu === 9000 && keep.has(r.host))
               .map((r) => [`${r.host}|${r.lag ?? r.port}`, r] as const),
           ).values(),
-        ].map((r) => x.switchLine(sw.letter, r.lag ?? r.port, r.lag ? r.link : '', r.host)),
+        ].map((r) =>
+          x.switchLine(sw.name ?? sw.letter, r.lag ?? r.port, r.lag ? r.link : '', r.host),
+        ),
       );
       if (lines.length)
         out.switch.push(step('change.mtu.switch', 'prep', x.switchTitle, x.switchDetail, lines));
@@ -1858,6 +1860,9 @@ export function buildChangePlan(
           sw.rows.filter((r) => r.host === host).map((r) => [`${sw.letter}|${r.port}`, r] as const),
         ),
       );
+    const called = (letter: string) =>
+      [...portsAfter.switches, ...portsBefore.switches].find((x) => x.letter === letter)?.name ??
+      letter;
     const was = rows(portsBefore);
     const now = rows(portsAfter);
     const mtuOnly = diff.items.some((i) => i.kind === 'network' && i.change.area === 'mtu');
@@ -1873,7 +1878,7 @@ export function buildChangePlan(
         const tagged = [...new Set([...r.tagged, ...(early && later ? (old?.tagged ?? []) : [])])];
         lines.push(
           t.ports.line(
-            sw,
+            called(sw),
             r.port,
             r.lag,
             r.untagged === null ? null : String(r.untagged),
@@ -1884,7 +1889,7 @@ export function buildChangePlan(
       }
     if (stage === (later ? 'last' : 'first'))
       for (const [k, r] of was)
-        if (!now.has(k)) lines.push(t.ports.unused(k.split('|')[0]!, r.port));
+        if (!now.has(k)) lines.push(t.ports.unused(called(k.split('|')[0]!), r.port));
     return lines;
   }
 

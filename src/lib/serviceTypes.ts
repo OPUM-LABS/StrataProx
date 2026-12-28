@@ -645,13 +645,21 @@ export function isMember(runs: DeployRun[], server: number): boolean | null {
 }
 
 /**
- * Disks from before that still hold data on a server; none once it is in the cluster or its
- * storage was set up, as what they hold is then its own.
+ * Disks from before that still hold data on a server; once it is in the cluster or its storage was
+ * set up only those the cluster script named, as what the others hold is then its own.
  */
-export function oldDisks(runs: DeployRun[], server: number): string[] {
+export function oldDisks(
+  runs: DeployRun[],
+  server: number,
+  /** What the cluster script says is not complete there: it names those that were not empty. */
+  missing: readonly string[] = [],
+): string[] {
+  const known = runs.find((r) => r.server === server && r.usedDisks)?.usedDisks ?? [];
+  const named = known.filter((d) => missing.some((m) => new RegExp(`\\b${d}\\b`).test(m)));
+  if (named.length > 0) return named;
   if (isMember(runs, server)) return [];
   if (runs.some((r) => r.server === server && r.step === 'cluster' && r.apply)) return [];
-  return runs.find((r) => r.server === server && r.usedDisks)?.usedDisks ?? [];
+  return known;
 }
 
 /**

@@ -15,6 +15,7 @@ export const app = {
     changesHint: 'Shows what your edits made of the design. There you can also discard them all.',
     opened: 'When opened',
     changesText: 'The design when you opened it, and now. Only what differs is listed.',
+    settings: 'Settings that differ',
     order: 'To order',
     discardHint: 'Back to how the design was when you opened it. Undo brings it all back.',
     undone: (step: string) => `Undone: a change under ${step}`,

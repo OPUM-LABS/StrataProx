@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
+import { Circle, CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isPrivateDomain } from '../../engine/hardening.ts';
 import { useT } from '../../i18n/index.ts';
@@ -18,9 +18,11 @@ const parseSyslog = zodParser(SecuritySchema.shape.syslogServer);
 const parseEmail = zodParser(AcmeSchema.shape.email.unwrap(), (s: string) => s.trim());
 const parseDns = zodParser(AcmeSchema.shape.dns.unwrap(), (s: string) => s.trim());
 
-type State = 'on' | 'open' | 'none';
+/** `off`: allowed and left as it is, no warning; `open`: it cannot work like this. */
+type State = 'on' | 'off' | 'open' | 'none';
 const ICON = {
   on: <CircleCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden />,
+  off: <Circle className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />,
   open: <CircleAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" aria-hidden />,
   none: <CircleMinus className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />,
 };
@@ -59,7 +61,7 @@ export function ProtectionSection() {
           field="security.sshKeysOnly"
           name={a.names.ssh}
           why={b.sshDescription}
-          state={s.sshKeysOnly ? 'on' : 'open'}
+          state={s.sshKeysOnly ? 'on' : 'off'}
           text={s.sshKeysOnly ? a.sshKeys : a.sshPassword}
           button={toggle(a.names.ssh, s.sshKeysOnly, (sshKeysOnly) => update({ sshKeysOnly }))}
         />
@@ -67,7 +69,7 @@ export function ProtectionSection() {
           field="security.certificate"
           name={a.names.certificate}
           why={a.certificateWhy}
-          state={s.certificate === 'self-signed' || impossible ? 'open' : 'on'}
+          state={impossible ? 'open' : s.certificate === 'self-signed' ? 'off' : 'on'}
           text={
             s.certificate === 'self-signed'
               ? a.selfSigned
@@ -134,7 +136,7 @@ export function ProtectionSection() {
             field="security.osdEncryption"
             name={a.names.disks}
             why={b.osdEncryptDescription}
-            state={s.osdEncryption ? 'on' : 'open'}
+            state={s.osdEncryption ? 'on' : 'off'}
             text={s.osdEncryption ? a.encrypted : a.notEncrypted}
             button={toggle(a.names.disks, s.osdEncryption, (osdEncryption) =>
               update({ osdEncryption }),
@@ -160,7 +162,7 @@ export function ProtectionSection() {
           field="security.syslogServer"
           name={a.names.log}
           why={a.logWhy}
-          state={s.syslogServer ? 'on' : 'open'}
+          state={s.syslogServer ? 'on' : 'off'}
           text={s.syslogServer ? a.logTo(s.syslogServer) : a.noLog}
           button={button('log', s.syslogServer ? t.admin.change : a.on)}
         >

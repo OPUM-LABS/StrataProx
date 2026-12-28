@@ -1,3 +1,5 @@
+import { productAway } from '../../model/backupTargets.ts';
+import { roomsUsed } from '../../model/rooms.ts';
 import { openQuestions, type QuestionId } from '../../engine/confirm.ts';
 import { channelsOf } from '../../engine/notifications.ts';
 import { rackPlan } from '../../engine/rackPlan.ts';
@@ -161,7 +163,9 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
             : { tone: 'good' as const, text: o.offsite }
           : d.usesPbs && !d.usesVeeam && backup.pbsPlacement === 'remote'
             ? { tone: 'good' as const, text: o.offsiteRemote }
-            : { tone: 'warn' as const, text: o.noOffsite },
+            : productAway(config)
+              ? { tone: 'good' as const, text: o.offsiteRemote }
+              : { tone: 'warn' as const, text: o.noOffsite },
       ];
 
   /** What stands on something nobody confirmed is no good news yet. */
@@ -278,7 +282,7 @@ export function railSummaries(
           backup.offsiteCopy && r.offsite,
         ]),
     rooms: join([
-      isTwoSites(config) ? r.twoRooms : r.oneRoom,
+      isTwoSites(config) ? r.twoRooms : roomsUsed(config) > 1 ? r.rooms(roomsUsed(config)) : r.oneRoom, // prettier-ignore
       config.racks !== undefined &&
         config.racks.use !== 'none' &&
         r.racks(rackPlan(config)!.racks.length),

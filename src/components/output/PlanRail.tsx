@@ -2,7 +2,7 @@ import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts'
 import { Check } from 'lucide-react';
 import { useMemo } from 'react';
 import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
-import { isDone, stageProgress, type WorkStage } from '../../engine/deploymentPlan.ts';
+import { isDone, shownStage, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -57,7 +57,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
           /** No stage of the setup, so it has no number: those are the same as on Home and Overview. */
           const apart = tab === 'overview' || tab === 'export' || tab === 'order';
           const work = !apart;
-          const p = work ? stageProgress(plan, tab as WorkStage, state) : null;
+          const p = work ? shownStage(plan, tab as WorkStage, state) : null;
           const complete =
             tab === 'order'
               ? ordered

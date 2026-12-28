@@ -87,6 +87,9 @@ bash /root/strataprox-deploy.sh --remove
 - The key on the server is bound to one script. It runs what StrataProx sends as root, after its checks.
 - A newer StrataProx puts its version of that script on a server before the next step, so the block runs
   only once per server. Servers set up before this came need the block once more.
+- Once one server is set up, the page offers to do the same on the others, side by side,
+  with the answers you gave on the first one. It answers only the questions it lists there; anything else
+  waits for you, a problem stops it, and the page has to stay open.
 - After every script the page reads the changed servers by itself, so the plan knows their disks and
   state.
 - The Overview names the next thing across all stages.
@@ -111,8 +114,10 @@ bash /root/strataprox-deploy.sh --remove
 
 - The script on the server lists the disks, clears only the chosen ones, and looks at each again right
   before.
-- It never offers the disks of the running system, nor disks over a network, a SAN or USB, and it does
-  nothing on a server in a cluster.
+- It never offers the disks of the running system, nor disks over a network, a SAN or USB.
+- On a server in a cluster it leaves out what one of its storages names, and every Ceph disk, except one
+  that carries the ID of another, earlier cluster. It says which it left out. If the settings of the
+  cluster cannot be read, it clears nothing.
 - It removes what marks the old data. It does not overwrite every sector.
 
 </details>

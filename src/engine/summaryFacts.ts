@@ -1,3 +1,4 @@
+import { backupsAway } from '../model/backupTargets.ts';
 import { leastRuntime } from '../model/ups.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { hostName } from '../model/naming.ts';
@@ -231,14 +232,7 @@ export function summaryFacts(
         ...(d.usesPbs
           ? ([[L.pbsPlacement, labels.pbsPlacement[backup.pbsPlacement]]] as [string, string][])
           : []),
-        [
-          L.offsiteCopy,
-          !d.hasBackup
-            ? t.dash
-            : backup.offsiteCopy || (d.usesPbs && backup.pbsPlacement === 'remote')
-              ? v.yes
-              : v.no,
-        ],
+        [L.offsiteCopy, !d.hasBackup ? t.dash : backupsAway(config) ? v.yes : v.no],
         [L.features, features.join(', ') || v.none],
         [L.security, security.join(', ') || v.none],
         ...(config.power.ups === 'none'

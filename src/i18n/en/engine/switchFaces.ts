@@ -1,7 +1,8 @@
 /** What is plugged in where on the switches (src/engine/switchFaces.ts). */
 export const switchFaces = {
   other: 'Other device',
-  port: (n: number) => `Port ${n}`,
+  port: (n: number | string) => `Port ${n}`,
+  cable: (n: number) => `cable ${n}`,
   own: 'Other devices',
   free: 'free',
   usage: (used: number, all: number) => `${used} of ${all} ports in use`,

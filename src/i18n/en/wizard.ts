@@ -699,6 +699,7 @@ export const wizard = {
       notGiven: 'not given yet',
       oneRoom: 'everything in one room',
       twoRooms: (a: string, b: string) => `in two rooms: ${a} and ${b}`,
+      rooms: (n: number) => `in ${n} rooms`,
       compute: (sockets: number, cores: number, ram: number) =>
         `${sockets === 1 ? '' : `${sockets}× `}${cores} cores · ${ram} GB RAM per server`,
       noSub: 'without subscription',
@@ -718,7 +719,8 @@ export const wizard = {
       keeps: (n: number) => `keeps ${n} backups`,
       encrypted: 'encrypted',
       data: (tb: string) => `${tb} to back up`,
-      upkeep: (updates: string, restore: string) => `updates ${updates} · restore test ${restore}`,
+      upkeep: (updates: string, restore: string) =>
+        `updates ${updates}${restore && ` · restore test ${restore}`}`,
       noAddress: 'no address yet',
       ups: (n: number) => (n === 1 ? '1 UPS' : `${n} UPSs`),
       onlyRoot: 'only root',
@@ -740,6 +742,7 @@ export const wizard = {
       offsite: 'offsite copy',
       oneRoom: 'one room',
       twoRooms: 'two rooms',
+      rooms: (n: number) => `${n} rooms`,
       racks: (n: number) => (n === 1 ? '1 rack' : `${n} racks`),
       noUps: 'no UPS',
       ups: 'UPS',
@@ -885,6 +888,8 @@ export const wizard = {
     speed: 'Speed',
     name: 'Name before the number',
     nameHint: 'As the switch calls them, such as ether or sfp-sfpplus. Empty = only numbers.',
+    morePorts: 'More ports to the right',
+    sameAs: (sw: string) => `Same ports as ${sw}`,
     addGroup: 'Add ports with another speed',
     removeGroup: (n: number) => `Remove row ${n}`,
     startOver: 'Start over',
@@ -1192,6 +1197,8 @@ export const wizard = {
   backup: {
     title: 'Backup',
     product: 'Name of the product',
+    productAway: 'It stands in another building',
+    productAwayHint: 'Then the backups survive a fire here, and no second copy is asked for.',
     productHint: 'It stands in the plan and in the documents.',
     productExample: 'e.g. Bacula',
     offsiteLabel: 'Offsite copy (3-2-1 rule)',
@@ -1339,7 +1346,7 @@ ${
       'You enter the address in Proxmox VE itself, under Datacenter → Notifications. It often contains the secret (Slack, Teams), so StrataProx does not keep it.',
     showStep: 'Show the step in the deployment plan',
     passwords:
-      'You set the passwords on a server: when the cluster script has run, it lists a command for each user. StrataProx never sees them.',
+      'The cluster script asks for a first password for each user. It goes straight to Proxmox VE and is kept nowhere here. Left empty, the script names the command to set it later on a server.',
     passwordsRunning:
       'You set the passwords in Proxmox VE: Datacenter → Permissions → Users. StrataProx never sees them.',
     updateEvery: 'Updates',
@@ -1467,6 +1474,9 @@ ${
     save: 'Save as picture',
     saveFailed: 'The picture could not be made',
     expand: 'Full-width view',
+    size: 'Size',
+    smaller: 'Smaller',
+    larger: 'Larger',
     closeExpanded: 'Close',
     title: 'Live topology',
     show: 'Open the diagram',

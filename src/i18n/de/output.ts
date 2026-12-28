@@ -171,7 +171,7 @@ export const output: Translation<typeof en> = {
       title: 'Aufgaben',
       text: 'Was immer wiederkehrt, und was du hinzufügst. StrataProx erinnert dich nur hier, nimm die Termine darum auch in deinen Kalender.',
       textService:
-        'Was immer wiederkehrt, und was du hinzufügst. Das Lesen der Server erledigt, was es beweist. StrataProx erinnert dich hier und, wenn du es unten einrichtest, per E-Mail; die Termine passen auch in deinen Kalender.',
+        'Was immer wiederkehrt, und was du hinzufügst. Das Lesen der Server erledigt, was es beweist. StrataProx erinnert dich hier und, wenn du es in den Einstellungen einrichtest, per E-Mail; die Termine passen auch in deinen Kalender.',
       last: (day) => `zuletzt am ${day}`,
       never: 'noch kein Datum',
       due: (day) => `wieder fällig am ${day}`,
@@ -239,6 +239,7 @@ export const output: Translation<typeof en> = {
       go: 'Weiter mit der Planung',
     },
     lookAhead: {
+      over: 'Von der Planung zum Schritt im Bereitstellungsplan',
       title: 'Du schaust voraus',
       text: 'Das ist vorerst nur zum Lesen. An der Reihe ist es, sobald die Planung fertig ist.',
       back: (step) => `Zurück zu ${step}`,
@@ -298,6 +299,7 @@ export const output: Translation<typeof en> = {
     next: (stage) => `Weiter: ${stage}`,
     doneLabel: (step) => `Erledigt: ${step}`,
     turn: { now: 'Jetzt', later: 'Später' },
+    filedLater: 'Später: abgehakt mit der Übergabe, sobald das Protokoll unterschrieben ist',
     notYet: 'Nach den Schritten davor',
     nothingToDo: 'In dieser Etappe ist für dein Design nichts zu tun.',
     lines: (n) => `${n} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
@@ -507,6 +509,7 @@ export const output: Translation<typeof en> = {
     nothing: 'Nichts zu bestellen',
     isOrdered: 'Bestellt',
     allOrdered: 'Alles ist bestellt oder schon da',
+    allThere: 'Alles ist schon vorhanden',
     have: 'Schon vorhanden',
     orderIt: 'Bestellen',
     there: (n) => `Schon vorhanden oder nicht nötig (${n})`,
@@ -961,7 +964,7 @@ export const output: Translation<typeof en> = {
         steps: {
           title: 'Schritte des Plans',
           done: 'Alle Schritte vor den Tests sind abgehakt.',
-          open: (done, total) => `${done} von ${total} sind abgehakt.`,
+          open: (done, total) => `${done} von ${total} sind abgehakt; die Tests zählen für sich.`,
         },
         ready: {
           title: 'Ausserhalb des Clusters aufbewahrt',
@@ -1005,7 +1008,7 @@ export const output: Translation<typeof en> = {
           title: 'Übergabeprotokoll',
           done: 'Unterschrieben.',
           open: () =>
-            'Mit den Testergebnissen, den offenen Punkten und Zeilen zum Unterschreiben. Druck es aus, lass beide Seiten unterschreiben und hak es dann hier ab.',
+            'Mit den Testergebnissen, den offenen Punkten und Zeilen zum Unterschreiben. Druck es aus, lass beide Seiten unterschreiben und hak es dann hier ab. Betreust du alles selbst, reicht deine eigene Unterschrift.',
         },
         filed: {
           title: 'Dokumentation abgelegt',

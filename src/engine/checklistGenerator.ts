@@ -7,7 +7,8 @@ import { PBS_ID, plannedJobs, storageOfJob, timesOf } from '../model/backupTarge
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
-import { allSwitches, letterOf, THIRD_SWITCH } from '../model/switches.ts';
+import { allSwitches, THIRD_SWITCH } from '../model/switches.ts';
+import { switchWord } from './switchNames.ts';
 import {
   cephStorage,
   hasCeph,
@@ -61,6 +62,7 @@ import {
   channelsOf,
   failureMail,
   mailLogin,
+  mailMode,
   mailServer,
   targetName,
   targetsOf,
@@ -204,7 +206,7 @@ const STEPS: StepDef[] = [
       const where = (p: OobPort) =>
         !p.cabled
           ? f.inBand
-          : f.toSwitch(letterOf(c, p.switch ?? THIRD_SWITCH), allSwitches(c).length === 1);
+          : f.toSwitch(switchWord(c, p.switch ?? THIRD_SWITCH), allSwitches(c).length === 1);
       const rows = [
         [...f.columns],
         ...oob.ports.map((p) => [p.device, p.port, p.address ?? '—', where(p)]),
@@ -216,7 +218,7 @@ const STEPS: StepDef[] = [
           oob.placement === 'separate'
             ? f.oobSeparate(
                 oob.subnet,
-                letterOf(c, oob.on ?? THIRD_SWITCH),
+                switchWord(c, oob.on ?? THIRD_SWITCH),
                 oob.on === null ? undefined : oob.vlan,
               )
             : f.oobShared(oob.subnet, oob.vlan),
@@ -1723,6 +1725,31 @@ const STEPS: StepDef[] = [
               `ssh -t root@${roleIp(x.plan, 'management', n) ?? n.fqdn} passwd   # ${n.hostname}`,
           )
           .join('\n'),
+      };
+    },
+  },
+  {
+    // Set up is not received: until one came, nobody knows that an alarm would.
+    id: 'operate.test-message',
+    phase: 'operate',
+    when: (x) => !x.c.meta.running && x.c.notifications.channel !== 'none',
+    build: (x) => {
+      const t = x.t['operate.test-message'];
+      const mail = x.ceph ? failureMail(x.c) : undefined;
+      return {
+        title: t.title,
+        detail: [
+          t.detail,
+          ...(mail && mailLogin(x.c.notifications) && mailMode(x.c.notifications) === 'starttls'
+            ? [t.cephSsl]
+            : []),
+        ].join(' '),
+        commands: [
+          ...targetsOf(x.c).map(
+            ({ name }) => `pvesh create /cluster/notifications/targets/${name}/test`,
+          ),
+          ...(mail ? [`ceph alerts send   ${t.ceph}`] : []),
+        ].join('\n'),
       };
     },
   },

@@ -103,6 +103,8 @@ export interface DeploymentPlan {
   nodes: NodeInfo[];
   /** Steps left out because they are already done on the servers. */
   alreadyDone: DoneStep[];
+  /** How many steps that are, by stage: they count as done, so the total stays the same. */
+  leftOut: Record<WorkStage, number>;
   prepare: PlanStep[];
   /** Steps per node, in node order (same length as `nodes`). */
   perNode: PlanStep[][];
@@ -400,6 +402,7 @@ export function buildDeploymentPlan(
   const done = leaveOutDone(config, servers, {
     nodes,
     alreadyDone: [],
+    leftOut: { prepare: 0, node: 0, cluster: 0, verify: 0, operate: 0 },
     prepare,
     perNode,
     scripts,
@@ -483,7 +486,14 @@ function leaveOutDone(
     }
     return true;
   });
-  return { ...dp, alreadyDone: done, prepare, perNode, cluster };
+  const leftOut = {
+    ...dp.leftOut,
+    // Those of the installer are parts of the deployment, where it is done from the app.
+    prepare: dp.prepare.filter((s) => !PREPARE.has(s.id)).length - prepare.filter((s) => !PREPARE.has(s.id)).length, // prettier-ignore
+    node: dp.perNode.flat().length - perNode.flat().length,
+    cluster: dp.cluster.length - cluster.length,
+  };
+  return { ...dp, alreadyDone: done, leftOut, prepare, perNode, cluster };
 }
 
 /** Whether a tick is set. Per-node keys fall back to the step's old, node-less tick. */
@@ -517,3 +527,17 @@ export function planProgress(plan: DeploymentPlan, state: Record<string, boolean
   const all = [plan.prepare, ...plan.perNode, plan.cluster, plan.verify].flat();
   return stepsProgress(all, state);
 }
+
+const plus = (p: Progress, n: number): Progress => ({ done: p.done + n, total: p.total + n });
+
+/** As it is shown: what the servers showed as done meanwhile is still part of the way. */
+export const shownProgress = (plan: DeploymentPlan, state: Record<string, boolean>): Progress =>
+  plus(
+    planProgress(plan, state),
+    Object.values(plan.leftOut).reduce((sum, n) => sum + n, 0),
+  );
+export const shownStage = (
+  plan: DeploymentPlan,
+  stage: WorkStage,
+  state: Record<string, boolean>,
+): Progress => plus(stageProgress(plan, stage, state), plan.leftOut[stage]);

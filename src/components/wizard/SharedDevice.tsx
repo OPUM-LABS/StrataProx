@@ -1,9 +1,10 @@
+import { switchWord } from '../../engine/switchNames.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { storageSwitches, switchedStorages } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';
 import { isMetro, isNvme } from '../../model/derive.ts';
 import { storageDetails, type PlanStorage } from '../../model/extraStorage.ts';
-import { letterOf, networkSwitches } from '../../model/switches.ts';
+import { networkSwitches } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { storageTone } from './storageTone.ts';
 
@@ -21,7 +22,7 @@ export function SharedDevice({ p, at }: { p: PlanStorage; at: number }) {
         : 'SMB/CIFS'
       : `${isNvme(p.blockProtocol) ? 'NVMe/' : ''}${s.sanTransports[p.blockProtocol]}`;
   const letters = switchedStorages(config).some((x) => x.id === p.id)
-    ? storageSwitches(config, p).map((i) => letterOf(config, i))
+    ? storageSwitches(config, p).map((i) => switchWord(config, i))
     : [];
   const facts = [
     metro ? s.metro.metro : '',

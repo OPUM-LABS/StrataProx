@@ -155,10 +155,47 @@ say() { local f="$1"; shift; printf "$f\\n" "$@"; }
 fail() { say "$@" >&2; exit 1; }
 [ "\${1:-}" = --apply ] && [ -n "\${STRATAPROX_ASK:-}" ] || fail ${sq(t.onlyApp)}
 [ "$(hostname -s)" = "$HOST" ] || fail ${sq(wrongHost)} "$HOST" "$(hostname -s)"
-for f in "$ROOT/etc/pve/corosync.conf" "$ROOT/etc/corosync/corosync.conf"; do
-  [ ! -e "$f" ] || fail ${sq(t.inCluster)}
-done
 ${DATA_DISKS}
+# In a cluster a disk can belong to it without being in use right now: an OSD that is down, a volume
+# group or pool that a storage names. Those are never offered.
+if [ -e "$ROOT/etc/pve/corosync.conf" ] || [ -e "$ROOT/etc/corosync/corosync.conf" ]; then
+  # Without the settings of the cluster nobody knows what belongs to it.
+  [ -e "$ROOT/etc/pve/corosync.conf" ] && [ -e "$ROOT/etc/pve/storage.cfg" ] || fail ${sq(t.inCluster)}
+  all_disks=$(declare -f data_disks)
+  eval "all_$all_disks"
+  FSID=$(sed -n 's/^[[:space:]]*fsid[[:space:]]*=[[:space:]]*//p' "$ROOT/etc/pve/ceph.conf" 2>/dev/null | tr -d '[:space:]')
+  # An OSD of an earlier cluster names the ID of that one. Every volume on the disk has to, and
+  # without the ID of this cluster to compare with, nothing is of an earlier one.
+  earlier_ceph() {
+    local tags part='[0-9]+'
+    [ -n "$FSID" ] || return 1
+    # nvme0n1p1, but sda1: nvme0n10 is another disk.
+    case "$1" in *[0-9]) part='p[0-9]+' ;; esac
+    tags=$(lvs --noheadings -o devices,lv_tags 2>/dev/null | grep -E "^ */dev/$1($part)?\\(") || return 1
+    [ -z "$(printf '%s\\n' "$tags" | grep -vE 'ceph\\.cluster_fsid=[0-9a-fA-F-]{8,}')" ] || return 1
+    [ -z "$(printf '%s\\n' "$tags" | grep -iF "ceph.cluster_fsid=$FSID")" ]
+  }
+  data_disks() {
+    local list line what name mine
+    list=$(all_data_disks) || return 1
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      what=$(printf '%s' "$line" | cut -f5)
+      if [ -e "$ROOT/etc/pve/ceph.conf" ]; then case "$what" in *[Cc]eph*) earlier_ceph "$(printf '%s' "$line" | cut -f1)" || continue ;; esac; fi
+      mine=
+      for name in $(printf '%s' "$what" | tr ',' '\\n' | sed -n 's/^[^=]*=//p'); do
+        if grep -qwF -- "$name" "$ROOT/etc/pve/storage.cfg" 2>/dev/null; then mine=1; fi
+      done
+      [ -n "$mine" ] || printf '%s\\n' "$line"
+    done <<EOT
+$list
+EOT
+    return 0
+  }
+  # Said, not only left out: else it looks as if they were empty.
+  KEPT=$(all_data_disks | cut -f1 | grep -vxF -- "$(data_disks | cut -f1)" | tr '\\n' ' ')
+  [ -z "\${KEPT// /}" ] || say ${sq(t.kept)} "\${KEPT% }"
+fi
 # Empties one disk of the list; fails when something still uses it.
 clear_disk() {
   local dev="$ROOT/dev/$1" size="$2" p type vg parts=
@@ -193,7 +230,7 @@ EOT
 
 LIST=$(data_disks) || fail ${sq(t.noSystem)}
 if [ -z "$LIST" ]; then
-  say ${sq(t.none)}
+  [ -n "\${KEPT:-}" ] || say ${sq(t.none)}
   used_disks
   exit 0
 fi

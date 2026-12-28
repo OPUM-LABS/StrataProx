@@ -1,3 +1,5 @@
+import { roomsUsed } from '../../model/rooms.ts';
+import { switchWord } from '../../engine/switchNames.ts';
 import { plannedJobs } from '../../model/backupTargets.ts';
 import { channelsOf } from '../../engine/notifications.ts';
 import { spaceText } from './outcomes.ts';
@@ -16,7 +18,7 @@ import { isHomelab, roomName } from '../../model/derive.ts';
 import { bootDiskGb, planStorages, storageDetails } from '../../model/extraStorage.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
-import { actingAsOne, allSwitches, letterOf, roomOfSwitch, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
+import { actingAsOne, allSwitches, roomOfSwitch, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/routes.ts';
 import { serverState } from '../../lib/serverState.ts';
@@ -272,7 +274,11 @@ export function sectionInfos(
       d.hasQDevice && t.common.termName.qdevice,
     ),
     rooms: join(
-      inB ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b')) : s.oneRoom,
+      inB
+        ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b'))
+        : roomsUsed(config) > 1
+          ? s.rooms(roomsUsed(config))
+          : s.oneRoom,
       config.racks && racksText(config, t),
     ),
     compute:
@@ -294,7 +300,7 @@ export function sectionInfos(
       s.bonds(plan.links.filter((l) => l.kind === 'bond').length),
     ),
     oob: {
-      separate: w.portLayout.switchTo(letterOf(config, oobPlan(config).on ?? THIRD_SWITCH), 1),
+      separate: w.portLayout.switchTo(switchWord(config, oobPlan(config).on ?? THIRD_SWITCH), 1),
       shared: w.network.oobShared,
       none: w.network.oobNone,
     }[network.oob.placement],
@@ -338,7 +344,7 @@ export function sectionInfos(
     ),
     operate: s.upkeep(
       every[config.operations.updateEvery],
-      every[config.operations.restoreTestEvery],
+      d.hasBackup ? every[config.operations.restoreTestEvery] : '',
     ),
     alerts: join(
       channelsOf(config)

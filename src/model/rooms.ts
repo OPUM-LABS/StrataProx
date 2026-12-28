@@ -1,3 +1,5 @@
+import { siteOf, siteRoom, type Room } from './derive.ts';
+import { nameableDevices } from './naming.ts';
 import type { ProjectConfig, Rooms } from './schema.ts';
 
 /** Everything of the servers in room A; the QDevice and the offsite copy keep their place. */
@@ -17,3 +19,14 @@ export function splitRooms({ cluster }: ProjectConfig): Partial<Rooms> {
     backup: 'b',
   };
 }
+
+/** How many rooms something of the plan stands in, the servers and every device beside them. */
+export const roomsUsed = (config: ProjectConfig): number =>
+  new Set<Room>(
+    [
+      ...Array.from({ length: config.cluster.nodeCount }, (_, i) =>
+        siteRoom(siteOf(config, i + 1)),
+      ),
+      ...nameableDevices(config).map((d) => d.room),
+    ].filter((r) => r !== 'offsite'),
+  ).size;

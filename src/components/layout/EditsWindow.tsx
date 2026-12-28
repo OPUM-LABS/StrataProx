@@ -5,7 +5,8 @@ import { diffProjects } from '../../engine/changePlan.ts';
 import { changePicture } from '../../engine/changePicture.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import type { ProjectConfig } from '../../model/schema.ts';
+import { whatChanged } from '../../engine/whatChanged.ts';
+import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { BeforeAfter } from '../change/BeforeAfter.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -29,6 +30,13 @@ export function EditsWindow({
   const s = useT().app.undo;
   const locale = useLocale();
   const config = useProject((x) => x.config);
+  const t = useT();
+  const settings = useMemo(
+    () => whatChanged({ config: before } as ProjectData, { config } as ProjectData, t),
+    [before, config, t],
+  );
+  /** Side by side only what looks different on the servers. */
+  const works = useMemo(() => diffProjects(before, config).items.length > 0, [before, config]);
   const picture = useMemo(
     () => changePicture(before, config, diffProjects(before, config).items, {}, locale),
     [before, config, locale],
@@ -52,7 +60,24 @@ export function EditsWindow({
   return (
     <FormWindow title={s.changes(count)} onClose={onClose}>
       <p className="text-sm">{s.changesText}</p>
-      <BeforeAfter picture={picture} from={s.opened} />
+      {settings.length > 0 && (
+        <section className="text-sm">
+          <h3 className="mb-1 font-semibold">{s.settings}</h3>
+          <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+            {settings.map((c) => (
+              <li key={c.label} className="flex flex-wrap items-baseline gap-x-3 py-1">
+                <span className="min-w-0 wrap-anywhere">{c.label}</span>
+                {(c.from || c.to) && (
+                  <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                    {c.from || '–'} → {c.to || '–'}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {works && <BeforeAfter picture={picture} from={s.opened} />}
       {order.length > 0 && (
         <section className="text-sm">
           <h3 className="mb-1 font-semibold">{s.order}</h3>

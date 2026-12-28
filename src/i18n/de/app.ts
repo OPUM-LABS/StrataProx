@@ -15,6 +15,7 @@ export const app: Translation<typeof en> = {
     changesHint:
       'Zeigt, was deine Bearbeitungen aus der Planung gemacht haben. Dort kannst du sie auch alle verwerfen.',
     opened: 'Beim Öffnen',
+    settings: 'Einstellungen, die anders sind',
     changesText:
       'Die Planung, als du sie geöffnet hast, und jetzt. Nur was anders ist, steht hier.',
     order: 'Zu bestellen',

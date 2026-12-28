@@ -170,7 +170,7 @@ export const output = {
       title: 'Tasks',
       text: 'What comes round again, and what you add. StrataProx reminds you only here, so take the dates into your calendar too.',
       textService:
-        'What comes round again, and what you add. A read of the servers completes what it proves. StrataProx reminds you here and, if you set it up below, by email; the dates also fit into your calendar.',
+        'What comes round again, and what you add. A read of the servers completes what it proves. StrataProx reminds you here and, if you set it up under Settings, by email; the dates also fit into your calendar.',
       last: (day: string) => `last done ${day}`,
       never: 'no date yet',
       due: (day: string) => `due again ${day}`,
@@ -239,6 +239,7 @@ export const output = {
       go: 'Go on with the design',
     },
     lookAhead: {
+      over: 'From the design to its step in the plan',
       title: 'You are looking ahead',
       text: 'This is only to read for now. It is its turn once the design is finished.',
       back: (step: string) => `Back to ${step}`,
@@ -288,6 +289,7 @@ export const output = {
     next: (stage: string) => `Next: ${stage}`,
     doneLabel: (step: string) => `Done: ${step}`,
     turn: { now: 'Now', later: 'Later' },
+    filedLater: 'Later: ticked with the handover, once the record is signed',
     notYet: 'After the steps before it',
     nothingToDo: 'Nothing to do in this stage for your design.',
     lines: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
@@ -493,6 +495,7 @@ export const output = {
     nothing: 'Nothing to order',
     isOrdered: 'Ordered',
     allOrdered: 'All of it is ordered or already there',
+    allThere: 'Everything is there already',
     have: 'Already there',
     orderIt: 'Order it',
     there: (n: number) => `Already there or not needed (${n})`,
@@ -931,7 +934,8 @@ export const output = {
         steps: {
           title: 'Steps of the plan',
           done: 'All steps before the tests are ticked.',
-          open: (done: number, total: number) => `${done} of ${total} are ticked.`,
+          open: (done: number, total: number) =>
+            `${done} of ${total} are ticked; the tests are counted on their own.`,
         },
         ready: {
           title: 'Kept outside the cluster',
@@ -973,7 +977,7 @@ export const output = {
           title: 'Handover record',
           done: 'Signed.',
           open: () =>
-            'With the test results, the open points and lines to sign. Print it, have both sides sign it, then tick it here.',
+            'With the test results, the open points and lines to sign. Print it and have both sides sign it, then tick it here. If you look after it yourself, your own signature is enough.',
         },
         filed: {
           title: 'Documentation filed',

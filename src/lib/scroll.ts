@@ -22,11 +22,37 @@ export function scrollToElement(el: Element): void {
 }
 
 /** Goes to a part of a step guide (GuidePart), once it is drawn open. */
-export function goToGuide(part: string): void {
-  window.setTimeout(() => {
-    const el = document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(part)}"]`);
-    if (el) scrollToElement(el);
-  }, 50);
+export function goToGuide(part: string, patience = 50): void {
+  const find = () => document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(part)}"]`);
+  const until = Date.now() + patience;
+  const go = () => {
+    const el = find();
+    if (el) {
+      scrollToElement(el);
+      stayAt(find);
+    } else if (Date.now() < until) window.setTimeout(go, 100);
+  };
+  window.setTimeout(go, 50);
+}
+
+/**
+ * What stands above can still grow or shrink while the page scrolls, as when a script asks
+ * something: then it goes on to where the part is now. Not once somebody scrolls or presses.
+ */
+function stayAt(find: () => HTMLElement | null): void {
+  const own = new AbortController();
+  for (const by of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const)
+    window.addEventListener(by, () => own.abort(), { signal: own.signal, passive: true });
+  for (const after of [700, 1400, 2100])
+    window.setTimeout(() => {
+      const el = find();
+      if (own.signal.aborted || !el) return;
+      const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      const off = el.getBoundingClientRect().top - margin;
+      const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      if (Math.abs(off) > 24 && (off < 0 || room > 1)) el.scrollIntoView({ block: 'start', behavior: scrollBehavior() }); // prettier-ignore
+      if (after === 2100) own.abort();
+    }, after);
 }
 
 /**

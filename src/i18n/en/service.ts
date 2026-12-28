@@ -701,6 +701,25 @@ export const service = {
       installing: (host: string) =>
         `${host} is being installed from the ISO just now. Wait until it has restarted from its disk.`,
     },
+    same: {
+      title: (hosts: string) => `Set up ${hosts} the same way?`,
+      text: 'One server is set up. StrataProx can do the same on the others, side by side: the dry run, the script, the restart. It answers these questions as you did:',
+      questions: {
+        updates: 'Install the updates',
+        names: 'Give the network cards the names of the plan',
+        network: 'Apply the new network configuration',
+        restart: 'Restart the server',
+      },
+      yes: 'Yes',
+      no: 'No',
+      button: (hosts: string) => `Set up ${hosts}`,
+      going: (hosts: string) => `${hosts}: being set up the same way`,
+      goingText:
+        'Keep this page open. Anything else the script asks waits for you, and a problem stops it.',
+      byHand: 'Go on by hand',
+      stopped: (hosts: string) => `${hosts}: something was different`,
+      stoppedText: 'The box of that server says what. Go on there by hand.',
+    },
     guide: {
       title: 'Step by step',
       steps: {
@@ -833,7 +852,7 @@ export const service = {
         },
         leftOut: {
           title: (host: string) => `decide about what you left out, on ${host}`,
-          text: 'You said no when the script asked; the box of that server names what it was. To make up for it, run the script again, first its dry run: it asks once more. If disks are to stay out, plan fewer per server in the design.',
+          text: 'You said no when the script asked, or left a question empty; the box of that server names what it was. To make up for it, run the script again, first its dry run: it asks once more. If disks are to stay out, plan fewer per server in the design.',
         },
         finish: {
           title: () => 'look at the result and end the deployment',
@@ -1200,7 +1219,12 @@ export const service = {
           : 'The cluster does not list it any more. Install Proxmox VE on the new machine, then connect it again.',
       fromIso: 'Started from the ISO, not from its disk',
       leftDisks: (names: string) => `Not used by Ceph, as you left them out: ${names}`,
-      missing: (what: string) => `Missing here: ${what}`,
+      missing: (what: string) => `Not complete: ${what}`,
+      later: (steps: string) =>
+        `Left for later: ${steps}. Start with the dry run here: the script then asks once more`,
+      laterTitle: (n: number) => (n === 1 ? '1 step is still open' : `${n} steps are still open`),
+      laterText:
+        'A question was left empty, so the script went on without it. While the deployment is open, the script can make up for it: run it once more on the first server and answer. After the end, you do these steps by hand.',
       toFirst: (host: string) => `To the script, on ${host}`,
       firewallOff:
         'The firewall is off. To switch it on, start with the dry run here: the script then asks once more',
@@ -1349,7 +1373,7 @@ export const service = {
       osd: {
         title: (host: string) => `Which disks of ${host} should Ceph get?`,
         intro:
-          'All of them are empty. The chosen ones become Ceph disks (OSDs), and everything on them is lost. A disk you leave out stays as it is; the next run asks for it again.',
+          'All of them are empty. The chosen ones become Ceph disks (OSDs), and everything on them is lost. A disk you leave out stays as it is; the next run asks for it again. A disk you cleared since the last read is asked for by itself right after this.',
         use: (n: number) =>
           n === 0 ? 'Use disks' : n === 1 ? 'Use 1 disk for Ceph' : `Use ${n} disks for Ceph`,
         none: 'Use none',

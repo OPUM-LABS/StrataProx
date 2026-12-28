@@ -1,10 +1,11 @@
 import { ChevronUp, Maximize2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { buildTopology } from '../../engine/topology.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { STORAGE_PREFIX } from '../../lib/appInfo.ts';
+import { useFailure } from '../../store/failureStore.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { SavePicture } from './SavePicture.tsx';
 import { TopologyDiagram } from './TopologyDiagram.tsx';
@@ -21,6 +22,8 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   // Where things stand and who looks after them is about all of it.
+  // On another page of the design nobody remembers that something was simulated.
+  useEffect(() => () => useFailure.getState().setScenario(null), [step]);
   const focus =
     step === 'rooms' || step === 'operations' ? null : step === 'servers' ? 'cluster' : step;
   const toggle = () => {

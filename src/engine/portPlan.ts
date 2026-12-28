@@ -247,3 +247,27 @@ export const meshHasRoom = (c: ProjectConfig, plan: NetworkPlan): boolean =>
   plan.derived.isFullMesh &&
   (c.network.portLayout?.find((l) => l.mesh)?.ports.length ?? plan.mesh?.ports.length ?? 0) <
     plan.derived.nodeCount - 1;
+
+/** Networks that slow every guest down when they get less than the guests themselves. */
+const STORAGE: readonly TrafficRole[] = ['storage', 'cephPublic', 'cephCluster'];
+
+/**
+ * After the ports of a row got another speed: the networks stay on the ports they were on when the
+ * storage would otherwise lose the faster ones to the guests. Whoever makes the ports of the
+ * storage faster wants it to be faster.
+ */
+export function withStorageKept(before: ProjectConfig, after: ProjectConfig): ProjectConfig {
+  if (before.network.portLayout || after.network.portLayout) return after;
+  const [was, is] = [planNetwork(before), planNetwork(after)];
+  const link = (p: NetworkPlan, role: TrafficRole) => {
+    const at = p.assignments.find((a) => a.role === role)?.link;
+    return p.links.find((l) => l.name === at);
+  };
+  const refs = (l: Link | undefined) => l?.members.map((m) => m.ref).join() ?? '';
+  const lost = STORAGE.some((role) => {
+    const [old, now, guests] = [link(was, role), link(is, role), link(is, 'vm')];
+    if (!old || !now || !guests) return false;
+    return refs(old) !== refs(now) && now.gbps < guests.gbps && refs(old) === refs(guests);
+  });
+  return lost ? withLayout(after, explicitLayout(before, was)) : after;
+}

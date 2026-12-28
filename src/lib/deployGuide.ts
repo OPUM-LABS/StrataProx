@@ -91,6 +91,8 @@ export interface GuideInput {
   restore?: boolean;
   /** Servers that were in the cluster and are not any more, by their index (`leftCluster`). */
   gone?: ReadonlySet<number>;
+  /** Steps of the cluster script that were left for later, such as a password. */
+  later?: number;
   now: number;
 }
 
@@ -146,11 +148,17 @@ export const installChoice = (
 });
 
 /** The way chosen, or the one the deployment already went. */
+/** Machines of this deployment were installed from its ISO. */
+export const fromIso = (machines: readonly InstallMachine[]): boolean =>
+  machines.some((m) => m.reported !== null);
+
 export function installPath(
   chosen: InstallPath | null,
   deployment: Deployment,
-  install: { password: boolean; machines: unknown[] },
+  install: { password: boolean; machines: InstallMachine[] },
 ): InstallPath | null {
+  // Went that way, whatever the plan says once the servers are read: the steps stay as they were.
+  if (fromIso(install.machines)) return 'iso';
   if (chosen) return chosen;
   if (install.password || install.machines.length > 0) return 'iso';
   return deployment.servers.some((s) => s.fingerprint) ? 'have' : null;
@@ -379,7 +387,7 @@ export function deployGuide(i: GuideInput): Guide {
   const backupLeft = backup ? backupProgress(backup, runs).left?.backup : undefined;
   const open: Partial<Record<GuideStepId, boolean>> = {
     setup: missing('setup'),
-    storage: missing('services') || Boolean(backupLeft),
+    storage: missing('services') || Boolean(backupLeft) || (i.later ?? 0) > 0,
   };
   const steps = inOrder(ids, (id) => done[id]).map((s) => ({
     ...s,
@@ -433,7 +441,11 @@ export function deployGuide(i: GuideInput): Guide {
       if (hangs) return ['isoAgain', name(hangs.assigned!.server)];
     }
     if (step === 'finish') {
+      // Something that still changes a server, such as clearing a disk, is no end; a read is none.
+      if (running && running.step !== 'read' && running.step !== 'check')
+        return [running.question ? 'question' : 'running', name(running.server)];
       const at = progress.findIndex((p) => p.left);
+      if (!running && at < 0 && !backupLeft && i.later) return ['leftOut', servers[0]!.hostname];
       if (running || (at < 0 && !backupLeft)) return ['finish', ''];
       if (at < 0) return ['left', backup!.hostname || backup!.address];
       // Real problems first.
@@ -441,6 +453,17 @@ export function deployGuide(i: GuideInput): Guide {
       if (real < 0 && !backupLeft) return ['leftOut', servers[at]!.hostname];
       return ['left', real < 0 ? backup!.hostname || backup!.address : servers[real]!.hostname];
     }
+    // Servers are set up side by side: while one works, another can go on. Not while the first one
+    // is set up: the others can follow it by themselves then, and the page asks about it.
+    const through = progress.some((p) => p.stage !== 'connect' && p.stage !== 'setup');
+    const free = progress.findIndex(
+      (p, n) =>
+        p.next &&
+        (p.stage === 'connect' || (p.stage === 'setup' && through)) &&
+        !runs.some((r) => !r.end && r.server === servers[n]!.index),
+    );
+    if (running && !running.question && free >= 0)
+      return [progress[free]!.stage as 'connect' | 'setup', servers[free]!.hostname];
     if (running)
       return [
         running.question ? 'question' : 'running',

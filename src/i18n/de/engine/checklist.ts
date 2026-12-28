@@ -884,6 +884,14 @@ export const checklist: Translation<typeof en> = {
     detail:
       'Die Installation gab allen dasselbe. Setze auf jedem Server ein neues und schreib es dort auf, wo es der Cluster nicht mitnimmt. In der Weboberfläche: der Server → Shell, dann `passwd`.',
   },
+  'operate.test-message': {
+    title: 'Eine Testnachricht senden und sehen, ob sie ankommt',
+    detail:
+      'Eingerichtet ist alles, aber erst eine angekommene Nachricht zeigt, dass ein Alarm dich erreichen würde. Unter Rechenzentrum → Benachrichtigungen das Ziel wählen, dann Testen; oder die Zeilen auf einem der Server ausführen. Kommt nach ein paar Minuten nichts, schau in den Spam-Ordner, dann auf die Adresse, den Server und das Passwort dort.',
+    ceph: '# dasselbe für die Mails von Ceph',
+    cephSsl:
+      'Ceph verschickt seine Mails selbst, über Port 465 mit SSL, denn STARTTLS kennt es nicht: Der Mailserver muss auch das annehmen.',
+  },
   'operate.windows-activation': {
     title: 'Die Windows-Server aktivieren',
     ways: {
@@ -1140,7 +1148,7 @@ ${windows ? 'Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern 
   'operate.lifecycle': {
     title: 'Support-Status prüfen',
     detail: (version, subscription) =>
-      `Nachsehen, bis wann Proxmox VE ${version} Updates bekommt (Proxmox-Roadmap), und das Upgrade auf die nächste Hauptversion rechtzeitig planen${subscription ? '; die Subscriptions verlängern' : ''}.`,
+      `${version === 9 ? 'Für Version 9 hatte Proxmox bis Dezember 2026 kein Ende genannt; Version 8 endete rund drei Jahre nach dem Erscheinen. ' : ''}Nachsehen, bis wann Proxmox VE ${version} Updates bekommt (pve.proxmox.com/wiki/FAQ), und das Upgrade auf die nächste Hauptversion rechtzeitig planen${subscription ? '; die Subscriptions verlängern' : ''}.`,
   },
 
   perServer: {

@@ -56,6 +56,8 @@ export const backups: Translation<typeof en> = {
   encryptHint:
     'Auf den Servern, bevor sie sie verlassen. Weder der Backup-Server noch die externe Kopie kann sie lesen. Ohne Schlüssel lässt sich nichts wiederherstellen.',
   toStorage: 'Mehr dazu unter Speicher',
+  way: (link, speed) =>
+    `Die Backups gehen über ${link} mit ${speed}, das Netz des Managements. Bei vielen Daten plane schnellere Ports für dieses Netz.`,
   otherNote: 'Du richtest es selbst ein; StrataProx sieht seine Jobs nicht.',
   veeamNote: 'Seine Jobs werden in Veeam eingerichtet.',
   noJob: 'Kein Job schreibt hierhin.',

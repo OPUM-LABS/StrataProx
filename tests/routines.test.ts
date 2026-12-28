@@ -150,7 +150,12 @@ describe('the list for the handover', () => {
 
   it('has what needs people or VMs after the deployment, and HA only once there are VMs', () => {
     const ids = (p: typeof plan) => onceSteps(p).map((s) => s.id);
-    expect(ids(plan)).toEqual(['operate.firewall-on', 'security.2fa', 'ha.resources']);
+    expect(ids(plan)).toEqual([
+      'operate.firewall-on',
+      'security.2fa',
+      'operate.test-message',
+      'ha.resources',
+    ]);
     const read = (list: unknown[]) =>
       ({ 1: { host: 'pve1', collectedAt: '', live: {}, disks: [], guests: { list } } }) as never;
     const network = planNetwork(config);

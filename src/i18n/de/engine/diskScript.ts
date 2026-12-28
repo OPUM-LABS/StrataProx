@@ -3,7 +3,9 @@ import type { Translation } from '../../types.ts';
 
 export const diskScript: Translation<typeof en> = {
   onlyApp: 'Dieses Skript läuft nur aus StrataProx, das fragt, welche Disks geleert werden.',
-  inCluster: 'Dieser Server ist in einem Cluster: Seine Disks werden von hier nicht mehr geleert.',
+  inCluster:
+    'Dieser Server ist in einem Cluster, dessen Einstellungen sich nicht lesen lassen: Welche Disks dazugehören, ist nicht bekannt, also wird nichts geleert.',
+  kept: '= Nicht angeboten: %s. Sie gehört zu diesem Cluster, oder niemand kann sagen, dass sie es nicht tut.',
   noSystem:
     'Die Disks des laufenden Systems liessen sich nicht sicher erkennen, darum wird nichts geleert.',
   none: '= Keine andere Disk enthält Daten.',

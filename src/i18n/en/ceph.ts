@@ -52,7 +52,7 @@ export const ceph = {
   pools: 'Pools',
   pool: 'Pool',
   copies: 'Copies',
-  copiesOf: (size: number, min: number) => `${size}, works with ${min}`,
+  copiesOf: (size: number, min: number) => (min > 0 ? `${size}, works with ${min}` : String(size)),
   stored: 'Data in it',
   free: 'Still fits',
   trendFull: (when: string) => `If it goes on like this, it is full ${when}.`,

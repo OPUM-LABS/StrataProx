@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   BOM_GROUPS,
@@ -91,6 +91,14 @@ export function OrderView() {
           {wanted.length > 0 && isOrdered(wanted, ticks) ? o.isOrdered : o.count(wanted.length)}
           {config.meta.running && ` ${o.running}`}
         </p>
+        {config.meta.mode === 'existing' && wanted.length > 0 && !isOrdered(wanted, ticks) && (
+          <Button
+            icon={<Check className="h-4 w-4" aria-hidden />}
+            onClick={() => setStep(orderKey(wanted), true)}
+          >
+            {o.allThere}
+          </Button>
+        )}
         {wanted.length > 0 && !prices && (
           <Button variant="ghost" onClick={() => setAsked(true)}>
             {o.enterPrices}

@@ -2,6 +2,13 @@
 export type IsoUrlProblem = 'empty' | 'http' | 'here' | 'invalid';
 
 /** On a new server `localhost` is the server itself, so an ISO with it never reports back. Pure. */
+/** As it is typed, `10.10.10.5:8443`: the new servers reach StrataProx over https in any case. */
+export const withHttps = (text: string): string => {
+  const url = text.trim();
+  const begun = ['https://', 'http://'].some((x) => x.startsWith(url.toLowerCase()));
+  return begun || /^[a-z]+:\/\//i.test(url) ? url : `https://${url}`;
+};
+
 export function isoUrlProblem(text: string): IsoUrlProblem | null {
   const url = text.trim();
   if (url === '') return 'empty';

@@ -238,11 +238,10 @@ describe('the guide through a deployment', () => {
     expect(at(checks[0]!)).toEqual(['connect', 'connect', 'node2']);
     expect(at(...checks)).toEqual(['setup', 'setup', 'node1']);
     expect(at(...checks, setups[0]!)).toEqual(['setup', 'setup', 'node2']);
-    expect(at(...checks, { ...setups[0]!, end: null, result: null })).toEqual([
-      'setup',
-      'running',
-      'node1',
-    ]);
+    // The first one works: the others can follow it by themselves afterwards.
+    const works = { ...setups[0]!, end: null, result: null };
+    expect(at(...checks, works)).toEqual(['setup', 'running', 'node1']);
+    expect(at(...checks, setups[1]!, works)).toEqual(['setup', 'running', 'node1']);
     expect(at(...checks, ...setups)).toEqual(['cluster', 'create', 'node1']);
     expect(at(...checks, ...setups, create)).toEqual(['cluster', 'join', 'node2']);
     expect(at(...checks, ...setups, create, join)).toEqual(['storage', 'services', 'node1']);
@@ -250,6 +249,15 @@ describe('the guide through a deployment', () => {
     // A script that asks does not go on by itself.
     const asks = { ...create, end: null, result: null, question: { id: 1, kind: 'erase' as const, host: 'node1', text: '?' } }; // prettier-ignore
     expect(at(...checks, ...setups, create, join, asks)).toEqual(['storage', 'question', 'node1']);
+    // Everything through, and an old disk is cleared meanwhile: not the end while it asks or works.
+    const clears = { server: 2, step: 'disks' as const, end: null, result: null };
+    const through = [...checks, ...setups, create, join, create];
+    expect(at(...through, clears)).toEqual(['finish', 'running', 'node2']);
+    expect(at(...through, { ...clears, question: { ...asks.question, host: 'node2' } })).toEqual(['finish', 'question', 'node2']); // prettier-ignore
+    // A question left empty: its step is still open, so it is not the end yet.
+    const left = guide({ deployment: deployment([true, true], runs(...checks, ...setups, create, join, create)), machines: both, later: 1 }); // prettier-ignore
+    expect(nowAt(left)).toEqual(['finish', 'leftOut', 'node1']);
+    expect(left.steps.find((s) => s.id === 'storage')!.state).toBe('open');
     // Disks somebody said no to are no fault; a real problem comes first.
     const no = { ...create, leftOut: 2 };
     expect(at(...checks, ...setups, create, join, no)).toEqual(['finish', 'leftOut', 'node1']);

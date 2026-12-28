@@ -19,18 +19,19 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
   bondSwitches,
-  letterOf,
   onlyForMaintenance,
   pairFrom,
   pickedFor,
   pickedIndex,
+  switchIndex,
   THIRD_SWITCH,
 } from '../model/switches.ts';
 import { isRouterDevice, isRouterPair, routerOf, routerOnBoth } from '../model/router.ts';
-import type { ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
+import type { ProjectConfig, SwitchItem, TrafficRole, UplinkSwitch } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
+import { switchWord } from './switchNames.ts';
 
 /**
  * Which switch every uplink port goes to, and what a switch failure does to the cluster.
@@ -299,17 +300,39 @@ export type Severity = 'critical' | 'warning' | 'info';
 export interface FailureEffect {
   severity: Severity;
   text: string;
+  /** Something people use is out of reach, though the guests run on. */
+  cuts?: true;
+  /** Guests are down for a moment: they start again on another server. */
+  restarts?: true;
 }
+
+/**
+ * outage: something stops; partly: the guests run on, something else is out of reach; degraded:
+ * runs with less redundancy; ok: nothing changes.
+ */
+export type SwitchVerdict = 'ok' | 'degraded' | 'partly' | 'outage';
 
 export interface SwitchFailure {
   /** State of every uplink, by link name. */
   links: Record<string, LinkState>;
   /** Members left per link (for "1 of 2"). */
   left: Record<string, number>;
-  /** outage: something stops; degraded: runs with less redundancy; ok: nothing changes. */
-  verdict: 'ok' | 'degraded' | 'outage';
+  verdict: SwitchVerdict;
   effects: FailureEffect[];
 }
+
+/**
+ * A device of the user's own without a cable to a switch that is left; without `down`, one that
+ * hangs on a single switch. Two entries with one name are two cables of one device.
+ */
+export const ownAlone = (
+  config: ProjectConfig,
+  item: SwitchItem,
+  down: readonly number[] = [switchIndex(item.on)],
+): boolean =>
+  !(config.switchFaces?.own ?? []).some(
+    (x) => x.name !== '' && x.name === item.name && !down.includes(switchIndex(x.on)),
+  );
 
 /** What happens when a switch goes down, or several at once, as with their room. */
 export function simulateSwitchFailure(
@@ -335,8 +358,9 @@ export function simulateSwitchFailure(
     return a !== undefined && links[a.link] === 'down' ? a.link : null;
   };
   const effects: FailureEffect[] = [];
-  const add = (severity: Severity, text: string) => {
-    if (!effects.some((e) => e.text === text)) effects.push({ severity, text });
+  const add = (severity: Severity, text: string, cuts = false) => {
+    if (!effects.some((e) => e.text === text))
+      effects.push({ severity, text, ...(cuts && { cuts: true as const }) });
   };
 
   const ceph = hasCeph(config);
@@ -373,21 +397,21 @@ export function simulateSwitchFailure(
   }
 
   link = roleDown('management');
-  if (link) add('warning', t.managementDown(link));
+  if (link) add('warning', t.managementDown(link), true);
   link = roleDown('migration');
-  if (link) add('warning', t.migrationDown(link));
+  if (link) add('warning', t.migrationDown(link), true);
   link = roleDown('backup');
-  if (link) add('warning', t.backupNetworkDown(link));
+  if (link) add('warning', t.backupNetworkDown(link), true);
 
   // External hosts are connected to one switch each (see the diagram).
-  const letter = down.map((i) => letterOf(config, i)).join(', ');
+  const letter = down.map((i) => switchWord(config, i)).join(', ');
   /** What has cables to these switches: cut off, on what is left of them, or not concerned. */
   const reach = (at: readonly number[]): 'cut' | 'left' | 'whole' =>
     at.every((i) => down.includes(i)) ? 'cut' : at.some((i) => down.includes(i)) ? 'left' : 'whole';
   const leftOf = (at: readonly number[]) =>
     at
       .filter((i) => !down.includes(i))
-      .map((i) => letterOf(config, i))
+      .map((i) => switchWord(config, i))
       .join(', ');
   // A NAS or Ethernet SAN with ports on both switches keeps serving; on one, Switch A takes
   // it with it.
@@ -421,10 +445,18 @@ export function simulateSwitchFailure(
   const hosts = backupHosts(config);
   const ways = hosts.map((h) => backupSwitches(config, h));
   const other = ways.find((at) => reach(at) === 'left');
-  if (ways.some((at) => reach(at) === 'cut')) add('warning', t.backupHostDown(letter));
+  if (ways.some((at) => reach(at) === 'cut')) add('warning', t.backupHostDown(letter), true);
   else if (other) add('info', t.backupHostOtherSwitch(leftOf(other)));
 
-  if (managerRoom(config) && reach([managerSwitch(config)]) === 'cut') add('info', t.managerDown);
+  if (managerRoom(config) && reach([managerSwitch(config)]) === 'cut')
+    add('info', t.managerDown, true);
+
+  // What somebody plugged in besides the plan; one with a cable to another switch goes on.
+  const cutOff = (config.switchFaces?.own ?? []).filter((o) => down.includes(switchIndex(o.on)) && ownAlone(config, o, down)); // prettier-ignore
+  const names = [...new Set(cutOff.flatMap((o) => o.name || []))];
+  if (names.length > 0) add('warning', t.ownDown(names.join(', '), letter), true);
+  const nameless = cutOff.filter((o) => !o.name).length;
+  if (nameless > 0) add('info', t.ownNameless(nameless, letter), true);
 
   // What connects the networks: the switch itself, or a device on it.
   const routing = MESSAGES[locale].engine.router;
@@ -453,9 +485,11 @@ export function simulateSwitchFailure(
 
   const verdict = effects.some((e) => e.severity === 'critical')
     ? 'outage'
-    : effects.some((e) => e.severity === 'warning')
-      ? 'degraded'
-      : 'ok';
+    : effects.some((e) => e.cuts)
+      ? 'partly'
+      : effects.some((e) => e.severity === 'warning')
+        ? 'degraded'
+        : 'ok';
   // Most severe first.
   const rank: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
   effects.sort((a, b) => rank[a.severity] - rank[b.severity]);

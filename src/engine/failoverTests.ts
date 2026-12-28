@@ -1,3 +1,4 @@
+import { switchWord } from './switchNames.ts';
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -72,16 +73,17 @@ export function failoverTests(
     switch (s.kind) {
       case 'switch': {
         const letter = letterOf(config, s.index);
+        const word = switchWord(config, s.index);
         add(
           `validate.fail-switch-${letter.toLowerCase()}`,
           s,
-          t.switch.title(letter),
-          t.switch.action(letter),
+          t.switch.title(word),
+          t.switch.action(word),
           [
             ...clusterWatch(mgmtDown(s) ? t.onConsole(host(1)) : t.on(host(1))),
             ...bonds.map((b) => `cat /proc/net/bonding/${b.name}`),
           ],
-          t.switch.recover(letter, rings),
+          t.switch.recover(word, rings),
         );
         break;
       }

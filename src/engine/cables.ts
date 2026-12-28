@@ -3,7 +3,7 @@ import { onEthernet, onHba, planStorages } from '../model/extraStorage.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { CableChoice, CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { actingAsOne } from '../model/switches.ts';
+import { actingAsOne, switchId } from '../model/switches.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
@@ -13,6 +13,7 @@ import {
   dualHomed,
   qdeviceDualHomed,
   routerDual,
+  deviceSwitches,
   storageDualHomed,
 } from './switchFailure.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
@@ -193,6 +194,51 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
   return out;
 }
 
+/** The speed of each port of a switch, in their order; null while nobody has said them. */
+function portSpeeds(config: ProjectConfig, index: number): NicSpeed[] | null {
+  const face = config.switchFaces?.faces[switchId(index)];
+  if (!face) return null;
+  const all = face.groups.flatMap((g) => Array.from({ length: g.count }, () => g.speed));
+  return all.map((speed, i) => face.speeds?.[String(i + 1)] ?? speed);
+}
+
+/**
+ * The cables between two switches: as fast as the fastest server port, as long as both switches
+ * have ports for that. Plugged into slower ones, or with the fast ones taken by the servers, they
+ * are of the speed of those ports: a faster cable would only cost more.
+ */
+function peerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
+  const top = fastestToSwitch(plan);
+  const gbps = (s: NicSpeed) => NIC_SPEED_GBPS[s];
+  const { switches } = switchPortPlan(config, plan);
+  const devices = deviceCables(config, plan).flatMap((r) => {
+    const at = r.device === 'router' ? [] : deviceSwitches(config, r.device!, r.count, r.storage);
+    return Array.from({ length: at.length ? r.count : 0 }, (_, i) => ({ speed: r.speed, on: at[i % at.length]! })); // prettier-ignore
+  });
+  let speed = top;
+  for (const index of new Set(peerPairs(config).flat())) {
+    const ports = portSpeeds(config, index);
+    if (!ports) continue;
+    const place = config.switchFaces?.faces[switchId(index)]?.place ?? {};
+    const put = Object.entries(place).flatMap(([key, n]) => key.startsWith('peer/') ? (ports[n - 1] ?? []) : []); // prettier-ignore
+    const needs = [
+      ...(switches.find((s) => s.index === index)?.rows ?? []).map((r) => r.speed),
+      ...devices.filter((d) => d.on === index).map((d) => d.speed),
+    ];
+    const room = (s: NicSpeed) =>
+      ports.filter((p) => gbps(p) >= gbps(s)).length - needs.filter((n) => gbps(n) >= gbps(s)).length; // prettier-ignore
+    const possible =
+      put.length > 0 ? put : [...new Set(ports)].filter((s) => room(s) >= PEER_CABLES);
+    if (possible.length === 0) continue;
+    const here =
+      put.length > 0
+        ? possible.reduce((a, b) => (gbps(b) < gbps(a) ? b : a))
+        : possible.reduce((a, b) => (gbps(b) > gbps(a) ? b : a));
+    if (gbps(here) < gbps(speed)) speed = here;
+  }
+  return speed;
+}
+
 /** Every Ethernet cable of the plan, those of a kind for one purpose together. */
 export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
   const out = new Map<string, CableRun>();
@@ -227,7 +273,7 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
   const choice = (key: string) => config.order?.cables?.[key];
   const peers = peerPairs(config).length;
   if (peers > 0 && plan.links.some((l) => !l.purposes.includes('unused'))) {
-    const speed = choice('peer')?.speed ?? fastestToSwitch(plan);
+    const speed = choice('peer')?.speed ?? peerSpeed(config, plan);
     add({ use: 'peer', key: 'peer', count: peers * PEER_CABLES, speed, cable: cableOf(config, speed, choice('peer')) }); // prettier-ignore
   }
   // BMCs and management ports are RJ45.

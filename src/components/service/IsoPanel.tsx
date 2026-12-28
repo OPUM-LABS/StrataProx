@@ -1,4 +1,4 @@
-import { isoUrlProblem } from '../../lib/isoUrl.ts';
+import { isoUrlProblem, withHttps } from '../../lib/isoUrl.ts';
 import { Download, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
@@ -51,7 +51,8 @@ export function IsoPanel({
   const [edited, setEdited] = useState<string | null>(null);
   // One that only this computer reaches, or without encryption, is no use to a new server.
   const here = isoUrlProblem(window.location.origin) === null ? window.location.origin : '';
-  const url = edited ?? (installAddress ? `https://${installAddress}` : here);
+  const typed = edited ?? (installAddress ? `https://${installAddress}` : here);
+  const url = withHttps(typed);
   const setUrl = setEdited;
   const [vlan, setVlan] = useState('');
   const [sending, setSending] = useState(false);
@@ -240,9 +241,9 @@ export function IsoPanel({
                 <input
                   id={id}
                   aria-describedby={hint}
-                  placeholder="https://"
+                  placeholder={`https://192.0.2.5${window.location.port && `:${window.location.port}`}`}
                   className={`${inputClass} font-mono`}
-                  value={url}
+                  value={typed}
                   onChange={(e) => setUrl(e.target.value)}
                 />
               )}

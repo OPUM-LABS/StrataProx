@@ -236,6 +236,48 @@ describe('clearing them', SCRIPT_TEST, () => {
     expect([r.code, r.asked, box.log()]).toEqual([1, null, []]);
   });
 
+  it('offers in a cluster only what belongs to none of its storages', async () => {
+    let said = '';
+    const asked = async (files: Record<string, string>, lvs?: string) => {
+      box = diskSandbox(server());
+      for (const [path, text] of Object.entries({ 'etc/pve/corosync.conf': '', ...files }))
+        box.put(path, text);
+      if (lvs !== undefined) box.stub('lvs', lvs);
+      const r = await box.apply(script, () => '');
+      said = r.out;
+      const list = r.asked && usedDisksOf(r.asked.slice('disks:pve1 '.length));
+      box.done();
+      return list && list.map((d) => d.name);
+    };
+    const none = { 'etc/pve/storage.cfg': 'dir: local\n\tpath /var/lib/vz\n' };
+    expect(await asked(none)).toEqual(['sdc', 'sdd', 'sde']);
+    // An OSD can be down: with Ceph there, what looks like one is never offered.
+    expect(await asked({ ...none, 'etc/pve/ceph.conf': '[global]\n' })).toEqual(['sdc', 'sde']);
+    expect(said).toContain('Not offered: sdd.');
+    // One of an earlier cluster names the ID of that one, and only then it is.
+    const ours = { ...none, 'etc/pve/ceph.conf': '[global]\n\tfsid = 11111111-aaaa\n' };
+    const osd = (fsid: string, on = 'sdd') =>
+      `printf '%s\\n' '  /dev/${on}(0) ceph.block_device=/dev/x,ceph.cluster_fsid=${fsid},ceph.type=block'`;
+    expect(await asked(ours, osd('22222222-bbbb'))).toEqual(['sdc', 'sdd', 'sde']);
+    expect(await asked(ours, osd('11111111-aaaa'))).toEqual(['sdc', 'sde']);
+    // Not said, said of another disk, a second volume of ours, or no ID to compare with.
+    for (const lvs of [
+      osd(''),
+      osd('22222222-bbbb', 'sdd10x'),
+      osd('22222222-bbbb', 'sdg'),
+      `${osd('22222222-bbbb')}; ${osd('11111111-aaaa')}`,
+    ])
+      // prettier-ignore
+      expect(await asked(ours, lvs)).toEqual(['sdc', 'sde']);
+    expect(await asked({ ...none, 'etc/pve/ceph.conf': '[global]\n' }, osd('22222222-bbbb'))).toEqual(['sdc', 'sde']); // prettier-ignore
+    // A pool that a storage names, though it is not imported now.
+    const pool = { 'etc/pve/storage.cfg': 'zfspool: vm-zfs\n\tpool tank\n' };
+    expect(await asked(pool)).toEqual(['sdd', 'sde']);
+    // Without the settings of the cluster it is not known, so nothing is.
+    expect(await asked({})).toBeNull();
+    box = diskSandbox(server());
+  });
+
   it('has nothing to ask when no disk holds data', async () => {
     box = diskSandbox(zfsRoot({ sdc: disk('S2') }));
     const r = await box.apply(renderDiskScript('pve1', 'de'), () => 'sdc');
@@ -256,6 +298,8 @@ describe('when the step is there', () => {
     expect(oldDisks([run(2, { step: 'setup', apply: true }), check], 1)).toEqual(['sdc']);
     expect(oldDisks([run(2, { step: 'disks', apply: true, usedDisks: [] }), check], 1)).toEqual([]);
     expect(oldDisks([run(2, { step: 'join', apply: true }), check], 1)).toEqual([]);
+    // The cluster script left it alone, as it was not empty: then it can still be cleared.
+    expect(oldDisks([run(2, { step: 'join', apply: true }), check], 1, ['3 of 4 (NVMe). Not empty: sdc (X)'])).toEqual(['sdc']); // prettier-ignore
     expect(
       oldDisks([run(2, { step: 'cluster', apply: true, result: 'failed' }), check], 1),
     ).toEqual([]);

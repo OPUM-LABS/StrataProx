@@ -63,7 +63,7 @@ describe('two sites (v1.12 item 5)', () => {
     const c = sites(2, 2, { cluster: { qdevice: 'available' } });
     for (const site of [0, 1] as const) {
       const sim = siteDown(c, site);
-      expect(sim.verdict).toBe('degraded');
+      expect(sim.verdict).toBe('restart');
       expect(sim.effects.map((e) => e.text).join(' ')).toContain('3 of 5 votes remain');
     }
     expect(hit(c, 'quorum.site-loss')).toBeUndefined();
@@ -81,7 +81,7 @@ describe('two sites (v1.12 item 5)', () => {
 
   it('3+2 survives losing B but not A', () => {
     const c = sites(3, 2);
-    expect(siteDown(c, 1).verdict).toBe('degraded');
+    expect(siteDown(c, 1).verdict).toBe('restart');
     const a = siteDown(c, 0);
     expect(a.verdict).toBe('outage');
     expect(a.effects.map((e) => e.text).join(' ')).toContain('Only 2 votes remain');
@@ -101,7 +101,7 @@ describe('two sites (v1.12 item 5)', () => {
       storage: { sanMirror: { mode: 'single', vendor: 'other', witness: true } },
     });
     expect(siteDown(single, 0).verdict).toBe('outage');
-    expect(siteDown(single, 1).verdict).toBe('degraded');
+    expect(siteDown(single, 1).verdict).toBe('restart');
     expect(hit(single, 'storage.sites-single-array')?.severity).toBe('warning');
   });
 

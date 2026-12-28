@@ -1,3 +1,4 @@
+import { switchWord } from '../../engine/switchNames.ts';
 import { Cable, TriangleAlert, WandSparkles } from 'lucide-react';
 import { portCable } from '../../engine/cables.ts';
 import {
@@ -13,7 +14,7 @@ import type { NetworkPlan, PlanNic } from '../../engine/networkGenerator.ts';
 import { meshHasRoom, moveNetwork, movePort, pairMode, portCards, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
 import { switchCabling, switchesOf } from '../../engine/switchFailure.ts';
 import { withPortsOn, withThirdLikeOthers } from '../../model/switchEdit.ts';
-import { allSwitches, bondSwitches, canLacp, fitsMaintenance, lacpAcross, letterOf, networkSwitches, onlyForMaintenance, pairFrom, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
+import { allSwitches, bondSwitches, canLacp, fitsMaintenance, lacpAcross, networkSwitches, onlyForMaintenance, pairFrom, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { portViews, type PortView } from '../../engine/perServer.ts';
 import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -421,7 +422,7 @@ function CardFacts({
   const speeds = [...new Set(ports.map((p) => t.common.num(NIC_SPEED_LABEL[p.speed])))];
   const both = link.bondMode === '802.3ad';
   const reached = switchesOf(cabling, link.name);
-  const letters = (list: readonly number[]) => list.map((i) => letterOf(config, i)).join(' + ');
+  const letters = (list: readonly number[]) => list.map((i) => switchWord(config, i)).join(' + ');
   const goes = s.toSwitch(letters(reached), reached.length);
   const there = allSwitches(config);
   const inUse = !link.purposes.includes('unused');

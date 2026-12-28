@@ -73,6 +73,7 @@ import {
   chosenPath,
   FIRST_START,
   firstStart,
+  fromIso,
   isoAgain,
   toInstall,
   type InstallState,
@@ -94,6 +95,9 @@ import { DeployGuide } from './DeployGuide.tsx';
 import { Track } from '../ui/GuidePart.tsx';
 import type { Install } from './useInstallState.ts';
 import { asRunByApp } from '../../lib/scriptOutput.ts';
+import { SameWay } from './SameWay.tsx';
+import { answersItself, canFollow } from '../../lib/sameWay.ts';
+import { sameQuestion, type SameQuestion } from '../../lib/sameWay.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
 import { goToGuide } from '../../lib/scroll.ts';
 import { goToSection } from '../../lib/sections.ts';
@@ -117,9 +121,15 @@ type Act = DeploymentLink['act'];
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
 const NO_MACHINES: InstallMachine[] = [];
 const NO_HOSTS: string[] = [];
+const NO_ANSWERS = {};
 /** Sends what changed here first, so the service makes the scripts from the newest copy. */
 const sent = async () => {
   await serviceProjects()?.pass();
+};
+/** The project as it is now, once what was read is in it. */
+const projectSent = async () => {
+  await sent();
+  return projectNow();
 };
 
 /**
@@ -372,11 +382,25 @@ function Started({
     if (checked > 0 && !answered && path) updateInstall(installChoice(path));
   }, [checked, answered, path, updateInstall]);
   const restore = useProject((s) => canRestore(s));
-  const already = serverState(config) === 'installed';
+  // Installed from here, they are of course installed by now: the steps still count as they did.
+  const already = serverState(config) === 'installed' && !fromIso(machines);
   const facts = useProject((s) => s.servers);
   const gone = leftCluster(state, Object.values(facts));
+  // A question left empty is no problem for the script, but its step of the plan is still open.
+  const plan = useDeploymentPlan();
+  const ticks = useProject((s) => s.checklistState);
+  const through = deployProgress(state).every((p) => p.stage === 'done') && toRead(state).length === 0; // prettier-ignore
+  const later = through
+    ? plan.cluster.filter((s) => s.kind === 'script' && !isDone(ticks, s.key)).map((s) => s.title)
+    : NO_HOSTS;
+  /** Servers that are set up like the first one, without anybody clicking. */
+  const [going, setGoing] = useState<readonly number[]>([]);
+  const said = choices.answers ?? NO_ANSWERS;
   const guide = deployGuide({
-    deployment: state,
+    deployment: {
+      ...state,
+      runs: state.runs.map((r) => (answersItself(r, going, said) ? { ...r, question: null } : r)),
+    },
     path,
     already,
     password,
@@ -385,6 +409,7 @@ function Started({
     iso,
     restore,
     gone,
+    later: later.length,
     now: checked,
   });
   // The installer pins the host key by itself: then the server below is ready to connect.
@@ -449,6 +474,10 @@ function Started({
   );
   const backupStage = backup && backupProgress(backup, state.runs);
   const { allDone, action, host } = guide;
+  /** What is next can be done together with the others: the offer stands above the servers. */
+  const offered =
+    going.length === 0 &&
+    canFollow(state, progress.map((p) => p.stage), said).some((s) => s.hostname === host); // prettier-ignore
   const last = guide.steps.length;
   const inInstall = guide.steps.find((s) => s.state === 'now')?.id === 'install';
   const target =
@@ -464,7 +493,12 @@ function Started({
             ? { section: 'deploy-auto', part: action }
             : {
                 section: 'deploy-servers',
-                part: action === 'machines' || action === 'assign' ? 'machines' : `host ${host}`,
+                part:
+                  action === 'machines' || action === 'assign'
+                    ? 'machines'
+                    : offered
+                      ? 'same'
+                      : `host ${host}`,
               };
   const missing =
     path === 'iso' ? toInstall(state.servers, guide.installed, machines, checked) : null;
@@ -544,6 +578,16 @@ function Started({
             </Button>
           </Banner>
         )}
+        <SameWay
+          state={state}
+          stages={progress.map((p) => p.stage)}
+          reading={reading}
+          answers={said}
+          going={going}
+          onGoing={setGoing}
+          text={projectSent}
+          act={act}
+        />
         {missing && (
           <NewMachines
             deployment={state}
@@ -560,6 +604,8 @@ function Started({
             firstHost={state.servers[0]!.hostname}
             first={i === 0}
             leftOn={i === 0 ? leftOn : undefined}
+            later={i === 0 ? later : undefined}
+            onSaid={(q, yes) => choose({ answers: { ...choices.answers, [q]: yes } })}
             restore={restore}
             canClear={
               canClearDisks(config) &&
@@ -645,6 +691,25 @@ function Started({
         <p className="text-sm">
           {guide.steps.some((x) => x.state === 'open') ? t.order.allRan : t.order.allDone}
         </p>
+        {allDone && later.length > 0 && (
+          <Banner tone="warning" title={t.order.laterTitle(later.length)}>
+            <ul className="list-disc pl-5">
+              {later.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+            <p className="mt-1">{t.order.laterText}</p>
+            <Button
+              className="mt-2"
+              onClick={() => {
+                goToSection('deploy-servers');
+                goToGuide(`host ${state.servers[0]!.hostname}`);
+              }}
+            >
+              {t.order.toFirst(state.servers[0]!.hostname)}
+            </Button>
+          </Banner>
+        )}
         {allDone && <Finish link={link} state={state} act={act} />}
       </FormSection>
       {/* Before that it can only be broken off. */}
@@ -682,6 +747,8 @@ function ServerCard({
   server: s,
   firstHost = '',
   leftOn = NO_HOSTS,
+  later = NO_HOSTS,
+  onSaid,
   first,
   restore = false,
   backup = false,
@@ -696,7 +763,7 @@ function ServerCard({
   onMachine,
   elsewhere = false,
   starting: startLeft = 0,
-  fromIso = false,
+  fromIso: installedHere = false,
   isoIn = false,
   keyMissing = false,
   gone = false,
@@ -712,6 +779,10 @@ function ServerCard({
   firstHost?: string;
   /** Servers with disks somebody left out, for the one that runs the script. */
   leftOn?: string[];
+  /** Steps of the plan its script left open, for example a password; for the same one. */
+  later?: readonly string[];
+  /** An answer to a question that the other servers are asked too. */
+  onSaid?: (question: SameQuestion, yes: boolean) => void;
   first: boolean;
   /** The guests of a lost cluster come back, by a script on the first server. */
   restore?: boolean;
@@ -809,6 +880,7 @@ function ServerCard({
     ...(inSetup.length > 0 ? [order.open(inSetup.map((o) => order.parts[o]))] : []),
     ...(p.open?.includes('firewall') ? [order.firewallOff] : []),
     ...(p.disks ? [order.leftOut(p.disks, leftOn.join(', '))] : []),
+    ...(later.length > 0 && !p.left?.services ? [order.later(later.join(', '))] : []),
   ];
   const status = gone
     ? order.gone
@@ -871,7 +943,7 @@ function ServerCard({
     </Button>
   );
   /** The dry run, and next to it the real one once the dry run has worked. */
-  const old = backup ? [] : oldDisks(runs, s.index);
+  const old = backup ? [] : oldDisks(runs, s.index, p.missing);
   // In the cluster they cannot be cleared here any more, so this is the last moment to say so.
   const withOld = (question: string) =>
     old.length > 0 && canClear
@@ -1122,7 +1194,7 @@ function ServerCard({
       {installed && unknown && !starting && s.fingerprint && !running && found === null && (
         <PasswordInstall
           title={t.servers.password.title(s.hostname || s.address)}
-          why={fromIso ? t.servers.password.fromIso : t.servers.password.first}
+          why={installedHere ? t.servers.password.fromIso : t.servers.password.first}
           without={t.servers.password.without}
           open={open}
           onRun={async (password) => {
@@ -1146,7 +1218,11 @@ function ServerCard({
             backup &&
             p.left &&
             script('backup', t.servers.backup, names.backup)}
-          {connected && !nextStep && first && p.left?.services && clusterScript()}
+          {connected &&
+            !nextStep &&
+            first &&
+            (p.left?.services || later.length > 0) &&
+            clusterScript()}
           {/* What was refused is made up for here, whatever its next step is. */}
           {connected && setupLeft && script('setup', t.servers.setup, names.setup)}
           {connected && nextStep === 'setup' && script('setup', t.servers.setup, names.setup)}
@@ -1194,7 +1270,11 @@ function ServerCard({
               nextStep !== 'setup' &&
               !setupLeft &&
               script('setup', t.servers.setup, names.setup)}
-            {first && p.stage === 'done' && !p.left?.services && clusterScript()}
+            {first &&
+              p.stage === 'done' &&
+              !p.left?.services &&
+              later.length === 0 &&
+              clusterScript()}
             {restore &&
               first &&
               p.stage === 'done' &&
@@ -1247,7 +1327,13 @@ function ServerCard({
           waiting={last.waiting}
           named={named.includes(`${last.n} ${last.question.host}`)}
           onNamed={(host) => setNamed((all) => [...all, `${last.n} ${host}`])}
-          onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
+          onAnswer={(id, text) => {
+            const q = last.question!;
+            const known =
+              last.step === 'setup' && q.kind === 'confirm' ? sameQuestion(q.text) : null;
+            if (known) onSaid?.(known, text === 'y');
+            return act(() => answerQuestion(s.index, id, text));
+          }}
         />
       )}
       {read &&
@@ -1709,7 +1795,7 @@ function Run({
                 onScroll={follows}
                 className="max-h-96 overflow-auto bg-white dark:bg-slate-900 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
               >
-                <ScriptSummary text={asRunByApp(text)} />
+                <ScriptSummary text={asRunByApp(text)} going={!ended} />
               </div>
             )}
           </>

@@ -1,3 +1,4 @@
+import { backupsAway } from '../../model/backupTargets.ts';
 import { OWN_REALM, peopleOf, sourcesOf } from '../../model/people.ts';
 import { storageTargets, usesPbs } from '../../model/backupTargets.ts';
 import { textBlocks } from '../../lib/textBlocks.ts';
@@ -73,7 +74,7 @@ import {
 } from '../perServer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
-import { evaluate } from '../rulesEngine.ts';
+import { evaluate, type Finding } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, likelyHours, migrationTb, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
@@ -83,7 +84,7 @@ import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { CLUSTER_FW_PATH } from '../firewall.ts';
-import { switchCount } from '../switchFailure.ts';
+import { switchCount, ownAlone } from '../switchFailure.ts';
 import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } from '../../model/switches.ts'; // prettier-ignore
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
 import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
@@ -655,7 +656,22 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   if (open.has('switches')) add(t.switch, 'unknown', r.switchUnknown);
   else if (sw === 'outage' || count === 1)
     add(what, 'stop', t.switchStop, count > 1 && switchReasons(config, plan, locale));
-  else add(what, 'none', t.switchNone);
+  else {
+    // What people would notice though the virtual machines run on.
+    const cut = networkSwitches(config).map((index) =>
+      simulateFailure(config, plan, { kind: 'switch', index }, locale),
+    );
+    const management = plan.assignments.find((a) => a.role === 'management')?.link;
+    const names = [...new Set((config.switchFaces?.own ?? []).flatMap((o) => (o.name && ownAlone(config, o) ? o.name : [])))]; // prettier-ignore
+    add(
+      what,
+      'none',
+      t.switchNone,
+      cut.some((s) => management !== undefined && s.links[management] === 'down') &&
+        t.switchManagement,
+      names.length > 0 && t.switchOwn(names.join(', ')),
+    );
+  }
 
   if (isMetro(storage))
     add(
@@ -806,8 +822,8 @@ function backup({
     t.offsite,
     known(
       'offsite',
-      b.offsiteCopy || (usesPbs && b.pbsPlacement === 'remote')
-        ? t.offsitePlace[config.rooms.offsite]
+      backupsAway(config)
+        ? t.offsitePlace[b.offsiteCopy ? config.rooms.offsite : 'external']
         : yes(false),
     ),
   ]);
@@ -1168,13 +1184,14 @@ function handover(c: Context): Block[] {
   const licences = config.backup.repository === 'enterprise';
   const given = [
     running ? r.docs : t.given.docs,
-    t.given.project,
+    // The package has them only as long as they are what will be set up.
+    running || project.deployed?.complete ? t.given.projectOnly : t.given.project,
     t.given.passwords,
     ...(config.security.admins.length ? [t.given.accounts] : []),
     ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
     ...(licences ? [t.given.licences] : []),
     ...(config.windows.vms ? [t.given.windows] : []),
-    t.given.routines,
+    plan.derived.hasBackup ? t.given.routines : t.given.routinesOnly,
     t.given.contacts,
   ];
   return [
@@ -1224,6 +1241,12 @@ function handover(c: Context): Block[] {
   ];
 }
 
+/** What the page lists under a finding stands in its sentence. */
+const detailOf = (f: Finding): string =>
+  f.detail.endsWith(':') && f.items.length > 0
+    ? `${f.detail} ${f.items.map((i) => i.name).join(', ')}.`
+    : f.detail;
+
 function risks({ evaluation, locale, level }: Context): Block[] {
   const t = MESSAGES[locale].engine;
   const { review } = MESSAGES[locale].health;
@@ -1235,7 +1258,7 @@ function risks({ evaluation, locale, level }: Context): Block[] {
       kind: 'list',
       items: accepted.map((f): Rich => [
         { text: f.title, bold: true },
-        ...(level === 'overview' ? [] : [{ text: ' — ' }, ...rich(f.detail)]),
+        ...(level === 'overview' ? [] : [{ text: ' — ' }, ...rich(detailOf(f))]),
         // The reason is the user's own text, so no marks are read in it.
         { text: ` ${t.markdown.reason}: ` },
         { text: f.acceptance?.reason ?? '', italic: true },
@@ -1534,7 +1557,7 @@ function review({ config, evaluation, locale, open: asked }: Context): Block[] {
       items: found.map((f): Rich => [
         { text: f.title, bold: true },
         { text: ' — ' },
-        ...rich(f.detail),
+        ...rich(detailOf(f)),
         ...(f.docs ? [{ text: ' (' }, { text: t.docs, href: f.docs }, { text: ')' }] : []),
       ]),
     });

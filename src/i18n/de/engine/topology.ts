@@ -80,6 +80,7 @@ export const topology: Translation<typeof en> = {
     building: 'Anderer Raum im Gebäude',
     external: 'Extern',
   },
+  ups: (n, va) => `${n === 1 ? 'USV' : `${n} USV`}${va && ` ${va} VA`}`,
   siteLabel: (letter, servers) => `Raum ${letter} · ${servers} Server`,
   sanMetroTitle: (side) => `SAN ${side}`,
   sanMirror: 'Spiegel',
@@ -156,6 +157,9 @@ export const topology: Translation<typeof en> = {
     verdict: {
       ok: 'Nichts fällt aus: alles läuft weiter.',
       degraded: 'Alles läuft weiter, mit weniger Redundanz oder Reserve.',
+      partly:
+        'Die Gäste laufen weiter, aber etwas ist nicht erreichbar, bis das ausgefallene Teil wieder läuft.',
+      restart: 'Kurzer Unterbruch: Die Gäste der ausgefallenen Server starten auf den anderen neu.',
       outage: 'Ausfall: Einige Dienste stehen, bis das ausgefallene Teil wieder läuft.',
     },
     vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,
@@ -180,6 +184,9 @@ export const topology: Translation<typeof en> = {
     oobLost: (ports) => `Kein Out-of-Band-Zugang mehr zu: ${ports}.`,
     qdeviceOtherSwitch: (letter) =>
       `Das QDevice behält seine Stimme über seine NIC an Switch ${letter}.`,
+    ownDown: (names, sw) => `Ohne Verbindung, weil nur an Switch ${sw}: ${names}.`,
+    ownNameless: (n, sw) =>
+      `${n} ${n === 1 ? 'weiteres Gerät' : 'weitere Geräte'} an Switch ${sw} ${n === 1 ? 'verliert seine' : 'verlieren ihre'} Verbindung.`,
     managerDown:
       'Der Datacenter Manager ist nicht erreichbar: Die Cluster laufen weiter, nur die gemeinsame Übersicht fehlt.',
     backupHostDown: (letter) =>
@@ -242,6 +249,8 @@ export const topology: Translation<typeof en> = {
       downNoServers: (site) => `${site} ist ausgefallen; darin steht kein Server.`,
       switchesDown: (site, other) =>
         `Alle Switches stehen in Raum ${site}: Die Server in Raum ${other} verlieren das Netz und einander, und der Cluster steht.`,
+      allSwitchesDown: (site) =>
+        `Auch alle Switches stehen in Raum ${site}: In den anderen Räumen hat nichts mehr ein Netz.`,
       switchDown: (sw, site, other) =>
         `Switch ${sw} steht in Raum ${site} und fällt mit ihm aus: Die übrigen Server laufen nur noch über Switch ${other}, ohne Redundanz.`,
       qdeviceDown: (site) =>

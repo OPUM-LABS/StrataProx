@@ -1,3 +1,4 @@
+import type { SameAnswers } from './sameWay.ts';
 import { STORAGE_PREFIX } from './appInfo.ts';
 
 /**
@@ -6,6 +7,8 @@ import { STORAGE_PREFIX } from './appInfo.ts';
  */
 export interface GuideChoices {
   ownDhcp: boolean;
+  /** What was said to the questions of the setup script, for the servers planned alike. */
+  answers?: SameAnswers;
 }
 
 const KEY = `${STORAGE_PREFIX}:guide`;
@@ -16,7 +19,8 @@ export function readChoices(of: string): GuideChoices {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     const c = all[of] as Partial<GuideChoices> | undefined;
-    return { ownDhcp: c?.ownDhcp === true };
+    const said = Object.entries(c?.answers ?? {}).filter(([, v]) => typeof v === 'boolean');
+    return { ownDhcp: c?.ownDhcp === true, ...(said.length > 0 && { answers: Object.fromEntries(said) }) }; // prettier-ignore
   } catch {
     return NONE;
   }

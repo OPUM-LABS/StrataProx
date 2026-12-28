@@ -2,6 +2,9 @@ import { MESSAGES } from '../../i18n/messages.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { HELPERS, type HelpPlace, type ProjectConfig } from '../../model/schema.ts';
+import { hasBackup } from '../../model/backupTargets.ts';
+import { deviceName, nameableDevices } from '../../model/naming.ts';
+import { deviceLabel } from '../deviceList.ts';
 import { planDevices } from '../addressPlan.ts';
 import { allNodes, roleIp } from '../networkRenderer.ts';
 import { oobPlan } from '../oobPlan.ts';
@@ -249,6 +252,25 @@ const central = ({ config }: Context) =>
     (p) => holdsDisks(p) && (p.kind === 'shared-block' || p.kind === 'shared-file'),
   );
 
+/** What stands beside the servers and the switches, by name: only what this installation has. */
+const beside = ({ config, locale }: Context): string[] =>
+  nameableDevices(config)
+    .filter(
+      (d) =>
+        ['qdevice', 'nas', 'san', 'veeam'].includes(d.type) ||
+        (d.type === 'pbs' && config.backup.pbsPlacement === 'dedicated') ||
+        (d.type === 'pdm' && config.manager?.place === 'own'),
+    )
+    // The central storage has a line of its own.
+    .filter(
+      (d) =>
+        !planStorages(config).some(
+          (p) => holdsDisks(p) && (d.key === `nas-${p.id}` || d.key.startsWith(`san-${p.id}`)),
+        ),
+    ) // prettier-ignore
+    .map((d) => deviceName(config, d.key) ?? deviceLabel(config, d.key, locale));
+const withUps = (c: Context) => c.open.has('ups') || c.config.power.ups !== 'none';
+
 /** The services with their guests, as they start. */
 const served = ({ project }: Context): string[] =>
   startOrder(project.services ?? [])
@@ -264,7 +286,10 @@ export function off(c: Context): Block[] {
     text(t.intro),
     steps([
       ...(served(c).length > 0 ? [t.services([...served(c)].reverse().join(', '))] : []),
-      t.guests(withHa(c)),
+      t.guests(
+        withHa(c),
+        c.config.backup.solution !== 'none' && c.config.backup.pbsPlacement === 'vm',
+      ),
       t.check,
       ...(ceph ? [t.cephFlag] : []),
       !cluster
@@ -275,7 +300,7 @@ export function off(c: Context): Block[] {
             ? t.serversMonitor
             : t.serversLast(some(last)),
       ...(central(c) ? [t.storage] : []),
-      t.rest,
+      t.rest(some(beside(c)), withUps(c)),
     ]),
   ];
 }
@@ -288,9 +313,9 @@ export function on(c: Context): Block[] {
   const guests = starts(c, new Set(guestOrder(c.project.services ?? [])));
   const router = routerOf(c.config);
   const items: string[] = [
-    (central(c) ? t.networkStorage : t.network)(c.open.has('ups') || c.config.power.ups !== 'none'),
+    (central(c) ? t.networkStorage : t.network)(withUps(c)),
     ...(router && isRouterDevice(router) ? [t.router[router.kind]] : []),
-    t.others,
+    ...(beside(c).length > 0 ? [t.others(some(beside(c)))] : []),
     cluster ? (ceph && withoutMonitor(c)?.length !== 0 ? t.serversMonitor : t.servers) : t.server,
     ...(cluster ? [t.majority(quorum, expectedVotes)] : []),
     ...(ceph ? [t.ceph, t.cephFlag] : []),
@@ -305,7 +330,7 @@ export function on(c: Context): Block[] {
         ]
           .filter(Boolean)
           .join(' '),
-    t.check,
+    t.check(hasBackup(c.config)),
   ];
   return [steps(items)];
 }

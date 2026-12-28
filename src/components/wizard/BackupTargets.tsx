@@ -1,3 +1,5 @@
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { ArrowDown, ArrowRight, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
@@ -21,6 +23,7 @@ import {
   pbsJobs,
   pbsStorageId,
   storageTargets,
+  productAway,
   usesOther,
   usesPbs,
   usesVeeam,
@@ -162,7 +165,10 @@ function Pbs() {
             }))}
           />
         </div>
-        <DeviceAddress kind="pbs" field="backup.pbsAddress" />
+        <div className="flex flex-col gap-1.5">
+          <DeviceAddress kind="pbs" field="backup.pbsAddress" />
+          <BackupWay />
+        </div>
         <Field label={b.size} hint={b.sizeHint} field="backup.pbsDiskTb">
           {(input, hint) => (
             <ValidatedInput
@@ -356,6 +362,7 @@ function Other() {
   const change = useProject((s) => s.changeBackup);
   const update = useProject((s) => s.updateBackup);
   const product = useProject((s) => s.config.backup.product ?? '');
+  const away = useProject((s) => s.config.backup.productAway === true);
   const t = useT();
   const b = t.backups;
   const w = t.wizard.backup;
@@ -380,9 +387,29 @@ function Other() {
             />
           )}
         </Field>
+        <Toggle
+          field="backup.productAway"
+          label={w.productAway}
+          description={w.productAwayHint}
+          checked={away}
+          onChange={(on) => update({ productAway: on || undefined })}
+        />
       </PanelRow>
     </TargetCard>
   );
+}
+
+/** Over which ports the backups go, where these are slow: with much data the night gets too short. */
+function BackupWay() {
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
+  const t = useT();
+  if (config.backup.pbsPlacement === 'remote') return null;
+  const at = (['backup', 'management'] as const).flatMap((role) => plan.assignments.filter((a) => a.role === role))[0]; // prettier-ignore
+  const link = plan.links.find((l) => l.name === at?.link);
+  if (!link || link.gbps >= 10) return null;
+  const speed = t.common.num(NIC_SPEED_LABEL[link.members[0]!.speed]);
+  return <p className={muted}>{t.backups.way(link.name, speed)}</p>;
 }
 
 /** The copy elsewhere, or the way to one. */
@@ -396,7 +423,7 @@ function Offsite() {
   const pbs = usesPbs(config);
   if (!backup.offsiteCopy) {
     // Another place already: a copy of it is a choice, nothing that is missing.
-    const quiet = pbs && !usesVeeam(config) && backup.pbsPlacement === 'remote';
+    const quiet = productAway(config) || (pbs && !usesVeeam(config) && backup.pbsPlacement === 'remote'); // prettier-ignore
     return (
       <div
         data-field="backup.offsiteCopy"

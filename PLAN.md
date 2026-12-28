@@ -1126,6 +1126,18 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What the testers of round 7 found** (2026-12-28; four agents on the test course, one of them only
+  designing for a day). _Failures:_ the headline says when management or a device of the user's own is
+  cut off, and switches have their own names everywhere (`engine/switchNames.ts`). _Deployment:_ once one
+  server is set up, the others follow with the same answers (`lib/sameWay.ts`); the page stays where it
+  is while scripts run; what is left open or still asks is never “the end”; it notices what somebody
+  started in another browser; old disks can also be cleared after joining, never one of this cluster's;
+  the number of steps stays the same. _Handover:_ ticks by hand can be taken back until it is signed, a
+  test message is a step of its own, and the emergency sheet names only what is there. _Design:_ port
+  tables name VLAN and the port at the other end, faster ports keep the storage on them, an unused
+  network's ID follows its VLAN, another backup product can stand in another building, “What changed”
+  lists every setting. _Drawing:_ larger in the full view with a zoom, racks, UPS and rooms, ports at
+  their real place, and a saved picture with name and day.
 - ✅ **A new look for the main drawing** (2026-12-28). The devices look like their fronts
   (`engine/topologyFront.ts`): a switch has a lit port for every cable that goes into it, those of a
   network together and its line leaving from them; a server has its boot disks and those of its

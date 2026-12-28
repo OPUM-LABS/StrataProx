@@ -29,7 +29,7 @@ describe('failure simulations', () => {
   describe('a server fails', () => {
     it('keeps quorum with three servers, and stops everything when it is the only one', () => {
       const ceph = sim(sample('ceph-3-node'), { kind: 'server', node: 1 });
-      expect(ceph.verdict).toBe('degraded');
+      expect(ceph.verdict).toBe('restart');
       expect(ceph.effects.map((e) => e.text)).toContain(
         '2 of 3 votes remain (quorum needs 2): the cluster keeps its majority.',
       );

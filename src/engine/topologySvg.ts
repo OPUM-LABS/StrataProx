@@ -475,7 +475,9 @@ function node(n: TopoNode): string {
 }
 
 /** The diagram as a standalone SVG document, with `title` as its accessible name. */
-export function topologySvg(topo: Topology, title: string): string {
+/** `heading`: a line above it, for a picture that goes on its way alone. */
+export function topologySvg(topo: Topology, title: string, heading = ''): string {
+  const above = heading ? 30 : 0;
   const captionY = topo.height + 14;
   const legend = legendRows(topo, captionY + 20);
   const height = Math.ceil(captionY + 8 + (topo.legend.length ? legend.height + 4 : 0));
@@ -509,7 +511,18 @@ export function topologySvg(topo: Topology, title: string): string {
   const body = [
     el('title', {}, esc(title)),
     el('desc', {}, esc(topo.caption)),
-    el('rect', { width: topo.width, height, fill: '#ffffff' }),
+    el('rect', {
+      y: -above || undefined,
+      width: topo.width,
+      height: height + above,
+      fill: '#ffffff',
+    }),
+    heading
+      ? text(
+          { x: 16, y: -10, 'font-size': 13, 'font-weight': 600, fill: TEXT },
+          fit(heading, topo.width - 32, 7),
+        )
+      : '',
     ...topo.rooms.map(roomFrame),
     el('g', { fill: 'none', 'stroke-linecap': 'round' }, edges.join('')),
     ...topo.lanes.map(lane),
@@ -529,8 +542,8 @@ ${el(
   {
     xmlns: 'http://www.w3.org/2000/svg',
     width: topo.width,
-    height,
-    viewBox: `0 0 ${topo.width} ${height}`,
+    height: height + above,
+    viewBox: `0 ${-above} ${topo.width} ${height + above}`,
     role: 'img',
     'font-family': SANS,
   },
@@ -541,6 +554,25 @@ ${el(
 
 /** Width the exports lay the diagram out for: the wide layout, about an A4 page's width. */
 export const EXPORT_WIDTH = 760;
+
+/**
+ * To save and send: as in the full-width view, where every server has a card of its own if that is
+ * possible, with the name of the project and the day.
+ */
+export function savedTopologySvg(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+  servers: Record<string, ServerFacts>,
+  day: string,
+): string {
+  const guests = guestsByServer(config, servers);
+  const at = (width: number) => buildTopology(config, plan, locale, { width, guests });
+  const tries = [900, 1050, 1200].map(at);
+  const topo = tries.find((x) => x.nodes.every((n) => !n.tiles)) ?? tries[0]!;
+  const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
+  return topologySvg(topo, title, `${config.meta.name} · ${day}`);
+}
 
 /** The project's topology as `topology.svg` (and the picture in the PDF). */
 export function exportTopologySvg(

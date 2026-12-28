@@ -4,6 +4,7 @@ import type { switchFaces as en } from '../../en/engine/switchFaces.ts';
 export const switchFaces: Translation<typeof en> = {
   other: 'Anderes Gerät',
   port: (n) => `Port ${n}`,
+  cable: (n) => `Kabel ${n}`,
   own: 'Andere Geräte',
   free: 'frei',
   usage: (used, all) => `${used} von ${all} Ports belegt`,

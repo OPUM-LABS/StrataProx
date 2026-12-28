@@ -105,3 +105,12 @@ export function withoutLostJobs(before: Config, after: Config): Config {
     ? after
     : tidyBackup({ ...after, backup: { ...after.backup, jobs: left } });
 }
+
+/** Another product that keeps the backups in another building by itself. */
+export const productAway = (c: Config): boolean =>
+  c.backup.productAway === true && usesOther(c) && !usesPbs(c) && !usesVeeam(c);
+/** A copy of the guests is in another place: a second one, or the only one is there already. */
+export const backupsAway = (c: Config): boolean =>
+  (hasBackup(c) && c.backup.offsiteCopy) ||
+  (usesPbs(c) && c.backup.pbsPlacement === 'remote') ||
+  productAway(c);

@@ -213,7 +213,7 @@ export const security = {
       better: 'StrataProx can check this firewall itself: choose it above.',
       sameName: 'Another device has this name already.',
       page: (maker: string) => `Security page of ${maker}`,
-      looked: (day: string, next: string) => `looked at ${day}, again on ${next}`,
+      looked: (day: string, next: string) => `counted from ${day}, look again on ${next}`,
       due: (day: string) => `Look for new firmware: last looked at ${day}.`,
       done: 'I have looked',
       edit: 'Change',
@@ -223,7 +223,8 @@ export const security = {
         `${n === 1 ? '1 vulnerability' : `${n} vulnerabilities`} of this maker newly used in attacks. See whether yours is affected:`,
       before: (n: number) => `Used in attacks before (${n})`,
       seen: 'Your servers know these already',
-      seenText: 'What they tell is filled in, and the version stays current by itself.',
+      seenText:
+        'What they tell is filled in; a version they know stays current by itself, one they do not know you enter.',
       seenSwitch: (hosts: string) => `Switch, seen by ${hosts}`,
       seenBios: (n: number, hosts: string) =>
         `BIOS of ${n === 1 ? '1 server' : `${n} servers`}: ${hosts}`,
@@ -231,7 +232,8 @@ export const security = {
       biosHint:
         'The management controller, such as iDRAC, iLO or IPMI, has a version of its own. Look for both.',
       take: 'Look after it',
-      planned: (device: string) => `${device}: in your design, but nobody looks after it here yet`,
+      planned: (device: string) =>
+        `${device}: in your design. Take it in if StrataProx should remind you of new firmware`,
     },
     firewall: {
       leavesIpFire:

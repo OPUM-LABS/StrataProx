@@ -1,3 +1,4 @@
+import { withStorageKept } from '../engine/portPlan.ts';
 import { withLineModel } from '../model/hardware.ts';
 import { FILED } from '../lib/handover.ts';
 import { stable } from '../lib/mergeProjects.ts';
@@ -701,15 +702,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 : { ...c, network: { ...c.network, nicGroups: [...c.network.nicGroups, group] } },
             ),
           updateNicGroup: (index, patch) =>
-            setConfig((c) => ({
-              ...c,
-              network: {
-                ...c.network,
-                nicGroups: c.network.nicGroups.map((g, i) =>
-                  i === index ? { ...g, ...patch } : g,
-                ),
-              },
-            })),
+            setConfig((c) => {
+              const next = {
+                ...c,
+                network: {
+                  ...c.network,
+                  nicGroups: c.network.nicGroups.map((g, i) =>
+                    i === index ? { ...g, ...patch } : g,
+                  ),
+                },
+              };
+              return patch.speed ? withStorageKept(c, next) : next;
+            }),
           setNicName: (group, position, name) =>
             setConfig((c) => ({
               ...c,
@@ -757,17 +761,30 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 network: { ...c.network, sdn: { ...sdn, vnets: [...sdn.vnets, vnet] } },
               };
             }),
-          updateVnet: (index, patch) =>
+          updateVnet: (index, patch) => {
+            const { config, guests } = get();
+            const old = config.network.sdn.vnets[index];
+            // The suggested ID goes along with the VLAN, as long as nothing else names it.
+            const free =
+              old !== undefined &&
+              patch.tag !== undefined &&
+              patch.id === undefined &&
+              old.id === `vnet${old.tag}` &&
+              !isInUse(get()) &&
+              JSON.stringify([config, guests]).split(`"${old.id}"`).length === 2 &&
+              !config.network.sdn.vnets.some((v) => v.id === `vnet${patch.tag}`);
+            const all = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
             setConfig((c) => ({
               ...c,
               network: {
                 ...c.network,
                 sdn: {
                   ...c.network.sdn,
-                  vnets: c.network.sdn.vnets.map((v, i) => (i === index ? { ...v, ...patch } : v)),
+                  vnets: c.network.sdn.vnets.map((v, i) => (i === index ? { ...v, ...all } : v)),
                 },
               },
-            })),
+            }));
+          },
           removeVnet: (index) =>
             setConfig((c) => ({
               ...c,
@@ -1543,7 +1560,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               restoredFrom: null,
             });
           },
-          setRecordSigned: (day) => set({ recordSigned: day ?? undefined }),
+          setRecordSigned: (day) =>
+            set((s) =>
+              day
+                ? { recordSigned: day }
+                : // What is filed is the signed record: without it, that is open again too.
+                  {
+                    recordSigned: undefined,
+                    checklistState: { ...s.checklistState, [FILED]: false },
+                  },
+            ),
           approvePlan: (who) =>
             set((s) => ({ approval: who ? approvalNow(s, who, now().toISOString()) : undefined })),
           setReady: (what, at) =>

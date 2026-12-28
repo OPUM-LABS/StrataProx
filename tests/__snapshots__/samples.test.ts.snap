@@ -819,7 +819,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -1483,7 +1483,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -3138,14 +3138,20 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -3155,11 +3161,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ha-manager crm-command node-maintenance disable pve1
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -3170,7 +3176,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails. On consumer SSDs also the wear: “Percentage Used” on NVMe counts up to 100, the wear values of SATA SSDs usually count down from 100. Plan a replacement from 80 % used.
+- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails. On consumer SSDs also the wear: “Percentage Used” on NVMe counts up to 100, the wear values of SATA SSDs usually count down from 100. Plan a replacement from 80 % used.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -3179,13 +3185,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   zpool status -x
   \`\`\`
 
-- [ ] **9. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 48 GB, the room left with the largest server down (at 90 %).
+- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 48 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **10. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time.
+- [ ] **11. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time.
 
   \`\`\`sh
   pveversion
@@ -3935,7 +3941,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -4644,7 +4650,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -5353,7 +5359,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -7229,14 +7235,21 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there. Ceph sends its mails by itself, over port 465 with SSL, as it knows no STARTTLS: the mail server has to accept that too.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  ceph alerts send   # the same for the mails of Ceph
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -7249,11 +7262,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ceph osd unset noout   # once, after the last server
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -7264,7 +7277,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check Ceph** _(weekly)_ — Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below 64 % of the usable space, so a failed server or disk can still be recovered.
+- [ ] **9. Check Ceph** _(weekly)_ — Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below 64 % of the usable space, so a failed server or disk can still be recovered.
 
   \`\`\`sh
   ceph -s
@@ -7273,7 +7286,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ceph osd df tree
   \`\`\`
 
-- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors, and Ceph’s view of its devices. Replace a disk that reports errors before it fails.
+- [ ] **10. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors, and Ceph’s view of its devices. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -7282,13 +7295,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ceph device ls
   \`\`\`
 
-- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 623 GB, the room left with the largest server down (at 90 %).
+- [ ] **11. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 623 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **11. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time; renew the subscriptions.
+- [ ] **12. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time; renew the subscriptions.
 
   \`\`\`sh
   pveversion
@@ -8037,7 +8050,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -8761,7 +8774,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -9485,7 +9498,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -11458,14 +11471,21 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there. Ceph sends its mails by itself, over port 465 with SSL, as it knows no STARTTLS: the mail server has to accept that too.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  ceph alerts send   # the same for the mails of Ceph
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -11478,11 +11498,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ceph osd unset noout   # once, after the last server
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -11493,7 +11513,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check Ceph** _(weekly)_ — Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below 64 % of the usable space, so a failed server or disk can still be recovered.
+- [ ] **9. Check Ceph** _(weekly)_ — Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below 64 % of the usable space, so a failed server or disk can still be recovered.
 
   \`\`\`sh
   ceph -s
@@ -11502,7 +11522,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ceph osd df tree
   \`\`\`
 
-- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors, and Ceph’s view of its devices. Replace a disk that reports errors before it fails.
+- [ ] **10. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors, and Ceph’s view of its devices. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -11511,13 +11531,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ceph device ls
   \`\`\`
 
-- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 392 GB, the room left with the largest server down (at 90 %).
+- [ ] **11. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 392 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **11. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time.
+- [ ] **12. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time.
 
   \`\`\`sh
   pveversion
@@ -12276,7 +12296,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -12985,7 +13005,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -13694,7 +13714,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -15284,14 +15304,20 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -15301,11 +15327,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ha-manager crm-command node-maintenance disable pve1
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -15316,7 +15342,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
+- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -15324,13 +15350,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   zpool status -x
   \`\`\`
 
-- [ ] **9. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 425 GB, the room left with the largest server down (at 90 %).
+- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 425 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **10. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time; renew the subscriptions.
+- [ ] **11. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time; renew the subscriptions.
 
   \`\`\`sh
   pveversion
@@ -16062,7 +16088,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -16749,7 +16775,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -17436,7 +17462,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -19071,14 +19097,20 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -19088,11 +19120,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ha-manager crm-command node-maintenance disable pve1
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -19103,7 +19135,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
+- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -19111,13 +19143,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   zpool status -x
   \`\`\`
 
-- [ ] **9. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 425 GB, the room left with the largest server down (at 90 %).
+- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 425 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **10. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time; renew the subscriptions.
+- [ ] **11. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time; renew the subscriptions.
 
   \`\`\`sh
   pveversion
@@ -20052,7 +20084,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -20763,7 +20795,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -21474,7 +21506,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -22185,7 +22217,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -23882,14 +23914,20 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -23899,11 +23937,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ha-manager crm-command node-maintenance disable pve1
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -23914,7 +23952,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
+- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -23922,13 +23960,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   zpool status -x
   \`\`\`
 
-- [ ] **9. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 1328 GB, the room left with the largest server down (at 90 %).
+- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 1328 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **10. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time; renew the subscriptions.
+- [ ] **11. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time; renew the subscriptions.
 
   \`\`\`sh
   pveversion
@@ -24862,7 +24900,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -25573,7 +25611,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -26284,7 +26322,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -26995,7 +27033,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -28628,14 +28666,20 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  \`\`\`
+
+- [ ] **4. Add HA resources and node affinity rules** — Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources. For VMs made here with HA switched on, the resource is added with them.
 
   \`\`\`sh
   ha-manager add vm:100 --state started
   ha-manager status
   \`\`\`
 
-- [ ] **4. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
+- [ ] **5. Install updates, one server at a time** _(monthly)_ — Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.
 
   \`\`\`sh
   # on each server in turn
@@ -28645,11 +28689,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   ha-manager crm-command node-maintenance disable pve1
   \`\`\`
 
-- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **6. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **7. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **8. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -28660,7 +28704,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **8. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
+- [ ] **9. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -28668,13 +28712,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   zpool status -x
   \`\`\`
 
-- [ ] **9. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 1328 GB, the room left with the largest server down (at 90 %).
+- [ ] **10. Check the room for a failed server** _(quarterly)_ — HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below 1328 GB, the room left with the largest server down (at 90 %).
 
   \`\`\`sh
   pvesh get /cluster/resources --type node
   \`\`\`
 
-- [ ] **10. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time; renew the subscriptions.
+- [ ] **11. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time; renew the subscriptions.
 
   \`\`\`sh
   pveversion
@@ -29299,7 +29343,7 @@ elif [ "$APPLY" -eq 1 ] && [ -e "$NETOLD" ]; then
     if [ -n "\${SSH_CONNECTION:-}" ]; then
       msg 'i You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.'
     fi
-    if confirm 'Apply the new network configuration now (ifreload -a)?'; then
+    if confirm 'Apply the new network configuration now? If the server does not come back, the old one returns by itself after a few minutes.'; then
       reload_network
     else
       OPEN_NETWORK=1
@@ -30514,7 +30558,13 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **3. Install updates, one server at a time** _(monthly)_ — Plan a maintenance window: the guests stop while the server reboots after a kernel update.
+- [ ] **3. Send a test message, and see whether it arrives** — Everything is set up, but only a message that arrived shows that an alarm would reach you. Under Datacenter → Notifications, choose the target, then Test; or run the lines on any server. If nothing arrives within a few minutes, look into the spam folder, then at the address, the server and the password there.
+
+  \`\`\`sh
+  pvesh create /cluster/notifications/targets/strataprox/test
+  \`\`\`
+
+- [ ] **4. Install updates, one server at a time** _(monthly)_ — Plan a maintenance window: the guests stop while the server reboots after a kernel update.
 
   \`\`\`sh
   # on each server in turn
@@ -30522,11 +30572,11 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   reboot   # only when a new kernel was installed
   \`\`\`
 
-- [ ] **4. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
+- [ ] **5. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **5. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
+- [ ] **6. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
-- [ ] **6. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
+- [ ] **7. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
   \`\`\`sh
   pvesm list <BACKUP-STORAGE> --content backup
@@ -30537,7 +30587,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   qm stop 9999 && qm destroy 9999
   \`\`\`
 
-- [ ] **7. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
+- [ ] **8. Check the disks** _(monthly)_ — SMART health of every disk, ZFS pools without errors. Replace a disk that reports errors before it fails.
 
   \`\`\`sh
   lsblk -d -o NAME,MODEL,SERIAL,SIZE
@@ -30545,7 +30595,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   zpool status -x
   \`\`\`
 
-- [ ] **8. Check the support status** _(yearly)_ — Look up when Proxmox VE 9 stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time.
+- [ ] **9. Check the support status** _(yearly)_ — Proxmox had not named an end date for version 9 by December 2026; version 8 ended about three years after its release. Look up when Proxmox VE 9 stops getting updates (pve.proxmox.com/wiki/FAQ) and plan the upgrade to the next major version in time.
 
   \`\`\`sh
   pveversion

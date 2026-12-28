@@ -20,10 +20,11 @@ import { readPlugs } from './cabling.ts';
 import { deviceLabel } from './deviceList.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { switchesInOrder } from './rackPlan.ts';
+import { planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceSwitches } from './switchFailure.ts';
 import { allSwitches, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
-import { allRows, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
+import { allRows, deviceVlan, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
 import { SPEED_COLOR } from './speedColors.ts';
 import { fit } from '../lib/fitText.ts';
 
@@ -50,6 +51,8 @@ export interface Plugged {
   /** VLANs and LACP, for what the plan sets up on the port. */
   row?: SwitchPortRow;
   note: string;
+  /** Between two switches: the same cable at the other one. */
+  far?: { on: SwitchId; key: string };
   /** The port the switch itself says it is, as last read; '' = not told. */
   read: string;
 }
@@ -211,6 +214,13 @@ function cablesOf(
     }
 
   const main = planStorages(config).find((p) => p.main)?.id;
+  // What the port of a device needs, as the one of a server: which network it is in.
+  const devices = planDevices(config, plan, locale);
+  const networkOf = (run: { key?: string; storage?: string }) => {
+    const at = planStorages(config).find((p) => p.id === run.storage);
+    const key = at ? (at.main ? 'main' : `extra-${at.index}`) : run.key;
+    return (devices.find((d) => d.key === key || d.key.startsWith(`${key}-`)) ?? devices.find((d) => run.key === 'veeam' && d.key === 'pbs'))?.network ?? null; // prettier-ignore
+  };
   for (const run of deviceCables(config, plan)) {
     if (run.device === 'router') continue;
     // A mirrored SAN has one array in each room, both of the main storage.
@@ -220,12 +230,26 @@ function cablesOf(
     for (let i = 0; i < run.count; i++) {
       const array = pair ? (i < run.count / 2 ? 'A' : 'B') : '';
       const n = pair ? i % (run.count / 2) : i;
-      add(at(homes[n % homes.length]!), {
-        key: `${run.key}/${i + 1}`,
-        of: 'device',
-        device: nameOf(`${run.key}${array}`),
-        port: run.count > 1 ? t.port(n + 1) : '',
-        speed: run.speed,
+      const index = homes[n % homes.length]!;
+      const device = nameOf(`${run.key}${array}`);
+      const port = run.count > 1 ? t.port(n + 1) : '';
+      const network = networkOf(run);
+      add(at(index), {
+        ...{ key: `${run.key}/${i + 1}`, of: 'device', device, port, speed: run.speed },
+        ...(network && {
+          row: {
+            ...{
+              key: `${run.key}/${i + 1}`,
+              switch: index,
+              node: 0,
+              host: device,
+              port,
+              link: port,
+            },
+            ...{ lag: null, speed: run.speed, untagged: deviceVlan(config, network), tagged: [] },
+            ...{ mtu: network.mtu, description: [device, port].filter(Boolean).join(' ') },
+          },
+        }),
       });
     }
   }
@@ -255,7 +279,8 @@ function cablesOf(
         for (let k = 1; k <= PEER_CABLES; k++)
           add(at(i), {
             ...{ key: `peer/${from[side]! + k}`, of: 'peer', speed: peer.speed },
-            port: t.port(from[1 - side]! + k),
+            port: t.cable(k),
+            far: { on: at(other), key: `peer/${from[1 - side]! + k}` },
             device: deviceName(config, switchKey(other)) ?? names.switchName(letterOf(config, other), false), // prettier-ignore
           });
         used.set(i, from[side]! + PEER_CABLES);
@@ -294,7 +319,7 @@ export function switchFaces(
   suggest = false,
 ): SwitchFace[] {
   const all = cablesOf(config, plan, servers, locale);
-  return switchesInOrder(config, locale).map(({ index }) => {
+  const faces = switchesInOrder(config, locale).map(({ index }): SwitchFace => {
     const id = switchId(index);
     const cables = all.get(id) ?? [];
     const told = config.switchFaces?.faces[id];
@@ -337,6 +362,18 @@ export function switchFaces(
       fromBelow: set?.fromBelow === true && !set.oneRow,
     };
   });
+  // Whoever plugs the cable in needs the port at the other end, not the number of the cable.
+  const t = MESSAGES[locale].engine.switchFaces;
+  const portAt = (far: NonNullable<Plugged['far']>) =>
+    faces.find((f) => f.id === far.on)?.ports.find((p) => p.cable?.key === far.key);
+  const named = new Map<Plugged, string>();
+  for (const { cables } of faces)
+    for (const c of cables) {
+      const there = c.far && portAt(c.far);
+      if (there) named.set(c, t.port(there.label));
+    }
+  for (const [c, port] of named) c.port = port;
+  return faces;
 }
 
 /** `pve1 eno1`: a cable in one word, for lists and screen readers. */

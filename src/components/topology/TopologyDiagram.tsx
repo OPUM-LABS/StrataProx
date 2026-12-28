@@ -113,6 +113,8 @@ interface Props {
    * layout follows the real width, so text keeps its size in the narrow wizard column.
    */
   layoutWidth?: number;
+  /** In the big view: 1 = all of it is in view; more, and it scrolls. */
+  magnify?: number;
   /** Only the drawing, small: a picture of the plan, not to be used. */
   thumb?: boolean;
   /** Called before a click leads to a setting, e.g. to close the dialog around it. */
@@ -120,7 +122,13 @@ interface Props {
 }
 
 /** Live topology of the planned cluster, redrawn from the store on every change. */
-export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLeave }: Props) {
+export function TopologyDiagram({
+  focus = null,
+  layoutWidth,
+  magnify = 1,
+  thumb = false,
+  onLeave,
+}: Props) {
   const locale = useLocale();
   const { config, servers } = useShown();
   const plan = useNetworkPlan();
@@ -257,7 +265,9 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
       <svg
         ref={svgRef}
         viewBox={`0 0 ${topo.width} ${topo.height}`}
-        className={`h-auto w-full font-sans ${thumb ? 'max-h-36' : layoutWidth ? 'max-h-[60vh]' : ''}`}
+        className={`h-auto w-full font-sans ${thumb ? 'max-h-36' : layoutWidth ? 'max-w-none' : ''}`}
+        // As high as the window leaves room for, with the legend under it.
+        style={layoutWidth && !thumb ? { width: `${magnify * 100}%`, maxHeight: `calc((100vh - 17rem) * ${magnify})` } : undefined} // prettier-ignore
         // Its parts are links to their settings; a picture could not hold any.
         role={thumb ? 'img' : 'group'}
         aria-label={t.wizard.topology.diagramAria(topo.caption)}

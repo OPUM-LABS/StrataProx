@@ -218,7 +218,7 @@ export const security: Translation<typeof en> = {
       better: 'Diese Firewall kann StrataProx selbst prüfen: Wähle sie oben.',
       sameName: 'So heisst schon ein anderes Gerät.',
       page: (maker) => `Sicherheitsseite von ${maker}`,
-      looked: (day, next) => `nachgeschaut am ${day}, wieder am ${next}`,
+      looked: (day, next) => `gezählt ab ${day}, schau wieder am ${next}`,
       due: (day) => `Schau nach neuer Firmware: zuletzt nachgeschaut am ${day}.`,
       done: 'Ich habe nachgeschaut',
       edit: 'Ändern',
@@ -228,7 +228,8 @@ export const security: Translation<typeof en> = {
         `${n === 1 ? '1 Lücke' : `${n} Lücken`} dieses Herstellers neu für Angriffe benutzt. Schau, ob es deines betrifft:`,
       before: (n) => `Früher für Angriffe benutzt (${n})`,
       seen: 'Diese kennen deine Server schon',
-      seenText: 'Was sie sagen, ist ausgefüllt, und die Version bleibt von selbst aktuell.',
+      seenText:
+        'Was sie sagen, ist ausgefüllt; eine Version, die sie kennen, bleibt von selbst aktuell, eine andere trägst du ein.',
       seenSwitch: (hosts) => `Switch, gesehen von ${hosts}`,
       seenBios: (n, hosts) => `BIOS von ${n} ${n === 1 ? 'Server' : 'Servern'}: ${hosts}`,
       biosName: (model) => `Firmware ${model}`,
@@ -236,7 +237,7 @@ export const security: Translation<typeof en> = {
         'Der Management-Controller, etwa iDRAC, iLO oder IPMI, hat eine eigene Version. Schau nach beiden.',
       take: 'Darum kümmern',
       planned: (device) =>
-        `${device}: in deinem Entwurf, aber hier kümmert sich noch niemand darum`,
+        `${device}: in deinem Entwurf. Nimm es auf, wenn StrataProx dich an neue Firmware erinnern soll`,
     },
     firewall: {
       leavesIpFire:

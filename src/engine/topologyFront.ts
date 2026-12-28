@@ -97,6 +97,8 @@ function gridFor(count: number, width: number, shape: Shape): Grid | null {
 export interface Row {
   used: readonly PartOf[];
   free: readonly PartOf[];
+  /** All of them in the order they really have, where that is known. */
+  order?: readonly PartOf[] | undefined;
   area: { x: number; y: number; w: number; h: number };
 }
 
@@ -115,8 +117,8 @@ export function placeParts(devices: readonly Row[], shape: Shape, centred = fals
   const rows = fits.some((g) => g.rows === 2) ? 2 : 1;
   // In two rows, those that had one are half as long and have room for the same size.
   const pitch = Math.min(...fits.filter((g) => g.rows === rows).map((g) => g.pitch));
-  return devices.map(({ used, free, area }, i) => {
-    const parts = withFree ? [...used, ...free] : used;
+  return devices.map(({ used, free, order, area }, i) => {
+    const parts = withFree ? (order ?? [...used, ...free]) : used;
     if (!grids[i] || parts.length === 0) return [];
     const cols = Math.ceil(parts.length / rows);
     const w = pitch * 0.8;
