@@ -64,6 +64,9 @@ import {
   type Spot,
   type Target,
 } from '../../engine/topologySigns.ts';
+import { portKey, reachOf, saysOf } from '../../engine/topologyReach.ts';
+import { PointerTip } from './PointerTip.tsx';
+import { usePointed } from './usePointed.ts';
 import { SignMark } from './SignMark.tsx';
 import { TrafficLegend } from './TrafficLegend.tsx';
 import { repairFor } from '../../engine/changePlan.ts';
@@ -184,23 +187,35 @@ export function TopologyDiagram({
     return () => observer.disconnect();
   }, [layoutWidth, topo.width, topo.height]);
 
-  // Highlighting: a link under the pointer wins over a previewed (hovered or focused)
-  // legend entry, which wins over the pinned one. Without any, the wizard step's focus dims
-  // (not while a failure is simulated).
+  // Highlighting: the part under the pointer wins, or the one with the focus or its card open;
+  // then a link pointed at in the port overview, a previewed (hovered or focused) legend entry and
+  // the pinned one. Without any, the wizard step's focus dims (not while a failure is simulated).
   // Shared with the port overview, whose colours mean the same.
-  const { pinned, preview, link, point } = useHighlight();
+  const { pinned, preview, link } = useHighlight();
+  /** What was clicked and can have a name. */
+  const [card, setCard] = useState<(ChosenPart & { part: string }) | null>(null);
+  const { key: pointed, tip, handlers } = usePointed(topo);
+  const key = thumb ? null : (pointed ?? card?.part ?? null);
+  const reach = useMemo(() => (key === null ? null : reachOf(topo, key)), [topo, key]);
+  const says = useMemo(() => {
+    const of = tip && saysOf(topo, tip.key, t);
+    if (tip?.sign) return { title: tip.sign, lines: of ? [of.title] : [] };
+    // A short name alone stands on the part itself.
+    return of && (of.lines.length > 0 || of.title.length > 30) ? of : null;
+  }, [topo, tip, t]);
   const known = (x: Traffic | null) => (topo.legend.some((l) => l.tone === x) ? x : null);
   const traffic = known(preview) ?? known(pinned);
   const hoverLink =
     topo.lanes.some((l) => l.link === link) || (link === 'mesh' && plan.mesh) ? link : null;
-  const highlighting = hoverLink !== null || traffic !== null;
+  const highlighting = reach !== null || hoverLink !== null || traffic !== null;
   const lit = (part: Carries & { tone: Tone }) => {
     if (hoverLink !== null) return part.link === hoverLink;
     if (traffic !== null) return trafficOf(part).includes(traffic);
     return true;
   };
   /** Opacity class of a part: highlighting first, else the wizard step's focus. */
-  const shade = (part: Carries & { tone: Tone; steps: WizardStep[] }) => {
+  const shade = (part: Carries & { tone: Tone; steps: WizardStep[] }, id: string) => {
+    if (reach) return reach.lit.has(id) ? 'opacity-100' : UNLIT;
     if (highlighting) {
       // Neutral parts (switches, labels) stay as they are; the lines are what lights up.
       if (!part.link && trafficOf(part).length === 0) return 'opacity-100';
@@ -209,20 +224,60 @@ export function TopologyDiagram({
     // A simulated failure shows everything it touches, whatever the step.
     return focus && !failure && !part.steps.includes(focus) ? FADED : 'opacity-100';
   };
-  const portShade = (part: Carries & { tone: Tone }) => shade({ ...part, steps: ['network'] });
-  /** Of a shared line, only the strand of the chosen traffic stays bright. */
-  const strandShade = (t: Tone) =>
-    hoverLink === null && traffic !== null && t !== traffic && t !== 'danger' ? UNLIT : '';
+  /** Of a server as a whole: it is dimmed only when something else is pointed at. */
+  const nodeShade = (n: TopoNode) => (reach && !reach.lit.has(n.id) ? UNLIT : '');
+  /** Something in a box or server; it does not fade twice. */
+  const innerShade = (part: Carries & { tone: Tone }, id: string | undefined, outer: string) => {
+    if (reach) return reach.lit.has(outer) && id !== undefined && !reach.lit.has(id) ? UNLIT : '';
+    return highlighting && (part.link || trafficOf(part).length) && !lit(part) ? UNLIT : '';
+  };
+  const partShade = (outer: string) => (p: FrontPart) => {
+    // Free ports and disks belong to nothing.
+    if (reach && !p.key) return reach.lit.has(outer) ? UNLIT : '';
+    return innerShade(p, p.key, outer);
+  };
+  /** Of a shared line, only the strands that are meant stay bright. */
+  const strandShade = (part: Carries & { tone: Tone }) => (s: Tone) => {
+    if (s === 'danger') return '';
+    if (reach) return meant(part) && !(reach.as as readonly Tone[]).includes(s) ? UNLIT : '';
+    return hoverLink === null && traffic !== null && s !== traffic ? UNLIT : '';
+  };
+  /** It carries what is pointed at beside other traffic. */
+  const meant = (part: Carries & { tone: Tone }) =>
+    reach !== null && trafficOf(part).some((x) => reach.as.includes(x));
   /** Beads run along the lines that light up; a dashed line is a spare or only planned. */
-  const flows = (part: Carries & { tone: Tone; failed?: boolean; dashed?: boolean }) =>
-    !thumb && highlighting && !part.failed && !part.dashed && lit(part);
-  /** In the strand of the chosen traffic; in the middle of a cable that is pointed at. */
-  const flowing = (part: Carries & { tone: Tone }) =>
-    hoverLink !== null || trafficOf(part).length < 2
-      ? [{ tone: part.tone, offset: 0 }]
-      : strandsOf(part, 1).filter((s) => s.tone === traffic);
-  const rowShade = (part: Carries & { tone: Tone }) =>
-    highlighting && (part.link || trafficOf(part).length) && !lit(part) ? UNLIT : '';
+  const flows = (
+    part: Carries & { tone: Tone; failed?: boolean; dashed?: boolean },
+    id: string,
+  ) => {
+    if (thumb || !highlighting || part.failed) return false;
+    return reach ? reach.flow.has(id) : !part.dashed && lit(part);
+  };
+  /** In the strand of what is meant; in the middle of a cable where that is all of it. */
+  const flowing = (part: Carries & { tone: Tone }, id: string) => {
+    const back = reach?.flow.get(id) ?? false;
+    const one = [{ tone: reach?.beads ?? part.tone, offset: 0, back }];
+    if (trafficOf(part).length < 2) return one;
+    if (reach)
+      return meant(part)
+        ? strandsOf(part, 1)
+            .filter((x) => (reach.as as readonly Tone[]).includes(x.tone))
+            .slice(0, reach.beads ? 1 : undefined)
+            .map((x) => ({ tone: reach.beads ?? x.tone, offset: x.offset, back }))
+        : one;
+    return hoverLink !== null
+      ? one
+      : strandsOf(part, 1)
+          .filter((x) => x.tone === traffic)
+          .map((x) => ({ ...x, back }));
+  };
+  /** Disks and ports at work: those of the storage, the backups or the traffic that is meant. */
+  const works = (p: FrontPart) =>
+    !thumb &&
+    p.key !== undefined &&
+    (reach
+      ? reach.beads !== undefined && reach.lit.has(p.key)
+      : hoverLink === null && traffic !== null && trafficOf(p).includes(traffic));
 
   const { findings } = useEvaluation();
   const marks = useMemo(() => findingSigns(findings, config, topo), [findings, config, topo]);
@@ -242,10 +297,8 @@ export function TopologyDiagram({
     const key = nameKeyOf(b.id, config);
     return key && deviceName(config, key) ? deviceLabel(config, key, locale) : b.title;
   };
-  /** What was clicked and can have a name. */
-  const [card, setCard] = useState<ChosenPart | null>(null);
   const closeCard = useCallback(() => setCard(null), []);
-  const choose = (key: string, label: string, target: Target | null, el: Element) => {
+  const choose: Choose = (part, key, label, target, el) => {
     if (!open) return;
     const go = (to: Target) => () => {
       setCard(null);
@@ -254,7 +307,7 @@ export function TopologyDiagram({
     // Once more on the same part closes it.
     if (card?.key === key) return setCard(null);
     setCard({
-      ...{ key, label, el },
+      ...{ part, key, label, el },
       goNames: go(namesTarget(key)),
       ...(target ? { go: go(target) } : {}),
     });
@@ -271,45 +324,39 @@ export function TopologyDiagram({
         // Its parts are links to their settings; a picture could not hold any.
         role={thumb ? 'img' : 'group'}
         aria-label={t.wizard.topology.diagramAria(topo.caption)}
-        // One handler for the whole drawing: whatever carries a link highlights it.
-        onPointerOver={(e) => {
-          const el = (e.target as Element).closest('[data-link]');
-          point(el?.getAttribute('data-link') ?? null);
-        }}
-        onPointerLeave={() => point(null)}
+        // One handler for the whole drawing: whatever has a key lights up with what belongs to it.
+        {...(thumb ? {} : handlers)}
       >
         {topo.rooms.map((r) => (
-          <RoomFrame key={r.id} room={r} dim={highlighting} />
+          <RoomFrame key={r.id} room={r} dim={highlighting && key !== `room:${r.id}`} />
         ))}
         <g fill="none" strokeLinecap="round">
           {topo.edges.map((e) => (
             <g
               key={e.id}
-              data-link={e.link}
-              className={`transition-opacity duration-300 ${shade(e)}`}
+              data-part={e.id}
+              className={`transition-opacity duration-300 ${shade(e, e.id)}`}
             >
-              {e.link && (
-                // A wider invisible stroke, so thin lines are easy to point at.
-                <path d={softPath(e.d)} stroke="transparent" strokeWidth={10} />
-              )}
+              {/* A wider invisible stroke, so thin lines are easy to point at. */}
+              <path d={softPath(e.d)} stroke="transparent" strokeWidth={10} />
               {/* Only straight risers and drops carry several kinds: sideways is enough. */}
               {strandsOf(e, e.width ?? 1.5).map((s) => (
                 <path
                   key={s.tone}
                   d={softPath(e.d)}
                   transform={s.offset ? `translate(${s.offset} 0)` : undefined}
-                  className={`${STROKE[s.tone]} ${strandShade(s.tone)}`}
+                  className={`${STROKE[s.tone]} ${strandShade(e)(s.tone)}`}
                   strokeWidth={s.width}
                   strokeDasharray={dash(e)}
                 />
               ))}
-              {flows(e) &&
-                flowing(e).map((s) => (
+              {flows(e, e.id) &&
+                flowing(e, e.id).map((s) => (
                   <path
                     key={`flow-${s.tone}`}
                     d={softPath(e.d)}
                     transform={s.offset ? `translate(${s.offset} 0)` : undefined}
-                    className={`cable-flow ${STROKE[s.tone]}`}
+                    className={`cable-flow ${s.back ? 'cable-flow-back' : ''} ${STROKE[s.tone]}`}
                   />
                 ))}
               {e.label && (
@@ -329,41 +376,71 @@ export function TopologyDiagram({
 
         {topo.lanes.map((l) => (
           <Part key={l.id} id={l.id} label={l.label} open={open}>
-            <Lane lane={l} className={shade(l)} strandShade={strandShade}>
-              {flows(l) &&
-                flowing(l).map((s) => (
+            <Lane lane={l} className={shade(l, l.id)} strandShade={strandShade(l)}>
+              {flows(l, l.id) &&
+                flowing(l, l.id).map((s) => (
                   <path
                     key={s.tone}
                     d={`M${l.x1} ${l.y + s.offset} H${l.x2}`}
-                    className={`cable-flow ${STROKE[s.tone]}`}
+                    className={`cable-flow ${s.back ? 'cable-flow-back' : ''} ${STROKE[s.tone]}`}
                   />
                 ))}
             </Lane>
           </Part>
         ))}
         {topo.junctions.map((j, i) => (
-          <g key={i} data-link={j.link} className={`transition-opacity duration-300 ${shade(j)}`}>
+          <g
+            key={i}
+            data-part={j.edge}
+            className={`transition-opacity duration-300 ${shade(j, j.edge)}`}
+          >
             <Mark part={j} x={j.x} y={j.y} r={trafficOf(j).length > 1 && !j.failed ? 4 : 3} />
           </g>
         ))}
 
         {topo.rooms.map((r) => (
-          <RoomLabel key={r.id} room={r} dim={highlighting} />
+          <RoomLabel key={r.id} room={r} dim={highlighting && key !== `room:${r.id}`} />
         ))}
         {topo.boxes.map((b) => (
           <Part key={b.id} id={b.h > 0 ? b.id : ''} label={boxLabel(b)} open={open} choose={choose}>
-            <Box box={b} className={shade(b)} partShade={rowShade} lit={!topo.failure} />
+            <Box
+              box={b}
+              className={shade(b, b.id)}
+              partShade={partShade(b.id)}
+              cellShade={(i) => (reach?.lit.has(b.id) && !reach.lit.has(`cell:${i}`) ? UNLIT : '')}
+              pointed={key === b.id}
+              works={works}
+              lit={!topo.failure}
+            />
           </Part>
         ))}
         {topo.nodes.map((n) => (
           <Part key={n.id} id={n.id} label={n.title} open={open} choose={choose}>
-            <Node node={n} portShade={portShade} rowShade={rowShade} lit={!topo.failure} />
+            <Node
+              node={n}
+              className={nodeShade(n)}
+              shade={(p, id) => innerShade(p, id, n.id)}
+              diskShade={partShade(n.id)}
+              tileShade={(x) => (reach?.lit.has(n.id) && !reach.lit.has(`tile:${x}`) ? UNLIT : '')}
+              mark={(reach?.lit.has(n.id) && reach.beads) || null}
+              pointed={key === n.id}
+              works={works}
+              lit={!topo.failure}
+            />
           </Part>
         ))}
         {spots.map((s) => (
-          <Sign key={s.key} spot={s} open={open} />
+          <Sign
+            key={s.key}
+            spot={s}
+            open={open}
+            className={reach && !reach.lit.has(s.part) ? UNLIT : ''}
+          />
         ))}
       </svg>
+      {tip && says && !card && (
+        <PointerTip key={`${tip.key} ${tip.sign}`} says={says} x={tip.x} y={tip.y} />
+      )}
       {card && <PartCard key={card.key} part={card} onClose={closeCard} />}
       {!thumb && (
         <figcaption
@@ -453,11 +530,11 @@ const LIGHT: Record<LightState, string> = {
 };
 
 /** On a ring of the surface, so that it stands off the edge it is on. */
-function Lamp({ light: { x, y, state }, title }: { light: Light; title?: string }) {
+function Lamp({ light: { x, y, state } }: { light: Light }) {
   return (
     <g>
-      {title && <title>{title}</title>}
       <circle cx={x} cy={y} r={5} className="fill-white dark:fill-slate-900" />
+      {state === 'down' && <circle cx={x} cy={y} r={3.25} className="lamp-down fill-red-500" />}
       <circle cx={x} cy={y} r={3.25} className={LIGHT[state]} />
     </g>
   );
@@ -468,48 +545,59 @@ function Slot({
   part: p,
   className,
   disk = false,
+  works = null,
 }: {
   part: FrontPart;
   className: string;
   disk?: boolean;
+  /** Its place in the row: it blinks when it has something to do, each in its own time. */
+  works?: number | null;
 }) {
   const handle = handleY(p, disk);
   const all = trafficOf(p);
   const h = p.h / all.length;
   return (
-    <g data-link={p.link} className={`transition-opacity duration-300 ${className}`}>
-      <title>{p.about}</title>
-      {p.free || p.failed || all.length < 2 ? (
-        <rect
-          x={p.x}
-          y={p.y}
-          width={p.w}
-          height={p.h}
-          rx={1}
-          className={
-            p.free
-              ? 'fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600'
-              : tone(p) === 'muted'
-                ? 'fill-slate-400 dark:fill-slate-500'
-                : FILL[tone(p)]
-          }
-          strokeWidth={p.free ? 0.75 : 0}
-        />
-      ) : (
-        all.map((t, i) => (
-          <rect key={t} x={p.x} y={p.y + i * h} width={p.w} height={h} className={FILL[t]} />
-        ))
-      )}
-      {handle !== null && !p.free && (
-        <line
-          x1={p.x + 1.5}
-          x2={p.x + p.w - 1.5}
-          y1={handle}
-          y2={handle}
-          className="stroke-white dark:stroke-slate-900"
-          strokeWidth={0.9}
-        />
-      )}
+    <g
+      {...(p.key && { 'data-part': p.key })}
+      className={`transition-opacity duration-300 ${className}`}
+    >
+      {!p.key && <title>{p.about}</title>}
+      <g
+        className={works !== null && !p.failed ? 'part-works' : undefined}
+        style={works !== null ? { animationDelay: `${-((works * 370) % 1300)}ms` } : undefined}
+      >
+        {p.free || p.failed || all.length < 2 ? (
+          <rect
+            x={p.x}
+            y={p.y}
+            width={p.w}
+            height={p.h}
+            rx={1}
+            className={
+              p.free
+                ? 'fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600'
+                : tone(p) === 'muted'
+                  ? 'fill-slate-400 dark:fill-slate-500'
+                  : FILL[tone(p)]
+            }
+            strokeWidth={p.free ? 0.75 : 0}
+          />
+        ) : (
+          all.map((t, i) => (
+            <rect key={t} x={p.x} y={p.y + i * h} width={p.w} height={h} className={FILL[t]} />
+          ))
+        )}
+        {handle !== null && !p.free && (
+          <line
+            x1={p.x + 1.5}
+            x2={p.x + p.w - 1.5}
+            y1={handle}
+            y2={handle}
+            className="stroke-white dark:stroke-slate-900"
+            strokeWidth={0.9}
+          />
+        )}
+      </g>
     </g>
   );
 }
@@ -519,9 +607,12 @@ function FrontStrip({
   front: f,
   failed,
   shade,
+  works,
   disks = false,
 }: {
   disks?: boolean;
+  /** Whether it is at work: then it blinks. */
+  works: (part: FrontPart) => boolean;
   front: Front;
   failed?: boolean | undefined;
   shade: (part: FrontPart) => string;
@@ -535,18 +626,32 @@ function FrontStrip({
         }
       />
       {f.parts.map((p, i) => (
-        <Slot key={i} part={p} className={shade(p)} disk={disks} />
+        <Slot key={i} part={p} className={shade(p)} disk={disks} works={works(p) ? i : null} />
       ))}
     </>
   );
 }
 
 /** How full a storage is, with a mark up to where it is safe. */
-function Bar({ box: b, x, y, w, h }: { box: TopoBox; x: number; y: number; w: number; h: number }) {
+function Bar({
+  box: b,
+  grow,
+  x,
+  y,
+  w,
+  h,
+}: {
+  box: TopoBox;
+  /** Fills up once, when its storage is pointed at. */
+  grow: boolean;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}) {
   const f = b.fill!;
   return (
     <g>
-      <title>{f.text}</title>
       <rect
         x={x}
         y={y}
@@ -561,7 +666,7 @@ function Bar({ box: b, x, y, w, h }: { box: TopoBox; x: number; y: number; w: nu
         width={w * f.share}
         height={h}
         rx={1.5}
-        className={`${FILL[tone(b)]} ${f.planned ? 'opacity-55' : ''}`}
+        className={`${FILL[tone(b)]} ${f.planned ? 'opacity-55' : ''} ${grow ? 'fill-up' : ''}`}
       />
       {f.limit !== undefined && (
         <rect x={x + w * f.limit - 0.5} y={y - 1} width={1} height={h + 1} className={TEXT} />
@@ -576,6 +681,7 @@ const ROOM_FILL = {
 };
 
 type Open = ((target: Target) => void) | null;
+type Choose = (part: string, key: string, label: string, target: Target | null, el: Element) => void; // prettier-ignore
 
 /** A part that leads to its setting. */
 function Part({
@@ -589,7 +695,7 @@ function Part({
   label: string;
   open: Open;
   /** Opens the card with the name, for what can have one. */
-  choose?: (key: string, label: string, target: Target | null, el: Element) => void;
+  choose?: Choose;
   children: ReactNode;
 }) {
   const { config } = useShown();
@@ -606,7 +712,7 @@ function Part({
       className="group cursor-pointer outline-none"
       onClick={(e) => {
         e.preventDefault();
-        if (nameable) choose!(key, label, target, e.currentTarget);
+        if (nameable) choose!(id, key, label, target, e.currentTarget);
         else if (target) open(target);
       }}
     >
@@ -619,20 +725,21 @@ const ACTIVE =
   'group-hover:stroke-slate-900 group-focus-visible:stroke-slate-900 group-focus-visible:stroke-[3px] dark:group-hover:stroke-white dark:group-focus-visible:stroke-white';
 
 /** Findings or what was down, on the part they are about. */
-function Sign({ spot, open }: { spot: Spot; open: Open }) {
+function Sign({ spot, open, className }: { spot: Spot; open: Open; className: string }) {
   const t = useT().engine.topology.signs;
   const text = `${t[spot.kind]}: ${spot.texts.join(' · ')}`;
   return (
     <a
       href={spot.target ? toHash({ view: 'wizard', step: spot.target.step }) : undefined}
       aria-label={text}
-      className="group cursor-pointer outline-none"
+      data-part={spot.part}
+      data-sign={text}
+      className={`group cursor-pointer outline-none transition-opacity duration-300 ${className}`}
       onClick={(e) => {
         e.preventDefault();
         if (spot.target) open?.(spot.target);
       }}
     >
-      <title>{text}</title>
       <SignMark kind={spot.kind} x={spot.x} y={spot.y} />
       <circle
         cx={spot.x}
@@ -733,7 +840,10 @@ function RoomFrame({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
 function RoomLabel({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
   const label = fit(r.label, r.w - 20, 5.4);
   return (
-    <g className={`transition-opacity duration-300 ${dim ? 'opacity-40' : ''}`}>
+    <g
+      data-part={`room:${r.id}`}
+      className={`transition-opacity duration-300 ${dim ? 'opacity-40' : ''}`}
+    >
       <rect
         x={r.x + 5}
         y={r.y + 3}
@@ -759,87 +869,114 @@ function Box({
   box: b,
   className,
   partShade,
+  cellShade,
+  pointed,
+  works,
   lit,
 }: {
   box: TopoBox;
   className: string;
   partShade: (part: FrontPart) => string;
+  /** Of a part under one server. */
+  cellShade: (cell: number) => string;
+  /** Under the pointer, or its card is open. */
+  pointed: boolean;
+  works: (part: FrontPart) => boolean;
   /** With its light: not while a failure is simulated. */
   lit: boolean;
 }) {
-  const lights = useT().engine.topology.front.lights;
-  const lamp = lit && b.light && <Lamp light={b.light} title={lights[b.light.state]} />;
+  const lamp = lit && b.light && <Lamp light={b.light} />;
   if (b.h === 0) {
+    const wide = Math.min(b.w, b.title.length * 5.4 + 20);
     return (
-      <text
-        x={b.x + b.w / 2}
-        y={b.y + 10}
-        textAnchor="middle"
-        className={`text-[10px] font-medium ${b.tone === 'muted' ? SUBTEXT : FILL[b.tone]} transition-opacity duration-300 ${className}`}
-      >
-        {b.title}
-      </text>
+      <g data-part={b.id} className={`transition-opacity duration-300 ${className}`}>
+        <rect
+          x={b.x + (b.w - wide) / 2}
+          y={b.y - 4}
+          width={wide}
+          height={20}
+          rx={3}
+          className={pointed ? TINT[b.tone] : 'fill-transparent'}
+        />
+        <text
+          x={b.x + b.w / 2}
+          y={b.y + 10}
+          textAnchor="middle"
+          className={`text-[10px] font-medium ${b.tone === 'muted' ? SUBTEXT : FILL[b.tone]}`}
+        >
+          {b.title}
+        </text>
+      </g>
     );
   }
   if (b.cells)
     return (
       <>
-        <CellBox box={b} className={className} />
-        {lamp}
+        <Ground box={b} />
+        <g data-part={b.id} className={`transition-opacity duration-300 ${className}`}>
+          <Halo box={b} on={pointed} tone={tone(b)} />
+          <CellBox box={b} shade={cellShade} pointed={pointed} />
+          {lamp}
+        </g>
       </>
     );
   const small = b.h < 40;
   const line = textLines(b);
   return (
-    <g className={`transition-opacity duration-300 ${className}`}>
+    <>
       <Ground box={b} />
-      <rect
-        x={b.x}
-        y={b.y}
-        width={b.w}
-        height={b.h}
-        rx={4}
-        className={`${TINT[tone(b)]} ${STROKE[tone(b)]} ${ACTIVE}`}
-        strokeWidth={b.failed ? 2 : 1.25}
-        strokeDasharray={dash(b)}
-      />
-      {b.front && <FrontStrip front={b.front} failed={b.failed} shade={partShade} />}
-      {b.fill && <Bar box={b} x={b.x + 1} y={b.y + b.h - 5} w={b.w - 2} h={4} />}
-      {b.glyph && (
-        <path
-          d={b.glyph.d}
-          transform={`translate(${b.glyph.x} ${b.glyph.y})`}
-          className={`fill-none ${STROKE[tone(b)]}`}
-          strokeWidth={1.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      <g data-part={b.id} className={`transition-opacity duration-300 ${className}`}>
+        <Halo box={b} on={pointed} tone={tone(b)} />
+        <rect
+          x={b.x}
+          y={b.y}
+          width={b.w}
+          height={b.h}
+          rx={4}
+          className={`${TINT[tone(b)]} ${STROKE[tone(b)]} ${ACTIVE}`}
+          strokeWidth={b.failed ? 2 : 1.25}
+          strokeDasharray={dash(b)}
         />
-      )}
-      {lamp}
-      <text
-        x={b.x + b.w / 2}
-        y={b.y + line.title}
-        textAnchor="middle"
-        className={`${TEXT} ${small ? 'text-[10px]' : 'text-[11px]'} font-semibold`}
-      >
-        {fit(b.title, b.w - 12, small ? 5.3 : 5.8)}
-      </text>
-      {b.sub && (
+        {b.front && (
+          <FrontStrip front={b.front} failed={b.failed} shade={partShade} works={works} />
+        )}
+        {b.fill && <Bar box={b} grow={pointed} x={b.x + 1} y={b.y + b.h - 5} w={b.w - 2} h={4} />}
+        {b.glyph && (
+          <path
+            d={b.glyph.d}
+            transform={`translate(${b.glyph.x} ${b.glyph.y})`}
+            className={`fill-none ${STROKE[tone(b)]}`}
+            strokeWidth={1.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        {lamp}
         <text
           x={b.x + b.w / 2}
-          y={b.y + line.sub}
+          y={b.y + line.title}
           textAnchor="middle"
-          className={`${SUBTEXT} text-[9px]`}
+          className={`${TEXT} ${small ? 'text-[10px]' : 'text-[11px]'} font-semibold`}
         >
-          {fit(b.sub, b.w - 12, 4.8)}
+          {fit(b.title, b.w - 12, small ? 5.3 : 5.8)}
         </text>
-      )}
-    </g>
+        {b.sub && (
+          <text
+            x={b.x + b.w / 2}
+            y={b.y + line.sub}
+            textAnchor="middle"
+            className={`${SUBTEXT} text-[9px]`}
+          >
+            {fit(b.sub, b.w - 12, 4.8)}
+          </text>
+        )}
+      </g>
+    </>
   );
 }
 
 /** A ground of its own: no cable behind a box shows through its text. */
-const Ground = ({ box: b }: { box: TopoBox }) => (
+const Ground = ({ box: b }: { box: { x: number; y: number; w: number; h: number } }) => (
   <rect
     x={b.x}
     y={b.y}
@@ -850,11 +987,41 @@ const Ground = ({ box: b }: { box: TopoBox }) => (
   />
 );
 
+/** Around what is pointed at, in its own colour. */
+const Halo = ({
+  box: b,
+  on,
+  tone: t,
+}: {
+  box: { x: number; y: number; w: number; h: number };
+  on: boolean;
+  tone: Tone;
+}) =>
+  // prettier-ignore
+  <rect
+    x={b.x - 2.5}
+    y={b.y - 2.5}
+    width={b.w + 5}
+    height={b.h + 5}
+    rx={6.5}
+    fill="none"
+    strokeWidth={5}
+    className={`${STROKE[t]} pointer-events-none transition-opacity duration-300 ${on ? 'opacity-30' : 'opacity-0'}`}
+  />;
+
 /** A box with a part under every server (Ceph: the OSDs of each), then its title. */
-function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
+function CellBox({
+  box: b,
+  shade,
+  pointed,
+}: {
+  box: TopoBox;
+  shade: (cell: number) => string;
+  pointed: boolean;
+}) {
   const barW = b.w - 32 - (b.fill?.text.length ?? 0) * 5;
   return (
-    <g className={`transition-opacity duration-300 ${className}`}>
+    <g>
       <rect
         x={b.x}
         y={b.y}
@@ -866,7 +1033,11 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
         strokeDasharray={b.dashed ? '5 4' : undefined}
       />
       {b.cells!.map((c, i) => (
-        <g key={i}>
+        <g
+          key={i}
+          data-part={`cell:${i}`}
+          className={`transition-opacity duration-300 ${shade(i)}`}
+        >
           <rect
             x={c.x}
             y={b.y + 8}
@@ -901,7 +1072,7 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
       )}
       {b.fill && (
         <>
-          <Bar box={b} x={b.x + 12} y={b.y + 68} w={barW} h={5} />
+          <Bar box={b} grow={pointed} x={b.x + 12} y={b.y + 68} w={barW} h={5} />
           <text x={b.x + 20 + barW} y={b.y + 74} className={`${TEXT} text-[9.5px]`}>
             {b.fill.text}
           </text>
@@ -925,7 +1096,7 @@ function Lane({
   strandShade: (tone: Tone) => string;
 }) {
   return (
-    <g data-link={l.link} className={`transition-opacity duration-300 ${className}`}>
+    <g data-part={l.id} className={`transition-opacity duration-300 ${className}`}>
       <rect x={16} y={l.y - 12} width={l.x2 - 16} height={24} fill="transparent" />
       {strandsOf(l, 2.5).map((s) => (
         <line
@@ -973,150 +1144,171 @@ function Lane({
 
 function Node({
   node: n,
-  portShade,
-  rowShade,
+  className,
+  shade,
+  diskShade,
+  tileShade,
+  mark,
+  pointed,
+  works,
   lit,
 }: {
   node: TopoNode;
-  portShade: (part: TopoPort) => string;
-  rowShade: (part: TopoRow | FrontPart) => string;
+  className: string;
+  /** Of one of its ports, or the line about it. */
+  shade: (part: TopoPort | TopoRow, id: string | undefined) => string;
+  diskShade: (disk: FrontPart) => string;
+  tileShade: (server: number) => string;
+  /** The colour of what it takes part in, while that is pointed at. */
+  mark: Tone | null;
+  pointed: boolean;
+  works: (part: FrontPart) => boolean;
   lit: boolean;
 }) {
-  const lights = useT().engine.topology.front.lights;
   return (
-    <g>
-      <rect
-        x={n.x}
-        y={n.y}
-        width={n.w}
-        height={n.h}
-        rx={4}
-        className={`${ACTIVE} ${
-          n.failed
-            ? 'fill-red-50 stroke-red-500 dark:fill-red-950/40 dark:stroke-red-400'
-            : 'fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600'
-        }`}
-        strokeWidth={n.failed ? 2 : 1.25}
-        strokeDasharray={dash(n)}
-      />
-      {n.front && <FrontStrip front={n.front} failed={n.failed} shade={rowShade} disks />}
-      {lit && n.light && <Lamp light={n.light} title={lights[n.light.state]} />}
-      {n.ports.map((p) => {
-        // The name when it fits between its neighbours, else just a port in the lane's colour
-        // (the rows of the card name every port anyway).
-        const spacing = n.ports.length > 1 ? n.ports[1]!.x - n.ports[0]!.x : n.w;
-        const full = p.label.length * 5.4 + 16;
-        const named = full <= spacing - 3;
-        const w = named ? full : 11;
-        return (
+    <>
+      <Ground box={n} />
+      <g data-part={n.id} className={`transition-opacity duration-300 ${className}`}>
+        <Halo box={n} on={pointed} tone={mark ?? 'muted'} />
+        <rect
+          x={n.x}
+          y={n.y}
+          width={n.w}
+          height={n.h}
+          rx={4}
+          className={`${ACTIVE} ${
+            n.failed
+              ? 'fill-red-50 stroke-red-500 dark:fill-red-950/40 dark:stroke-red-400'
+              : `fill-white dark:fill-slate-900 ${mark ? STROKE[mark] : 'stroke-slate-300 dark:stroke-slate-600'}`
+          }`}
+          strokeWidth={n.failed ? 2 : 1.25}
+          strokeDasharray={dash(n)}
+        />
+        {n.front && (
+          <FrontStrip front={n.front} failed={n.failed} shade={diskShade} works={works} disks />
+        )}
+        {lit && n.light && <Lamp light={n.light} />}
+        {n.ports.map((p) => {
+          // The name when it fits between its neighbours, else just a port in the lane's colour
+          // (the rows of the card name every port anyway).
+          const spacing = n.ports.length > 1 ? n.ports[1]!.x - n.ports[0]!.x : n.w;
+          const full = p.label.length * 5.4 + 16;
+          const named = full <= spacing - 3;
+          const w = named ? full : 11;
+          return (
+            <g
+              key={p.label}
+              {...(p.link && { 'data-part': portKey(n.id, p.link) })}
+              className={`transition-opacity duration-300 ${shade(p, p.link && portKey(n.id, p.link))}`}
+            >
+              <rect
+                x={p.x - w / 2}
+                y={n.y - (named ? 8 : 5.5)}
+                width={w}
+                height={named ? 15 : 11}
+                rx={named ? 4 : 3}
+                className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600"
+                strokeWidth={1}
+              />
+              <Mark
+                part={p}
+                x={named ? p.x - w / 2 + 6 : p.x}
+                y={n.y - 0.5 + (named ? 0 : 0.5)}
+                r={2.5}
+              />
+              {named && (
+                <text
+                  x={p.x + 3}
+                  y={n.y + 3}
+                  textAnchor="middle"
+                  className={`${TEXT} font-mono text-[8.5px] font-semibold`}
+                >
+                  {p.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        <text x={n.x + 10} y={n.y + 24} className={`${TEXT} text-[12px] font-semibold`}>
+          {n.title}
+        </text>
+        <text
+          x={n.stacked ? n.x + 10 : n.x + n.w - 10}
+          y={n.y + (n.stacked ? 37 : 24)}
+          textAnchor={n.stacked ? 'start' : 'end'}
+          className={`${n.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} font-mono text-[9px]`}
+        >
+          {n.sub}
+        </text>
+        {n.tiles?.map((tile) => (
           <g
-            key={p.label}
-            data-link={p.link}
-            className={`transition-opacity duration-300 ${portShade(p)}`}
+            key={tile.node}
+            data-part={`tile:${tile.node}`}
+            className={`transition-opacity duration-300 ${tileShade(tile.node)}`}
           >
             <rect
-              x={p.x - w / 2}
-              y={n.y - (named ? 8 : 5.5)}
-              width={w}
-              height={named ? 15 : 11}
-              rx={named ? 4 : 3}
-              className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600"
-              strokeWidth={1}
+              x={tile.x}
+              y={tile.y}
+              width={tile.w}
+              height={tile.h}
+              rx={3}
+              className={
+                tile.failed
+                  ? 'fill-red-50 stroke-red-500 dark:fill-red-950/60 dark:stroke-red-400'
+                  : 'fill-slate-50 stroke-slate-300 dark:fill-slate-950 dark:stroke-slate-700'
+              }
+              strokeWidth={tile.failed ? 1.5 : 1}
+              strokeDasharray={dash(tile)}
             />
-            <Mark
-              part={p}
-              x={named ? p.x - w / 2 + 6 : p.x}
-              y={n.y - 0.5 + (named ? 0 : 0.5)}
-              r={2.5}
-            />
-            {named && (
-              <text
-                x={p.x + 3}
-                y={n.y + 3}
-                textAnchor="middle"
-                className={`${TEXT} font-mono text-[8.5px] font-semibold`}
-              >
-                {p.label}
-              </text>
-            )}
-          </g>
-        );
-      })}
-      <text x={n.x + 10} y={n.y + 24} className={`${TEXT} text-[12px] font-semibold`}>
-        {n.title}
-      </text>
-      <text
-        x={n.stacked ? n.x + 10 : n.x + n.w - 10}
-        y={n.y + (n.stacked ? 37 : 24)}
-        textAnchor={n.stacked ? 'start' : 'end'}
-        className={`${n.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} font-mono text-[9px]`}
-      >
-        {n.sub}
-      </text>
-      {n.tiles?.map((tile) => (
-        <g key={tile.node}>
-          <rect
-            x={tile.x}
-            y={tile.y}
-            width={tile.w}
-            height={tile.h}
-            rx={3}
-            className={
-              tile.failed
-                ? 'fill-red-50 stroke-red-500 dark:fill-red-950/60 dark:stroke-red-400'
-                : 'fill-slate-50 stroke-slate-300 dark:fill-slate-950 dark:stroke-slate-700'
-            }
-            strokeWidth={tile.failed ? 1.5 : 1}
-            strokeDasharray={dash(tile)}
-          />
-          <text x={tile.x + 7} y={tile.y + 13} className={`${TEXT} text-[10px] font-semibold`}>
-            {tile.title}
-          </text>
-          <text
-            x={tile.x + 7}
-            y={tile.y + 24}
-            className={`${tile.failed ? 'fill-red-600 dark:fill-red-400' : SUBTEXT} font-mono text-[8.5px]`}
-          >
-            {fit(tile.sub, tile.w - 12, 5.2)}
-          </text>
-          {tile.disks.map((p, i) => (
-            <Slot key={i} part={p} className={rowShade(p)} disk />
-          ))}
-          {lit && tile.light && <Lamp light={tile.light} title={lights[tile.light.state]} />}
-        </g>
-      ))}
-      {n.facts.map((f, i) => (
-        <text key={f} x={n.x + 10} y={cardLineY(n, i)} className={`${SUBTEXT} text-[9.5px]`}>
-          {fit(f, n.w - 18, 4.9)}
-        </text>
-      ))}
-      {n.rows.map((r, i) => {
-        const y = cardLineY(n, n.facts.length + i);
-        const labelW = r.label.length * 5.6 + 8;
-        return (
-          <g
-            key={i}
-            data-link={r.link}
-            className={`transition-opacity duration-300 ${rowShade(r)}`}
-          >
-            <rect x={n.x + 4} y={y - 11} width={n.w - 8} height={ROW_H} fill="transparent" />
-            <Mark part={r} x={n.x + 13} y={y - 3} r={3.5} />
-            <text
-              x={n.x + 22}
-              y={y}
-              className={`${r.failed ? 'fill-red-600 dark:fill-red-400' : TEXT} font-mono text-[9.5px]`}
-            >
-              {fit(r.label, n.w - 28, 5.7)}
+            <text x={tile.x + 7} y={tile.y + 13} className={`${TEXT} text-[10px] font-semibold`}>
+              {tile.title}
             </text>
-            {n.w - 30 - labelW >= 28 && (
-              <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[9px]`}>
-                {fit(r.detail, n.w - 30 - labelW, 4.6)}
-              </text>
-            )}
+            <text
+              x={tile.x + 7}
+              y={tile.y + 24}
+              className={`${tile.failed ? 'fill-red-600 dark:fill-red-400' : SUBTEXT} font-mono text-[8.5px]`}
+            >
+              {fit(tile.sub, tile.w - 12, 5.2)}
+            </text>
+            {tile.disks.map((p, i) => (
+              <Slot key={i} part={p} className={diskShade(p)} disk works={works(p) ? i : null} />
+            ))}
+            {lit && tile.light && <Lamp light={tile.light} />}
           </g>
-        );
-      })}
-    </g>
+        ))}
+        {n.facts.map((f, i) => (
+          <text key={f} x={n.x + 10} y={cardLineY(n, i)} className={`${SUBTEXT} text-[9.5px]`}>
+            {fit(f, n.w - 18, 4.9)}
+          </text>
+        ))}
+        {n.rows.map((r, i) => {
+          const y = cardLineY(n, n.facts.length + i);
+          const labelW = r.label.length * 5.6 + 8;
+          return (
+            <g
+              key={i}
+              {...(r.link && { 'data-part': portKey(n.id, r.link) })}
+              className={`transition-opacity duration-300 ${shade(r, r.link && portKey(n.id, r.link))}`}
+            >
+              <rect x={n.x + 4} y={y - 11} width={n.w - 8} height={ROW_H} fill="transparent" />
+              <Mark part={r} x={n.x + 13} y={y - 3} r={3.5} />
+              <text
+                x={n.x + 22}
+                y={y}
+                className={`${r.failed ? 'fill-red-600 dark:fill-red-400' : TEXT} font-mono text-[9.5px]`}
+              >
+                {fit(r.label, n.w - 28, 5.7)}
+              </text>
+              {n.w - 30 - labelW >= 28 && (
+                <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[9px]`}>
+                  {fit(r.detail, n.w - 30 - labelW, 4.6)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    </>
   );
 }
 

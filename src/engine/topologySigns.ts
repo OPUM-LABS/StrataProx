@@ -11,6 +11,7 @@ import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts'
 import { allNodes } from './networkRenderer.ts';
 import type { Finding } from './rulesEngine.ts';
 import { trafficOf, type Topology, type Traffic } from './topology.ts';
+import { portKey } from './topologyReach.ts';
 
 /**
  * What the drawing says about its parts besides the traffic (PLAN.md, topology round 2): the
@@ -287,6 +288,8 @@ export interface Spot {
   kind: SignKind;
   texts: string[];
   target: Target | null;
+  /** The part it is on, as engine/topologyReach.ts calls it. */
+  part: string;
 }
 
 /** Puts the signs on the drawing: one mark for each part and kind, beside each other. */
@@ -295,11 +298,14 @@ export function signSpots(
   signs: readonly PlacedSign[],
   config: ProjectConfig,
 ): Spot[] {
-  const at = new Map<string, { x: number; y: number; part: string; signs: PlacedSign[] }>();
-  const put = (key: string, x: number, y: number, part: string, sign: PlacedSign) => {
+  const at = new Map<
+    string,
+    { x: number; y: number; part: string; on: string; signs: PlacedSign[] }
+  >();
+  const put = (key: string, x: number, y: number, part: string, sign: PlacedSign, on = part) => {
     const known = at.get(key);
     if (known) known.signs.push(sign);
-    else at.set(key, { x, y, part, signs: [sign] });
+    else at.set(key, { x, y, part, on, signs: [sign] });
   };
   for (const s of signs) {
     const { place } = s;
@@ -319,11 +325,20 @@ export function signSpots(
     if (!card) continue;
     const tile = card.tiles?.find((x) => x.node === place.node);
     const port = place.on === 'port' && !tile && card.ports.find((p) => p.label === place.link);
-    if (port) put(`${card.id}-${place.link}`, port.x, card.y - 18, card.id, s);
-    else if (tile) put(`tile${place.node}`, tile.x + tile.w - 3, tile.y + 3, card.id, s);
+    if (port)
+      put(
+        `${card.id}-${place.link}`,
+        port.x,
+        card.y - 18,
+        card.id,
+        s,
+        portKey(card.id, port.link ?? ''),
+      );
+    else if (tile)
+      put(`tile${place.node}`, tile.x + tile.w - 3, tile.y + 3, card.id, s, `tile:${place.node}`);
     else put(card.id, card.x + card.w - 2, card.y + 4, card.id, s);
   }
-  return [...at].flatMap(([key, { x, y, part, signs: mine }]) => {
+  return [...at].flatMap(([key, { x, y, part, on, signs: mine }]) => {
     const kinds = ORDER.filter((k) => mine.some((s) => s.kind === k));
     return kinds.map((kind, i) => {
       const list = mine.filter((s) => s.kind === kind);
@@ -334,6 +349,7 @@ export function signSpots(
         x: x + dx,
         y,
         kind,
+        part: on,
         texts: [...new Set(list.map((s) => s.text))],
         target: list.find((s) => s.target)?.target ?? targetOf(part, config),
       };

@@ -542,13 +542,71 @@
   pointer-events: none;
   animation: cable-flow 1.4s linear infinite;
 }
+.cable-flow-back {
+  animation-direction: reverse;
+}
+/* Disks and ports at work, as their lights blink on a real front. */
+@keyframes part-works {
+  0%,
+  35%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  45%,
+  72% {
+    opacity: 0.45;
+  }
+}
+.part-works {
+  animation: part-works 1.3s ease-in-out infinite;
+}
+/* The bar of a storage fills up to where it is. */
+@keyframes fill-up {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fill-up {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: fill-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* Something is down: the only thing in the drawing that moves by itself. */
+@keyframes lamp-down {
+  70%,
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+.lamp-down {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lamp-down 1.8s ease-out infinite;
+}
+@keyframes pointer-tip {
+  from {
+    opacity: 0;
+  }
+}
+.pointer-tip {
+  animation: pointer-tip 0.15s ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
-  .cable-flow {
+  .cable-flow,
+  .lamp-down {
     display: none;
+  }
+  .part-works,
+  .fill-up,
+  .pointer-tip {
+    animation: none;
   }
 }
 @media print {
-  .cable-flow {
+  .cable-flow,
+  .lamp-down {
     display: none;
   }
 }

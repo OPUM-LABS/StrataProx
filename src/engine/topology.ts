@@ -23,7 +23,7 @@ import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
@@ -67,7 +67,7 @@ import { rackPlan } from './rackPlan.ts';
 import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
 import { storageHosts } from './perServer.ts';
-import { disksOn, disksStay, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
+import { disksOn, disksStay, storageDetails, hasCeph, isLocal, onEthernet, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts'; // prettier-ignore
 import { describeDisks, spaceOf, TARGET_FILL } from './storageCapacity.ts';
 import { cableName, switchFaces } from './switchFaces.ts';
 import {
@@ -171,6 +171,10 @@ export interface TopoBox extends Tagged {
   glyph?: Glyph;
   fill?: Fill;
   light?: Light;
+  /** The disks it is made of, by their keys (`disk:1:vm-pool`). */
+  disks?: string[];
+  /** The networks it uses, and which of their traffic is its own. */
+  uses?: { lanes: string[]; as: Traffic[] };
 }
 
 export interface TopoRow extends Carries {
@@ -218,6 +222,8 @@ export interface TopoEdge extends Tagged {
   dashed?: boolean;
   width?: number;
   label?: { at: Pt; text: string };
+  /** What it connects: IDs of boxes, servers and lanes. */
+  joins: string[];
 }
 
 /**
@@ -247,6 +253,8 @@ export const cardLineY = (n: TopoNode, i: number): number =>
 
 /** A connection point: a dot where a drop or riser meets a lane. */
 export interface TopoJunction extends Tagged {
+  /** The drop or riser it belongs to. */
+  edge: string;
   x: number;
   y: number;
   tone: Tone;
@@ -879,6 +887,7 @@ export function buildTopology(
         tone: 'backup',
         dashed: true,
         steps: ['backup'],
+        joins: [from.id, 'offsite'],
       });
     }
     top += SIDE_H + 26;
@@ -1119,6 +1128,7 @@ export function buildTopology(
       tone: 'muted',
       width: 3,
       steps: ['network'],
+      joins: pair.map((i) => `switch${i}`),
     });
   }
 
@@ -1175,6 +1185,7 @@ export function buildTopology(
       ...(l.traffic && { traffic: l.traffic }),
       ...(l.dashed && { dashed: true }),
       steps: l.steps,
+      joins: [b.id, sw.id],
     });
   });
   // The offsite copy (wide): fed by the last backup box, from wherever it stands.
@@ -1194,7 +1205,7 @@ export function buildTopology(
           ? `M${from.x + from.w / 2 - 12} ${from.y + from.h} V${oy + 9} H${ox} V${oy}`
           : // Up from the corner away from the room's name (left column) or the switches.
             `M${leftHosts.includes(from) ? from.x + from.w - 10 : from.x + 30} ${from.y} V${oy + 9} H${ox} V${oy}`;
-    edges.push({ id: 'offsite-sync', d, tone: 'backup', dashed: true, steps: ['backup'] });
+    edges.push({ id: 'offsite-sync', d, tone: 'backup', dashed: true, steps: ['backup'], joins: [from.id, 'offsite'] }); // prettier-ignore
   }
 
   // ---- Lanes, one per uplink
@@ -1296,8 +1307,9 @@ export function buildTopology(
   /** The disks of a server as designed, and what was read beyond them as free. */
   const disksOf = (node: number): { used: PartOf[]; free: PartOf[] } => {
     const same = (n: number, part: PartOf) => Array.from({ length: n }, () => ({ ...part }));
+    const key = (group: string) => `disk:${node}:${group}`;
     const boot = config.meta.unread?.includes('read.boot-disk') ? 0 : storage.bootDisk === 'zfs-mirror' ? 2 : 1; // prettier-ignore
-    const used = same(boot, { about: texts.boot, tone: 'muted' });
+    const used = same(boot, { about: texts.boot, tone: 'muted', key: key('boot') });
     for (const p of storages) {
       const set =
         p.kind === 'ceph'
@@ -1307,7 +1319,13 @@ export function buildTopology(
           : disksOn(config, p, node);
       if (!set) continue;
       const tone: Tone = p.kind === 'ceph' ? 'ceph' : 'storage';
-      used.push(...same(set.disks, { about: `${p.id}: ${describeDisks(set, locale)}`, tone }));
+      used.push(
+        ...same(set.disks, {
+          about: `${p.id}: ${describeDisks(set, locale)}`,
+          tone,
+          key: key(p.id),
+        }),
+      );
     }
     const more = Math.max(0, (looks?.disks[node] ?? 0) - used.length);
     return { used, free: same(more, { about: texts.freeDisk, tone: 'muted', free: true }) };
@@ -1422,10 +1440,18 @@ export function buildTopology(
   // ---- The ports of the switches: those of a network together, then the other devices. Only as
   // many free ones as somebody said the switch has.
   const faces = switchFaces(config, plan, {}, locale);
-  /** Whose port it is, for a simulated failure. */
-  const owners = new Map<FrontPart, { node?: number; device?: string; member?: number }>();
   const main = planStorages(config).find((p) => p.main);
   const boxOf = (p: PlanStorage) => (p.main ? 'shared-storage' : `extra-${p.index}`);
+  /** The box whose port for remote maintenance this is: `nas-tank`, `san-lvmA-B`, `bmc-pbs`. */
+  const maintained = (id: string): string => {
+    const at = allSwitches(config).find((i) => switchKey(i) === id);
+    if (at !== undefined)
+      return at === THIRD_SWITCH && onlyForMaintenance(config) ? 'oob' : `switch${at}`;
+    const p = storages.find((x) => id === `nas-${x.id}` || id.startsWith(`san-${x.id}`));
+    if (!p) return id.replace(/^bmc-/, '');
+    const side = p.main && isMetro(storage) ? id.slice(`san-${p.id}`.length)[0] : undefined;
+    return side ? `san-${side.toLowerCase()}` : boxOf(p);
+  };
   const portsOf = (si: number, sw: TopoBox) => {
     const face = faces.find((f) => f.id === (sw.id === 'oob' ? 'oob' : switchId(si)));
     const list = (face?.cables ?? []).map((c) => {
@@ -1435,13 +1461,14 @@ export function buildTopology(
       if (node !== undefined && sw.id !== 'oob') {
         const cable = cablesOf(node).find((x) => x.link.members.some((m) => m.ref === ref));
         const member = cable?.link.members.findIndex((m) => m.ref === ref) ?? 0;
+        const own = { key: `plug:${sw.id}:${c.key}`, about, owner: { node, member } };
         const part: PartOf = cable
           ? {
-              ...{ about, tone: linkTone(cable.link), link: uplinks[cable.li]!.key },
+              ...{ ...own, tone: linkTone(cable.link), link: uplinks[cable.li]!.key },
               traffic: linkTraffic(cable.link, cable.plan, cephPublic),
             }
-          : { about, tone: 'muted' };
-        return { key: c.key, part, rank: cable?.li ?? uplinks.length, owner: { node, member } };
+          : { ...own, tone: 'muted' };
+        return { key: c.key, part, rank: cable?.li ?? uplinks.length };
       }
       const storage = storages.find((p) => device === `nas-${p.id}` || device === `san-${p.id}`);
       const [tone, traffic]: [Tone, Traffic[]] = storage
@@ -1457,7 +1484,17 @@ export function buildTopology(
                 : ['muted', []];
       const rank = uplinks.length + (['device', 'server', 'mgmt', 'peer', 'own'].indexOf(c.of) + 1);
       const owner = storage ? boxOf(storage) : device.startsWith('router') ? 'router' : device;
-      return { key: c.key, part: { about, tone, traffic } as PartOf, rank, owner: { device: owner } }; // prettier-ignore
+      // The port for remote maintenance of a server is no part of its networks.
+      const behind = /^(?:server|bmc)-(\d+)$/.exec(c.of === 'mgmt' ? (ref ?? '') : device)?.[1];
+      const part: PartOf = {
+        ...{ key: `plug:${sw.id}:${c.key}`, about, tone, traffic },
+        owner: behind
+          ? { behind: Number(behind) }
+          : c.of === 'mgmt'
+            ? { device: maintained(ref ?? ''), care: true }
+            : { device: owner },
+      };
+      return { key: c.key, part, rank };
     });
     const sorted = list.toSorted((a, b) => a.rank - b.rank);
     // The number of ports that is asked for is that of the switches of the cluster.
@@ -1472,18 +1509,12 @@ export function buildTopology(
     const order = face?.ports.length
       ? face.ports.map((p) => (p.cable ? byKey.get(p.cable.key)!.part : (free[0] ?? { about: texts.freePort, tone: 'muted' as Tone, free: true as const }))) // prettier-ignore
       : undefined;
-    const owners = new Map(list.map((x) => [x.part, x.owner]));
-    return { sw, strip, area, free, used: sorted.map((x) => x.part), order, of: owners };
+    return { sw, strip, area, free, used: sorted.map((x) => x.part), order };
   };
   /** Of all of them at once: the same switches look the same. */
   const putPorts = (list: ReturnType<typeof portsOf>[]) =>
     placeParts(list, PORTS, true).forEach((parts, i) => {
-      const { sw, strip, used, order, of } = list[i]!;
-      const drawn = order && parts.length === order.length ? order : used;
-      parts.forEach((p, k) => {
-        const owner = drawn[k] && of.get(drawn[k]);
-        if (owner) owners.set(p, owner);
-      });
+      const { sw, strip } = list[i]!;
       sw.front = { ...strip, parts };
     });
   putPorts(slotsOf.map((si) => portsOf(si, switchAt.get(si)!)));
@@ -1513,8 +1544,9 @@ export function buildTopology(
         dashed: link.bondMode === 'active-backup' && si !== bondSwitches(config, link.members)[0],
         width: link.kind === 'bond' ? 2 : 1.5,
         steps,
+        joins: [s.id, `lane-${key}`],
       });
-      junctions.push({ x, y, tone: linkTone(link), steps, ...carries });
+      junctions.push({ x, y, tone: linkTone(link), steps, edge: `sw${si}-${key}`, ...carries });
       laneXs[li]!.push(x);
     });
   });
@@ -1531,8 +1563,16 @@ export function buildTopology(
         tone: linkTone(link),
         width: link.kind === 'bond' ? 2 : 1.5,
         steps,
+        joins: [n.id, `lane-${uplinks[li]!.key}`],
       });
-      junctions.push({ x, y, tone: linkTone(link), steps, ...carries });
+      junctions.push({
+        x,
+        y,
+        tone: linkTone(link),
+        steps,
+        edge: `${n.id}-${link.name}`,
+        ...carries,
+      });
       laneXs[li]!.push(x);
     }),
   );
@@ -1622,6 +1662,7 @@ export function buildTopology(
         tone: meshTone,
         width: 2,
         steps: ['storage', 'network'],
+        joins: [a.id, b.id, 'mesh-label'],
       });
     });
     y = bottom + band + 14 + Math.max(1, pairs.length) * 10 + 8;
@@ -1653,6 +1694,7 @@ export function buildTopology(
         tone: 'storage',
         dashed: true,
         steps: ['storage'],
+        joins: [a.id, b.id, 'repl-label'],
       });
     }
     y += others * 10 + 6;
@@ -1735,6 +1777,7 @@ export function buildTopology(
           tone: 'ceph',
           width: 1.5,
           steps: ['storage'],
+          joins: [n.id, 'ceph'],
         }),
       );
     y += ceph.h + 14;
@@ -1776,6 +1819,7 @@ export function buildTopology(
         tone: 'storage',
         width: 1.5,
         steps: ['storage'],
+        joins: [`san-${side}`],
       });
     });
     const first = center(drawnNodes[0]!);
@@ -1786,6 +1830,7 @@ export function buildTopology(
       tone: 'storage',
       width: 1.5,
       steps: ['storage'],
+      joins: ['san-a', 'san-b'],
     });
     drawnNodes.forEach((n) =>
       edges.push({
@@ -1794,6 +1839,7 @@ export function buildTopology(
         tone: 'storage',
         width: 1.5,
         steps: ['storage'],
+        joins: [n.id, 'san-a', 'san-b'],
       }),
     );
     const aEnd = sideX[0]! + sideW[0]!;
@@ -1809,6 +1855,7 @@ export function buildTopology(
         at: { x: mid, y: siteSpans.length === 2 ? by - 5 : by + 14 },
         text: names?.short ?? t.sanMirror,
       },
+      joins: ['san-a', 'san-b'],
     });
     y = by + 40 + 14;
     if (m.witness) {
@@ -1831,6 +1878,7 @@ export function buildTopology(
         dashed: true,
         width: 1,
         steps: ['storage'],
+        joins: ['san-witness', 'san-a', 'san-b'],
       });
       y += 8 + 34 + 14;
     }
@@ -1870,6 +1918,7 @@ export function buildTopology(
             tone: 'storage',
             width: 1.5,
             steps: ['storage'],
+            joins: [n.id, 'shared-storage'],
           });
         }
       });
@@ -1884,6 +1933,7 @@ export function buildTopology(
             tone: 'storage',
             width: 1.5,
             steps: ['storage'],
+            joins: ['shared-storage'],
           });
         }
     }
@@ -1959,6 +2009,7 @@ export function buildTopology(
           tone,
           width: 1.25,
           steps: ['storage'],
+          joins: [n.id, box.id],
         });
       edges.push({
         ...carries,
@@ -1967,6 +2018,7 @@ export function buildTopology(
         tone,
         width: 1.25,
         steps: ['storage'],
+        joins: [box.id],
       });
       edges.push({
         ...carries,
@@ -1975,6 +2027,7 @@ export function buildTopology(
         tone,
         width: 1.25,
         steps: ['storage'],
+        joins: [box.id],
       });
       y = box.y + box.h + 6;
     });
@@ -2020,6 +2073,7 @@ export function buildTopology(
         traffic: ['storage'],
         width: 1.25,
         steps: ['storage'],
+        joins: [sw.id, box.id],
       });
     });
   }
@@ -2310,13 +2364,16 @@ export function buildTopology(
     const cable = sc?.kind === 'bond-cable' ? sc : null;
     for (const sw of [...switches, ...(oobBox ? [oobBox] : [])])
       for (const p of sw.front?.parts ?? []) {
-        const o = owners.get(p);
+        const o = p.owner;
         p.failed =
           !!sw.failed ||
           (o?.node !== undefined && lost.servers.includes(o.node)) ||
           (p.link !== undefined &&
             (failure.links[p.link] === 'down' || lost.links.includes(p.link))) ||
-          (o?.device !== undefined && !!boxes.find((b) => b.id === o.device)?.failed) ||
+          // What its networks do not reach can still be maintained; a switch that is down cannot.
+          (o?.device !== undefined &&
+            (!o.care || /^switch\d$/.test(o.device)) &&
+            !!boxes.find((b) => b.id === o.device)?.failed) ||
           (cable !== null && o?.node === cable.node && p.link === cable.link && o.member === 0);
       }
     const disksDown = (node: number, parts: readonly FrontPart[]) => {
@@ -2332,6 +2389,37 @@ export function buildTopology(
       for (const tile of n.tiles ?? []) disksDown(tile.node, tile.disks);
     }
   }
+  // ---- What belongs together, for the pointer: the disks of a storage, the networks of a device
+  for (const p of storages) {
+    const ids = p.kind === 'ceph' ? ['ceph'] : p.main ? ['shared-storage', 'san-a', 'san-b', 'repl-label', 'local-label'] : [`extra-${p.index}`]; // prettier-ignore
+    const local = isLocal(p) || p.kind === 'zfs-replication';
+    const onBoot = local && storageDetails(config, p).place !== 'own';
+    const of = local || p.kind === 'ceph' ? storageNodes(config, p).map((n) => `disk:${n}:${onBoot ? 'boot' : p.id}`) : []; // prettier-ignore
+    for (const b of boxes) if (ids.includes(b.id) && of.length > 0) b.disks = of;
+  }
+  /** The lanes with one of these networks. */
+  const lanesWith = (...roles: TrafficRole[]) =>
+    uplinks
+      .filter((l) =>
+        l.plan.assignments.some((a) => a.link === l.link.name && roles.includes(a.role)),
+      )
+      .map((l) => `lane-${l.key}`);
+  const uses = (id: string, lanes: string[], ...as: Traffic[]) => {
+    const b = boxes.find((x) => x.id === id);
+    if (b && lanes.length > 0) b.uses = { lanes, as };
+  };
+  uses('ceph', lanesWith('cephPublic', 'cephCluster'), 'ceph');
+  uses('repl-label', lanesWith('migration'), 'storage');
+  for (const { box } of switchedBoxes) uses(box.id, lanesWith('storage'), 'storage');
+  uses('qdevice', lanesWith('management'), 'management');
+  uses('pdm', lanesWith('management'), 'management');
+  if (config.manager?.place !== 'own') uses('pdm', [], 'management');
+  // Without a network of their own, the backups leave the servers over that of the management.
+  const ways = lanesWith('backup');
+  for (const id of ['pbs', 'veeam'])
+    uses(id, ways.length > 0 ? ways : lanesWith('management'), 'management');
+  uses('router', uplinks.filter((l) => linkTraffic(l.link, l.plan, cephPublic).some((x) => passes.includes(x))).map((l) => `lane-${l.key}`), ...passes); // prettier-ignore
+
   // ---- What the boxes look like, once their texts are final
   for (const b of boxes) {
     if (b.h === 0) continue;

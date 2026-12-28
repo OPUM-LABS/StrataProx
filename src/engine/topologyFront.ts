@@ -20,6 +20,18 @@ export interface FrontPart extends Carries {
   failed?: boolean;
   /** What it is, for the pointer: `pve1 nic2 · bond0`. */
   about: string;
+  /** `plug:switch0:server-1/1.0` or `disk:1:vm-pool`, the same for all disks of a storage; missing = free. */
+  key?: string;
+  /** Whose port it is: a server with the number of the cable in its bond, or a box. */
+  owner?: {
+    node?: number;
+    member?: number;
+    device?: string;
+    /** Its port for remote maintenance. */
+    care?: true;
+    /** The server whose remote maintenance it is. */
+    behind?: number;
+  };
 }
 /** The line across a disk, its handle; null where it is too small for one. */
 export const handleY = (p: FrontPart, disk: boolean): number | null =>

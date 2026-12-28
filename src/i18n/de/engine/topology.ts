@@ -106,6 +106,16 @@ export const topology: Translation<typeof en> = {
   singleSwitch: 'ein Switch',
   manySwitches: (n) => `${n} Switches`,
   front: {
+    reach: {
+      disks: (n, hosts) => `${n === 1 ? '1 Disk' : `${n} Disks`} in ${hosts}`,
+      boot: (n) => (n === 1 ? '1 Boot-Disk' : `${n} Boot-Disks`),
+      over: (lanes) => `Geht über ${lanes}`,
+      at: (switches) => `Steckt in ${switches}`,
+      usedBy: (names) => `Genutzt von ${names}`,
+      cables: (n, name) => `${n === 1 ? '1 Kabel' : `${n} Kabel`} zu ${name}`,
+      ports: (used, free) => `${used} Ports belegt${free > 0 ? `, ${free} frei` : ''}`,
+      peer: 'Zwischen den Switches',
+    },
     freePort: 'freier Port',
     freeDisk: 'Disk, die niemand nutzt',
     boot: 'Boot-Disk',

@@ -102,6 +102,18 @@ export const topology = {
   singleSwitch: 'single switch',
   manySwitches: (n: number) => `${n} switches`,
   front: {
+    /** What stands beside the pointer. */
+    reach: {
+      disks: (n: number, hosts: string) => `${n === 1 ? '1 disk' : `${n} disks`} in ${hosts}`,
+      boot: (n: number) => (n === 1 ? '1 boot disk' : `${n} boot disks`),
+      over: (lanes: string) => `Goes over ${lanes}`,
+      at: (switches: string) => `Plugged into ${switches}`,
+      usedBy: (names: string) => `Used by ${names}`,
+      cables: (n: number, name: string) => `${n === 1 ? '1 cable' : `${n} cables`} to ${name}`,
+      ports: (used: number, free: number) =>
+        `${used} ports in use${free > 0 ? `, ${free} free` : ''}`,
+      peer: 'Between the switches',
+    },
     freePort: 'free port',
     freeDisk: 'disk nobody uses',
     boot: 'boot disk',
