@@ -1,8 +1,7 @@
 import { useEffect, type RefObject } from 'react';
+import { markFields, type FieldMark } from '../../lib/fieldMarks.ts';
 import { updateSectionMarks } from '../../lib/sections.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
-
-type Mark = 'critical' | 'warning';
 
 /**
  * Outlines the controls that open findings point at, red for critical and yellow for a
@@ -20,27 +19,24 @@ export function useFieldMarks(root: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const marks = new Map<string, Mark>();
+    const marks = new Map<string, FieldMark>();
     for (const pair of key ? key.split('|') : []) {
-      const [field, severity] = pair.split('=') as [string, Mark];
+      const [field, severity] = pair.split('=') as [string, FieldMark];
       if (marks.get(field) !== 'critical') marks.set(field, severity);
     }
     const apply = () => {
-      for (const node of el.querySelectorAll<HTMLElement>('[data-field]')) {
-        const field = node.dataset.field ?? '';
-        // A section and its control can share the field: outline only the innermost.
-        const inner = node.querySelector(`[data-field="${CSS.escape(field)}"]`) !== null;
-        const mark = inner ? undefined : marks.get(field);
-        if (mark) {
-          if (node.dataset.finding !== mark) node.dataset.finding = mark;
-        } else if (node.dataset.finding) delete node.dataset.finding;
-      }
+      markFields(el, marks);
       updateSectionMarks(el);
     };
     apply();
-    // Only added and removed nodes: the attributes set here do not trigger it again.
+    // Added and removed nodes, and a field that is somewhere else now, as with several switches. The
+    // attribute set here does not trigger it again.
     const observer = new MutationObserver(apply);
-    observer.observe(el, { childList: true, subtree: true });
+    observer.observe(el, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['data-field'],
+    });
     return () => observer.disconnect();
   }, [root, key]);
 }
