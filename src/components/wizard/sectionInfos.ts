@@ -71,19 +71,18 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   licensing: ({ backup: b, windows }) => [
     [b.repository, b.subscription, b.pbsSubscription, windows],
   ],
-  ports: ({ network: n }) => [
+  ports: ({ network: n, storage: s, backup: b }) => [
     n.nicGroups.map(({ speed, count, rdma }) => [speed, count, rdma ?? false]),
     [n.nodePorts, n.portLayout, n.portSwitch],
     [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
-  ],
-  networks: ({ network: n, storage: s }) => [
-    [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
-    [n.oneCorosyncLink, n.jumboFramesStorage, n.router],
+    [n.bridge ?? '', n.bridges ?? [], b.features.vlanAwareBridges, n.jumboFramesStorage],
     [s.dedicatedStorageNetwork, s.storageTopology, s.meshMode, s.sharedDualUplink],
   ],
-  'vm-networks': ({ network: n, backup: b }) => [
-    ...[n.stack, n.sdn, n.guestVlans, b.features.vlanAwareBridges],
+  networks: ({ network: n }) => [
+    [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
+    [n.oneCorosyncLink, n.router],
   ],
+  'vm-networks': ({ network: n }) => [n.stack, n.sdn, n.guestVlans],
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
   addresses: ({ network: n, backup: b, cluster: x, storage: s }) => [
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],

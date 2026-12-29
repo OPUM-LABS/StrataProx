@@ -24,6 +24,22 @@ describe('the Networking page', () => {
       expect(read(name), name).not.toMatch(/subnet:|parseVlanId|vlanIdAria/);
   });
 
+  it('has every bridge in one place, at the ports', () => {
+    expect(read('VmNetworksSection')).not.toMatch(/setBridge|vlanAware/);
+    expect(read('PortsSection')).toContain('<Bridges />');
+    for (const field of ['network.bridge', 'network.bridges', 'backup.features.vlanAwareBridges'])
+      expect(read('Bridges'), field).toContain(`field="${field}"`);
+  });
+
+  it('has no fold in a fold, and a link can show the view that is hidden', () => {
+    const ports = read('PortsSection');
+    const folds = [...ports.matchAll(/<Fold\b|<\/Fold>/g)].map(([x]) => x);
+    expect(folds.join(' ')).toBe('<Fold </Fold> <Fold </Fold>');
+    expect(read('NicNames')).not.toContain('<details');
+    expect(ports).toMatch(/data-opened-by=\{CHANGE\}/);
+    expect(ports).toMatch(/id=\{CHANGE\}/);
+  });
+
   it('calls a network the same everywhere', () => {
     for (const t of [MESSAGES.en, MESSAGES.de])
       expect(t.wizard.portLayout.lanes).not.toHaveProperty('names');

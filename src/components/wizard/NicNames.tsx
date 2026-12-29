@@ -1,7 +1,5 @@
-import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT, type Messages } from '../../i18n/index.ts';
-import { useExpert } from '../../lib/expert.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
@@ -39,7 +37,6 @@ function usage(plan: NetworkPlan, nicName: string, t: Messages): string {
 
 /** What the network ports are called on the servers, for all of them or one. */
 export function NicNames() {
-  const expert = useExpert();
   const config = useProject((s) => s.config);
   const setNicName = useProject((s) => s.setNicName);
   const setNodeNicName = useProject((s) => s.setNodeNicName);
@@ -175,19 +172,11 @@ export function NicNames() {
         </table>
       </div>
 
-      <details
-        open={expert || undefined}
-        className="group bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
-      >
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
-          <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
-          {s.identifyTitle}
-        </summary>
-        <div className="px-3 pb-3">
-          <p className="text-xs text-slate-600 dark:text-slate-400">{s.identifyIntro}</p>
-          <Commands text={s.identifyCommands} />
-        </div>
-      </details>
+      <section>
+        <h4 className="text-sm font-medium">{s.identifyTitle}</h4>
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{s.identifyIntro}</p>
+        <Commands text={s.identifyCommands} />
+      </section>
     </div>
   );
 }

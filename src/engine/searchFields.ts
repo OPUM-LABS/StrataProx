@@ -993,7 +993,8 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'network.bridges',
     step: 'network',
     label: (t) => t.wizard.bridges.title,
-    words: 'vmbr1 vmbr2 wan dmz bridge internal intern firewall router second zweite',
+    words:
+      'further bridges weitere bridges vmbr1 vmbr2 wan dmz bridge internal intern firewall router second zweite',
   },
   {
     field: 'backup.features.vlanAwareBridges',

@@ -72,6 +72,14 @@ export function goToElement(
       setTimeout(tryFocus, 0);
       return;
     }
+    // Of two views of the same, the one that is not shown has a button that shows it.
+    const view = el.closest<HTMLElement>('[data-opened-by][hidden]');
+    const opens = view && document.getElementById(view.dataset.openedBy!);
+    if (opens) {
+      opens.click();
+      setTimeout(tryFocus, 0);
+      return;
+    }
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
       d.open = true;
     }

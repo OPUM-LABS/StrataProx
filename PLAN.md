@@ -1137,7 +1137,9 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
     devices, remote maintenance. “Add a device” (`network.devices`, `ownDevices.ts`): one of the design that has no
     address yet, or anything else with a name; the address says the network. They are in the address list, the emergency
     sheet and the ports of the switches. The blocks in the list on the left are bands with their number.
-  - Step 4: the ports of the servers without folds in folds, and a short choice of how VMs reach their networks.
+  - ✅ Step 4: the ports of the servers without folds in folds: a cluster that was read has two views, all servers as they
+    are, or the picture to change them (`data-opened-by`: a link to a setting shows its view). Below, all bridges in one
+    table (`Bridges.tsx`), the main one first. “Networks for VMs” is only the choice of SDN or Linux bridges.
   - Step 5: remote maintenance and LLDP in the section of the switches.
 - ✅ **Everything that stands there can go into a switch port** (asked 2026-12-29: “shouldn't all in StrataProx existing
   devices be on the list?”). “Plug in here” offers, in groups: the other switches, what is on this switch, what is on

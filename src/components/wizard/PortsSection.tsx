@@ -1,9 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { storageNetwork } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { nicsByServer } from '../../engine/perServer.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { scrollBehavior } from '../../lib/scroll.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, isHomelab } from '../../model/derive.ts';
@@ -18,9 +17,11 @@ import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { Bridges } from './Bridges.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { NicNames } from './NicNames.tsx';
 import { OwnPorts } from './OwnPorts.tsx';
@@ -34,8 +35,10 @@ import { useOutcomes } from './useOutcomes.ts';
 /** Ports slower than this have no RDMA, so nobody is asked. */
 const RDMA_GBPS = 25;
 
-/** Everything that changes the ports, folded under the table. */
-const SETTINGS = 'port-settings';
+/** Of a cluster that was read: as its servers are, or the picture to change them. */
+type View = 'servers' | 'change';
+/** Shows the ports to change, for a link that leads to one of them (lib/focusField.ts). */
+const CHANGE = 'ports-change';
 
 /** “Server ports”: which ones there are, what each carries, and the switch it goes to. */
 export function PortsSection() {
@@ -51,7 +54,6 @@ export function PortsSection() {
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
   const given = nicNamesGiven(network);
-  const locale = useLocale();
   const plan = useNetworkPlan();
   const storageOn = storageNetwork(config, plan);
   const storage = [
@@ -67,16 +69,13 @@ export function PortsSection() {
 
   const table = useNetworkTable();
   const [host, setHost] = useState<string | null>(null);
+  const [view, setView] = useState<View>('servers');
+  const picture = useRef<HTMLDivElement>(null);
   const arrange = (of: string) => {
     setHost(of);
-    const el = document.getElementById(SETTINGS);
-    if (!(el instanceof HTMLDetailsElement)) return;
-    el.open = true;
+    setView('change');
     window.setTimeout(
-      () =>
-        el
-          .querySelector('[data-field="network.portLayout"]')
-          ?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }),
+      () => picture.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }),
       0,
     );
   };
@@ -169,8 +168,58 @@ export function PortsSection() {
         )}
       </SubPanel>
       <OwnPorts />
-
-      <PortPicture host={host} onHost={setHost} />
+      <div ref={picture}>
+        <PortPicture host={host} onHost={setHost} />
+      </div>
+    </>
+  );
+  return (
+    <FormSection
+      id="ports"
+      title={g.titles.ports}
+      question={g.questions.ports}
+      terms={['bond', 'lacp']}
+    >
+      {table ? (
+        <div className="group/views flex flex-col gap-4">
+          <div className="flex items-center gap-2">
+            <Segmented<View>
+              label={t.wizard.portTable.view}
+              hideLabel
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'servers', label: t.wizard.portTable.asItRuns },
+                { value: 'change', label: t.wizard.portTable.change },
+              ]}
+            />
+            {/* What is marked there would not be seen. */}
+            <span
+              aria-hidden
+              className="hidden h-2 w-2 rounded-full bg-amber-500 group-has-[[data-opened-by][hidden]_[data-finding]]/views:block group-has-[[data-opened-by][hidden]_[data-finding=critical]]/views:bg-red-500"
+            />
+            <button id={CHANGE} type="button" hidden onClick={() => setView('change')} />
+          </div>
+          <div data-field="network.noCable" hidden={view !== 'servers'}>
+            <PortsTable table={table} onArrange={arrange} />
+          </div>
+          <div
+            data-opened-by={CHANGE}
+            hidden={view !== 'change'}
+            className={view === 'change' ? 'flex flex-col gap-4' : undefined}
+          >
+            {settings}
+          </div>
+        </div>
+      ) : (
+        <div data-field="network.noCable" className="flex flex-col gap-4">
+          {settings}
+        </div>
+      )}
+      <Bridges />
+      <Fold title={t.storage.step.networkTitle} text={storage}>
+        <StorageTraffic />
+      </Fold>
       <Fold
         title={t.wizard.nicNames.title}
         text={given > 0 ? g.summary.namesGiven(given) : g.summary.namesAuto}
@@ -188,26 +237,6 @@ export function PortsSection() {
             </a>
           </p>
         )}
-      </Fold>
-    </>
-  );
-  return (
-    <FormSection
-      id="ports"
-      title={g.titles.ports}
-      question={g.questions.ports}
-      terms={['bond', 'lacp']}
-    >
-      <div data-field="network.noCable" className="flex flex-col gap-4">
-        {table ? <PortsTable table={table} onArrange={arrange} /> : settings}
-      </div>
-      {table && (
-        <Fold id={SETTINGS} title={t.wizard.portTable.settings} text={nicsByServer(config, locale)}>
-          {settings}
-        </Fold>
-      )}
-      <Fold title={t.storage.step.networkTitle} text={storage}>
-        <StorageTraffic />
       </Fold>
       <Outcomes items={outcomes.ports} />
     </FormSection>

@@ -466,8 +466,6 @@ export const wizard = {
   network: {
     bridge: 'Name of the bridge',
     bridgeHint: 'Usually vmbr0. Only change it if your servers call it something else.',
-    bridgePlain: 'one bridge for each VLAN',
-    bridgeAware: 'one bridge for all VLANs',
     portsTitle: 'Ports of each server',
     nicsDescription: 'One row for each speed. All servers count as the same.',
     nicCountAria: (row: number) => `Number of ports in row ${row}`,
@@ -803,7 +801,7 @@ export const wizard = {
     },
     questions: {
       vmNetworks:
-        'How do they reach the servers? Decided once; the networks are in the table under Plan.',
+        'Decided once for the cluster. The networks themselves are in the table under Plan.',
       networks:
         'Which networks are there, with which VLAN and subnet, and who routes between them?',
       addresses: 'Which address does each server and device get?',
@@ -1051,20 +1049,26 @@ export const wizard = {
       `The network ${name} is still used by: ${guests}. Remove it anyway?`,
   },
   bridges: {
-    title: 'Further bridges',
-    text: 'For guests that need a network apart from the others, such as a firewall with the internet connection on a port of its own. Most clusters need none.',
+    title: 'Bridges',
+    text: 'Most clusters need only this one. Another one is for guests that need a network apart from the others, such as a firewall with the internet connection on a port of its own.',
+    main: 'Networks of the VMs',
+    aware: 'VLAN-aware',
+    awareOf: (name: string) => `${name}: VLAN-aware`,
+    nameOf: (name: string) => `Name of the bridge ${name}`,
+    noteOf: (name: string) => `What the bridge ${name} is for`,
+    portOf: (name: string) => `Port of the bridge ${name}`,
     add: 'Add a bridge',
     name: 'Name',
     taken: 'Another bridge or network has this name.',
     note: 'What for',
     notePlaceholder: 'e.g. WAN',
     port: 'Port',
-    noPort: 'None, only inside each server',
+    noPort: 'None, internal only',
     portOn: (host: string) => `Port on ${host}`,
-    noPortHere: 'None, only inside the server',
+    noPortHere: 'None, internal only',
+    perServer: 'Another one on some servers',
     subnet: 'Subnet of the servers on it',
     subnetHint: 'Only if the servers have an address there. Empty = none.',
-    vlans: 'Passes on VLANs',
     remove: (name: string) => `Remove the bridge ${name}`,
     inUse: (name: string, guests: string) =>
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
@@ -1124,7 +1128,9 @@ export const wizard = {
   },
   portTable: {
     free: 'Free',
-    settings: 'Change ports, networks and cables',
+    view: 'Which view of the ports?',
+    asItRuns: 'All servers, as they are',
+    change: 'Change ports, networks and cables',
     port: (name: string, port: string) => `${name}, port ${port}`,
     hasNoLink: (ports: string) => `no link on ${ports}`,
     states: {
