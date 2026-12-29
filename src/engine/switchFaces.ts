@@ -796,7 +796,7 @@ const PAD = 12;
 const GAP = 4;
 /** Between two groups of ports. */
 const GROUP_GAP = 12;
-const CELL_H = 46;
+const CELL_H = 52;
 /** More columns than this get too narrow for a page: then the front goes on below. */
 const COLUMNS = 14;
 const SANS = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"; // prettier-ignore
@@ -822,8 +822,15 @@ function linesOf(blocks: readonly FrontBlock[]): FrontBlock[][] {
   return lines;
 }
 
+/** The VLANs of a picture (portVlans.ts): what is drawn on a port, and the list below. */
+export interface VlanPicture {
+  marks: (cable: string) => { line: string | null; squares: string[]; more: boolean };
+  list: { text: string; color: string }[];
+  words: { line: string; square: string };
+}
+
 /** The front of a switch as a picture for the documents, in light colours. */
-export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
+export function switchSvg(face: SwitchFace, locale: Locale = 'en', vlans?: VlanPicture): string {
   const M = MESSAGES[locale];
   const t = M.engine.switchFaces;
   const out: string[] = [];
@@ -860,6 +867,14 @@ export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
           text(left + 3, top + 13, 8, p.short, ' fill="#71717a"');
           text(left + w - 3, top + 13, 7.5, p.speed, ` text-anchor="end" fill="${p.slow ? '#b45309' : '#71717a'}"`); // prettier-ignore
           if (!c) return;
+          const marks = vlans?.marks(c.key);
+          const mark = (mx: number, my: number, mw: number, mh: number, color: string) =>
+            out.push(`<rect x="${mx.toFixed(1)}" y="${my}" width="${mw.toFixed(1)}" height="${mh}" fill="${color}"/>`); // prettier-ignore
+          if (marks?.line) mark(left + 0.5, top + CELL_H - 4, w - 1, 3.5, marks.line);
+          marks?.squares.forEach((color, q) =>
+            mark(left + 3 + q * 6, top + CELL_H - 10, 5, 5, color),
+          );
+          if (marks?.more) text(left + 3 + marks.squares.length * 6, top + CELL_H - 5, 8, '…');
           const bold = ' font-weight="600"';
           if (c.port) {
             text(left + 3, top + 26, 9.5, fit(c.device, w - 5, 5.8), bold);
@@ -888,6 +903,25 @@ export function switchSvg(face: SwitchFace, locale: Locale = 'en'): string {
     entry(`fill="${SPEED_COLOR[speed].light}"`, `${count} × ${M.common.num(NIC_SPEED_LABEL[speed])}`); // prettier-ignore
   if (face.ports.some((p) => p.cable?.of === 'own'))
     entry('fill="#ffffff" stroke="#71717a" stroke-dasharray="3 2"', t.own);
+  if (vlans && vlans.list.length > 0) {
+    y += 18;
+    x = PAD;
+    const items = [
+      { text: vlans.words.line, color: '#52525b', high: 3.5 },
+      { text: vlans.words.square, color: '#52525b', high: 5 },
+      ...vlans.list.map((v) => ({ ...v, high: 10 })),
+    ];
+    for (const v of items) {
+      const wide = 34 + v.text.length * 5.4;
+      if (x > PAD && x + wide > WIDTH - PAD) {
+        x = PAD;
+        y += 15;
+      }
+      out.push(`<rect x="${x.toFixed(1)}" y="${y + (10 - v.high) / 2}" width="${v.high === 5 ? 5 : 10}" height="${v.high}" fill="${v.color}"/>`); // prettier-ignore
+      text(x + 14, y + 9, 10, fit(v.text, WIDTH - 2 * PAD - 14, 5.4), ' fill="#52525b"');
+      x += wide;
+    }
+  }
   const height = y + 10 + PAD;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="${SANS}" fill="#18181b"><rect width="${WIDTH}" height="${height}" fill="#ffffff"/><rect x="1" y="1" width="${WIDTH - 2}" height="${height - 2}" rx="4" fill="none" stroke="#a1a1aa"/>${out.join('')}</svg>`;
 }

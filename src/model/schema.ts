@@ -785,6 +785,10 @@ export const NetworkSchema = z.object({
   /** The cable of each port of a server, where it is not the suggested one. */
   cables: z.record(PortRefSchema, CableSchema).optional(),
   router: RouterSchema.optional(),
+  /** The colours of VLANs in the drawings of the switches, by number, where not the usual ones. */
+  vlanColors: z
+    .record(z.string().regex(/^(?:native|\d{1,4})$/), z.string().regex(/^#[0-9a-f]{6}$/))
+    .optional(),
   /** Devices with an address that nothing else in the design knows, or says the address of. */
   devices: z.array(OwnDeviceSchema).max(MAX_OWN_DEVICES).optional(),
   /** Added in v1.23 (defaults on load). */

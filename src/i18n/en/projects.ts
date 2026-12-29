@@ -269,6 +269,7 @@ export const projects = {
       'network.naming': 'Names of servers and devices',
       'network.addressing': 'Addresses',
       'network.devices': 'Your own devices with an address',
+      'network.vlanColors': 'Colours of the VLANs',
       'storage.ceph': 'Ceph',
       'backup.jobs': 'Backup jobs',
       'rooms.switches': 'Which room something stands in',

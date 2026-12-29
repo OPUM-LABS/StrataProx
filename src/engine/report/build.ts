@@ -92,6 +92,7 @@ import { itemsAlone } from '../switchItems.ts';
 import { switchCount, ownAlone } from '../switchFailure.ts';
 import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } from '../../model/switches.ts'; // prettier-ignore
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
+import { portVlans, vlanPicture } from '../portVlans.ts';
 import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
 import { budget, money } from '../budget.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
@@ -1484,15 +1485,21 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
   const { native } = MESSAGES[locale].engine.checklist['prep.switches'].ports;
   const { num } = MESSAGES[locale].common;
   const none = '–';
+  const faces = switchFaces(config, plan, project.servers ?? {}, locale);
+  const vlans = portVlans(config, plan, faces);
   return new Map(
-    switchFaces(config, plan, project.servers ?? {}, locale)
+    faces
       .filter((f) => f.ports.length > 0)
       .map((f) => [
         f.id,
         [
           heading(2, `${f.title}: ${t.usage(portsInUse(f), f.ports.length)}`),
           {
-            ...{ kind: 'picture', alt: t.picture(f.title), svg: switchSvg(f, locale) },
+            ...{
+              kind: 'picture',
+              alt: t.picture(f.title),
+              svg: switchSvg(f, locale, vlanPicture(config, plan, vlans, f, locale)),
+            },
             file: `switch-${f.id === 'oob' && onlyForMaintenance(config) ? 'management' : letterOf(config, switchIndex(f.id)).toLowerCase()}.svg`, // prettier-ignore
           },
           table(

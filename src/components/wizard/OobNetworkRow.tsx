@@ -7,6 +7,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
+import { useVlanColor } from './useVlanColor.ts';
 
 const parseSubnet = zodParser(OobSchema.shape.subnet);
 const link =
@@ -19,6 +20,7 @@ export function OobNetworkRow() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateNetwork);
   const { oob } = config.network;
+  const color = useVlanColor(onlyForMaintenance(config) ? null : oob.vlan);
   const where = (label: string) => (
     <button
       type="button"
@@ -38,6 +40,7 @@ export function OobNetworkRow() {
   return (
     <NetworkLine
       name={n.oobNetwork}
+      color={color}
       vlan={
         onlyForMaintenance(config) ? (
           // Its switch carries nothing else.

@@ -9,8 +9,10 @@ import {
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
+import { vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { vlanWords } from './vlanWords.ts';
 
 /** Pixels before a press becomes a drag. */
 const DRAG_FROM = 5;
@@ -18,13 +20,26 @@ const DRAG_FROM = 5;
 /** How a port is chosen: alone, one more or less, or all from the last one to this one. */
 export type Choice = 'only' | 'toggle' | 'range';
 
+/** The port of another switch a cable is held over. */
+export interface Away {
+  /** The cables, the one that is held first. */
+  keys: string[];
+  /** null = over none. */
+  over: { face: string; port: number } | null;
+  x: number;
+  y: number;
+}
+
+/** So near to the edge of the window the page scrolls along. */
+const EDGE = 90;
+
 const choiceOf = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): Choice =>
   e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'only';
 
 /**
  * The front of a switch: the odd ports above, the even ones below. A cable is dragged to another
- * port, or moved with the arrow keys, and those chosen with it come along; a click opens what can
- * be said about the port. A frame around several, drawn from a free port or the edge, chooses them.
+ * port, also of another switch, or moved with the arrow keys, and those chosen with it come along; a
+ * click opens what can be said about the port. Below in a port stand its VLANs. A frame around several, drawn from a free port or the edge, chooses them.
  */
 export function SwitchFront({
   face,
@@ -33,6 +48,11 @@ export function SwitchFront({
   onChoose,
   onFrame,
   onMove,
+  onAway,
+  onDropAway,
+  target,
+  vlans,
+  colorOf,
   onLeave,
 }: {
   face: SwitchFace;
@@ -45,6 +65,14 @@ export function SwitchFront({
   onFrame: (ports: number[], add: boolean) => void;
   /** The cables in these ports go so many ports further. */
   onMove: (ports: number[], by: number) => void;
+  /** A cable is held away from this switch; null = no more. */
+  onAway: (away: Away | null) => void;
+  onDropAway: (away: Away) => void;
+  /** Something from another switch is held over this port. */
+  target: { port: number; fits: boolean } | null;
+  /** By cable. */
+  vlans: ReadonlyMap<string, PortVlans>;
+  colorOf: (vlan: string) => string;
   /** Escape. */
   onLeave: () => void;
 }) {
@@ -72,12 +100,22 @@ export function SwitchFront({
   /** Follows the pointer until it is let go; `drop` only when it went further than a click. */
   const follow = (
     down: Press<HTMLElement>,
-    { move, drop }: { move: (e: PointerEvent) => void; drop: () => void },
+    { move, drop, scrolls }: { move: (e: PointerEvent) => void; drop: () => void; scrolls?: boolean }, // prettier-ignore
   ) => {
+    let at: PointerEvent | null = null;
+    /** Another switch may be further up or down. */
+    const scrolling = window.setInterval(() => {
+      if (!at || !scrolls || !dragged.current) return;
+      const by = at.clientY < EDGE + 60 ? -14 : at.clientY > window.innerHeight - EDGE ? 14 : 0;
+      if (by === 0) return;
+      window.scrollBy({ top: by, behavior: 'instant' });
+      move(at);
+    }, 16);
     const drag = (e: PointerEvent) => {
       const far = Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) >= DRAG_FROM;
       if (!dragged.current && !far) return;
       dragged.current = true;
+      at = e;
       e.preventDefault();
       move(e);
     };
@@ -86,8 +124,10 @@ export function SwitchFront({
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', stop);
       window.removeEventListener('keydown', escape, true);
+      window.clearInterval(scrolling);
       stopDrag.current = null;
       setHeld(null);
+      onAway(null);
       setFrame(null);
     };
     const escape = (e: KeyboardEvent) => {
@@ -109,18 +149,40 @@ export function SwitchFront({
 
   const moveCable = (port: FacePort, down: Press<HTMLElement>) => {
     const from = together(port);
+    const keyIn = (n: number) => face.ports[n - 1]!.cable!.key;
+    const keys = [port.number, ...from.filter((n) => n !== port.number)].map(keyIn);
     let by = 0;
+    let away: Away | null = null;
     follow(down, {
+      scrolls: true,
       move: (e) => {
         const el = document
           .elementsFromPoint(e.clientX, e.clientY)
-          .find((x) => x instanceof HTMLElement && x.dataset.port && root.current?.contains(x));
-        by = el ? Number((el as HTMLElement).dataset.port) - port.number : 0;
+          .find((x): x is HTMLElement => x instanceof HTMLElement && x.dataset.port !== undefined);
+        const front = el?.closest<HTMLElement>('[data-front-of]');
+        const here = root.current!.getBoundingClientRect();
+        const inside = e.clientX >= here.left && e.clientX <= here.right && e.clientY >= here.top && e.clientY <= here.bottom; // prettier-ignore
+        const mine = front === root.current;
+        by = el && mine ? Number(el.dataset.port) - port.number : 0;
         if (!fits(from, by)) by = 0;
-        setHeld({ from, to: by === 0 ? [] : from.map((n) => n + by) });
+        setHeld((now) =>
+          now && (now.to[0] ?? 0) === (by === 0 ? 0 : from[0]! + by)
+            ? now
+            : { from, to: by === 0 ? [] : from.map((n) => n + by) },
+        );
+        away = inside
+          ? null
+          : {
+              keys,
+              over: el && front && !mine ? { face: front.dataset.frontOf!, port: Number(el.dataset.port) } : null, // prettier-ignore
+              x: e.clientX,
+              y: e.clientY,
+            };
+        onAway(away);
       },
       drop: () => {
-        if (by !== 0) onMove(from, by);
+        if (away?.over) onDropAway(away);
+        else if (by !== 0) onMove(from, by);
       },
     });
   };
@@ -171,6 +233,7 @@ export function SwitchFront({
   return (
     <div
       ref={root}
+      data-front-of={face.id}
       onPointerDown={press}
       onClick={(e) => {
         const beside = !(e.target as HTMLElement).closest('[data-port]');
@@ -208,11 +271,15 @@ export function SwitchFront({
               >
                 {column.map((p) => {
                   const c = p.cable;
-                  const marked = frame
-                    ? frame.ports.includes(p.number) || (frame.add && chosen.includes(p.number))
-                    : held
-                      ? held.to.includes(p.number)
-                      : chosen.includes(p.number);
+                  const v = c ? vlans.get(c.key) : undefined;
+                  const aimed = target?.port === p.number ? target : null;
+                  const marked = aimed
+                    ? aimed.fits
+                    : frame
+                      ? frame.ports.includes(p.number) || (frame.add && chosen.includes(p.number))
+                      : held
+                        ? held.to.includes(p.number)
+                        : chosen.includes(p.number);
                   return (
                     <button
                       key={p.number}
@@ -221,7 +288,7 @@ export function SwitchFront({
                       aria-pressed={chosen.includes(p.number)}
                       aria-haspopup="dialog"
                       aria-label={s.portAria(p.label, c ? cableName(c) : s.free)}
-                      title={[p.label, speed(p), c && cableName(c)].filter(Boolean).join(' · ')}
+                      title={[p.label, speed(p), c && cableName(c), ...vlanWords(v, T)].filter(Boolean).join(' · ')} // prettier-ignore
                       onClick={(e) => {
                         // By keyboard (no detail) it was not dragged.
                         if (e.detail === 0 || !dragged.current) onChoose(p.number, choiceOf(e));
@@ -243,14 +310,16 @@ export function SwitchFront({
                           '--speed-dark': SPEED_COLOR[p.speed].dark,
                         } as CSSProperties
                       }
-                      className={`flex h-14 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
+                      className={`flex h-16 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
                         marked
                           ? 'border-accent-500 bg-accent-500/20'
-                          : !c
-                            ? 'border-slate-300 dark:border-slate-800'
-                            : c.of === 'own'
-                              ? 'border-dashed border-slate-400 bg-white dark:border-slate-500 dark:bg-slate-950'
-                              : 'border-slate-400 bg-slate-200 dark:border-slate-600 dark:bg-slate-800'
+                          : aimed
+                            ? 'border-red-600 bg-red-500/15 dark:border-red-400'
+                            : !c
+                              ? 'border-slate-300 dark:border-slate-800'
+                              : c.of === 'own'
+                                ? 'border-dashed border-slate-400 bg-white dark:border-slate-500 dark:bg-slate-950'
+                                : 'border-slate-400 bg-slate-200 dark:border-slate-600 dark:bg-slate-800'
                       } ${c && !several ? 'cursor-grab' : ''} ${held?.from.includes(p.number) && !marked ? 'opacity-40' : ''}`}
                     >
                       <span
@@ -273,6 +342,7 @@ export function SwitchFront({
                       {c?.port && (
                         <span className="w-full truncate px-1 font-mono text-[10px]">{c.port}</span>
                       )}
+                      {v && <VlanMarks vlans={v} colorOf={colorOf} />}
                     </button>
                   );
                 })}
@@ -289,6 +359,32 @@ export function SwitchFront({
         />
       )}
     </div>
+  );
+}
+
+/** The VLANs of a port: a square for each tagged one, and a line at the edge for the untagged one. */
+export function VlanMarks({
+  vlans,
+  colorOf,
+}: {
+  vlans: PortVlans;
+  colorOf: (vlan: string) => string;
+}) {
+  const { line, squares, more } = vlanMarks(vlans, colorOf);
+  return (
+    <span aria-hidden className="mt-auto flex w-full flex-col gap-0.5">
+      <span className="flex h-1.5 gap-px px-1">
+        {squares.map((color, i) => (
+          <span
+            key={i}
+            className="h-1.5 max-w-1.5 min-w-0 flex-1 rounded-[1px]"
+            style={{ background: color }}
+          />
+        ))}
+        {more && <span className="text-[9px] leading-[5px]">…</span>}
+      </span>
+      <span className="h-1 w-full" style={{ background: line ?? 'transparent' }} />
+    </span>
   );
 }
 

@@ -45,6 +45,8 @@ import {
 } from '../../model/schema.ts';
 import { maintenanceOf, switchParts, withSwitchCount } from '../../model/switchEdit.ts';
 import { allSwitches, MAX_SWITCHES, switchId, switchIndex } from '../../model/switches.ts';
+import { goAlong, staysHere, withCablesOn, type Stays } from '../../engine/plugIn.ts';
+import { portVlans, vlanColorOf, type PortVlans } from '../../engine/portVlans.ts';
 import { withSwitchCopy } from '../../engine/switchCopy.ts';
 import { switchesInOrder, type SwitchPlace } from '../../engine/rackPlan.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -61,7 +63,8 @@ import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { RemoteMaintenance } from './RemoteMaintenance.tsx';
 import { RemoveSwitches } from './RemoveSwitches.tsx';
-import { SwitchFront, type Choice } from './SwitchFront.tsx';
+import { SwitchFront, type Away, type Choice } from './SwitchFront.tsx';
+import { VlanColors } from './VlanColors.tsx';
 import { SideScroll } from '../ui/SideScroll.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
 import { SwitchPortsCard } from './SwitchPortsCard.tsx';
@@ -94,6 +97,52 @@ export function SwitchPortsSection() {
     [config, plan, servers, locale],
   );
   const short = faces.filter((f) => f.homeless.length > 0);
+  const vlans = useMemo(() => portVlans(config, plan, faces), [config, plan, faces]);
+  const colorOf = useMemo(() => vlanColorOf(config, plan), [config, plan]);
+  /** A cable on its way to another switch. */
+  const [away, setAway] = useState<AwayTo | null>(null);
+  const label = useRef<HTMLDivElement>(null);
+  const titleOf = (id: string) =>
+    faces
+      .find((f) => f.id === id)!
+      .title.split(' · ')
+      .at(-1)!;
+  const hold = (from: SwitchFace, now: Away | null) => {
+    if (label.current && now) label.current.style.transform = `translate(${now.x + 14}px, ${now.y + 10}px)`; // prettier-ignore
+    const over = now?.over ?? null;
+    if (!now) setAway(null);
+    else if (
+      away?.from !== from.id ||
+      away.over?.face !== over?.face ||
+      away.over?.port !== over?.port
+    ) {
+      const cable = from.cables.find((c) => c.key === now.keys[0])!;
+      const to = (over?.face as SwitchId | undefined) ?? faces.find((f) => f.id !== from.id)?.id;
+      setAway({
+        from: from.id,
+        cable,
+        over,
+        stays: to ? staysHere(config, plan, cable, to) : null,
+      });
+    }
+  };
+  /** Said below the pictures, as more can have changed than what was moved. */
+  const [told, setTold] = useState<{ text: string; faces: unknown } | null>(null);
+  const send = (from: SwitchFace, keys: string[], to: SwitchId, port?: number) => {
+    const cable = from.cables.find((c) => c.key === keys[0]);
+    if (!cable || staysHere(config, plan, cable, to) !== null) return;
+    const along = goAlong(from, cable).length;
+    change(
+      (c) => withCablesOn(c, { from: from.id, keys, to, ...(port !== undefined && { port }) }),
+      true,
+    );
+    const name = along > 0 ? s.portOfAll(cable.port, along + 1) : cableName(cable);
+    // Only as long as it is so: another move, or undo, ends it.
+    setTold({
+      text: s.movedTo(name, titleOf(to)),
+      faces: projectStore.getState().config.switchFaces,
+    });
+  };
   const order = useMemo(() => switchesInOrder(config, locale), [config, locale]);
   const racked = config.racks !== undefined && config.racks.use !== 'none';
   const [moved, setMoved] = useState('');
@@ -151,6 +200,7 @@ export function SwitchPortsSection() {
           onChange={(on) => updateNetwork({ lldp: on || undefined })}
         />
         <Outcomes items={outcomes.oob} />
+        <VlanColors />
       </div>
       {faces.map((f, i) => (
         <Face
@@ -160,17 +210,55 @@ export function SwitchPortsSection() {
           faces={faces}
           place={order.find((o) => o.index === switchIndex(f.id))?.place ?? null}
           order={order.map((o) => o.index)}
+          vlans={vlans.get(f.id)!}
+          colorOf={colorOf}
+          target={
+            away?.over?.face === f.id ? { port: away.over.port, fits: away.stays === null } : null
+          }
+          onAway={(now) => hold(f, now)}
+          onSend={(keys, to, port) => send(f, keys, to, port)}
           marked={short.length > 0 ? short.includes(f) : f === faces[0]}
           onMoved={setMoved}
         />
       ))}
       <Outcomes items={outcomes.switches} />
+      {told && told.faces === config.switchFaces && (
+        <p
+          role="status"
+          className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-sm border border-accent-500 bg-white px-3 py-2 text-sm dark:bg-slate-900"
+        >
+          {told.text}
+          <Button variant="ghost" className="px-2! py-1! text-xs!" onClick={() => setTold(null)}>
+            {s.nameDone}
+          </Button>
+        </p>
+      )}
+      <div
+        ref={label}
+        aria-hidden
+        className={`pointer-events-none fixed top-0 left-0 z-50 max-w-72 rounded-sm border bg-white px-2 py-1 text-xs font-medium dark:bg-slate-950 ${away?.stays ? 'border-red-600 dark:border-red-400' : 'border-accent-500'} ${away ? '' : 'invisible'}`}
+      >
+        {away &&
+          (away.stays
+            ? s.stays[away.stays]
+            : away.over
+              ? s.toPort(cableName(away.cable), titleOf(away.over.face), faces.find((f) => f.id === away.over!.face)!.ports[away.over.port - 1]!.label) // prettier-ignore
+              : cableName(away.cable))}
+      </div>
       {going > 0 && <RemoveSwitches count={going} inUse={inUse} onClose={() => setGoing(0)} />}
       <p aria-live="polite" className="sr-only">
         {moved}
       </p>
     </FormSection>
   );
+}
+
+interface AwayTo {
+  from: SwitchId;
+  cable: Plugged;
+  over: Away['over'];
+  /** Why it cannot go there. */
+  stays: Stays | null;
 }
 
 interface Chosen {
@@ -193,6 +281,11 @@ function Face({
   place,
   order,
   marked,
+  vlans,
+  colorOf,
+  target,
+  onAway,
+  onSend,
   onMoved,
 }: {
   /** The one on top. */
@@ -203,6 +296,14 @@ function Face({
   faces: readonly SwitchFace[];
   place: SwitchPlace | null;
   order: readonly number[];
+  /** By cable. */
+  vlans: ReadonlyMap<string, PortVlans>;
+  colorOf: (vlan: string) => string;
+  /** Something from another switch is held over this port. */
+  target: { port: number; fits: boolean } | null;
+  onAway: (now: Away | null) => void;
+  /** These cables go to another switch. */
+  onSend: (keys: string[], to: SwitchId, port?: number) => void;
   onMoved: (text: string) => void;
 }) {
   const t = useT();
@@ -361,6 +462,14 @@ function Face({
             onChoose={choose}
             onFrame={frame}
             onMove={moveBy}
+            onAway={onAway}
+            onDropAway={({ keys, over }) => {
+              close();
+              onSend(keys, over!.face as SwitchId, over!.port);
+            }}
+            target={target}
+            vlans={vlans}
+            colorOf={colorOf}
             onLeave={() => {
               close();
               setSeveral(false);
@@ -375,7 +484,10 @@ function Face({
               face={face}
               faces={faces}
               port={ports[0]}
+              vlans={vlans}
+              colorOf={colorOf}
               onMove={move}
+              onAway={(cable, to) => onSend([cable.key], to)}
               onClose={close}
             />
           )

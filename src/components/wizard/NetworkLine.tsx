@@ -7,6 +7,7 @@ export const NETWORK_COLS = '@lg:grid-cols-[8.5rem_6.75rem_minmax(0,1fr)_minmax(
 export function NetworkLine({
   name,
   vlan,
+  color,
   subnet,
   routed,
   action,
@@ -14,6 +15,8 @@ export function NetworkLine({
 }: {
   name: ReactNode;
   vlan: ReactNode;
+  /** Of its VLAN, as the ports of the switches show it. */
+  color?: string | undefined;
   subnet: ReactNode;
   routed: ReactNode;
   action?: ReactNode;
@@ -26,7 +29,12 @@ export function NetworkLine({
         className={`grid grid-cols-[6.75rem_minmax(0,1fr)_2rem] items-start gap-x-3 gap-y-1.5 ${NETWORK_COLS}`}
       >
         <div className="col-span-2 min-w-0 self-center text-sm @lg:col-span-1">{name}</div>
-        <div className="order-3 min-w-0 self-center @lg:order-none">{vlan}</div>
+        <div
+          className={`order-3 min-w-0 self-center @lg:order-none ${color ? 'rounded-l-md border-l-4' : ''}`}
+          style={color ? { borderColor: color } : undefined}
+        >
+          {vlan}
+        </div>
         <div className="order-4 col-span-2 min-w-0 self-center @lg:order-none @lg:col-span-1">
           {subnet}
         </div>

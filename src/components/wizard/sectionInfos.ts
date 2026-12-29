@@ -1,3 +1,4 @@
+import { openQuestions, type QuestionId } from '../../engine/confirm.ts';
 import { roomsUsed } from '../../model/rooms.ts';
 import { switchWord } from '../../engine/switchNames.ts';
 import { plannedJobs } from '../../model/backupTargets.ts';
@@ -117,7 +118,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   monitoring: (c) => c.monitoring,
   manager: (c) => c.manager ?? null,
   'switch-ports': (c) => [
-    [c.network.switch, c.network.lldp, c.switchFaces],
+    [c.network.switch, c.network.lldp, c.switchFaces, c.network.vlanColors],
     [c.network.oob.placement, c.network.oob.on],
   ],
   power: ({ power: p }) => [p.serverWatts, p.otherWatts, p.connection, p.watts ?? null],
@@ -264,6 +265,10 @@ export function sectionInfos(
     shared: w.network.oobShared,
     none: w.network.oobNone,
   }[network.oob.placement];
+  /** What no read tells and nobody has said yet is no fact. */
+  const open = new Set(openQuestions(config));
+  const assumedIf = (id: QuestionId, text: string) =>
+    open.has(id) ? w.guide.outcome.assumed(text) : text;
   const texts: Record<string, string> = {
     servers: join(
       w.guide.rail.servers(d.nodeCount),
@@ -362,12 +367,12 @@ export function sectionInfos(
       config.manager?.address,
     ),
     'switch-ports': join(
-      s.switches(allSwitches(config).length),
+      assumedIf('switches', s.switches(allSwitches(config).length)),
       actingAsOne(config).length > 0 && s.asOne,
       network.switch.vlan8021q && 'VLAN',
       network.switch.lacp8023ad && 'LACP',
       facesText(config, plan, t),
-      `${w.network.oobTitle}: ${maintenance}`,
+      assumedIf('oob', `${w.network.oobTitle}: ${maintenance}`),
     ),
     power: config.power.ups === 'none' ? b.power.options.none.label : s.ups(config.power.ups === 'two' ? 2 : 1), // prettier-ignore
     admins: security.admins.length > 0 ? security.admins.join(', ') : s.onlyRoot,

@@ -8,11 +8,14 @@ import {
   type Plugged,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
+import { goAlong, staysHere } from '../../engine/plugIn.ts';
+import type { PortVlans } from '../../engine/portVlans.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { deviceOfItem } from '../../engine/switchItems.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { MAX_SWITCH_ITEMS, SwitchItemSchema } from '../../model/schema.ts';
+import { MAX_SWITCH_ITEMS, SwitchItemSchema, type SwitchId } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -20,6 +23,7 @@ import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { PlugIn } from './PlugIn.tsx';
 import { PortSpeed } from './PortSpeed.tsx';
+import { vlanWord } from './vlanWords.ts';
 
 const parseName = zodParser(SwitchItemSchema.shape.name);
 const parseNote = zodParser(SwitchItemSchema.shape.note.unwrap());
@@ -30,14 +34,22 @@ export function SwitchPortCard({
   face,
   faces,
   port,
+  vlans,
+  colorOf,
   onMove,
+  onAway,
   onClose,
 }: {
   face: SwitchFace;
   /** Every switch, as something can come from there or lead there. */
   faces: readonly SwitchFace[];
   port: FacePort;
+  /** By cable. */
+  vlans: ReadonlyMap<string, PortVlans>;
+  colorOf: (vlan: string) => string;
   onMove: (cable: Plugged, to: FacePort) => void;
+  /** To another switch, into a port StrataProx finds. */
+  onAway: (cable: Plugged, to: SwitchId) => void;
   onClose: () => void;
 }) {
   const T = useT();
@@ -54,16 +66,15 @@ export function SwitchPortCard({
   const change = (patch: Partial<NonNullable<typeof own>>) =>
     set({ ...all, own: all.own!.map((o) => (o === own ? { ...o, ...patch } : o)) });
   const row = c?.row;
-  const vlans = row && [
-    row.untagged !== null &&
-      s.untagged(
-        row.untagged === 'native'
-          ? T.engine.checklist['prep.switches'].ports.native
-          : String(row.untagged),
-      ),
-    row.tagged.length > 0 && s.tagged(row.tagged.join(', ')),
-    row.lag && `LACP ${row.lag}`,
-  ];
+  const v = c ? vlans.get(c.key) : undefined;
+  const plan = useNetworkPlan();
+  const elsewhere = c
+    ? faces
+        .filter((f) => f.id !== face.id)
+        .map((f) => ({ f, stays: staysHere(config, plan, c, f.id) }))
+    : [];
+  const [reason] = elsewhere;
+  const others = c ? goAlong(face, c).length : 0;
   return (
     <FloatingCard
       title={s.portTitle(port.label)}
@@ -79,10 +90,26 @@ export function SwitchPortCard({
             <div className="text-sm">
               <p className="font-medium break-words">{cableName(c)}</p>
               <p className={muted}>
-                {[c.speed && speed(c.speed), ...(vlans || [])].filter(Boolean).join(' · ')}
+                {[c.speed && speed(c.speed), row?.lag && `LACP ${row.lag}`]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               {c.far && <p className={muted}>{s.otherEnd}</p>}
             </div>
+          )}
+          {v && (
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {[...(v.untagged === null ? [] : [v.untagged]), ...v.tagged].map((x, i) => (
+                <li key={x} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className={`shrink-0 ${i === 0 && v.untagged !== null ? 'h-1 w-3.5' : 'h-2 w-2 rounded-[1px]'}`}
+                    style={{ background: colorOf(String(x)) }}
+                  />
+                  {vlanWord(x, i === 0 && v.untagged !== null, T)}
+                </li>
+              ))}
+            </ul>
           )}
           {port.slow && (
             <p className="flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300">
@@ -137,6 +164,31 @@ export function SwitchPortCard({
               </select>
             )}
           </Field>
+          {elsewhere.some((e) => e.stays === null) ? (
+            <Field label={s.onSwitch} hint={others > 0 ? s.allServers(others + 1) : undefined}>
+              {(id, hint) => (
+                <select
+                  id={id}
+                  aria-describedby={hint}
+                  value={face.id}
+                  onChange={(e) => {
+                    onClose();
+                    onAway(c, e.target.value as SwitchId);
+                  }}
+                  className={inputClass}
+                >
+                  <option value={face.id}>{face.title}</option>
+                  {elsewhere.map(({ f, stays }) => (
+                    <option key={f.id} value={f.id} disabled={stays !== null}>
+                      {stays ? `${f.title} (${s.stays[stays]})` : f.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : (
+            reason?.stays && <p className={muted}>{s.stays[reason.stays]}</p>
+          )}
           {own && (
             <Button
               variant="danger"

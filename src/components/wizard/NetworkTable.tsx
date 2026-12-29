@@ -21,6 +21,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
 import { OobNetworkRow } from './OobNetworkRow.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
+import { useVlanColor } from './useVlanColor.ts';
 import { TableGroup } from './TableGroup.tsx';
 import { VmNetworkRows } from './VmNetworkRows.tsx';
 
@@ -204,6 +205,7 @@ function OwnRow({
   const inManagement =
     networkCidr(vlan.subnet) === networkCidr(config.network.addressing.vlans.management.subnet);
   const wayKey = role === 'management' || inManagement ? 'management' : role === 'vm' ? 'vm' : null;
+  const color = useVlanColor(vlan.id);
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
   return (
@@ -222,6 +224,7 @@ function OwnRow({
           )}
         </>
       }
+      color={color}
       vlan={
         <ValidatedInput
           value={vlan.id}

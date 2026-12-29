@@ -266,6 +266,7 @@ export const projects: Translation<typeof en> = {
       'network.naming': 'Namen von Servern und Geräten',
       'network.addressing': 'Adressen',
       'network.devices': 'Eigene Geräte mit Adresse',
+      'network.vlanColors': 'Farben der VLANs',
       'storage.ceph': 'Ceph',
       'backup.jobs': 'Backup-Jobs',
       'rooms.switches': 'In welchem Raum etwas steht',

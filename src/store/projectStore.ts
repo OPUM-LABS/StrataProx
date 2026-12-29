@@ -1,3 +1,4 @@
+import { withColorKept, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
 import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
 import { withStorageKept } from '../engine/portPlan.ts';
@@ -206,6 +207,8 @@ export interface ProjectState extends ProjectData {
   renameDevice: (id: string, name: string) => void;
   removeDevice: (id: string) => void;
   /** null = it counts up from the first server again. */
+  /** null = the usual one. */
+  setVlanColor: (key: string, color: string | null) => void;
   setServerAddress: (node: number, ip: string | null) => void;
   setBmcAddress: (node: number, ip: string | null) => void;
   addNicGroup: (group?: NicGroup) => void;
@@ -666,7 +669,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }, true),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
-            setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
+            setConfig((c) =>
+              withColorKept(
+                { ...c, network: { ...c.network, ...patch } },
+                c.network.oob.vlan,
+                patch.oob?.vlan,
+              ),
+            ),
           // It says what the bridge is called on the servers; giving it another name is no change.
           setBridge: (name) =>
             set((s) => {
@@ -684,7 +693,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           addGuestVlan: () => setConfig((c) => addGuestVlan(c, get().guests)),
           changeGuestVlan: (vlan, patch) => {
             const was = get().config;
-            setConfig((c) => changeGuestVlan(c, vlan, patch));
+            setConfig((c) => withColorKept(changeGuestVlan(c, vlan, patch), vlan, patch.vlan));
             // Guests planned in it go along when its number changes.
             if (patch.vlan !== undefined && patch.vlan !== vlan)
               set((s) => ({
@@ -723,9 +732,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           addDevice: (what, address) => setConfig((c) => withAddedDevice(c, what, address), true),
           renameDevice: (id, name) => setConfig((c) => renameOwnDevice(c, id, name), true),
           removeDevice: (id) => setConfig((c) => removeOwnDevice(c, id), true),
+          setVlanColor: (key, color) => setConfig((c) => withVlanColor(c, key, color), true),
           setServerAddress: (node, ip) => setConfig((c) => withServerAddress(c, node, ip)),
           setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip)),
-          updateVlan: (role, patch) => setConfig((c) => withVlan(c, role, patch)),
+          updateVlan: (role, patch) =>
+            setConfig((c) =>
+              withColorKept(
+                withVlan(c, role, patch),
+                c.network.addressing.vlans[role].id,
+                patch.id,
+              ),
+            ),
           removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
           ownNetwork: (role) => setConfig((c) => withOwnNetwork(c, role)),
           separateNetwork: (role) => setConfig((c) => withFreeVlan(c, role)),
@@ -808,7 +825,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               JSON.stringify([config, guests]).split(`"${old.id}"`).length === 2 &&
               !config.network.sdn.vnets.some((v) => v.id === `vnet${patch.tag}`);
             const all = free && `vnet${patch.tag}`.length <= 8 ? { ...patch, id: `vnet${patch.tag}` } : patch; // prettier-ignore
-            setConfig((c) => ({
+            const edited = (c: Config): Config => ({
               ...c,
               network: {
                 ...c.network,
@@ -817,7 +834,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   vnets: c.network.sdn.vnets.map((v, i) => (i === index ? { ...v, ...all } : v)),
                 },
               },
-            }));
+            });
+            setConfig((c) => withColorKept(edited(c), old?.tag, patch.tag));
           },
           removeVnet: (index) =>
             setConfig((c) => ({

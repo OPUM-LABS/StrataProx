@@ -49,6 +49,7 @@ const STAYS = [
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
   'network.bridges[].subnet',
   'network.guestVlans[].subnet',
+  'network.vlanColors{}',
   // The key of a storage goes (withoutNames.ts).
   ...['network.devices[].id', 'network.devices[].device', 'network.devices[].address'],
   'network.oob.addresses{}',
