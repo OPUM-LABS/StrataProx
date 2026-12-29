@@ -6,7 +6,13 @@ import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { planForNode, planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
-import { deviceConflicts, farDevicesHere, outsideDevices, subnetProblems } from '../addressPlan.ts';
+import {
+  deviceConflicts,
+  deviceField,
+  farDevicesHere,
+  outsideDevices,
+  subnetProblems,
+} from '../addressPlan.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems, type SdnProblemText } from '../sdnGenerator.ts';
@@ -651,6 +657,7 @@ export const networkRules: Rule[] = [
         title: r.title,
         detail: r.detail(conflicts.map((c) => r.conflict(c.address, c.device, c.other)).join('; ')),
         inputs: { addresses: conflicts.map((c) => c.address).join('|') },
+        field: deviceField(conflicts[0]!.key),
       };
     },
   },
@@ -677,6 +684,7 @@ export const networkRules: Rule[] = [
           ...{ severity: 'warning', title: r.titleFar },
           detail: r.detailFar(far.map((x) => `${x.label} (${x.address})`).join(', ')),
           inputs: { far: far.map((x) => `${x.key}=${x.address}`).join('|') },
+          field: deviceField(far[0]!.key),
         };
       }
       if (!devices.length) return null;
@@ -688,6 +696,7 @@ export const networkRules: Rule[] = [
           devices.map((d) => r.device(d.label, d.address, d.network!.subnet)).join('; '),
         ),
         inputs: { addresses: devices.map((d) => `${d.key}=${d.address}`).join('|') },
+        field: deviceField(devices[0]!.key),
       };
     },
   },

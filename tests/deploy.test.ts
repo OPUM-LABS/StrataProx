@@ -36,10 +36,10 @@ import { serializeProject } from '../src/model/projectFile.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { deviceName } from '../src/model/naming.ts';
 import { diskSandbox } from './diskSandbox.ts';
-import { SSHD, SshServer } from './sshServer.ts';
+import { SSHD, SshServer, sshPort } from './sshServer.ts';
 
 const PASS = 'a long enough passphrase';
-const PORT = 40_000 + (process.pid % 20_000);
+const PORT = sshPort(10_000);
 const KEYS = 'root/.ssh/authorized_keys';
 const DIR = 'usr/local/lib/strataprox-deploy';
 const OTHER = 'ssh-ed25519 AAAAC3NzaOther someone@else';

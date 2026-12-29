@@ -207,7 +207,7 @@ describe.skipIf(!SSHD)('the copy on another computer', { timeout: 60_000 }, () =
   let at = '';
   beforeAll(async () => {
     at = mkdtempSync(join(tmpdir(), 'strataprox-filessh-'));
-    ssh = new SshServer(join(at, 'ssh'), 20_000 + Math.floor(Math.random() * 20_000));
+    ssh = new SshServer(join(at, 'ssh'), 27_000 + Math.floor(Math.random() * 5000));
     mkdirSync(join(ssh.root, 'root/.ssh'), { recursive: true });
     await ssh.start({ X: '1' }, ['Subsystem sftp internal-sftp']);
   });

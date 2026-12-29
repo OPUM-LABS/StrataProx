@@ -8,9 +8,9 @@ import { Servers } from '../service/servers.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
 import { Activity } from '../service/activity.ts';
 import { judgeLook } from '../src/engine/lookNow.ts';
-import { SSHD, SshServer } from './sshServer.ts';
+import { SSHD, SshServer, sshPort } from './sshServer.ts';
 
-const PORT = 20_000 + (process.pid % 20_000);
+const PORT = sshPort(22_000);
 const KEYS = 'root/.ssh/authorized_keys';
 const DIR = 'usr/local/lib/strataprox';
 const OTHER = 'ssh-ed25519 AAAAC3NzaOther someone@else';

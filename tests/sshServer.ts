@@ -7,6 +7,12 @@ import { join } from 'node:path';
 export const SSHD = ['/usr/sbin/sshd', '/usr/bin/sshd'].find((p) => existsSync(p));
 
 /**
+ * A port of this test alone, below those a system gives away by itself (from 32768 on Linux): one
+ * of these may be taken for a moment, and then the server does not start.
+ */
+export const sshPort = (from: number): number => from + (process.pid % 5000);
+
+/**
  * A real SSH server on localhost for the tests, for the user who runs them: its own host key
  * and the authorized_keys file that the reader script writes under `root`.
  */
@@ -56,12 +62,19 @@ export class SshServer {
         '',
       ].join('\n'),
     );
-    this.process = spawn(SSHD!, ['-D', '-e', '-f', config], { stdio: 'ignore' });
-    for (let i = 0; i < 100; i++) {
+    const run = () => spawn(SSHD!, ['-D', '-e', '-f', config], { stdio: 'ignore' });
+    this.process = run();
+    // Up to 20 seconds: a machine that runs many tests at once is slow.
+    for (let i = 0; i < 400; i++) {
+      // It ends at once when its port is still taken; then it tries again.
+      if (this.process.exitCode !== null) this.process = run();
       const open = await new Promise<boolean>((r) => {
         const s = connect(this.port, '127.0.0.1');
-        s.on('connect', () => (s.destroy(), r(true)));
+        // Its greeting: something else may answer on that port.
+        s.once('data', (d) => (s.destroy(), r(d.toString().startsWith('SSH-'))));
         s.on('error', () => r(false));
+        s.on('close', () => r(false));
+        s.setTimeout(2000, () => s.destroy());
       });
       if (open) return;
       await new Promise((r) => setTimeout(r, 50));

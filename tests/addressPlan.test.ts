@@ -3,6 +3,7 @@ import {
   addressCsv,
   addressList,
   deviceConflicts,
+  deviceField,
   outsideDevices,
   planDevices,
   subnetProblems,
@@ -117,9 +118,12 @@ describe('IP plan', () => {
     expect(ruleIds(c)).not.toContain('network.address-conflict');
     c.backup.pbsAddress = '10.10.10.12'; // pve2
     expect(deviceConflicts(c, planNetwork(c))).toEqual([
-      { address: '10.10.10.12', device: 'Proxmox Backup Server', other: 'pve2' },
+      { key: 'pbs', address: '10.10.10.12', device: 'Proxmox Backup Server', other: 'pve2' },
     ]);
     expect(ruleIds(c)).toContain('network.address-conflict');
+    // Its button leads to the address that was entered, not to the first of the table.
+    const finding = evaluate(c).findings.find((f) => f.ruleId === 'network.address-conflict')!;
+    expect(finding.field).toBe(deviceField('pbs'));
     c.backup.pbsAddress = '10.10.10.1';
     expect(deviceConflicts(c, planNetwork(c))).toMatchObject([{ other: 'Gateway' }]);
   });

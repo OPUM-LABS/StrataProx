@@ -442,7 +442,7 @@ describe.skipIf(!SSHD)('the copy on another computer', { timeout: 30_000 }, () =
   let ssh: SshServer;
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), 'strataprox-copy-'));
-    ssh = new SshServer(join(root, 'ssh'), 20_000 + Math.floor(Math.random() * 20_000));
+    ssh = new SshServer(join(root, 'ssh'), 27_000 + Math.floor(Math.random() * 5000));
     mkdirSync(join(root, 'data'));
     mkdirSync(join(root, 'from'));
     mkdirSync(join(ssh.root, 'root/.ssh'), { recursive: true });

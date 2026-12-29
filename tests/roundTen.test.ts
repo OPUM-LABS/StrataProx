@@ -35,7 +35,7 @@ import { isWork } from '../src/lib/inUse.ts';
 import type { LiveGuest } from '../src/model/serverFacts.ts';
 import { buildReport } from '../src/engine/report/build.ts';
 import { networkRows } from '../src/engine/networks.ts';
-import { simulateFailure } from '../src/engine/failures.ts';
+import { simulateFailure, type FailureScenario } from '../src/engine/failures.ts';
 import { fixesFor } from '../src/engine/fixes.ts';
 import { boughtCables } from '../src/engine/orderCables.ts';
 import { rackPlan } from '../src/engine/rackPlan.ts';
@@ -666,5 +666,20 @@ describe('racks and cables that stay', () => {
     expect(port.cable).toMatchObject({ key: 'pbs/1', kind: 'dac', speed: '10G' });
     expect(port.misfit).toBeNull();
     expect(boughtCables(c, plan).filter((r) => r.device === 'pbs')).toMatchObject([{ count: 2, speed: '10G', cable: { kind: 'dac' } }]); // prettier-ignore
+  });
+
+  it('shows the maintenance ports of a room without power as down, not those of a dead server', () => {
+    const c = config((x) => {
+      x.cluster.nodeCount = 4;
+      Object.assign(x.rooms, { servers: ['a', 'a', 'b', 'b'] });
+      x.network.oob.placement = 'separate';
+    });
+    const failed = (scenario: FailureScenario) => {
+      const topo = buildTopology(c, undefined, 'en', { width: 1200, failure: scenario });
+      const parts = topo.boxes.flatMap((b) => b.front?.parts ?? []).filter((x) => x.owner?.behind);
+      return parts.filter((x) => x.failed).map((x) => x.owner!.behind!).sort(); // prettier-ignore
+    };
+    expect(failed({ kind: 'site', site: 1 })).toEqual([3, 4]);
+    expect(failed({ kind: 'server', node: 1 })).toEqual([]);
   });
 });

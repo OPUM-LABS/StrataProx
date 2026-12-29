@@ -2491,6 +2491,8 @@ export function buildTopology(
         p.failed =
           !!sw.failed ||
           (o?.node !== undefined && lost.servers.includes(o.node)) ||
+          // Without power in its room, a server's remote maintenance is gone too.
+          (sc?.kind === 'site' && o?.behind !== undefined && lost.servers.includes(o.behind)) ||
           (p.link !== undefined &&
             (failure.links[p.link] === 'down' || lost.links.includes(p.link))) ||
           // What its networks do not reach can still be maintained; a switch that is down cannot.

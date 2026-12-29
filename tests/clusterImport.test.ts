@@ -3,6 +3,7 @@ import { importCluster, type ImportLine } from '../src/engine/clusterImport.ts';
 import { collectorRoots } from '../src/engine/collector.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { allNodes, renderInterfaces } from '../src/engine/networkRenderer.ts';
 import { compareServer, serverMarks } from '../src/engine/serverImport.ts';
 import { guestNotices } from '../src/engine/guestList.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
@@ -276,6 +277,62 @@ describe('clusters that do not fit the plan', () => {
     expect(config.storage.extra.map((e) => e.id)).toEqual(['ceph_vms', 'NAS_iso']);
     expect(config.storage.ceph.osdsPerNode).toBe(3);
     expect(of(lines, 'missing').join()).toContain('usable capacity');
+  });
+
+  /** Two portals of one array: `second` is the network of the other path. */
+  const withSan = (second: string) =>
+    fakeCluster((s) => {
+      const id = String(s.network.addresses[0].addr_info[0].local).split('.')[3]!;
+      const portal = (n: number, ip: string) =>
+        `iscsi: array${n}\n\tportal ${ip}\n\ttarget iqn.2026-01.net.example:array\n\tcontent none`;
+      s.storage.storageCfg = [
+        'dir: local\n\tpath /var/lib/vz\n\tcontent iso,vztmpl,backup',
+        portal(1, '192.168.31.50'),
+        portal(2, `${second}.51`),
+        'lvm: san1\n\tvgname vg-san\n\tshared 1\n\tcontent images,rootdir',
+      ].join('\n\n');
+      s.storage.cephConf = s.storage.cephStatus = s.storage.cephOsdTree = null;
+      s.cluster.datacenter = '';
+      s.guestConfigs = s.guestConfigs.replaceAll('ceph_vms:', 'san1:');
+      for (const l of s.network.links) if (/^ens1f/.test(l.ifname)) l.master = '';
+      s.network.links = s.network.links.filter((l: Raw) => !/^bond0/.test(l.ifname));
+      s.network.links.find((l: Raw) => l.ifname === 'eno1').master = 'vmbr0';
+      s.network.links = s.network.links.filter((l: Raw) => l.ifname !== 'vmbr1');
+      s.network.addresses = [
+        ['vmbr0', '192.168.10'],
+        ['eno2', '192.168.20'],
+        ['ens1f0', '192.168.31'],
+        ['ens1f1', '192.168.32'],
+      ].map(([ifname, net]) => ({
+        ifname,
+        addr_info: [{ family: 'inet', local: `${net}.${id}`, prefixlen: 24 }],
+      }));
+    });
+
+  it('knows a second storage network, one for each path to a SAN', () => {
+    const { config, lines } = run(withSan('192.168.32'));
+    expect(config.storage).toMatchObject({
+      ...{ primary: 'shared-block', sharedBlockProtocol: 'iscsi', twoNetworks: true },
+      sharedAddresses: ['192.168.31.50', '192.168.32.51'],
+    });
+    expect(config.network.addressing.vlans).toMatchObject({
+      storage: { id: null, subnet: '192.168.31.0/24' },
+      storage2: { id: null, subnet: '192.168.32.0/24' },
+    });
+    expect(config.network.portLayout!.flatMap((l) => l.roles)).toEqual(
+      expect.arrayContaining(['storage', 'storage2']),
+    );
+    expect(of(lines, 'found').join()).toContain('192.168.32.0/24');
+    const plan = planNetwork(config);
+    const rendered = renderInterfaces(config, plan, allNodes(config)[1]!);
+    for (const ip of ['192.168.31.12', '192.168.32.12']) expect(rendered).toContain(ip);
+    expect(evaluate(config).findings.map((f) => f.ruleId)).not.toContain('storage.san-one-network');
+  });
+
+  it('keeps one storage network where both portals are in it', () => {
+    const { config } = run(withSan('192.168.31'));
+    expect(config.storage.twoNetworks).toBeUndefined();
+    expect(config.network.addressing.vlans.storage.subnet).toBe('192.168.31.0/24');
   });
 
   it('reads a QDevice', () => {

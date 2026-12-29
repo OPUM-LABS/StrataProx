@@ -21,6 +21,7 @@ import {
   UserNameSchema,
 } from '../model/schema.ts';
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
+import { pathedSans } from '../model/inactive.ts';
 import { withChannels } from './notifications.ts';
 import { z } from 'zod';
 import { BackupSchema, CephSchema, PbsNamespaceSchema } from '../model/schema.ts';
@@ -1156,6 +1157,15 @@ class Importer {
     if (storageNet) set('storage', networkCidr(storageNet));
     else if (shared.length > 0)
       this.add('unclear', 'network', t.storageRouted(shared.join(', ')), to);
+    // A SAN whose portals are in two networks of the servers has one for each path.
+    const paths = pathedSans(config).flatMap((s) =>
+      s.addresses.flatMap((a) => this.netOf(a) ?? []),
+    );
+    const sanNets = [...new Set(paths.map(networkCidr))];
+    const first = real.get('storage')?.subnet;
+    const second = sanNets.find((n) => n !== first);
+    if (first && sanNets.includes(first) && second && set('storage2', second))
+      config.storage.twoNetworks = true;
 
     // Migration
     const storageRole: TrafficRole | null = ceph
@@ -1587,6 +1597,7 @@ class Importer {
       give(at('management'), 'management');
       const storage = at(storageRole);
       give(storage, 'storage');
+      give(at('storage2'), 'storage2');
       const inner = at('cephCluster');
       if (inner && inner.link.name !== storage?.link.name) give(inner, 'cephCluster');
       const ring = at('corosync0');

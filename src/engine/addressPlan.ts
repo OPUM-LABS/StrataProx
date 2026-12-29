@@ -503,10 +503,15 @@ function isHost(subnet: string, ip: string): boolean {
 }
 
 export interface DeviceConflict {
+  /** The device whose address was entered: the one to change. */
+  key: string;
   address: string;
   device: string;
   other: string;
 }
+
+/** The line of a device in the table of the addresses. */
+export const deviceField = (key: string) => `network.addressing.devices.${key}`;
 
 /**
  * Entered device addresses something else already has. The witness may share the address of
@@ -545,7 +550,7 @@ export function deviceConflicts(
         .find(
           (o) => o.address === d.address && !(o.ref.kind === 'qdevice' && d.ref.kind !== 'portal'),
         )?.label;
-    if (other) out.push({ address: d.address, device: d.label, other });
+    if (other) out.push({ key: d.key, address: d.address, device: d.label, other });
   });
   return out;
 }

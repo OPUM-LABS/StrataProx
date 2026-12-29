@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    // Servers for a test start in one of these, on slow machines too.
+    hookTimeout: 40_000,
   },
 });

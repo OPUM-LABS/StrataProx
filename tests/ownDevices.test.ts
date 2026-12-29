@@ -67,7 +67,12 @@ describe('a device of one’s own', () => {
   it('is told when something else has its address, but never as outside of its network', () => {
     const c = printer('10.10.10.11');
     expect(deviceConflicts(c, planNetwork(c))).toEqual([
-      { address: '10.10.10.11', device: 'Printer', other: allNodes(c)[0]!.hostname },
+      {
+        key: 'device.1',
+        address: '10.10.10.11',
+        device: 'Printer',
+        other: allNodes(c)[0]!.hostname,
+      },
     ]);
     const away = printer('198.51.100.7');
     expect(outsideDevices(away, planNetwork(away))).toEqual([]);

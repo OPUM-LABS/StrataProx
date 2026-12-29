@@ -35,7 +35,8 @@ import { buildTopology } from '../src/engine/topology.ts';
  */
 const NOW = new Date('2026-12-19T10:00:00Z');
 /** Many plans per test: past vitest's 5 s default on a shared CI runner. */
-const SLOW = { timeout: 60_000 };
+// 13 seconds here; a build on GitHub with all tests at once takes five times as long.
+const SLOW = { timeout: 240_000 };
 const COUNT = Number(process.env.CONFIGS ?? 300);
 
 function random(seed: number) {

@@ -15,10 +15,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api } from '../service/api.ts';
 import { mayAsk } from '../service/roles.ts';
 import { Servers } from '../service/servers.ts';
-import { SSHD, SshServer } from './sshServer.ts';
+import { SSHD, SshServer, sshPort } from './sshServer.ts';
 import { asked } from './asked.ts';
 
-const PORT = 41_000 + (process.pid % 20_000);
+const PORT = sshPort(16_000);
 const KEYS = 'root/.ssh/authorized_keys';
 const DIR = 'usr/local/lib/strataprox';
 const OTHER = 'ssh-ed25519 AAAAC3NzaOther someone@else\n';

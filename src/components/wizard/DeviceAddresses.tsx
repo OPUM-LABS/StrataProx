@@ -1,6 +1,12 @@
 import { Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
-import { networkName, placeOf, planDevices, type PlanDevice } from '../../engine/addressPlan.ts';
+import {
+  deviceField,
+  networkName,
+  placeOf,
+  planDevices,
+  type PlanDevice,
+} from '../../engine/addressPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser, type ParseResult } from '../../lib/parsers.ts';
@@ -89,14 +95,16 @@ function DeviceLine({ device: d }: { device: PlanDevice }) {
       }
       network={network}
       address={
-        <ValidatedInput
-          value={d.address}
-          parse={parseDevice}
-          onCommit={(address) => setAddresses([{ ref: d.ref, address }])}
-          placeholder={d.suggestion ? p.suggestion(d.suggestion) : undefined}
-          ariaLabel={p.addressAria(d.label)}
-          mono
-        />
+        <div data-field={deviceField(d.key)}>
+          <ValidatedInput
+            value={d.address}
+            parse={parseDevice}
+            onCommit={(address) => setAddresses([{ ref: d.ref, address }])}
+            placeholder={d.suggestion ? p.suggestion(d.suggestion) : undefined}
+            ariaLabel={p.addressAria(d.label)}
+            mono
+          />
+        </div>
       }
       action={
         own && (
