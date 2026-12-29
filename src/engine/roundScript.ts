@@ -1,3 +1,5 @@
+import { jobCommand } from './backupJobs.ts';
+import { coverWay, idsOfJob, uncoveredGuests, type CoverWay } from './coverGuests.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -118,6 +120,17 @@ function bodyOf(
   if (kind === 'services') {
     const lines = startupLines({ ...project, config }).filter((l) => l.node === host && !l.ha);
     return lines.length > 0 ? order(lines, s) : null;
+  }
+  if (kind === 'backups') {
+    const way = coverWay({ config, servers: project.servers });
+    const mine = uncoveredGuests(project).filter((g) => guests?.includes(g.id));
+    return way && mine.length > 0
+      ? cover(
+          way,
+          mine.map((g) => g.id),
+          s,
+        )
+      : null;
   }
   if (kind === 'guest') {
     const g = readGuests(config, project.servers)?.guests.find((x) => x.id === guest);
@@ -378,6 +391,26 @@ function order(lines: StartupLine[], { m, say, bad }: Say): string {
   sed '/^\\[/q' "$f" | grep -q '^onboot: 1' || ${say(m.noOnboot, '"$2"')}
 }
 ${lines.map((l) => `place ${l.tool} ${l.id} ${l.order}`).join('\n')}
+[ "$BAD" -eq 0 ] || exit 1`;
+}
+
+/** Into the job, together with those it has now; the job is made when it is not there yet. */
+function cover(way: CoverWay, ids: readonly number[], { m, say }: Say): string {
+  const path = `/cluster/backup/${way.job.id}`;
+  const made = `if ! pvesh get ${path} --output-format json > /dev/null 2>&1; then
+  ${jobCommand({ ...way.job, guests: [...ids] })} > /dev/null || { ${say(m.coverFailed)}; exit 1; }
+fi
+`;
+  return `ids() { ${idsOfJob(way.job)} 2>/dev/null; }
+${way.way === 'new' ? made : ''}old=$(ids) || { ${say(m.coverNoJob, sq(way.job.id!))}; exit ${ROUND_BLOCKED}; }
+all=$(printf '%s,%s\n' "$old" ${ids.join(',')} | tr ', ' '\n\n' | grep -E '^[0-9]+$' | sort -nu | paste -sd, -)
+if [ "$(tr ', ' '\n\n' <<< "$old" | grep -cE '^[0-9]+$')" != "$(tr ',' '\n' <<< "$all" | grep -c .)" ]; then
+  pvesh set ${path} --vmid "$all" > /dev/null || { ${say(m.coverFailed)}; exit 1; }
+fi
+now=",$(ids | tr ' ' ',')," || now=
+for id in ${ids.join(' ')}; do
+  case "$now" in *",$id,"*) ${say(m.covered, '"$(named "$id")"')} ;; *) ${`bad ${sq(m.notCovered)}`} "$id" ;; esac
+done
 [ "$BAD" -eq 0 ] || exit 1`;
 }
 

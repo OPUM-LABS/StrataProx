@@ -29,7 +29,7 @@ export function OperationView() {
   const alone = useProject((s) => s.config.cluster.deployment === 'standalone');
   return (
     <OperationPage title={o.today} intro={o.todayText}>
-      <Verdict verdict={day.verdict} alone={alone} />
+      <Verdict verdict={day.verdict} alone={alone} news={day.news} />
       <OpenRounds rounds={day.rounds} />
       <Glance day={day} />
       <Today day={day} />

@@ -177,6 +177,17 @@
     /* Numbers line up in columns everywhere: counts, sizes, addresses, progress. */
     font-variant-numeric: tabular-nums;
   }
+  /* A thumb needs more than a small icon: around it is room that counts as the button. */
+  @media (pointer: coarse) {
+    button[aria-label]:has(> svg:only-child) {
+      position: relative;
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -0.6rem -0.3rem;
+      }
+    }
+  }
   /* Anchors scrolled into view stop below the sticky header. */
   [id] {
     scroll-margin-top: calc(var(--header-h, 4rem) + var(--guide-room, 0px) + 0.75rem);
@@ -254,6 +265,32 @@
     border-bottom: 1px solid var(--report-accent, var(--report-line));
     color: var(--report-ink, inherit);
     font-size: 1.4em;
+  }
+  /* On a small window: a chapter opens with a click. */
+  > details > summary {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    cursor: pointer;
+    list-style: none;
+    border-bottom: 1px solid var(--report-accent, var(--report-line));
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::before {
+      content: '+';
+      width: 0.8em;
+      font-weight: 600;
+    }
+    [data-level='1'] {
+      margin: 0.7em 0;
+      padding: 0;
+      border: 0;
+      font-size: 1.15em;
+    }
+  }
+  > details[open] > summary::before {
+    content: '–';
   }
   [data-level='2'] {
     margin: 1.6em 0 0.5em;

@@ -93,6 +93,7 @@ export const bom: Translation<typeof en> = {
     router: () => 'Firewall oder Router zum Switch',
   },
   transceiver: (name) => `Transceiver ${name}`,
+  asItsPort: ', passend zum Port, in dem es steckt',
   transceiverReason:
     'einer an jedem Ende eines Glasfaserkabels; freigegeben für das Gerät, in dem er steckt',
   fcSwitch: (speed) => `Fibre-Channel-Switch, ${speed}`,

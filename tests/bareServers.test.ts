@@ -189,15 +189,15 @@ describe('a RAID controller that keeps the disks to itself', () => {
   });
 
   it('is no problem when it passes the disks through, or is none', () => {
-    expect(with_([{ hctl: '0:0:0:0' }, { hctl: '0:1:9:0' }]).raid).toBeUndefined();
+    expect(with_([{ hctl: '0:0:0:0' }, { hctl: '0:1:9:0' }]).raid).toEqual([]);
     const LSI = [{ driver: 'mpt3sas', cls: '0x010700', name: 'SAS3008' }];
-    expect(with_([{ hctl: '0:0:4:0', bus: 'sas' }], LSI).raid).toBeUndefined();
+    expect(with_([{ hctl: '0:0:4:0', bus: 'sas' }], LSI).raid).toEqual([]);
     // A card for more disks that has none yet.
-    expect(with_([{ bus: 'nvme' }], LSI).raid).toBeUndefined();
+    expect(with_([{ bus: 'nvme' }], LSI).raid).toEqual([]);
     // The mainboard does it in software: the disks come one by one.
     const INTEL = [{ driver: 'ahci', name: 'SATA RAID' }];
-    expect(with_([{ bus: 'sata', hctl: '2:0:0:0' }], INTEL).raid).toBeUndefined();
-    expect(read(machine(1)).raid).toBeUndefined();
+    expect(with_([{ bus: 'sata', hctl: '2:0:0:0' }], INTEL).raid).toEqual([]);
+    expect(read(machine(1)).raid).toEqual([]);
   });
 
   it('says so when it shows no disks at all', () => {

@@ -4,6 +4,7 @@ import { useT } from '../../i18n/index.ts';
 import { SavePicture } from './SavePicture.tsx';
 import { TopologyDiagram } from './TopologyDiagram.tsx';
 import type { FailureScenario } from '../../engine/failures.ts';
+import { useNarrow } from '../../lib/useNarrow.ts';
 import { useFailure } from '../../store/failureStore.ts';
 import { useDismiss } from '../ui/useDismiss.ts';
 
@@ -25,6 +26,7 @@ export function TopologyExpand() {
   const dismiss = useDismiss(ref);
   const [open, setOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const narrow = useNarrow();
   const setScenario = useFailure((s) => s.setScenario);
   const before = useRef<FailureScenario | null>(null);
   return (
@@ -33,6 +35,8 @@ export function TopologyExpand() {
         type="button"
         onClick={() => {
           before.current = useFailure.getState().scenario;
+          // All of it in view would be too small to read on a phone.
+          setZoom(narrow ? 3 : 1);
           setOpen(true);
           ref.current?.showModal();
         }}
@@ -54,7 +58,7 @@ export function TopologyExpand() {
       >
         {open && (
           <div className="flex h-full flex-col">
-            <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+            <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-3 py-2 sm:px-5 sm:py-3 dark:border-slate-800">
               <h2 id="topology-expanded-title" className="text-base font-semibold">
                 {t.wizard.topology.title}
               </h2>
@@ -99,7 +103,7 @@ export function TopologyExpand() {
                 <X className="h-4 w-4" aria-hidden />
               </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
+            <div className="min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-5 sm:py-4">
               <TopologyDiagram
                 layoutWidth={EXPANDED_WIDTH}
                 magnify={zoom}

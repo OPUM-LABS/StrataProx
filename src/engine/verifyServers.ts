@@ -48,6 +48,8 @@ export interface CheckLine {
   ping?: true;
   /** StrataProx cannot look there at all, so nothing failed. */
   aside?: true;
+  /** It was not there at the read of the day before (lib/sinceThen.ts). */
+  fresh?: true;
   /** Where the design says how it should be. */
   go?: { step: WizardStep; field?: string };
   /** The step of the plan that sets it up, by its key. */

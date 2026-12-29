@@ -204,6 +204,9 @@ export const output = {
       installed: (hosts: string) => `Installing Proxmox VE: done on ${hosts}.`,
       repos: (hosts: string) => `Setting up the package repository: done on ${hosts}.`,
       cluster: (hosts: string) => `Creating the cluster and joining it: done on ${hosts}.`,
+      disks: (hosts: string) =>
+        `HBA mode of the disk controllers: every disk shows itself on its own on ${hosts}.`,
+      cpu: (hosts: string) => `CPU virtualization in the BIOS: it is on, on ${hosts}.`,
     },
     ended: {
       title: (cluster: string, day: string) =>
@@ -658,6 +661,10 @@ export const output = {
         week: (n: number) => `${n} this week`,
       },
       due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
+      /** `since`: a day; null = yesterday. */
+      news: (n: number, since: string | null) =>
+        `${n === 0 ? 'nothing' : n} new since ${since ?? 'yesterday'}`,
+      fresh: 'New',
     },
     glance: {
       noBackups: 'without backups, as accepted',

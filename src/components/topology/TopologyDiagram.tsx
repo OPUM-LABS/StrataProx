@@ -1,3 +1,4 @@
+import { SideScroll } from '../ui/SideScroll.tsx';
 import { useShown } from '../../store/asItRuns.ts';
 import { deviceLabel } from '../../engine/deviceList.ts';
 import { deviceName } from '../../model/naming.ts';
@@ -124,6 +125,9 @@ interface Props {
   onLeave?: () => void;
 }
 
+/** Made smaller than this, its writing is too small. */
+const READABLE = 0.85;
+
 /** Live topology of the planned cluster, redrawn from the store on every change. */
 export function TopologyDiagram({
   focus = null,
@@ -170,6 +174,8 @@ export function TopologyDiagram({
     [config, plan, locale, layout, failure, servers, live, backupServer],
   );
   const t = useT();
+  // On a phone the drawing keeps its size and is moved sideways: shrunk, nobody could read it.
+  const scrolls = !layoutWidth && !thumb && width < topo.width * READABLE;
 
   // In a scaled view, the legend, failure buttons and report grow with the drawing.
   const svgRef = useRef<SVGSVGElement>(null);
@@ -297,6 +303,9 @@ export function TopologyDiagram({
     const key = nameKeyOf(b.id, config);
     return key && deviceName(config, key) ? deviceLabel(config, key, locale) : b.title;
   };
+  /** The box that scrolls is always there where one can be: turning a phone must not start anew. */
+  const svgIn = (svg: React.ReactNode) =>
+    layoutWidth || thumb ? svg : <SideScroll more={t.wizard.topology.moreRight}>{svg}</SideScroll>;
   const closeCard = useCallback(() => setCard(null), []);
   const choose: Choose = (part, key, label, target, el) => {
     if (!open) return;
@@ -315,129 +324,141 @@ export function TopologyDiagram({
 
   return (
     <figure ref={figure} className="relative flex flex-col gap-2">
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${topo.width} ${topo.height}`}
-        className={`h-auto w-full font-sans ${thumb ? 'max-h-36' : layoutWidth ? 'max-w-none' : ''}`}
-        // As high as the window leaves room for, with the legend under it.
-        style={layoutWidth && !thumb ? { width: `${magnify * 100}%`, maxHeight: `calc((100vh - 17rem) * ${magnify})` } : undefined} // prettier-ignore
-        // Its parts are links to their settings; a picture could not hold any.
-        role={thumb ? 'img' : 'group'}
-        aria-label={t.wizard.topology.diagramAria(topo.caption)}
-        // One handler for the whole drawing: whatever has a key lights up with what belongs to it.
-        {...(thumb ? {} : handlers)}
-      >
-        {topo.rooms.map((r) => (
-          <RoomFrame key={r.id} room={r} dim={highlighting && key !== `room:${r.id}`} />
-        ))}
-        <g fill="none" strokeLinecap="round">
-          {topo.edges.map((e) => (
-            <g
-              key={e.id}
-              data-part={e.id}
-              className={`transition-opacity duration-300 ${shade(e, e.id)}`}
-            >
-              {/* A wider invisible stroke, so thin lines are easy to point at. */}
-              <path d={softPath(e.d)} stroke="transparent" strokeWidth={10} />
-              {/* Only straight risers and drops carry several kinds: sideways is enough. */}
-              {strandsOf(e, e.width ?? 1.5).map((s) => (
-                <path
-                  key={s.tone}
-                  d={softPath(e.d)}
-                  transform={s.offset ? `translate(${s.offset} 0)` : undefined}
-                  className={`${STROKE[s.tone]} ${strandShade(e)(s.tone)}`}
-                  strokeWidth={s.width}
-                  strokeDasharray={dash(e)}
-                />
-              ))}
-              {flows(e, e.id) &&
-                flowing(e, e.id).map((s) => (
-                  <path
-                    key={`flow-${s.tone}`}
-                    d={softPath(e.d)}
-                    transform={s.offset ? `translate(${s.offset} 0)` : undefined}
-                    className={`cable-flow ${s.back ? 'cable-flow-back' : ''} ${STROKE[s.tone]}`}
-                  />
-                ))}
-              {e.label && (
-                <text
-                  x={e.label.at.x}
-                  y={e.label.at.y}
-                  textAnchor="middle"
-                  className={`${SUBTEXT} text-[9px]`}
-                  stroke="none"
-                >
-                  {e.label.text}
-                </text>
-              )}
-            </g>
+      {svgIn(
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${topo.width} ${topo.height}`}
+          className={`h-auto w-full font-sans ${thumb ? 'max-h-36' : layoutWidth ? 'max-w-none' : ''}`}
+          // As high as the window leaves room for, with the legend under it.
+          style={scrolls ? { width: topo.width * 1.35, maxWidth: 'none' } : layoutWidth && !thumb ? { width: `${magnify * 100}%`, maxHeight: `calc((100vh - 17rem) * ${magnify})` } : undefined} // prettier-ignore
+          // Its parts are links to their settings; a picture could not hold any.
+          role={thumb ? 'img' : 'group'}
+          aria-label={t.wizard.topology.diagramAria(topo.caption)}
+          // One handler for the whole drawing: whatever has a key lights up with what belongs to it.
+          {...(thumb ? {} : handlers)}
+        >
+          {topo.rooms.map((r) => (
+            <RoomFrame key={r.id} room={r} dim={highlighting && key !== `room:${r.id}`} />
           ))}
-        </g>
-
-        {topo.lanes.map((l) => (
-          <Part key={l.id} id={l.id} label={l.label} open={open}>
-            <Lane lane={l} className={shade(l, l.id)} strandShade={strandShade(l)}>
-              {flows(l, l.id) &&
-                flowing(l, l.id).map((s) => (
+          <g fill="none" strokeLinecap="round">
+            {topo.edges.map((e) => (
+              <g
+                key={e.id}
+                data-part={e.id}
+                className={`transition-opacity duration-300 ${shade(e, e.id)}`}
+              >
+                {/* A wider invisible stroke, so thin lines are easy to point at. */}
+                <path d={softPath(e.d)} stroke="transparent" strokeWidth={10} />
+                {/* Only straight risers and drops carry several kinds: sideways is enough. */}
+                {strandsOf(e, e.width ?? 1.5).map((s) => (
                   <path
                     key={s.tone}
-                    d={`M${l.x1} ${l.y + s.offset} H${l.x2}`}
-                    className={`cable-flow ${s.back ? 'cable-flow-back' : ''} ${STROKE[s.tone]}`}
+                    d={softPath(e.d)}
+                    transform={s.offset ? `translate(${s.offset} 0)` : undefined}
+                    className={`${STROKE[s.tone]} ${strandShade(e)(s.tone)}`}
+                    strokeWidth={s.width}
+                    strokeDasharray={dash(e)}
                   />
                 ))}
-            </Lane>
-          </Part>
-        ))}
-        {topo.junctions.map((j, i) => (
-          <g
-            key={i}
-            data-part={j.edge}
-            className={`transition-opacity duration-300 ${shade(j, j.edge)}`}
-          >
-            <Mark part={j} x={j.x} y={j.y} r={trafficOf(j).length > 1 && !j.failed ? 4 : 3} />
+                {flows(e, e.id) &&
+                  flowing(e, e.id).map((s) => (
+                    <path
+                      key={`flow-${s.tone}`}
+                      d={softPath(e.d)}
+                      transform={s.offset ? `translate(${s.offset} 0)` : undefined}
+                      className={`cable-flow ${s.back ? 'cable-flow-back' : ''} ${STROKE[s.tone]}`}
+                    />
+                  ))}
+                {e.label && (
+                  <text
+                    x={e.label.at.x}
+                    y={e.label.at.y}
+                    textAnchor="middle"
+                    className={`${SUBTEXT} text-[9px]`}
+                    stroke="none"
+                  >
+                    {e.label.text}
+                  </text>
+                )}
+              </g>
+            ))}
           </g>
-        ))}
 
-        {topo.rooms.map((r) => (
-          <RoomLabel key={r.id} room={r} dim={highlighting && key !== `room:${r.id}`} />
-        ))}
-        {topo.boxes.map((b) => (
-          <Part key={b.id} id={b.h > 0 ? b.id : ''} label={boxLabel(b)} open={open} choose={choose}>
-            <Box
-              box={b}
-              className={shade(b, b.id)}
-              partShade={partShade(b.id)}
-              cellShade={(i) => (reach?.lit.has(b.id) && !reach.lit.has(`cell:${i}`) ? UNLIT : '')}
-              pointed={key === b.id}
-              works={works}
-              lit={!topo.failure}
+          {topo.lanes.map((l) => (
+            <Part key={l.id} id={l.id} label={l.label} open={open}>
+              <Lane lane={l} className={shade(l, l.id)} strandShade={strandShade(l)}>
+                {flows(l, l.id) &&
+                  flowing(l, l.id).map((s) => (
+                    <path
+                      key={s.tone}
+                      d={`M${l.x1} ${l.y + s.offset} H${l.x2}`}
+                      className={`cable-flow ${s.back ? 'cable-flow-back' : ''} ${STROKE[s.tone]}`}
+                    />
+                  ))}
+              </Lane>
+            </Part>
+          ))}
+          {topo.junctions.map((j, i) => (
+            <g
+              key={i}
+              data-part={j.edge}
+              className={`transition-opacity duration-300 ${shade(j, j.edge)}`}
+            >
+              <Mark part={j} x={j.x} y={j.y} r={trafficOf(j).length > 1 && !j.failed ? 4 : 3} />
+            </g>
+          ))}
+
+          {topo.rooms.map((r) => (
+            <RoomLabel key={r.id} room={r} dim={highlighting && key !== `room:${r.id}`} />
+          ))}
+          {topo.boxes.map((b) => (
+            <Part
+              key={b.id}
+              id={b.h > 0 ? b.id : ''}
+              label={boxLabel(b)}
+              open={open}
+              choose={choose}
+            >
+              <Box
+                box={b}
+                className={shade(b, b.id)}
+                partShade={partShade(b.id)}
+                cellShade={(i) =>
+                  reach?.lit.has(b.id) && !reach.lit.has(`cell:${i}`) ? UNLIT : ''
+                }
+                pointed={key === b.id}
+                works={works}
+                lit={!topo.failure}
+              />
+            </Part>
+          ))}
+          {topo.nodes.map((n) => (
+            <Part key={n.id} id={n.id} label={n.title} open={open} choose={choose}>
+              <Node
+                node={n}
+                className={nodeShade(n)}
+                shade={(p, id) => innerShade(p, id, n.id)}
+                diskShade={partShade(n.id)}
+                tileShade={(x) =>
+                  reach?.lit.has(n.id) && !reach.lit.has(`tile:${x}`) ? UNLIT : ''
+                }
+                mark={(reach?.lit.has(n.id) && reach.beads) || null}
+                pointed={key === n.id}
+                works={works}
+                lit={!topo.failure}
+              />
+            </Part>
+          ))}
+          {spots.map((s) => (
+            <Sign
+              key={s.key}
+              spot={s}
+              open={open}
+              className={reach && !reach.lit.has(s.part) ? UNLIT : ''}
             />
-          </Part>
-        ))}
-        {topo.nodes.map((n) => (
-          <Part key={n.id} id={n.id} label={n.title} open={open} choose={choose}>
-            <Node
-              node={n}
-              className={nodeShade(n)}
-              shade={(p, id) => innerShade(p, id, n.id)}
-              diskShade={partShade(n.id)}
-              tileShade={(x) => (reach?.lit.has(n.id) && !reach.lit.has(`tile:${x}`) ? UNLIT : '')}
-              mark={(reach?.lit.has(n.id) && reach.beads) || null}
-              pointed={key === n.id}
-              works={works}
-              lit={!topo.failure}
-            />
-          </Part>
-        ))}
-        {spots.map((s) => (
-          <Sign
-            key={s.key}
-            spot={s}
-            open={open}
-            className={reach && !reach.lit.has(s.part) ? UNLIT : ''}
-          />
-        ))}
-      </svg>
+          ))}
+        </svg>,
+      )}
       {tip && says && !card && (
         <PointerTip key={`${tip.key} ${tip.sign}`} says={says} x={tip.x} y={tip.y} />
       )}

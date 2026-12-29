@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { uncoveredGuests } from '../../engine/coverGuests.ts';
 import { guestBackups } from '../../engine/backupServerView.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { CoverGuests } from '../operation/CoverGuests.tsx';
 import { useLiveGuests } from '../operation/useLiveGuests.ts';
 import { BackupNow } from './BackupNow.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -22,7 +24,14 @@ export function GuestBackupsSection() {
   const [all, setAll] = useState(false);
   const rows = useMemo(() => guestBackups(config, guests, servers), [config, guests, servers]);
   const live = useLiveGuests();
-  if (!rows?.length) return null;
+  const uncovered = useMemo(() => uncoveredGuests({ servers }), [servers]);
+  if (!rows?.length)
+    // Not one backup yet is no reason to say nothing about those no job will ever save.
+    return uncovered.length > 0 ? (
+      <FormSection id="guest-backups" title={s.title} question={s.question}>
+        <CoverGuests guests={uncovered} />
+      </FormSection>
+    ) : null;
   const known = new Set(rows.map((r) => r.id));
   const without = live.filter((g) => !known.has(g.id));
   const several = new Set(rows.map((r) => r.storage)).size > 1;
@@ -104,6 +113,7 @@ export function GuestBackupsSection() {
           {s.without(without.map((g) => `${g.name || g.id} (${g.id})`).join(', '))}
         </p>
       )}
+      {uncovered.length > 0 && <CoverGuests guests={uncovered} />}
       <BackupNow />
       <p className={muted}>
         {sized ? (rows.some((r) => r.pbs) ? s.dedupNote : '') : s.noSizes}{' '}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { placeOf, placesFor, sameHardware } from '../../engine/bareServers.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { useT } from '../../i18n/index.ts';
 import type { ReadMachine } from '../../lib/serviceTypes.ts';
 import { MAX_NODES } from '../../model/schema.ts';
@@ -77,7 +78,10 @@ export function useReadPlaces(machines: readonly ReadMachine[]): ReadPlaces {
     },
     take: () => {
       if (wanted > nodes.length) updateCluster({ deployment: 'cluster', nodeCount: wanted });
-      takeAll(open.map((x) => ({ node: x.node, facts: x.machine.facts })));
+      takeAll(
+        open.map((x) => ({ node: x.node, facts: x.machine.facts })),
+        canDeploy,
+      );
     },
   };
 }

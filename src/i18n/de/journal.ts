@@ -46,6 +46,7 @@ export const journal: Translation<typeof en> = {
   all: 'alle Kunden',
   noRights: 'nichts',
   steps: {
+    cover: 'Gäste in einen Backup-Job aufnehmen',
     order: 'die Reihenfolge setzen, in der die Gäste starten',
     look: 'den Blick in VMs erlauben',
     'look-off': 'den Blick in VMs beenden',
@@ -115,6 +116,10 @@ export const journal: Translation<typeof en> = {
     connectionMoved: (a) => `Hat eine Verbindung zu diesem Kunden verschoben${about(a)}`,
     projectAdded: (a) => `Hat ein Projekt hinzugefügt${about(a)}`,
     projectChanged: (a) => `Hat ${a} geändert`,
+    clusterTaken: (a) => `Hat den laufenden Cluster in ${a} übernommen`,
+    changeBegun: (a, d) => `Hat in ${a} die Änderung „${d}“ begonnen`,
+    changeDone: (a, d) => `Hat in ${a} die Änderung „${d}“ abgeschlossen`,
+    changeDropped: (a, d) => `Hat in ${a} die Änderung „${d}“ abgebrochen`,
     projectNumbered: (a, d) => `Hat die Nummer von ${a} geändert, jetzt ${d}`,
     projectDeleted: (a) => `Hat ein Projekt gelöscht${about(a)}`,
     versionNamed: (a, d) => `Hat eine Version von ${a} behalten: ${d}`,

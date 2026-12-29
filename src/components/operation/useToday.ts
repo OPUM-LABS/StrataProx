@@ -9,6 +9,7 @@ import { openRounds } from '../../lib/openRounds.ts';
 import { reviewDue } from '../../lib/risks.ts';
 import { dueNow, localDay } from '../../lib/routines.ts';
 import { hasService } from '../../lib/service.ts';
+import { withFresh } from '../../lib/sinceThen.ts';
 import { byUrgency, verdictOf } from '../../lib/verdict.ts';
 import { useActivity } from '../../store/activity.ts';
 import { useProjectEnds } from '../../store/fileEnds.ts';
@@ -17,10 +18,12 @@ import {
   useClusterState,
   useFailedRead,
   useForecast,
+  useKeptDays,
   useNow,
   useRoutines,
 } from './useOperation.ts';
 import { useOperationCounts } from './useOperationCounts.ts';
+import { useThen } from './useThen.ts';
 
 /** Everything that decides how the day begins, worked out once for the sentence and the list. */
 export function useToday() {
@@ -30,6 +33,7 @@ export function useToday() {
   const forecast = useForecast();
   const files = useProjectEnds();
   const failedAt = useFailedRead(state.readAt);
+  const then = useThen(useKeptDays(), state.readAt);
   const project = useProject((s) => s);
   const now = useNow();
   const { self } = useActivity();
@@ -45,11 +49,16 @@ export function useToday() {
       attacked > 0
         ? [{ state: 'fail', help: 'attacked', text: t.output.operation.glance.attacked(attacked) }]
         : [];
-    const problems = byUrgency([...problemsOf(state), ...holes, ...forecast]);
+    // Whether a hole is new, no kept read tells.
+    const problems = byUrgency([
+      ...withFresh([...problemsOf(state), ...forecast], then?.matters ?? null),
+      ...holes,
+    ]);
     const warnings = liveWarnings(evaluation.findings);
     const ready = readiness(pickProjectData(project), { now, service: hasService, self });
     const risks = evaluation.findings.filter((f) => reviewDue(f, today));
     const unknown = unknownOf(state).length;
+    const news = then && { day: then.day, count: problems.filter((l) => l.fresh).length };
     const doubt = state.readAt === '' || state.stale || failedAt !== undefined;
     return {
       counts,
@@ -65,6 +74,8 @@ export function useToday() {
         risks,
         unknown,
         doubt,
+        /** What the newest read found that the one of the day before did not. */
+        news: doubt ? null : news,
       },
       undated: routines.filter((r) => !due.includes(r) && r.state === 'never').length,
       rounds: openRounds(project),
@@ -85,6 +96,7 @@ export function useToday() {
     self,
     attacked,
     counts,
+    then,
     t,
   ]);
 }

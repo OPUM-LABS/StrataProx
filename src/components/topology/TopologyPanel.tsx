@@ -63,12 +63,12 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
       aria-label={t.title}
       className="bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-800"
     >
-      <div className="flex items-center gap-1 pr-3">
+      <div className="flex flex-wrap items-center gap-1 pr-3 max-sm:pb-2 max-sm:pl-2">
         <button
           type="button"
           onClick={toggle}
           aria-expanded
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-4 py-2.5 text-left"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-4 py-2.5 text-left max-sm:basis-full max-sm:px-2"
         >
           <span className="text-sm font-semibold">{t.title}</span>
           <span className="hidden flex-1 truncate text-xs text-slate-600 sm:block dark:text-slate-400">

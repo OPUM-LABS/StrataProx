@@ -56,6 +56,7 @@ export function NewMachines({
   const g = useT().service.deploy.guide;
   const stick = useT().engine.checklist['install.service'];
   const dates = useDateLocale();
+  const readByIso = useProject((x) => Object.values(x.servers).some((f) => f.bare));
   const { servers } = deployment;
   const waiting = machines.filter((m) => !m.assigned);
   const next = servers.find((s) => missing.get(s.index) === 'next');
@@ -116,6 +117,7 @@ export function NewMachines({
         <summary className="cursor-pointer font-medium">{t.howToStart}</summary>
         <div className="mt-2 flex flex-col gap-3">
           <IsoDownload seen={machines.map((m) => m.lastSeen)} />
+          {readByIso && <p className="font-medium">{g.sameStick}</p>}
           <ol className="flex list-decimal flex-col gap-1 pl-5">
             {g.machineSteps.map((x) => (
               <li key={x}>{x}</li>
@@ -322,6 +324,12 @@ function AssignForm({
   const chosen = servers.some((s) => String(s.index) === server) ? server : '';
   // The design has the names of its ports, when it was read for it.
   const wanted = isKnown && chosen === String(known) ? managementNic(config, plan, known) : null;
+  /** The cards that had a link when the ISO read them. */
+  const cabled = new Set(
+    (known === null ? [] : (reads[String(known)]?.nics ?? []))
+      .filter((n) => n.speedMbps !== null && n.speedMbps > 0)
+      .map((n) => n.mac.toLowerCase()),
+  );
   const planMac = m.nics.find((n) => n.name !== '' && n.name === wanted)?.mac;
   // The installer does not say which card has a cable: only one card is a sure choice.
   const mac = pickedMac ?? planMac ?? before?.mac ?? (m.nics.length === 1 ? m.nics[0]!.mac : '');
@@ -403,12 +411,19 @@ function AssignForm({
             <option value="">{t.choosePort}</option>
             {m.nics.map((n) => (
               <option key={n.mac} value={n.mac}>
-                {n.name ? `${n.name} · ${n.mac}` : n.mac}
+                {[n.name, n.mac, cabled.has(n.mac.toLowerCase()) && t.cabled]
+                  .filter(Boolean)
+                  .join(' · ')}
               </option>
             ))}
           </select>
         )}
       </Field>
+      {mac !== '' && cabled.size > 0 && !cabled.has(mac.toLowerCase()) && (
+        <p className="basis-full text-sm font-medium text-amber-800 dark:text-amber-300">
+          {t.notCabled}
+        </p>
+      )}
       {own.length > 0 ? (
         <DiskList
           disks={own}

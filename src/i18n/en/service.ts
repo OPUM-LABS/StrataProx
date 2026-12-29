@@ -912,6 +912,8 @@ export const service = {
         ready: 'It is ready, go on',
         fromTo: (from: string, to: string) => `From ${from} to ${to}`,
       },
+      sameStick:
+        'The stick you read the servers with still works, as long as no new ISO was built since.',
       machineSteps: [
         'Write the ISO to a USB stick, or attach it over the remote maintenance (iDRAC, iLO, IPMI).',
         'Boot order: the disk first, then the ISO. An empty disk is skipped, so the machine starts from the ISO now and from its disk later, by itself. Only with an older system on the disk: the ISO first, and remove it once the machine is installed.',
@@ -1123,6 +1125,9 @@ export const service = {
       choose: 'Choose a server …',
       choosePort: 'Choose a port …',
       port: 'Management port',
+      cabled: 'cable plugged in',
+      notCabled:
+        'This port had no cable when the server was read. Plug it in there, or choose the port that has one: without it, the server cannot be reached after the installation.',
       disks: 'Boot disks',
       disksHint: {
         list: 'The names the installer gives the disks, separated by spaces: sda, sdb … for SATA and SAS, nvme0n1 … for NVMe. The easiest on a machine with only one kind of disk; with several kinds the order can change, so choose by model there.',

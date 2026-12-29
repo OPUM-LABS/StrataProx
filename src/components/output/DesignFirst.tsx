@@ -87,7 +87,10 @@ export function LookAheadBar() {
   const over = useProject(isInUse);
   if (!from) return null;
   return (
-    <div className="sticky bottom-4 z-20 rounded-lg bg-white shadow-lg dark:bg-slate-900 print:hidden">
+    <div
+      data-bottom-bar
+      className="sticky bottom-4 z-20 rounded-lg bg-white shadow-lg dark:bg-slate-900 print:hidden"
+    >
       <Banner tone="info" title={over ? l.over : l.title} onDismiss={endLookAhead}>
         {!over && <p>{l.text}</p>}
         <Button

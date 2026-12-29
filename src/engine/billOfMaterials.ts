@@ -18,6 +18,7 @@ import {
   portsForPaths,
   portSpeeds,
 } from './cables.ts';
+import { boughtCables } from './orderCables.ts';
 import { csvFile } from '../lib/csv.ts';
 import {
   NIC_SPEED_GBPS,
@@ -341,7 +342,7 @@ export function billOfMaterials(
     const ports = [...counts].map(([s, n]) => `${n} × ${speed(s)}`).join(', ');
     return [t.switchEntered(named ? letterOf(config, index) : null, ports)];
   };
-  const runs = cableRuns(config, plan);
+  const runs = boughtCables(config, plan);
   if (plan.links.some((l) => !l.purposes.includes('unused'))) {
     const refs = nodes.map(
       (node) => new Map(namedNics(config, node.index).map((x) => [x.name, x] as const)),
@@ -367,7 +368,7 @@ export function billOfMaterials(
     const oobMost = Math.max(...alike.map((s) => s.oob));
     /** Cables of the devices beside the servers, by the switch they go to. */
     const devices = (at: (index: number) => boolean) =>
-      runs.reduce((n, run) => {
+      cableRuns(config, plan).reduce((n, run) => {
         if (run.use !== 'device' || !run.device) return n;
         // Those of a firewall go to the first two.
         const homes =
@@ -453,7 +454,7 @@ export function billOfMaterials(
       run.use === 'mesh'
         ? t.meshReason(n)
         : run.use === 'device'
-          ? t.device[run.device!](forSales ? '' : (run.storage ?? '')).replace(/ {2,}/g, ' ')
+          ? `${t.device[run.device!](forSales ? '' : (run.storage ?? '')).replace(/ {2,}/g, ' ')}${run.port && !forSales ? t.asItsPort : ''}`
           : t.use[run.use];
     cable(run.count, run.cable, name!, key!, use);
     const module = transceiver(kind, run.speed);

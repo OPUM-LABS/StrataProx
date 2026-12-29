@@ -88,6 +88,7 @@ export const bom = {
     router: () => 'firewall or router to switch',
   },
   transceiver: (name: string) => `Transceiver ${name}`,
+  asItsPort: ', for the port it is in',
   transceiverReason: 'one at each end of a fibre cable; approved for the device it goes into',
   fcSwitch: (speed: string) => `Fibre Channel switch, ${speed}`,
   fcSwitchReason: (ports: number) =>

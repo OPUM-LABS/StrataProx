@@ -23,7 +23,7 @@ const NO_CARD = /^(cdc_|rndis|usbnet|ax88179|r8152)/;
  * memory, and would be taken for how the server is set up.
  */
 export function bareFacts(facts: ServerFacts): ServerFacts {
-  const { collectedAt, hardware, cpu, memGib, uefi, virtualization, disks, raid } = facts;
+  const { collectedAt, hardware, cpu, memGib, uefi, virtualization, disks, raid, devices } = facts;
   return {
     ...{ collectedAt, host: '', fqdn: '', hardware, pveVersion: '', cpu, memGib, uefi },
     ...{ virtualization, iommu: false, nics: facts.nics.filter((n) => !NO_CARD.test(n.driver)) },
@@ -32,7 +32,8 @@ export function bareFacts(facts: ServerFacts): ServerFacts {
     guests: { count: 0, vcpu: 0, ramGb: 0, list: null },
     repository: null,
     live: structuredClone(EMPTY_LIVE),
-    ...(raid && { raid }),
+    // Empty = its cards were looked at, and none of them keeps the disks to itself.
+    ...((raid ?? devices) && { raid: raid ?? [] }),
     bare: true,
   };
 }
@@ -50,7 +51,7 @@ export function sameMachine(a: Cards, b: Cards): boolean {
 export function sameHardware(a: ServerFacts, b: ServerFacts): boolean {
   const of = ({ cpu, memGib, nics, disks, raid }: ServerFacts) =>
     JSON.stringify([
-      ...[cpu, installedRamGb(memGib ?? 0), raid ?? null],
+      ...[cpu, installedRamGb(memGib ?? 0), raid?.length ? raid : null],
       nics.map((n) => [n.name, n.mac, n.maxMbps]),
       disks.map((d) => [d.name, d.model, d.serial, d.sizeBytes]),
     ]);

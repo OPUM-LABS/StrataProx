@@ -380,7 +380,11 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         )}
         {tab === 'prepare' && !closed && (
           <>
-            <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
+            <AlreadyDone
+              steps={plan.alreadyDone.filter(
+                (d) => d.id === 'install.iso' || d.reason === 'disks' || d.reason === 'cpu',
+              )}
+            />
             <PrepareGroups
               steps={plan.prepare}
               // Asked first: the steps of the installation follow from the answer.

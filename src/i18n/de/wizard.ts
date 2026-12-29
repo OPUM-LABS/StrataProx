@@ -835,7 +835,7 @@ export const wizard: Translation<typeof en> = {
         watts: 'seine Watt',
       },
       after:
-        'All das geht mit ihm, und was in ihm steckte, wird auf die anderen verteilt. „Rückgängig“ links holt es zurück.',
+        'All das geht mit ihm, und was in ihm steckte, wird auf die anderen verteilt. „Rückgängig“ holt es zurück.',
       remove: (names) => (names ? `${names} entfernen` : 'Entfernen'),
       keep: 'Alle behalten',
     },
@@ -1376,6 +1376,18 @@ ${
       damaged: 'beschädigt',
       notYet: 'noch nicht',
       without: (names) => `Kein Backup gefunden von: ${names}`,
+      cover: {
+        title: (n) =>
+          n === 1 ? '1 Gast ist in keinem Backup-Job' : `${n} Gäste sind in keinem Backup-Job`,
+        which: 'Welche davon sollen ab jetzt gesichert werden?',
+        add: (id, schedule, storage, n) =>
+          `Sie kommen in den Job ${id}, der ${n === 1 ? '1 Gast' : `${n} Gäste`} sichert: ${schedule}, auf ${storage}. Die anderen darin bleiben.`,
+        make: (schedule, storage) =>
+          `Sie erhalten einen eigenen Job, ${schedule}, auf ${storage}, denn die anderen Jobs lassen sie aus.`,
+        none: 'StrataProx kennt hier keinen Speicher für Backups. Richte in Proxmox VE einen ein und lies die Server nochmals aus.',
+        byHand: 'Oder führe den Befehl selbst aus, auf einem beliebigen Server',
+        done: 'Sie sind im Job. Das erste Backup entsteht beim nächsten Lauf. Lies die Server nochmals aus, damit jede Seite es weiss.',
+      },
       showAll: (n) => `Alle ${n} zeigen`,
       fewer: 'Weniger zeigen',
       dedupNote:
@@ -1551,6 +1563,7 @@ ${
       'Eine Bridge führt viele VLANs; den VLAN-Tag pro VM-NIC setzen statt einer Bridge pro VLAN.',
   },
   topology: {
+    moreRight: 'Rechts geht es weiter',
     save: 'Als Bild speichern',
     saveFailed: 'Das Bild liess sich nicht erstellen',
     expand: 'Breite Ansicht',

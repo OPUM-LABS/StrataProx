@@ -2,7 +2,7 @@
 export const guests = {
   title: 'VMs & containers',
   intro:
-    'The VMs and containers of this project: choose one, or plan a new one. The guide on the left helps with the settings.',
+    'The VMs and containers of this project: choose one, or plan a new one. The guide beside it helps with the settings.',
   /** What planning a guest leads to, as this StrataProx can or cannot create it. */
   way: {
     title: 'Plan it here first, then put it on the servers',

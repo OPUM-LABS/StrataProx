@@ -1,0 +1,103 @@
+import { ShieldAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { coverCommand, coverWay, type Uncovered } from '../../engine/coverGuests.ts';
+import { serverUpdates } from '../../engine/updateRound.ts';
+import { useT } from '../../i18n/index.ts';
+import { runningState } from '../../lib/operation.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { MayRun, RunStep } from '../guided/RunStep.tsx';
+import { RoundJobContext, useRoundJob } from '../guided/roundJob.ts';
+import { ReadLine } from '../service/ReadLine.tsx';
+import { Commands } from '../ui/Commands.tsx';
+
+/** Guests no backup job includes: which of them get into one, and the button or command for it. */
+export function CoverGuests({ guests }: { guests: readonly Uncovered[] }) {
+  const t = useT().wizard.backup.stored.cover;
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const change = useProject((s) => s.change);
+  const asRuns = useProject((s) => s.asRuns);
+  const covered = useProject((s) => s.coverGuests);
+  const runs = useMemo(
+    () => runningState({ config, servers, change, asRuns }).config,
+    [config, servers, change, asRuns],
+  );
+  const way = useMemo(() => coverWay({ config: runs, servers }), [runs, servers]);
+  const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
+  /** Those the step was begun with. */
+  const [sent, setSent] = useState<number[]>([]);
+  const [done, setDone] = useState(false);
+  const jobs = useRoundJob(
+    () => {
+      if (way && sent.length > 0) covered(way, sent);
+      setDone(true);
+    },
+    (job) => job.kind === 'backups',
+  );
+  const chosen = guests.filter((g) => !left.has(g.id)).map((g) => g.id);
+  const host = serverUpdates(runs, servers)[0];
+  return (
+    <section className="flex flex-col gap-2 rounded-sm border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <h3 className="flex items-start gap-2 text-sm font-semibold">
+        <ShieldAlert
+          className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400"
+          aria-hidden
+        />
+        {t.title(guests.length)}
+      </h3>
+      {done ? (
+        <>
+          <p className="text-sm">{t.done}</p>
+          <ReadLine primary />
+        </>
+      ) : !way || !host ? (
+        <p className="text-sm">{t.none}</p>
+      ) : (
+        <>
+          <fieldset className="text-sm" disabled={jobs.job?.result === null}>
+            <legend className="mb-1">{t.which}</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
+              {guests.map((g) => (
+                <label key={g.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-accent-500"
+                    checked={!left.has(g.id)}
+                    onChange={(e) => {
+                      const next = new Set(left);
+                      if (e.target.checked) next.delete(g.id);
+                      else next.add(g.id);
+                      setLeft(next);
+                    }}
+                  />
+                  {g.name ? `${g.name} (${g.id})` : g.id}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {way.way === 'add'
+              ? t.add(way.job.id!, way.job.schedule, way.job.storage, way.job.guests.length)
+              : t.make(way.job.schedule, way.job.storage)}
+          </p>
+          {chosen.length > 0 && (
+            <RoundJobContext value={jobs}>
+              <MayRun />
+              <RunStep
+                kind="backups"
+                step="cover"
+                node={host.node}
+                host={host.host}
+                guests={chosen}
+                byHand={t.byHand}
+                onStart={() => setSent(chosen)}
+              >
+                <Commands text={coverCommand(way, chosen)} />
+              </RunStep>
+            </RoundJobContext>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

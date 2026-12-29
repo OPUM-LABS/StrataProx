@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { Report } from '../../engine/report/model.ts';
 import { useT } from '../../i18n/index.ts';
 import { printDocument } from '../../lib/printing.ts';
+import { useNarrow } from '../../lib/useNarrow.ts';
 import { registerSection } from '../../lib/sections.ts';
 import { Button } from '../ui/Button.tsx';
 import { Info } from '../ui/Info.tsx';
@@ -25,6 +26,7 @@ export function PreviewPane({
   failed: boolean;
 }) {
   const d = useT().output.docs;
+  const narrow = useNarrow();
   const root = useRef<HTMLElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => registerSection('docs-preview', d.preview, root.current!), [d.preview]);
@@ -72,7 +74,7 @@ export function PreviewPane({
         aria-labelledby="docs-preview-title"
         className="min-h-0 flex-1 bg-slate-100 p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:p-4 xl:overflow-y-auto dark:bg-slate-900"
       >
-        <ReportDocument report={report} top={2} anchor="docs" />
+        <ReportDocument report={report} top={2} anchor="docs" folds={narrow} />
       </div>
     </section>
   );

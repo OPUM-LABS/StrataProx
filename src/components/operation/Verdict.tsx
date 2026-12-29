@@ -1,6 +1,7 @@
 import { CircleCheck, CircleHelp, OctagonAlert, TriangleAlert } from 'lucide-react';
-import { useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { URGENCIES } from '../../engine/lineHelp.ts';
+import { localDay } from '../../lib/routines.ts';
 import type { Level, Verdict as Says } from '../../lib/verdict.ts';
 
 const LOOK: Record<Level, { icon: typeof CircleCheck; box: string; className: string }> = {
@@ -29,13 +30,33 @@ const LOOK: Record<Level, { icon: typeof CircleCheck; box: string; className: st
 };
 
 /** The first sentence of the day: whether the cluster runs, and whether something needs me. */
-export function Verdict({ verdict, alone }: { verdict: Says; alone: boolean }) {
+export function Verdict({
+  verdict,
+  alone,
+  news = null,
+}: {
+  verdict: Says;
+  alone: boolean;
+  /** Since which day, and how much. */
+  news?: { day: string; count: number } | null;
+}) {
+  const dates = useDateLocale();
   const t = useT().output.operation.verdict;
   const { icon: Icon, box, className } = LOOK[verdict.level];
   const { counts, due } = verdict;
   const parts = [
     ...URGENCIES.filter((u) => counts[u] > 0).map((u) => t.counts[u](counts[u])),
     ...(due > 0 ? [t.due(due)] : []),
+    ...(news
+      ? [
+          t.news(
+            news.count,
+            news.day === localDay(new Date(new Date().setDate(new Date().getDate() - 1)))
+              ? null
+              : new Date(`${news.day}T12:00:00`).toLocaleDateString(dates, { dateStyle: 'medium' }),
+          ),
+        ]
+      : []),
   ];
   return (
     <div role="status" className={`flex items-start gap-3 rounded-md border-l-4 px-4 py-3 ${box}`}>

@@ -37,7 +37,10 @@ export function WayBack({ route }: { route: Route }) {
   // Also when somebody went back with the browser.
   if (!from || there || !(inDesign || trip)) return null;
   return (
-    <div className="fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-slate-800 print:hidden">
+    <div
+      data-bottom-bar
+      className="fixed bottom-4 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-600 dark:bg-slate-800 print:hidden"
+    >
       <Button
         variant="ghost"
         className="min-w-0"

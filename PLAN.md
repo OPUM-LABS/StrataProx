@@ -1126,6 +1126,19 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **The eight points left of the eighth round** (asked 2026-12-29: “fix the eight points that are left as well”).
+  - “What changed” gives the values device by device (`changedDevices.ts`): ports, cables, racks, UPSs, names, rooms.
+  - The order list buys a cable for a NAS or a backup server for the port it is in (`orderCables.ts`), unless
+    somebody chose the speed. Ports of servers stay as planned: the design check names those that are too slow.
+  - Home and Today mark what the read of the day before did not find, and put it first (`sinceThen.ts`).
+  - Guests without a backup job get into one with a button or a finished command (`coverGuests.ts`, step `cover`);
+    what the job has by then is asked on the server. Tried with a stand-in for `pvesh`, not yet on a real cluster.
+  - The plan leaves out HBA mode and virtualization when every machine showed them; the ISO that read the servers
+    is taken as the way they are installed; the management port says whether it had a cable.
+  - The log has entries of their own for an import and for a change that was begun, finished or cancelled. Backups
+    are named by the clock on the wall; the old names in UTC still count.
+  - Phone: “On this page” stays at the bottom, the drawing keeps its size, chapters open with a click, small icons
+    and rack rows have room for a thumb.
 - ✅ **What the eighth round of testers found** (asked 2026-12-29: “Fix all the findings once Reto is done”).
   Five testers: empty servers, a running cluster, design on a phone in German, a bad night, people and customers.
   Nobody saw or changed anything of another customer.

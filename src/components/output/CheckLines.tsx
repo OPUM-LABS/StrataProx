@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.ts';
 import { LINE_GO } from '../../lib/lineHelpGo.ts';
 import { goToPart } from '../../lib/places.ts';
 import { toHash } from '../../lib/routes.ts';
+import { FreshTag } from '../ui/FreshTag.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
 const ICON = {
@@ -43,7 +44,10 @@ export function CheckLines({
             {l.help ? (
               <Explained line={l} help={l.help} wide={rows} />
             ) : (
-              <span className="break-words">{l.text}</span>
+              <span className="break-words">
+                {l.text}
+                {l.fresh && <FreshTag />}
+              </span>
             )}
           </li>
         );
@@ -71,6 +75,7 @@ function Explained({ line, help, wide }: { line: CheckLine; help: HelpId; wide: 
       <summary className="flex cursor-pointer list-none flex-wrap items-start gap-x-2 gap-y-0.5 focus-visible:outline-2 focus-visible:outline-accent-500">
         <span className={`min-w-0 break-words ${wide ? 'flex-1 font-medium' : ''}`}>
           {line.brief?.text ?? line.text}
+          {line.fresh && <FreshTag />}
         </span>
         {line.state === 'fail' && (
           <span className={`rounded px-1.5 text-xs leading-5 font-medium ${URGENCY[urgency]}`}>

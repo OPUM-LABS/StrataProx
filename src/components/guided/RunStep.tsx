@@ -33,6 +33,7 @@ export function RunStep({
   label,
   byHand,
   opens = false,
+  onStart,
   children,
 }: {
   kind: RoundKind;
@@ -52,6 +53,8 @@ export function RunStep({
   byHand?: string;
   /** They are what to look at now. */
   opens?: boolean;
+  /** It has begun. */
+  onStart?: () => void;
   /** The commands of this step. */
   children: ReactNode;
 }) {
@@ -92,6 +95,7 @@ export function RunStep({
       ...(guest === undefined ? {} : { guest }),
       ...(guests ? { guests } : {}),
     });
+    onStart?.();
     setScan(null);
     setAsks(false);
     setTyped('');

@@ -116,6 +116,8 @@ export const common: Translation<typeof en> = {
   sections: {
     isDefault: 'Vorgabe',
     list: (step) => `Abschnitte in ${step}`,
+    onThisPage: 'Auf dieser Seite',
+    toTop: 'Nach oben',
     collapseAll: 'Alle einklappen',
     expandAll: 'Alle ausklappen',
     critical: 'Kritischer Befund in diesem Abschnitt',

@@ -72,7 +72,11 @@ const HOUR = 3600_000;
 const TRIES = 3;
 /** Of those made before a restore or an update. */
 const KEPT_BEFORE = 3;
-const NAME = /^strataprox-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(auto|manual|restore|update|upload)(?:-[0-9a-f]{4})?\.spxbackup$/; // prettier-ignore
+const REST = '-(auto|manual|restore|update|upload)(?:-[0-9a-f]{4})?\\.spxbackup$';
+/** `strataprox-2026-12-29_00-14-17-manual`: the time as the clock on the wall shows it, as on the page. */
+const NAME = new RegExp(`^strataprox-(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})-(\\d{2})-(\\d{2})${REST}`);
+/** Those from before are in UTC: `strataprox-20261228-231417-manual`. */
+const OLD_NAME = new RegExp(`^strataprox-(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})${REST}`);
 /** On its way: what a stop in the middle left behind. */
 const PART = /^\.strataprox-.*\.part$/;
 /** An uploaded one; more than this is none. */
@@ -112,10 +116,12 @@ const LIMITS: Record<keyof BackupKeep, [number, number]> = { last: [1, 365], wee
 
 /** When a backup was made and why, by its name; null = none of StrataProx. */
 export function namedBackup(name: string): { at: number; kind: BackupKind } | null {
-  const m = NAME.exec(name);
+  const own = NAME.exec(name);
+  const m = own ?? OLD_NAME.exec(name);
   if (!m) return null;
   const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number) as [number, number, number, number, number, number]; // prettier-ignore
-  return { at: Date.UTC(y, mo - 1, d, h, mi, s), kind: m[7] as BackupKind };
+  const at = own ? new Date(y, mo - 1, d, h, mi, s).getTime() : Date.UTC(y, mo - 1, d, h, mi, s);
+  return { at, kind: m[7] as BackupKind };
 }
 
 /** The days since 1970 in the time zone of this process. */
@@ -540,8 +546,9 @@ export class Backups {
   }
 
   private freeName(at: Date, kind: BackupKind): string {
-    const stamp = at.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-    const name = `strataprox-${stamp}-${kind}`;
+    const two = (n: number) => String(n).padStart(2, '0');
+    const time = [at.getHours(), at.getMinutes(), at.getSeconds()].map(two).join('-');
+    const name = `strataprox-${dayOf(at)}_${time}-${kind}`;
     return existsSync(join(this.folder, `${name}.spxbackup`))
       ? `${name}-${randomBytes(2).toString('hex')}.spxbackup`
       : `${name}.spxbackup`;

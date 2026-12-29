@@ -20,6 +20,7 @@ import { Verdict } from '../operation/Verdict.tsx';
 import { ReadLine } from '../service/ReadLine.tsx';
 import { Box } from '../ui/Box.tsx';
 import { Button } from '../ui/Button.tsx';
+import { FreshTag } from '../ui/FreshTag.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 import { goToOpenItem } from '../wizard/goToOpenItem.ts';
 import { railSummaries } from '../wizard/outcomes.ts';
@@ -82,7 +83,11 @@ export function HomeView() {
       ) : (
         <>
           {card.inUse && (
-            <Verdict verdict={day.verdict} alone={cluster.deployment === 'standalone'} />
+            <Verdict
+              verdict={day.verdict}
+              alone={cluster.deployment === 'standalone'}
+              news={day.news}
+            />
           )}
           <Next data={data} />
         </>
@@ -104,6 +109,8 @@ interface Said {
   go: () => void;
   /** On the button. */
   label: string;
+  /** Not there the day before. */
+  fresh?: true | undefined;
 }
 
 /** What each thing is called, and where it is done. */
@@ -132,6 +139,7 @@ function useSay({ plan }: HomeData): (item: HomeItem) => Said {
           go: () =>
             !way ? goToPart('op-today') : 'part' in way ? goToPart(way.part) : openPage(way.route),
           label: next.show,
+          fresh: item.line.fresh,
         };
       }
       case 'round': {
@@ -206,18 +214,20 @@ function Next({ data }: { data: HomeData }) {
   const { home, card } = data;
   const item = home.next;
   const planned = card.state === 'planned' && item?.kind === 'plan';
-  const { title, text, go, label } = !item
+  const { title, text, go, label, fresh } = !item
     ? {
         title: h.done[card.state],
         text: home.open.length > 0 ? h.restText : h.doneText,
         go: null,
         label: '',
+        fresh: undefined,
       }
     : planned
       ? // Nothing of the plan yet: its first page comes first.
         {
           ...{ title: h.toPlan.title, text: h.toPlan.text, label: h.toPlan.go },
           go: () => openPage({ view: 'output', tab: 'overview' }),
+          fresh: undefined,
         }
       : say(item);
   return (
@@ -228,6 +238,7 @@ function Next({ data }: { data: HomeData }) {
       <div className="min-w-0 flex-1 basis-80">
         <h2 id="home-next" className={muted}>
           {h.title}
+          {fresh && <FreshTag />}
         </h2>
         <p className="text-lg font-semibold wrap-anywhere">{title}</p>
         {text && <p className="mt-0.5 line-clamp-3 max-w-prose text-sm">{text}</p>}
@@ -280,7 +291,7 @@ function Open({ data }: { data: HomeData }) {
       {shown.length > 0 ? (
         <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
           {shown.map((item, i) => {
-            const { tone, title, go } = say(item);
+            const { tone, title, go, fresh } = say(item);
             const { icon: Icon, className } = TONE[tone];
             return (
               <li key={i}>
@@ -292,6 +303,7 @@ function Open({ data }: { data: HomeData }) {
                   <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
                   <span className="min-w-0 flex-1 wrap-anywhere">
                     {item.kind === 'plan' ? `${plan.once ? o.once : o.plan}: ${title}` : title}
+                    {fresh && <FreshTag />}
                   </span>
                   <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 opacity-70" aria-hidden />
                 </button>

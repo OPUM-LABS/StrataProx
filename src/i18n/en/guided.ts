@@ -42,6 +42,7 @@ export const guided = {
       'guest-start': () => 'Start it now',
       'guest-reboot': () => 'Restart it now',
       'guest-force': () => 'Switch it off hard and start it again',
+      cover: () => 'Put them into the job now',
     },
     doing: {
       lists: () => 'Every server looks for updates …',
@@ -66,6 +67,7 @@ export const guided = {
       'guest-start': () => 'It is starting …',
       'guest-reboot': () => 'It shuts down and starts again …',
       'guest-force': () => 'It is switched off and starts again …',
+      cover: () => 'They get into the job …',
     },
     waits: (host: string) =>
       `${host} restarts. StrataProx waits until it is back, 20 minutes at most.`,
@@ -96,6 +98,7 @@ export const guided = {
       'guest-start': 'It runs. Look whether its login shows.',
       'guest-reboot': 'It started again. Look whether its login shows.',
       'guest-force': 'It started again. Look whether its login shows.',
+      cover: 'They are in the job.',
     },
     result: {
       unwell:
@@ -121,6 +124,10 @@ export const guided = {
     takeIn: 'Take it in after all',
     /** Lines of the scripts; %s is filled in there. */
     script: {
+      covered: '%s is in the job.',
+      notCovered: '%s is not in the job.',
+      coverNoJob: 'The backup job %s is gone or names no guests. Read the servers again.',
+      coverFailed: 'Proxmox VE did not take the change to the backup job.',
       orderSet: '%s: starts as number %s.',
       orderSame: '%s: starts as number %s already.',
       orderFailed: 'The order of %s could not be set.',

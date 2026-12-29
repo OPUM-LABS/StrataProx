@@ -383,7 +383,7 @@ export function createListener({
         if (req.method === 'HEAD') return void res.end();
         return void built.stream.pipe(res);
       }
-      const [, saved] = /^\/api\/backup\/file\/([a-z0-9.-]{1,80})$/.exec(path) ?? [];
+      const [, saved] = /^\/api\/backup\/file\/([a-z0-9._-]{1,80})$/.exec(path) ?? [];
       if ((saved || path === '/api/backup/upload') && backups && user.role === 'admin') {
         // Can be some gigabytes: streamed, never held in memory.
         try {

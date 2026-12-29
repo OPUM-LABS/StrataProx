@@ -1,6 +1,5 @@
-import { goToElement } from '../../lib/focusField.ts';
-import { scrollToElement } from '../../lib/scroll.ts';
-import { goToSection, openSectionOf } from '../../lib/sections.ts';
+import { useEffect, useId } from 'react';
+import { jumpTo, tellJumps } from '../../lib/pageJumps.ts';
 
 /**
  * A left column of jumps to the parts of a page; `id` is a section's or an element's id.
@@ -24,6 +23,13 @@ export function JumpRail({
   /** The page they are on, when this column stands beside other pages too. */
   page?: string;
 }) {
+  const key = useId();
+  const parts = JSON.stringify(items);
+  useEffect(() => {
+    // Parts of another page are no jump on this one.
+    if (page && window.location.hash !== page) return;
+    return tellJumps(key, { heading: heading ?? label, lang, items: JSON.parse(parts) as typeof items }); // prettier-ignore
+  }, [key, heading, label, lang, parts, page]);
   return (
     <nav aria-label={label} className="print:hidden">
       {heading && (
@@ -47,14 +53,7 @@ export function JumpRail({
               onClick={(e) => {
                 // The hash is the router's: scroll instead of navigating.
                 e.preventDefault();
-                const target = document.getElementById(c.id);
-                if (!target && page && window.location.hash !== page)
-                  return goToElement(page, [
-                    `#${CSS.escape(c.id)}, [data-section="${CSS.escape(c.id)}"]`,
-                  ]);
-                if (!target) return goToSection(c.id);
-                openSectionOf(target);
-                scrollToElement(target);
+                jumpTo(c.id, page);
               }}
               className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 lg:whitespace-normal transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
             >

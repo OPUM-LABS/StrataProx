@@ -13,6 +13,8 @@ import { Scope } from '../service/scope.ts';
 import { Security } from '../service/security.ts';
 import { Servers } from '../service/servers.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { fakeCluster } from './clusterFixture.ts';
 import { changedKeys } from '../src/engine/whatChanged.ts';
 import { chosen, entryMore, entryText, EVERYTHING, journalCsv, stamp, whoOf } from '../src/lib/journal.ts'; // prettier-ignore
 import { JOURNAL, JOURNAL_KINDS, kindOf, type Deed, type JournalEntry, type JournalState } from '../src/lib/journalEvents.ts'; // prettier-ignore
@@ -251,6 +253,34 @@ describe('what a request leaves in the log', () => {
     expect(e.keys).toContain('config.cluster.nodeCount');
     expect(entryMore(e, en)).toMatch(/server/i);
     expect(onDisk()).not.toContain('Hidden');
+  });
+
+  it('tells an import and the steps of a change apart from other edits', async () => {
+    const save = async (revision: number, edit: Parameters<typeof project>[1]) => {
+      now += 1000;
+      const r = await ask(`/api/projects/${NORD}`, { base: revision, text: project('Nord', edit) }); // prettier-ignore
+      expect(r?.status).toBe(200);
+      return last()!;
+    };
+    const read = importCluster(fakeCluster() as never, createDefaultProject());
+    const servers = read.ok ? read.project.servers : {};
+    const running = (p: ProjectData) => {
+      p.config.meta.running = true;
+      p.servers = servers;
+    };
+    const taken = await save(1, running);
+    expect([taken.event, taken.keys]).toEqual(['clusterTaken', []]);
+    expect(entryText(taken, en)).toBe('Took the running cluster into Nord');
+    const change = (p: ProjectData) => {
+      running(p);
+      p.change = { name: 'Replace pve2', startedAt: '2026-12-25T12:00:00.000Z', before: p.config } as never; // prettier-ignore
+    };
+    const begun = await save(2, change);
+    expect(begun).toMatchObject({ event: 'changeBegun', detail: 'Replace pve2' });
+    expect(begun.keys ?? []).not.toContain('change');
+    const dropped = await save(3, running);
+    expect(entryText(dropped, en)).toBe('Cancelled the change “Replace pve2” in Nord');
+    expect(await save(4, (p) => { running(p); p.config.cluster.nodeCount = 5; })).toMatchObject({ event: 'projectChanged' }); // prettier-ignore
   });
 
   it('has nothing when nobody changed anything, or it did not go through', async () => {

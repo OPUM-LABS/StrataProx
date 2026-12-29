@@ -43,6 +43,7 @@ export const guided: Translation<typeof en> = {
       'guest-start': () => 'Jetzt starten',
       'guest-reboot': () => 'Jetzt neu starten',
       'guest-force': () => 'Hart ausschalten und wieder starten',
+      cover: () => 'Jetzt in den Job aufnehmen',
     },
     doing: {
       lists: () => 'Jeder Server sieht nach Updates …',
@@ -67,6 +68,7 @@ export const guided: Translation<typeof en> = {
       'guest-start': () => 'Er startet …',
       'guest-reboot': () => 'Er fährt herunter und startet wieder …',
       'guest-force': () => 'Er wird ausgeschaltet und startet wieder …',
+      cover: () => 'Sie kommen in den Job …',
     },
     waits: (host) =>
       `${host} startet neu. StrataProx wartet, bis er wieder da ist, höchstens 20 Minuten.`,
@@ -97,6 +99,7 @@ export const guided: Translation<typeof en> = {
       'guest-start': 'Er läuft. Schau, ob sein Login erscheint.',
       'guest-reboot': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
       'guest-force': 'Er ist neu gestartet. Schau, ob sein Login erscheint.',
+      cover: 'Sie sind im Job.',
     },
     result: {
       unwell:
@@ -122,6 +125,11 @@ export const guided: Translation<typeof en> = {
       'Zurückgehen ändert nichts auf den Servern. Jeder Schritt lässt sich nochmals ausführen.',
     takeIn: 'Doch noch mitnehmen',
     script: {
+      covered: '%s ist im Job.',
+      notCovered: '%s ist nicht im Job.',
+      coverNoJob:
+        'Den Backup-Job %s gibt es nicht mehr, oder er nennt keine Gäste. Lies die Server nochmals aus.',
+      coverFailed: 'Proxmox VE hat die Änderung am Backup-Job nicht angenommen.',
       orderSet: '%s: startet als Nummer %s.',
       orderSame: '%s: startet schon als Nummer %s.',
       orderFailed: 'Die Reihenfolge von %s liess sich nicht setzen.',

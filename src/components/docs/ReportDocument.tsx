@@ -8,12 +8,14 @@ interface ReportDocumentProps {
   top: 1 | 2;
   /** Prefix for the chapters' ids, for the chapter list. */
   anchor?: string;
+  /** On a small window each chapter opens with a click: the whole document is endless there. */
+  folds?: boolean;
 }
 
 const pngOf = (logo: Logo) => `data:image/png;base64,${logo.png}`;
 
 /** A document on paper (`.report` in index.css): the preview and the PDF. */
-export function ReportDocument({ report, top, anchor }: ReportDocumentProps) {
+export function ReportDocument({ report, top, anchor, folds = false }: ReportDocumentProps) {
   const H = ({ level, ...rest }: { level: number } & React.HTMLAttributes<HTMLElement>) => {
     const Tag = `h${Math.min(6, level + top)}` as 'h2';
     return <Tag data-level={level} {...rest} />;
@@ -53,12 +55,19 @@ export function ReportDocument({ report, top, anchor }: ReportDocumentProps) {
       {report.intro.map((p, i) => (
         <p key={i}>{p}</p>
       ))}
-      {report.chapters.map((c) => (
-        <section key={c.id} id={anchor && `${anchor}-${c.id}`}>
-          {H({ level: 1, children: c.title })}
-          {blocks(c.blocks)}
-        </section>
-      ))}
+      {report.chapters.map((c) =>
+        folds ? (
+          <details key={c.id} id={anchor && `${anchor}-${c.id}`}>
+            <summary>{H({ level: 1, children: c.title })}</summary>
+            {blocks(c.blocks)}
+          </details>
+        ) : (
+          <section key={c.id} id={anchor && `${anchor}-${c.id}`}>
+            {H({ level: 1, children: c.title })}
+            {blocks(c.blocks)}
+          </section>
+        ),
+      )}
       <footer>
         {report.mark && <img className="report-mark" src={pngOf(report.mark)} alt="" />}
         {creditOf(f)}

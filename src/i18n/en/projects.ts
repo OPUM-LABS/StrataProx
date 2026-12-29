@@ -236,6 +236,28 @@ export const projects = {
       ranWith: 'Scripts that ran',
       ...{ moves: 'VMs that move here', services: 'Services' },
     },
+    /** Device by device (engine/changedDevices.ts). */
+    devices: {
+      ports: (name: string) => `${name}: ports`,
+      rows: (name: string) => `${name}: order of the ports`,
+      ...{ oneRow: 'one row', fromTop: 'from the top left', fromBelow: 'from the bottom left' },
+      port: (name: string, port: string) => `${name}, port ${port}`,
+      cables: 'Cables',
+      moved: (n: number) => `${n} in another place`,
+      many: (n: number) => `${n} changed`,
+      ...{ otherDevice: 'Name of a device', otherDevices: 'Your own devices' },
+      actsWith: (name: string) => `${name} acts as one with`,
+      units: (n: number) => `${n} U`,
+      inRack: (rack: string, from: number, to: number) =>
+        from === to ? `${rack}, unit ${from}` : `${rack}, units ${from}–${to}`,
+      noRoom: 'no room in the rack',
+      places: 'Places in the rack',
+      feeds: (name: string) => `${name}: power supplies`,
+      ups: 'UPS',
+      outlets: (n: number) => (n === 1 ? '1 outlet' : `${n} outlets`),
+      watts: (name: string) => `${name}: power`,
+      room: (name: string) => `${name}: room`,
+    },
     areas: {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches between the servers',

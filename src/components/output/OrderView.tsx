@@ -10,6 +10,7 @@ import {
   ownPartText,
 } from '../../engine/billOfMaterials.ts';
 import { cableRuns, fibreChannel, type Cable } from '../../engine/cables.ts';
+import { boughtCables } from '../../engine/orderCables.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -391,6 +392,7 @@ function DeviceCables() {
   const config = useProject((s) => s.config);
   const set = useProject((s) => s.setDeviceCable);
   const plan = useNetworkPlan();
+  const bought = boughtCables(config, plan);
   const rows: {
     key: string;
     name: string;
@@ -399,8 +401,11 @@ function DeviceCables() {
     speed: NicSpeed | null;
     kinds?: readonly CableKind[];
   }[] = [
-    ...cableRuns(config, plan).flatMap((r) =>
-      r.key
+    ...cableRuns(config, plan).flatMap((run) => {
+      // In a slower port, all of them are bought for that one: the list says the same.
+      const [one, more] = bought.filter((b) => b.key === run.key);
+      const r = one && !more ? one : run;
+      return r.key
         ? [
             {
               ...{ key: r.key, count: r.count, cable: r.cable, speed: r.speed },
@@ -408,8 +413,8 @@ function DeviceCables() {
               name: r.use === 'device' ? b.device[r.device!](r.storage ?? '') : b.use[r.use as 'oob' | 'peer'], // prettier-ignore
             },
           ]
-        : [],
-    ),
+        : [];
+    }),
     ...fibreChannel(config).map((f) => ({
       ...{ key: `fc-${f.id}`, name: b.fcCableReason, count: f.cables, cable: f.cable },
       ...{ speed: null, kinds: ['multimode', 'singlemode'] as const },

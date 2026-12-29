@@ -48,7 +48,7 @@ export const serverList: Translation<typeof en> = {
       watts: 'seine Watt',
     },
     after:
-      'All das geht mit ihm. Die anderen Server behalten Namen, Adressen und Einstellungen. „Rückgängig“ links holt es zurück.',
+      'All das geht mit ihm. Die anderen Server behalten Namen, Adressen und Einstellungen. „Rückgängig“ holt es zurück.',
     remove: (hosts) => (hosts ? `${hosts} entfernen` : 'Entfernen'),
     keep: 'Alle behalten',
     running:

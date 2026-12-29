@@ -82,7 +82,7 @@ export function placeOf(i: ActivityItem, runs: boolean): ActivityPlace | null {
     case 'guest':
       return { route: { view: 'guests', ...(i.guest ? { guest: i.guest } : {}) } };
     case 'round':
-      return { route: { view: i.round === 'nics' ? 'nic-names' : i.round === 'updates' ? 'updates' : i.round === 'services' ? 'services' : i.round === 'guest' ? 'trouble' : 'restore-test' } }; // prettier-ignore
+      return { route: { view: i.round === 'nics' ? 'nic-names' : i.round === 'updates' ? 'updates' : i.round === 'services' ? 'services' : i.round === 'guest' ? 'trouble' : i.round === 'backups' ? 'loss' : 'restore-test' } }; // prettier-ignore
     case 'install':
     case 'deploy':
       return {

@@ -150,6 +150,17 @@ describe('how many backups stay', () => {
   const nights = (n: number) =>
     Array.from({ length: n }, (_, i) => name(new Date(Date.UTC(2026, 11, 27 - i, 12))));
 
+  it('goes by the time on the wall in the name, and still knows the old names in UTC', () => {
+    const local = new Date(2026, 11, 29, 0, 14, 17).getTime();
+    expect(namedBackup('strataprox-2026-12-29_00-14-17-manual.spxbackup')).toEqual({ at: local, kind: 'manual' }); // prettier-ignore
+    expect(namedBackup('strataprox-2026-12-29_00-14-17-auto-0a1b.spxbackup')?.kind).toBe('auto');
+    expect(namedBackup('strataprox-20261228-231417-manual.spxbackup')?.at).toBe(Date.UTC(2026, 11, 28, 23, 14, 17)); // prettier-ignore
+    expect(namedBackup('strataprox-2026-12-29-00-14-17-manual.spxbackup')).toBeNull();
+    // Both kinds beside each other: the newest stays.
+    const mixed = ['strataprox-20261220-023000-auto.spxbackup', 'strataprox-2026-12-29_02-30-00-auto.spxbackup']; // prettier-ignore
+    expect(outdatedBackups(mixed, { last: 1, weeks: 0, months: 0 })).toEqual([mixed[0]]);
+  });
+
   it('is the newest ones, one of each week and one of each month', () => {
     const all = nights(400);
     const gone = new Set(outdatedBackups(all, { last: 7, weeks: 4, months: 6 }));
@@ -244,7 +255,7 @@ describe('the scheduled backup', { timeout: 30_000 }, () => {
     // Off for two nights, and another process: made up for as soon as it runs.
     at(26, 15);
     await open().tick();
-    expect(made().sort().at(-1)).toContain(new Date(now).toISOString().slice(0, 10).replaceAll('-', '')); // prettier-ignore
+    expect(made().sort().at(-1)).toContain(new Date(now).toISOString().slice(0, 10));
   });
 
   it('tries again twice, an hour apart, and only then calls somebody', async () => {

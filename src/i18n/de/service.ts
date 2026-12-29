@@ -915,6 +915,8 @@ export const service: Translation<typeof en> = {
         ready: 'Ist bereit, weiter',
         fromTo: (from, to) => `Von ${from} zu ${to}`,
       },
+      sameStick:
+        'Der Stick, mit dem du die Server ausgelesen hast, geht weiterhin, solange seither kein neues ISO gebaut wurde.',
       machineSteps: [
         'Schreib das ISO auf einen USB-Stick oder häng es über die Fernwartung ein (iDRAC, iLO, IPMI).',
         'Boot-Reihenfolge: zuerst die Disk, dann das ISO. Eine leere Disk wird übersprungen, also startet die Maschine jetzt vom ISO und später von selbst von ihrer Disk. Nur mit einem älteren System auf der Disk: zuerst das ISO, und entferne es, sobald die Maschine installiert ist.',
@@ -1125,6 +1127,9 @@ export const service: Translation<typeof en> = {
       choose: 'Server wählen …',
       choosePort: 'Port wählen …',
       port: 'Verwaltungsport',
+      cabled: 'Kabel eingesteckt',
+      notCabled:
+        'An diesem Port war kein Kabel, als der Server ausgelesen wurde. Steck es dort ein, oder wähl den Port, der eines hat: Sonst ist der Server nach der Installation nicht erreichbar.',
       disks: 'Boot-Disks',
       disksHint: {
         list: 'Die Namen, die das Installationsprogramm den Disks gibt, mit Leerzeichen getrennt: sda, sdb … für SATA und SAS, nvme0n1 … für NVMe. Am einfachsten bei einer Maschine mit nur einer Art Disks; bei mehreren Arten kann die Reihenfolge wechseln, wähl dort nach Modell.',

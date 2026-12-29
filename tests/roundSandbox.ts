@@ -55,7 +55,17 @@ esac`,
   guest('qm', 'qemu-server');
   guest('pct', 'lxc');
   tool('qmrestore', `${note('qmrestore')}\n[ ! -e '${root}/stuck' ] || exit 1\nprintf 'name: web\\nnet0: virtio=02:00:00:00:00:01,bridge=vmbr1\\nhostpci0: 01:00.0\\nonboot: 1\\n' > '${N}/pve1/qemu-server/'$2.conf`); // prettier-ignore
-  tool('pvesh', `${note('pvesh')}\nIFS=/ read -r _ _ n k id _ <<< "$2"\nd=lxc; [ "$k" = lxc ] || d=qemu-server\n[ -e '${root}/stuck' ] || mv '${N}/'$n/$d/$id.conf '${N}/'$4/$d/`); // prettier-ignore
+  // The backup jobs: `jobs/<id>` holds the guests of one.
+  const jobs = `if [[ "$2" = /cluster/backup* ]]; then
+  how=$1; f='${root}/jobs/'\${2#/cluster/backup/}; shift 2; id=
+  while [ $# -gt 0 ]; do case "$1" in --id) f='${root}/jobs/'$2 ;; --vmid) id=$2 ;; esac; shift; done
+  case $how in
+    get) [ -f "$f" ] || { echo 'No such job' >&2; exit 2; }; printf '{"id":"x","vmid":"%s"}\\n' "$(cat "$f")" ;;
+    *) [ ! -e '${root}/stuck' ] || exit 1; mkdir -p '${root}/jobs'; printf %s "$id" > "$f" ;;
+  esac
+  exit
+fi`;
+  tool('pvesh', `${note('pvesh')}\n${jobs}\nIFS=/ read -r _ _ n k id _ <<< "$2"\nd=lxc; [ "$k" = lxc ] || d=qemu-server\n[ -e '${root}/stuck' ] || mv '${N}/'$n/$d/$id.conf '${N}/'$4/$d/`); // prettier-ignore
   tool('ha-manager', `${note('ha-manager')}\nif [ "$3" = enable ]; then for f in '${N}/'$4/qemu-server/*.conf; do id=$(basename "$f" .conf); ! grep -q "vm: $id" '${root}/etc/pve/ha/resources.cfg' || mv "$f" '${N}/pve3/qemu-server/'; done; fi
 if [ "$3" = disable ] && [ ! -e '${root}/keeps' ]; then for f in '${N}/pve3/qemu-server/'*.conf; do id=$(basename "$f" .conf); ! grep -q "vm: $id" '${root}/etc/pve/ha/resources.cfg' || mv "$f" '${N}/'$4/qemu-server/; done; fi`); // prettier-ignore
   tool('hostname', `cat '${root}/name'`);

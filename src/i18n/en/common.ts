@@ -131,6 +131,8 @@ export const common = {
   sections: {
     isDefault: 'Default',
     list: (step: string) => `Sections of ${step}`,
+    onThisPage: 'On this page',
+    toTop: 'To the top',
     collapseAll: 'Collapse all',
     expandAll: 'Expand all',
     critical: 'Critical finding in this section',

@@ -91,7 +91,7 @@ export const lineHelp = {
     },
     uncovered: {
       means: 'If one of these is deleted, encrypted or damaged, it is gone.',
-      todo: 'Add it to a job in Datacenter → Backup, or choose “All” there. It can be left out on purpose too; then accept the risk in the design check.',
+      todo: '“Go there” leads to the button and the command that put it into a job. It can be left out on purpose too; then accept the risk in the design check.',
     },
     backupFailed: {
       means:

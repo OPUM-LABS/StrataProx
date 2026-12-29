@@ -4,7 +4,8 @@ import type { RackRows } from '../../lib/rackRows.ts';
 import type { RackPlace, ServerRoom } from '../../model/schema.ts';
 
 /** Pixels of one unit. */
-export const UNIT = 18;
+export const UNIT =
+  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 30 : 18;
 /** Pixels before a press becomes a drag. */
 const DRAG_FROM = 5;
 

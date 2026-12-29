@@ -4,7 +4,7 @@ import type { Translation } from '../types.ts';
 export const guests: Translation<typeof en> = {
   title: 'VMs & Container',
   intro:
-    'Die VMs und Container dieses Projekts: Wähle einen Gast oder plane einen neuen. Die Anleitung links hilft bei den Einstellungen.',
+    'Die VMs und Container dieses Projekts: Wähle einen Gast oder plane einen neuen. Die Anleitung dazu hilft bei den Einstellungen.',
   way: {
     title: 'Hier zuerst planen, dann auf die Server bringen',
     later:

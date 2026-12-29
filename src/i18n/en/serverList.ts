@@ -46,7 +46,7 @@ export const serverList = {
       watts: 'its watts',
     },
     after:
-      'All of that goes with it. The other servers keep their names, addresses and settings. “Undo” on the left brings it back.',
+      'All of that goes with it. The other servers keep their names, addresses and settings. “Undo” brings it back.',
     remove: (hosts: string) => (hosts ? `Remove ${hosts}` : 'Remove'),
     keep: 'Keep all',
     running:

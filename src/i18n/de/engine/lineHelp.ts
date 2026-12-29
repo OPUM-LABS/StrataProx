@@ -90,7 +90,7 @@ export const lineHelp: Translation<typeof en> = {
     },
     uncovered: {
       means: 'Wird einer davon gelöscht, verschlüsselt oder beschädigt, ist er weg.',
-      todo: 'Nimm ihn in Rechenzentrum → Backup in einen Job auf, oder wähl dort „All“. Er kann auch mit Absicht fehlen; dann akzeptier das Risiko in der Prüfung der Planung.',
+      todo: '„Dorthin“ führt zum Knopf und zum Befehl, die ihn in einen Job aufnehmen. Er kann auch mit Absicht fehlen; dann akzeptier das Risiko in der Prüfung der Planung.',
     },
     backupFailed: {
       means:

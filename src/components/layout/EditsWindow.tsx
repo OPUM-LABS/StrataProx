@@ -6,6 +6,8 @@ import { changePicture } from '../../engine/changePicture.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { whatChanged } from '../../engine/whatChanged.ts';
+import { stepOfField } from '../../lib/designSteps.ts';
+import { goToField } from '../../lib/focusField.ts';
 import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { BeforeAfter } from '../change/BeforeAfter.tsx';
@@ -54,7 +56,15 @@ export function EditsWindow({
       const same = was?.count === is?.count && was?.item === is?.item;
       return same
         ? []
-        : [{ id, item: (is ?? was)!.item, was: was?.count ?? 0, is: is?.count ?? 0 }];
+        : [
+            {
+              id,
+              item:
+                was && is && was.item !== is.item ? `${was.item} → ${is.item}` : (is ?? was)!.item,
+              was: was?.count ?? 0,
+              is: is?.count ?? 0,
+            },
+          ];
     });
   }, [before, config, locale]);
   return (
@@ -64,11 +74,24 @@ export function EditsWindow({
         <section className="text-sm">
           <h3 className="mb-1 font-semibold">{s.settings}</h3>
           <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-            {settings.map((c) => (
-              <li key={c.label} className="flex flex-wrap items-baseline gap-x-3 py-1">
-                <span className="min-w-0 wrap-anywhere">{c.label}</span>
+            {settings.map((c, i) => (
+              <li key={i} className="flex flex-wrap items-baseline gap-x-3 py-1">
+                {c.field ? (
+                  <button
+                    type="button"
+                    className="min-w-0 text-left font-medium wrap-anywhere text-accent-700 hover:underline dark:text-accent-400"
+                    onClick={() => {
+                      onClose();
+                      goToField(stepOfField('cluster', c.field!), c.field!);
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                ) : (
+                  <span className="min-w-0 wrap-anywhere">{c.label}</span>
+                )}
                 {(c.from || c.to) && (
-                  <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                  <span className="min-w-0 font-mono text-xs wrap-anywhere text-slate-600 dark:text-slate-400">
                     {c.from || '–'} → {c.to || '–'}
                   </span>
                 )}

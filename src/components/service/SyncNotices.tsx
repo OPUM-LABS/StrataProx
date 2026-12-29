@@ -80,7 +80,7 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
     >
       <p>
         {alone.slice(0, SHOWN).map((c, i) => (
-          <span key={c.label}>
+          <span key={i}>
             {i > 0 && ' · '}
             {c.field ? (
               <button

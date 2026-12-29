@@ -6,6 +6,8 @@ import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { isInUse, isSettled, isWork } from '../lib/inUse.ts';
 import { withPortSettings } from '../model/nicNames.ts';
+import { chosenPath, installChoice } from '../lib/deployGuide.ts';
+import { withCovered, type CoverWay } from '../engine/coverGuests.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
 import {
@@ -162,6 +164,8 @@ export interface ProjectState extends ProjectData {
   }) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
   /** What is plugged in where; undefined = no switch is drawn. */
+  /** Guests that a backup job of the servers includes from now on. */
+  coverGuests: (way: CoverWay, ids: readonly number[]) => void;
   setSwitchFaces: (faces: SwitchFacesConfig | undefined) => void;
   /** Where things stand in the racks; `undefined` in it = as suggested. */
   /** An edit of model/roomEdit.ts or model/ups.ts. */
@@ -241,7 +245,8 @@ export interface ProjectState extends ProjectData {
   /** Applies a collected server to the plan and keeps its facts as server `node`. */
   applyServer: (node: number, facts: ServerFacts) => void;
   /** Servers without Proxmox VE, with the hardware they told the installer ISO. */
-  takeBareServers: (list: Placed[]) => void;
+  /** `installs`: the ISO that read them installs them too, where nobody has said how yet. */
+  takeBareServers: (list: Placed[], installs?: boolean) => void;
   /** Plans the servers in the network they reported from, the first one at `first`. */
   planServersIn: (net: OtherNetwork, first: string) => void;
   /** Sets parts of the design to what the last read of these servers says. */
@@ -643,6 +648,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ) as RacksConfig;
               return { ...c, racks };
             }, true),
+          coverGuests: (way, ids) => setConfig((c) => withCovered(c, way, ids), true),
           setSwitchFaces: (switchFaces) =>
             setConfig((c) => {
               const next = { ...c, switchFaces: switchFaces! };
@@ -1151,10 +1157,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               });
             get().storeServer(node, facts);
           },
-          takeBareServers: (list) => {
+          takeBareServers: (list, installs = false) => {
             const { config, guests, moves } = get();
             const servers = withoutMoved(get().servers, list);
-            const next = withBareServers(config, list, servers);
+            const read = withBareServers(config, list, servers);
+            const next =
+              installs && chosenPath(read.install, read.meta.mode) === null
+                ? { ...read, install: { ...read.install, ...installChoice('iso') } }
+                : read;
             const kept = list.map((x) => [String(x.node), keptAs(next, x)] as const);
             const all = { ...servers, ...Object.fromEntries(kept) };
             set({

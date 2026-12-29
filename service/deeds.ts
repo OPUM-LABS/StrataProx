@@ -4,6 +4,7 @@ import { readLicence } from '../src/lib/licence.ts';
 import type { Deed, JournalEvent } from '../src/lib/journalEvents.ts';
 import { OWN_CUSTOMER } from '../src/lib/rights.ts';
 import type { UserInfo } from '../src/lib/serviceTypes.ts';
+import type { ProjectData } from '../src/model/schema.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import type { ApiAnswer, Asked } from './api.ts';
 import type { Customers } from './customers.ts';
@@ -57,7 +58,25 @@ function projectDeed(asked: Asked, path: string, given: Given): Said {
   // Only what was read from the servers: nobody has changed anything.
   return next.ok && now.ok && keys.length === 0
     ? null
-    : { ...of(id, 'projectChanged', name), keys };
+    : {
+        ...of(id, 'projectChanged', name),
+        keys,
+        ...(next.ok && now.ok && stepOf(now.project, next.project)),
+      };
+}
+
+/** Steps with a name of their own: they are not lost among the settings that were changed. */
+function stepOf(was: ProjectData, is: ProjectData): Pick<Deed, 'event' | 'detail' | 'keys'> | null {
+  const read = (p: ProjectData) => Object.keys(p.servers).length > 0;
+  // All of the design comes from the servers then: nobody has typed the settings in.
+  if (is.config.meta.running && !was.config.meta.running && read(is) && !read(was))
+    return { event: 'clusterTaken', keys: [] };
+  const [before, after] = [was.change, is.change];
+  if (before?.startedAt === after?.startedAt) return null;
+  const keys = changedKeys(was, is).filter((k) => !['change', 'history', 'asRuns'].includes(k));
+  if (after) return { event: 'changeBegun', detail: after.name, keys };
+  const done = (is.history?.length ?? 0) > (was.history?.length ?? 0);
+  return { event: done ? 'changeDone' : 'changeDropped', detail: before!.name, keys };
 }
 
 /** `reading`: of servers without Proxmox VE, for the design; it has the same ISO and DHCP. */

@@ -205,6 +205,9 @@ export const output: Translation<typeof en> = {
       installed: (hosts) => `Proxmox VE installieren: erledigt auf ${hosts}.`,
       repos: (hosts) => `Paketquelle einrichten: erledigt auf ${hosts}.`,
       cluster: (hosts) => `Cluster erstellen und beitreten: erledigt auf ${hosts}.`,
+      disks: (hosts) =>
+        `HBA-Modus der Festplatten-Controller: Jede Disk zeigt sich einzeln auf ${hosts}.`,
+      cpu: (hosts) => `CPU-Virtualisierung im BIOS: eingeschaltet auf ${hosts}.`,
     },
     ended: {
       title: (cluster, day) => `Der Cluster „${cluster}“ wurde${day && ` am ${day}`} eingerichtet`,
@@ -669,6 +672,11 @@ export const output: Translation<typeof en> = {
         week: (n) => `${n} diese Woche`,
       },
       due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
+      news: (n, since) =>
+        since === null
+          ? `${n === 0 ? 'nichts' : n} neu seit gestern`
+          : `${n === 0 ? 'nichts' : n} neu seit dem ${since}`,
+      fresh: 'Neu',
     },
     glance: {
       noBackups: 'ohne Backups, wie akzeptiert',

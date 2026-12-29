@@ -858,7 +858,7 @@ export const wizard = {
         watts: 'its watts',
       },
       after:
-        'All of that goes with it, and what was plugged into it is arranged on the others. “Undo” on the left brings it back.',
+        'All of that goes with it, and what was plugged into it is arranged on the others. “Undo” brings it back.',
       remove: (names: string) => (names ? `Remove ${names}` : 'Remove'),
       keep: 'Keep all',
     },
@@ -1385,6 +1385,18 @@ ${
       damaged: 'damaged',
       notYet: 'not yet',
       without: (names: string) => `No backup was found of: ${names}`,
+      cover: {
+        title: (n: number) =>
+          n === 1 ? 'No backup job covers 1 guest' : `No backup job covers ${n} guests`,
+        which: 'Which of them get a backup from now on?',
+        add: (id: string, schedule: string, storage: string, n: number) =>
+          `They get into the job ${id}, which saves ${n === 1 ? '1 guest' : `${n} guests`} at ${schedule} to ${storage}. The others in it stay.`,
+        make: (schedule: string, storage: string) =>
+          `They get a job of their own, at ${schedule} to ${storage}, as the other jobs leave them out.`,
+        none: 'StrataProx knows no storage for backups here. Add one in Proxmox VE and read the servers again.',
+        byHand: 'Or run the command yourself, on any server',
+        done: 'They are in the job. The first backup is made at its next run. Read the servers again, so that every page knows it.',
+      },
       showAll: (n: number) => `Show all ${n}`,
       fewer: 'Show fewer',
       dedupNote:
@@ -1550,6 +1562,7 @@ ${
       'One bridge carries many VLANs; set the VLAN tag per VM NIC instead of one bridge per VLAN.',
   },
   topology: {
+    moreRight: 'More on the right',
     save: 'Save as picture',
     saveFailed: 'The picture could not be made',
     expand: 'Full-width view',

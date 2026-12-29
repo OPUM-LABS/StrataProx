@@ -6,6 +6,7 @@ import { HomeView } from './components/home/HomeView.tsx';
 import { HealthView } from './components/health/HealthView.tsx';
 import { ActivityPanel } from './components/layout/ActivityPanel.tsx';
 import { PageTitle } from './components/layout/PageTitle.tsx';
+import { OnThisPage } from './components/layout/OnThisPage.tsx';
 import { WayBack } from './components/layout/WayBack.tsx';
 import { Followers } from './components/layout/Followers.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
@@ -649,6 +650,7 @@ export default function App() {
       <ForeignRead />
       <HeldEdit />
       <Settle key={`settle ${activeId}`} />
+      <OnThisPage />
       <WayBack key={`way ${activeId}`} route={route} />
       <PageTitle route={route} making={making || unborn} />
       <PageFileDrop onFiles={dropFiles} />

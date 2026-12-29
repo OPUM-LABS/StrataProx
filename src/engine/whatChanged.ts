@@ -1,6 +1,7 @@
 import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import { stable } from '../lib/mergeProjects.ts';
 import type { ProjectData } from '../model/schema.ts';
+import { deviceAreaOf, deviceChanges } from './changedDevices.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
 
 /**
@@ -93,8 +94,21 @@ export function whatChanged(before: ProjectData, after: ProjectData, t: Messages
   const all: { path: Path; a: unknown; b: unknown }[] = [];
   leaves(before, after, [], all);
   const out = new Map<string, Changed>();
+  /** Areas that say it device by device, once each; false = nothing could be said there. */
+  const areas = new Map<number, boolean>();
   for (const { path, a, b } of all) {
     if (QUIET.has(String(path.at(-1)))) continue;
+    const area = path[0] === 'config' ? deviceAreaOf(path.slice(1)) : -1;
+    if (area >= 0) {
+      if (!areas.has(area)) {
+        const rows = deviceChanges(area, before.config, after.config, t);
+        areas.set(area, rows.length > 0);
+        // Two devices can have one name: then the second line says the same setting again.
+        for (const r of rows)
+          out.set(out.has(r.label) ? `${area} ${out.size} ${r.label}` : r.label, r);
+      }
+      if (areas.get(area)) continue;
+    }
     // Kept by the page itself when a running cluster is opened for the first time.
     if (path[0] === 'asRuns' && path.length === 1 && a === undefined) continue;
     const { label, field } = pathLabel(path, t);

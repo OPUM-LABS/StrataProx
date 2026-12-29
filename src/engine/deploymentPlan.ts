@@ -17,6 +17,7 @@ import type { Locale } from '../i18n/types.ts';
 import { pbsStore } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { generateChecklist, type ChecklistStep } from './checklistGenerator.ts';
+import { raidTroubles } from './raidControllers.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import {
   allNodes,
@@ -94,7 +95,7 @@ const carriedOut = (step: PlanStep, scripts: (SetupScript | null)[]): void => {
 export interface DoneStep {
   id: string;
   title: string;
-  reason: 'installed' | 'repos' | 'cluster';
+  reason: 'installed' | 'repos' | 'cluster' | 'disks' | 'cpu';
   /** Host names it is done on. */
   hosts: string[];
 }
@@ -461,7 +462,24 @@ function leaveOutDone(
   };
   const allHosts = dp.nodes.map((n) => n.hostname);
 
+  // What the machines told, also before Proxmox VE is on them.
+  const told = dp.nodes.flatMap((n) => servers[String(n.index)] ?? []);
+  const allTold = told.length === dp.nodes.length && told.every((f) => !f.outdated);
+  const single =
+    allTold &&
+    told.every((f) => f.disks.length > 0 && (f.raid ?? f.devices) !== undefined) &&
+    told.every((f) => !(f.raid ?? []).some((r) => r.state === 'empty')) &&
+    raidTroubles(config, servers).length === 0;
+  // Without Proxmox VE nobody sees whether the IOMMU is on.
+  const virtual =
+    allTold && passthroughServers(config).length === 0 && told.every((f) => f.virtualization);
+
   const prepare = dp.prepare.filter((s) => {
+    if ((s.id === 'prep.hba' && single) || (s.id === 'prep.virtualization' && virtual)) {
+      const reason = s.id === 'prep.hba' ? 'disks' : 'cpu';
+      done.push({ id: s.id, title: s.title, reason, hosts: allHosts });
+      return false;
+    }
     if (PREPARE.has(s.id) && dp.nodes.every((n) => installed(n.index))) {
       // One entry stands for the whole preparation.
       if (s.id === 'install.iso')

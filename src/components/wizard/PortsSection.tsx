@@ -78,7 +78,7 @@ export function PortsSection() {
         <PanelRow cols={1} note={network.nodePorts ? undefined : n.nicsDescription}>
           <ul className="flex flex-col gap-2">
             {network.nicGroups.map((group, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-3">
+              <li key={i} className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-3">
                 <NumberStepper
                   value={group.count}
                   min={1}
@@ -86,12 +86,12 @@ export function PortsSection() {
                   onChange={(count) => updateNicGroup(i, { count })}
                   ariaLabel={n.nicCountAria(i + 1)}
                 />
-                <span className="text-sm text-slate-600 dark:text-slate-400">×</span>
+                <span className="text-sm text-slate-600 max-sm:hidden dark:text-slate-400">×</span>
                 <select
                   aria-label={n.nicSpeedAria(i + 1)}
                   value={group.speed}
                   onChange={(e) => updateNicGroup(i, { speed: e.target.value as NicSpeed })}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-sm sm:px-3 focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                 >
                   {NIC_SPEEDS.map((sp) => (
                     <option key={sp} value={sp}>
