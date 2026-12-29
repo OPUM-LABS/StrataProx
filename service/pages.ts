@@ -145,7 +145,7 @@ ${codeField(t.code, { required: false })}
     locale,
     t.login,
     `${form(fields, t.login)}
-<details><summary>${t.lost}</summary>${several ? `<p>${t.lostInvited}</p>` : ''}<p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
+${several ? `<p><a href="/join">${t.invited}</a></p>\n` : ''}<details><summary>${t.lost}</summary>${several ? `<p>${t.lostInvited}</p>` : ''}<p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
     error,
   );
 }
@@ -163,7 +163,8 @@ export function setupPage(locale: Locale, error?: LoginError): string {
     t.setup,
     `<p>${t.setupIntro}</p>
 ${commands(locale, 'setup-code')}
-${form(fields, t.next)}`,
+${form(fields, t.next)}
+<p class="hint">${t.hadBackup}</p>`,
     error,
     { step: 0 },
   );

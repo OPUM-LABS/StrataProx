@@ -10,7 +10,13 @@ import { forgetRead } from '../../lib/serviceApi.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { readOverSsh, readsServers, serverState } from '../../lib/serverState.ts';
+import {
+  allInstalled,
+  isInstalled,
+  readOverSsh,
+  readsServers,
+  serverState,
+} from '../../lib/serverState.ts';
 import { readsBare } from '../../lib/service.ts';
 import { nodeCompute, roomName, twoRoomsInUse } from '../../model/derive.ts';
 import { differs } from '../../model/hardware.ts';
@@ -56,7 +62,8 @@ export function ServersSection() {
   const changing = useProject((s) => !!s.change || !!s.preparing);
   const reading = readsServers(config, readOverSsh(reads));
   // Without Proxmox VE there is no SSH: they start from the ISO of StrataProx and tell themselves.
-  const bare = readsBare && !config.meta.running && serverState(config) === 'bare';
+  const bare =
+    readsBare && !inUse && serverState(config) === 'bare' && !allInstalled(config, reads);
   // Read from the panel, also when nobody said that they are there.
   const { activeId } = useLibraryIndex();
   const waiting = useLoadedReads(activeId).length > 0;
@@ -177,7 +184,7 @@ export function ServersSection() {
                 <ServerRow
                   key={n.index}
                   node={n.index}
-                  later={bare}
+                  later={bare && !isInstalled(reads[String(n.index)])}
                   {...(machine && shown(machine) && { reported: reported(machine) })}
                   {...(machine?.state === 'taken' && {
                     onWhich: () =>
@@ -354,7 +361,7 @@ function ServerRow({
               type="button"
               onClick={
                 () =>
-              goToField('cluster', differs(config, node) ? 'cluster.compute.nodes' : 'cluster.compute.coresPerSocket') // prettier-ignore
+              goToField('cluster', differs(config, node) || (allNodes(config).length > 1 && hw.cores > 0) ? 'cluster.compute.nodes' : 'cluster.compute.coresPerSocket') // prettier-ignore
               }
               className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-[13px] underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500"
               aria-label={l.hardwareAria(hostname)}

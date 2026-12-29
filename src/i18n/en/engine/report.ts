@@ -121,7 +121,10 @@ export const report = {
         passwords: 'Passwords (root, remote maintenance)',
         backupKey: 'Key of the encrypted backups: without it no backup can be restored',
         spare: 'Spare disks and parts',
+        strataprox: 'StrataProx: its address, its backup and the passphrase of it',
       } as Record<HelpPlace, string>,
+      strataproxLost:
+        'Is StrataProx itself lost? The cluster runs on without it. Install an empty one, set up its login, and choose “Restore a backup” on its first page.',
     },
     addresses: {
       head: ['Server', 'Web interface', 'Remote maintenance', 'Serial number'],
@@ -150,6 +153,8 @@ export const report = {
         'Find the disk: `ceph osd tree down` shows the number of its OSD and the server, `ceph osd metadata <ID>` its serial number (device_ids). Without an answer, compare with the inventory.',
       osdWait: 'Wait until `ceph -s` says HEALTH_OK: the copies are then complete again.',
       oneDisk: 'Replace one disk at a time, with the steps in StrataProx under “Change”.',
+      poolBeside: (pools: string) =>
+        `Is it a disk of a ZFS pool (${pools})? \`zpool status -v\` names it. Swap it and copy the data over: \`zpool replace <POOL> <OLD> <NEW>\`. The steps with all names are in StrataProx under “Change”.`,
       zfsFind: 'Find the disk: `zpool status` names it, the inventory has its serial number.',
       zfsReplace:
         'Swap it and copy the data over: `zpool replace <POOL> <OLD> <NEW>`. Wait until `zpool status` shows no “resilver” any more.',
@@ -373,6 +378,8 @@ export const report = {
     rooms: (a: string, b: string) => `The servers stand in two separate rooms: ${a} and ${b}.`,
     ha: 'If a server fails, its virtual machines restart on the other servers on their own.',
     noHa: 'If a server fails, its virtual machines are started on another server by hand.',
+    onOne: (guests: string) =>
+      `Not so for these: they lie on the disks of one server only, and stand still or are lost if it fails: ${guests}.`,
     storage: {
       ceph: (copies: number) =>
         `The data is stored ${copies} times, on different servers, without a separate storage system.`,

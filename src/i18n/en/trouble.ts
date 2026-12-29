@@ -91,6 +91,7 @@ export const trouble = {
     link: 'To the backups',
     which: 'From which guest?',
     choose: 'Choose a guest …',
+    goneGuest: (id: number) => `${id} · only in a backup`,
     noBackup: 'No storage has a backup of this guest, as far as it was read.',
     unread:
       'Which backups there are was not read. The steps are the same; you see the list in Proxmox VE.',
@@ -109,6 +110,10 @@ export const trouble = {
       whole: {
         label: 'The whole guest, instead of the present one',
         description: 'What it holds now is replaced.',
+      },
+      gone: {
+        label: 'A guest that is gone',
+        description: 'It was deleted. It comes back with its old ID.',
       },
     },
     steps: {
@@ -139,8 +144,35 @@ export const trouble = {
       stop: 'Shut the guest down. If it does not react: Stop.',
       restore:
         'Click Restore. It asks before it replaces the guest. Then start it and look whether it works.',
+      reallyGone:
+        'Look whether it is really gone: in the list on the left it stands under no server, not even under one that is off. If its server is down, do not restore it: it comes back with the server, and twice would destroy its data.',
+      oldId: (id: string) =>
+        `Enter its old VM ID: ${id}. Leave “Unique” off, so that it keeps its network address, and choose the storage its disks were on.`,
+      startGone:
+        'Click Restore, wait until it says TASK OK, then start the guest and look whether it works.',
+      jobsGone:
+        'Look whether it is in its backup job and under HA again: whoever deletes a guest can take it out of both at the same time.',
     },
     otherwise: 'Test a restore without risk instead',
+  },
+  /** What becomes of the guests of a server that is gone. */
+  server: {
+    which: 'Which server is it?',
+    choose: 'Choose a server …',
+    unread: 'Which guests run on it was not read.',
+    nothing: (host: string) => `No guest ran on ${host} at the last read.`,
+    fate: {
+      stuck: 'Do not come back without it: their disks or devices are in this server',
+      byHand: 'Stand still until somebody starts them on another server',
+      again: 'Start again on another server by themselves (HA), after about two minutes',
+      unclear: 'Not known, as StrataProx does not know where their disks are',
+    },
+    startThem: (host: string, to: string) =>
+      `Only when ${host} is off and unplugged, or a guest runs twice and destroys its disk. In the shell of ${to}:`,
+    stuckText:
+      'Those that do not come back: repair the server, or restore them from a backup on another one.',
+    page: (host: string) => `To the page of ${host}`,
+    replace: (host: string) => `${host} is broken for good: replace it`,
   },
   slow: 'It stops again and again, or is slow?',
   help: 'Something is wrong with it',

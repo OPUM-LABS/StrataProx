@@ -20,7 +20,7 @@ import {
   siteName,
 } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
-import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
+import { cephCapacity, cephMonitors, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -1834,7 +1834,7 @@ export function buildTopology(
       h: CEPH_H + (fill ? CEPH_BAR : 0),
       cells,
       ...(fill && { fill }),
-      title: title ?? t.cephTitle(d.nodeCount),
+      title: title ?? t.cephTitle(d.nodeCount, cephMonitors(config).length),
       sub: t.cephSub(cap.osdCount, num(formatTb(cap.usableTb)), cap.size, cap.minSize),
       tone: 'ceph',
       dashed: d.nodeCount < 3,

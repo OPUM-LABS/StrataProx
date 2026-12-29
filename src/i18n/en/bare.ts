@@ -34,6 +34,7 @@ export const bare = {
     text: `Look at its screen; what stands under “StrataProx” there says why.
 - **Not reached:** the cable is in another network, or nothing gives it an address.
 - **Another certificate:** StrataProx has a new one since the ISO was built. Build a new ISO.
+- **Its screen names another project:** it started from the ISO of that one and has reported there. Forget it there, and start it from the ISO of this project.
 - **It shows the installer:** it could not be read. Nothing is installed or erased; switch it off and enter it by hand.`,
   },
   machines: {
@@ -46,6 +47,8 @@ export const bare = {
     inside: (sockets: number, cores: number, ramGb: number) =>
       `${sockets} × ${cores} cores, ${ramGb} GB RAM`,
     noDisks: 'no disks',
+    oldData: (disks: string) =>
+      `Something is still on ${disks}. Nothing is erased now; before the cluster is built, StrataProx asks about it. Save what you still need.`,
     boot: (disks: string) => `System: ${disks}`,
     data: (disks: string) => `Data: ${disks}`,
     isServer: 'This is',

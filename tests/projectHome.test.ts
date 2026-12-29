@@ -30,7 +30,7 @@ const round = (kind: OpenRound['kind'], waits?: OpenRound['waits']): OpenRound =
 const worn = { title: 'SSD worn', severity: 'warning' } as Finding;
 const running: HomeInput = {
   ...{ state: 'running', inUse: true, begun: true },
-  ...{ problems: [], rounds: [], warnings: [], design: [] },
+  ...{ problems: [], rounds: [], warnings: [], design: [], counts: { critical: 0, warning: 0 } },
   ...{ readAt: '2026-12-25T06:00:00.000Z', doubt: false, due: 0, planLeft: false },
   loss: { open: 0, total: 8 },
 };
@@ -71,7 +71,7 @@ describe('the next step of a project', () => {
       ...running,
       problems: [line('filling'), line('backupFailed'), line('offline')],
       ...{ rounds: [round('change'), round('updates')], due: 2, planLeft: true, warnings: [worn] },
-      ...{ design, loss: { open: 3, total: 8 } },
+      ...{ design, loss: { open: 3, total: 8 }, counts: { critical: 0, warning: 2 } },
     };
     const names = all(p);
     expect(names.slice(0, 9)).toEqual(['offline', 'updates', 'backupFailed', 'due', 'change', 'plan', 'filling', 'warning', 'findings']); // prettier-ignore
@@ -91,7 +91,8 @@ describe('the next step of a project', () => {
   it('leaves a running cluster in peace with what it can live with', () => {
     expect(homeOfProject(running)).toEqual({ next: null, open: [] });
     const waits = round('change', { until: '2027-01-10', what: 'the disks' });
-    const p = { ...running, design, loss: { open: 3, total: 8 }, rounds: [waits] };
+    const counts = { critical: 0, warning: 2 };
+    const p = { ...running, design, counts, loss: { open: 3, total: 8 }, rounds: [waits] };
     const { next, open } = homeOfProject(p);
     expect(next).toBeNull();
     expect(open.map((i) => i.kind)).toEqual(expect.arrayContaining(['findings', 'loss', 'round']));

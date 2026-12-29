@@ -1032,7 +1032,7 @@ export const service = {
       },
       iso: 'The installer ISO',
       isoText:
-        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick, or attach it over the remote maintenance of the servers. The token is in it: anyone who has the ISO can read it, so keep it to yourself. If the servers were read for the design, that ISO is here already. After a deployment was ended, a new one needs a new ISO.',
+        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick, or attach it over the remote maintenance of the servers. The token is in it: anyone who has the ISO can read it, so keep it to yourself. If the servers were read for the design, that ISO is here already, and the stick you read them with installs them too. After a deployment was ended, a new one needs a new ISO.',
       stored: 'Proxmox VE ISOs in StrataProx',
       storedHint:
         'Kept for every project, also when a deployment ends. Choose the one to build from.',
@@ -1300,6 +1300,9 @@ export const service = {
       titleIso: 'Install and set up the servers',
       text: 'Every step first checks on the server itself that it still has no guests and is in no other cluster.',
       notConnected: 'Not connected',
+      serial: (serial: string) => `Serial number ${serial}`,
+      dryAgain:
+        'The plan has changed since the dry run, so StrataProx repeats it now. After that, press the button once more.',
       connected: (fingerprint: string) => `Connected, ${fingerprint}`,
       noAccess: (fingerprint: string) => `Not connected, fingerprint confirmed: ${fingerprint}`,
       connect: 'Connect',
@@ -1772,6 +1775,9 @@ export const service = {
     recovery: 'Recovery code, instead of the code',
     qr: 'QR code for the authenticator app',
     finish: 'Finish',
+    hadBackup:
+      'StrataProx was lost, and you have a backup? Set up this login first; the page after it leads to the backup.',
+    invited: 'I was invited and sign in for the first time',
     lost: 'Password or authenticator lost?',
     lostText:
       'Run this where StrataProx runs. It signs everyone out and shows a new setup code to set the login up again. Your projects stay.',

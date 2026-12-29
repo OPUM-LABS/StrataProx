@@ -241,6 +241,18 @@ export function readDiskUse(
     });
   }
 
+  // Without the volume groups, the name of what is on them still says that they are Ceph's.
+  const ofCeph = devices.filter(
+    (d) => !taken.has(d.name) && inside(d).some((n) => n.type === 'lvm' && n.name.startsWith('ceph-')),
+  ); // prettier-ignore
+  if (ofCeph.length > 0) {
+    const there = out.find((u) => u.kind === 'ceph');
+    const names = ofCeph.map((d) => d.name);
+    if (there) there.disks = [...there.disks, ...names];
+    else out.push({ kind: 'ceph', name: 'Ceph', storages: [], disks: names });
+    names.forEach((n) => taken.add(n));
+  }
+
   // ------------------------------------------------------------------- file systems on a disk
   for (const mount of new Set(mounts)) {
     if (mount.startsWith('/boot')) continue;

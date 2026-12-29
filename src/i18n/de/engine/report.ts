@@ -123,7 +123,10 @@ export const report: Translation<typeof en> = {
         backupKey:
           'Schlüssel der verschlüsselten Backups: Ohne ihn lässt sich kein Backup wiederherstellen',
         spare: 'Ersatzdisks und Ersatzteile',
+        strataprox: 'StrataProx: seine Adresse, sein Backup und dessen Passphrase',
       },
+      strataproxLost:
+        'Ist StrataProx selbst verloren? Der Cluster läuft ohne es weiter. Installier ein leeres, richte seine Anmeldung ein und wähl auf der ersten Seite „Ein Backup zurückspielen“.',
     },
     addresses: {
       head: ['Server', 'Weboberfläche', 'Fernwartung', 'Seriennummer'],
@@ -154,6 +157,8 @@ export const report: Translation<typeof en> = {
       osdWait: 'Warten, bis `ceph -s` HEALTH_OK meldet: Dann sind alle Kopien wieder vollständig.',
       oneDisk:
         'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
+      poolBeside: (pools) =>
+        `Ist es eine Disk eines ZFS-Pools (${pools})? \`zpool status -v\` nennt sie. Tausch sie und kopier die Daten hinüber: \`zpool replace <POOL> <OLD> <NEW>\`. Die Schritte mit allen Namen stehen in StrataProx unter „Änderung“.`,
       zfsFind: 'Die Disk finden: `zpool status` nennt sie, ihre Seriennummer steht im Inventar.',
       zfsReplace:
         'Sie tauschen und die Daten kopieren lassen: `zpool replace <POOL> <ALT> <NEU>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
@@ -389,6 +394,8 @@ export const report: Translation<typeof en> = {
     rooms: (a, b) => `Die Server stehen in zwei getrennten Räumen: ${a} und ${b}.`,
     ha: 'Fällt ein Server aus, starten seine virtuellen Maschinen von selbst auf den anderen Servern neu.',
     noHa: 'Fällt ein Server aus, werden seine virtuellen Maschinen von Hand auf einem anderen Server gestartet.',
+    onOne: (guests) =>
+      `Nicht so bei diesen: Sie liegen nur auf den Disks eines einzigen Servers und stehen still oder sind verloren, wenn er ausfällt: ${guests}.`,
     storage: {
       ceph: (copies) =>
         `Die Daten werden ${copies}-mal auf verschiedenen Servern gespeichert, ohne separates Speichersystem.`,

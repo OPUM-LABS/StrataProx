@@ -53,6 +53,8 @@ export const selfBackup = {
     changeText:
       'It counts for new backups. Those there are now open only with the passphrase they were made with, so keep the old one as long as you keep them.',
     done: 'The passphrase is set. New backups are encrypted with it.',
+    doneFirst: (at: string) =>
+      `The passphrase is set. From now on StrataProx backs itself up every night at ${at}.`,
   },
   schedule: {
     title: 'Scheduled backup',
@@ -76,8 +78,8 @@ export const selfBackup = {
     free: (size: string) => `${size} free there.`,
     beside: (n: number, all: number, size: string) =>
       n === all
-        ? `The ${all === 1 ? 'file' : `${all} files`} of customers (${size}) lie encrypted beside the backups, in the folder “files”, once each. Always keep both together.`
-        : `${n} of ${all} files of customers (${size}) lie encrypted beside the backups, in the folder “files”. The others follow tonight.`,
+        ? `The ${all === 1 ? 'file' : `${all} files`} of customers (${size}) lie encrypted beside the backups, in the folder “files”, once each. Always keep both together. A backup made by hand has them inside.`
+        : `${n} of ${all} files of customers (${size}) lie encrypted beside the backups, in the folder “files”. The others follow tonight. A backup made by hand has them inside.`,
     save: 'Save',
     saved: 'Saved.',
     last_ok: (at: string) => `Last scheduled backup: ${at}.`,
@@ -121,7 +123,7 @@ export const selfBackup = {
   files: {
     title: 'Backups',
     none: 'There is none yet.',
-    upload: 'Add a file …',
+    upload: 'Restore from a file …',
     uploadText: 'A backup from another StrataProx, or one you downloaded.',
     kinds: {
       auto: 'scheduled',
@@ -237,6 +239,8 @@ export const selfBackup = {
     leaveOut: 'Leave out',
     loginsNote: (at: string) =>
       `Nobody else can sign in here yet, so the logins of ${at} can come back. Leave out whoever has gone since. If somebody no longer knows the password of then, invite them again later.`,
+    ownNote:
+      'Your own login stays the one you sign in with now. The entry in the authenticator and the recovery codes from the time of the backup no longer count: remove them.',
     settings: 'Settings',
     setting: {
       zone: 'Time zone',

@@ -118,7 +118,7 @@ export class Activity {
           ...{ since: m.firstBootAt ?? m.lastSeen, question: { kind: 'password', text: '' } },
         }));
       const stuck = installed
-        .filter((m) => m.assigned && (m.occupied || isoAgain(m, this.now())))
+        .filter((m) => m.assigned && (m.occupied || isoAgain(m, this.now(), s.runs)))
         .map((m): ActivityItem => ({
           ...{ ...own, id: `${project}-${m.id}-iso-${m.reported?.at ?? 'disk'}`, kind: 'deploy' },
           ...{ state: 'waiting', name: nameOf(m.assigned!.server), number: m.assigned!.server },

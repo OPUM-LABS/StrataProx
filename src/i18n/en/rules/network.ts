@@ -337,6 +337,29 @@ export const network = {
         })
         .join(' '),
   },
+  'network.slow-switch-ports': {
+    label: 'Every cable is in a switch port that is fast enough',
+    title: (n: number) =>
+      n === 1 ? 'A cable is in a slow switch port' : `${n} cables are in slow switch ports`,
+    detail: (slow: boolean, links: boolean) =>
+      [
+        slow &&
+          'The connection only gets as fast as the port, and a plug for SFP+ does not fit into an RJ45 port.',
+        links &&
+          'What goes from one switch to the other has to fit through the cables between them, and a faster port is free.',
+        'Move them in the picture of the switches, or change the speed of the ports there.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    port: (face: string, port: string, cable: string, speed: string, needs: string | null) =>
+      `${face}, port ${port} (${speed}): ${cable}${needs ? `, ${needs}` : ''}`,
+  },
+  'network.switch-alone': {
+    label: 'Every switch is connected to something',
+    title: (switches: string) => `Nothing is plugged into: ${switches}`,
+    detail:
+      'No server, no device and no other switch has a cable to it, so nothing there reaches the rest of the network. Enter its cable to another switch in both pictures (“Other device”), or remove the switch.',
+  },
   'network.switch-ports': {
     label: 'The switches have enough ports',
     title: 'Not enough switch ports',

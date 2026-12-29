@@ -2,10 +2,11 @@ import { ArrowRight, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { startCommand } from '../../engine/guestTrouble.ts';
 import type { ServicePart } from '../../engine/services.ts';
-import { useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { CommandStep } from '../operation/CommandStep.tsx';
 import { useLiveGuests } from '../operation/useLiveGuests.ts';
+import { useClusterState } from '../operation/useOperation.ts';
 import { inputClass } from '../ui/Field.tsx';
 import { PartLine, StateMark } from './ServiceMarks.tsx';
 import { notWell, useServices } from './useServices.ts';
@@ -18,6 +19,8 @@ export function ServiceTrouble() {
   const t = useT().services;
   const views = useServices();
   const live = useLiveGuests();
+  const dates = useDateLocale();
+  const { readAt } = useClusterState();
   const [chosen, setChosen] = useState('');
   // The one that is not well is likely the reason somebody is here.
   const bad = views.filter(notWell);
@@ -68,6 +71,13 @@ export function ServiceTrouble() {
               </span>
             </span>
           </p>
+          {readAt && (
+            <p className="text-[13px] text-slate-600 dark:text-slate-400">
+              {t.trouble.asOf(
+                new Date(readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }),
+              )}
+            </p>
+          )}
           {v.service.note && (
             <p className="border-l-4 border-accent-500 pl-3 text-sm wrap-anywhere whitespace-pre-wrap">
               {v.service.note}

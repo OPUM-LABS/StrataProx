@@ -76,8 +76,12 @@ export const topology = {
   meshLabel: (mode: string) => `Full mesh · ${mode} · direct cables, no switch`,
   replicationLabel: 'Local ZFS on every server · asynchronous replication between servers',
   osdCell: (host: string, osds: number, size: string) => `${host} · ${osds}× ${size}`,
-  cephTitle: (nodeCount: number) =>
-    `Ceph cluster · MON/MGR/OSDs on ${nodeCount === 1 ? 'the server' : `all ${nodeCount} servers`}`,
+  cephTitle: (nodeCount: number, mons: number) =>
+    nodeCount === 1
+      ? 'Ceph · MON/MGR/OSDs on the server'
+      : mons < nodeCount
+        ? `Ceph cluster · OSDs on all ${nodeCount} servers, monitors on ${mons}`
+        : `Ceph cluster · MON/MGR/OSDs on all ${nodeCount} servers`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} usable · RBD pool size ${size} / min_size ${minSize}, failure domain host`,
   rooms: {
@@ -182,6 +186,7 @@ export const topology = {
       restart: 'Short interruption: the guests of the failed servers start again on the others.',
       outage: 'Outage: some services stop until the failed part is back.',
     },
+    verdictAll: 'Outage: the whole cluster stands still until the failed part is back.',
     noSpareCable: (host: string, link: string) =>
       `${host}: ${link} is down, as its other port has no cable.`,
     noRingCable: (host: string) =>
@@ -280,8 +285,8 @@ export const topology = {
         `Switch ${sw} stands in room ${site} and goes down with it: the servers left run on Switch ${other} alone, without redundancy.`,
       qdeviceDown: (site: string) =>
         `The QDevice stands in room ${site} and goes down with it: its votes are lost too.`,
-      backupDown: (site: string) =>
-        `The backup server stands in room ${site}: no backups or restores until the room is back.`,
+      backupDown: (site: string, only: boolean) =>
+        `The backup server stands in room ${site}: no backups or restores until the room is back.${only ? ' No copy lies elsewhere: if the room burns, all backups are gone with it.' : ''}`,
       metroTakesOver: (other: string) =>
         `The array in room ${other} carries on alone: the witness gives it the go-ahead, and the paths to it take over.`,
       metroNoWitness: (other: string) =>

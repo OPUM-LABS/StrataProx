@@ -56,6 +56,7 @@ export const markdown: Translation<typeof en> = {
     `**Gesundheit:** ${score}/100 · **${ha}** — ${haDetail} · **Fortschritt:** ${done} von ${total} Schritten erledigt`,
   summary: 'Zusammenfassung',
   review: 'Prüfung',
+  wrongNow: (at) => `Beim Lesen der Server nicht in Ordnung (${at})`,
   reviewCounts: (passed, total, critical, warnings, tips, accepted) =>
     `${passed} von ${total} Prüfungen bestanden · ${critical} kritisch · ${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'} · ${tips} ${tips === 1 ? 'Empfehlung' : 'Empfehlungen'} · ${accepted} ${accepted === 1 ? 'akzeptiertes Risiko' : 'akzeptierte Risiken'}`,
   critical: 'Kritisch',

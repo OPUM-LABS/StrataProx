@@ -16,6 +16,7 @@ import { serverPlace } from '../../lib/filePlace.ts';
 import { FilesAt } from '../files/FilesAt.tsx';
 import { useProjectFiles } from '../files/useProjectFiles.ts';
 import { ReadLine } from '../service/ReadLine.tsx';
+import { ServerLoss } from './ServerLoss.tsx';
 import { ServiceHits } from '../services/ServiceHits.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OperationPage } from './OperationPage.tsx';
@@ -255,7 +256,7 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
           </li>
         )}
         <li>
-          <a href={toHash({ view: 'trouble' })} className={link}>
+          <a href={toHash({ view: 'trouble', node: s.node })} className={link}>
             {T.trouble.help}
           </a>
         </li>
@@ -322,6 +323,7 @@ function One({ s, alone }: { s: ServerView; alone: boolean }) {
       </FormSection>
       {s.guests !== null && !alone && (
         <FormSection id="server-services" title={T.services.hits.onServer}>
+          <ServerLoss node={s.node} />
           <ServiceHits
             guests={running.map((g) => g.id)}
             names={new Map(running.map((g) => [g.id, g.name]))}

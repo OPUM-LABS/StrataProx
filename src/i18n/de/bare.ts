@@ -36,6 +36,7 @@ export const bare: Translation<typeof en> = {
     text: `Schau auf seinen Bildschirm; was dort unter „StrataProx“ steht, nennt den Grund (auf Englisch).
 - **Nicht erreicht:** Das Kabel steckt in einem anderen Netz, oder nichts gibt ihm eine Adresse.
 - **Anderes Zertifikat:** StrataProx hat seit dem Bau des ISOs ein neues. Bau ein neues ISO.
+- **Sein Bildschirm nennt ein anderes Projekt:** Er ist vom ISO jenes Projekts gestartet und hat sich dort gemeldet. Vergiss ihn dort und starte ihn vom ISO dieses Projekts.
 - **Er zeigt den Installer:** Er liess sich nicht auslesen. Es wird nichts installiert oder gelöscht; schalte ihn aus und trag ihn von Hand ein.`,
   },
   machines: {
@@ -47,6 +48,8 @@ export const bare: Translation<typeof en> = {
     serialWhere: 'Die Seriennummer steht auch auf dem Schild vorne am Server.',
     inside: (sockets, cores, ramGb) => `${sockets} × ${cores} Kerne, ${ramGb} GB RAM`,
     noDisks: 'keine Disks',
+    oldData: (disks) =>
+      `Auf ${disks} liegt noch etwas. Jetzt wird nichts gelöscht; bevor der Cluster entsteht, fragt StrataProx danach. Sichere, was du noch brauchst.`,
     boot: (disks) => `System: ${disks}`,
     data: (disks) => `Daten: ${disks}`,
     isServer: 'Das ist',

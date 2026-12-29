@@ -201,13 +201,13 @@ export const guided = {
     work: 'Your work',
     now: {
       title: 'Do your work on the server',
-      text: 'It is empty. Nobody notices when it is off.',
+      text: 'Look once more that no guest runs on it: then nobody notices when it is off.',
       full: 'Guests still ran on it. Look before you switch it off.',
     },
     stillText: (names: string) =>
       `These still ran on it when you went on: ${names}. Switched off, they stop at once, or HA starts them again elsewhere. Go back one step, or move them by hand first.`,
     workText: [
-      'Its guests are gone, so it may restart or be switched off now.',
+      'In the web interface, no guest under this server has a green arrow. Then it may restart or be switched off. What lies on its own disks, such as a shared folder, is away as long as it is off.',
       'Switch it off with the command below, not at the power button. Then do your work.',
       'Switch it on again and wait until its web interface answers.',
     ],
@@ -217,7 +217,8 @@ export const guided = {
       text: 'Put the last things back.',
     },
     finish: 'Finish the maintenance',
-    finishText: 'The guests are where they were. Nothing else is left to do.',
+    finishText:
+      'Look in the web interface whether the guests are where they were. If a step above did not go through, do it by hand before you finish.',
   },
   updates: {
     title: 'Install updates',

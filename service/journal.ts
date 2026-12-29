@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Deed, JournalEntry, JournalEvent } from '../src/lib/journalEvents.ts';
+import { FIRST_USER } from '../src/lib/serviceTypes.ts';
 import { writePrivate } from './privateFile.ts';
 import type { Who } from './signIns.ts';
 
@@ -148,9 +149,11 @@ export class Journal {
   }
   countMissing = (dir: string): number =>
     [...this.missingIn(dir).values()].reduce((n, list) => n + list.length, 0);
-  takeBack(dir: string): void {
+  /** `first`: what the first account was called then; today's may be somebody else. */
+  takeBack(dir: string, first = ''): void {
+    const named = (e: JournalEntry) => (e.user === FIRST_USER && first ? { ...e, user: first } : e);
     for (const [month, list] of this.missingIn(dir))
-      appendFileSync(this.path(month), list.map((e) => `\n${JSON.stringify(e)}`).join(''), {
+      appendFileSync(this.path(month), list.map((e) => `\n${JSON.stringify(named(e))}`).join(''), {
         mode: 0o600,
       });
   }

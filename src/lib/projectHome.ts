@@ -65,6 +65,8 @@ export interface HomeInput {
   /** The last change since the documents were filed. */
   refile?: string | undefined;
   design: readonly OpenItem[];
+  /** What the design check counts, as on its own page. */
+  counts: { critical: number; warning: number };
   loss: { open: number; total: number };
 }
 
@@ -108,9 +110,7 @@ function homeItems(p: HomeInput): HomeItem[] {
   // A change that waits for a day needs nobody now.
   const waits = p.rounds.filter((r) => r.waits);
   const changes = p.rounds.filter((r) => r.kind === 'change' && !r.waits);
-  const count = (s: 'critical' | 'warning') =>
-    p.design.filter((i) => i.kind === 'finding' && i.severity === s).length;
-  const [critical, warnings] = [count('critical'), count('warning')];
+  const { critical, warning: warnings } = p.counts;
   const begun = p.rounds.filter((r) => r.kind !== 'change' && !r.waits);
   return [
     ...(p.doubt ? [] : lines('now')),
@@ -239,8 +239,8 @@ export function editDays(all: readonly Version[]): EditDay[] {
     });
 }
 
-/** Told by an event of its own, or kept by the page itself. */
-const TOLD = new Set(['history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'ranWith', 'approval', 'config.meta']); // prettier-ignore
+/** Told by an event of its own, or kept by the page itself: most ticks come from a read. */
+const TOLD = new Set(['checklistState', 'history', 'change', 'taskLog', 'routinesDone', 'restoreTests', 'testResults', 'deployed', 'ranWith', 'approval', 'config.meta']); // prettier-ignore
 export const editedKeys = (keys: readonly string[]): string[] => keys.filter((k) => !TOLD.has(k));
 
 // ------------------------------------------------------------------ the cluster as read
@@ -270,6 +270,10 @@ export function homeFacts(project: ProjectData, now: number): HomeFacts {
         ? [{ id: s.id, share: s.usedBytes / s.totalBytes }]
         : [],
     );
+  // A pool that Proxmox VE does not know can be the fullest of all.
+  for (const u of newest.flatMap((f) => f.diskUse ?? []))
+    if (u.kind !== 'ceph' && u.sizeBytes && u.usedBytes !== undefined)
+      stores.push({ id: u.storages[0] ?? u.name, share: u.usedBytes / u.sizeBytes });
   const services = serviceViews(project, now);
   return {
     servers: count,

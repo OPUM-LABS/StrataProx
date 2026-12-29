@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { RestoreDone } from '../../lib/backupTypes.ts';
+import { setBackupPlan } from '../../lib/backupApi.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { FilesSection } from './FilesSection.tsx';
@@ -24,6 +25,10 @@ export function BackupView() {
   const opening = state?.files.find((f) => f.name === openName && !f.damaged);
   const [restored, setRestored] = useState<RestoreDone | null>(null);
   const top = () => window.scrollTo({ top: 0 });
+  // What went wrong stands at the top, also when the button was far below.
+  useEffect(() => {
+    if (error) window.scrollTo({ top: 0 });
+  }, [error]);
   const said = (text: string) => {
     setDone(text);
     top();
@@ -47,7 +52,18 @@ export function BackupView() {
     <OpenForm key={opening.name} file={opening} act={act} onClose={() => setOpening(null)} />
   ) : null;
   const passphrase = state && (
-    <PassphraseSection state={state} act={act} onDone={() => said(t.passphrase.done)} />
+    <PassphraseSection
+      state={state}
+      act={act}
+      onDone={() => {
+        // The first one is why somebody is here: with it, the nights begin.
+        if (state.on || state.last !== null) return said(t.passphrase.done);
+        const { at, keep, folder } = state;
+        void act(() => setBackupPlan({ on: true, at, keep, folder }), 'locked').then((ok) =>
+          said(ok ? t.passphrase.doneFirst(at) : t.passphrase.done),
+        );
+      }}
+    />
   );
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
@@ -95,6 +111,7 @@ export function BackupView() {
                 onDone={said}
                 onRestore={(f) => {
                   setDone(null);
+                  dismiss();
                   setOpening(f.name);
                   top();
                 }}

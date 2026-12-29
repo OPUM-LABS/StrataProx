@@ -4,7 +4,7 @@ import { openQuestions, type QuestionId } from '../../engine/confirm.ts';
 import { channelsOf } from '../../engine/notifications.ts';
 import { rackPlan } from '../../engine/rackPlan.ts';
 import { simulateFailure } from '../../engine/failures.ts';
-import { isTwoSites } from '../../model/derive.ts';
+import { isTwoSites, ramSpan } from '../../model/derive.ts';
 import { disksStay } from '../../model/extraStorage.ts';
 import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
@@ -262,7 +262,7 @@ export function railSummaries(
     cluster: join([
       d.isCluster && (cluster.haRequired ? r.ha : r.noHa),
       coresPerSocket > 0 && ramPerNodeGb > 0
-        ? t.wizard.guide.summary.compute(socketsPerNode, coresPerSocket, ramPerNodeGb)
+        ? t.wizard.guide.summary.compute(socketsPerNode, coresPerSocket, ramSpan(config))
         : r.hardwareOpen,
     ]),
     network: join([

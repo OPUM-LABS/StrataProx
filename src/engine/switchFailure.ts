@@ -302,6 +302,8 @@ export interface FailureEffect {
   text: string;
   /** Something people use is out of reach, though the guests run on. */
   cuts?: true;
+  /** The whole cluster stops with it. */
+  all?: true;
   /** Guests are down for a moment: they start again on another server. */
   restarts?: true;
 }

@@ -9,7 +9,7 @@ You find it in the menu under **Backup of StrataProx**. Only administrators see 
 
 1. **Set the passphrase.** Every backup is encrypted with it. StrataProx does not keep it, and without it nobody
    can open a backup, you neither. Write it down and keep it outside StrataProx.
-2. **Switch on “Back up every night”** and choose the time.
+2. With the first passphrase, **“Back up every night” is on**. Choose another time if that one does not suit you.
 3. **Give the backups another place** than the disk StrataProx is on: a [folder](#another-folder) on another disk,
    or a [copy on another computer](#a-copy-on-another-computer). The page tells you as long as neither is there.
 
@@ -53,7 +53,7 @@ StrataProx was off is made up for.
 
 ## Restore
 
-1. Choose **Restore …** beside a backup, or **Add a file …** first.
+1. Choose **Restore …** beside a backup, or **Restore from a file …** first.
 2. Enter the passphrase it was made with. It is only opened and compared, nothing changes yet.
 3. Choose what happens with the things that are here and in the backup: “Keep what is here” or “Take the state of
    the backup”. You can change every line.
@@ -80,7 +80,7 @@ whoever has gone since then.
 
 1. Install it again with [Docker](../DOCKER.md) or as a [Debian container](../DEBIAN.md), and sign in with a new
    login of your own.
-2. The first page asks whether you have a backup. Choose **Restore a backup**, then **Add a file …**. If a copy is
+2. The first page asks whether you have a backup. Choose **Restore a backup**, then **Restore from a file …**. If a copy is
    on another computer, set that up at the bottom of the page and choose **Look what is there**.
 3. Enter the passphrase and restore everything.
 

@@ -15,7 +15,7 @@ import { useLiveGuests } from './useLiveGuests.ts';
 
 const link =
   'inline-flex items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
-type Kind = 'files' | 'copy' | 'whole';
+type Kind = 'files' | 'copy' | 'whole' | 'gone';
 
 /** A file, a folder or a whole guest from a backup: where to click, for this guest and storage. */
 export function BringBackView({ guest }: { guest?: number | undefined }) {
@@ -30,6 +30,15 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
   const [kind, setKind] = useState<Kind>('files');
   const stored = useMemo(() => storedBackups(Object.values(currentReads(servers))), [servers]);
   const live = guests.find((g) => g.id === chosen);
+  /** In a backup, but on no server any more. */
+  const gone = useMemo(() => {
+    const here = new Set(guests.map((g) => g.id));
+    const ids = (stored ?? []).flatMap((s) => s.guests.map((g) => g.id));
+    return [...new Set(ids)].filter((id) => !here.has(id)).sort((a, b) => a - b);
+  }, [stored, guests]);
+  const isGone = chosen !== null && !live && gone.includes(chosen);
+  const shown = isGone ? 'gone' : kind;
+  const kinds = isGone ? (['gone'] as const) : (['files', 'copy', 'whole', 'gone'] as const);
   const newest = stored && chosen !== null ? newestBackup(stored, chosen) : null;
   const storage = newest?.storage ?? stored?.[0]?.storage ?? '<STORAGE>';
   // Only a backup server opens single files in the browser.
@@ -44,6 +53,10 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
       : [st.noFiles(storage), live?.type === 'container' ? st.tar(live.id) : st.vmFiles],
     copy: [st.newId(storage), st.pick, st.free, st.network, st.after],
     whole: [st.saveFirst, st.stop, ...list, st.restore],
+    gone: [
+      ...[st.reallyGone, st.newId(storage), st.pick, st.oldId(String(chosen ?? '<VMID>'))],
+      ...[st.startGone, st.jobsGone],
+    ],
   };
   return (
     <div className="flex flex-col gap-5">
@@ -57,7 +70,13 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
         <p className="mt-1 max-w-prose text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
       </header>
       <FormSection id="back-guest" title={t.which}>
-        <GuestSelect label={t.which} empty={t.choose} value={chosen} onChange={setChosen} />
+        <GuestSelect
+          label={t.which}
+          empty={t.choose}
+          value={chosen}
+          onChange={setChosen}
+          gone={gone}
+        />
         {chosen !== null && (
           <div className="flex flex-col gap-1 text-sm" aria-live="polite">
             {!stored ? (
@@ -91,13 +110,13 @@ export function BringBackView({ guest }: { guest?: number | undefined }) {
           label={t.what}
           hideLabel
           variant="cards"
-          columns={3}
-          value={kind}
-          options={(['files', 'copy', 'whole'] as const).map((v) => ({ value: v, ...t.kinds[v] }))}
+          columns={2}
+          value={shown}
+          options={kinds.map((v) => ({ value: v, ...t.kinds[v] }))}
           onChange={setKind}
         />
         <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
-          {steps[kind].map((x) => (
+          {steps[shown].map((x) => (
             <li key={x}>
               <CommandStep commands={commandsIn(x)}>
                 <InlineCode text={x} />

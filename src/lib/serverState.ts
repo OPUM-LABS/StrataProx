@@ -28,3 +28,16 @@ export const readsServers = (config: ProjectConfig, read: number): boolean =>
   config.meta.running === true ||
   serverState(config) === 'installed' ||
   (serverState(config) === 'bare' && read > 0);
+
+/** Proxmox VE was seen on it. */
+export const isInstalled = (f: ServerFacts | undefined): boolean => f !== undefined && !f.bare;
+
+/** On every server of the design, whatever somebody said when it began. */
+export const allInstalled = (
+  config: Pick<ProjectConfig, 'cluster'>,
+  servers: Record<string, ServerFacts>,
+): boolean => {
+  const { deployment, nodeCount } = config.cluster;
+  const count = deployment === 'cluster' ? nodeCount : 1;
+  return Array.from({ length: count }, (_, i) => servers[String(i + 1)]).every(isInstalled);
+};

@@ -78,7 +78,9 @@ export function SsdWearSection() {
                             {host} {disk.name}
                           </span>
                           <span className={`${small} break-words`}>
-                            {[disk.model, purposeOf(host, disk.name)].filter(Boolean).join(' · ')}
+                            {[disk.model, disk.serial, purposeOf(host, disk.name)]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         </td>
                         <td className="py-2 pr-3">

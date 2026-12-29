@@ -358,7 +358,8 @@ export class Restore {
           // Who may see one that is here is a matter of today.
           if (p.hereAt) return;
           customers.giveProject(p.id, whose);
-          const there = new Set(projects.ids());
+          // One that nobody has put anything into gives it back.
+          const there = new Set(projects.ids().filter((id) => !projects.empty(id)));
           customers.numberBack(dir, 'projects', p.id, (x) => there.has(x));
         });
         if (ok) done.counts.projects++;
@@ -389,7 +390,7 @@ export class Restore {
       for (const s of view.settings)
         if (choice.settings.includes(s.id) && attempt('setting', s.id, () => this.setting(s.id)))
           done.counts.settings++;
-      if (choice.log) attempt('setting', 'log', () => journal?.takeBack(dir));
+      if (choice.log) attempt('setting', 'log', () => journal?.takeBack(dir, Login.firstIn(dir)));
       if (choice.files) await this.takeFiles(done);
       if (choice.snippets)
         attempt('setting', 'snippets', () => {

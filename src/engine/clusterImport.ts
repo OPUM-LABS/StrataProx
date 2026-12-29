@@ -1671,8 +1671,10 @@ class Importer {
       const at = net ? ifaceIn(ref, net) : null;
       return at ? carrierOf(ref.ifaces, at.iface.name)?.link.name : undefined;
     });
-    if (apart[0] && apart[1] && apart[0] !== apart[1])
+    if (apart[0] && apart[1] && apart[0] !== apart[1]) {
+      network.storageApart = true;
       this.add('unclear', 'network', t.twoStorageLinks(apart[0], apart[1]), to);
+    }
   }
 
   /** Addresses that do not count up from server to server, the same in every network. */

@@ -159,7 +159,9 @@ export function SwitchFront({
     if (down.pointerType === 'touch' || down.button !== 0) return;
     const el = (down.target as HTMLElement).closest<HTMLElement>('[data-port]');
     const port = el && face.ports[Number(el.dataset.port) - 1];
-    if (port?.cable && !several && choiceOf(down) === 'only') moveCable(port, down);
+    // While several are chosen, a frame begins anywhere but on one of them.
+    const holds = port?.cable && (!several || chosen.includes(port.number));
+    if (holds && choiceOf(down) === 'only') moveCable(port, down);
     else drawFrame(down);
   };
 

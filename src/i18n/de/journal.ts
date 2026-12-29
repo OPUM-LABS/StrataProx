@@ -181,7 +181,7 @@ export const journal: Translation<typeof en> = {
     backupDeleted: (a) => `Hat ein Backup von StrataProx gelöscht${about(a)}`,
     backupOn: (_a, d) => `Hat das geplante Backup von StrataProx eingestellt: ${d}`,
     backupOff: () => 'Hat das geplante Backup von StrataProx ausgeschaltet',
-    backupPassphrase: () => 'Hat eine andere Passphrase für die Backups von StrataProx festgelegt',
+    backupPassphrase: () => 'Hat die Passphrase für die Backups von StrataProx festgelegt',
     backupTarget: (a) =>
       `Hat festgelegt, wohin die Backups von StrataProx kopiert werden${about(a)}`,
     backupTargetOff: () => 'Kopiert die Backups von StrataProx nicht mehr',

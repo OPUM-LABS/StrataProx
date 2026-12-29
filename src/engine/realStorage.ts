@@ -8,7 +8,7 @@ import {
   type PlanStorage,
 } from '../model/extraStorage.ts';
 import type { DiskSet, ProjectConfig } from '../model/schema.ts';
-import { currentReads, type DiskUse, type ServerFacts } from '../model/serverFacts.ts'; // prettier-ignore
+import { currentReads, type DiskUse, type ServerDisk, type ServerFacts } from '../model/serverFacts.ts'; // prettier-ignore
 import { fewestDisks, oneDisk, withDisks, withDisksOn, withLayout } from '../model/storageEdit.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -77,7 +77,14 @@ export function usesOf(f: ServerFacts, node = 0): RealUse[] | null {
 export function unusedDisks(servers: Servers, node: number): RealDisk[] {
   const f = currentReads(servers)[String(node)];
   const taken = new Set(f?.diskUse?.flatMap((u) => u.disks));
-  return f?.diskUse ? f.disks.filter((d) => !taken.has(d.name)).map(diskOf) : [];
+  return f?.diskUse ? f.disks.filter((d) => !taken.has(d.name) && !d.used).map(diskOf) : [];
+}
+
+/** Something is on them, but the read does not say what: never to be called free. */
+export function unclearDisks(servers: Servers, node: number): ServerDisk[] {
+  const f = currentReads(servers)[String(node)];
+  const taken = new Set(f?.diskUse?.flatMap((u) => u.disks));
+  return f?.diskUse ? f.disks.filter((d) => !taken.has(d.name) && d.used) : [];
 }
 
 /** Files of others: no storage of Proxmox VE lies on it. */

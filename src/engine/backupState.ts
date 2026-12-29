@@ -128,7 +128,7 @@ export function storedLines(
         .map((x) => t.withDays(nameOf(x.g), Math.floor((seconds - x.b!.newest) / DAY)))
     : [];
   if (late.length > 0)
-    lines.push({ state: 'unknown', key: 'stored:late', text: t.late(list(late)) });
+    lines.push({ state: 'fail', help: 'storedLate', key: 'stored:late', text: t.late(list(late)) });
   if (none.length + old.length + late.length === 0)
     lines.push({
       state: 'pass',

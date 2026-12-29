@@ -1126,6 +1126,20 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What the eighth round of testers found** (asked 2026-12-29: “Fix all the findings once Reto is done”).
+  Five testers: empty servers, a running cluster, design on a phone in German, a bad night, people and customers.
+  Nobody saw or changed anything of another customer.
+  - Failures: a disk in a ZFS pool has steps of its own under “Something has failed” (`poolRepair.ts`), the
+    emergency page asks which server is gone and says which guests come back by themselves, by hand or not at all
+    (`serverLoss.ts`), and “Bring something back” knows a guest that was deleted.
+  - Findings: cables in ports that are too slow, and switches nothing is plugged into. No false one any more about
+    storages that share a link when the servers have them on two (`network.storageApart`).
+  - One count of the design check everywhere; a missed backup is a problem of today and names its guests.
+  - Reading ends once Proxmox VE is on the servers; disks with something on them are never called free.
+  - A project gets its number back after a restore; the first passphrase starts the nightly backup; the log keeps
+    the names of then; the welcome page stays until there is a project.
+  - Documents: guests on one server only, what was wrong at the last read, port speeds, no picture that is missing.
+  - The search finds customers and projects by name and number, the open one too.
 - ✅ **The ports of a server as a picture** (asked 2026-12-29: the boxes under “Which port carries what” looked like a bucket
   of information, the switches are 10 out of 10): the ports stand beside each other, drawn like those of a switch, with the
   switch port their cable ends in. Below them every network is a coloured lane under the ports it runs over

@@ -68,7 +68,8 @@ export function StartView({
   onRunning: () => void;
   onCreate: (answers: FirstAnswers, free: FreeStart | null) => void;
   onSample: (sample: Sample) => void;
-  onFiles: (files: CollectorText[]) => void;
+  /** `name`: what a project from a file is called from now on; '' = as in the file. */
+  onFiles: (files: CollectorText[], name: string) => void;
   onBack: () => void;
 }) {
   const t = useT().projects.start;
@@ -76,6 +77,7 @@ export function StartView({
   const access = useAccess();
   const { activeId } = useLibraryIndex();
   const [customer, setCustomer] = useState(() => customerForNew(activeId, access) ?? '');
+  const [called, setCalled] = useState('');
   const next = useRef<HTMLElement>(null);
   useEffect(() => {
     // On a phone it is below the ways.
@@ -173,7 +175,25 @@ export function StartView({
           )}
           {chosen === 'sample' && <SampleList onPick={onSample} />}
           {chosen === 'file' && (
-            <CollectorInput pasting={false} dropText={t.drop} onLoad={onFiles} />
+            <>
+              <Field label={t.fileName} hint={t.fileNameHint}>
+                {(id, hint) => (
+                  <input
+                    id={id}
+                    aria-describedby={hint}
+                    value={called}
+                    maxLength={80}
+                    onChange={(e) => setCalled(e.target.value)}
+                    className={`${inputClass} max-w-md`}
+                  />
+                )}
+              </Field>
+              <CollectorInput
+                pasting={false}
+                dropText={t.drop}
+                onLoad={(files) => onFiles(files, called.trim())}
+              />
+            </>
           )}
         </section>
       )}

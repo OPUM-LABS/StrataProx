@@ -102,6 +102,11 @@ export const lineHelp = {
       means: 'A job names these guests, but no storage has a backup of them.',
       todo: 'Start the job once with “Run now” and look at its log. For a new guest it is enough to wait for the next run.',
     },
+    storedLate: {
+      means:
+        'The job ran without these, or it was not finished for them. If something happens now, more than a day of their work is lost.',
+      todo: 'Open its last run in Datacenter → Backup and look what it says about them. Then make a backup of them now, so that tonight is not the only chance.',
+    },
     storedOld: {
       means: 'At least one run was missed. What changed since then would be lost.',
       todo: 'Is the guest still in the job, and does the job still run? Then start it with “Run now”.',

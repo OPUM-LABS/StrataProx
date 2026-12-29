@@ -42,6 +42,7 @@ import { goToElement, goToField } from '../../lib/focusField.ts';
 import { withFreeServers } from '../../model/serverOrder.ts';
 import { ChangeSchema, type Repair } from '../../model/schema.ts';
 import { useProjectSync } from '../../store/serviceProjects.ts';
+import { PoolRepairCard } from './PoolRepairCard.tsx';
 import { PreparedList } from './PreparedList.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -319,6 +320,7 @@ function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair 
             initial={initial?.kind === kind ? initial.node : undefined}
           />
         ))}
+        <PoolRepairCard />
       </Cards>
       <p className="text-sm">
         {rebuild.all}{' '}

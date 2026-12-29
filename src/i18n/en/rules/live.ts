@@ -167,7 +167,7 @@ export const live = {
     left: (years: string, gbPerDay: string) =>
       `about ${years} ${years === '1' ? 'year' : 'years'} left ${gbPerDay ? `at ${gbPerDay} GB per day as now` : 'if it goes on like this'}`,
     detail:
-      'Order a replacement in time, and replace the disks of a mirror one after the other. What writes so much is shown at each SSD in the Storage step.',
+      'Order a replacement in time, and replace the disks of a mirror one after the other. StrataProx shows at each SSD under Storage what writes so much.',
   },
   'live.services': {
     label: 'No service keeps failing',

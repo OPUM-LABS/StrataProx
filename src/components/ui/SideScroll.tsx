@@ -37,7 +37,7 @@ export function SideScroll({
           title={label}
           aria-label={label}
           onClick={() => box.current?.scrollBy({ left: box.current.clientWidth * 0.8, behavior: 'smooth' })} // prettier-ignore
-          className="absolute inset-y-0 right-0 z-20 flex w-10 cursor-pointer items-center justify-end bg-linear-to-l from-white from-40% to-transparent pr-1 text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:from-slate-900 dark:text-accent-400"
+          className="absolute inset-y-0 right-0 z-1 flex w-10 cursor-pointer items-center justify-end bg-linear-to-l from-white from-40% to-transparent pr-1 text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:from-slate-900 dark:text-accent-400"
         >
           <ChevronRight className="h-6 w-6" aria-hidden />
         </button>

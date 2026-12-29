@@ -1,3 +1,4 @@
+import { useT } from '../../i18n/index.ts';
 import { inputClass } from '../ui/Field.tsx';
 import { useLiveGuests } from './useLiveGuests.ts';
 
@@ -7,14 +8,18 @@ export function GuestSelect({
   empty,
   value,
   onChange,
+  gone = [],
 }: {
   label: string;
   /** What stands there while none is chosen. */
   empty: string;
   value: number | null;
   onChange: (id: number | null) => void;
+  /** Those that are only in a backup any more. */
+  gone?: readonly number[];
 }) {
   const list = useLiveGuests();
+  const t = useT().trouble.back;
   return (
     <label className="flex w-fit max-w-full flex-col gap-1 text-sm font-medium">
       {label}
@@ -27,6 +32,11 @@ export function GuestSelect({
         {list.map((g) => (
           <option key={g.id} value={g.id}>
             {g.name ? `${g.name} (${g.id})` : g.id} · {g.node}
+          </option>
+        ))}
+        {gone.map((id) => (
+          <option key={id} value={id}>
+            {t.goneGuest(id)}
           </option>
         ))}
       </select>

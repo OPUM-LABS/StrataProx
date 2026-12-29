@@ -170,6 +170,11 @@ export default function App() {
       }),
     );
   }, [arriving, known, first, projects, access, activeId]);
+  // Whoever looked at another page first finds the choice again, not an empty project.
+  const unborn = known && first && route.view !== 'wizard';
+  useEffect(() => {
+    if (unborn && !arriving && route.view === 'home') replaceRoute({ view: 'start' });
+  }, [unborn, arriving, route.view]);
   /** Opens a project that was just made or loaded. */
   const openNew = (project: ProjectData): LibraryResult => {
     const r = projectLibrary().begin(project);
@@ -190,8 +195,8 @@ export default function App() {
   const showOpenProject = () => navigate(homeOf(pickProjectData(projectStore.getState())));
   /** Collector files dropped where it is not clear what they are for. */
   const [dropped, setDropped] = useState<CollectorText[]>([]);
-  const openProject = (text: string): boolean => {
-    const r = openProjectFile(text);
+  const openProject = (text: string, name = ''): boolean => {
+    const r = openProjectFile(text, name);
     if ('library' in r) setLibraryError(r.library.ok ? null : r.library.error);
     else setImportOutcome(r);
     return 'ok' in r && r.ok;
@@ -243,10 +248,12 @@ export default function App() {
     if (openNew(project).ok) navigate({ view: 'home' });
   };
   /** Files on the start page: a project opens, what the collector wrote goes to the import. */
-  const startWithFiles = (files: CollectorText[]) => {
+  const startWithFiles = (files: CollectorText[], name: string) => {
     const saved = files.filter((f) => fileKind(f.text) === 'project');
     const rest = files.filter((f) => fileKind(f.text) !== 'project');
-    const opened = saved.map((f) => openProject(f.text)).some(Boolean);
+    // Of several, each keeps its own name.
+    const called = saved.length === 1 ? name : '';
+    const opened = saved.map((f) => openProject(f.text, called)).some(Boolean);
     if (rest.length > 0) {
       toImport(rest);
       navigate({ view: 'import' });
@@ -338,7 +345,7 @@ export default function App() {
           tab={topTab(route, runs, built)}
           built={built}
           view={route.view}
-          making={making}
+          making={making || unborn}
           onOpenProject={first ? null : showOpenProject}
           onShowProject={showOpenProject}
           onViewChange={(v) =>
@@ -501,7 +508,11 @@ export default function App() {
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
             ) : route.view === 'trouble' ? (
-              <TroubleView key={`${activeId} ${route.guest}`} guest={route.guest} />
+              <TroubleView
+                key={`${activeId} ${route.guest} ${route.node}`}
+                guest={route.guest}
+                node={route.node}
+              />
             ) : route.view === 'bring-back' ? (
               <BringBackView key={`${activeId} ${route.guest}`} guest={route.guest} />
             ) : route.view === 'maintenance' ? (
@@ -639,7 +650,7 @@ export default function App() {
       <HeldEdit />
       <Settle key={`settle ${activeId}`} />
       <WayBack key={`way ${activeId}`} route={route} />
-      <PageTitle route={route} making={making} />
+      <PageTitle route={route} making={making || unborn} />
       <PageFileDrop onFiles={dropFiles} />
     </AsItRuns>
   );

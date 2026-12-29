@@ -2,7 +2,8 @@ import { Star, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import { diskState } from '../../engine/measuredWear.ts';
-import { unusedDisks, type RealUse } from '../../engine/realStorage.ts';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { unclearDisks, unusedDisks, type RealUse } from '../../engine/realStorage.ts';
 import {
   limitOf,
   shareOf,
@@ -107,6 +108,11 @@ export function StorageTable({
       const disks = unusedDisks(servers, node);
       return disks.length > 0 ? [`${host}: ${disksText(disks)}`] : [];
     }),
+  );
+  const unclear = columns.flatMap((c) =>
+    c.servers.flatMap(({ node, host }) =>
+      unclearDisks(servers, node).map((d) => r.unclearDisk(host, d.name, d.model, d.serial)),
+    ),
   );
   const kindOf = (row: TableRow): string => {
     const [first] = row.cells.flat();
@@ -214,6 +220,11 @@ export function StorageTable({
         )}
       </div>
       {free.length > 0 && <p className={muted}>{r.unused(free.join(' · '))}</p>}
+      {unclear.length > 0 && (
+        <p className={muted}>
+          <InlineCode text={r.unclear(unclear.join(' · '))} />
+        </p>
+      )}
       <ReadLine />
     </div>
   );

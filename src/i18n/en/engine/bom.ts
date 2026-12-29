@@ -66,6 +66,8 @@ export const bom = {
   switchCopper: (n: number) =>
     `${n} of them are copper (RJ45): take a switch that has such ports too, a copper module for each, or put them on another switch that has them (Networking → Server ports)`,
   switchUplinks: 'plus uplinks',
+  switchEntered: (letter: string | null, ports: string) =>
+    `ports entered${letter ? ` for Switch ${letter}` : ''}: ${ports}`,
   copper: (cat: string) => `Patch cable RJ45 Cat ${cat}`,
   dac: (plug: string, speed: string) => `DAC cable ${plug}, ${speed}`,
   aoc: (plug: string, speed: string) => `Active optical cable (AOC) ${plug}, ${speed}`,

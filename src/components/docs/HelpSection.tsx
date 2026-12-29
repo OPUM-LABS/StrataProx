@@ -1,3 +1,4 @@
+import { hasService } from '../../lib/service.ts';
 import { Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -95,21 +96,23 @@ export function HelpSection({ folded }: { folded: boolean }) {
           {t.placesTitle}
         </p>
         <p className="text-xs text-slate-600 dark:text-slate-400">{t.placesHint}</p>
-        {HELP_PLACES.filter((p) => p !== 'backupKey' || encrypted || help.places.backupKey).map(
-          (p) => (
-            <Field key={p} label={sheet.places[p]}>
-              {(id) => (
-                <input
-                  id={id}
-                  className={inputClass}
-                  maxLength={200}
-                  value={help.places[p] ?? ''}
-                  onChange={(e) => set({ places: { ...help.places, [p]: e.target.value } })}
-                />
-              )}
-            </Field>
-          ),
-        )}
+        {HELP_PLACES.filter(
+          (p) =>
+            (p !== 'backupKey' || encrypted || help.places.backupKey) &&
+            (p !== 'strataprox' || hasService || help.places.strataprox),
+        ).map((p) => (
+          <Field key={p} label={sheet.places[p]}>
+            {(id) => (
+              <input
+                id={id}
+                className={inputClass}
+                maxLength={200}
+                value={help.places[p] ?? ''}
+                onChange={(e) => set({ places: { ...help.places, [p]: e.target.value } })}
+              />
+            )}
+          </Field>
+        ))}
       </fieldset>
     </FormSection>
   );

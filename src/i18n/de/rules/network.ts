@@ -316,6 +316,31 @@ export const network: Translation<typeof en> = {
         })
         .join(' '),
   },
+  'network.slow-switch-ports': {
+    label: 'Jedes Kabel steckt in einem Switch-Port, der schnell genug ist',
+    title: (n) =>
+      n === 1
+        ? 'Ein Kabel steckt in einem zu langsamen Switch-Port'
+        : `${n} Kabel stecken in zu langsamen Switch-Ports`,
+    detail: (slow, links) =>
+      [
+        slow &&
+          'Die Verbindung wird nur so schnell wie der Port, und ein Stecker für SFP+ passt nicht in einen RJ45-Port.',
+        links &&
+          'Was von einem Switch zum anderen geht, muss durch die Kabel zwischen ihnen passen, und ein schnellerer Port ist frei.',
+        'Steck sie im Bild der Switches um, oder ändere dort das Tempo der Ports.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    port: (face, port, cable, speed, needs) =>
+      `${face}, Port ${port} (${speed}): ${cable}${needs ? `, ${needs}` : ''}`,
+  },
+  'network.switch-alone': {
+    label: 'Jeder Switch ist mit etwas verbunden',
+    title: (switches) => `Hier steckt nichts: ${switches}`,
+    detail:
+      'Kein Server, kein Gerät und kein anderer Switch hat ein Kabel dorthin, also erreicht dort nichts das übrige Netzwerk. Trag sein Kabel zu einem anderen Switch in beiden Bildern ein („Anderes Gerät“), oder entfern den Switch.',
+  },
   'network.switch-ports': {
     label: 'Die Switches haben genug Ports',
     title: 'Zu wenige Switch-Ports',

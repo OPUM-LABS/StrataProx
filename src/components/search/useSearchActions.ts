@@ -2,6 +2,7 @@ import { useLocale, setLocale, useT, MESSAGES, type Messages } from '../../i18n/
 import { downloadText } from '../../lib/download.ts';
 import { hasService, signOut } from '../../lib/service.ts';
 import { setExpert, useExpert } from '../../lib/expert.ts';
+import { openPage } from '../../lib/hashNav.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { showActivity } from '../../store/activity.ts';
@@ -87,23 +88,29 @@ export function useSearchActions({
         ]
       : []),
     // Whoever looks for a customer or a project means that one, not something in the open one.
-    ...projects
-      .filter((p) => p.id !== activeId)
-      .map((p) => {
-        const c = access.customers.find((x) => x.id === access.projects[p.id]?.customer);
-        return action(
-          `project-${p.id}`,
-          (m) => m.projects.openNamed(p.name),
-          [
-            c && access.customers.length > 1 ? customerLabel(c, t) : '',
-            access.projects[p.id]?.number ?? '',
-          ].join(' '),
-          () => {
-            onLibraryResult(projectLibrary().switchTo(p.id));
-            onShowProject();
-          },
-        );
-      }),
+    ...access.customers
+      .filter((c) => c.name)
+      .map((c) =>
+        action(
+          `customer-${c.id}`,
+          (m) => m.projects.openCustomer(c.name),
+          `${c.number ?? ''} customer kunde`,
+          () => openPage({ view: 'customers', customer: c.id }),
+        ),
+      ),
+    // The open one too: nobody has to know which one that is.
+    ...projects.map((p) => {
+      const c = access.customers.find((x) => x.id === access.projects[p.id]?.customer);
+      return action(
+        `project-${p.id}`,
+        (m) => m.projects.openNamed(p.name),
+        [c ? customerLabel(c, t) : '', access.projects[p.id]?.number ?? ''].join(' '),
+        () => {
+          if (p.id !== activeId) onLibraryResult(projectLibrary().switchTo(p.id));
+          onShowProject();
+        },
+      );
+    }),
     action('new', (m) => m.projects.create, 'project start', onCreate),
     action(
       'duplicate',

@@ -965,6 +965,7 @@ export const guests: Translation<typeof en> = {
       'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk, Pool und der Swap von Containern.',
     readAt: (date) => `Stand: ${date}`,
     none: 'Alle Gäste auf den Servern sind im Projekt.',
+    templates: (names) => `Templates sind keine Gäste und nicht mitgezählt: ${names}.`,
     partial: 'Noch nicht alle geplanten Server wurden gelesen.',
     unknownTitle: 'Auf den Servern, aber nicht im Projekt',
     adopt: 'Übernehmen',

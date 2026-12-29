@@ -1335,7 +1335,7 @@ function FailureReport({ failure }: { failure: FailureSim }) {
     <div className={`rounded-lg border px-3 py-2 text-xs ${box}`}>
       <p className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
         <Head className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        {t.verdict[failure.verdict]}
+        {failure.everything ? t.verdictAll : t.verdict[failure.verdict]}
       </p>
       <p className="mt-0.5 flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
         <svg width="18" height="6" aria-hidden className="shrink-0">

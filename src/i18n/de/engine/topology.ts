@@ -81,8 +81,12 @@ export const topology: Translation<typeof en> = {
   meshLabel: (mode: string) => `Full Mesh · ${mode} · Direktkabel, kein Switch`,
   replicationLabel: 'Lokales ZFS auf jedem Server · asynchrone Replikation zwischen Servern',
   osdCell: (host, osds, size) => `${host} · ${osds}× ${size}`,
-  cephTitle: (nodeCount: number) =>
-    `Ceph-Cluster · MON/MGR/OSDs auf ${nodeCount === 1 ? 'dem Server' : `allen ${nodeCount} Server`}`,
+  cephTitle: (nodeCount, mons) =>
+    nodeCount === 1
+      ? 'Ceph · MON/MGR/OSDs auf dem Server'
+      : mons < nodeCount
+        ? `Ceph-Cluster · OSDs auf allen ${nodeCount} Servern, Monitore auf ${mons}`
+        : `Ceph-Cluster · MON/MGR/OSDs auf allen ${nodeCount} Servern`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, Failure Domain host`,
   rooms: {
@@ -183,6 +187,7 @@ export const topology: Translation<typeof en> = {
       restart: 'Kurzer Unterbruch: Die Gäste der ausgefallenen Server starten auf den anderen neu.',
       outage: 'Ausfall: Einige Dienste stehen, bis das ausgefallene Teil wieder läuft.',
     },
+    verdictAll: 'Ausfall: Der ganze Cluster steht still, bis das ausgefallene Teil wieder läuft.',
     noSpareCable: (host, link) => `${host}: ${link} ist weg, denn der andere Port hat kein Kabel.`,
     noRingCable: (host) =>
       `${host}: Corosync hat keinen Link mehr, denn der andere Port hat kein Kabel. Der Server steht allein da.`,
@@ -279,8 +284,8 @@ export const topology: Translation<typeof en> = {
         `Switch ${sw} steht in Raum ${site} und fällt mit ihm aus: Die übrigen Server laufen nur noch über Switch ${other}, ohne Redundanz.`,
       qdeviceDown: (site) =>
         `Das QDevice steht in Raum ${site} und fällt mit ihm aus: Seine Stimmen fehlen ebenfalls.`,
-      backupDown: (site) =>
-        `Der Backup-Server steht in Raum ${site}: keine Backups und Wiederherstellungen, bis der Raum wieder da ist.`,
+      backupDown: (site, only) =>
+        `Der Backup-Server steht in Raum ${site}: keine Backups und Wiederherstellungen, bis der Raum wieder da ist.${only ? ' Nirgends sonst liegt eine Kopie: Brennt der Raum, sind alle Backups mit ihm weg.' : ''}`,
       metroTakesOver: (other) =>
         `Das Array in Raum ${other} läuft allein weiter: Der Witness gibt ihm grünes Licht, und die Pfade dorthin übernehmen.`,
       metroNoWitness: (other) =>

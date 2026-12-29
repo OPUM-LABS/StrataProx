@@ -164,6 +164,8 @@ export const services: Translation<typeof en> = {
     choose: 'Dienst wählen',
     call: 'Wen anrufen',
     noCall: 'Niemand ist notiert.',
+    asOf: (at) =>
+      `So war es beim letzten Lesen, ${at}. Seither kann es sich geändert haben: Schau selbst nach.`,
     steps: {
       needs: (names) => `Schau zuerst, was er braucht: ${names}. Ohne das kann er nicht gehen.`,
       start:

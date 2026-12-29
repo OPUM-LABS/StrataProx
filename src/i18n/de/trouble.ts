@@ -96,6 +96,7 @@ export const trouble: Translation<typeof en> = {
     link: 'Zu den Backups',
     which: 'Von welchem Gast?',
     choose: 'Einen Gast wählen …',
+    goneGuest: (id) => `${id} · nur noch im Backup`,
     noBackup: 'Kein Speicher hat ein Backup dieses Gastes, soweit er gelesen wurde.',
     unread:
       'Welche Backups es gibt, wurde nicht gelesen. Die Schritte sind dieselben; die Liste siehst du in Proxmox VE.',
@@ -114,6 +115,10 @@ export const trouble: Translation<typeof en> = {
       whole: {
         label: 'Den ganzen Gast, anstelle des heutigen',
         description: 'Was er jetzt enthält, wird ersetzt.',
+      },
+      gone: {
+        label: 'Einen Gast, den es nicht mehr gibt',
+        description: 'Er wurde gelöscht. Er kommt mit seiner alten ID zurück.',
       },
     },
     steps: {
@@ -144,8 +149,34 @@ export const trouble: Translation<typeof en> = {
       stop: 'Fahr den Gast herunter. Reagiert er nicht: Stop.',
       restore:
         'Klick auf Restore. Es fragt nach, bevor es den Gast ersetzt. Starte ihn dann und schau, ob er funktioniert.',
+      reallyGone:
+        'Schau, ob er wirklich weg ist: In der Liste links steht er unter keinem Server, auch nicht unter einem, der aus ist. Ist sein Server ausgefallen, stell ihn nicht wieder her: Er kommt mit dem Server zurück, und zweimal würde er seine Daten zerstören.',
+      oldId: (id) =>
+        `Gib seine alte VM ID ein: ${id}. Lass „Unique“ aus, damit er seine Netzwerkadresse behält, und wähl den Speicher, auf dem seine Disks waren.`,
+      startGone:
+        'Klick auf Restore, warte auf TASK OK, starte dann den Gast und schau, ob er funktioniert.',
+      jobsGone:
+        'Schau, ob er wieder in seinem Backup-Job und unter HA ist: Wer einen Gast löscht, kann ihn dabei aus beidem herausnehmen.',
     },
     otherwise: 'Stattdessen eine Wiederherstellung ohne Risiko testen',
+  },
+  server: {
+    which: 'Welcher Server ist es?',
+    choose: 'Einen Server wählen …',
+    unread: 'Welche Gäste darauf laufen, wurde nicht gelesen.',
+    nothing: (host) => `Beim letzten Lesen lief auf ${host} kein Gast.`,
+    fate: {
+      stuck: 'Kommen ohne ihn nicht zurück: Ihre Disks oder Geräte sind in diesem Server',
+      byHand: 'Stehen still, bis sie jemand auf einem anderen Server startet',
+      again: 'Starten nach etwa zwei Minuten von selbst auf einem anderen Server (HA)',
+      unclear: 'Nicht bekannt, denn StrataProx weiss nicht, wo ihre Disks sind',
+    },
+    startThem: (host, to) =>
+      `Nur wenn ${host} aus und ausgesteckt ist, sonst läuft ein Gast doppelt und zerstört seine Disk. In der Shell von ${to}:`,
+    stuckText:
+      'Die, die nicht zurückkommen: Reparier den Server, oder stell sie aus einem Backup auf einem anderen wieder her.',
+    page: (host) => `Zur Seite von ${host}`,
+    replace: (host) => `${host} ist endgültig kaputt: ersetzen`,
   },
   slow: 'Stoppt er immer wieder, oder ist er langsam?',
   help: 'Etwas stimmt nicht damit',

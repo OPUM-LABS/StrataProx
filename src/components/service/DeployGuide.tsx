@@ -1,8 +1,13 @@
 import { useT } from '../../i18n/index.ts';
 import type { GuideAction, GuideStep } from '../../lib/deployGuide.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { goToGuide } from '../../lib/scroll.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { StepGuide } from '../ui/StepGuide.tsx';
+
+/** What somebody does at the machine itself. */
+const AT_THE_RACK = new Set<string>(['machines', 'silent', 'expired', 'isoAgain', 'occupied']);
 
 /** Opens the section and goes to the part of it the step is in. */
 function goTo(section: string, part?: string) {
@@ -24,6 +29,12 @@ export function DeployGuide({
   target: { section: string; part?: string };
 }) {
   const t = useT().service.deploy.guide;
+  // Several of the same model stand in the rack: which one it is only its label says.
+  const serial = useProject((x) => {
+    const node = allNodes(x.config).find((n) => n.hostname === host)?.index;
+    return AT_THE_RACK.has(action) && node ? x.servers[String(node)]?.hardware.serial : undefined;
+  });
+  const called = serial ? `${host} (${serial})` : host;
   return (
     <StepGuide
       title={t.title}
@@ -33,7 +44,7 @@ export function DeployGuide({
         label: t.steps[s.id],
         note: s.count && s.state !== 'later' ? t.count(...s.count) : undefined,
       }))}
-      now={{ title: t.now(t.actions[action].title(host)), text: t.actions[action].text }}
+      now={{ title: t.now(t.actions[action].title(called)), text: t.actions[action].text }}
       busy={['asks', 'installing', 'firstBoot', 'running'].includes(action)}
       go={() => goTo(target.section, target.part)}
       follows

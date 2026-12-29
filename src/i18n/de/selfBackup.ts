@@ -55,6 +55,8 @@ export const selfBackup: Translation<typeof en> = {
     changeText:
       'Sie gilt für neue Backups. Die vorhandenen öffnen sich nur mit der Passphrase, mit der sie erstellt wurden. Behalte die alte also so lange wie sie.',
     done: 'Die Passphrase ist festgelegt. Neue Backups werden damit verschlüsselt.',
+    doneFirst: (at) =>
+      `Die Passphrase ist festgelegt. Ab jetzt sichert sich StrataProx jede Nacht um ${at} selbst.`,
   },
   schedule: {
     title: 'Geplantes Backup',
@@ -79,8 +81,8 @@ export const selfBackup: Translation<typeof en> = {
     free: (size) => `${size} frei.`,
     beside: (n, all, size) =>
       n === all
-        ? `${all === 1 ? 'Die Datei' : `Die ${all} Dateien`} der Kunden (${size}) ${all === 1 ? 'liegt' : 'liegen'} verschlüsselt neben den Backups, im Ordner „files“, je einmal. Bewahr beides immer zusammen auf.`
-        : `${n} von ${all} Dateien der Kunden (${size}) liegen verschlüsselt neben den Backups, im Ordner „files“. Die anderen folgen heute Nacht.`,
+        ? `${all === 1 ? 'Die Datei' : `Die ${all} Dateien`} der Kunden (${size}) ${all === 1 ? 'liegt' : 'liegen'} verschlüsselt neben den Backups, im Ordner „files“, je einmal. Bewahr beides immer zusammen auf. Ein Backup von Hand hat sie in sich.`
+        : `${n} von ${all} Dateien der Kunden (${size}) liegen verschlüsselt neben den Backups, im Ordner „files“. Die anderen folgen heute Nacht. Ein Backup von Hand hat sie in sich.`,
     save: 'Speichern',
     saved: 'Gespeichert.',
     last_ok: (at) => `Letztes geplantes Backup: ${at}.`,
@@ -127,7 +129,7 @@ export const selfBackup: Translation<typeof en> = {
   files: {
     title: 'Backups',
     none: 'Es gibt noch keines.',
-    upload: 'Datei hinzufügen …',
+    upload: 'Aus einer Datei zurückspielen …',
     uploadText: 'Ein Backup von einem anderen StrataProx oder eines, das du heruntergeladen hast.',
     kinds: {
       auto: 'geplant',
@@ -241,6 +243,8 @@ export const selfBackup: Translation<typeof en> = {
     leaveOut: 'Weglassen',
     loginsNote: (at) =>
       `Noch kann sich sonst niemand hier anmelden, darum können die Logins vom ${at} zurückkommen. Lass weg, wer seither gegangen ist. Kennt jemand das Passwort von damals nicht mehr, lade die Person später neu ein.`,
+    ownNote:
+      'Dein eigener Login bleibt der, mit dem du jetzt angemeldet bist. Der Eintrag in der Authenticator-App und die Wiederherstellungscodes aus der Zeit des Backups gelten nicht mehr: Entfern sie.',
     settings: 'Einstellungen',
     setting: {
       zone: 'Zeitzone',

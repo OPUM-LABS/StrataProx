@@ -7,7 +7,8 @@ export const app: Translation<typeof en> = {
     undo: 'Rückgängig',
     undoIn: (step) => `Rückgängig in ${step}`,
     redo: 'Wiederholen',
-    nothing: 'Nichts rückgängig zu machen, seit das Projekt hier geöffnet wurde',
+    nothing:
+      'Nichts rückgängig zu machen, seit das Projekt hier geöffnet oder die Seite neu geladen wurde. Selbst gehostet findest du ältere Stände unter Projekte → Versionen dieses Projekts.',
     undoOf: (step) => `Letzte Änderung unter ${step} rückgängig machen`,
     redoOf: (step) => `Änderung unter ${step} wiederholen`,
     discard: (n) => (n === 1 ? '1 Änderung verwerfen' : `${n} Änderungen verwerfen`),

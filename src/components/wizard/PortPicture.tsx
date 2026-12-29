@@ -1,3 +1,4 @@
+import { openQuestions } from '../../engine/confirm.ts';
 import { switchWord } from '../../engine/switchNames.ts';
 import { TriangleAlert, Unplug, WandSparkles } from 'lucide-react';
 import { portCable } from '../../engine/cables.ts';
@@ -340,6 +341,11 @@ function Ports({
             plan.nics.length < 2 ? s.onePort : s.how,
           ].join(' ')}
         </p>
+        {openQuestions(config).includes('switches') && (
+          <p className="text-[13px] font-medium text-amber-800 dark:text-amber-300">
+            {s.lanes.assumed}
+          </p>
+        )}
         {/* The card of a port may stand out of the picture, which scrolls where it is narrow. */}
         <div className="relative">
           <SideScroll more={s.lanes.morePorts}>

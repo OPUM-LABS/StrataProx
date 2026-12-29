@@ -1117,6 +1117,8 @@ export const wizard: Translation<typeof en> = {
     otherSpeed: 'andere Geschwindigkeit',
     mixed: (speeds) => `${speeds} zusammen laufen mit der tiefsten Geschwindigkeit.`,
     lanes: {
+      assumed:
+        'An welchem Switch jedes Kabel steckt, ist angenommen: Die Server sagen es nicht. Trag es unter Switches ein, bevor du dich darauf verlässt.',
       names: {
         vm: 'VMs',
         management: 'Management',

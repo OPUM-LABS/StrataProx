@@ -48,6 +48,8 @@ export function useReadPlaces(machines: readonly ReadMachine[]): ReadPlaces {
     const now = placeOf(servers, machine.facts, nodes.length);
     // One that was changed and read again has to be looked at once more.
     if (now === null) return { machine, node, state: 'new' };
+    // Proxmox VE runs on it and was read since: that says more than the ISO did.
+    if (!servers[String(now)]!.bare) return { machine, node: now, state: 'taken' };
     const same = sameHardware(servers[String(now)]!, machine.facts);
     return { machine, node, state: !same ? 'changed' : now === node ? 'taken' : 'moved' };
   });

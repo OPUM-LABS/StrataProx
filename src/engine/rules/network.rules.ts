@@ -1,6 +1,6 @@
 import { switchWord } from '../switchNames.ts';
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
-import { isHomelab } from '../../model/derive.ts';
+import { isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
@@ -17,13 +17,13 @@ import {
   storageNetwork,
   switchCount,
 } from '../switchFailure.ts';
-import { canVlan, letterOf } from '../../model/switches.ts';
+import { canVlan, letterOf, networkSwitches, switchId } from '../../model/switches.ts';
 import { oobPlan } from '../oobPlan.ts';
 import { roomLinkGap, roomLinks } from '../roomLinks.ts';
-import { cableName, switchFaces } from '../switchFaces.ts';
+import { cableName, slowLinks, slowPorts, switchFaces } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
-import type { TrafficRole } from '../../model/schema.ts';
+import type { NicSpeed, TrafficRole } from '../../model/schema.ts';
 import { besideCorosync, movedToCorosync } from '../portPlan.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../../model/inactive.ts';
@@ -692,6 +692,56 @@ export const networkRules: Rule[] = [
           ports.switches.length,
         ),
         inputs: { needed, available: ports.available },
+      };
+    },
+  },
+  {
+    // The drawing marks each of them; who does not open it would order the parts all the same.
+    id: 'network.slow-switch-ports',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.portsPerSwitch',
+    docs: DOCS.bond,
+    evaluate: ({ config, t, locale }): RuleHit | null => {
+      if (!config.switchFaces) return null;
+      const faces = switchFaces(config, planNetwork(config), {}, locale);
+      const slow = slowPorts(faces);
+      const links = slowLinks(faces);
+      if (slow.length + links.length === 0) return null;
+      const r = t.network['network.slow-switch-ports'];
+      const speed = (s: NicSpeed) => MESSAGES[locale].common.num(NIC_SPEED_LABEL[s]);
+      return {
+        severity: 'warning',
+        title: r.title(slow.length + links.length),
+        detail: r.detail(slow.length > 0, links.length > 0),
+        items: [...slow, ...links].map(({ face, port }) => ({
+          name: r.port(face.title, port.label, cableName(port.cable!), speed(port.speed), port.slow ? speed(port.cable!.speed!) : null), // prettier-ignore
+        })),
+        inputs: {
+          ports: [...slow, ...links].map((x) => `${x.face.id}/${x.port.number}`).join(','),
+        },
+      };
+    },
+  },
+  {
+    id: 'network.switch-alone',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.portsPerSwitch',
+    docs: DOCS.bond,
+    evaluate: ({ config, t, locale }): RuleHit | null => {
+      const switches = networkSwitches(config).map(switchId);
+      if (switches.length < 3) return null;
+      const alone = switchFaces(config, planNetwork(config), {}, locale).filter(
+        (f) => switches.includes(f.id) && f.cables.length === 0,
+      );
+      if (alone.length === 0) return null;
+      const r = t.network['network.switch-alone'];
+      return {
+        severity: 'warning',
+        title: r.title(alone.map((f) => f.title).join(', ')),
+        detail: r.detail,
+        inputs: { switches: alone.map((f) => f.id).join(',') },
       };
     },
   },

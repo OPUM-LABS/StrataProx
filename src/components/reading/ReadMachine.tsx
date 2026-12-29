@@ -102,6 +102,16 @@ export function ReadMachine({
                   .filter(Boolean)
                   .join(' · ')}
           </p>
+          {data.some((d) => d.used) && (
+            <p className="text-[13px] font-medium text-amber-800 dark:text-amber-300">
+              {m.oldData(
+                data
+                  .filter((d) => d.used)
+                  .map((d) => d.name)
+                  .join(', '),
+              )}
+            </p>
+          )}
           {facts.raid?.map((r) => (
             <span key={r.state} className="mt-1 block">
               <RaidMark raid={r} />

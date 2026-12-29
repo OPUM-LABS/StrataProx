@@ -45,10 +45,11 @@ describe('how the cluster is', () => {
     });
     const o = operationOf({ config, servers }, NOW, 'en');
     expect(problemsOf(o).map((l) => l.text)).toEqual([
+      // What is broken comes before what is missing.
+      'Ceph is not healthy: HEALTH_ERR',
       expect.stringMatching(/^pve1: the last backup failed/),
       expect.stringMatching(/^pve2: the last backup failed/),
       expect.stringMatching(/^pve3: the last backup failed/),
-      'Ceph is not healthy: HEALTH_ERR',
     ]);
     expect(operationOf({ config, servers }, NOW + 3 * 86_400_000, 'en').stale).toBe(true);
     expect(operationOf({ config, servers: {} }, NOW, 'en')).toEqual({

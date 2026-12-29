@@ -1,0 +1,105 @@
+import { useMemo, useState } from 'react';
+import { serverLoss, takeOverCommands, type LostGuest } from '../../engine/serverLoss.ts';
+import { useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { inputClass } from '../ui/Field.tsx';
+import { Commands } from '../ui/Commands.tsx';
+import { useServerViews } from './useServerViews.ts';
+
+const link =
+  'font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+
+/** Which guests of a server come back without it, by themselves or by hand, and which do not. */
+export function ServerLoss({ node, commands = false }: { node: number; commands?: boolean }) {
+  const t = useT().trouble.server;
+  const config = useProject((s) => s.config);
+  const guests = useProject((s) => s.guests);
+  const views = useServerViews();
+  const s = views.find((v) => v.node === node);
+  const loss = useMemo(
+    () => (s?.guests ? serverLoss(config, guests, s.guests) : null),
+    [config, guests, s],
+  );
+  const to = views.find((v) => v.node !== node)?.host;
+  if (!s) return null;
+  if (!loss) return <p className="text-sm">{t.unread}</p>;
+  const all = [...loss.stuck, ...loss.byHand, ...loss.again, ...loss.unclear];
+  if (all.length === 0) return <p className="text-sm">{t.nothing(s.host)}</p>;
+  const names = (list: readonly LostGuest[]) =>
+    list.map((g) => (g.on.length > 0 ? `${g.name} (${g.on.join(', ')})` : g.name)).join(', ');
+  const rows = [
+    ['stuck', loss.stuck],
+    ['byHand', loss.byHand],
+    ['again', loss.again],
+    ['unclear', loss.unclear],
+  ] as const;
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <dl className="flex flex-col gap-2">
+        {rows
+          .filter(([, list]) => list.length > 0)
+          .map(([id, list]) => (
+            <div key={id}>
+              <dt
+                className={
+                  id === 'stuck' ? 'font-semibold text-red-700 dark:text-red-400' : 'font-semibold'
+                }
+              >
+                {t.fate[id]}
+              </dt>
+              <dd className="wrap-anywhere">{names(list)}</dd>
+            </div>
+          ))}
+      </dl>
+      {commands && loss.byHand.length > 0 && to && (
+        <div>
+          <p className="font-medium">{t.startThem(s.host, to)}</p>
+          <Commands text={takeOverCommands(s.host, to, loss.byHand)} />
+        </div>
+      )}
+      {commands && loss.stuck.length > 0 && <p>{t.stuckText}</p>}
+    </div>
+  );
+}
+
+/** On the emergency page: first which server, then what that means and what to do for its guests. */
+export function LostServer({ node: given }: { node?: number | undefined }) {
+  const t = useT().trouble.server;
+  const views = useServerViews();
+  const [node, setNode] = useState<number | null>(given ?? null);
+  if (views.length < 2) return null;
+  const host = views.find((v) => v.node === node)?.host;
+  return (
+    <div className="flex flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-950">
+      <label className="flex w-fit max-w-full flex-col gap-1 text-sm font-medium">
+        {t.which}
+        <select
+          value={node ?? ''}
+          onChange={(e) => setNode(e.target.value ? Number(e.target.value) : null)}
+          className={`${inputClass} w-auto! font-normal`}
+        >
+          <option value="">{t.choose}</option>
+          {views.map((v) => (
+            <option key={v.node} value={v.node}>
+              {v.host}
+            </option>
+          ))}
+        </select>
+      </label>
+      {node !== null && host && (
+        <>
+          <ServerLoss node={node} commands />
+          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <a href={toHash({ view: 'servers', node })} className={link}>
+              {t.page(host)}
+            </a>
+            <a href={toHash({ view: 'change', repair: { kind: 'server', node } })} className={link}>
+              {t.replace(host)}
+            </a>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

@@ -177,6 +177,12 @@ describe('the guide through a deployment', () => {
     expect(isoAgain(machine(1, { ...installed, lastSeen: ago(9) }), NOW)).toBe(false);
     expect(isoAgain(again, NOW + 20 * 60_000)).toBe(false);
     expect(isoAgain(machine(1, { lastSeen: ago(1) }), NOW)).toBe(false);
+    // What ran on it since then ran from its disk: the ISO is out of the way.
+    const after = [{ server: 1, result: 'ok', end: ago(0.5) }] as unknown as DeployRun[];
+    expect(isoAgain(again, NOW, after)).toBe(false);
+    const before = [{ server: 1, result: 'ok', end: ago(5) }] as unknown as DeployRun[];
+    expect(isoAgain(again, NOW, before)).toBe(true);
+    expect(isoAgain(again, NOW, [{ ...after[0]!, server: 2 }])).toBe(true);
   });
 
   it('knows the machines an installation from the ISO left behind', () => {

@@ -230,6 +230,23 @@ describe('restoring StrataProx', { timeout: 60_000 }, () => {
     expect(new Backups(one.dir).plan.key?.id).toBe(old.backups.plan.key?.id);
   });
 
+  it('gives a project its number back, also when an empty one took it meanwhile', async () => {
+    const then = old.customers.numberOf('projects', P1);
+    old.customers.numberAll('projects', [P1]);
+    const number = old.customers.numberOf('projects', P1);
+    expect(number).not.toBe('');
+    file = join(live, 'backups', await old.backups.make('manual'));
+    await anew();
+    // The first page begins with an empty project, which gets the first number.
+    const empty = '99999999-aaaa-4bbb-8ccc-000000000009';
+    one.projects.save(empty, null, serializeProject(createDefaultProject(new Date(now))));
+    one.customers.setNumber('projects', empty, number, () => false);
+    await one.take(restoreDefaults(one.view(), 'merge'));
+    expect(one.customers.numberOf('projects', P1)).toBe(number);
+    expect(one.customers.numberOf('projects', empty)).not.toBe(number);
+    expect(then === '' || then === number).toBe(true);
+  });
+
   it('never brings an old password back beside logins that are in use', async () => {
     await later();
     // Since then: Eva has another password and only looks, Max has left, Ida has come.

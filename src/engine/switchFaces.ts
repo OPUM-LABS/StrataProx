@@ -396,6 +396,21 @@ export function switchFaces(
 /** `pve1 eno1`: a cable in one word, for lists and screen readers. */
 export const cableName = (c: Plugged): string => [c.device, c.port].filter(Boolean).join(' ');
 
+/** Ports that are slower than what is plugged into them. */
+export const slowPorts = (faces: readonly SwitchFace[]) =>
+  faces.flatMap((face) => face.ports.filter((p) => p.slow).map((port) => ({ face, port })));
+
+/** Cables between two switches in a slow port, while one as fast as the servers need is free. */
+export const slowLinks = (faces: readonly SwitchFace[]) =>
+  faces.flatMap((face) => {
+    const gbps = (p: FacePort) => NIC_SPEED_GBPS[p.speed];
+    const most = Math.max(0, ...face.cables.filter((c) => c.of === 'server' && c.speed).map((c) => NIC_SPEED_GBPS[c.speed!])); // prettier-ignore
+    const free = Math.max(0, ...face.ports.filter((p) => !p.cable).map(gbps));
+    return face.ports
+      .filter((p) => p.cable?.of === 'peer' && gbps(p) < Math.min(most, free))
+      .map((port) => ({ face, port }));
+  });
+
 export const portsInUse = (f: SwitchFace): number => f.ports.filter((p) => p.cable).length;
 
 /** Where everything is now: written down once the user moves something, so that nothing else goes. */

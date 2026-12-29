@@ -16,6 +16,7 @@ import {
   transceiver,
   type Cable,
   portsForPaths,
+  portSpeeds,
 } from './cables.ts';
 import { csvFile } from '../lib/csv.ts';
 import {
@@ -40,7 +41,7 @@ import { roomLinks } from './roomLinks.ts';
 import { rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan, switchTitle, type SwitchPorts } from './switchPortPlan.ts';
-import { actsAsOneWith, onlyForMaintenance } from '../model/switches.ts';
+import { actsAsOneWith, letterOf, onlyForMaintenance } from '../model/switches.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
 import {
   dualHomed,
@@ -331,6 +332,15 @@ export function billOfMaterials(
   /** Those the servers are plugged into by themselves are alike; further ones stand for themselves. */
   const alike = portPlan.switches.filter((s) => s.index < 2);
   const swCount = alike.length;
+  /** The ports somebody entered: what the switch has or is to have, whatever is plugged in. */
+  const entered = (index: number, named: boolean): string[] => {
+    const all = portSpeeds(config, index) ?? [];
+    if (all.length === 0) return [];
+    const counts = new Map<NicSpeed, number>();
+    for (const s of all) counts.set(s, (counts.get(s) ?? 0) + 1);
+    const ports = [...counts].map(([s, n]) => `${n} × ${speed(s)}`).join(', ');
+    return [t.switchEntered(named ? letterOf(config, index) : null, ports)];
+  };
   const runs = cableRuns(config, plan);
   if (plan.links.some((l) => !l.purposes.includes('unused'))) {
     const refs = nodes.map(
@@ -378,6 +388,7 @@ export function billOfMaterials(
         ...(others ? [t.switchOthers(others, swCount)] : []),
         ...(oobMost ? [t.oobPorts(oobMost)] : []),
         t.switchUplinks,
+        ...alike.flatMap((s) => entered(s.index, swCount > 1)),
       ].join('; '),
     );
     for (const sw of portPlan.switches.filter((s) => s.index >= 2)) {
@@ -394,6 +405,7 @@ export function billOfMaterials(
           ...(devices((i) => i === sw.index) ? [t.switchOthers(devices((i) => i === sw.index), 1)] : []), // prettier-ignore
           ...(sw.oob ? [t.oobPorts(sw.oob)] : []),
           t.switchUplinks,
+          ...entered(sw.index, false),
         ].join('; '),
       );
     }

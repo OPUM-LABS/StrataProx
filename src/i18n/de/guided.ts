@@ -206,13 +206,13 @@ export const guided: Translation<typeof en> = {
     work: 'Deine Arbeit',
     now: {
       title: 'Mach deine Arbeit am Server',
-      text: 'Er ist leer. Niemand merkt, wenn er aus ist.',
+      text: 'Schau nochmals, dass kein Gast mehr darauf läuft: Dann merkt niemand, wenn er aus ist.',
       full: 'Darauf liefen noch Gäste. Schau nach, bevor du ihn ausschaltest.',
     },
     stillText: (names) =>
       `Diese liefen noch darauf, als du weitergingst: ${names}. Beim Ausschalten bleiben sie sofort stehen, oder HA startet sie anderswo neu. Geh einen Schritt zurück, oder verschieb sie zuerst von Hand.`,
     workText: [
-      'Seine Gäste sind weg, er darf jetzt also neu starten oder aus sein.',
+      'In der Weboberfläche hat unter diesem Server kein Gast einen grünen Pfeil. Dann darf er neu starten oder aus sein. Was auf seinen eigenen Disks liegt, etwa ein freigegebener Ordner, ist so lange weg, wie er aus ist.',
       'Schalte ihn mit dem Befehl unten aus, nicht am Netzschalter. Mach dann deine Arbeit.',
       'Schalte ihn wieder ein und warte, bis seine Weboberfläche antwortet.',
     ],
@@ -222,7 +222,8 @@ export const guided: Translation<typeof en> = {
       text: 'Bring die letzten Dinge in Ordnung.',
     },
     finish: 'Die Wartung abschliessen',
-    finishText: 'Die Gäste sind, wo sie waren. Sonst ist nichts zu tun.',
+    finishText:
+      'Schau in der Weboberfläche, ob die Gäste wieder sind, wo sie waren. Ging oben ein Schritt nicht durch, mach ihn von Hand, bevor du abschliesst.',
   },
   updates: {
     title: 'Updates einspielen',

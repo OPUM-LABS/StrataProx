@@ -953,6 +953,7 @@ export const guests = {
       'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk, pool, start at boot, HA and the swap of containers.',
     readAt: (date: string) => `As of ${date}`,
     none: 'Every guest on the servers is in the project.',
+    templates: (names: string) => `Templates are no guests and not counted: ${names}.`,
     partial: 'Not every planned server has been read yet.',
     unknownTitle: 'On the servers, but not in the project',
     adopt: 'Take over',

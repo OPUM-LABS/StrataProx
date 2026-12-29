@@ -1306,6 +1306,9 @@ export const service: Translation<typeof en> = {
       titleIso: 'Server installieren und einrichten',
       text: 'Jeder Schritt prüft zuerst auf dem Server selbst, dass dieser weiterhin keine Gäste hat und in keinem anderen Cluster ist.',
       notConnected: 'Nicht verbunden',
+      serial: (serial) => `Seriennummer ${serial}`,
+      dryAgain:
+        'Der Plan hat sich seit dem Probelauf geändert, darum wiederholt ihn StrataProx jetzt. Drück danach noch einmal auf den Knopf.',
       connected: (fingerprint) => `Verbunden, ${fingerprint}`,
       noAccess: (fingerprint) => `Nicht verbunden, Fingerabdruck bestätigt: ${fingerprint}`,
       connect: 'Verbinden',
@@ -1793,6 +1796,9 @@ export const service: Translation<typeof en> = {
     recovery: 'Wiederherstellungscode, statt des Codes',
     qr: 'QR-Code für die Authenticator-App',
     finish: 'Fertigstellen',
+    hadBackup:
+      'StrataProx ging verloren, und du hast ein Backup? Richte zuerst diese Anmeldung ein; die Seite danach führt zum Backup.',
+    invited: 'Ich wurde eingeladen und melde mich zum ersten Mal an',
     lost: 'Passwort oder Authenticator verloren?',
     lostText:
       'Führe das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',

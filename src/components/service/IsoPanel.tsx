@@ -1,3 +1,4 @@
+import { STORAGE_PREFIX } from '../../lib/appInfo.ts';
 import { isoUrlProblem, withHttps } from '../../lib/isoUrl.ts';
 import { CircleCheck, Download, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -26,6 +27,8 @@ const gb = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
 /** As Button's secondary look, for the label that opens the file chooser. */
 const fileButton =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800';
+
+const URL_KEY = `${STORAGE_PREFIX}:install-url`;
 
 /**
  * The one installer ISO, built by the service (v2.0 item 6): no Proxmox or Debian machine and
@@ -57,7 +60,9 @@ export function IsoPanel({
   const [edited, setEdited] = useState<string | null>(null);
   // One that only this computer reaches, or without encryption, is no use to a new server.
   const here = isoUrlProblem(window.location.origin) === null ? window.location.origin : '';
-  const typed = edited ?? (installAddress ? `https://${installAddress}` : here);
+  // What worked for the last project saves typing it again.
+  const before = localStorage.getItem(URL_KEY) ?? '';
+  const typed = edited ?? (installAddress ? `https://${installAddress}` : here || before);
   const url = withHttps(typed);
   const setUrl = setEdited;
   // As in the built one, until changed here.
@@ -277,7 +282,9 @@ export function IsoPanel({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (source) void act(() => buildIso(source.name, base, vlan ? Number(vlan) : null, of));
+            if (!source) return;
+            localStorage.setItem(URL_KEY, base);
+            void act(() => buildIso(source.name, base, vlan ? Number(vlan) : null, of));
           }}
         >
           <div className="flex flex-wrap items-end gap-3">

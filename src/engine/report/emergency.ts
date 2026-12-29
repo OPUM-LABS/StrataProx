@@ -1,3 +1,4 @@
+import { dataPools } from '../poolRepair.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
@@ -96,8 +97,11 @@ export function contacts(c: Context): Block[] {
         place('passwords'),
         ...(plan.derived.usesPbs && config.backup.encrypt ? [place('backupKey')] : []),
         place('spare'),
+        // Only whoever has a StrataProx of their own can lose it.
+        ...(places.strataprox?.trim() ? [place('strataprox')] : []),
       ]),
     ),
+    ...(places.strataprox?.trim() ? [text(t.strataproxLost)] : []),
   ];
 }
 
@@ -153,6 +157,9 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   const cluster = isCluster(c);
   const ha = withHa(c);
   const ceph = hasCeph(config);
+  const pools = dataPools(Object.values(c.project.servers ?? {})).map(
+    (p) => `${p.name} (${p.host})`,
+  );
   const out: Block[] = [];
   const add = (name: string, items: (string | false)[]) => {
     const text1 = happens.get(name);
@@ -201,7 +208,9 @@ export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[]
   if (happens.has(f.dataDisk))
     add(
       f.dataDisk,
-      ceph ? [t.osdFind, t.osdWait, t.oneDisk] : [t.zfsFind, t.zfsReplace, t.oneDisk],
+      ceph
+        ? [t.osdFind, t.osdWait, t.oneDisk, pools.length > 0 && t.poolBeside(pools.join(', '))]
+        : [t.zfsFind, t.zfsReplace, t.oneDisk],
     );
   if (storage.bootDisk === 'zfs-mirror' && !c.open.has('bootDisk'))
     add(f.systemDisk, [t.bootFind, t.bootReplace]);

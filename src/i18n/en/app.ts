@@ -7,7 +7,8 @@ export const app = {
     /** The last edit was made on another page: it says so before anybody clicks. */
     undoIn: (step: string) => `Undo in ${step}`,
     redo: 'Redo',
-    nothing: 'Nothing to undo since the project was opened here',
+    nothing:
+      'Nothing to undo since the project was opened here, or the page loaded again. Self-hosted, older states are under Projects → Versions of this project.',
     undoOf: (step: string) => `Undo the last change under ${step}`,
     redoOf: (step: string) => `Make the change under ${step} again`,
     discard: (n: number) => (n === 1 ? 'Discard 1 change' : `Discard ${n} changes`),

@@ -14,7 +14,7 @@ import { ssdClasses } from '../../engine/ssdWear.ts';
 import { mainSpace, mainStorageLabel } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
-import { isHomelab, roomName } from '../../model/derive.ts';
+import { isHomelab, ramSpan, roomName } from '../../model/derive.ts';
 import { bootDiskGb, planStorages, storageDetails } from '../../model/extraStorage.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
@@ -283,7 +283,7 @@ export function sectionInfos(
     ),
     compute:
       compute.coresPerSocket && compute.ramPerNodeGb
-        ? s.compute(compute.socketsPerNode, compute.coresPerSocket, compute.ramPerNodeGb)
+        ? s.compute(compute.socketsPerNode, compute.coresPerSocket, ramSpan(config))
         : s.notGiven,
     load: join(
       compute.plannedRamGb > 0 && `${num(formatGb(compute.plannedRamGb))} RAM`,

@@ -149,7 +149,8 @@ export const unknownOf = ({ backups, health }: Operation): CheckLine[] =>
 
 /** What a read finds wrong, and nothing is proven by an old one. */
 export const problemsOf = ({ backups, health }: Operation): CheckLine[] =>
-  [...backups, ...health].filter((l) => l.state === 'fail');
+  // What is broken comes before what is missing.
+  [...health, ...backups].filter((l) => l.state === 'fail');
 
 /** Warnings about the running servers: worn SSDs, failed services, a version at its end. */
 export const liveWarnings = (findings: readonly Finding[]): Finding[] =>

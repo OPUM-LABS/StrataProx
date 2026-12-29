@@ -101,6 +101,11 @@ export const lineHelp: Translation<typeof en> = {
       means: 'Ein Job nennt diese Gäste, aber kein Speicher hat ein Backup von ihnen.',
       todo: 'Starte den Job einmal mit „Run now“ und schau ins Protokoll. Bei einem neuen Gast reicht es, den nächsten Lauf abzuwarten.',
     },
+    storedLate: {
+      means:
+        'Der Job lief ohne sie, oder er wurde bei ihnen nicht fertig. Passiert jetzt etwas, ist mehr als ein Tag ihrer Arbeit weg.',
+      todo: 'Öffne seinen letzten Lauf unter Rechenzentrum → Backup und schau, was dort zu ihnen steht. Mach dann jetzt ein Backup von ihnen, damit es nicht nur auf heute Nacht ankommt.',
+    },
     storedOld: {
       means: 'Mindestens ein Lauf ist ausgefallen. Was sich seither geändert hat, wäre verloren.',
       todo: 'Ist der Gast noch im Job, und läuft der Job noch? Dann starte ihn mit „Run now“.',

@@ -148,6 +148,7 @@ describe('after a change', () => {
       ...{ state: 'running', inUse: true, begun: true, problems: [], warnings: [], rounds: [] },
       ...{ readAt: NOW.toISOString(), doubt: false, design: [], failed: false, due: 0 },
       ...{ planLeft: false, loss: { open: 0, total: 9 }, refile: 'A fourth server' },
+      counts: { critical: 0, warning: 0 },
     };
     expect(homeOfProject(input).next).toEqual({ kind: 'refile', change: 'A fourth server' });
     expect(homeOfProject({ ...input, refile: undefined }).next).toBeNull();

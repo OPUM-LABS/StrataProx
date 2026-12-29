@@ -166,6 +166,8 @@ export const services = {
     choose: 'Choose a service',
     call: 'Whom to call',
     noCall: 'Nobody is noted.',
+    asOf: (at: string) =>
+      `That was so at the last read, ${at}. It can have changed since: look at it itself.`,
     steps: {
       needs: (names: string) =>
         `Look first at what it needs: ${names}. Without it, it cannot work.`,

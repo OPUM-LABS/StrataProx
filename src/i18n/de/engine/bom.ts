@@ -71,6 +71,8 @@ export const bom: Translation<typeof en> = {
   switchCopper: (n) =>
     `${n} davon sind Kupfer (RJ45): Nimm einen Switch, der auch solche Ports hat, ein Kupfermodul für jeden, oder leg sie auf einen anderen Switch, der sie hat (Netzwerk → Server-Ports)`,
   switchUplinks: 'dazu Uplinks',
+  switchEntered: (letter, ports) =>
+    `eingetragene Ports${letter ? ` von Switch ${letter}` : ''}: ${ports}`,
   copper: (cat) => `Patchkabel RJ45 Cat ${cat}`,
   dac: (plug, speed) => `DAC-Kabel ${plug}, ${speed}`,
   aoc: (plug, speed) => `Aktives optisches Kabel (AOC) ${plug}, ${speed}`,

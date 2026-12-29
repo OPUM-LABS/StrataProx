@@ -151,7 +151,7 @@ describe('the inventory', () => {
     };
     const md = part(reportMarkdown(report(p, 'design')), 'Inventory');
     expect(md).toMatch(/\*\*pve1\*\* \| Dell Inc\. R660 \| S11 \| 2× Xeon \| 256 GB \| 2\.1\.5/);
-    expect(md).toMatch(/S64HNE0T \| 3\.84 TB \| NVMe SSD \| in use \| 12 %/);
+    expect(md).toMatch(/S64HNE0T \| 3\.84 TB \| NVMe SSD \| Ceph \| 12 %/);
     expect(md).toContain('NVIDIA GeForce RTX 3090');
     // The sound of the graphics card is no card of its own.
     expect(md).not.toContain('NVIDIA Audio');

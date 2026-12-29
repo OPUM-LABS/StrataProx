@@ -436,6 +436,7 @@ export function RestoredPanel({ done, onClose }: { done: RestoreDone; onClose: (
             <p className="mt-1">{t.invitedUntil(shown.at(done.invited[0]!.until))}</p>
           </div>
         )}
+        <p className="max-w-prose text-sm">{t.ownNote}</p>
         <div className="flex flex-wrap gap-2">
           {counts.projects > 0 && (
             <Button variant="primary" onClick={() => openPage({ view: 'projects' })}>

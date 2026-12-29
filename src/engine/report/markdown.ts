@@ -65,7 +65,8 @@ function block(b: Block, chapterLevel: number, picture: string): string {
   }
 }
 
-export function reportMarkdown(report: Report): string {
+/** `alone`: the file goes out without the pictures beside it, so it must not point to them. */
+export function reportMarkdown(report: Report, alone = false): string {
   const f = report.footer;
   return (
     [
@@ -75,7 +76,9 @@ export function reportMarkdown(report: Report): string {
       ...report.intro.map((p) => line(escape(p))),
       ...report.chapters.flatMap((c) => [
         `## ${escape(c.title)}`,
-        ...c.blocks.map((b) => block(b, 2, report.diagramFile)),
+        ...c.blocks
+          .filter((b) => !alone || (b.kind !== 'diagram' && b.kind !== 'picture'))
+          .map((b) => block(b, 2, report.diagramFile)),
       ]),
       '---',
       f.madeBy && `${f.madeBy} [${f.org}](${f.orgUrl})`,

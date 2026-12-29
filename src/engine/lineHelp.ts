@@ -29,6 +29,7 @@ export const LINE_HELP = {
   backupFailed: 'today',
   storedNone: 'today',
   storedOld: 'today',
+  storedLate: 'today',
   storedNowhere: 'today',
   storedDamaged: 'today',
   storeGone: 'now',

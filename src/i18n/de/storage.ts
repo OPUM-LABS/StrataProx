@@ -372,6 +372,10 @@ export const storage: Translation<typeof en> = {
     usedBy: (names) => `Gebraucht von ${names}.`,
     noBackupText:
       'Die Backup-Jobs von Proxmox VE lassen diese Ordner aus: Sichere sie auf einem anderen Weg.',
+    unclear: (disks) =>
+      `Auf diesen ist etwas, aber der Lesevorgang sagt nicht was. Schau nach, bevor du sie brauchst oder ausbaust (\`lsblk -f\`): ${disks}`,
+    unclearDisk: (host, name, model, serial) =>
+      `${host} ${[name, model, serial].filter(Boolean).join(', ')}`,
     unused: (disks) => `Nicht gebraucht, soweit man es sieht: ${disks}`,
     readAgain:
       'Lies die Server neu aus: Dann erscheint jeder mit seinen echten Disks und seinen ZFS-Pools.',

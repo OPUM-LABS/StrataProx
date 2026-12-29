@@ -271,7 +271,9 @@ export function DocsView() {
                 <ExportLine icon={ClipboardCopy} title={d.copy} text={d.copyText}>
                   <Button
                     onClick={() =>
-                      void copyHtml(reportHtml(report), reportMarkdown(report)).then(finish('copy'))
+                      void copyHtml(reportHtml(report), reportMarkdown(report, true)).then(
+                        finish('copy'),
+                      )
                     }
                   >
                     {copied('copy') ?? d.copyFormatted}
@@ -285,7 +287,7 @@ export function DocsView() {
                     onClick={() =>
                       downloadText(
                         documentName(name, report, 'md'),
-                        reportMarkdown(report),
+                        reportMarkdown(report, true),
                         'text/markdown',
                       )
                     }

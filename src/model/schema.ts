@@ -734,6 +734,8 @@ export const NetworkSchema = z.object({
     .array(PortLinkSchema)
     .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
     .optional(),
+  /** Read from the servers: a NAS or SAN and Ceph use different ports, which the plan shows as one. */
+  storageApart: z.literal(true).optional(),
   /** Ports that have no cable on purpose, by node number (model/noCable.ts). */
   noCable: z
     .record(NodeKeySchema, z.array(PortRefSchema).max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP))
@@ -1907,7 +1909,7 @@ export type SecurityFramework = (typeof SECURITY_FRAMEWORKS)[number];
 /** Who is asked for on the emergency sheet; others are entered with what they do. */
 export const HELPERS = ['responsible', 'deputy', 'partner', 'maker'] as const;
 export type Helper = (typeof HELPERS)[number];
-export const HELP_PLACES = ['passwords', 'backupKey', 'spare'] as const;
+export const HELP_PLACES = ['passwords', 'backupKey', 'spare', 'strataprox'] as const;
 export type HelpPlace = (typeof HELP_PLACES)[number];
 export const MAX_OTHER_HELP = 6;
 const helpText = (max: number) =>

@@ -624,7 +624,9 @@ function Started({
             elsewhere={state.runs[0] !== undefined && state.runs[0].server !== s.index}
             starting={state.open ? firstStart(s.index, machines, checked) : 0}
             fromIso={machines.some((m) => m.assigned?.server === s.index && m.reported !== null)}
-            isoIn={machines.some((m) => m.assigned?.server === s.index && isoAgain(m, checked))}
+            isoIn={machines.some(
+              (m) => m.assigned?.server === s.index && isoAgain(m, checked, state.runs),
+            )}
             gone={gone.has(s.index)}
             keyMissing={machines.some((m) => m.assigned?.server === s.index && m.keyMissing)}
             dim={anyNext && !progress[i]!.next}
@@ -911,6 +913,20 @@ function ServerCard({
     await sent();
     return runStep(s.index, id, projectNow(), locale, apply);
   };
+  /** On the label of the machine it was read from: who stands at the rack needs that, not the name. */
+  const serial = useProject((x) => x.servers[String(s.index)]?.hardware.serial);
+  /** The step whose dry run was repeated, as the plan had changed since the last one. */
+  const [again, setAgain] = useState<DeployStep | null>(null);
+  const startReal = async (id: DeployStep) => {
+    setAgain(null);
+    try {
+      return await start(id, true);
+    } catch (e) {
+      if (!(e instanceof ServiceFailure && e.code === 'dryFirst')) throw e;
+      setAgain(id);
+      return start(id);
+    }
+  };
   /** What answers at its address is an older installation of this machine: take that one. */
   const keepOld = () => {
     setScanning(true);
@@ -955,7 +971,7 @@ function ServerCard({
   const member =
     !backup &&
     (first
-      ? p.stage !== 'create' && p.stage !== 'setup' && cluster !== ''
+      ? p.stage !== 'connect' && p.stage !== 'create' && p.stage !== 'setup' && cluster !== ''
       : isMember(runs, s.index) === true);
   /** Servers whose name was typed to erase a disk, by the run that asked. */
   const [named, setNamed] = useState<string[]>([]);
@@ -983,11 +999,16 @@ function ServerCard({
           onClick={() =>
             window.confirm(
               (id === 'cluster' ? withOld : String)(t.servers.confirm(applyLabel, s.hostname)),
-            ) && void act(() => start(id, true))
+            ) && void act(() => startReal(id))
           }
         >
           {applyLabel}
         </Button>
+      )}
+      {again === id && !spins(id, true) && (
+        <p role="status" className="basis-full text-sm font-medium">
+          {t.servers.dryAgain}
+        </p>
       )}
     </>
   );
@@ -1051,6 +1072,7 @@ function ServerCard({
           <h3 className="font-mono text-sm font-semibold">
             {backup && !s.named ? s.address : `${s.hostname} · ${s.address}`}
           </h3>
+          {serial && !connected && <p className="text-xs">{t.servers.serial(serial)}</p>}
           <p className="text-xs break-all text-slate-600 dark:text-slate-400">
             {connected
               ? t.servers.connected(s.fingerprint!)

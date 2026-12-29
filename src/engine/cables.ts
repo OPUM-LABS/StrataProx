@@ -195,7 +195,7 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
 }
 
 /** The speed of each port of a switch, in their order; null while nobody has said them. */
-function portSpeeds(config: ProjectConfig, index: number): NicSpeed[] | null {
+export function portSpeeds(config: ProjectConfig, index: number): NicSpeed[] | null {
   const face = config.switchFaces?.faces[switchId(index)];
   if (!face) return null;
   const all = face.groups.flatMap((g) => Array.from({ length: g.count }, () => g.speed));

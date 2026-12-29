@@ -2,7 +2,7 @@ import { useT } from '../../i18n/index.ts';
 import { isInUse } from '../../lib/inUse.ts';
 import { readsBare } from '../../lib/service.ts';
 import { keepPlace } from '../../lib/scroll.ts';
-import { keptAs, SERVER_STATES, serverState } from '../../lib/serverState.ts';
+import { allInstalled, keptAs, SERVER_STATES, serverState } from '../../lib/serverState.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { VmIdRangeSchema, type VmIdRange } from '../../model/schema.ts';
 import { isHomelab } from '../../model/derive.ts';
@@ -44,7 +44,8 @@ export function BasicsSection() {
   const there = useProject(isInUse);
   const updateMeta = useProject((s) => s.updateMeta);
   const updateInstall = useProject((s) => s.updateInstall);
-  const state = serverState(config);
+  const installed = useProject((s) => allInstalled(s.config, s.servers));
+  const state = installed ? 'installed' : serverState(config);
   return (
     <FormSection id="purpose" title={t.wizard.guide.titles.purpose}>
       <div className="divide-y divide-slate-200 rounded-sm border border-slate-300 bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">

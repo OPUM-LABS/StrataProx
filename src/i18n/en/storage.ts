@@ -368,6 +368,10 @@ export const storage = {
     usedBy: (names: string) => `Used by ${names}.`,
     noBackupText:
       'The backup jobs of Proxmox VE leave these folders out: back them up another way.',
+    unclear: (disks: string) =>
+      `Something is on these, but the read does not say what. Look before you use or remove them (\`lsblk -f\`): ${disks}`,
+    unclearDisk: (host: string, name: string, model: string, serial: string) =>
+      `${host} ${[name, model, serial].filter(Boolean).join(', ')}`,
     unused: (disks: string) => `Not used, as far as the read tells: ${disks}`,
     readAgain:
       'Read the servers again: then each one is shown with its real disks and its ZFS pools.',

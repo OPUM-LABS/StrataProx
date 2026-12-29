@@ -80,6 +80,8 @@ export type Verdict = SwitchVerdict | 'restart';
 export interface FailureSim {
   scenario: FailureScenario;
   verdict: Verdict;
+  /** The whole cluster stands still, not only some services. */
+  everything?: true;
   effects: FailureEffect[];
   /** State of every uplink, cluster-wide (only a switch failure changes these). */
   links: Record<string, LinkState>;
@@ -94,6 +96,8 @@ export const sameScenario = (a: FailureScenario | null | undefined, b: FailureSc
 
 const RESTARTS = { restarts: true } as const;
 const CUTS = { cuts: true } as const;
+/** The cluster stops as a whole. */
+const ALL = { all: true } as const;
 
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 
@@ -120,6 +124,7 @@ function finish(
   return {
     scenario,
     verdict,
+    ...(effects.some((e) => e.all) && { everything: true as const }),
     effects: [...effects].sort((a, b) => RANK[a.severity] - RANK[b.severity]),
     links,
     left,
@@ -228,7 +233,7 @@ function serverEffects(
   const votes = d.expectedVotes - 1;
   const quorate = votes >= d.quorum;
   if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
-  else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
+  else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired), ALL);
 
   // HA restarts the guests elsewhere, if they fit. Not from disks only this server has.
   if (disksStay(config) && storageNodes(config).includes(node))
@@ -443,7 +448,7 @@ function siteEffects(
     d.expectedVotes - lost.length - (qdeviceFailsWith(config, room) ? d.qdeviceVotes : 0);
   const quorate = votes >= d.quorum;
   if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
-  else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
+  else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired), ALL);
 
   // Storage that stands at the lost site.
   const { storage } = config;
@@ -467,8 +472,8 @@ function siteEffects(
   const switchesHere = all.filter((i) => switchRoom(config, i) === room);
   // Of servers in the other room only where there are some.
   if (switchesHere.length === all.length && lost.length < d.nodeCount)
-    add('critical', t.site.switchesDown(own, other));
-  else if (switchesHere.length === all.length) add('critical', t.site.allSwitchesDown(own));
+    add('critical', t.site.switchesDown(own, other), ALL);
+  else if (switchesHere.length === all.length) add('critical', t.site.allSwitchesDown(own), ALL);
   else if (switchesHere.length > 0) {
     const letters = (list: number[]) => list.map((i) => switchWord(config, i)).join(', ');
     const left = all.filter((i) => !switchesHere.includes(i));
@@ -487,7 +492,7 @@ function siteEffects(
     else add('critical', r.inRoom(r.the[router.kind], own));
   }
   const backupHere = backupRoom(config) === room;
-  if (backupHere) add('warning', t.site.backupDown(own), CUTS);
+  if (backupHere) add('warning', t.site.backupDown(own, !config.backup.offsiteCopy), CUTS);
 
   // HA restarts the guests at the other site, if they fit.
   if (quorate && !storageLost && lost.length) {

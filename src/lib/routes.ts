@@ -116,7 +116,7 @@ export type Route =
   /** Takes this server out to work on it, and brings it back. */
   | { view: 'maintenance'; node: number }
   /** Something is not working: what to look at, for a guest or in general. */
-  | { view: 'trouble'; guest?: number }
+  | { view: 'trouble'; guest?: number; node?: number }
   /** Gets a guest or some of its files back from a backup. */
   | { view: 'bring-back'; guest?: number }
   /** Known holes in what is installed. */
@@ -168,6 +168,8 @@ export function parseHash(hash: string): Route {
       ? { view, guest: Number(sub), ...(sub2 === 'move' ? { leave: true as const } : {}) }
       : { view };
   if (view === 'maintenance' && /^[1-9]\d?$/.test(sub ?? '')) return { view, node: Number(sub) };
+  if (view === 'trouble' && /^server-[1-9]\d?$/.test(sub ?? ''))
+    return { view, node: Number(sub!.slice('server-'.length)) };
   if (view === 'trouble' || view === 'bring-back')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
   if (view === 'servers')
@@ -195,6 +197,7 @@ export function toHash(route: Route): string {
   if (route.view === 'guests')
     return route.guest ? `#/guests/${route.guest}${route.leave ? '/move' : ''}` : '#/guests';
   if (route.view === 'maintenance') return `#/maintenance/${route.node}`;
+  if (route.view === 'trouble' && route.node) return `#/trouble/server-${route.node}`;
   if (route.view === 'trouble' || route.view === 'bring-back')
     return route.guest ? `#/${route.view}/${route.guest}` : `#/${route.view}`;
   if (route.view === 'customers')

@@ -4,7 +4,7 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useExpert } from '../../lib/expert.ts';
 import { untouched } from '../../lib/untouched.ts';
 import { HealthRail } from '../health/HealthRail.tsx';
-import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
+import { goesOn, useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash, type Route, type WizardStep } from '../../lib/hashNav.ts';
 import { DesignUndo } from './DesignUndo.tsx';
@@ -60,7 +60,7 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
       {(current || page === 'health') && <DesignUndo current={current ?? 'health'} />}
       <ol
         ref={listRef}
-        className="flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col"
+        className={`flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-4.5rem)] lg:flex-col ${goesOn}`}
       >
         {STEP_META.map((step, i) => {
           const active = step.id === current;

@@ -17,6 +17,8 @@ export const projects = {
     back: 'All projects',
     /** After “New project” in the top bar. */
     notYet: 'not created yet',
+    fileName: 'Name of the project',
+    fileNameHint: 'Empty: as it is called in the file.',
     backTo: (name: string) => `Back to “${name}”`,
     ways: {
       new: {
@@ -200,6 +202,7 @@ export const projects = {
   },
   /** What differs between two versions (engine/whatChanged.ts). */
   openNamed: (name: string) => `Open the project “${name}”`,
+  openCustomer: (name: string) => `To the customer “${name}”`,
   whatChanged: {
     title: 'What changed',
     every: 'Every setting that differs',
@@ -1014,6 +1017,36 @@ export const projects = {
       osd: 'A Ceph disk',
       'boot-disk': 'A boot disk',
       server: 'A whole server',
+    },
+    /** A disk of a ZFS pool beside the system (engine/poolRepair.ts). */
+    poolRepair: {
+      title: 'A disk in a ZFS pool',
+      text: 'It is swapped on its server while the pool goes on. The design stays as it is.',
+      which: 'Which pool?',
+      option: (pool: string, host: string, bad: boolean) =>
+        `${pool} on ${host}${bad ? ' · a disk is missing or has errors' : ''}`,
+      bad: 'At the last read, a disk was missing or the pool had errors. If another one fails now, everything on it can be lost.',
+      suspects: 'These disks of the pool report trouble themselves:',
+      serial: (serial: string) => (serial ? `serial number ${serial}` : 'no serial number'),
+      stepsTitle: 'The steps',
+      steps: {
+        backup: (pool: string) =>
+          `Look whether what lies on ${pool} has a fresh backup. If not, make one first: the repair reads every disk from end to end.`,
+        find: (host: string, pool: string) =>
+          `On ${host}, \`zpool status -v ${pool}\` names the disk: it says FAULTED, UNAVAIL or DEGRADED, or has numbers other than 0 beside it. That name is <OLD> below. Compare its serial number with the label before you pull anything.`,
+        offline: (pool: string) =>
+          `If it is still in there, take it out of the pool: \`zpool offline ${pool} <OLD>\``,
+        swap: 'Put in a new one, at least as large as the old one. In most servers that goes while it runs; if not, move the guests away and switch it off first.',
+        id: 'Find the name of the new one: `ls -l /dev/disk/by-id/ | grep -v part`. The name with its serial number is <NEW>.',
+        replace: (pool: string) =>
+          `Copy the data over: \`zpool replace ${pool} <OLD> /dev/disk/by-id/<NEW>\``,
+        wait: (pool: string) =>
+          `Wait until \`zpool status ${pool}\` shows no “resilver” any more. With large disks that takes hours, even days. Do not pull another disk meanwhile.`,
+        clear: (pool: string) =>
+          `Does it still show old errors? \`zpool clear ${pool}\`. Then let StrataProx read the servers again.`,
+        alone:
+          'This pool has no second copy: what was on the failed disk is gone. Put in a new disk, create the pool again, and restore its data from the backup.',
+      },
     },
     serverLabel: 'Which server?',
     noServer: 'not chosen yet',

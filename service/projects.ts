@@ -533,13 +533,13 @@ export class Projects {
     return id;
   }
 
-  /** Whether nobody has put anything into any of them. */
-  allEmpty = (): boolean =>
-    this.ids().every((id) => {
-      const saved = this.read(id);
-      const parsed = saved && parseProjectFile(saved.text);
-      return !!parsed?.ok && isEmptyProject(parsed.project);
-    });
+  /** Whether nobody has put anything into it: the first one of every StrataProx begins like that. */
+  empty = (id: string): boolean => {
+    const saved = this.read(id);
+    const parsed = saved && parseProjectFile(saved.text);
+    return !!parsed?.ok && isEmptyProject(parsed.project);
+  };
+  allEmpty = (): boolean => this.ids().every(this.empty);
 
   /** Deleted projects that are still kept, the newest first. */
   deletedProjects(): DeletedProject[] {

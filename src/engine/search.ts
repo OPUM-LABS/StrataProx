@@ -198,7 +198,7 @@ const other = (locale: Locale): Locale => (locale === 'en' ? 'de' : 'en');
 /** What is on a stage of the deployment plan, with the scripts' file names. */
 const TAB_WORDS: Partial<Record<OutputTab, string>> = {
   order:
-    'excel word sales supplier delivery address lieferadresse lieferant angebot offerte bill of materials bom parts stückliste einkauf cable kabel model modell',
+    'excel word sales supplier delivery address lieferadresse lieferant angebot offerte bill of materials bom parts stückliste einkauf bestellen bestellung bestellliste order list order parts list purchase cable kabel model modell',
   node: 'setup script skript strataprox-<server>.sh download',
   cluster:
     'cluster script skript strataprox-cluster.sh strataprox-storage.sh strataprox-pbs.sh download',
@@ -278,7 +278,12 @@ function wizardSections(config: ProjectConfig): Section[] {
       g('switchPorts'),
       'switch port patch cable plugged front kabel stecker belegung patchplan',
     ],
-    ['network', 'networks', g('networks'), 'ip plan ip-plan subnet subnetz layout'],
+    [
+      'network',
+      'networks',
+      g('networks'),
+      'ip plan ip-plan subnet subnetz layout vlan list vlan plan vlan-liste vlanliste vlan-plan vlanplan',
+    ],
     [
       'network',
       'vm-networks',
@@ -512,15 +517,6 @@ export function searchEntries(
     toHash({ view: 'output', tab: 'overview' }),
     [section('plan-topology')],
     'diagram diagramm drawing zeichnung',
-  );
-  page(
-    'plan-bom',
-    'page',
-    [t.engine.bom.title, alt.engine.bom.title],
-    bar.deploymentPlan,
-    toHash({ view: 'output', tab: 'order' }),
-    [],
-    'parts list order stückliste bestellen einkauf',
   );
   page(
     'docs',

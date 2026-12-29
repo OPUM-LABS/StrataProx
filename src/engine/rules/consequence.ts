@@ -67,6 +67,7 @@ const BY: Record<Consequence, readonly string[]> = {
       'network.collision',
       'network.address-outside',
       'network.host-names',
+      'network.switch-alone',
       'network.nic-names',
     ],
     ...['network.port-layout', 'network.switch-ports', 'network.dedicated-storage-ports'],
@@ -83,6 +84,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...[
       'compute.vcpu-ratio',
       'network.slow-links',
+      'network.slow-switch-ports',
       'backup.slow-line',
       'network.switch-vlan',
       'network.no-vlan',

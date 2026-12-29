@@ -702,7 +702,7 @@ export const wizard = {
       oneRoom: 'everything in one room',
       twoRooms: (a: string, b: string) => `in two rooms: ${a} and ${b}`,
       rooms: (n: number) => `in ${n} rooms`,
-      compute: (sockets: number, cores: number, ram: number) =>
+      compute: (sockets: number, cores: number, ram: number | string) =>
         `${sockets === 1 ? '' : `${sockets}× `}${cores} cores · ${ram} GB RAM per server`,
       noSub: 'without subscription',
       enterprise: (tier: string) => `enterprise repository, ${tier}`,
@@ -1131,6 +1131,8 @@ export const wizard = {
     otherSpeed: 'other speed',
     mixed: (speeds: string) => `${speeds} together run at the lowest speed.`,
     lanes: {
+      assumed:
+        'Which switch each cable goes to is assumed: the servers do not tell it. Say it under Switches before you rely on it.',
       names: {
         vm: 'VMs',
         management: 'Management',

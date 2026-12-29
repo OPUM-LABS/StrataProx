@@ -835,6 +835,8 @@ export const storageRules: Rule[] = [
     evaluate: ({ config, t }) => {
       const shared = storagesPerLink(config).filter((l) => l.ids.length > 1);
       if (!shared.length) return null;
+      // The servers have them on two; the plan can only show one.
+      if (config.network.storageApart) return null;
       const links = shared.map((l) => `${l.link} (${l.ids.join(', ')})`).join('; ');
       return {
         severity: shared.some((l) => l.gbps < 25) ? 'warning' : 'info',

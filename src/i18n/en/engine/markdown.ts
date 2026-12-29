@@ -56,6 +56,7 @@ export const markdown = {
     `**Health:** ${score}/100 · **${ha}** — ${haDetail} · **Progress:** ${done} of ${total} steps done`,
   summary: 'Summary',
   review: 'Design check',
+  wrongNow: (at: string) => `Not in order when the servers were read (${at})`,
   reviewCounts: (
     passed: number,
     total: number,

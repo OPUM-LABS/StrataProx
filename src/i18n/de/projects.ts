@@ -18,6 +18,8 @@ export const projects: Translation<typeof en> = {
     question: 'Wie möchtest du beginnen?',
     back: 'Alle Projekte',
     notYet: 'noch nicht erstellt',
+    fileName: 'Name des Projekts',
+    fileNameHint: 'Leer: so, wie es in der Datei heisst.',
     backTo: (name) => `Zurück zu „${name}“`,
     ways: {
       new: {
@@ -198,6 +200,7 @@ export const projects: Translation<typeof en> = {
     },
   },
   openNamed: (name) => `Projekt „${name}“ öffnen`,
+  openCustomer: (name) => `Zum Kunden „${name}“`,
   whatChanged: {
     title: 'Was geändert wurde',
     every: 'Jede Einstellung, die abweicht',
@@ -1014,6 +1017,35 @@ export const projects: Translation<typeof en> = {
       osd: 'Eine Ceph-Disk',
       'boot-disk': 'Eine Boot-Disk',
       server: 'Ein ganzer Server',
+    },
+    poolRepair: {
+      title: 'Eine Disk in einem ZFS-Pool',
+      text: 'Sie wird auf ihrem Server getauscht, während der Pool weiterläuft. Die Planung bleibt, wie sie ist.',
+      which: 'Welcher Pool?',
+      option: (pool, host, bad) =>
+        `${pool} auf ${host}${bad ? ' · eine Disk fehlt oder hat Fehler' : ''}`,
+      bad: 'Beim letzten Lesen fehlte eine Disk, oder der Pool hatte Fehler. Fällt jetzt noch eine aus, kann alles darauf verloren sein.',
+      suspects: 'Diese Disks des Pools melden selbst Probleme:',
+      serial: (serial) => (serial ? `Seriennummer ${serial}` : 'keine Seriennummer'),
+      stepsTitle: 'Die Schritte',
+      steps: {
+        backup: (pool) =>
+          `Schau, ob es von dem, was auf ${pool} liegt, ein frisches Backup gibt. Wenn nicht, mach zuerst eines: Die Reparatur liest jede Disk von Anfang bis Ende.`,
+        find: (host, pool) =>
+          `Auf ${host} nennt \`zpool status -v ${pool}\` die Disk: Bei ihr steht FAULTED, UNAVAIL oder DEGRADED, oder andere Zahlen als 0. Dieser Name ist unten <OLD>. Vergleich ihre Seriennummer mit dem Etikett, bevor du etwas herausziehst.`,
+        offline: (pool) =>
+          `Steckt sie noch, nimm sie aus dem Pool: \`zpool offline ${pool} <OLD>\``,
+        swap: 'Setz eine neue ein, mindestens so gross wie die alte. Bei den meisten Servern geht das im Betrieb; wenn nicht, verschieb zuerst die Gäste und schalte ihn aus.',
+        id: 'Such den Namen der neuen: `ls -l /dev/disk/by-id/ | grep -v part`. Der Name mit ihrer Seriennummer ist <NEW>.',
+        replace: (pool) =>
+          `Kopier die Daten hinüber: \`zpool replace ${pool} <OLD> /dev/disk/by-id/<NEW>\``,
+        wait: (pool) =>
+          `Warte, bis \`zpool status ${pool}\` kein „resilver“ mehr zeigt. Bei grossen Disks dauert das Stunden, sogar Tage. Zieh in dieser Zeit keine andere Disk.`,
+        clear: (pool) =>
+          `Zeigt er noch alte Fehler? \`zpool clear ${pool}\`. Lass StrataProx dann die Server erneut lesen.`,
+        alone:
+          'Dieser Pool hat keine zweite Kopie: Was auf der ausgefallenen Disk war, ist weg. Setz eine neue Disk ein, erstell den Pool neu und stell die Daten aus dem Backup wieder her.',
+      },
     },
     serverLabel: 'Welcher Server?',
     noServer: 'noch nicht gewählt',

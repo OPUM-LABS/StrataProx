@@ -343,6 +343,14 @@ export function describeNics(config: ProjectConfig, locale: Locale = 'en'): stri
     .join(' + ');
 }
 
+/** RAM of the servers in GB: `256`, or `128–256` where they differ. */
+export function ramSpan(config: ProjectConfig): string {
+  const count = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
+  const all = Array.from({ length: count }, (_, i) => nodeCompute(config, i + 1).ramPerNodeGb);
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return least === most ? String(most) : `${least}–${most}`;
+}
+
 /** CPU and RAM of server `node`: its own, when it differs from the others (v1.35). */
 export function nodeCompute(config: ProjectConfig, node: number) {
   const c = config.cluster.compute;

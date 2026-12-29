@@ -3,6 +3,9 @@ import { backupsAway } from '../../model/backupTargets.ts';
 import { OWN_REALM, peopleOf, sourcesOf } from '../../model/people.ts';
 import { storageTargets, usesPbs } from '../../model/backupTargets.ts';
 import { textBlocks } from '../../lib/textBlocks.ts';
+import { isInUse } from '../../lib/inUse.ts';
+import { operationOf, problemsOf } from '../../lib/operation.ts';
+import { guestsOnOne } from '../serverLoss.ts';
 import { TEXT_DATES } from '../../i18n/dates.ts';
 import { showDay } from '../../lib/days.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
@@ -436,6 +439,19 @@ function restoreText({ config, project, locale, running }: Context): string {
   return running ? t.untested : t.planned[config.operations.restoreTestEvery];
 }
 
+/** Guests on the disks of one server, while the others are kept on several: never left unsaid. */
+function elsewhere({ config, locale, project }: Context): string[] {
+  const { primary } = config.storage;
+  if (primary === 'local' || config.cluster.deployment !== 'cluster') return [];
+  const on = guestsOnOne(
+    config,
+    (project.guests ?? []).filter((g) => !g.draft),
+  );
+  if (on.length === 0) return [];
+  const t = MESSAGES[locale].engine.report.summary;
+  return [t.onOne(on.map((x) => `${x.name} (${x.on.join(', ')})`).join(', '))];
+}
+
 function summary(c: Context): Block[] {
   const { config, plan, locale } = c;
   const t = MESSAGES[locale].engine.report.summary;
@@ -466,6 +482,7 @@ function summary(c: Context): Block[] {
             : storage.primary === 'shared-block'
               ? t.storage.san
               : t.storage.nas,
+    ...elsewhere(c),
     ...(d.hasBackup ? [t.backup, restoreText(c)] : [c.imported ? r.noBackup : t.noBackup]),
   );
   return [list(lines)];
@@ -1057,8 +1074,12 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
 
   const names = (list: readonly Guest[]) => list.map((g) => g.name).join(', ');
   const networks = guestNetworks(config, plan, locale);
-  const yes = (g: Guest, v: boolean) =>
-    g.adopted ? '–' : v ? M.engine.report.yes : M.engine.report.no;
+  /** Of one taken over from a server, what the server says. */
+  const yes = (g: Guest, what: 'onboot' | 'ha') => {
+    const read = live?.guests.find((l) => l.id === g.id && sameKind(g, l))?.check?.[what];
+    const v = g.adopted ? read : g[what];
+    return v === undefined ? '–' : v ? M.engine.report.yes : M.engine.report.no;
+  };
   const pools = saved.some((g) => g.pool);
   const address = (g: Guest, own = g.address) =>
     own || (!g.adopted && (g.kind === 'container' || g.kind === 'cloud') ? 'DHCP' : '–');
@@ -1113,8 +1134,8 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
           network(g.network),
           address(g),
           g.gateway || '–',
-          yes(g, g.onboot),
-          yes(g, g.ha),
+          yes(g, 'onboot'),
+          yes(g, 'ha'),
           ...(pools ? [g.pool || '–'] : []),
         ],
         ...g.nets.map((n) => [
@@ -1268,7 +1289,9 @@ function risks({ evaluation, locale, level }: Context): Block[] {
               {
                 text: ` (${[
                   f.acceptance.by ? review.by(f.acceptance.by) : '',
-                  f.acceptance.review ? review.on(showDay(f.acceptance.review, locale)) : '',
+                  f.acceptance.review
+                    ? review.on(showDay(f.acceptance.review, TEXT_DATES[locale]))
+                    : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')})`,
@@ -1482,11 +1505,17 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
                 label,
                 c.device,
                 c.port || none,
-                num(NIC_SPEED_LABEL[c.speed ?? from.speed]),
+                num(NIC_SPEED_LABEL[from.speed]),
                 r?.lag ?? none,
                 r ? (r.untagged === null ? none : r.untagged === 'native' ? native : r.untagged) : none, // prettier-ignore
                 r?.tagged.length ? r.tagged.join(', ') : none,
-                [r && r.mtu > 1500 && `MTU ${r.mtu}`, c.note, from.slow && t.slow]
+                [
+                  r && r.mtu > 1500 && `MTU ${r.mtu}`,
+                  c.note,
+                  c.speed !== null &&
+                    c.speed !== from.speed &&
+                    t.cableSpeed(num(NIC_SPEED_LABEL[c.speed]), from.slow),
+                ]
                   .filter(Boolean)
                   .join('; '),
               ];
@@ -1536,7 +1565,7 @@ function switchPorts(context: Context): Block[] {
     : ports;
 }
 
-function review({ config, evaluation, locale, open: asked }: Context): Block[] {
+function review({ config, evaluation, locale, open: asked, project }: Context): Block[] {
   const t = MESSAGES[locale].engine.markdown;
   const { findings, passed, counts } = evaluation;
   const open = findings.filter((f) => f.status === 'open');
@@ -1553,6 +1582,13 @@ function review({ config, evaluation, locale, open: asked }: Context): Block[] {
     ),
   ];
   if (isHomelab(config)) out.push(text(t.homelab));
+  // What a server said is wrong is no matter of the design, but nobody may file it unsaid.
+  if (Object.keys(project.servers ?? {}).length > 0 && isInUse(project)) {
+    const now = operationOf({ ...project, servers: project.servers ?? {} }, Date.now(), locale);
+    const wrong = problemsOf(now).map((l) => l.text);
+    if (wrong.length > 0)
+      out.push(heading(2, t.wrongNow(readOn(config, currentReads(project.servers ?? {}), locale))), list(wrong)); // prettier-ignore
+  }
   if (!findings.length) out.push(text(MESSAGES[locale].engine.report.noReview));
   for (const [severity, title] of [
     ['critical', t.critical],

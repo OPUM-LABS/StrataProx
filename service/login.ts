@@ -520,6 +520,15 @@ export class Login {
       ...{ name, role, state: 'new' as const, ready: !invite },
     }));
   }
+  /** What the first account was called in a backup; '' = nothing of its own. */
+  static firstIn(dir: string): string {
+    try {
+      const read = JSON.parse(readFileSync(join(dir, 'login.json'), 'utf8')) as { shown?: unknown };
+      return typeof read.shown === 'string' && NAME.test(read.shown) ? read.shown : '';
+    } catch {
+      return '';
+    }
+  }
   private static kept(dir: string): StoredUser[] {
     try {
       const read = JSON.parse(readFileSync(join(dir, 'users.json'), 'utf8')) as { users?: unknown };

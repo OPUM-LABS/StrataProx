@@ -1,3 +1,4 @@
+import { templatesOf } from '../../engine/deviceChoice.ts';
 import { adoptGuest, unknownGuests } from '../../engine/guestCompare.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -18,6 +19,7 @@ export function GuestServerCheck() {
   const saveGuest = useProject((s) => s.saveGuest);
   const servers = useProject((s) => s.servers);
   const unknown = live ? unknownGuests(guests, live.guests) : [];
+  const templates = templatesOf(servers) ?? [];
   const num = (x: number) => t.common.num(String(x));
   return (
     <FormSection id="guests-check" title={c.title} description={c.intro} startsFolded={!run}>
@@ -28,7 +30,10 @@ export function GuestServerCheck() {
             <p className="text-xs text-slate-600 dark:text-slate-400">{c.partial}</p>
           )}
           {unknown.length === 0 ? (
-            <p className="text-sm">{c.none}</p>
+            <p className="text-sm">
+              {c.none}
+              {templates.length > 0 && ` ${c.templates(templates.map((x) => x.name).join(', '))}`}
+            </p>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">

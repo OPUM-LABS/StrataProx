@@ -12,6 +12,7 @@ import { backupDataTb } from '../backupSize.ts';
 import { channelsOf } from '../notifications.ts';
 import { storageCapacity } from '../storageCapacity.ts';
 import { switchCount } from '../switchFailure.ts';
+import { networkSwitches } from '../../model/switches.ts';
 
 /**
  * What a check that found nothing is worth: it only counts as passed where it applies and had
@@ -65,6 +66,8 @@ const APPLIES: Record<string, Applies> = {
   'spof.single-uplink': twoSwitches,
   'network.management-one-switch': twoSwitches,
   'network.switch-vlan': (c) => c.network.switch.own !== undefined,
+  'network.slow-switch-ports': (c) => c.switchFaces !== undefined,
+  'network.switch-alone': (c) => networkSwitches(c).length > 2,
   'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),
   'network.lacp-unsupported': twoSwitches,
   'network.mlag-without-lacp': twoSwitches,

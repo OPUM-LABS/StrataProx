@@ -1,6 +1,7 @@
 import type { InstallConfig } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import {
+  type DeployRun,
   ANSWER_MINUTES,
   backupProgress,
   deployProgress,
@@ -247,7 +248,16 @@ export const silent = (m: InstallMachine, now: number) =>
  * Installed, but it started from the ISO again and keeps doing so: that is known, as it asks. It
  * needs its disk first in the boot order, or the ISO gone.
  */
-export const isoAgain = (m: InstallMachine, now: number): boolean =>
+export const isoAgain = (
+  m: InstallMachine,
+  now: number,
+  /** What ended well on the server since then ran from its disk, so the ISO is out of the way. */
+  runs: readonly DeployRun[] = [],
+): boolean =>
+  !runs.some(
+    (r) =>
+      r.server === m.assigned?.server && r.result === 'ok' && r.end !== null && r.end > m.lastSeen,
+  ) &&
   m.reported !== null &&
   Date.parse(m.lastSeen) > Date.parse(m.firstBootAt ?? m.reported.at) &&
   !silent(m, now);
@@ -341,7 +351,7 @@ export function deployGuide(i: GuideInput): Guide {
   );
   const usable = (index: number) => i.path === 'have' || installed.has(index);
   /** Neither the one that hangs at its ISO nor one that was taken out is a server of the cluster. */
-  const hangs = machines.find((m) => m.assigned && m.firstBootAt && isoAgain(m, i.now));
+  const hangs = machines.find((m) => m.assigned && m.firstBootAt && isoAgain(m, i.now, runs));
   const away = (index: number) =>
     hangs?.assigned?.server === index || (i.gone?.has(index) ?? false);
   const connected = servers.filter((s) => usable(s.index) && letsIn(s, runs)).length;
@@ -431,7 +441,7 @@ export function deployGuide(i: GuideInput): Guide {
       const installs = open.find((m) => !m.reported);
       if (installs) return ['installing', of(installs)];
       const boots = open.find((m) => !m.firstBootAt);
-      if (boots) return [isoAgain(boots, i.now) ? 'isoAgain' : 'firstBoot', of(boots)];
+      if (boots) return [isoAgain(boots, i.now, runs) ? 'isoAgain' : 'firstBoot', of(boots)];
       const next = [...toInstall(servers, installed, machines)].find(([, s]) => s === 'next');
       return ['machines', next ? name(next[0]) : ''];
     }

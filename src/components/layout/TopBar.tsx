@@ -14,7 +14,7 @@ import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Route } from '../../lib/hashNav.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
-import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
+import { goesOn, useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import type { LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useMayEdit } from '../../store/useMayEdit.ts';
@@ -192,7 +192,7 @@ export function TopBar({
             {/* In one row of its own where there is no room beside the name; it scrolls then. */}
             <ul
               ref={tabs}
-              className="flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto lg:flex-wrap dark:border-slate-800 dark:bg-slate-950"
+              className={`flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto lg:flex-wrap dark:border-slate-800 dark:bg-slate-950 ${goesOn}`}
             >
               {!preparing && tab('home', t.home.title, House)}
               {tab('wizard', t.app.topBar.wizard, Wand2)}

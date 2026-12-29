@@ -28,6 +28,7 @@ import { GuestSelect } from './GuestSelect.tsx';
 import { OperationPage } from './OperationPage.tsx';
 import { SheetBlocks } from './SheetBlocks.tsx';
 import { LookPanel } from './LookPanel.tsx';
+import { LostServer } from './ServerLoss.tsx';
 import { SlowHere } from './SlowHere.tsx';
 import { useClusterState } from './useOperation.ts';
 import { useLookResult, useLookWay } from './useLookResult.ts';
@@ -62,11 +63,19 @@ function byHeading(blocks: readonly Block[]): { title: string; blocks: Block[] }
  * Something is not working: where to look now, as StrataProx itself does not see it, then what to
  * do for each failure. The words are those of the emergency sheet, so that both say the same.
  */
-export function TroubleView({ guest }: { guest?: number | undefined }) {
+export function TroubleView({
+  guest,
+  node,
+}: {
+  guest?: number | undefined;
+  /** The server somebody came from. */
+  node?: number | undefined;
+}) {
   const t = useT();
   const { trouble: s, services } = t;
   const moved = t.moves.help.title;
   const slow = t.engine.report.emergency.cases.slow;
+  const lost = t.engine.report.failures.server;
   const dates = useDateLocale();
   const { readAt } = useClusterState();
   const servers = useServerViews().filter((x) => x.address);
@@ -164,7 +173,8 @@ export function TroubleView({ guest }: { guest?: number | undefined }) {
               </div>
             </Fold>
           ) : (
-            <Fold key={c.title} title={c.title}>
+            <Fold key={c.title} title={c.title} startsOpen={c.title === lost && node !== undefined}>
+              {c.title === lost && <LostServer node={node} />}
               <SheetBlocks blocks={c.blocks} />
             </Fold>
           ),
