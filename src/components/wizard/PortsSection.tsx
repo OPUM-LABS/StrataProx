@@ -1,22 +1,18 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { sharedPortNodes } from '../../engine/ownPorts.ts';
 import { storageNetwork } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { scrollBehavior } from '../../lib/scroll.ts';
-import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, isHomelab } from '../../model/derive.ts';
-import {
-  MAX_NIC_GROUPS,
-  MAX_NICS_PER_GROUP,
-  NIC_SPEEDS,
-  type NicSpeed,
-} from '../../model/schema.ts';
+import { derive, isHomelab } from '../../model/derive.ts';
+import { MAX_NIC_GROUPS } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
@@ -24,17 +20,14 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Bridges } from './Bridges.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { NicNames } from './NicNames.tsx';
-import { OwnPorts } from './OwnPorts.tsx';
+import { OtherPorts, OwnPorts } from './OwnPorts.tsx';
+import { PortRows } from './PortRows.tsx';
 import { PortPicture } from './PortPicture.tsx';
 import { PortsTable } from './PortsTable.tsx';
 import { useNetworkTable } from './useNetworkTable.ts';
 import { nicNamesGiven } from './sectionInfos.ts';
-import { RowCable } from './RowCable.tsx';
 import { StorageTraffic } from './StorageTraffic.tsx';
 import { useOutcomes } from './useOutcomes.ts';
-
-/** Ports slower than this have no RDMA, so nobody is asked. */
-const RDMA_GBPS = 25;
 
 /** Of a cluster that was read: as its servers are, or the picture to change them. */
 type View = 'servers' | 'change';
@@ -68,6 +61,11 @@ export function PortsSection() {
     ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
   ].join(' · ');
 
+  const shared = useMemo(() => sharedPortNodes(config), [config]);
+  const own = shared.length < d.nodeCount;
+  const hosts = allNodes(config);
+  const sharedHosts = shared.map((i) => hosts[i - 1]!.hostname).join(', ');
+
   const table = useNetworkTable();
   const [host, setHost] = useState<string | null>(null);
   const [view, setView] = useState<View>('servers');
@@ -88,63 +86,15 @@ export function PortsSection() {
         meta={
           <span className="flex flex-wrap items-center gap-2">
             <ServerMark field="network.nicGroups" />
+            {/* With other ports on some, it says whom the rows below are about. */}
             <span className="font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
-              {n.nicsPerNode(d.totalNics)}
+              {own ? sharedHosts : n.nicsPerNode(d.totalNics)}
             </span>
           </span>
         }
       >
-        {/* Wrong for an imported cluster whose servers differ: they are listed below. */}
-        <PanelRow cols={1} note={network.nodePorts ? undefined : n.nicsDescription}>
-          <ul className="flex flex-col gap-2">
-            {network.nicGroups.map((group, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-3">
-                <NumberStepper
-                  value={group.count}
-                  min={1}
-                  max={MAX_NICS_PER_GROUP}
-                  onChange={(count) => updateNicGroup(i, { count })}
-                  ariaLabel={n.nicCountAria(i + 1)}
-                />
-                <span className="text-sm text-slate-600 max-sm:hidden dark:text-slate-400">×</span>
-                <select
-                  aria-label={n.nicSpeedAria(i + 1)}
-                  value={group.speed}
-                  onChange={(e) => updateNicGroup(i, { speed: e.target.value as NicSpeed })}
-                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-sm sm:px-3 focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
-                >
-                  {NIC_SPEEDS.map((sp) => (
-                    <option key={sp} value={sp}>
-                      {t.common.num(NIC_SPEED_LABEL[sp])}
-                    </option>
-                  ))}
-                </select>
-                <RowCable index={i} group={group} />
-                {(NIC_SPEED_GBPS[group.speed] >= RDMA_GBPS || group.rdma) && (
-                  <label
-                    className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400"
-                    title={n.rdmaHint}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={group.rdma ?? false}
-                      onChange={(e) => updateNicGroup(i, { rdma: e.target.checked })}
-                      aria-label={n.rdmaAria(i + 1)}
-                      className="accent-accent-500"
-                    />
-                    <span className="font-mono">RDMA</span>
-                  </label>
-                )}
-                <Button
-                  variant="ghost"
-                  aria-label={n.removeRowAria(i + 1)}
-                  icon={<Trash2 className="h-4 w-4" />}
-                  onClick={() => removeNicGroup(i)}
-                  disabled={network.nicGroups.length <= 1}
-                />
-              </li>
-            ))}
-          </ul>
+        <PanelRow cols={1} note={shared.length > 0 ? n.nicsDescription : n.nicsForNew}>
+          <PortRows groups={network.nicGroups} onRow={updateNicGroup} onRemove={removeNicGroup} />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               icon={<Plus className="h-4 w-4" />}
@@ -153,11 +103,13 @@ export function PortsSection() {
             >
               {n.addNicRow}
             </Button>
+            <OtherPorts />
             <div data-section="read-servers" className="scroll-mt-64">
               <InventoryButton />
             </div>
           </div>
         </PanelRow>
+        <OwnPorts />
         {d.totalNics === 1 && !isHomelab(config) && (
           <PanelRow cols={1}>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
@@ -169,7 +121,6 @@ export function PortsSection() {
           </PanelRow>
         )}
       </SubPanel>
-      <OwnPorts />
       <div ref={picture}>
         <PortPicture host={host} onHost={setHost} />
       </div>

@@ -221,6 +221,7 @@ export const wizard = {
     otherOn: (host: string) => `Other hardware in ${host}`,
     otherIn: 'Other hardware in …',
     differs: 'has other hardware',
+    ports: 'Other network ports …',
     cpu: (cpus: number, cores: number) => `${cpus} × ${cores} cores`,
     cpuOpen: 'cores open',
     ramOpen: 'RAM open',
@@ -389,11 +390,13 @@ export const wizard = {
   ownServers: {
     reset: 'Same as the others',
     resetAria: (host: string) => `${host}: same as the others`,
-    ports: 'Servers with other ports',
-    portsNote:
-      'Read from the cluster. The fields above count for all other servers; the checks look at every server.',
-    link: (name: string, use: string) => `${name}: ${use}`,
-    unused: (names: string) => `Not used: ${names}`,
+    resetOne: (host: string) => `${host} same as the others`,
+    otherIn: 'Other ports in …',
+    hasOther: 'has other ports',
+    haveOther: 'have other ports',
+    portsOf: (hosts: string) => `Ports of ${hosts}`,
+    also: 'Same ports in …',
+    alsoIn: (hosts: string) => `Same ports as ${hosts} in`,
   },
   addressTable: {
     table: 'All addresses',
@@ -468,7 +471,8 @@ export const wizard = {
     bridgeHint: 'Usually vmbr0. Only change it if your servers call it something else.',
     portsTitle: 'Ports of each server',
     nicsDescription:
-      'One row for each speed and connector. All servers count as the same. Fibre Channel cards are no network ports: you choose them under Storage, at the SAN.',
+      'One row for each speed and connector. Where a server has other ones, choose it under “Other ports in …”; servers with the same ports stand together. Fibre Channel cards are no network ports: you choose them under Storage, at the SAN.',
+    nicsForNew: 'Every server has ports of its own. These are for servers you add.',
     nicCountAria: (row: number) => `Number of ports in row ${row}`,
     nicSpeedAria: (row: number) => `Speed of the ports in row ${row}`,
     nicCableAria: (row: number) => `Connector and cable of the ports in row ${row}`,
@@ -731,6 +735,8 @@ export const wizard = {
       enterprise: (tier: string) => `enterprise repository, ${tier}`,
       vms: (n: number) => (n === 1 ? '1 VM' : `${n} VMs`),
       switches: (n: number) => (n === 1 ? '1 switch' : `${n} switches`),
+      otherPorts: (n: number) =>
+        n === 1 ? '1 server has other ports' : `${n} servers have other ports`,
       bonds: (n: number) => (n === 0 ? '' : n === 1 ? '1 bond' : `${n} bonds`),
       asOne: 'act as one (MLAG or stacking)',
       namesAuto: 'nic0, nic1 … set by the script',

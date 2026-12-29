@@ -1,8 +1,9 @@
-import { SlidersHorizontal, Undo2 } from 'lucide-react';
+import { EthernetPort, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CEPH_MON_MGR_GB, computeSizing, formatGb } from '../../engine/computeSizing.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
 import { nodeCompute } from '../../model/derive.ts';
 import {
@@ -338,6 +339,14 @@ function OneServer({
             label={h.card}
             onChange={(yes) => change((x) => withCardOn(x, node, yes))}
           />
+          <Button
+            variant="ghost"
+            className="px-2! py-1!"
+            icon={<EthernetPort className="h-3.5 w-3.5" aria-hidden />}
+            onClick={() => goToField('network', 'network.nodePorts')}
+          >
+            {h.ports}
+          </Button>
           {own && (
             <Button
               variant="ghost"

@@ -9,12 +9,23 @@ import { PlugMark } from '../ui/PlugMark.tsx';
  * The connector of the ports in a row, with the cable that goes into them: it decides which ports
  * of a switch they fit. Single ports are changed in the picture below.
  */
-export function RowCable({ index, group }: { index: number; group: NicGroup }) {
+export function RowCable({
+  index,
+  group,
+  nodes,
+  of = '',
+}: {
+  index: number;
+  group: NicGroup;
+  /** Servers with ports of their own; missing = the ports all others share. */
+  nodes?: readonly number[];
+  of?: string;
+}) {
   const t = useT().wizard;
   const config = useProject((s) => s.config);
   const set = useProject((s) => s.setPortCables);
   const refs = Array.from({ length: group.count }, (_, i) => `${index}.${i}`);
-  const kinds = new Set(refs.map((ref) => portCable(config, ref, group.speed).kind));
+  const kinds = new Set(refs.map((ref) => portCable(config, ref, group.speed, nodes?.[0]).kind));
   const [kind] = kinds;
   const same = kinds.size === 1;
   const name = (k: CableKind) => `${plugName(plugOf(k), group.speed)}, ${t.cable.row[k]}`;
@@ -22,9 +33,13 @@ export function RowCable({ index, group }: { index: number; group: NicGroup }) {
     <span className="flex min-w-0 items-center gap-1.5">
       <PlugMark plug={plugOf(kind!)} className="max-sm:hidden text-slate-600 dark:text-slate-400" />
       <select
-        aria-label={t.network.nicCableAria(index + 1)}
+        aria-label={t.network.nicCableAria(index + 1) + of}
         value={same ? kind : ''}
-        onChange={(e) => set(refs, { kind: e.target.value as CableKind })}
+        onChange={(e) => {
+          const kind = e.target.value as CableKind;
+          if (nodes) nodes.forEach((node) => set(refs, { kind }, node));
+          else set(refs, { kind });
+        }}
         className="min-w-0 rounded-md sm:w-56 border border-slate-300 bg-white px-2 py-1.5 text-sm sm:px-3 focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
       >
         {!same && (

@@ -246,6 +246,15 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
       'nic ethernet 10gbe 25gbe netzwerkkarte network card rdma speed rj45 sfp sfp+ dac copper fibre connector anschluss kupfer glasfaser kabel cable',
   },
   {
+    field: 'network.nodePorts',
+    step: 'network',
+    label: (t) => t.wizard.ownServers.otherIn.replace(/ …$/, ''),
+    words:
+      'other ports single server different unequal older nic andere ports einzelner server unterschiedlich ungleich anders',
+    via: 'network.nicGroups',
+    on: (c) => c.cluster.deployment === 'cluster' && c.cluster.nodeCount > 1,
+  },
+  {
     field: 'network.portLayout',
     step: 'network',
     label: (t) => t.common.search.portUse,
@@ -1023,7 +1032,6 @@ export const NOT_SEARCHED: Record<string, string> = {
   'install.mailto': 'the section is found',
   'network.addressing.vlans.management.subnet': 'a mark in the table of networks',
   'network.addressing.own': 'only after an import',
-  'network.nodePorts': 'only after an import',
   'cluster.compute.nodes': 'with the hardware of all servers',
   'migration.vsan': 'a follow-up question',
   'migration.windows': 'a follow-up question',

@@ -1,3 +1,4 @@
+import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
 import { withPlacesKept } from '../engine/placesKept.ts';
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withVlanColor } from '../model/vlanColors.ts';
@@ -139,7 +140,6 @@ import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 
 export const STORAGE_KEY = `${STORAGE_PREFIX}:project`;
 export const BACKUP_KEY = `${STORAGE_KEY}:backup`;
-const DEFAULT_NIC_GROUP: NicGroup = { count: 2, speed: '10G' };
 const MIGRATION_FAILED = '__strataproxMigrationFailed';
 
 type Config = ProjectConfig;

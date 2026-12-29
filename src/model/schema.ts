@@ -757,15 +757,15 @@ export const NetworkSchema = z.object({
     .record(NodeKeySchema, z.array(PortRefSchema).max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP))
     .optional(),
   /**
-   * Servers with ports of their own, keyed by node number: they replace `nicGroups`,
-   * `nodeNicNames` and `portLayout` there (see `configForNode`). Nodes beyond the node count
-   * are ignored. Added in v1.35, for imported clusters.
-   */
-  /**
    * The cluster runs on one Corosync link only (v1.36), as an import found it: the plan then
    * shows no second one. Absent = two links, which every new plan gets.
    */
   oneCorosyncLink: z.boolean().optional(),
+  /**
+   * Servers with ports of their own, keyed by node number: they replace `nicGroups`,
+   * `nodeNicNames` and `portLayout` there (see `configForNode`). Nodes beyond the node count
+   * are ignored. From an import, or entered (engine/ownPorts.ts).
+   */
   nodePorts: z
     .record(
       NodeKeySchema,

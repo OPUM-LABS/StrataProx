@@ -1,3 +1,4 @@
+import { nodesWithOwnPorts } from '../../model/nicNames.ts';
 import { openQuestions, type QuestionId } from '../../engine/confirm.ts';
 import { roomsUsed } from '../../model/rooms.ts';
 import { switchWord } from '../../engine/switchNames.ts';
@@ -306,7 +307,9 @@ export function sectionInfos(
       config.windows.vms > 0 && `Windows Server: ${s.vms(config.windows.vms)}`,
     ),
     ports: join(
-      network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
+      nodesWithOwnPorts(config).length > 0
+        ? s.otherPorts(nodesWithOwnPorts(config).length)
+        : network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
       s.bonds(plan.links.filter((l) => l.kind === 'bond').length),
     ),
     networks: join(
