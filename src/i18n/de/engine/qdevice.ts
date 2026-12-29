@@ -34,7 +34,7 @@ export const qdevice: Translation<typeof en> = {
     power:
       'Idealerweise mit eigener Stromversorgung und an einem anderen Switch als mindestens einer der Server.',
     missingIp:
-      'Die Adresse des QDevice im Assistenten (Netzwerk → Namen & Adressen) eingeben, um sie in die Befehle unten einzusetzen.',
+      'Die Adresse des QDevice im Assistenten (Netzwerk → Adressen) eingeben, um sie in die Befehle unten einzusetzen.',
   },
   witnessInstall: {
     title: 'Witness vorbereiten',

@@ -73,7 +73,7 @@ export const network: Translation<typeof en> = {
     title: 'IP-Adresse doppelt vergeben',
     conflict: (address, device, other) => `${address}: ${device} und ${other}`,
     detail: (conflicts) =>
-      `${conflicts}. Zwei Geräte mit derselben Adresse stören sich gegenseitig. Ändere sie unter Netzwerk → Namen & Adressen.`,
+      `${conflicts}. Zwei Geräte mit derselben Adresse stören sich gegenseitig. Ändere sie unter Netzwerk → Adressen.`,
   },
   'network.address-outside': {
     label: 'Geräte liegen in ihrem Netz',
@@ -185,7 +185,7 @@ export const network: Translation<typeof en> = {
     label: 'Out-of-Band-Management ist geplant',
     title: 'Kein Out-of-Band-Management geplant',
     detail:
-      'Ohne BMC-Zugang (iDRAC, iLO, IPMI) lässt sich ein Server, der sein Netzwerk verliert, nur vor Ort reparieren, und ein Speicher-Controller nur aus seinem eigenen Netz. Plane ein kleines Management-Netz für die BMCs und Management-Ports (Netzwerk → Out-of-Band-Management).',
+      'Ohne BMC-Zugang (iDRAC, iLO, IPMI) lässt sich ein Server, der sein Netzwerk verliert, nur vor Ort reparieren, und ein Speicher-Controller nur aus seinem eigenen Netz. Plane ein kleines Management-Netz für die BMCs und Management-Ports (Netzwerk → Switches & Kabel, Fernwartung).',
   },
   'network.oob-shared': {
     label: 'Out-of-Band-Management hat einen eigenen Switch',

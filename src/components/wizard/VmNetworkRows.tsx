@@ -25,7 +25,6 @@ import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
-import { useVlanColor } from './useVlanColor.ts';
 
 const parseName = zodParser(GuestVlanSchema.shape.name);
 const parseSubnet = zodParser(GuestVlanSchema.shape.subnet);
@@ -96,7 +95,6 @@ function VlanRow({ network: v }: { network: GuestVlan }) {
       : { ok: true, value: r.value };
   };
   const name = v.name || `VLAN ${v.vlan}`;
-  const color = useVlanColor(v.vlan);
   return (
     <NetworkLine
       name={
@@ -108,7 +106,7 @@ function VlanRow({ network: v }: { network: GuestVlan }) {
           ariaLabel={`${t.name}: ${name}`}
         />
       }
-      color={color}
+      color={{ vlan: v.vlan, name }}
       vlan={
         <ValidatedInput
           value={v.vlan}
@@ -162,7 +160,6 @@ function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problem
     [vni],
   );
   const name = vnet.alias || vnet.id;
-  const color = useVlanColor(vnet.tag);
   return (
     <NetworkLine
       name={
@@ -191,7 +188,7 @@ function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problem
           </button>
         </>
       }
-      color={zone === 'vlan' ? color : undefined}
+      color={zone === 'vlan' ? { vlan: vnet.tag, name } : undefined}
       vlan={
         zone === 'simple' ? (
           <span className="text-xs text-slate-600 dark:text-slate-400">–</span>

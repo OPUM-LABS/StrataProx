@@ -251,7 +251,7 @@ export const storage = {
     },
     meshCompareTitle: 'OpenFabric or OSPF?',
     meshCompare:
-      'Both route the mesh with FRR and behave the same for the storage and migration traffic on it: every server is reached at one address, and a broken cable is routed around through the third server. OpenFabric needs less configuration and is what the Proxmox guides use, so it is the default. Choose OSPF if your team knows it and wants its familiar tools, or the mesh must fit into an existing OSPF network. Static routes and the broadcast bond have no such failover. FRR for the VM networks towards the core is a separate thing: an EVPN zone (Network → Network stack).',
+      'Both route the mesh with FRR and behave the same for the storage and migration traffic on it: every server is reached at one address, and a broken cable is routed around through the third server. OpenFabric needs less configuration and is what the Proxmox guides use, so it is the default. Choose OSPF if your team knows it and wants its familiar tools, or the mesh must fit into an existing OSPF network. Static routes and the broadcast bond have no such failover. FRR for the VM networks towards the core is a separate thing: an EVPN zone (Networking → Networks for VMs).',
     pve9Before: 'Proxmox VE 9 can manage OpenFabric/OSPF meshes natively as an',
     pve9Fabric: 'SDN Fabric',
     pve9After:
@@ -310,7 +310,7 @@ export const storage = {
     cacheNotNeeded: 'No extra disk for a cache needed',
     address: 'Address',
     portal: (n: number) => `Address of path ${n}`,
-    addressHint: 'The same as under Networking → Names & addresses.',
+    addressHint: 'The same as under Networking → Addresses.',
   },
   disks: {
     inServers: 'In the servers',

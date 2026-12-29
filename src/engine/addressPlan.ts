@@ -196,7 +196,11 @@ export function planDevices(
         if (address)
           add(key, { kind: 'ups', room, index }, withName(config, deviceLabel(config, key, locale), key), management, address); // prettier-ignore
       });
+  const maintenance = oobPlan(config).ports;
   for (const d of config.network.devices ?? []) {
+    // A switch with this address in the network of the remote maintenance is listed there.
+    if (d.address && maintenance.some((p) => p.id === d.device && p.address === d.address))
+      continue;
     const network = d.address
       ? (ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? null)
       : null;

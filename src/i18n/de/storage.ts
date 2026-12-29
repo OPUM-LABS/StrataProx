@@ -257,7 +257,7 @@ export const storage: Translation<typeof en> = {
     },
     meshCompareTitle: 'OpenFabric oder OSPF?',
     meshCompare:
-      'Beide routen das Mesh mit FRR und verhalten sich für den Speicher- und Migrationsverkehr darauf gleich: Jeder Server ist unter einer Adresse erreichbar, und ein gebrochenes Kabel wird über den dritten Server umgangen. OpenFabric braucht weniger Konfiguration und ist, was die Proxmox-Anleitungen verwenden, deshalb die Voreinstellung. Nimm OSPF, wenn dein Team es kennt und seine gewohnten Werkzeuge nutzen will oder das Mesh in ein bestehendes OSPF-Netz passen muss. Statische Routen und der Broadcast-Bond haben kein solches Failover. FRR für die VM-Netze Richtung Core ist etwas anderes: eine EVPN-Zone (Netzwerk → Netzwerk-Stack).',
+      'Beide routen das Mesh mit FRR und verhalten sich für den Speicher- und Migrationsverkehr darauf gleich: Jeder Server ist unter einer Adresse erreichbar, und ein gebrochenes Kabel wird über den dritten Server umgangen. OpenFabric braucht weniger Konfiguration und ist, was die Proxmox-Anleitungen verwenden, deshalb die Voreinstellung. Nimm OSPF, wenn dein Team es kennt und seine gewohnten Werkzeuge nutzen will oder das Mesh in ein bestehendes OSPF-Netz passen muss. Statische Routen und der Broadcast-Bond haben kein solches Failover. FRR für die VM-Netze Richtung Core ist etwas anderes: eine EVPN-Zone (Netzwerk → Netze für VMs).',
     pve9Before: 'Proxmox VE 9 kann OpenFabric-/OSPF-Meshes nativ als',
     pve9Fabric: 'SDN-Fabric',
     pve9After:
@@ -315,7 +315,7 @@ export const storage: Translation<typeof en> = {
     cacheNotNeeded: 'Keine zusätzliche Disk für einen Cache nötig',
     address: 'Adresse',
     portal: (n) => `Adresse von Pfad ${n}`,
-    addressHint: 'Dieselbe wie unter Netzwerk → Namen & Adressen.',
+    addressHint: 'Dieselbe wie unter Netzwerk → Adressen.',
   },
   disks: {
     inServers: 'In den Servern',

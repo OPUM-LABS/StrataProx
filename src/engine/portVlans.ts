@@ -154,6 +154,18 @@ export function portVlans(
   return at;
 }
 
+/** Of these VLANs those that run on the port; undefined = none of them does. */
+export function onlyVlans(
+  v: PortVlans | undefined,
+  only: ReadonlySet<string>,
+): PortVlans | undefined {
+  if (!v || !listOf(v).some((x) => only.has(vlanKey(x)))) return undefined;
+  return {
+    untagged: v.untagged !== null && only.has(vlanKey(v.untagged)) ? v.untagged : null,
+    tagged: v.tagged.filter((x) => only.has(String(x))),
+  };
+}
+
 /** So many tagged ones are drawn on a port; of more, the last mark says that there are others. */
 const MOST = 7;
 

@@ -564,7 +564,7 @@ function San({ p }: { p: PlanStorage }) {
   );
 }
 
-/** Its addresses: the same as under Networking → Names & addresses. */
+/** Its addresses: the same as under Networking → Addresses. */
 function Address({ p }: { p: PlanStorage }) {
   const config = useProject((s) => s.config);
   const set = useProject((s) => s.setDeviceAddresses);

@@ -302,7 +302,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.vlanColors',
     step: 'network',
-    label: (t) => t.wizard.faces.vlans.title,
+    label: (t) => t.wizard.faces.vlans.color,
     words: 'vlan color colour farbe tagged untagged getaggt ungetaggt switch port',
   },
   {

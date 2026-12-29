@@ -95,7 +95,7 @@ export const network = {
     conflict: (address: string, device: string, other: string) =>
       `${address}: ${device} and ${other}`,
     detail: (conflicts: string) =>
-      `${conflicts}. Two devices with the same address disturb each other. Change it under Networking → Names & addresses.`,
+      `${conflicts}. Two devices with the same address disturb each other. Change it under Networking → Addresses.`,
   },
   'network.address-outside': {
     label: 'Devices are in their network',
@@ -206,7 +206,7 @@ export const network = {
     label: 'Out-of-band management is planned',
     title: 'No out-of-band management planned',
     detail:
-      'Without BMC access (iDRAC, iLO, IPMI), a server that loses its network can only be fixed on site, and a storage controller only from its own network. Plan a small management network for the BMCs and management ports (Network → Out-of-band management).',
+      'Without BMC access (iDRAC, iLO, IPMI), a server that loses its network can only be fixed on site, and a storage controller only from its own network. Plan a small management network for the BMCs and management ports (Networking → Switches & cables, Remote maintenance).',
   },
   'network.oob-shared': {
     label: 'Out-of-band management has its own switch',

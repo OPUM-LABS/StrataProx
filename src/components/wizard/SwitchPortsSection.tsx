@@ -46,7 +46,13 @@ import {
 import { maintenanceOf, switchParts, withSwitchCount } from '../../model/switchEdit.ts';
 import { allSwitches, MAX_SWITCHES, switchId, switchIndex } from '../../model/switches.ts';
 import { goAlong, staysHere, withCablesOn, type Stays } from '../../engine/plugIn.ts';
-import { portVlans, vlanColorOf, type PortVlans } from '../../engine/portVlans.ts';
+import {
+  onlyVlans,
+  planVlans,
+  portVlans,
+  vlanColorOf,
+  type PortVlans,
+} from '../../engine/portVlans.ts';
 import { withSwitchCopy } from '../../engine/switchCopy.ts';
 import { switchesInOrder, type SwitchPlace } from '../../engine/rackPlan.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -64,7 +70,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { RemoteMaintenance } from './RemoteMaintenance.tsx';
 import { RemoveSwitches } from './RemoveSwitches.tsx';
 import { SwitchFront, type Away, type Choice } from './SwitchFront.tsx';
-import { VlanColors } from './VlanColors.tsx';
+import { VlanFilter } from './VlanFilter.tsx';
 import { SideScroll } from '../ui/SideScroll.tsx';
 import { SwitchPortCard } from './SwitchPortCard.tsx';
 import { SwitchPortsCard } from './SwitchPortsCard.tsx';
@@ -99,6 +105,16 @@ export function SwitchPortsSection() {
   const short = faces.filter((f) => f.homeless.length > 0);
   const vlans = useMemo(() => portVlans(config, plan, faces), [config, plan, faces]);
   const colorOf = useMemo(() => vlanColorOf(config, plan), [config, plan]);
+  /** VLANs whose ports stay bright; empty = all ports do. */
+  const [picked, setOnly] = useState<ReadonlySet<string>>(NO_VLANS);
+  // One that left the design is no reason any more.
+  const only = useMemo(() => {
+    const there = new Set(planVlans(config, plan).map((v) => v.key));
+    return new Set([...picked].filter((k) => there.has(k)));
+  }, [picked, config, plan]);
+  const bright = faces
+    .flatMap((f) => f.ports.map((p) => p.cable && vlans.get(f.id)?.get(p.cable.key)))
+    .filter((v) => v && onlyVlans(v, only)).length;
   /** A cable on its way to another switch. */
   const [away, setAway] = useState<AwayTo | null>(null);
   const label = useRef<HTMLDivElement>(null);
@@ -200,8 +216,8 @@ export function SwitchPortsSection() {
           onChange={(on) => updateNetwork({ lldp: on || undefined })}
         />
         <Outcomes items={outcomes.oob} />
-        <VlanColors />
       </div>
+      <VlanFilter chosen={only} ports={bright} onChange={setOnly} />
       {faces.map((f, i) => (
         <Face
           key={f.id}
@@ -212,6 +228,7 @@ export function SwitchPortsSection() {
           order={order.map((o) => o.index)}
           vlans={vlans.get(f.id)!}
           colorOf={colorOf}
+          only={only}
           target={
             away?.over?.face === f.id ? { port: away.over.port, fits: away.stays === null } : null
           }
@@ -253,6 +270,8 @@ export function SwitchPortsSection() {
   );
 }
 
+const NO_VLANS: ReadonlySet<string> = new Set();
+
 interface AwayTo {
   from: SwitchId;
   cable: Plugged;
@@ -283,6 +302,7 @@ function Face({
   marked,
   vlans,
   colorOf,
+  only,
   target,
   onAway,
   onSend,
@@ -299,6 +319,8 @@ function Face({
   /** By cable. */
   vlans: ReadonlyMap<string, PortVlans>;
   colorOf: (vlan: string) => string;
+  /** Only ports with one of these VLANs stay bright; empty = all of them. */
+  only: ReadonlySet<string>;
   /** Something from another switch is held over this port. */
   target: { port: number; fits: boolean } | null;
   onAway: (now: Away | null) => void;
@@ -470,6 +492,7 @@ function Face({
             target={target}
             vlans={vlans}
             colorOf={colorOf}
+            only={only}
             onLeave={() => {
               close();
               setSeveral(false);

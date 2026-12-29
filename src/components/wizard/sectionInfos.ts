@@ -81,7 +81,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   networks: ({ network: n }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
-    [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan],
+    [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan, n.vlanColors],
   ],
   'vm-networks': ({ network: n }) => [n.stack, n.sdn, n.guestVlans],
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
@@ -118,7 +118,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   monitoring: (c) => c.monitoring,
   manager: (c) => c.manager ?? null,
   'switch-ports': (c) => [
-    [c.network.switch, c.network.lldp, c.switchFaces, c.network.vlanColors],
+    [c.network.switch, c.network.lldp, c.switchFaces],
     [c.network.oob.placement, c.network.oob.on],
   ],
   power: ({ power: p }) => [p.serverWatts, p.otherWatts, p.connection, p.watts ?? null],

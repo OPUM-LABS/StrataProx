@@ -65,12 +65,17 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
     return ip && containsIp(subnet, ip) ? ip : null;
   };
   const { network } = parseCidr(subnet);
-  const taken = new Set(
-    nodes.map((n) => {
+  /** Devices that somebody gave an address in this network. */
+  const given = (config.network.devices ?? []).filter(
+    (d) => d.address && containsIp(subnet, d.address),
+  );
+  const taken = new Set([
+    ...nodes.map((n) => {
       const ip = own(n.index);
       return ip ? ipToInt(ip) - network : n.hostId;
     }),
-  );
+    ...given.map((d) => ipToInt(d.address) - network),
+  ]);
   // Hosts other than the servers take the free host numbers from .2 upwards (.1 is the
   // gateway), around the servers' own numbers.
   let next = 2;
@@ -106,7 +111,9 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
         switchKey(i),
       ),
       port: inBand ? t.inBand : t.mgmt,
-      address: ip(freeId()),
+      address:
+        (placement !== 'none' && given.find((d) => d.device === switchKey(i))?.address) ||
+        ip(freeId()),
       switch: inBand ? null : on,
       cabled: placement === 'separate' && !inBand,
     });

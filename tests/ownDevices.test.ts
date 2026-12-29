@@ -117,6 +117,25 @@ describe('a device of one’s own', () => {
   });
 });
 
+describe('an address given in the network of the remote maintenance', () => {
+  it('is not counted for something else', () => {
+    const free = oobPlan(base()).ports.find((p) => p.id === 'switch-0')!.address!;
+    const c = printer(free);
+    expect(oobPlan(c).ports.map((p) => p.address)).not.toContain(free);
+    expect(deviceConflicts(c, planNetwork(c))).toEqual([]);
+  });
+
+  it('is that of the switch it was given to, and stands there once', () => {
+    const c = base();
+    c.network.oob.placement = 'none';
+    const next = withAddedDevice(c, { name: 'Switch A', device: 'switch-0' }, '10.10.99.77');
+    next.network.oob.placement = 'separate';
+    expect(oobPlan(next).ports.find((p) => p.id === 'switch-0')!.address).toBe('10.10.99.77');
+    expect(addressList(next, planNetwork(next)).filter((r) => r.address === '10.10.99.77')).toHaveLength(1); // prettier-ignore
+    expect(deviceConflicts(next, planNetwork(next))).toEqual([]);
+  });
+});
+
 describe('a device of the design without an address', () => {
   it('is offered until it has one', () => {
     const c = base();

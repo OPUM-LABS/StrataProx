@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { sectionInfos } from '../src/components/wizard/sectionInfos.ts';
+import { oobCollision } from '../src/engine/networks.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { goAlong, staysHere, withCablesOn } from '../src/engine/plugIn.ts';
 import {
   planVlans,
+  onlyVlans,
   portVlans,
   VLAN_COLOR,
   vlanColorOf,
@@ -163,6 +165,14 @@ describe('the VLANs of a port', () => {
     expect([many.line, many.squares.length, many.more]).toEqual([null, 6, true]);
   });
 
+  it('can be shown alone: a port has only the chosen ones, or none', () => {
+    const v = { untagged: 10, tagged: [20, 30] };
+    expect(onlyVlans(v, new Set(['30', '99']))).toEqual({ untagged: null, tagged: [30] });
+    expect(onlyVlans(v, new Set(['10']))).toEqual({ untagged: 10, tagged: [] });
+    expect(onlyVlans({ untagged: 'native', tagged: [] }, new Set(['native']))).toEqual({ untagged: 'native', tagged: [] }); // prettier-ignore
+    expect([onlyVlans(v, new Set(['99'])), onlyVlans(undefined, new Set(['10']))]).toEqual([undefined, undefined]); // prettier-ignore
+  });
+
   it('are in the pictures of the documents, with a list of those on the switch', () => {
     const c = design();
     const plan = planNetwork(c);
@@ -191,6 +201,29 @@ describe('the colour of a VLAN', () => {
     const both = withVlanColor(own, '35', '#111111');
     expect(withColorKept(both, 30, 35)).toEqual(both);
     expect(withColorKept(own, 30, undefined)).toEqual(own);
+  });
+});
+
+describe('remote maintenance in the VLAN of another network', () => {
+  const shared = (vlan: number | null, subnet = '10.10.99.0/24') =>
+    design((c) => void Object.assign(c.network.oob, { placement: 'shared', vlan, subnet }));
+  const said = (c: ProjectConfig) => oobCollision(c, planNetwork(c));
+
+  it('is told with a number that is free', () => {
+    const c = shared(99);
+    expect(said(c)).toBeNull();
+    c.network.addressing.vlans.migration.id = 99;
+    expect(said(c)).toEqual({ name: 'Migration', vlan: 99, free: 100 === c.network.addressing.vlans.vm.id ? 101 : 100 }); // prettier-ignore
+  });
+
+  it('is none with the same addresses, without a number, or on a switch of its own', () => {
+    const { id, subnet } = design().network.addressing.vlans.migration;
+    expect(said(shared(id))?.name).toBe('Migration');
+    expect(said(shared(id, subnet))).toBeNull();
+    expect(said(shared(null))).toBeNull();
+    const own = design();
+    own.network.oob.vlan = id;
+    expect(said(own)).toBeNull();
   });
 });
 

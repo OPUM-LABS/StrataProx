@@ -1,7 +1,10 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { networkCidr, overlaps } from '../lib/ipv4.ts';
 import { DEFAULT_VLANS } from '../model/defaults.ts';
 import { hasCeph } from '../model/extraStorage.ts';
-import type { ProjectConfig, TrafficRole, Vlan } from '../model/schema.ts';
+import { DEFAULT_OOB, type ProjectConfig, type TrafficRole, type Vlan } from '../model/schema.ts';
+import { onlyForMaintenance } from '../model/switches.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 
 /**
@@ -315,4 +318,34 @@ export function withVlan(c: ProjectConfig, role: TrafficRole, patch: Partial<Vla
       if (vlans[other].id === was.id && sameSubnet(vlans[other], was))
         next[other] = { ...vlans[other], ...patch };
   return withAddressing(c, { vlans: next });
+}
+
+/**
+ * Another network in the VLAN of the remote maintenance, with other addresses: the switches see one
+ * network then. With the next free number.
+ */
+export function oobCollision(
+  c: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): { name: string; vlan: number; free: number } | null {
+  const { oob, stack, sdn, guestVlans, addressing } = c.network;
+  if (oob.placement === 'none' || onlyForMaintenance(c) || oob.vlan === null) return null;
+  const role = MESSAGES[locale].common.labels.trafficRole;
+  const all = [
+    ...networkRows(c, plan).flatMap((r) =>
+      r.kind === 'own' ? [{ ...addressing.vlans[r.role], name: role[r.role] }] : [],
+    ),
+    ...(stack === 'sdn'
+      ? sdn.zoneType === 'vlan'
+        ? sdn.vnets.map((v) => ({ id: v.tag, subnet: v.subnet, name: v.alias || v.id }))
+        : []
+      : (guestVlans ?? []).map((v) => ({ id: v.vlan, subnet: v.subnet, name: v.name || `VLAN ${v.vlan}` }))), // prettier-ignore
+  ];
+  const other = all.find((n) => n.id === oob.vlan && (!n.subnet || networkCidr(n.subnet) !== networkCidr(oob.subnet))); // prettier-ignore
+  if (!other) return null;
+  const taken = new Set(all.map((n) => n.id));
+  let free = DEFAULT_OOB.vlan ?? 99;
+  while (taken.has(free)) free = free >= 4094 ? 2 : free + 1;
+  return { name: other.name, vlan: oob.vlan, free };
 }

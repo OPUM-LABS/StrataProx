@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SEARCH_FIELDS } from '../src/engine/searchFields.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
@@ -47,6 +47,25 @@ describe('the Networking page', () => {
     expect(read('NicNames')).not.toContain('<details');
     expect(ports).toMatch(/data-opened-by=\{CHANGE\}/);
     expect(ports).toMatch(/id=\{CHANGE\}/);
+  });
+
+  it('is named as it is wherever a text sends somebody there', () => {
+    const texts = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
+        f.isDirectory() ? texts(`${dir}/${f.name}`) : [readFileSync(`${dir}/${f.name}`, 'utf8')],
+      );
+    for (const [locale, page] of [
+      ['en', /(?<!→ )Network(?:ing)? → ([^'`]{1,60})/g],
+      ['de', /(?<!→ )Netzwerk → ([^'`]{1,60})/g],
+    ] as const) {
+      // prettier-ignore
+      const { guide, nicNames, portLayout } = MESSAGES[locale].wizard;
+      const there = [...Object.values(guide.titles), nicNames.title, portLayout.title];
+      const said = texts(`src/i18n/${locale}`).flatMap((x) => [...x.matchAll(page)].map((m) => m[1]!)); // prettier-ignore
+      expect(said.length).toBeGreaterThan(4);
+      // “Edit” is a button of Proxmox VE, in the hardware of a VM.
+      expect(said.filter((x) => !/^Edit\b/.test(x) && !there.some((name) => x.startsWith(name)))).toEqual([]); // prettier-ignore
+    }
   });
 
   it('calls a network the same everywhere', () => {

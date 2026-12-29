@@ -1,13 +1,15 @@
-import { useT } from '../../i18n/index.ts';
+import { oobCollision } from '../../engine/networks.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { OobSchema } from '../../model/schema.ts';
 import { onlyForMaintenance } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
-import { useVlanColor } from './useVlanColor.ts';
 
 const parseSubnet = zodParser(OobSchema.shape.subnet);
 const link =
@@ -17,10 +19,13 @@ const link =
 export function OobNetworkRow() {
   const t = useT();
   const n = t.wizard.network;
+  const locale = useLocale();
   const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
   const update = useProject((s) => s.updateNetwork);
   const { oob } = config.network;
-  const color = useVlanColor(onlyForMaintenance(config) ? null : oob.vlan);
+  const alone = onlyForMaintenance(config);
+  const other = oobCollision(config, plan, locale);
   const where = (label: string) => (
     <button
       type="button"
@@ -40,12 +45,12 @@ export function OobNetworkRow() {
   return (
     <NetworkLine
       name={n.oobNetwork}
-      color={color}
+      color={{ vlan: alone ? null : oob.vlan, name: n.oobNetwork }}
       vlan={
-        onlyForMaintenance(config) ? (
+        alone ? (
           // Its switch carries nothing else.
           <span
-            className="text-xs text-slate-600 dark:text-slate-400"
+            className="pl-2 text-xs text-slate-600 dark:text-slate-400"
             data-field="network.oob.vlan"
           >
             {n.untagged}
@@ -76,6 +81,20 @@ export function OobNetworkRow() {
         </div>
       }
       routed={<RoutedBy of="oob" name={n.oobTitle} />}
-    />
+    >
+      {other && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-500/10"
+        >
+          <span className="min-w-48 flex-1">
+            {t.wizard.ipPlan.table.sameVlan(other.name, other.vlan)}
+          </span>
+          <Button onClick={() => update({ oob: { ...oob, vlan: other.free } })}>
+            {t.wizard.ipPlan.table.useVlan(other.free)}
+          </Button>
+        </div>
+      )}
+    </NetworkLine>
   );
 }

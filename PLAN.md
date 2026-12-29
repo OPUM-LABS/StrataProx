@@ -1129,8 +1129,9 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
 - ✅ **Cables from one switch to another, and the VLANs of each port** (asked 2026-12-29). A cable is dragged to a port of
   another switch, or sent there on its card (`plugIn.ts` `withCablesOn`); a port of a server moves on all servers, and
   what cannot move says why (`staysHere`). Each port shows its VLANs (`portVlans.ts`): a line for the untagged one, a
-  square for each tagged one, in a colour the user can change (`network.vlanColors`), also in the documents and in the
-  table of networks. The folded line of the switches says what is only assumed.
+  square for each tagged one, also in the documents. The colour is changed in the table of networks (`VlanColor.tsx`,
+  `network.vlanColors`); the list above the drawings leaves only the ports of the chosen VLANs bright (`VlanFilter.tsx`).
+  Remote maintenance in the VLAN of another network is told in its line (`oobCollision`). The folded line of the switches says what is only assumed.
 - **The Networking page as somebody stages it** (asked 2026-12-29: “still a huge pain to work with”; the sketch was
   approved, in five steps).
   - ✅ Step 1: three blocks (`PageBlock.tsx`): the plan (networks, addresses), the switches, the servers. The names of

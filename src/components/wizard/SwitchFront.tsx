@@ -9,7 +9,7 @@ import {
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
-import { vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
+import { onlyVlans, vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { vlanWords } from './vlanWords.ts';
@@ -53,6 +53,7 @@ export function SwitchFront({
   target,
   vlans,
   colorOf,
+  only,
   onLeave,
 }: {
   face: SwitchFace;
@@ -73,6 +74,8 @@ export function SwitchFront({
   /** By cable. */
   vlans: ReadonlyMap<string, PortVlans>;
   colorOf: (vlan: string) => string;
+  /** Only ports with one of these VLANs stay bright; empty = all of them. */
+  only: ReadonlySet<string>;
   /** Escape. */
   onLeave: () => void;
 }) {
@@ -271,7 +274,9 @@ export function SwitchFront({
               >
                 {column.map((p) => {
                   const c = p.cable;
-                  const v = c ? vlans.get(c.key) : undefined;
+                  const all = c ? vlans.get(c.key) : undefined;
+                  const v = only.size > 0 ? onlyVlans(all, only) : all;
+                  const dim = only.size > 0 && !v;
                   const aimed = target?.port === p.number ? target : null;
                   const marked = aimed
                     ? aimed.fits
@@ -288,7 +293,7 @@ export function SwitchFront({
                       aria-pressed={chosen.includes(p.number)}
                       aria-haspopup="dialog"
                       aria-label={s.portAria(p.label, c ? cableName(c) : s.free)}
-                      title={[p.label, speed(p), c && cableName(c), ...vlanWords(v, T)].filter(Boolean).join(' · ')} // prettier-ignore
+                      title={[p.label, speed(p), c && cableName(c), ...vlanWords(all, T)].filter(Boolean).join(' · ')} // prettier-ignore
                       onClick={(e) => {
                         // By keyboard (no detail) it was not dragged.
                         if (e.detail === 0 || !dragged.current) onChoose(p.number, choiceOf(e));
@@ -320,7 +325,7 @@ export function SwitchFront({
                               : c.of === 'own'
                                 ? 'border-dashed border-slate-400 bg-white dark:border-slate-500 dark:bg-slate-950'
                                 : 'border-slate-400 bg-slate-200 dark:border-slate-600 dark:bg-slate-800'
-                      } ${c && !several ? 'cursor-grab' : ''} ${held?.from.includes(p.number) && !marked ? 'opacity-40' : ''}`}
+                      } ${c && !several ? 'cursor-grab' : ''} ${(held?.from.includes(p.number) || dim) && !marked && !aimed ? (dim ? 'opacity-25' : 'opacity-40') : ''}`}
                     >
                       <span
                         aria-hidden

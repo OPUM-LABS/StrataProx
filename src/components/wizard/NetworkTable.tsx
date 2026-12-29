@@ -21,7 +21,6 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
 import { OobNetworkRow } from './OobNetworkRow.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
-import { useVlanColor } from './useVlanColor.ts';
 import { TableGroup } from './TableGroup.tsx';
 import { VmNetworkRows } from './VmNetworkRows.tsx';
 
@@ -59,10 +58,10 @@ export function NetworkTable() {
     </>
   );
   return (
-    <div className="@container">
+    <div className="@container" data-field="network.vlanColors">
       <div
         aria-hidden
-        className={`hidden gap-x-3 pb-2 text-xs font-medium text-slate-600 @lg:grid dark:text-slate-400 ${NETWORK_COLS}`}
+        className={`hidden gap-x-2.5 pb-2 text-xs font-medium text-slate-600 @min-[33rem]:grid dark:text-slate-400 ${NETWORK_COLS}`}
       >
         <span>{n.colTraffic}</span>
         <span>{stack === 'sdn' ? x.vlanOrTag : n.colVlanId}</span>
@@ -103,7 +102,7 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
   const { role } = row;
   /** A line without a network of its own. */
   const line = (children: ReactNode) => (
-    <div className="grid items-center gap-x-3 gap-y-1 @lg:grid-cols-[8.5rem_minmax(0,1fr)]">
+    <div className="grid items-center gap-x-2.5 gap-y-1 @min-[33rem]:grid-cols-[7.25rem_minmax(0,1fr)] @min-[42rem]:grid-cols-[9rem_minmax(0,1fr)]">
       <span className="text-sm">{label[role]}</span>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">{children}</div>
     </div>
@@ -205,7 +204,6 @@ function OwnRow({
   const inManagement =
     networkCidr(vlan.subnet) === networkCidr(config.network.addressing.vlans.management.subnet);
   const wayKey = role === 'management' || inManagement ? 'management' : role === 'vm' ? 'vm' : null;
-  const color = useVlanColor(vlan.id);
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
   return (
@@ -224,7 +222,7 @@ function OwnRow({
           )}
         </>
       }
-      color={color}
+      color={{ vlan: vlan.id, name: label[role] }}
       vlan={
         <ValidatedInput
           value={vlan.id}
