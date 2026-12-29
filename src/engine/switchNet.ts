@@ -1,0 +1,164 @@
+import type { ProjectConfig } from '../model/schema.ts';
+import { allSwitches, onlyForMaintenance, switchId, THIRD_SWITCH } from '../model/switches.ts';
+import { peerPairs, plainLinks } from './cables.ts';
+import { planForNode, type NetworkPlan } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+import type { PortVlans, VlansAt } from './portVlans.ts';
+import type { SwitchFace } from './switchFaces.ts';
+import { switchCabling } from './switchFailure.ts';
+import type { TrafficRole } from '../model/schema.ts';
+
+/**
+ * The switches as one network: which of them have a way to each other, over how many others it may
+ * go, and which networks have to run on the cables between them. Pure.
+ */
+
+/** Two switches with at least one cable between them. */
+export type SwitchPair = readonly [number, number];
+export const switchPairs = (config: ProjectConfig): SwitchPair[] => [
+  ...peerPairs(config),
+  ...plainLinks(config).map((l) => l.pair),
+];
+
+/** Every switch that is reached from this one over the cables between them. */
+export function reachedFrom(pairs: readonly SwitchPair[], from: number): Set<number> {
+  const out = new Set([from]);
+  for (const at of out)
+    for (const [a, b] of pairs) {
+      if (a === at) out.add(b);
+      if (b === at) out.add(a);
+    }
+  return out;
+}
+
+/** The switches in groups that have a way to each other, without those that are down. */
+export function islandsOf(config: ProjectConfig, down: readonly number[] = []): number[][] {
+  const left = allSwitches(config).filter((i) => !down.includes(i));
+  const pairs = switchPairs(config).filter((p) => p.every((i) => left.includes(i)));
+  const seen = new Set<number>();
+  return left.flatMap((i) => {
+    if (seen.has(i)) return [];
+    const group = [...reachedFrom(pairs, i)].sort((a, b) => a - b);
+    group.forEach((x) => seen.add(x));
+    return [group];
+  });
+}
+
+/**
+ * Whether a network has to run on the cable between two switches: something is in it on this side
+ * and something on the other, however many switches lie between. `holders`: where it is.
+ */
+export function runsBetween(
+  pairs: readonly SwitchPair[],
+  [a, b]: SwitchPair,
+  holders: ReadonlySet<number>,
+): boolean {
+  const rest = pairs.filter(([x, y]) => !((x === a && y === b) || (x === b && y === a)));
+  const [here, there] = [reachedFrom(rest, a), reachedFrom(rest, b)];
+  const mine = [...holders].filter((i) => here.has(i));
+  const others = [...holders].filter((i) => there.has(i));
+  // In a ring both ways lead to all of them: the cable is one of the ways between two.
+  return mine.some((i) => others.some((x) => x !== i));
+}
+
+export interface Apart {
+  /** The switches without a way to the first group. */
+  switches: number[];
+  /** The VLANs that are on both sides; empty = only something of the user's own is cut off. */
+  vlans: (number | 'native')[];
+}
+
+const listOf = (v: PortVlans) => [...(v.untagged === null ? [] : [v.untagged]), ...v.tagged];
+
+/**
+ * Switches with something plugged in and no way to the others, although it needs one. The switch
+ * for remote maintenance alone stands apart on purpose.
+ */
+export function switchesApart(
+  config: ProjectConfig,
+  faces: readonly SwitchFace[],
+  vlans: VlansAt,
+): Apart[] {
+  const islands = islandsOf(config);
+  if (islands.length < 2) return [];
+  const faceOf = (i: number) => faces.find((f) => f.id === switchId(i));
+  const on = (group: readonly number[]) =>
+    new Set(
+      group.flatMap((i) =>
+        (faceOf(i)?.cables ?? [])
+          .filter((c) => c.of !== 'peer' && c.of !== 'mgmt')
+          .flatMap((c) => {
+            const v = vlans.get(switchId(i))?.get(c.key);
+            return v ? listOf(v) : [];
+          }),
+      ),
+    );
+  const [first, ...others] = islands
+    .filter((g) => !(onlyForMaintenance(config) && g.length === 1 && g[0] === THIRD_SWITCH))
+    .map((switches) => ({ switches, vlans: on(switches) }));
+  const seen = new Set(first?.vlans);
+  return others.flatMap(({ switches, vlans: here }) => {
+    const shared = [...here].filter((v) => seen.has(v));
+    here.forEach((v) => seen.add(v));
+    const own = switches.some((i) => faceOf(i)?.cables.some((c) => c.of === 'own'));
+    return shared.length > 0 || own ? [{ switches, vlans: shared }] : [];
+  });
+}
+
+const VITAL = ['vm', 'cephPublic', 'cephCluster', 'storage', 'management', 'migration'] as const;
+export interface CutOff {
+  /** Servers that no longer reach the others in this network, though a cable of theirs is left. */
+  role: (typeof VITAL)[number] | 'corosync';
+  nodes: number[];
+}
+
+/**
+ * Servers that lose the others because no way is left between their switches, while these are down.
+ * One without any cable left is not among them: that is said for its ports.
+ */
+export function cutOffServers(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  down: readonly number[] = [],
+): CutOff[] {
+  const nodes = allNodes(config);
+  if (nodes.length < 2) return [];
+  const islands = islandsOf(config, down);
+  if (islands.length < 2) return [];
+  const { nodePorts, nodeSwitches } = config.network;
+  const shared = { plan, cabling: switchCabling(config, plan) };
+  const servers = nodes.map(({ index }) => {
+    const key = String(index);
+    if (!nodePorts?.[key] && !nodeSwitches?.[key]) return { index, ...shared };
+    const own = planForNode(config, index, plan);
+    return { index, plan: own, cabling: switchCabling(config, own, index) };
+  });
+  type Server = (typeof servers)[number];
+  /** The groups of switches it still reaches in this network. */
+  const reached = (s: Server, role: TrafficRole): number[] => {
+    const link = s.plan.assignments.find((a) => a.role === role)?.link;
+    const at = (link && s.cabling[link]) || [];
+    return islands.flatMap((g, i) => (at.some((x) => g.includes(x)) ? [i] : []));
+  };
+  /** Those outside of the largest group that still finds each other. */
+  const alone = (ways: readonly ((s: Server) => number[])[]): number[] => {
+    const left = servers.filter((s) => ways.some((w) => w(s).length > 0));
+    const groups: Server[][] = [];
+    for (const s of left) {
+      const meets = (x: Server) => ways.some((w) => w(x).some((i) => w(s).includes(i)));
+      const mine = groups.filter((g) => g.some(meets));
+      const rest = groups.filter((g) => !mine.includes(g));
+      groups.splice(0, groups.length, ...rest, [...mine.flat(), s]);
+    }
+    const most = groups.toSorted((a, b) => b.length - a.length)[0];
+    return left.filter((s) => !most?.includes(s)).map((s) => s.index);
+  };
+  const rings = alone([(s) => reached(s, 'corosync0'), (s) => reached(s, 'corosync1')]);
+  return [
+    ...(rings.length > 0 ? [{ role: 'corosync' as const, nodes: rings }] : []),
+    ...VITAL.flatMap((role) => {
+      const cut = alone([(s) => reached(s, role)]);
+      return cut.length > 0 ? [{ role, nodes: cut }] : [];
+    }),
+  ];
+}

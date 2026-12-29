@@ -584,7 +584,7 @@ export const wizard: Translation<typeof en> = {
       oobShared: 'Ein Switch-Ausfall nimmt auch die Konsole der Server daran mit',
       oobNone: 'Ein Server ohne Netzwerk lässt sich nur vor Ort reparieren',
       switchPorts: (ports, switches) =>
-        `${ports} Port${ports === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : 'pro Switch'}`,
+        `${switches === 1 ? '' : 'Bis zu '}${ports} Port${ports === 1 ? '' : 's'} an ${switches === 1 ? 'dem Switch' : 'einem Switch'} belegt`,
       switchPortsShort: (needed, free) => `Braucht ${needed} Ports, nur ${free} frei`,
       switchSingle: 'Ein Switch: alle Server hängen davon ab',
       assumed: (text) => `${text} (angenommen)`,
@@ -872,7 +872,7 @@ export const wizard: Translation<typeof en> = {
       remove: (names) => (names ? `${names} entfernen` : 'Entfernen'),
       keep: 'Alle behalten',
     },
-    how: 'Zieh ein Kabel an einen anderen Port, auch an einem anderen Switch, oder klick einen Port an. Auf einem belegten Port tauschen die beiden den Platz; an einem anderen Switch bekommt, was dort war, einen freien Port.',
+    how: 'Zieh ein Kabel an einen anderen Port, auch an einem anderen Switch, oder klick einen Port an. Auf einem belegten Port tauschen die beiden den Platz; an einem anderen Switch bekommt, was dort war, einen freien Port. Mit der Tastatur gehen die Pfeile von Port zu Port, und mit Umschalt kommt das Kabel mit.',
     howSeveral: (key) =>
       `Um mehrere auf einmal zu ändern, halte ${key} und klick sie an, halte Shift für einen Bereich, oder zieh einen Rahmen um sie.`,
     several: 'Mehrere auswählen',
@@ -937,11 +937,14 @@ export const wizard: Translation<typeof en> = {
     onSwitch: 'An Switch',
     connector: 'Anschluss',
     itsCable: 'Sein Kabel',
+    theirCables: 'Kabel, für alle zwischen diesen Switches',
     slotsOnly: 'Ab 25 GbE haben Switches nur Schächte.',
     misfit: {
       module: (cable, port) =>
         `${cable}-Kabel in einem ${port}-Schacht: Es braucht dort ein Kupfermodul (RJ45).`,
       no: (cable, port) => `Ein ${cable}-Stecker passt nicht in einen ${port}-Port.`,
+      optics: (cable, port) =>
+        `Ein Glasfasermodul für ${cable} bekommt in einem ${port}-Port keine Verbindung: Beide Enden brauchen dasselbe Tempo.`,
     },
     noFit: (cable, port) => `Passt nicht: ${cable} in ${port}`,
     needsModuleHere: 'mit einem Kupfermodul',
@@ -965,7 +968,7 @@ export const wizard: Translation<typeof en> = {
       line: 'ungetaggt',
       square: 'getaggt',
       native: 'ungetaggt, ohne Nummer',
-      how: 'Klick auf eines oder mehrere, um nur ihre Ports zu sehen. Die Farben stellst du in der Tabelle der Netze ein. Ein Kabel zwischen zwei Switches zeigt die VLANs, die an beiden sind. Ein Gerät, dessen Adresse StrataProx nicht kennt, zeigt keine.',
+      how: 'Klick auf eines oder mehrere, um nur ihre Ports zu sehen. Die Farben stellst du in der Tabelle der Netze ein. Ein Kabel zwischen zwei Switches zeigt die VLANs, die auf beiden Seiten gebraucht werden. Ein Gerät, dessen Adresse StrataProx nicht kennt, zeigt keine.',
       change: (vlan) => `Farbe von ${vlan}`,
       usual: (vlan) => `Übliche Farbe für ${vlan}`,
       usualShort: 'übliche Farbe',
@@ -985,9 +988,11 @@ export const wizard: Translation<typeof en> = {
     removeItem: (name) => `${name} entfernen`,
     slow: (port, cable) => `Der Port hat ${port}, das Kabel ${cable}.`,
     noRoom:
-      'Kein freier Port ist schnell genug für diese hier. Klick eines an, oder ändere die Ports des Switches:',
+      'Kein freier Port ist schnell genug für diese hier und hat den richtigen Anschluss. Klick eines an, oder ändere die Ports des Switches:',
     differs: 'Der Switch sagt beim letzten Einlesen etwas anderes:',
     differsRow: (cable, there, here) => `${cable} steckt in ${there}, nicht in ${here}`,
+    alone: 'Nichts verbindet ihn mit den anderen Switches.',
+    linkIt: 'Ein Kabel zu ihnen einstecken',
     takeRead: 'Übernehmen, was der Switch sagt',
     moved: (cable, port) => `${cable} ist jetzt in Port ${port}`,
     portSpeed: 'Tempo dieses Ports',
@@ -1178,7 +1183,7 @@ export const wizard: Translation<typeof en> = {
   portLayout: {
     title: 'Welcher Port was trägt',
     byApp: 'Von StrataProx verteilt',
-    byYou: 'Von Hand verteilt',
+    byYou: 'Nicht von StrataProx verteilt',
     giveBack: 'StrataProx verteilen lassen',
     how: 'Jede farbige Bahn ist ein Netz: Es läuft über die Ports darüber. Zieh eine Bahn oder einen Port an einen anderen Platz, oder klick darauf.',
     portsOf: 'Ports von:',

@@ -22,15 +22,45 @@ export function usualPlug(speed: NicSpeed, name = ''): SwitchPlug {
   return NIC_SPEED_GBPS[speed] <= 2.5 || /^(?:ether|combo)/i.test(name) ? 'rj45' : 'sfp';
 }
 
-/** `module`: an RJ45 cable in a slot, which works with a module for it; `no`: it does not go in. */
-export type Misfit = 'module' | 'no';
+/** Four lanes in one plug, twice as wide: neither goes into the slot of the other. */
+const wide = (speed: NicSpeed): boolean => NIC_SPEED_GBPS[speed] >= 40;
+const isFibre = (kind: CableKind | undefined) => kind === 'multimode' || kind === 'singlemode';
+
+/**
+ * `module`: an RJ45 cable in a slot, which works with a module for it; `no`: it does not go in;
+ * `optics`: it goes in, but a module for fibre has one speed, so that there is no link.
+ */
+export type Misfit = 'module' | 'no' | 'optics';
+/** What keeps it from working at all. */
+export const isBlocked = (m: Misfit | null | undefined): boolean => m === 'no' || m === 'optics';
+
+/** A cable as far as it matters for a port. */
+export interface Plug {
+  of?: string;
+  /** Missing = nobody knows, as of a device of the user's own. */
+  plug?: SwitchPlug;
+  speed: NicSpeed | null;
+  kind?: CableKind;
+  order?: { chosen: boolean };
+}
 
 export function misfitOf(
-  /** Missing = nobody knows, as of a device of the user's own. */
-  cable: SwitchPlug | undefined,
+  cable: Plug | null | undefined,
   port: { plug: SwitchPlug; speed: NicSpeed },
 ): Misfit | null {
-  if (!cable || cable === port.plug) return null;
-  // Modules with a jack are as large as SFP, SFP+ and SFP28; a QSFP slot takes none.
-  return cable === 'rj45' && NIC_SPEED_GBPS[port.speed] <= 25 ? 'module' : 'no';
+  if (!cable?.plug) return null;
+  if (cable.plug !== port.plug)
+    // Modules with a jack are as large as SFP, SFP+ and SFP28; a QSFP slot takes none.
+    return cable.plug === 'rj45' && !wide(port.speed) ? 'module' : 'no';
+  if (cable.plug === 'rj45' || !cable.speed) return null;
+  if (wide(cable.speed) !== wide(port.speed)) return 'no';
+  // The cable of a device is bought for its port; the ports of a server are what they are.
+  return cable.of === 'server' && isFibre(cable.kind) && NIC_SPEED_GBPS[cable.speed] > NIC_SPEED_GBPS[port.speed] ? 'optics' : null; // prettier-ignore
 }
+
+/** Whether StrataProx may put it there: nobody chose the cable of this device, so it gets one that fits. */
+export const goesInto = (c: Plug, port: { plug: SwitchPlug; speed: NicSpeed }): Misfit | null => {
+  const open = c.of === 'device' && c.order?.chosen === false;
+  const m = misfitOf(c, port);
+  return open && port.plug === 'rj45' ? null : m;
+};

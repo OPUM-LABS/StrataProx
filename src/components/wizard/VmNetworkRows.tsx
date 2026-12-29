@@ -1,6 +1,7 @@
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { wasThere } from '../../engine/guestCompare.ts';
+import { guestNetworkIds } from '../../engine/guestList.ts';
 import { guestsIn, guestVlans, takenVlans } from '../../engine/guestVlans.ts';
 import { usesVni } from '../../engine/networkGenerator.ts';
 import { routesOnNode, sdnProblems, type SdnProblem } from '../../engine/sdnGenerator.ts';
@@ -152,6 +153,7 @@ function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problem
   const zone = useProject((x) => x.config.network.sdn.zoneType);
   const updateVnet = useProject((x) => x.updateVnet);
   const remove = useProject((x) => x.removeVnet);
+  const guests = useProject((x) => x.guests);
   const [open, setOpen] = useState(false);
   const update = (patch: Partial<Vnet>) => updateVnet(index, patch);
   const vni = usesVni(zone);
@@ -220,7 +222,12 @@ function VnetRow({ index, vnet, problems }: { index: number; vnet: Vnet; problem
           aria-label={s.removeVnetAria(index + 1)}
           title={s.removeVnetAria(index + 1)}
           icon={<Trash2 className="h-4 w-4" aria-hidden />}
-          onClick={() => remove(index)}
+          onClick={() => {
+            const on = guests.filter((g) => guestNetworkIds(g).includes(vnet.id));
+            const names = on.map((g) => g.name || String(g.id)).join(', ');
+            if (on.length === 0 || window.confirm(t.wizard.guestVlans.inUse(name, names)))
+              remove(index);
+          }}
         />
       }
     >

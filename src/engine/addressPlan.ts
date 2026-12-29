@@ -1,3 +1,4 @@
+import { planForNode } from './networkGenerator.ts';
 import { upsRooms, withUps } from '../model/ups.ts';
 import { deviceLabel } from './deviceList.ts';
 import { usesPbs } from '../model/backupTargets.ts';
@@ -305,8 +306,9 @@ export function addressList(
       here.push({ ...base, address: gateway, device: t.gateway, port: '', suggested: false });
     for (const n of allNodes(config)) {
       const address = roleIp(plan, a.role, n);
-      if (address)
-        here.push({ ...base, address, device: n.hostname, port: a.iface, suggested: false });
+      // As the port is called on this server.
+      const port = planForNode(config, n.index, plan).assignments.find((x) => x.role === a.role)?.iface ?? a.iface; // prettier-ignore
+      if (address) here.push({ ...base, address, device: n.hostname, port, suggested: false });
     }
     for (const d of devices) {
       const address = d.address || d.suggestion;
@@ -389,12 +391,24 @@ type Network = TrafficRole | 'oob';
 /** What is wrong with the networks themselves: nothing works until it is fixed. */
 export type SubnetProblem =
   | { code: 'overlap'; a: Network; b: Network }
+  /** The servers would have the same address twice. */
+  | { code: 'bridgeOverlap'; bridge: string; b: Network }
   | { code: 'gatewayOutside'; gateway: string; subnet: string }
   | { code: 'gatewayIsServer'; gateway: string; host: string }
   | { code: 'serversDontFit'; network: TrafficRole; subnet: string }
   | { code: 'sameAddress'; address: string; a: string; b: string }
   /** Maintenance ports that get no address any more. */
   | { code: 'oobDontFit'; subnet: string; ports: number };
+
+/** Of the VMs: the main one, those beside it, and the VNets. */
+const guestSubnets = (config: ProjectConfig, plan: NetworkPlan): string[] =>
+  (config.network.stack === 'sdn'
+    ? config.network.sdn.vnets.map((v) => v.subnet)
+    : [
+        ...plan.assignments.filter((a) => a.role === 'vm').map((a) => a.subnet),
+        ...(config.network.guestVlans ?? []).map((v) => v.subnet),
+      ]
+  ).filter(Boolean);
 
 export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): SubnetProblem[] {
   const out: SubnetProblem[] = [];
@@ -416,6 +430,13 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
         continue;
       else if (overlaps(a.subnet, b.subnet)) out.push({ code: 'overlap', a: a.name, b: b.name });
   });
+  if (!config.meta.running)
+    for (const { name, subnet } of config.network.bridges ?? []) {
+      const twin = subnet && [...nets, ...own.filter((a) => a.role === 'vm').map((a) => ({ name: a.role, subnet: a.subnet }))].find((n) => overlaps(n.subnet, subnet)); // prettier-ignore
+      if (twin) out.push({ code: 'bridgeOverlap', bridge: name, b: twin.name });
+      else if (subnet && guestSubnets(config, plan).some((x) => overlaps(x, subnet)))
+        out.push({ code: 'bridgeOverlap', bridge: name, b: 'vm' });
+    }
   // The guests of a bridge may live in a network of the servers, but not in a second VLAN with
   // the same addresses.
   const vm = plan.assignments.find((a) => a.role === 'vm');

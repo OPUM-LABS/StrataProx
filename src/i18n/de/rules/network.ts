@@ -8,6 +8,8 @@ const subnetProblem: typeof en.subnetProblem = (p, name) => {
   switch (p.code) {
     case 'overlap':
       return `die Subnetze von ${name(p.a)} und ${name(p.b)} überschneiden sich`;
+    case 'bridgeOverlap':
+      return `${p.bridge} hat ein Subnetz, das sich mit ${name(p.b)} überschneidet, so hätte jeder Server zwei Adressen in einem Netz`;
     case 'gatewayOutside':
       return `das Gateway ${p.gateway} ist keine Host-Adresse im Management-Subnetz ${p.subnet}`;
     case 'gatewayIsServer':
@@ -33,6 +35,8 @@ export const network: Translation<typeof en> = {
         return `Die VNet-ID ${p.id} wird doppelt verwendet`;
       case 'duplicateTag':
         return `${p.id} und ${p.other} verwenden denselben Tag ${p.tag}`;
+      case 'nameTaken':
+        return `${p.id} heisst schon eine Bridge, ein Bond oder ein Port der Server`;
       case 'tagRange':
         return `${p.id}: VLAN-Tag ${p.tag} liegt über 4094 (VLAN-Zonen verwenden 802.1Q-IDs)`;
       case 'infraVlan':
@@ -115,6 +119,66 @@ export const network: Translation<typeof en> = {
     copper: (n) =>
       `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} nicht über die Fasern des Gebäudes: RJ45, DAC und AOC. Zwischen Gebäuden bringt Kupfer ausserdem Blitze und unterschiedliche Erdungen in die Server. Wähle für diese Kabel Glasfaser, oder stelle in jeden Raum einen Switch.`,
   },
+  'network.switches-apart': {
+    label: 'Alle Switches erreichen einander',
+    title: (switches) => `Kein Kabel zu den anderen Switches: ${switches}`,
+    detail: (shared, servers) =>
+      [
+        servers
+          ? `${servers} erreicht so die anderen Server nicht.`
+          : shared
+            ? 'Dieselben Netze laufen auf Switches, zwischen denen es keinen Weg gibt. Sobald ein Server sein Kabel hier nutzt und ein anderer seines dort, finden sie sich nicht mehr.'
+            : 'Was dort steckt, erreicht nichts auf den anderen.',
+        'Steck ein Kabel zwischen die Switches; es trägt die VLANs, die beide Seiten brauchen.',
+      ].join(' '),
+  },
+  'network.vlan-mixed': {
+    label: 'Alle Switches kennen die VLANs, oder keiner',
+    title: (switches) => `Kennt keine VLANs, andere schon: ${switches}`,
+    detail: (switches) =>
+      `Auf den anderen Switches haben die Netze Nummern, auf ${switches} ist alles ein Netz ohne Nummer. Was dort steckt, erreicht sein eigenes Netz auf den anderen nicht und sieht solche, die es nicht sehen soll. Nimm einen Switch, der VLANs (802.1Q) kennt, oder schalte sie bei ihm ein.`,
+  },
+  'network.bridge-port': {
+    label: 'Weitere Bridges haben eigene Ports',
+    title: (bridge, net) => `Gäste auf ${bridge} sind im Netz ${net}`,
+    hit: (bridge, port, net) => `${bridge} ist auf ${port}, mit ${net}`,
+    detail: (hits) =>
+      `${hits}. Der Port trägt dieses Netz ungetaggt, also ist auch alles auf der Bridge darin: Bei einer WAN-Bridge ist das das Internet. Gib der Bridge einen eigenen Port, oder leg das Netz auf einen anderen.`,
+  },
+  'network.oob-vlan': {
+    label: 'Die Fernwartung hat ein eigenes VLAN',
+    title: (nets) => `Die Fernwartung teilt ihr VLAN mit ${nets}`,
+    detail: (vlan) =>
+      `Beide sind im VLAN ${vlan}. Wer darin ist, erreicht die Konsolen der Server (iLO, iDRAC) und kann sie ausschalten. Gib der Fernwartung ein VLAN, das sonst nichts nutzt.`,
+  },
+  'network.no-number': {
+    label: 'Netze auf verschiedenen Ports haben verschiedene VLANs',
+    title: (n) => `${n} Netze sind auf dem Switch eines`,
+    one: (net) => `${net} ist im VLAN 1`,
+    detail: (nets, tagOne) =>
+      `${nets}: Ohne Nummer, oder mit der 1, legt ein Switch sie alle in dasselbe Netz, auf welchem Port sie auch sind.${tagOne ? ' Die Bridge der VMs lässt ausserdem nur VLANs ab 2 durch.' : ''} Gib jedem eine eigene Nummer.`,
+  },
+  'corosync.busy-link': {
+    label: 'Neben einem Corosync-Link läuft nichts Schweres',
+    title: (beside, link) => `${beside} auf dem Port von ${link}`,
+    detail: (port) =>
+      `Ist ${port} voll, fällt dieser Link von Corosync aus, und nur der andere bleibt. Leg das schwere Netz auf einen schnelleren Port, oder lass StrataProx die Ports verteilen.`,
+  },
+  'network.storage-behind': {
+    label: 'Der Speicher hat die schnellsten Ports',
+    title: (ceph) => `${ceph ? 'Ceph' : 'Der Speicher'} hat langsamere Ports als die VMs`,
+    detail: (storage, slow, vm, fast) =>
+      `${storage} hat Ports mit ${slow} Gbit/s, ${vm} der VMs hat ${fast}. Alles, was eine VM schreibt, geht über das Speichernetz, mit Kopien mehrmals: Es hat mehr von den schnellen Ports.`,
+  },
+  'network.oob-unrouted': {
+    label: 'Was die Fernwartung routet, erreicht sie auch',
+    title: {
+      firewall: 'Die Firewall hat kein Kabel zur Fernwartung',
+      router: 'Der Router hat kein Kabel zur Fernwartung',
+    },
+    detail: (name) =>
+      `Dieses Netz soll darüber mit den anderen verbunden sein, aber kein Kabel geht zu Switch ${name}. Steck dort einen Port davon ein (freien Port anklicken, „Ein weiteres Kabel eines Geräts“), oder sag unter „Wer routet zwischen den Netzen?“, dass es nichts tut: Dann erreicht man die Konsolen nur vor Ort.`,
+  },
   'network.plug-fits': {
     label: 'Jedes Kabel passt in seinen Port',
     title: (n, onlyModules) =>
@@ -125,10 +189,12 @@ export const network: Translation<typeof en> = {
         : n === 1
           ? '1 Kabel passt nicht in seinen Switch-Port'
           : `${n} Kabel passen nicht in ihre Switch-Ports`,
-    detail: (no, module) =>
+    detail: ({ no, module, optics }) =>
       [
         no &&
-          'Der Stecker eines DAC oder eines Transceivers passt nicht in eine RJ45-Buchse, und RJ45 nicht in einen QSFP-Schacht.',
+          'Der Stecker eines DAC oder eines Transceivers passt nicht in eine RJ45-Buchse, und RJ45 nicht in einen QSFP-Schacht. SFP, SFP+ und SFP28 sind klein, QSFP+ und QSFP28 doppelt so breit: Keines passt in das andere.',
+        optics &&
+          'Ein Modul für Glasfaser hat ein festes Tempo: In einem langsameren Port gibt es keine Verbindung. Nimm Module mit dem Tempo des Ports, oder schnellere Ports.',
         module &&
           'Ein RJ45-Kabel passt nur mit einem Kupfermodul (RJ45) in einen SFP-Schacht, eines pro Kabel. Bei 10 GbE wird es warm und reicht etwa 30 m, und nicht jeder Switch nimmt eines: Frag den Hersteller.',
         'Steck das Kabel in einen anderen Port, wähle bei den Server-Ports oder auf der Karte des Switch-Ports ein anderes Kabel, oder korrigiere den Anschluss des Switch-Ports in seinem Bild.',
@@ -186,7 +252,7 @@ export const network: Translation<typeof en> = {
         .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'Speicher', corosync: 'Corosync' })[x])
         .join(', '),
     detail: (fences) =>
-      `Es gibt zwei Switches, aber diese Links sind ein einzelner Port an einem davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Jedem dieser Links einen zweiten Port gleicher Geschwindigkeit geben oder das Netz auf zwei Ports verschieben, die zusammen arbeiten.`,
+      `Es gibt mehr als einen Switch, aber alle Kabel dieser Links gehen an einen davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Gib jedem dieser Links einen zweiten Port gleicher Geschwindigkeit, oder steck eines seiner Kabel an einen anderen Switch.`,
     detailApart:
       'Auf diesen Servern gehen alle Kabel des Links an einen Switch, anders als auf den übrigen. Fällt dieser Switch aus, steht dieser Verkehr dort still. Eines der Kabel an einen anderen Switch stecken.',
   },
@@ -339,10 +405,9 @@ export const network: Translation<typeof en> = {
         : `${n} Kabel stecken in zu langsamen Switch-Ports`,
     detail: (slow, links) =>
       [
-        slow &&
-          'Die Verbindung wird nur so schnell wie der Port, und ein Stecker für SFP+ passt nicht in einen RJ45-Port.',
+        slow && 'Die Verbindung wird nur so schnell wie der Port.',
         links &&
-          'Was von einem Switch zum anderen geht, muss durch die Kabel zwischen ihnen passen, und ein schnellerer Port ist frei.',
+          'Was von einem Switch zum anderen geht, muss durch die Kabel zwischen ihnen passen, und beide Switches haben schnellere Ports frei.',
         'Steck sie im Bild der Switches um, oder ändere dort das Tempo der Ports.',
       ]
         .filter(Boolean)
@@ -354,7 +419,7 @@ export const network: Translation<typeof en> = {
     label: 'Jeder Switch ist mit etwas verbunden',
     title: (switches) => `Hier steckt nichts: ${switches}`,
     detail:
-      'Kein Server, kein Gerät und kein anderer Switch hat ein Kabel dorthin, also erreicht dort nichts das übrige Netzwerk. Trag sein Kabel zu einem anderen Switch in beiden Bildern ein („Anderes Gerät“), oder entfern den Switch.',
+      'Kein Server, kein Gerät und kein anderer Switch hat ein Kabel dorthin, also erreicht dort nichts das übrige Netzwerk. Klick einen freien Port an und steck ein Kabel zu einem anderen Switch ein, oder entfern den Switch.',
   },
   'network.switch-ports': {
     label: 'Die Switches haben genug Ports',
@@ -362,6 +427,6 @@ export const network: Translation<typeof en> = {
     detail: (needed, available, letters, switches) =>
       `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen grösseren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
     noPort: (what) =>
-      `Kein freier Port am Switch ist schnell genug für: ${what}. Trag unter Switches mehr oder schnellere Ports ein, oder nimm weniger Kabel.`,
+      `Kein freier Port am Switch ist schnell genug und hat den richtigen Anschluss für: ${what}. Trag unter Switches & Kabel mehr oder andere Ports ein, oder nimm weniger Kabel.`,
   },
 };

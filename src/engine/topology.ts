@@ -1,3 +1,4 @@
+import { portLost } from './lostParts.ts';
 import { productAway } from '../model/backupTargets.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { deviceName, shortName } from '../model/naming.ts';
@@ -1128,8 +1129,8 @@ export function buildTopology(
     switchAt.set(i, sw);
   }
   boxes.push(...switches);
-  /** The cables between two switches: of the first two always, of others where they act as one. */
-  const pairs = swCount === 2 ? [[order[0]!, order[1]!] as [number, number]] : peerPairs(config);
+  /** The cables between two switches: of those that act as one, and those plugged in by hand. */
+  const pairs = peerPairs(config);
   const byHand = plainLinks(config).map((l) => l.pair).filter((p) => p.every((i) => switchAt.has(i))); // prettier-ignore
   const sameTwo = (a: [number, number], b: [number, number]) => a.every((i) => b.includes(i));
   const between = [...pairs, ...byHand].filter((p, i, all) => all.findIndex((x) => sameTwo(x, p)) === i); // prettier-ignore
@@ -2283,7 +2284,19 @@ export function buildTopology(
     for (const e of edges)
       if (cut.has(e.id) || downSwitches.some((f) => e.id.startsWith(`sw${f}-`)) || down(e.link))
         e.failed = true;
-    for (const j of junctions) if (down(j.link)) j.failed = true;
+    // On single servers a cable goes elsewhere, or is a port of their own: each riser by itself.
+    for (const n of nodes) {
+      const gone = (name: string) =>
+        n.servers.every((i) => {
+          const mine = planForNode(config, i, plan).links.find((l) => l.name === name);
+          return mine && mine.members.every((m) => portLost(failure.lost, i, m.slot));
+        });
+      for (const e of edges)
+        if (e.link && e.id.startsWith(`${n.id}-`) && e.joins.includes(`lane-${e.link}`))
+          e.failed = gone(e.id.slice(n.id.length + 1));
+    }
+    const riser = (id: string) => edges.find((e) => e.id === id);
+    for (const j of junctions) if (riser(j.edge)?.failed ?? down(j.link)) j.failed = true;
     // A host on these switches only (the QDevice, the backup server) is out of reach: red
     // too, and so is the offsite copy the backup server feeds (all backup hosts share one
     // switch): no new copies reach it.

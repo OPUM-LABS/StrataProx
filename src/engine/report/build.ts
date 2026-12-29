@@ -1,3 +1,4 @@
+import { cableCells, cableHeading, cableTables } from '../cableTable.ts';
 import { isWithoutCable } from '../../model/noCable.ts';
 import { backupsAway } from '../../model/backupTargets.ts';
 import { OWN_REALM, peopleOf, sourcesOf } from '../../model/people.ts';
@@ -94,7 +95,6 @@ import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } 
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
 import { plugName } from '../plugs.ts';
 import { portVlans, vlanPicture } from '../portVlans.ts';
-import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
 import { budget, money } from '../budget.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
@@ -1488,6 +1488,7 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
   const none = '–';
   const faces = switchFaces(config, plan, project.servers ?? {}, locale);
   const vlans = portVlans(config, plan, faces);
+  const rows = new Map(cableTables(config, plan, project.servers ?? {}, locale).map((x) => [switchId(x.index), new Map(x.rows.map((r) => [r.key, r]))])); // prettier-ignore
   return new Map(
     faces
       .filter((f) => f.ports.length > 0)
@@ -1510,14 +1511,14 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
               const label = from === to ? from.label : `${from.label} – ${to.short}`;
               const speed = `${num(NIC_SPEED_LABEL[from.speed])} ${plugName(from.plug, from.speed)}`;
               if (!c) return [label, t.free, '', speed, '', '', '', ''];
-              const r = c.row;
+              const r = rows.get(f.id)?.get(c.key);
               return [
                 label,
                 c.device,
                 c.port || none,
                 speed,
                 r?.lag ?? none,
-                r ? (r.untagged === null ? none : r.untagged === 'native' ? native : r.untagged) : none, // prettier-ignore
+                r && vlans.get(f.id)?.has(c.key) && r.untagged !== null ? (r.untagged === 'native' ? native : r.untagged) : none, // prettier-ignore
                 r?.tagged.length ? r.tagged.join(', ') : none,
                 [
                   r && r.mtu > 1500 && `MTU ${r.mtu}`,
@@ -1544,35 +1545,34 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
 }
 
 function switchPorts(context: Context): Block[] {
-  const { config, plan, locale } = context;
-  const t = MESSAGES[locale].engine.checklist['prep.switches'].ports;
+  const { config, plan, locale, project } = context;
+  const t = MESSAGES[locale].engine.checklist['prep.switches'];
   const { num } = MESSAGES[locale].common;
-  const p = switchPortPlan(config, plan, locale);
   const fronts = switchFronts(context);
-  const listed = tableGroups(p, t)
-    .filter(({ index, rows }) => rows.length && !fronts.has(switchId(index)))
-    .flatMap(({ title, rows }) => [
-      heading(2, num(title)),
-      // The port description only repeats the server and its port.
+  // In the order of the switches: with its picture where its ports are known, else its cables.
+  const all = cableTables(config, plan, project.servers ?? {}, locale);
+  const open = all.filter((x) => x.rows.length > 0 && !fronts.has(switchId(x.index)));
+  const ports = all.flatMap((x): Block[] => {
+    const drawn = fronts.get(switchId(x.index));
+    if (drawn) return drawn;
+    if (x.rows.length === 0) return [];
+    return [
+      heading(2, num(cableHeading(x, t.ports))),
+      // The description only repeats what is connected.
       table(
-        t.columns.slice(0, 8),
-        rows.map((r) => [
-          r.host,
-          r.port,
-          r.link,
-          r.lag ?? '–',
-          num(NIC_SPEED_LABEL[r.speed]),
-          r.untagged === null ? '–' : r.untagged === 'native' ? t.native : r.untagged,
-          r.tagged.length ? r.tagged.join(', ') : '–',
-          r.mtu,
-        ]),
+        t.ports.columns.slice(1, 9),
+        x.rows.map((r) => cableCells(r, t.ports.native).slice(1, 9).map(num)),
         true,
       ),
-    ]);
-  const ports = [...[...fronts.values()].flat(), ...listed];
-  return context.imported && ports.length
-    ? [note(MESSAGES[locale].engine.report.running.switchPorts), ...ports]
-    : ports;
+    ];
+  });
+  return [
+    ...(context.imported && ports.length
+      ? [note(MESSAGES[locale].engine.report.running.switchPorts)]
+      : []),
+    ...ports,
+    ...(open.length > 0 && !context.imported ? [note(t.assumed)] : []),
+  ];
 }
 
 function review({ config, evaluation, locale, open: asked, project }: Context): Block[] {

@@ -1,3 +1,4 @@
+import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import type { PortLink, PortRole, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import {
   NETWORK_OF,
@@ -270,4 +271,33 @@ export function withStorageKept(before: ProjectConfig, after: ProjectConfig): Pr
     return refs(old) !== refs(now) && now.gbps < guests.gbps && refs(old) === refs(guests);
   });
   return lost ? withLayout(after, explicitLayout(before, was)) : after;
+}
+
+/**
+ * The storage networks and the guests change places, where the guests have the faster ports. Null
+ * when they have not, or servers have ports of their own: there it is decided by hand.
+ */
+export function withFastStorage(c: ProjectConfig): ProjectConfig | null {
+  if (c.network.nodePorts) return null;
+  const plan = planNetwork(c);
+  const at = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
+  const linkOf = (name: string | undefined) => plan.links.find((l) => l.name === name);
+  const guests = linkOf(at('vm') ?? plan.bridges[0]?.port);
+  const storage = linkOf(at('cephPublic') ?? at('storage'));
+  if (!guests || !storage || guests === storage) return null;
+  if (NIC_SPEED_GBPS[guests.members[0]!.speed] <= NIC_SPEED_GBPS[storage.members[0]!.speed])
+    return null;
+  const layout = explicitLayout(c, plan);
+  const has = (l: PortLink, link: Link) => l.ports.includes(link.members[0]!.ref);
+  const [a, b] = [guests, storage].map((x) => layout.find((l) => has(l, x)));
+  if (!a || !b) return null;
+  // Only the networks change places; ports, bonds and bridges stay.
+  const mine = STORAGE.flatMap((r) => ROLE_OF[r] ?? []);
+  const isHeavy = (r: PortLink['roles'][number]) => mine.includes(r) || r === ROLE_OF.migration;
+  const swapped = layout.map((l): PortLink => {
+    if (l === a) return { ...l, roles: b.roles.filter(isHeavy) };
+    if (l === b) return { ...l, roles: [...b.roles.filter((r) => !isHeavy(r)), ...a.roles] };
+    return l;
+  });
+  return withLayout(c, swapped);
 }

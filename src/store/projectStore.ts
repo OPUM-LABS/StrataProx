@@ -1,3 +1,5 @@
+import { withPlacesKept } from '../engine/placesKept.ts';
+import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
 import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
@@ -42,6 +44,7 @@ import {
 } from '../model/order.ts';
 import {
   noCableWithoutRow,
+  placesWithoutRow,
   switchesWithoutRow,
   withCablesSeen,
   withoutCable,
@@ -184,6 +187,8 @@ export interface ProjectState extends ProjectData {
   /** What the bridge of the guests is called. */
   setBridge: (name: string) => void;
   /** Bridges beside it (engine/moreBridges.ts). */
+  /** SDN or plain bridges; the networks of the VMs go along. */
+  setStack: (stack: 'sdn' | 'linux') => void;
   addBridge: () => void;
   /** Further networks of the guests on the main bridge (engine/guestVlans.ts). */
   addGuestVlan: () => void;
@@ -549,7 +554,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
          */
         const setConfig = (fn: (c: Config) => Config, known = false) =>
           set((s) => {
-            const own = fn(s.config);
+            // Cables on a switch somebody arranged keep their ports, also those that came later.
+            const base = withPlacesKept(s.config, s.servers);
+            const edited = fn(base);
+            const own = stable(edited) === stable(base) ? fn(s.config) : withPlacesKept(edited, s.servers); // prettier-ignore
             // The cluster is there: nothing changes before somebody has said what the edit is.
             if (!known && isSettled(s) && isWork(s.config, own)) return { held: { edit: fn } };
             const next = withGuestLoad(own, s.guests, s.servers, s.moves);
@@ -694,6 +702,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   : {}),
               };
             }),
+          setStack: (stack) => {
+            const was = get().config;
+            setConfig((c) => withStack(c, stack));
+            const now = get().config;
+            if (now.network.stack !== stack) return;
+            // Guests that are only planned stay in their network, which has another name now.
+            const after = vmNetworkIds(now);
+            for (const [vlan, id] of vmNetworkIds(was)) {
+              const to = after.get(vlan);
+              if (to) set((s) => ({ guests: guestsInNewVlan(s.guests, id, to) }));
+            }
+          },
           addBridge: () => setConfig(addBridge),
           addGuestVlan: () => setConfig((c) => addGuestVlan(c, get().guests)),
           changeGuestVlan: (vlan, patch) => {
@@ -886,7 +906,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   ]),
                 );
               }
-              return { ...c, network };
+              const faces = placesWithoutRow(c, index);
+              return { ...c, network, ...(faces && { switchFaces: faces }) };
             }),
           setPortLayout: (portLayout, node) =>
             setConfig((c) => withPortSettings(c, { portLayout }, node)),
@@ -1269,7 +1290,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const count = serverCount(s.config);
               const left = count - gone.length;
               const turned = inOrder(s, goneLast(count, gone));
-              const config = withSuggestions(withoutServers(s.config, gone), s.config);
+              const base = withPlacesKept(s.config, s.servers);
+              const config = withSuggestions(withoutServers(base, gone), base);
               return {
                 config: { ...config, meta: { ...config.meta, updatedAt: now().toISOString() } },
                 servers: withoutGoneKeys(turned.servers, left),

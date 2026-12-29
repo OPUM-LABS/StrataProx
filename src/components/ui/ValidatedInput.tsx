@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { onUndone } from '../../lib/undone.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { useT } from '../../i18n/index.ts';
 import { inputClass } from './Field.tsx';
@@ -41,6 +42,16 @@ export function ValidatedInput<T>({
     setDraft(formatted);
   }
 
+  /** What stood there when somebody came: a wrong entry leaves that, not half of what was typed. */
+  const before = useRef(value);
+  const [undone, setUndone] = useState(0);
+  useEffect(() => onUndone(() => setUndone((n) => n + 1)), []);
+  const [seen, setSeen] = useState(undone);
+  if (seen !== undone) {
+    setSeen(undone);
+    setDraft(formatted);
+  }
+
   const t = useT();
   const result = parse(draft);
   const error = result.ok ? null : result.error;
@@ -59,6 +70,10 @@ export function ValidatedInput<T>({
         }
         spellCheck={false}
         autoComplete="off"
+        onFocus={() => (before.current = value)}
+        onBlur={() => {
+          if (!result.ok && format(before.current) !== formatted) onCommit(before.current);
+        }}
         onChange={(e) => {
           setDraft(e.target.value);
           const r = parse(e.target.value);

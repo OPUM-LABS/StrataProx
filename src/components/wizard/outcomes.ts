@@ -1,3 +1,4 @@
+import { switchFaces } from '../../engine/switchFaces.ts';
 import { productAway } from '../../model/backupTargets.ts';
 import { roomsUsed } from '../../model/rooms.ts';
 import { openQuestions, type QuestionId } from '../../engine/confirm.ts';
@@ -109,7 +110,8 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   }
   if (bonds > 0 && !network.switch.lacp8023ad) switches.push({ tone: 'neutral', text: o.noLacp });
   const portPlan = switchPortPlan(config, plan);
-  const needed = Math.max(0, ...portPlan.switches.map((s) => s.total));
+  // As many as the drawings show: also the cables of devices and between the switches.
+  const needed = Math.max(0, ...switchFaces(config, plan, {}, 'en', true).map((f) => f.cables.length)); // prettier-ignore
   if (needed > 0)
     switches.push(
       !config.switchFaces && overfullSwitches(portPlan).length > 0
@@ -122,7 +124,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     oobRun.placement === 'none'
       ? [{ tone: 'warn', text: o.oobNone }]
       : [
-          { tone: 'neutral', text: o.oobPorts(oobRun.ports.length) },
+          { tone: 'neutral', text: o.oobPorts(oobRun.ports.filter((p) => p.cabled).length) },
           oobRun.placement === 'separate' && (oobRun.on === null || oobRun.on > 1)
             ? { tone: 'good', text: o.oobSeparate }
             : { tone: 'neutral', text: o.oobShared },

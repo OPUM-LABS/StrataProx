@@ -51,11 +51,12 @@ const BY: Record<Consequence, readonly string[]> = {
       'network.firewall-vm',
       'spof.single-router',
     ],
-    ...['spof.router-one-switch'],
+    ...['spof.router-one-switch', 'network.switches-apart', 'corosync.busy-link'],
     ...['live.firewall-together', 'live.firewall-start'],
   ],
   /** Someone can get in, or read what they should not. */
   security: [
+    ...['network.bridge-port', 'network.oob-vlan', 'network.no-number'],
     ...['cluster.pve-eol', 'live.pve-eol', 'backup.unencrypted', 'security.wide-sources'],
     ...['security.ssh-passwords', 'operations.only-root', 'live.folder-pool'],
     ...['live.guest-eol'],
@@ -77,7 +78,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['storage.roce-rdma', 'storage.shared-lvm', 'ceph.hardware', 'windows.kms-count'],
     ...['security.acme-domain', 'migration.vsan', 'operations.gpu-iommu', 'backup.veeam'],
     ...['operations.nested-virt', 'live.versions', 'rooms.rack-full'],
-    ...['rooms.between', 'network.plug-fits'],
+    ...['rooms.between', 'network.plug-fits', 'network.vlan-mixed'],
   ],
   /** Everything works, but slowly. */
   slow: [
@@ -89,6 +90,7 @@ const BY: Record<Consequence, readonly string[]> = {
       'network.switch-vlan',
       'network.no-vlan',
       'sdn.slow-tunnels',
+      'network.storage-behind',
     ],
     ...['network.lacp-unsupported', 'network.mlag-without-lacp', 'ceph.network-speed'],
     ...['ceph.media', 'ceph.consumer-ssd', 'storage.zfs-hdd', 'storage.consumer-zfs'],
@@ -97,7 +99,13 @@ const BY: Record<Consequence, readonly string[]> = {
   ],
   /** More work later. */
   effort: [
-    ...['quorum.large-cluster', 'network.oob-none', 'network.sdn-for-cluster', 'ceph.uneven'],
+    ...[
+      'quorum.large-cluster',
+      'network.oob-none',
+      'network.oob-unrouted',
+      'network.sdn-for-cluster',
+      'ceph.uneven',
+    ],
     ...['storage.zfs-replication-scale', 'storage.consumer-boot', 'mesh.corosync'],
     ...['operations.no-subscription', 'operations.gpu-ha', 'live.agent'],
     ...['live.agent-silent', 'live.swap-limits', 'live.nic-names'],

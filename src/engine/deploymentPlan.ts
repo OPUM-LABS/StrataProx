@@ -1,3 +1,4 @@
+import { cableTables, cableTablesCsv } from './cableTable.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { installSheet } from './installSheet.ts';
 import { cephRelease } from './cephCapacity.ts';
@@ -10,7 +11,6 @@ import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { powerFiles } from './power.ts';
 import { renderClusterScript } from './clusterScript.ts';
 import { renderPbsScript } from './pbsScript.ts';
-import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
 import { currentReads, noGuestsYet, type ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -199,7 +199,11 @@ export function buildDeploymentPlan(
       const sw = ct['prep.switches'];
       step.files.push({
         name: 'switch-ports.csv',
-        code: switchPortCsv(switchPortPlan(config, plan), sw.csvHeader, sw.ports),
+        code: cableTablesCsv(
+          cableTables(config, plan, servers, locale),
+          sw.csvHeader,
+          sw.ports.native,
+        ),
         download: 'strataprox-switch-ports.csv',
       });
     }

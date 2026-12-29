@@ -2,12 +2,13 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig, SwitchId, TrafficRole } from '../model/schema.ts';
-import { onlyForMaintenance } from '../model/switches.ts';
+import { onlyForMaintenance, switchIndex } from '../model/switches.ts';
 import { vlanKey } from '../model/vlanColors.ts';
 import { planDevices } from './addressPlan.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { networkRows } from './networks.ts';
 import type { Plugged, SwitchFace, VlanPicture } from './switchFaces.ts';
+import { runsBetween, switchPairs } from './switchNet.ts';
 import { deviceVlan } from './switchPortPlan.ts';
 
 /** Which VLANs run on a port of a switch, and the colour of each. Pure. */
@@ -72,7 +73,8 @@ export function planVlans(
     out.set(key, { key, names: [name], color, chosen: own?.[key] !== undefined });
   };
   for (const r of networkRows(config, plan))
-    if (r.kind === 'own')
+    // On the cables between the servers it reaches no switch.
+    if (r.kind === 'own' && r.link !== 'mesh')
       add(addressing.vlans[r.role].id, M.common.labels.trafficRole[r.role], VLAN_COLOR[r.role]);
   if (stack === 'sdn' && sdn.zoneType === 'vlan')
     // The first one is the network of the VMs.
@@ -141,12 +143,15 @@ export function portVlans(
     at.set(f.id, mine);
     on.set(f.id, new Set([...mine.values()].flatMap(listOf)));
   }
-  // Between two switches runs what is on both of them.
+  // Between two switches runs what is needed on both sides, also behind a further switch.
+  const pairs = switchPairs(config);
+  const everywhere = new Set([...on.values()].flatMap((x) => [...x]));
+  const holders = new Map([...everywhere].map((x) => [x, new Set([...on].flatMap(([id, has]) => (has.has(x) ? [switchIndex(id)] : [])))])); // prettier-ignore
   for (const f of faces)
     for (const c of f.cables) {
-      const there = c.far && on.get(c.far.on);
-      if (!there) continue;
-      const both = [...on.get(f.id)!].filter((x) => there.has(x));
+      if (!c.far || !on.has(c.far.on)) continue;
+      const pair = [switchIndex(f.id), switchIndex(c.far.on)] as const;
+      const both = [...everywhere].filter((x) => runsBetween(pairs, pair, holders.get(x)!));
       const tagged = both.filter((x) => x !== 'native').sort((a, b) => a - b);
       if (both.length > 0)
         at.get(f.id)!.set(c.key, { untagged: both.includes('native') ? 'native' : null, tagged });

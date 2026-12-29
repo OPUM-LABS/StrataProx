@@ -1,3 +1,4 @@
+import { cablesOfHost, cableTables, cableTablesText } from './cableTable.ts';
 import { pbsStorageId, plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { hostName } from '../model/naming.ts';
 import { renderAnswerFile } from './answerFile.ts';
@@ -80,7 +81,6 @@ import {
 import {
   allRows,
   switchPortPlan,
-  switchPortTables,
   type SwitchPortPlan,
   type SwitchPortRow,
 } from './switchPortPlan.ts';
@@ -657,27 +657,6 @@ function healthCommands(
 
 /** What the design says apart from names, dates and the documents' settings. */
 const designOf = (c: ProjectConfig) => ({ ...c, meta: c.meta.pveVersion, report: null });
-
-/** The port plan reduced to one server's cables, or null when it has none on a switch. */
-function hostPorts(p: SwitchPortPlan, host: string): SwitchPortPlan | null {
-  const switches = p.switches
-    .map((sw) => {
-      const rows = sw.rows.filter((r) => r.host === host);
-      const speeds = [...new Set(rows.map((r) => r.speed))];
-      return {
-        ...sw,
-        rows,
-        others: [],
-        total: rows.length,
-        bySpeed: sw.bySpeed
-          .filter((b) => speeds.includes(b.speed))
-          .map((b) => ({ speed: b.speed, count: rows.filter((r) => r.speed === b.speed).length })),
-      };
-    })
-    .filter((sw) => sw.rows.length > 0);
-  const management = p.management.filter((r) => r.host === host);
-  return switches.length || management.length ? { ...p, switches, management } : null;
-}
 
 /** Corosync link options of a server, as in the cluster script. */
 function links(plan: NetworkPlan, n: NodeInfo): string {
@@ -1997,7 +1976,7 @@ export function buildChangePlan(
     const h = n.hostname;
     const viaIp = roleIp(plan, 'management', via) ?? via.fqdn;
     const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), a.prepareDetail(h));
-    const rows = hostPorts(switchPortPlan(target, plan), h);
+    const rows = cablesOfHost(cableTables(target, plan, {}, locale), h);
     // Security the cluster already has; what is new in this change has a step for every server.
     const was = before.security;
     const now = target.security;
@@ -2011,8 +1990,8 @@ export function buildChangePlan(
       // The last one wins: `check` stands behind the check of SSH.
       { ...ct['security.syslog'], ...ct['security.certificate'], ...ct['security.ssh'] },
     );
-    if (rows) {
-      prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
+    if (rows.length > 0) {
+      prepare.commands = cableTablesText(rows, ct['prep.switches'].ports);
       prepare.listing = { title: a.portsTitle(h), download: `strataprox-ports-${h}.txt` };
     }
     // Of this server only: the pages for a new cluster are locked, as they would form one again.

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { switchCabling, uplinksOf } from '../src/engine/switchFailure.ts';
-import { switchPortCsv, switchPortPlan, overfullSwitches } from '../src/engine/switchPortPlan.ts';
+import { switchPortPlan, overfullSwitches } from '../src/engine/switchPortPlan.ts';
+import { cableTables, cableTablesCsv } from '../src/engine/cableTable.ts';
+import { asDrawn, switchFaces, withDrawn } from '../src/engine/switchFaces.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { namedNics } from '../src/model/nicNames.ts';
 import { SAMPLES } from '../src/model/samples.ts';
@@ -84,17 +86,21 @@ describe('switch port plan', () => {
 
   it('writes a CSV with one line per cable', () => {
     const c = sample('ceph-3-node');
-    const ports = switchPortPlan(c, planNetwork(c));
-    const csv = switchPortCsv(ports, texts.csvHeader, texts.ports);
-    const lines = csv.trimEnd().split('\r\n');
-    expect(lines[0]).toBe(
-      'switch,server,port,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description',
-    );
-    expect(lines).toHaveLength(1 + 18);
-    expect(lines).toContain(
-      'Switch A,pve1,nic4,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic4 (bond1)',
-    );
-    expect(lines).toContain('Switch B,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1');
+    const csv = (x: ProjectConfig) => cableTablesCsv(cableTables(x, planNetwork(x)), texts.csvHeader, texts.ports.native).trimEnd().split('\r\n'); // prettier-ignore
+    const lines = csv(c);
+    expect(lines[0]).toBe('switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description'); // prettier-ignore
+    const faces = switchFaces(c, planNetwork(c), {}, 'en', true);
+    // As many as are drawn: the servers, what stands beside them, and the cables between the switches.
+    expect(lines).toHaveLength(1 + faces.reduce((n, f) => n + f.cables.length, 0));
+    expect(lines).toContain('Switch A,,pve1,nic4,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic4 (bond1)'); // prettier-ignore
+    expect(lines).toContain('Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1');
+    // The link carries what both need, with room for the large packets of the storage.
+    expect(lines.filter((l) => /^Switch A,,Switch B,/.test(l))).toHaveLength(2);
+    expect(lines.find((l) => /^Switch A,,Switch B,/.test(l))).toMatch(/,native,(?:\d+ )*30 40(?: \d+)*,9000,/); // prettier-ignore
+    // Once somebody said how it is plugged in, the port of the switch stands in front.
+    let all = c.switchFaces;
+    for (const f of faces) all = asDrawn(withDrawn(all, f), f);
+    expect(csv({ ...c, switchFaces: all! }).slice(1).every((l) => /^Switch [A-C],\d+,/.test(l))).toBe(true); // prettier-ignore
   });
 
   it('reports switches without enough free ports', () => {

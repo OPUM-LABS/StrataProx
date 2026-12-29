@@ -79,6 +79,38 @@ export function noCableWithoutRow(config: ProjectConfig, index: number): Refs {
   );
 }
 
+/** Where the cables are plugged in, without a row of the shared ports: those after it move up. */
+export function placesWithoutRow(
+  config: ProjectConfig,
+  index: number,
+): ProjectConfig['switchFaces'] {
+  const { switchFaces, network } = config;
+  if (!switchFaces) return undefined;
+  const keyOf = (key: string): string | null => {
+    const m = /^server-(\d+)\/(\d+)\.(\d+)$/.exec(key);
+    if (!m || network.nodePorts?.[m[1]!]) return key;
+    const row = Number(m[2]);
+    return row === index ? null : `server-${m[1]}/${row > index ? row - 1 : row}.${m[3]}`;
+  };
+  const faces = Object.fromEntries(
+    Object.entries(switchFaces.faces).map(([id, face]) => [
+      id,
+      face?.place
+        ? {
+            ...face,
+            place: Object.fromEntries(
+              Object.entries(face.place).flatMap(([key, port]) => {
+                const now = keyOf(key);
+                return now === null ? [] : [[now, port]];
+              }),
+            ),
+          }
+        : face,
+    ]),
+  );
+  return { ...switchFaces, faces };
+}
+
 /** The switches of the ports, without a row of the shared ones. */
 export function switchesWithoutRow(
   config: ProjectConfig,

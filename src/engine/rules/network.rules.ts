@@ -20,8 +20,8 @@ import {
 import { canVlan, letterOf, networkSwitches, switchId } from '../../model/switches.ts';
 import { oobPlan } from '../oobPlan.ts';
 import { roomLinkGap, roomLinks } from '../roomLinks.ts';
-import { plugName } from '../plugs.ts';
-import { cableName, slowLinks, slowPorts, switchFaces } from '../switchFaces.ts';
+import { plugName, type Misfit } from '../plugs.ts';
+import { cableName, cableOnce, slowLinks, slowPorts, switchFaces } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { NicSpeed, TrafficRole } from '../../model/schema.ts';
@@ -199,8 +199,7 @@ export const networkRules: Rule[] = [
       if (switchCount(config) < 2 || d.totalNics < 2 || isHomelab(config)) return null;
       const plan = planNetwork(config);
       const link = managementOnOne(config, plan);
-      // Said already, with what else is on it.
-      if (!link || singleSwitchLinks(config, plan).some((l) => l.link === link)) return null;
+      if (!link) return null;
       const x = t.network['network.management-one-switch'];
       return { severity: 'info', title: x.title(link), detail: x.detail, inputs: { link } };
     },
@@ -730,7 +729,7 @@ export const networkRules: Rule[] = [
       const speed = (s: NicSpeed) => MESSAGES[locale].common.num(NIC_SPEED_LABEL[s]);
       return {
         severity: 'warning',
-        title: r.title(slow.length + links.length),
+        title: r.title(new Set([...slow, ...links].map((x) => cableOnce(x.face, x.port.cable!))).size), // prettier-ignore
         detail: r.detail(slow.length > 0, links.length > 0),
         items: [...slow, ...links].map(({ face, port }) => ({
           name: r.port(face.title, port.label, cableName(port.cable!), speed(port.speed), port.slow ? speed(port.cable!.speed!) : null), // prettier-ignore
@@ -847,15 +846,18 @@ export const networkRules: Rule[] = [
           const { cable, misfit } = p;
           if (!cable || !misfit) return [];
           const has = plugName(cable.plug!, cable.speed ?? p.speed);
-          return [{ misfit, has, port: p.label, takes: plugName(p.plug, p.speed), face: f.title, cable: cableName(cable) }]; // prettier-ignore
+          return [{ misfit, has, once: cableOnce(f, cable), port: p.label, takes: plugName(p.plug, p.speed), face: f.title, cable: cableName(cable) }]; // prettier-ignore
         }),
       );
       if (wrong.length === 0) return null;
       const r = t.network['network.plug-fits'];
+      const some = (m: Misfit) => wrong.some((w) => w.misfit === m);
+      // One between two switches has two ends and is one cable.
+      const count = new Set(wrong.map((w) => w.once)).size;
       return {
-        severity: wrong.some((w) => w.misfit === 'no') ? 'critical' : 'warning',
-        title: r.title(wrong.length, wrong.every((w) => w.misfit === 'module')), // prettier-ignore
-        detail: r.detail(wrong.some((w) => w.misfit === 'no'), wrong.some((w) => w.misfit === 'module')), // prettier-ignore
+        severity: some('no') || some('optics') ? 'critical' : 'warning',
+        title: r.title(count, wrong.every((w) => w.misfit === 'module')), // prettier-ignore
+        detail: r.detail({ no: some('no'), module: some('module'), optics: some('optics') }),
         items: wrong.map((w) => ({ name: w.cable, note: r.item(w.face, w.port, w.has, w.takes) })),
         inputs: { cables: wrong.map((w) => w.cable).join('|') },
       };

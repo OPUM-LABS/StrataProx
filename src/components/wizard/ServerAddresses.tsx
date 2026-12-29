@@ -28,7 +28,10 @@ export function ServerAddresses() {
   const servers = allNodes(config);
   // One that differs is not to be missed.
   const [open, setOpen] = useState(a.own !== undefined || a.hostIds !== undefined);
-  const last = `.${a.firstHostId}${servers.length > 1 ? ` – .${a.firstHostId + servers.length - 1}` : ''}`;
+  const ends = servers.map((x) => x.hostId).sort((x, y) => x - y);
+  // One after the other, or one that was taken out of the middle.
+  const inRow = ends.every((x, i) => x === ends[0]! + i);
+  const last = inRow && ends.length > 2 ? `.${ends[0]} – .${ends.at(-1)}` : ends.map((x) => `.${x}`).join(', '); // prettier-ignore
   const parse = (text: string): ParseResult<string> => {
     const ip = parseIp(text);
     if (!ip.ok) return ip;

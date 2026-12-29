@@ -82,6 +82,7 @@ export const bom: Translation<typeof en> = {
     server: 'Server zum Switch',
     oob: 'Fernwartung (BMCs und Management-Ports)',
     link: 'zwischen zwei Switches',
+    own: 'andere Geräte, die du eingesteckt hast',
     peer: 'zwischen Switches, die als einer arbeiten (MLAG/Stacking), Geschwindigkeit nach Angabe des Herstellers',
   },
   device: {

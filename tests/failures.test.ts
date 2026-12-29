@@ -186,9 +186,12 @@ describe('failure simulations', () => {
         // The link to the failed switch is down, the other one is not.
         const link = (id: string) => topo.edges.find((e) => e.id === id)!.failed ?? false;
         expect([link('pbs-link-a'), link('pbs-link')]).toEqual([index === 0, index === 1]);
-        expect(texts(c, { kind: 'switch', index })).toContain(
-          `The backup server keeps running over its NIC on Switch ${index === 0 ? 'B' : 'A'}.`,
-        );
+        const said = texts(c, { kind: 'switch', index });
+        const keeps = `The backup server keeps running over its NIC on Switch ${index === 0 ? 'B' : 'A'}.`; // prettier-ignore
+        // The servers reach it over management: without that, its other cable is of no use.
+        const cut = said.some((x) => /web UI, SSH and API are unreachable/.test(x));
+        expect(said.includes(keeps)).toBe(!cut);
+        expect(said.some((x) => /backups stop/.test(x))).toBe(cut);
       }
       // Without a second switch there is nothing to connect it to.
       c.network.switch.redundantSwitches = false;

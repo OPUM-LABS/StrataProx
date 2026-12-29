@@ -13,7 +13,7 @@ import { staysHere } from '../../engine/plugIn.ts';
 import type { PortVlans } from '../../engine/portVlans.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { cableKinds } from '../../engine/cables.ts';
-import { misfitOf, onlySlots, plugName, plugOf } from '../../engine/plugs.ts';
+import { isBlocked, misfitOf, onlySlots, plugName, plugOf } from '../../engine/plugs.ts';
 import { deviceOfItem } from '../../engine/switchItems.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -132,7 +132,7 @@ export function SwitchPortCard({
           {port.misfit && (
             <div className="flex flex-col items-start gap-2">
               <p
-                className={`flex items-start gap-1 text-xs ${port.misfit === 'no' ? 'text-red-700 dark:text-red-400' : 'text-amber-800 dark:text-amber-300'}`}
+                className={`flex items-start gap-1 text-xs ${isBlocked(port.misfit) ? 'text-red-700 dark:text-red-400' : 'text-amber-800 dark:text-amber-300'}`}
               >
                 <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
                 {s.misfit[port.misfit](
@@ -140,7 +140,7 @@ export function SwitchPortCard({
                   plugName(port.plug, port.speed),
                 )}
               </p>
-              {!onlySlots(port.speed) && (
+              {!onlySlots(port.speed) && c.plug !== port.plug && (
                 <Button
                   className="px-2! py-1! text-xs!"
                   onClick={() => set(withPortPlug(all, face, [port], c.plug!))}
@@ -180,8 +180,8 @@ export function SwitchPortCard({
               </Field>
             </>
           )}
-          {c.order && c.speed && c.key !== own?.id && (
-            <Field label={s.itsCable}>
+          {c.order && c.speed && (
+            <Field label={c.of === 'peer' ? s.theirCables : s.itsCable}>
               {(id) => (
                 <select
                   id={id}
@@ -211,7 +211,7 @@ export function SwitchPortCard({
                   <option
                     key={p.number}
                     value={p.number}
-                    disabled={p !== port && misfitOf(c.plug, p) === 'no'}
+                    disabled={p !== port && isBlocked(misfitOf(c, p))}
                   >
                     {p.label} · {speed(p.speed)} {plugName(p.plug, p.speed)} ·{' '}
                     {p.cable ? cableName(p.cable) : s.free}

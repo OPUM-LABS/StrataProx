@@ -12,6 +12,8 @@ interface NumberStepperProps {
   onChange: (value: number) => void;
   ariaLabel?: string;
   describedBy?: string;
+  /** Typed numbers count when the field is left: half of one would already take something away. */
+  late?: boolean;
 }
 
 const btn =
@@ -26,6 +28,7 @@ export function NumberStepper({
   onChange,
   ariaLabel,
   describedBy,
+  late = false,
 }: NumberStepperProps) {
   // Local draft so the field can be cleared while typing without committing an invalid value.
   const [draft, setDraft] = useState(String(value));
@@ -37,6 +40,12 @@ export function NumberStepper({
 
   const t = useT();
   const commit = (n: number) => onChange(Math.min(max, Math.max(min, n)));
+  const settle = () => {
+    const n = Number(draft);
+    if (late && draft !== '' && Number.isInteger(n) && n !== value && n >= min && n <= max)
+      onChange(n); // prettier-ignore
+    else setDraft(String(value));
+  };
 
   return (
     <div className="inline-flex w-fit items-stretch overflow-hidden rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
@@ -61,9 +70,13 @@ export function NumberStepper({
         onChange={(e) => {
           setDraft(e.target.value);
           const n = Number(e.target.value);
-          if (e.target.value !== '' && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+          if (!late && e.target.value !== '' && Number.isInteger(n) && n >= min && n <= max)
+            onChange(n);
         }}
-        onBlur={() => setDraft(String(value))}
+        onBlur={settle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') settle();
+        }}
         className="h-8 w-12 border-x border-slate-300 bg-transparent text-center font-mono text-sm [appearance:textfield] focus:outline-none dark:border-slate-700 [&::-webkit-inner-spin-button]:appearance-none"
       />
       <button

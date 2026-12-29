@@ -1,0 +1,286 @@
+import { DEFAULT_BRIDGE } from '../../model/schema.ts';
+import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
+import { NIC_SPEED_GBPS } from '../../model/derive.ts';
+import { isRouterDevice, routerOf } from '../../model/router.ts';
+import { canVlan, networkSwitches, onlyForMaintenance, switchIndex, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
+import { MESSAGES } from '../../i18n/messages.ts';
+import { guestVlans } from '../guestVlans.ts';
+import { allNodes } from '../networkRenderer.ts';
+import { planNetwork, type NetworkPlan } from '../networkGenerator.ts';
+import { networkRows } from '../networks.ts';
+import { withFastStorage } from '../portPlan.ts';
+import { portVlans } from '../portVlans.ts';
+import { routedNetworks } from '../router.ts';
+import { switchFaces } from '../switchFaces.ts';
+import { cutOffServers, islandsOf, switchesApart } from '../switchNet.ts';
+import { allRows, switchPortPlan } from '../switchPortPlan.ts';
+import { switchWord } from '../switchNames.ts';
+import { DOCS, type Rule } from './types.ts';
+
+/**
+ * Checks on what only shows when all cables are looked at together: whether every network gets
+ * through from switch to switch, and stays apart from the others. They came from four people who
+ * tried to build what StrataProx had planned (2026-12-29).
+ */
+
+const HEAVY: readonly TrafficRole[] = ['migration', 'storage', 'cephPublic', 'cephCluster'];
+
+/** VLANs of the guests, with what they are called. */
+function guestNetworks(
+  c: ProjectConfig,
+  plan: NetworkPlan,
+): { vlan: number | null; name: string }[] {
+  // prettier-ignore
+  const { stack, sdn } = c.network;
+  if (stack === 'sdn')
+    return sdn.zoneType === 'vlan' ? sdn.vnets.map((v) => ({ vlan: v.tag, name: v.alias || v.id })) : []; // prettier-ignore
+  const vm = plan.assignments.find((a) => a.role === 'vm');
+  return [
+    ...(vm?.vlan ? [{ vlan: vm.vlan, name: '' }] : []),
+    ...guestVlans(c).map((v) => ({ vlan: v.vlan, name: v.name || `VLAN ${v.vlan}` })),
+  ];
+}
+
+/** Networks of the servers with a line of their own, and the number of each. */
+const ownVlans = (c: ProjectConfig, plan: NetworkPlan) =>
+  networkRows(c, plan).flatMap((r) =>
+    r.kind === 'own' && r.role !== 'vm' && r.link !== 'mesh'
+      ? [{ role: r.role, link: r.link, vlan: c.network.addressing.vlans[r.role].id }]
+      : [],
+  );
+
+export const cablingRules: Rule[] = [
+  {
+    id: 'network.switches-apart',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.cables',
+    docs: DOCS.bond,
+    evaluate: ({ config, t, locale }) => {
+      if (networkSwitches(config).length < 2) return undefined;
+      const plan = planNetwork(config);
+      const faces = switchFaces(config, plan, {}, locale, true);
+      const apart = switchesApart(config, faces, portVlans(config, plan, faces));
+      if (apart.length === 0) return null;
+      const r = t.network['network.switches-apart'];
+      const name = (i: number) => switchWord(config, i);
+      const hosts = allNodes(config);
+      // Not only once something fails: these servers do not find the others at all.
+      const cut = [...new Set(cutOffServers(config, plan).flatMap((x) => x.nodes))];
+      const servers = cut.map((n) => hosts[n - 1]!.hostname);
+      const switches = apart.flatMap((a) => a.switches);
+      const shared = apart.some((a) => a.vlans.length > 0);
+      return {
+        // What was read from running servers says nothing about the cables between their switches.
+        severity: servers.length > 0 ? 'critical' : config.meta.running ? 'info' : 'warning',
+        title: r.title(switches.map(name).join(', ')),
+        detail: r.detail(shared, servers.join(', ')),
+        inputs: { switches: switches.join(), servers: servers.join() },
+      };
+    },
+  },
+  {
+    // A switch that knows no VLANs beside one that does: one network has two names.
+    id: 'network.vlan-mixed',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.vlan8021q',
+    docs: DOCS.vlan,
+    evaluate: ({ config, t }) => {
+      const all = networkSwitches(config);
+      const cannot = all.filter((i) => !canVlan(config, i));
+      if (cannot.length === 0 || cannot.length === all.length) return undefined;
+      const { switches } = switchPortPlan(config, planNetwork(config));
+      const numbered = (i: number) =>
+        allRows(switches.find((s) => s.index === i)!).some(
+          (x) => x.tagged.length > 0 || typeof x.untagged === 'number',
+        );
+      const used = cannot.filter((i) => allRows(switches.find((s) => s.index === i)!).length > 0);
+      if (used.length === 0 || !all.some(numbered)) return null;
+      const r = t.network['network.vlan-mixed'];
+      const names = used.map((i) => switchWord(config, i)).join(', ');
+      return {
+        severity: 'critical',
+        title: r.title(names),
+        detail: r.detail(names),
+        inputs: { switches: used.join() },
+      };
+    },
+  },
+  {
+    // Whoever sits on that bridge is in the network of the servers.
+    id: 'network.bridge-port',
+    ports: true,
+    category: 'network',
+    step: 'network',
+    field: 'network.bridges',
+    docs: DOCS.networkConfig,
+    evaluate: ({ config, t, locale }) => {
+      const more = new Set((config.network.bridges ?? []).map((b) => b.name));
+      if (more.size === 0 || config.meta.running) return undefined;
+      const plan = planNetwork(config);
+      const label = MESSAGES[locale].common.labels.trafficRole;
+      const hits = plan.links.flatMap((l) =>
+        l.bridge && more.has(l.bridge)
+          ? plan.assignments
+              .filter(
+                (a) =>
+                  a.link === l.name &&
+                  a.role !== 'vm' &&
+                  a.hostAddressed &&
+                  a.vlan === null &&
+                  !a.sharesAddressWith,
+              ) // prettier-ignore
+              .map((a) => ({ bridge: l.bridge!, role: a.role, port: l.name }))
+          : [],
+      );
+      if (hits.length === 0) return null;
+      const r = t.network['network.bridge-port'];
+      const [first] = hits;
+      return {
+        severity: 'warning',
+        title: r.title(first!.bridge, label[first!.role]),
+        detail: r.detail(hits.map((h) => r.hit(h.bridge, h.port, label[h.role])).join('; ')),
+        inputs: { hits: hits.map((h) => `${h.bridge}:${h.role}`).join() },
+      };
+    },
+  },
+  {
+    // Who gets there can switch the servers off and see their screens.
+    id: 'network.oob-vlan',
+    category: 'network',
+    step: 'network',
+    field: 'network.oob.vlan',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t, locale }) => {
+      const { oob } = config.network;
+      if (oob.placement === 'none' || onlyForMaintenance(config) || !oob.vlan) return undefined;
+      const plan = planNetwork(config);
+      const M = MESSAGES[locale].common.labels.trafficRole;
+      const same = [
+        ...guestNetworks(config, plan).filter((g) => g.vlan === oob.vlan).map((g) => g.name || M.vm), // prettier-ignore
+        ...ownVlans(config, plan)
+          .filter((o) => o.vlan === oob.vlan)
+          .map((o) => M[o.role]),
+      ];
+      if (same.length === 0) return null;
+      const r = t.network['network.oob-vlan'];
+      return {
+        severity: 'warning',
+        title: r.title(same.join(', ')),
+        detail: r.detail(oob.vlan),
+        inputs: { vlan: oob.vlan, with: same.join() },
+      };
+    },
+  },
+  {
+    // On ports of their own they look apart; for the switch they are one network.
+    id: 'network.no-number',
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.networks',
+    docs: DOCS.vlan,
+    evaluate: ({ config, t, locale }) => {
+      // Of running servers nobody read which VLAN the switch gives a port.
+      if (config.meta.running || !config.network.switch.vlan8021q) return undefined;
+      const plan = planNetwork(config);
+      const M = MESSAGES[locale].common.labels.trafficRole;
+      // VLAN 1 is what most switches do with everything that has no number.
+      const none = ownVlans(config, plan).filter((o) => o.vlan === null || o.vlan === 1);
+      const one = guestNetworks(config, plan).filter((g) => g.vlan === 1);
+      if (none.length < 2 && one.length === 0) return null;
+      const r = t.network['network.no-number'];
+      const names = [...none.map((o) => M[o.role]), ...one.map((g) => g.name || M.vm)];
+      return {
+        severity: 'warning',
+        title: names.length > 1 ? r.title(names.length) : r.one(names[0]!),
+        detail: r.detail(names.join(', '), one.length > 0),
+        inputs: { networks: [...none.map((o) => o.role), ...one.map((g) => g.name)].join() },
+      };
+    },
+  },
+  {
+    // The other link keeps the cluster together, but this one is no spare while it is busy.
+    id: 'corosync.busy-link',
+    ports: true,
+    category: 'corosync',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.clusterNetwork,
+    evaluate: ({ config, d, t, locale }) => {
+      if (!d.isCluster) return undefined;
+      const plan = planNetwork(config);
+      const rings = plan.assignments.filter((a) => a.role === 'corosync0' || a.role === 'corosync1'); // prettier-ignore
+      const busy = rings.flatMap((ring) => {
+        const beside = plan.assignments.filter((a) => a.link === ring.link && HEAVY.includes(a.role)); // prettier-ignore
+        return beside.length > 0 && ring.link !== 'mesh' ? [{ ring, beside }] : [];
+      });
+      // With both of them busy it is said that Corosync has none for itself.
+      if (busy.length === 0 || busy.length === rings.length) return null;
+      const M = MESSAGES[locale].common.labels.trafficRole;
+      const r = t.network['corosync.busy-link'];
+      const { ring, beside } = busy[0]!;
+      const list = [...new Set(beside.map((a) => M[a.role]))].join(', ');
+      const gbps = plan.links.find((l) => l.name === ring.link)?.gbps ?? 0;
+      return {
+        severity: gbps < 10 ? 'warning' : 'info',
+        title: r.title(list, M[ring.role]),
+        detail: r.detail(ring.link),
+        inputs: { link: ring.role, beside: beside.map((a) => a.role).join() },
+      };
+    },
+  },
+  {
+    id: 'network.storage-behind',
+    ports: true,
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) => {
+      const plan = planNetwork(config);
+      const at = (role: TrafficRole) => {
+        const link = plan.assignments.find((a) => a.role === role)?.link;
+        return plan.links.find((l) => l.name === link);
+      };
+      const vm = at('vm') ?? plan.links.find((l) => l.bridge === (config.network.bridge ?? DEFAULT_BRIDGE)); // prettier-ignore
+      const storage = at('cephPublic') ?? at('storage');
+      const speed = (l: typeof vm) => (l ? NIC_SPEED_GBPS[l.members[0]!.speed] : 0);
+      if (!vm || !storage || vm === storage || speed(storage) < 10) return undefined;
+      if (speed(vm) <= speed(storage) || withFastStorage(config) === null) return null;
+      const r = t.network['network.storage-behind'];
+      return {
+        severity: 'info',
+        title: r.title(at('cephPublic') !== undefined),
+        detail: r.detail(storage.name, storage.gbps, vm.name, vm.gbps),
+        inputs: { storage: storage.gbps, vm: vm.gbps },
+      };
+    },
+  },
+  {
+    id: 'network.oob-unrouted',
+    category: 'network',
+    step: 'network',
+    field: 'network.router',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) => {
+      const router = routerOf(config);
+      if (!router || !isRouterDevice(router) || !onlyForMaintenance(config)) return undefined;
+      const routes = routedNetworks(config, planNetwork(config)).some((n) => n.key === 'oob' && n.by === 'router'); // prettier-ignore
+      if (!routes) return undefined;
+      const own = config.switchFaces?.own ?? [];
+      const cable = own.some((o) => switchIndex(o.on) === THIRD_SWITCH && /^router/.test(o.device ?? '')); // prettier-ignore
+      // Over another switch it gets there as well.
+      const alone = islandsOf(config).some((g) => g.length === 1 && g[0] === THIRD_SWITCH);
+      if (cable || !alone) return null;
+      const r = t.network['network.oob-unrouted'];
+      const name = switchWord(config, THIRD_SWITCH);
+      return {
+        severity: 'info',
+        title: r.title[router.kind],
+        detail: r.detail(name),
+        inputs: { kind: router.kind },
+      };
+    },
+  },
+];

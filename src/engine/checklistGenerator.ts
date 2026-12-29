@@ -1,3 +1,4 @@
+import { cableTables, cableTablesText } from './cableTable.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
 import { bondNames, storageHosts } from './perServer.ts';
@@ -85,7 +86,6 @@ import { exportFolder, pathPs } from './moves.ts';
 import { guestNetworks } from './guestGuide.ts';
 import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
 import { powerPlan, serverPower, powerReturnCommands } from './power.ts';
-import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 
@@ -328,11 +328,11 @@ const STEPS: StepDef[] = [
         t.portDescriptions,
       ].filter((i): i is string => typeof i === 'string');
       // The cabling rule the topology diagram's failure simulation relies on.
-      const ports = switchPortPlan(x.c, x.plan, x.locale);
+      const tables = cableTables(x.c, x.plan, {}, x.locale);
       return {
         title: t.title,
-        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}`,
-        commands: switchPortTables(ports, t.ports),
+        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${t.assumed}` : ''}`,
+        commands: cableTablesText(tables, t.ports),
         listing: { title: t.listingTitle, download: 'strataprox-switch-ports.txt' },
       };
     },

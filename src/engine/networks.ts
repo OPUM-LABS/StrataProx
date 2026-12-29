@@ -88,9 +88,12 @@ export function networkCollisions(
     for (const other of own.slice(0, i)) {
       const there = plan.assignments.find((a) => a.role === other)!;
       // The guests' VLAN is on no wire while their bridge knows no VLANs.
-      const id = role === 'vm' || other === 'vm' ? at.vlan : vlans[role].id;
-      const otherId = role === 'vm' || other === 'vm' ? there.vlan : vlans[other].id;
-      if (id === otherId && (id !== null || (at.link === there.link && at.link !== 'mesh')))
+      const idOf = (r: TrafficRole, a: typeof at) => (r === 'vm' ? a.vlan : vlans[r].id);
+      const [mine, its] = [idOf(role, at), idOf(other, there)];
+      // Both untagged on one port, whatever VLAN the switch gives it.
+      const onePort = at.link === there.link && at.link !== 'mesh' && at.vlan === null && there.vlan === null; // prettier-ignore
+      const id = onePort && mine !== its ? null : mine;
+      if (onePort || (mine === its && mine !== null))
         // The guests' network is the one that gives way.
         add(
           other === 'vm' ? { role: other, with: role, vlan: id } : { role, with: other, vlan: id },

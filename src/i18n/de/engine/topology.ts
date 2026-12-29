@@ -194,6 +194,10 @@ export const topology: Translation<typeof en> = {
       `${host}: Corosync hat keinen Link mehr, denn alle seine Kabel gehen dorthin. Der Server steht allein da.`,
     noRingCable: (host) =>
       `${host}: Corosync hat keinen Link mehr, denn der andere Port hat kein Kabel. Der Server steht allein da.`,
+    ringsApart: (hosts, ha) =>
+      `Corosync: ${hosts} erreicht die anderen Server nicht mehr, weil zwischen ihren Switches kein Kabel bleibt${ha ? '. HA startet neu' : ''}.`,
+    netApart: (hosts, net) =>
+      `${net}: ${hosts} erreicht die anderen nicht mehr, weil zwischen ihren Switches kein Kabel bleibt.`,
     vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,
     cephPublicDown: (link) =>
       `${link} ist ausgefallen: Das Public-Netz von Ceph fehlt, VM-Disks hängen.`,

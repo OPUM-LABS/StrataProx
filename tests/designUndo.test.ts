@@ -59,6 +59,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
     first: (s) => s().addDevice({ name: 'Printer' }, '192.0.2.60'),
     edit: (s) => s().removeDevice('device.1'),
   },
+  setStack: (s) => s().setStack(s().config.network.stack === 'sdn' ? 'linux' : 'sdn'),
   setDeviceCable: (s) => s().setDeviceCable('pbs', { kind: 'dac' }),
   setVlanColor: (s) => s().setVlanColor('20', '#123456'),
   setServerAddress: (s) => s().setServerAddress(2, '10.10.10.40'),

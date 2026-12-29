@@ -23,6 +23,7 @@ import { stepOfField } from '../lib/designSteps.ts';
 import { raidTroubles } from './raidControllers.ts';
 import { liveCluster } from './liveCluster.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
+import { cablingRules } from './rules/cabling.rules.ts';
 import { networkRules } from './rules/network.rules.ts';
 import { storageRules } from './rules/storage.rules.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -53,6 +54,7 @@ export type {
 export const registry: readonly Rule[] = [
   ...clusterRules,
   ...networkRules,
+  ...cablingRules,
   ...storageRules,
   ...backupRules,
   ...liveRules,

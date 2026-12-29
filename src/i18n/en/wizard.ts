@@ -598,7 +598,7 @@ export const wizard = {
       oobShared: 'A switch failure also takes the console of the servers on it',
       oobNone: 'A server without network can only be fixed on site',
       switchPorts: (ports: number, switches: number) =>
-        `${ports} port${ports === 1 ? '' : 's'} ${switches === 1 ? 'on the switch' : 'per switch'}`,
+        `${switches === 1 ? '' : 'Up to '}${ports} port${ports === 1 ? '' : 's'} in use ${switches === 1 ? 'on the switch' : 'on one switch'}`,
       switchPortsShort: (needed: number, free: number) =>
         `Needs ${needed} ports, only ${free} free`,
       switchSingle: 'One switch: all servers depend on it',
@@ -897,7 +897,7 @@ export const wizard = {
       remove: (names: string) => (names ? `Remove ${names}` : 'Remove'),
       keep: 'Keep all',
     },
-    how: 'Drag a cable to another port, also of another switch, or click a port. On a port in use, the two change places; on another switch, what was there gets a free port.',
+    how: 'Drag a cable to another port, also of another switch, or click a port. On a port in use, the two change places; on another switch, what was there gets a free port. With the keyboard, the arrows go from port to port, and with Shift the cable comes along.',
     howSeveral: (key: string) =>
       `To change several at once, hold ${key} and click them, hold Shift for a range, or draw a frame around them.`,
     several: 'Select several',
@@ -959,11 +959,14 @@ export const wizard = {
     onSwitch: 'On switch',
     connector: 'Connector',
     itsCable: 'Its cable',
+    theirCables: 'Cable, for all between these switches',
     slotsOnly: 'From 25 GbE on, switches have slots only.',
     misfit: {
       module: (cable: string, port: string) =>
         `${cable} cable in an ${port} slot: it needs a copper module (RJ45) there.`,
       no: (cable: string, port: string) => `An ${cable} plug does not go into an ${port} port.`,
+      optics: (cable: string, port: string) =>
+        `A fibre module for ${cable} gives no link in an ${port} port: both ends need the same speed.`,
     },
     noFit: (cable: string, port: string) => `Does not fit: ${cable} into ${port}`,
     needsModuleHere: 'with a copper module',
@@ -988,7 +991,7 @@ export const wizard = {
       line: 'untagged',
       square: 'tagged',
       native: 'untagged, without a number',
-      how: 'Click one or more to see only their ports. The colours are set in the table of networks. A cable between two switches shows the VLANs that are on both. A device StrataProx knows no address of shows none.',
+      how: 'Click one or more to see only their ports. The colours are set in the table of networks. A cable between two switches shows the VLANs that are needed on both sides. A device StrataProx knows no address of shows none.',
       change: (vlan: string) => `Colour of ${vlan}`,
       usual: (vlan: string) => `Usual colour for ${vlan}`,
       usualShort: 'usual colour',
@@ -1007,10 +1010,13 @@ export const wizard = {
     removeItem: (name: string) => `Remove ${name}`,
     removeCable: 'Remove this cable',
     slow: (port: string, cable: string) => `The port has ${port}, the cable ${cable}.`,
-    noRoom: 'No free port is fast enough for these. Click one, or change the ports of the switch:',
+    noRoom:
+      'No free port is fast enough for these and has the right connector. Click one, or change the ports of the switch:',
     differs: 'The switch says something else, as last read:',
     differsRow: (cable: string, there: string, here: string) =>
       `${cable} is in ${there}, not in ${here}`,
+    alone: 'Nothing connects it to the other switches.',
+    linkIt: 'Plug in a cable to them',
     takeRead: 'Take over what the switch says',
     moved: (cable: string, port: string) => `${cable} is now in port ${port}`,
     portSpeed: 'Speed of this port',
@@ -1194,7 +1200,7 @@ export const wizard = {
   portLayout: {
     title: 'Which port carries what',
     byApp: 'Arranged by StrataProx',
-    byYou: 'Arranged by hand',
+    byYou: 'Not arranged by StrataProx',
     giveBack: 'Let StrataProx arrange it',
     how: 'Each coloured lane is a network: it runs over the ports above it. Drag a lane or a port to another place, or click it.',
     portsOf: 'Ports of:',

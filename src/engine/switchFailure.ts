@@ -1,3 +1,4 @@
+import { cutOffServers, type CutOff } from './switchNet.ts';
 import { itemsAlone } from './switchItems.ts';
 import {
   hasCeph,
@@ -353,6 +354,26 @@ export const ownAlone = (
         : x.name !== '' && x.name === item.name) && !down.includes(switchIndex(x.on)),
   );
 
+/** Servers that still run and have cables, but no way to the others. */
+function apartEffects(
+  config: ProjectConfig,
+  apart: readonly CutOff[],
+  locale: Locale,
+): FailureEffect[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.topology.failure;
+  const hosts = allNodes(config);
+  return apart.map(({ role, nodes }): FailureEffect => {
+    const names = nodes.map((n) => hosts[n - 1]!.hostname).join(', ');
+    if (role === 'corosync')
+      return { severity: 'critical', text: t.ringsApart(names, config.cluster.haRequired) };
+    const text = t.netApart(names, M.common.labels.trafficRole[role]);
+    return role === 'management' || role === 'migration'
+      ? { severity: 'warning', text, cuts: true }
+      : { severity: 'critical', text };
+  });
+}
+
 /** What happens when a switch goes down, or several at once, as with their room. */
 export function simulateSwitchFailure(
   config: ProjectConfig,
@@ -384,6 +405,7 @@ export function simulateSwitchFailure(
 
   const ceph = hasCeph(config);
   const cluster = allNodes(config).length > 1;
+  const apart = cutOffServers(config, plan, down);
 
   let link = roleDown('vm');
   if (link) add('critical', t.vmDown(link));
@@ -411,12 +433,15 @@ export function simulateSwitchFailure(
     const alive = rings.filter((a) => links[a.link] !== 'down');
     if (rings.length > 0 && alive.length === 0)
       add('critical', t.corosyncDown(config.cluster.haRequired));
-    else if (alive.length < rings.length)
+    // Said below, with the servers that are left alone.
+    else if (alive.length < rings.length && !apart.some((x) => x.role === 'corosync'))
       add('info', t.corosyncOneLeft(alive.map((a) => a.link).join(', ')));
   }
 
   link = roleDown('management');
+  const overManagement = link !== null && backupHosts(config).length > 0 && !plan.assignments.some((a) => a.role === 'backup' && a.link !== link); // prettier-ignore
   if (link) add('warning', t.managementDown(link), true);
+  if (link && overManagement) add('warning', t.backupNetworkDown(link), true);
   link = roleDown('migration');
   if (link) add('warning', t.migrationDown(link), true);
   link = roleDown('backup');
@@ -465,7 +490,10 @@ export function simulateSwitchFailure(
   const ways = hosts.map((h) => backupSwitches(config, h));
   const other = ways.find((at) => reach(at) === 'left');
   if (ways.some((at) => reach(at) === 'cut')) add('warning', t.backupHostDown(letter), true);
-  else if (other) add('info', t.backupHostOtherSwitch(leftOf(other)));
+  else if (other && !overManagement) add('info', t.backupHostOtherSwitch(leftOf(other)));
+
+  // Servers whose switches have no way to each other any more.
+  effects.push(...apartEffects(config, apart, locale));
 
   if (managerRoom(config) && reach([managerSwitch(config)]) === 'cut')
     add('info', t.managerDown, true);

@@ -7,14 +7,15 @@ import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
 import { licensing } from '../model/licensing.ts';
 import { withFreeServers } from '../model/serverOrder.ts';
-import { withMaintenance, withOneMore } from '../model/switchEdit.ts';
+import { withAbility, withMaintenance, withOneMore } from '../model/switchEdit.ts';
 import { allSwitches } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { diffProjects } from './changePlan.ts';
 import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
-import { managementOnFast } from './portPlan.ts';
+import { withSwitchesLinked } from './plugIn.ts';
+import { managementOnFast, withFastStorage } from './portPlan.ts';
 import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
 
 /**
@@ -51,7 +52,7 @@ export const FIX_IDS = [
   ] as const),
   ...(['retention', 'datastore', 'encrypt', 'mail', 'sshKeys', 'ups', 'battery'] as const),
   ...(['subscription', 'adActivation', 'adminNetwork'] as const),
-  ...(['freeVlans', 'shareNetworks', 'autoPorts'] as const),
+  ...(['freeVlans', 'shareNetworks', 'autoPorts', 'switchLink', 'fastStorage'] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
 
@@ -168,7 +169,13 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
       ? withMaintenance(there, allSwitches(there).at(-1)!)
       : withNetwork(c, { oob: { ...c.network.oob, placement: 'separate' } });
   },
-  vlans: (c) => withSwitch(c, { vlan8021q: true }),
+  vlans: (c) => {
+    const next = withSwitch(c, { vlan8021q: true });
+    // Also those that differ from the rule.
+    const own = c.network.switch.own;
+    if (!own) return next;
+    return allSwitches(c).reduce((x, i) => withAbility(x, i, { vlan: true }), c);
+  },
   freeVlans: (c) => networkCollisions(c).reduce((next, p) => withFreeVlan(next, p.role), c),
   autoPorts: (c) => {
     if (!c.network.portLayout) return null;
@@ -185,6 +192,11 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     }
     return next;
   },
+  switchLink: (c) => {
+    const next = withSwitchesLinked(c);
+    return next === c ? null : next;
+  },
+  fastStorage: withFastStorage,
   lacp: (c) => withSwitch(c, { lacp8023ad: true }),
   sdn: (c) => withNetwork(c, { stack: 'sdn' }),
   threeCopies: (c) => withStorage(c, { ceph: { ...c.storage.ceph, replicas: 3 } }),
@@ -306,6 +318,10 @@ const FIXES: Record<string, readonly FixId[]> = {
   'network.oob-none': ['oobSwitch'],
   'network.oob-shared': ['oobSwitch'],
   'network.no-vlan': ['vlans'],
+  'network.switches-apart': ['switchLink'],
+  'network.vlan-mixed': ['vlans'],
+  'network.storage-behind': ['fastStorage'],
+  'corosync.busy-link': ['autoPorts'],
   'network.collision': ['freeVlans', 'shareNetworks'],
   'network.dedicated-storage-ports': ['storagePorts'],
   'network.slow-links': ['fasterPorts', 'storagePorts'],

@@ -6,7 +6,8 @@ import { importCluster } from '../src/engine/clusterImport.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { rackPlan } from '../src/engine/rackPlan.ts';
 import { routerFound, tellsMore } from '../src/engine/routerFound.ts';
-import { allRows, overfullSwitches, switchPortCsv, switchPortPlan, switchPortTables } from '../src/engine/switchPortPlan.ts'; // prettier-ignore
+import { allRows, overfullSwitches, switchPortPlan } from '../src/engine/switchPortPlan.ts'; // prettier-ignore
+import { cableTables, cableTablesCsv, cableTablesText } from '../src/engine/cableTable.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { withDeviceCable } from '../src/model/order.ts';
@@ -37,8 +38,12 @@ describe('the ports of a firewall', () => {
     // Those of the servers are as before.
     const plain = portsOf(cleanConfig()).switches[0]!;
     expect(a!.rows).toEqual(plain.rows);
-    expect(switchPortTables(portsOf(c), texts)).toMatch(/Firewall +LAN .*10 GbE +native +100/);
-    expect(switchPortCsv(portsOf(c), texts.columns, texts)).toContain('Firewall LAN');
+    expect(cableTablesText(cableTables(c, planNetwork(c)), texts)).toMatch(
+      /Firewall +LAN .*10 GbE +native +100/,
+    );
+    expect(cableTablesCsv(cableTables(c, planNetwork(c)), texts.columns, texts.native)).toContain(
+      'Firewall LAN',
+    );
     // A network that goes another way is not on its port, nor is one inside a tunnel.
     expect(others(withRouter({ routes: { 'vnet:vnet100': 'switch' } })).flat()).toHaveLength(1);
     expect(portsOf(withRouter({ routes: { 'vnet:vnet100': 'switch' } })).switches[0]!.others[0]!.tagged).toEqual([]); // prettier-ignore

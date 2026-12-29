@@ -18,6 +18,8 @@ const NOTED = new Set([
   'quorum.qdevice-single-uplink',
   'backup.single-uplink',
   'network.no-vlan',
+  'network.no-number',
+  'corosync.busy-link',
   'network.slow-links',
   'ceph.dedicated-network',
   'storage.shared-storage-link',

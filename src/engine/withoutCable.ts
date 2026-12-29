@@ -1,7 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isWithoutCable } from '../model/noCable.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { FailureScenario, FailureSim } from './failures.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -12,6 +12,9 @@ import { switchCabling, uplinksOf, type FailureEffect } from './switchFailure.ts
  * The simulation goes by the plan of all servers; this adds what else goes down with a switch or a
  * cable on a single one. Pure.
  */
+
+const VITAL: readonly TrafficRole[] = ['vm', 'storage', 'cephPublic', 'cephCluster'];
+const RANK = { critical: 0, warning: 1, info: 2 } as const;
 
 /** Which ports a failure takes: those on these switches, or the last one of a bond. */
 type Fails = (at: { switch: number; link: string; last: boolean }) => boolean;
@@ -60,9 +63,18 @@ export function withoutSpareCables(
         after: ports.some((p) => p.there && p.left),
       };
     });
+    /** Corosync has another link, which is looked at below; without management the guests run on. */
+    const carries = (link: string): FailureEffect['severity'] => {
+      const roles = own.assignments.filter((a) => a.link === link).map((a) => a.role);
+      if (roles.some((r) => VITAL.includes(r)) || own.bridges.some((b) => b.port === link)) return 'critical'; // prettier-ignore
+      return roles.every((r) => r === 'corosync0' || r === 'corosync1') ? 'info' : 'warning';
+    };
     for (const w of ways)
-      if (w.planned && w.before && !w.after)
-        more.push({ severity: 'critical', text: (w.whole ? t.allOnIt : t.noSpareCable)(hostname, w.name) }); // prettier-ignore
+      if (w.planned && w.before && !w.after) {
+        const severity = carries(w.name);
+        const text = (w.whole ? t.allOnIt : t.noSpareCable)(hostname, w.name);
+        more.push({ severity, text, ...(severity === 'warning' && { cuts: true as const }) });
+      }
     const rings = (['corosync0', 'corosync1'] as const).flatMap((role) => {
       const link = own.assignments.find((a) => a.role === role)?.link;
       return ways.filter((w) => w.name === link);
@@ -80,8 +92,14 @@ export function withoutSpareCables(
   if (more.length === 0) return sim;
   return {
     ...sim,
-    verdict: 'outage',
-    effects: [...more, ...sim.effects],
+    verdict: more.some((e) => e.severity === 'critical')
+      ? 'outage'
+      : more.some((e) => e.cuts) && ['ok', 'degraded'].includes(sim.verdict)
+        ? 'partly'
+        : sim.verdict === 'ok'
+          ? 'degraded'
+          : sim.verdict,
+    effects: [...more, ...sim.effects].sort((a, b) => RANK[a.severity] - RANK[b.severity]),
     lost: { ...lost, cutOff },
   };
 }

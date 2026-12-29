@@ -1,4 +1,5 @@
-import { switchFaces } from './switchFaces.ts';
+import { plugName } from './plugs.ts';
+import { portKinds, switchFaces } from './switchFaces.ts';
 import { ownModels, serverLine, SERVERS_LINE } from '../model/hardware.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { DiskSet, SsdClass } from '../model/schema.ts';
@@ -17,7 +18,6 @@ import {
   transceiver,
   type Cable,
   portsForPaths,
-  portSpeeds,
 } from './cables.ts';
 import { boughtCables } from './orderCables.ts';
 import { csvFile } from '../lib/csv.ts';
@@ -43,7 +43,7 @@ import { roomLinks } from './roomLinks.ts';
 import { rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan, switchTitle, type SwitchPorts } from './switchPortPlan.ts';
-import { actsAsOneWith, letterOf, onlyForMaintenance } from '../model/switches.ts';
+import { switchId, actsAsOneWith, letterOf, onlyForMaintenance } from '../model/switches.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
 import {
   dualHomed,
@@ -334,13 +334,12 @@ export function billOfMaterials(
   /** Those the servers are plugged into by themselves are alike; further ones stand for themselves. */
   const alike = portPlan.switches.filter((s) => s.index < 2);
   const swCount = alike.length;
+  const drawn = config.switchFaces ? switchFaces(config, plan, {}, locale) : [];
   /** The ports somebody entered: what the switch has or is to have, whatever is plugged in. */
   const entered = (index: number, named: boolean): string[] => {
-    const all = portSpeeds(config, index) ?? [];
-    if (all.length === 0) return [];
-    const counts = new Map<NicSpeed, number>();
-    for (const s of all) counts.set(s, (counts.get(s) ?? 0) + 1);
-    const ports = [...counts].map(([s, n]) => `${n} × ${speed(s)}`).join(', ');
+    const face = drawn.find((f) => f.id === switchId(index));
+    if (!face || face.ports.length === 0) return [];
+    const ports = portKinds(face).map((k) => `${k.count} × ${speed(k.speed)} ${plugName(k.plug, k.speed)}`).join(', '); // prettier-ignore
     return [t.switchEntered(named ? letterOf(config, index) : null, ports)];
   };
   const runs = boughtCables(config, plan);
@@ -386,7 +385,8 @@ export function billOfMaterials(
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
       [
         t.switchPorts(listed(kinds), swCount),
-        ...(copper && fast ? [t.switchCopper(copper)] : []),
+        // Where the ports are entered, each cable is looked at by itself.
+        ...(copper && fast && !alike.every((s) => config.switchFaces?.faces[switchId(s.index)]) ? [t.switchCopper(copper)] : []), // prettier-ignore
         ...(others ? [t.switchOthers(others, swCount)] : []),
         ...(oobMost ? [t.oobPorts(oobMost)] : []),
         t.switchUplinks,
@@ -462,14 +462,13 @@ export function billOfMaterials(
     if (module) optics(module, 2 * run.count, t.transceiverReason);
   }
   // An RJ45 cable in a slot of a switch: the module goes there.
-  if (config.switchFaces)
-    for (const f of switchFaces(config, plan, {}, locale))
-      for (const p of f.ports)
-        if (p.misfit === 'module') {
-          const at = p.cable?.speed === '10G' ? '10G' : '1G';
-          const name = `${MODULE[at]} RJ45 (${at === '10G' ? '10GBASE-T' : '1000BASE-T'})`;
-          optics(name, 1, t.copperModuleReason);
-        }
+  for (const f of drawn)
+    for (const p of f.ports)
+      if (p.misfit === 'module') {
+        const at = p.cable?.speed === '10G' ? '10G' : '1G';
+        const name = `${MODULE[at]} RJ45 (${at === '10G' ? '10GBASE-T' : '1000BASE-T'})`;
+        optics(name, 1, t.copperModuleReason);
+      }
   const fabrics = fibreChannel(config);
   // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.
   for (const p of planStorages(config).filter(onHba)) {

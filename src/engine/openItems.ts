@@ -4,7 +4,7 @@ import type { Finding } from './rules/types.ts';
 import { stepOfField } from '../lib/designSteps.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
-import { isHomelab, isTwoSites } from '../model/derive.ts';
+import { isHomelab } from '../model/derive.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { roomLinks } from './roomLinks.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -82,7 +82,7 @@ export function openItems(
       field: 'backup.pbsAddress',
     });
   // Between two buildings it is the part nobody can add on the day.
-  if (!meta.running && !config.rooms.between && isTwoSites(config))
+  if (!meta.running && !config.rooms.between)
     if (roomLinks(config, planNetwork(config))?.lines.length)
       out.push({
         ...{ kind: 'missing', step: 'rooms', id: 'roomLink' },

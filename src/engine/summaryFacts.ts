@@ -1,8 +1,8 @@
+import { planVlans } from './portVlans.ts';
 import { backupsAway } from '../model/backupTargets.ts';
 import { leastRuntime } from '../model/ups.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { hostName } from '../model/naming.ts';
-import { guestVlans } from './guestVlans.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { ssdClasses } from './ssdWear.ts';
 import { serverNames } from '../model/naming.ts';
@@ -73,12 +73,10 @@ export function summaryFacts(
   const storageNet = storageNetwork(config, plan);
   const { cluster, network, storage, backup } = config;
   const ssd = ssdClasses(config);
-  const vlanIds = [
-    ...new Set([
-      ...plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null),
-      ...guestVlans(config).map((g) => g.vlan),
-    ]),
-  ].sort((a, b) => a - b);
+  // Also those a switch gives a port, which the server does not know of.
+  const vlanIds = planVlans(config, plan)
+    .flatMap((x) => (x.key === 'native' ? [] : [Number(x.key)]))
+    .sort((a, b) => a - b);
   const features = [
     backup.features.gpuPassthrough &&
       (backup.features.gpuServers

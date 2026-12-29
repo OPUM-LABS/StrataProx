@@ -3,11 +3,13 @@ import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig, SwitchFacesConfig, SwitchId } from '../model/schema.ts';
 import { withUplink } from '../model/storageEdit.ts';
-import { networkSwitches, switchIndex, switchKey, uplinkOf } from '../model/switches.ts'; // prettier-ignore
-import { deviceCables } from './cables.ts';
+import { allSwitches, networkSwitches, switchId, switchIndex, switchKey, uplinkOf } from '../model/switches.ts'; // prettier-ignore
+import { deviceCables, peerPairs, plainLinks } from './cables.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { portVlans } from './portVlans.ts';
+import { switchesApart } from './switchNet.ts';
 import { withPortOnAll, withServerPortOn } from './serverCabling.ts';
-import { asDrawn, cableName, switchFaces, withCableAt, withDrawn, withItem, type FacePort, type Plugged, type SwitchFace } from './switchFaces.ts'; // prettier-ignore
+import { asDrawn, cableName, switchFaces, withCableAt, withDrawn, withItem, withoutItems, type FacePort, type Plugged, type SwitchFace } from './switchFaces.ts'; // prettier-ignore
 import { devicesThere, otherSwitches, type DeviceHere } from './switchItems.ts';
 
 /** What can go into a free port of a switch: everything the project knows that stands there. Pure. */
@@ -263,4 +265,50 @@ export function withCablesOn(
     if (face?.cables.some((x) => x.key === key) && at) next = placeIn(next, face, key, at.number);
   }
   return next;
+}
+
+/**
+ * With a cable to the switches that have no way to the others although they need one: from the
+ * fastest port both have free, as far as the servers can use it. Where no port is free it stays.
+ */
+export function withSwitchesLinked(c: ProjectConfig): ProjectConfig {
+  let next = c;
+  for (let i = 0; i < allSwitches(c).length; i++) {
+    const plan = planNetwork(next);
+    const faces = switchFaces(next, plan, {}, 'en', true);
+    const [apart] = switchesApart(next, faces, portVlans(next, plan, faces));
+    if (!apart) return next;
+    const faceOf = (i: number) => faces.find((f) => f.id === switchId(i))!;
+    const from = networkSwitches(next).find((x) => !apart.switches.includes(x));
+    if (from === undefined) return next;
+    const [a, b] = [faceOf(from), faceOf(apart.switches[0]!)];
+    const gbps = (p: FacePort) => NIC_SPEED_GBPS[p.speed];
+    const most = Math.max(...faces.flatMap((f) => f.cables).map((x) => (x.of === 'server' && x.speed ? NIC_SPEED_GBPS[x.speed] : 1))); // prettier-ignore
+    const free = (f: SwitchFace) => f.ports.filter((p) => !p.cable);
+    const best = Math.min(most, ...[a, b].map((f) => Math.max(0, ...free(f).map(gbps))));
+    const port = free(a).findLast((p) => gbps(p) === best) ?? free(a).findLast((p) => gbps(p) > best); // prettier-ignore
+    if (!port || best === 0) return next;
+    next = { ...next, switchFaces: withLinkAt(withDrawn(next.switchFaces, a), a, port, b) };
+  }
+  return next;
+}
+
+/**
+ * After switches were added, or act as one no longer: those that had a way to each other keep one,
+ * and a plain cable goes where two that act as one have their own.
+ */
+export function withWaysKept(before: ProjectConfig, after: ProjectConfig): ProjectConfig {
+  const pairOf = (x: ProjectConfig) => peerPairs(x).map((p) => p.toSorted().join());
+  const fresh = pairOf(after).filter((p) => !pairOf(before).includes(p));
+  const extra = plainLinks(after).filter((l) => fresh.includes(l.pair.toSorted().join()));
+  const base =
+    extra.length > 0 && after.switchFaces
+      ? { ...after, switchFaces: withoutItems(after.switchFaces, extra.flatMap((l) => l.ends)) } // prettier-ignore
+      : after;
+  const isApart = (x: ProjectConfig) => {
+    const plan = planNetwork(x);
+    const faces = switchFaces(x, plan, {}, 'en', true);
+    return switchesApart(x, faces, portVlans(x, plan, faces)).length > 0;
+  };
+  return isApart(base) && !isApart(before) ? withSwitchesLinked(base) : base;
 }

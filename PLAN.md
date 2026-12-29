@@ -1126,6 +1126,14 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What four testers and a stress run found in Networking.** A cable between switches carries what
+  both sides need, however many switches lie between, and it stays when two no longer act as one
+  (`engine/switchNet.ts`). SFP and QSFP are two sizes, fibre modules have one speed. New checks in
+  `rules/cabling.rules.ts`: switches without a way to each other, networks that are one on the switch,
+  bridges on ports of the servers, remote maintenance in a shared VLAN, load beside Corosync, storage
+  on slower ports than the VMs. Cables nobody moved stay (`engine/placesKept.ts`); the networks of the
+  VMs go along from SDN to bridges (`engine/vmStack.ts`). One table of all cables for the document,
+  the setup step and the CSV file (`engine/cableTable.ts`). Tests: `tests/networkRound.test.ts`.
 - ✅ **The red frame goes when the error is gone.** A switch that was marked only while something was
   wrong with it kept its frame until the page was loaded again (`lib/fieldMarks.ts`).
 - ✅ **What fits into which port** (asked 2026-12-29: “the user can't plug a 10gb RJ45 into a SFP+ port”). Each row of

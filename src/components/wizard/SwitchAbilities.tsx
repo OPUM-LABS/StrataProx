@@ -1,4 +1,5 @@
 import { deviceLabel } from '../../engine/deviceList.ts';
+import { withWaysKept } from '../../engine/plugIn.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { deviceName } from '../../model/naming.ts';
 import { withAbility } from '../../model/switchEdit.ts';
@@ -39,7 +40,9 @@ export function SwitchAbilities({ index }: { index: number }) {
             type="checkbox"
             className={box}
             checked={canLacp(config, index)}
-            onChange={(e) => change((c) => withAbility(c, index, { lacp: e.target.checked }))}
+            onChange={(e) =>
+              change((c) => withWaysKept(c, withAbility(c, index, { lacp: e.target.checked })))
+            }
           />
           {t.network.lacpLabel}
           <Info of={t.network.lacpLabel}>{t.network.lacpDescription}</Info>
@@ -53,7 +56,7 @@ export function SwitchAbilities({ index }: { index: number }) {
               onChange={(e) =>
                 change(
                   (c) =>
-                  withAbility(c, index, { with: e.target.value === '' ? null : Number(e.target.value) }), // prettier-ignore
+                  withWaysKept(c, withAbility(c, index, { with: e.target.value === '' ? null : Number(e.target.value) })), // prettier-ignore
                 )
               }
               className={`${inputClass} w-auto! max-w-full`}

@@ -1,0 +1,142 @@
+import { csvFile } from '../lib/csv.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
+import { switchIndex } from '../model/switches.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+import { portVlans } from './portVlans.ts';
+import { switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
+import type { SwitchPortRow } from './switchPortPlan.ts';
+
+/**
+ * Every cable on every switch as a table: of the servers, the devices beside them, between the
+ * switches, remote maintenance, and what somebody added. The document, the step that sets the
+ * switches up and the CSV file all have it from here, as the picture of the switches has. Pure.
+ */
+
+export interface CableRow extends SwitchPortRow {
+  /** The port on the switch; '' while nobody has said which ports it has. */
+  at: string;
+}
+export interface CableTable {
+  /** The number of the switch. */
+  index: number;
+  title: string;
+  /** Its ports are only assumed. */
+  assumed: boolean;
+  rows: CableRow[];
+}
+
+const ORDER: Record<Plugged['of'], number> = { server: 0, device: 1, peer: 2, mgmt: 3, own: 4 };
+
+export function cableTables(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  servers: Record<string, ServerFacts> = {},
+  locale: Locale = 'en',
+): CableTable[] {
+  const faces = switchFaces(config, plan, servers, locale, true);
+  const vlans = portVlans(config, plan, faces);
+  const word = MESSAGES[locale].engine.switchFaces;
+  const nth = (c: Plugged) => Number(/(\d+)$/.exec(c.key)?.[1] ?? 1);
+  const most = (f: SwitchFace) => Math.max(1500, ...f.cables.map((c) => c.row?.mtu ?? 0));
+  return faces.map((f) => {
+    const portOf = (c: Plugged) => f.ports.find((p) => p.cable?.key === c.key);
+    const index = switchIndex(f.id);
+    const rows = f.cables.map((c): { row: CableRow; rank: number } => {
+      const port = portOf(c);
+      const there = c.far && faces.find((x) => x.id === c.far!.on);
+      const v = vlans.get(f.id)?.get(c.key);
+      const usual: SwitchPortRow = {
+        // A port over there that is only assumed is no port to plug something into.
+        ...{ key: c.key, switch: index, node: 0, host: c.device, port: there?.guessed ? word.cable(nth(c)) : c.port, link: '' }, // prettier-ignore
+        ...{ lag: null, speed: c.speed ?? port?.speed ?? '1G', untagged: null, tagged: [] },
+        // What goes through has to fit: as large as on the ports of both switches.
+        mtu: there ? Math.min(most(f), most(there)) : 1500,
+        description: [c.device, there?.guessed ? word.cable(nth(c)) : c.port, c.note]
+          .filter(Boolean)
+          .join(' '),
+      };
+      return {
+        row: { ...(c.row ?? usual), ...(v ?? {}), at: f.guessed ? '' : (port?.label ?? '') },
+        // By port where that is known, else in the order of the plan.
+        rank: f.guessed ? ORDER[c.of] : (port?.number ?? 999),
+      };
+    });
+    return {
+      ...{ index, title: f.title, assumed: f.guessed },
+      rows: rows.toSorted((a, b) => a.rank - b.rank).map((x) => x.row),
+    };
+  });
+}
+
+/** The same with the cables of one server only; empty = it has none. */
+export const cablesOfHost = (tables: readonly CableTable[], host: string): CableTable[] =>
+  tables.flatMap((t) => {
+    const rows = t.rows.filter((r) => r.host === host && r.node > 0);
+    return rows.length > 0 ? [{ ...t, rows }] : [];
+  });
+
+export interface CableTableTexts {
+  columns: readonly string[];
+  heading: (name: string, total: number, speeds: string) => string;
+  native: string;
+}
+
+export const cableHeading = (table: CableTable, t: CableTableTexts): string => {
+  const counts = new Map<SwitchPortRow['speed'], number>();
+  for (const r of table.rows) counts.set(r.speed, (counts.get(r.speed) ?? 0) + 1);
+  const speeds = [...counts]
+    .sort((a, b) => NIC_SPEED_GBPS[a[0]] - NIC_SPEED_GBPS[b[0]])
+    .map(([speed, n]) => `${n}× ${NIC_SPEED_LABEL[speed]}`)
+    .join(', ');
+  return t.heading(table.title, table.rows.length, speeds);
+};
+
+const NONE = '–';
+/** One row in words: port, server, its port, link, LAG, speed, untagged, tagged, MTU, description. */
+export const cableCells = (r: CableRow, native: string, none = NONE): string[] => [
+  r.at || none,
+  r.host,
+  r.port || none,
+  r.link || none,
+  r.lag ?? none,
+  NIC_SPEED_LABEL[r.speed],
+  r.untagged === null ? none : r.untagged === 'native' ? native : String(r.untagged),
+  r.tagged.length ? r.tagged.join(', ') : none,
+  String(r.mtu),
+  r.description,
+];
+
+/** As aligned text, one table per switch with something in it. */
+export const cableTablesText = (tables: readonly CableTable[], t: CableTableTexts): string =>
+  tables
+    .filter((x) => x.rows.length > 0)
+    .map((x) => {
+      const lines = [[...t.columns], ...x.rows.map((r) => cableCells(r, t.native))];
+      const widths = lines[0]!.map((_, c) => Math.max(...lines.map((l) => l[c]!.length)));
+      const line = (l: string[]) =>
+        l.map((cell, c) => (c === l.length - 1 ? cell : cell.padEnd(widths[c]!))).join('  ');
+      return [`# ${cableHeading(x, t)}`, ...lines.map(line)].join('\n');
+    })
+    .join('\n\n');
+
+/** As CSV, one row per cable, with a header line in the given words. */
+export const cableTablesCsv = (
+  tables: readonly CableTable[],
+  header: readonly string[],
+  native: string,
+): string =>
+  csvFile(
+    header,
+    tables.flatMap((x) =>
+      x.rows.map((r) => {
+        const cells = cableCells(r, native, '');
+        // Numbers of VLANs without a comma, which would split the field.
+        cells[7] = r.tagged.join(' ');
+        return [x.title, ...cells];
+      }),
+    ),
+  );

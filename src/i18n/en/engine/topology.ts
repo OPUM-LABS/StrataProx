@@ -195,6 +195,10 @@ export const topology = {
       `${host}: Corosync has no link left, as all of its cables go there. The server is on its own.`,
     noRingCable: (host: string) =>
       `${host}: Corosync has no link left, as the other port has no cable. The server is on its own.`,
+    ringsApart: (hosts: string, ha: boolean) =>
+      `Corosync: ${hosts} no longer reaches the other servers, as no cable is left between their switches${ha ? '. HA restarts it' : ''}.`,
+    netApart: (hosts: string, net: string) =>
+      `${net}: ${hosts} no longer reaches the others, as no cable is left between their switches.`,
     vmDown: (link: string) => `${link} is down: the VMs lose their network.`,
     cephPublicDown: (link: string) =>
       `${link} is down: Ceph's public network is gone, VM disks stall.`,

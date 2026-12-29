@@ -19,6 +19,7 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 import {
   cableRuns,
   deviceCables,
+  linkCables,
   type CableRun,
   PEER_CABLES,
   peerPairs,
@@ -32,7 +33,15 @@ import { switchesInOrder } from './rackPlan.ts';
 import { planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceSwitches } from './switchFailure.ts';
-import { misfitOf, onlySlots, plugName, plugOf, usualPlug, type Misfit } from './plugs.ts';
+import {
+  goesInto,
+  misfitOf,
+  onlySlots,
+  plugName,
+  plugOf,
+  usualPlug,
+  type Misfit,
+} from './plugs.ts';
 import { deviceOfItem } from './switchItems.ts';
 import { allSwitches, indexOfKey, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { allRows, deviceVlan, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
@@ -59,6 +68,7 @@ export interface Plugged {
   speed: NicSpeed | null;
   /** What it ends in; missing = nobody knows, as of an own device. */
   plug?: SwitchPlug;
+  kind?: CableKind;
   /** Of a device beside the servers, or between two switches: chosen on the card of its port. */
   order?: { key: string; kind: CableKind; chosen: boolean };
   /** VLANs and LACP, for what the plan sets up on the port. */
@@ -193,10 +203,11 @@ export const switchItemName = (o: SwitchItem, locale: Locale): string =>
   o.name || MESSAGES[locale].engine.switchFaces.other;
 
 /** What the cable of a server's port ends in. */
-const plugOfRow = (config: ProjectConfig, row: SwitchPortRow): SwitchPlug => {
+const plugOfRow = (config: ProjectConfig, row: SwitchPortRow): Pick<Plugged, 'plug' | 'kind'> => {
   const nic = namedNics(config, row.node).find((x) => x.name === row.port);
   const ref = nic ? `${nic.group}.${nic.position}` : '';
-  return plugOf(portCable(config, ref, row.speed, row.node).kind);
+  const { kind } = portCable(config, ref, row.speed, row.node);
+  return { plug: plugOf(kind), kind };
 };
 
 /** Every cable by the switch it goes to. */
@@ -219,9 +230,9 @@ function cablesOf(
   const ofRun = ({
     key,
     cable: { kind },
-  }: Pick<CableRun, 'key' | 'cable'>): Pick<Plugged, 'plug' | 'order'> => ({
-    // prettier-ignore
+  }: Pick<CableRun, 'key' | 'cable'>): Pick<Plugged, 'plug' | 'kind' | 'order'> => ({
     plug: plugOf(kind),
+    kind,
     order: { key: key!, kind, chosen: config.order?.cables?.[key!]?.kind !== undefined },
   });
   const { plugs, order } = readPlugs(config, plan, servers);
@@ -229,7 +240,7 @@ function cablesOf(
   for (const row of portPlan.management)
     add('oob', {
       ...{ key: row.key, of: 'server', device: row.host },
-      ...{ port: row.port, speed: row.speed, row },
+      ...{ port: row.port, speed: row.speed, row, ...plugOfRow(config, row) },
     });
   for (const sw of portPlan.switches)
     for (const row of allRows(sw)) {
@@ -239,7 +250,7 @@ function cablesOf(
       add(at(sw.index), {
         ...{ key: row.key, of: row.node === 0 ? 'device' : 'server', device: row.host },
         ...{ port: row.port, speed: row.speed, row, read: told?.port ?? '' },
-        ...(row.node > 0 ? { plug: plugOfRow(config, row) } : router && ofRun(router)), // prettier-ignore
+        ...(row.node > 0 ? plugOfRow(config, row) : router && ofRun(router)), // prettier-ignore
       });
     }
 
@@ -320,13 +331,16 @@ function cablesOf(
     }
   }
 
+  const links = linkCables(config, plan);
   for (const o of config.switchFaces?.own ?? []) {
     if (!allSwitches(config).includes(switchIndex(o.on))) continue;
     const known = deviceOfItem(config, o, locale);
     const other = known && indexOfKey(known.key);
+    const link = links.find((l) => l.ends.includes(o.id));
     add(o.on, {
       ...{ key: o.id, of: other === null ? 'own' : 'peer', port: '' },
       ...{ device: known?.name ?? switchItemName(o, locale), speed: null, note: o.note },
+      ...(link && { ...ofRun({ key: 'link', cable: link.cable }), speed: link.speed }),
       ...(other !== null && o.far && { far: { on: switchId(other), key: o.far } }),
     });
   }
@@ -339,8 +353,10 @@ function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined 
   const want = c.speed === null ? 0 : NIC_SPEED_GBPS[c.speed];
   const fast = free.filter((p) => NIC_SPEED_GBPS[p.speed] >= want);
   // Where its plug goes in, else where a module helps.
-  const by = [null, 'module'].map((m) => fast.filter((p) => misfitOf(c.plug, p) === m));
-  const fits = by.find((list) => list.length > 0) ?? fast;
+  const by = [null, 'module'].map((m) => fast.filter((p) => goesInto(c, p) === m));
+  // Rather in none than in one it does not go into: it is said that there is none for it.
+  const fits = by.find((list) => list.length > 0) ?? [];
+  if (fits.length === 0) return undefined;
   const least = Math.min(...fits.map((p) => NIC_SPEED_GBPS[p.speed]));
   const same = fits.filter((p) => NIC_SPEED_GBPS[p.speed] === least);
   return c.of === 'peer' ? same.at(-1) : same[0];
@@ -385,7 +401,7 @@ export function switchFaces(
         p.cable = c = { ...c, plug: 'rj45', order: { ...c.order, kind: 'copper' } };
       // Suggested ports are as their cables need them.
       if (guessed && c.plug && !onlySlots(p.speed)) p.plug = c.plug;
-      p.misfit = misfitOf(c.plug, p);
+      p.misfit = misfitOf(c, p);
       p.slow = c.speed !== null && NIC_SPEED_GBPS[p.speed] < NIC_SPEED_GBPS[c.speed];
       return true;
     };
@@ -441,16 +457,39 @@ export const cableName = (c: Plugged): string => [c.device, c.port].filter(Boole
 export const slowPorts = (faces: readonly SwitchFace[]) =>
   faces.flatMap((face) => face.ports.filter((p) => p.slow).map((port) => ({ face, port })));
 
-/** Cables between two switches in a slow port, while one as fast as the servers need is free. */
-export const slowLinks = (faces: readonly SwitchFace[]) =>
-  faces.flatMap((face) => {
-    const gbps = (p: FacePort) => NIC_SPEED_GBPS[p.speed];
-    const most = Math.max(0, ...face.cables.filter((c) => c.of === 'server' && c.speed).map((c) => NIC_SPEED_GBPS[c.speed!])); // prettier-ignore
-    const free = Math.max(0, ...face.ports.filter((p) => !p.cable).map(gbps));
-    return face.ports
-      .filter((p) => p.cable?.of === 'peer' && gbps(p) < Math.min(most, free))
-      .map((port) => ({ face, port }));
-  });
+/** A cable between two switches is one, though both of its ends are drawn. */
+export const cableOnce = (face: SwitchFace, c: Plugged): string => {
+  const here = `${face.id}/${c.key}`;
+  return c.far ? [here, `${c.far.on}/${c.far.key}`].sort()[0]! : here;
+};
+
+/**
+ * Cables between two switches in slow ports, while both switches have faster ones free for them
+ * that the servers could use. One end alone gains nothing.
+ */
+export const slowLinks = (faces: readonly SwitchFace[]) => {
+  const gbps = (p: FacePort) => NIC_SPEED_GBPS[p.speed];
+  const most = Math.max(0, ...faces.flatMap((f) => f.cables).filter((c) => c.of === 'server' && c.speed).map((c) => NIC_SPEED_GBPS[c.speed!])); // prettier-ignore
+  const isLink = (c: Plugged | null): c is Plugged => c?.of === 'peer' && c.far !== undefined;
+  return faces.flatMap((face) =>
+    face.ports.flatMap((port) => {
+      const c = port.cable;
+      if (!isLink(c)) return [];
+      const there = faces.find((f) => f.id === c.far!.on);
+      const end = there?.ports.find((p) => p.cable?.key === c.far!.key);
+      if (!there || !end) return [];
+      const now = Math.min(gbps(port), gbps(end));
+      /** Its cables to the same switch are as fast as the slowest: all of them need a port. */
+      const together = face.ports.filter((p) => isLink(p.cable) && p.cable.far!.on === there.id).length; // prettier-ignore
+      const better = (f: SwitchFace, at: FacePort) =>
+        gbps(at) > now ||
+        f.ports.filter((p) => !p.cable && gbps(p) > now && gbps(p) <= most).length >= together;
+      return now < most && better(face, port) && better(there, end) && gbps(port) === now
+        ? [{ face, port }]
+        : [];
+    }),
+  );
+};
 
 export const portsInUse = (f: SwitchFace): number => f.ports.filter((p) => p.cable).length;
 
@@ -604,7 +643,13 @@ export function withPortCount(
   }
   const end = groups.at(-1)!;
   end.count = Math.min(MAX_BLOCK, end.count - over);
-  return withGroups(all, face, groups);
+  const next = withGroups(all, face, groups);
+  const last = face.ports.at(-1);
+  if (!last || over >= 0 || last.speed === end.speed) return next;
+  // Ports added at the end are like the one before them.
+  const total = groups.reduce((n, g) => n + g.count, 0);
+  const more = Object.fromEntries(Array.from({ length: total - face.ports.length }, (_, i) => [String(face.ports.length + i + 1), last.speed])); // prettier-ignore
+  return withFace(next, face.id, { speeds: { ...next.faces[face.id]?.speeds, ...more } });
 }
 /** The ports a switch can have when only its last block grows. */
 export const mostPorts = (face: SwitchFace): number =>

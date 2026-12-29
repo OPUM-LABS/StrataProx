@@ -50,18 +50,18 @@ const found = (c: ProjectConfig) =>
 
 describe('a cable and a port', () => {
   it('fit when both are jacks or both are slots', () => {
-    expect(misfitOf('rj45', { plug: 'rj45', speed: '10G' })).toBeNull();
-    expect(misfitOf('sfp', { plug: 'sfp', speed: '10G' })).toBeNull();
+    expect(misfitOf({ plug: 'rj45', speed: '10G' }, { plug: 'rj45', speed: '10G' })).toBeNull();
+    expect(misfitOf({ plug: 'sfp', speed: '10G' }, { plug: 'sfp', speed: '10G' })).toBeNull();
     // Nobody knows what an own device has.
-    expect(misfitOf(undefined, { plug: 'sfp', speed: '10G' })).toBeNull();
+    expect(misfitOf({ speed: null }, { plug: 'sfp', speed: '10G' })).toBeNull();
   });
 
   it('RJ45 goes into SFP+ with a module only, and the other way round not at all', () => {
-    expect(misfitOf('rj45', { plug: 'sfp', speed: '10G' })).toBe('module');
+    expect(misfitOf({ plug: 'rj45', speed: '10G' }, { plug: 'sfp', speed: '10G' })).toBe('module');
     // As large as SFP+; a QSFP slot takes none.
-    expect(misfitOf('rj45', { plug: 'sfp', speed: '25G' })).toBe('module');
-    expect(misfitOf('rj45', { plug: 'sfp', speed: '40G' })).toBe('no');
-    expect(misfitOf('sfp', { plug: 'rj45', speed: '10G' })).toBe('no');
+    expect(misfitOf({ plug: 'rj45', speed: '10G' }, { plug: 'sfp', speed: '25G' })).toBe('module');
+    expect(misfitOf({ plug: 'rj45', speed: '10G' }, { plug: 'sfp', speed: '40G' })).toBe('no');
+    expect(misfitOf({ plug: 'sfp', speed: '10G' }, { plug: 'rj45', speed: '10G' })).toBe('no');
   });
 
   it('has the connector switches usually have, or the one its name says', () => {
@@ -97,7 +97,7 @@ describe('the ports of a switch', () => {
     expect(found(c)).toBeUndefined();
     for (const f of facesOf(c))
       c = { ...c, switchFaces: withPortPlug(c.switchFaces, f, f.ports.slice(8), 'rj45') };
-    expect(found(c)).toMatchObject({ severity: 'critical', title: '10 cables do not fit their switch ports' }); // prettier-ignore
+    expect(found(c)).toMatchObject({ severity: 'critical', title: '8 cables do not fit their switch ports' }); // prettier-ignore
     // Those between the switches are DACs, too.
     const order = { cables: { peer: { kind: 'copper' as const } } };
     // The other cable is all it takes.
@@ -117,8 +117,10 @@ describe('the ports of a switch', () => {
     const dacs = (x: ProjectConfig) => billOfMaterials(x, planNetwork(x), 'en').filter((l) => /DAC/.test(l.item)); // prettier-ignore
     expect(dacs(c)).toEqual([]);
     const said = { ...c, order: { cables: { ...c.order.cables, pbs: { kind: 'dac' as const } } } };
-    expect(pbs(said).misfit).toBe('no');
-    expect(found(said)?.title).toBe('1 cable does not fit its switch port');
+    // Then StrataProx puts it into no port rather than into a wrong one, and says so.
+    expect(pbs(said)).toBeUndefined();
+    expect(face(said).homeless.map((x) => x.key)).toEqual(['pbs/1']);
+    expect(evaluate(said).findings.some((f) => f.ruleId === 'network.switch-ports')).toBe(true);
     expect(dacs(said)).toHaveLength(1);
   });
 

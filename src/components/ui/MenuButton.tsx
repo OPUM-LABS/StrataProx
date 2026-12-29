@@ -51,8 +51,27 @@ export function MenuButton({
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
-    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    return () => document.removeEventListener('mousedown', close);
+    // Above everything, so that no frame it is in cuts it off; upwards where there is no room below.
+    const el = menu.current;
+    const at = button.current?.getBoundingClientRect();
+    if (el && at) {
+      el.showPopover();
+      const { width, height } = el.getBoundingClientRect();
+      const under = at.bottom + 4 + height <= window.innerHeight || at.top < height + 4;
+      el.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - width - 4))}px`;
+      el.style.top = `${under ? at.bottom + 4 : at.top - 4 - height}px`;
+    }
+    const gone = (e: Event) => {
+      if (!menu.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('scroll', gone, true);
+    menu.current
+      ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+      ?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('scroll', gone, true);
+    };
   }, [open]);
 
   const move = (step: number) => {
@@ -81,6 +100,7 @@ export function MenuButton({
           ref={menu}
           id={id}
           role="menu"
+          popover="manual"
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               setOpen(false);
@@ -93,7 +113,7 @@ export function MenuButton({
               move(-1);
             }
           }}
-          className="absolute left-0 z-20 mt-1 w-max min-w-56 rounded-sm border border-slate-200 bg-white py-1 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          className="fixed inset-auto m-0 w-max min-w-56 rounded-sm border border-slate-200 bg-white p-0 py-1 text-inherit shadow-sm dark:border-slate-800 dark:bg-slate-950"
         >
           {items.length === 0 ? (
             <p className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{empty}</p>

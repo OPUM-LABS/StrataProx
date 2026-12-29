@@ -1,4 +1,5 @@
-import { movePort, portCards } from '../src/engine/portPlan.ts';
+import { withAbility } from '../src/model/switchEdit.ts';
+import { moveNetwork, movePort, portCards } from '../src/engine/portPlan.ts';
 import { describe, expect, it } from 'vitest';
 import { diffProjects } from '../src/engine/changePlan.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
@@ -103,6 +104,35 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
       c.network.addressing.vlans.corosync0.id = null;
     },
     ['freeVlans', 'shareNetworks'],
+  ],
+  'network.switches-apart': [
+    (c) => void (c.network = withAbility(c, 0, { with: null }).network),
+    ['switchLink'],
+  ],
+  'network.vlan-mixed': [
+    (c) => void (c.network = withAbility(c, 0, { vlan: false }).network),
+    ['vlans'],
+  ],
+  'network.storage-behind': [
+    (c) => {
+      ceph(c);
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 2, speed: '25G' },
+        { count: 2, speed: '100G' },
+      ];
+    },
+    ['fastStorage'],
+  ],
+  'corosync.busy-link': [
+    (c) => {
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 2, speed: '10G' },
+      ];
+      c.network.portLayout = moveNetwork(c, 'migration', '0.0') ?? [];
+    },
+    ['autoPorts'],
   ],
   'network.no-vlan': [
     (c) => {

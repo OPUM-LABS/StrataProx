@@ -1,3 +1,4 @@
+import { cutOffServers } from './switchNet.ts';
 import {
   cephStorage,
   hasCeph,
@@ -217,6 +218,10 @@ export function lostParts(
         if (rings.length > 0 && rings.every(roleDown))
           for (const node of range(n)) lost.cutOff.push({ node, why: 'quorum' });
       }
+      for (const { role, nodes } of cutOffServers(config, plan, down))
+        if (role === 'corosync')
+          for (const node of nodes)
+            if (!lost.cutOff.some((c) => c.node === node)) lost.cutOff.push({ node, why: 'quorum' }); // prettier-ignore
       if (hasCeph(config) && roleDown('cephPublic')) cephDown(config, lost);
       // A NAS or Ethernet SAN on Switch A alone is cut off with it.
       if (switchCount(config) > 1)

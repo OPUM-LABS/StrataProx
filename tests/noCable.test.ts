@@ -146,8 +146,9 @@ describe('the switches and the documents', () => {
   it('give the port to a cable that found none', () => {
     const tight = (config: ProjectConfig): ProjectConfig => ({
       ...config,
+      backup: { ...config.backup, solution: 'none' },
       switchFaces: {
-        faces: { [switchId(at)]: { groups: [{ count: 1, speed: '100G', name: '' }] } },
+        faces: { [switchId(at)]: { groups: [{ count: 1, speed: '10G', name: '' }] } },
       } as never,
     });
     expect(faceOf(tight(c)).homeless.length).toBeGreaterThan(0);

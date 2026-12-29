@@ -100,8 +100,9 @@ export const checklist: Translation<typeof en> = {
     cablingNoteSingle: 'Eine Zeile pro Kabel (auch als CSV-Datei):',
     ports: {
       columns: [
-        'Server',
-        'Port',
+        'Switch-Port',
+        'Verbunden',
+        'Port dort',
         'Link',
         'LAG',
         'Geschwindigkeit',
@@ -112,14 +113,13 @@ export const checklist: Translation<typeof en> = {
       ],
       heading: (name, total, speeds) =>
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
-      switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
       native: 'nativ',
-      oob: (n) => `${n}× 1 GbE Out-of-Band, siehe Firmware-Schritt`,
     },
     csvHeader: [
       'Switch',
-      'Server',
-      'Port',
+      'Switch-Port',
+      'Verbunden',
+      'Port dort',
       'Link',
       'LAG',
       'Geschwindigkeit',
@@ -128,6 +128,8 @@ export const checklist: Translation<typeof en> = {
       'MTU',
       'Beschreibung',
     ],
+    assumed:
+      'Ohne Nummer in der ersten Spalte hat noch niemand gesagt, welche Ports der Switch hat: Trag sie unter Netzwerk → Switches & Kabel ein.',
     listingTitle: 'Port-Plan',
   },
   'prep.mesh-cabling': {

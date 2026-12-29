@@ -46,6 +46,7 @@ export type SdnProblemText =
   | { code: 'duplicateId'; id: string }
   | { code: 'duplicateTag'; id: string; other: string; tag: number }
   | { code: 'tagRange'; id: string; tag: number }
+  | { code: 'nameTaken'; id: string }
   | { code: 'infraVlan'; id: string; tag: number; role: TrafficRole }
   | { code: 'gatewayWithoutSubnet'; id: string }
   | { code: 'gatewayOutside'; id: string; gateway: string; subnet: string }
@@ -121,13 +122,20 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
   const seenTags = new Map<number, string>();
   // Infrastructure networks the host itself uses (guest VM traffic excluded).
   const infra = plan.assignments.filter((a) => a.role !== 'vm');
+  const { vlans } = config.network.addressing;
+  // On a port of its own a network is untagged there, and in its VLAN on the switch all the same.
   const infraVlans = new Map(
-    infra.filter((a) => a.vlan !== null).map((a) => [a.vlan!, a.role] as const),
+    infra.flatMap((a) => {
+      const vlan = a.vlan ?? (a.sharesAddressWith || a.link === 'mesh' ? null : vlans[a.role].id);
+      return vlan === null ? [] : [[vlan, a.role] as const];
+    }),
   );
+  const names = new Set([...plan.bridges.map((b) => b.name), ...plan.links.map((l) => l.name), ...plan.nics.map((n) => n.name)]); // prettier-ignore
 
   for (const v of vnets) {
     if (seenIds.has(v.id)) crit({ code: 'duplicateId', id: v.id }, v.id);
     seenIds.add(v.id);
+    if (names.has(v.id)) crit({ code: 'nameTaken', id: v.id }, v.id);
 
     if (zoneType !== 'simple') {
       const other = seenTags.get(v.tag);

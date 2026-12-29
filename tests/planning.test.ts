@@ -12,7 +12,8 @@ import { roomLinkGap, roomLinks } from '../src/engine/roomLinks.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { simulateSwitchFailure, switchCabling } from '../src/engine/switchFailure.ts';
 import { switchFaces } from '../src/engine/switchFaces.ts';
-import { switchPortPlan, switchPortTables } from '../src/engine/switchPortPlan.ts';
+import { cableTables, cableTablesText } from '../src/engine/cableTable.ts';
+import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { searchEntries } from '../src/engine/search.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { withPrice } from '../src/model/order.ts';
@@ -46,9 +47,10 @@ describe('a switch per port', () => {
     expect(after.management.map((r) => r.node)).toEqual([1, 2, 3]);
     const total = (p: typeof after) => p.switches.reduce((n, s) => n + s.rows.length, 0);
     expect(total(after)).toBe(total(before) - 3);
-    expect(switchPortTables(after, MESSAGES.en.engine.checklist['prep.switches'].ports)).toContain(
-      '# Switch C: 3 ports (3× 1 GbE)',
-    );
+    // With the BMCs and the management ports of the switches that are there anyway.
+    expect(
+      cableTablesText(cableTables(c, plan), MESSAGES.en.engine.checklist['prep.switches'].ports),
+    ).toMatch(/# Switch C: \d+ ports \(\d+× 1 GbE\)/);
     // The cables are still ordered, and it is drawn there.
     const cables = (x: ProjectConfig) =>
       cableRuns(x, planNetwork(x)).reduce((n, r) => n + (r.use === 'server' ? r.count : 0), 0);

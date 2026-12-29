@@ -1,4 +1,5 @@
 import {
+  Cable,
   Check,
   Copy,
   WandSparkles,
@@ -43,6 +44,7 @@ import {
   type SwitchId,
   type SwitchPortGroup,
 } from '../../model/schema.ts';
+import { NIC_SPEED_GBPS } from '../../model/derive.ts';
 import { maintenanceOf, switchParts, withSwitchCount } from '../../model/switchEdit.ts';
 import { allSwitches, MAX_SWITCHES, switchId, switchIndex } from '../../model/switches.ts';
 import {
@@ -50,6 +52,8 @@ import {
   staysHere,
   withCablesOn,
   withSameOnOthers,
+  withSwitchesLinked,
+  withWaysKept,
   type Stays,
 } from '../../engine/plugIn.ts';
 import {
@@ -59,7 +63,8 @@ import {
   vlanColorOf,
   type PortVlans,
 } from '../../engine/portVlans.ts';
-import { misfitOf, plugName, type Misfit } from '../../engine/plugs.ts';
+import { switchesApart } from '../../engine/switchNet.ts';
+import { isBlocked, misfitOf, plugName, type Misfit } from '../../engine/plugs.ts';
 import { withSwitchCopy } from '../../engine/switchCopy.ts';
 import { switchesInOrder, type SwitchPlace } from '../../engine/rackPlan.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -114,6 +119,12 @@ export function SwitchPortsSection() {
   const odd = faces.filter((f) => f.ports.some((p) => p.slow || p.misfit));
   const about = short.length > 0 ? short : odd.length > 0 ? odd : faces.slice(0, 1);
   const vlans = useMemo(() => portVlans(config, plan, faces), [config, plan, faces]);
+  /** Switches with something plugged in and no way to the others. */
+  const apart = useMemo(
+    () => switchesApart(config, faces, vlans).flatMap((a) => a.switches.map(switchId)),
+    [config, faces, vlans],
+  );
+  const empty = allSwitches(config).length > 2 ? faces.filter((f) => f.cables.length === 0) : [];
   const colorOf = useMemo(() => vlanColorOf(config, plan), [config, plan]);
   /** VLANs whose ports stay bright; empty = all ports do. */
   const [picked, setOnly] = useState<ReadonlySet<string>>(NO_VLANS);
@@ -150,7 +161,7 @@ export function SwitchPortsSection() {
         cable,
         over,
         stays: to && over?.face !== from.id ? staysHere(config, plan, cable, to) : null,
-        misfit: port ? misfitOf(cable.plug, port) : null,
+        misfit: port ? misfitOf(cable, port) : null,
       });
     }
   };
@@ -163,9 +174,14 @@ export function SwitchPortsSection() {
   const [told, setTold] = useState<Told | null>(null);
   const send = (from: SwitchFace, keys: string[], to: SwitchId, port?: number) => {
     const cable = from.cables.find((c) => c.key === keys[0]);
-    if (!cable || staysHere(config, plan, cable, to) !== null) return;
+    if (!cable) return;
+    const stays = to === from.id ? null : staysHere(config, plan, cable, to);
+    const refuse = (why: string) => setTold({ text: `${cableName(cable)}: ${why}`, config: projectStore.getState().config }); // prettier-ignore
+    if (stays) return refuse(s.stays[stays]);
     const into = port === undefined ? undefined : faces.find((f) => f.id === to)?.ports[port - 1];
-    if (into && misfitOf(cable.plug, into) === 'no') return;
+    if (into && isBlocked(misfitOf(cable, into)))
+      return refuse(s.noFit(plugWord(cable), portWord({ face: to, port: port! })));
+    if (to === from.id) return;
     change(
       (c) => withCablesOn(c, { from: from.id, keys, to, ...(port !== undefined && { port }) }),
       true,
@@ -195,7 +211,7 @@ export function SwitchPortsSection() {
     // Remote maintenance alone is what every design starts with.
     const setUp = last.some((i) => switchParts(config, i).some((p) => p !== 'maintenance'));
     if (setUp) setGoing(last.length);
-    else change((c) => withSwitchCount(c, count));
+    else change((c) => withWaysKept(c, withSwitchCount(c, count)));
   };
   return (
     <FormSection
@@ -219,6 +235,7 @@ export function SwitchPortsSection() {
           >
             {(id, hint) => (
               <NumberStepper
+                late
                 id={id}
                 describedBy={hint}
                 value={faces.length}
@@ -253,12 +270,14 @@ export function SwitchPortsSection() {
           only={only}
           target={
             away?.over?.face === f.id
-              ? { port: away.over.port, fits: away.stays === null && away.misfit !== 'no' }
+              ? { port: away.over.port, fits: away.stays === null && !isBlocked(away.misfit) }
               : null
           }
           onAway={(now) => hold(f, now)}
           onSend={(keys, to, port) => send(f, keys, to, port)}
           marked={about.includes(f)}
+          alone={apart.includes(f.id) || empty.includes(f)}
+          onLink={apart.includes(f.id) ? () => change(withSwitchesLinked) : null}
           onMoved={setMoved}
         />
       ))}
@@ -291,12 +310,12 @@ export function SwitchPortsSection() {
       <div
         ref={label}
         aria-hidden
-        className={`pointer-events-none fixed top-0 left-0 z-50 max-w-72 rounded-sm border bg-white px-2 py-1 text-xs font-medium dark:bg-slate-950 ${away?.stays || away?.misfit === 'no' ? 'border-red-600 dark:border-red-400' : 'border-accent-500'} ${away ? '' : 'invisible'}`}
+        className={`pointer-events-none fixed top-0 left-0 z-50 max-w-72 rounded-sm border bg-white px-2 py-1 text-xs font-medium dark:bg-slate-950 ${away?.stays || isBlocked(away?.misfit) ? 'border-red-600 dark:border-red-400' : 'border-accent-500'} ${away ? '' : 'invisible'}`}
       >
         {away &&
           (away.stays
             ? s.stays[away.stays]
-            : away.misfit === 'no'
+            : isBlocked(away.misfit)
               ? s.noFit(plugWord(away.cable), portWord(away.over!))
               : away.over
                 ? [s.toPort(cableName(away.cable), titleOf(away.over.face), faces.find((f) => f.id === away.over!.face)!.ports[away.over.port - 1]!.label), away.misfit === 'module' && s.needsModuleHere].filter(Boolean).join(', ') // prettier-ignore
@@ -349,6 +368,8 @@ function Face({
   place,
   order,
   marked,
+  alone,
+  onLink,
   vlans,
   colorOf,
   only,
@@ -361,6 +382,9 @@ function Face({
   first: boolean;
   /** What is said about too few ports is about this one. */
   marked: boolean;
+  /** Nothing connects it to the other switches. */
+  alone: boolean;
+  onLink: (() => void) | null;
   face: SwitchFace;
   faces: readonly SwitchFace[];
   place: SwitchPlace | null;
@@ -436,7 +460,11 @@ function Face({
     );
   };
   const add = () => {
-    const free = face.ports.findLast((p) => !p.cable);
+    // A slow port with a jack will do for most devices; the last one, as the servers begin in front.
+    const open = face.ports.filter((p) => !p.cable);
+    const rank = (p: FacePort) => NIC_SPEED_GBPS[p.speed] * 10 + (p.plug === 'rj45' ? 0 : 1);
+    const least = Math.min(...open.map(rank));
+    const free = open.findLast((p) => rank(p) === least);
     set(withItem(all, face, free?.number).next);
     setChosen(free ? { chosen: [free.number], many: false } : NONE);
   };
@@ -445,6 +473,7 @@ function Face({
       className="flex scroll-mt-32 flex-col gap-3 rounded-md border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
       aria-label={face.title}
       data-switch={face.id}
+      data-field={alone ? 'network.switch.cables' : undefined}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <SwitchHeader index={index} place={place} order={order} />
@@ -478,6 +507,21 @@ function Face({
             {s.oobGo}
           </Button>
         </p>
+      )}
+      {onLink && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-amber-800 dark:text-amber-300">
+          <span className="flex items-start gap-2">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            {s.alone}
+          </span>
+          <Button
+            className="px-2! py-1! text-xs!"
+            icon={<Cable className="h-3.5 w-3.5" aria-hidden />}
+            onClick={onLink}
+          >
+            {s.linkIt}
+          </Button>
+        </div>
       )}
       {face.homeless.length > 0 && (
         <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
@@ -603,7 +647,7 @@ function Face({
           onClick={() => {
             const before = allSwitches(config);
             close();
-            change((c) => withSwitchCopy(c, face));
+            change((c) => withWaysKept(c, withSwitchCopy(c, face)));
             const made = allSwitches(projectStore.getState().config).find(
               (i) => !before.includes(i),
             );
@@ -685,6 +729,7 @@ function FaceSettings({ face }: { face: SwitchFace }) {
                 <li key={i} className={`grid ${BLOCK}`}>
                   <span>{s.block(portList(face.ports.filter((p) => p.group === i)))}</span>
                   <NumberStepper
+                    late
                     value={group.count}
                     min={1}
                     max={128}

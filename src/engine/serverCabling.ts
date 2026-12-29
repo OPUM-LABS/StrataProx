@@ -42,14 +42,45 @@ function withEntries(
   return { ...c, network };
 }
 
+/**
+ * Every other cable goes where it went. The shared rule spreads single ports over the switches, so
+ * that a change of it can reach servers with ports of their own; those then say it themselves.
+ */
+function withOthersKept(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  /** The one that goes elsewhere on all of them. */
+  moved: { ref: string; to: number },
+): ProjectConfig {
+  if (!before.network.nodePorts) return after;
+  const cablesOf = (c: ProjectConfig, node: number) => {
+    const plan = planForNode(c, node, planNetwork(c));
+    const cabling = switchCabling(c, plan, node);
+    return new Map(uplinksOf(plan).flatMap((l) => l.members.map((m, i) => [m.ref, cabling[l.name]?.[i]] as const))); // prettier-ignore
+  };
+  let next = after;
+  for (const { index: node } of allNodes(after)) {
+    if (!before.network.nodePorts[String(node)]) continue;
+    const now = cablesOf(next, node);
+    for (const [ref, was] of cablesOf(before, node)) {
+      const to = ref === moved.ref ? moved.to : was;
+      if (to !== undefined && now.has(ref) && now.get(ref) !== to)
+        next = withEntries(next, (n, r) => !(n === String(node) && r === ref), { node, ref, to });
+    }
+  }
+  return next;
+}
+
 /** The port goes to this switch on every server; the other ports stay where they are. */
 export function withPortOnAll(c: ProjectConfig, node: number, ref: string): ProjectConfig {
-  const link = linkOf(c, node, ref);
+  const mine = linkOf(c, node, ref);
   const to = switchOf(c, node, ref);
-  if (!link || to === undefined) return c;
+  if (!mine || to === undefined) return c;
   const plan = planNetwork(c);
   const before = switchCabling(c, plan);
-  const at = (before[link.name] ?? switchCabling(c, planForNode(c, node, plan))[link.name])!;
+  // A server with ports of its own can have it in another link than the rest.
+  const link = uplinksOf(plan).find((l) => l.members.some((m) => m.ref === ref)) ?? mine;
+  const at = (before[link.name]?.length === link.members.length ? before[link.name] : switchCabling(c, planForNode(c, node, plan))[link.name])!; // prettier-ignore
   const free = withEntries(c, (_, r) => r !== ref);
   let next = withPortsOn(free, link.members, at.map((s, i) => (link.members[i]!.ref === ref ? to : s))); // prettier-ignore
   // StrataProx spreads the single ports: one that is picked must not send another one elsewhere.
@@ -63,7 +94,7 @@ export function withPortOnAll(c: ProjectConfig, node: number, ref: string): Proj
     )
       pinned[l.members[0]!.ref] = uplinkOf(before[l.name]![0]!);
   next = { ...next, network: { ...next.network, portSwitch: pinned } };
-  return tidy(next);
+  return tidy(withOthersKept(c, next, { ref, to }));
 }
 
 /** The cable of this port goes to this switch on this server only; null = where the others go. */

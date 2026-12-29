@@ -11,7 +11,7 @@ import {
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import { onlyVlans, vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
 import { useT } from '../../i18n/index.ts';
-import { misfitOf, plugName } from '../../engine/plugs.ts';
+import { isBlocked, misfitOf, plugName } from '../../engine/plugs.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { PlugMark } from '../ui/PlugMark.tsx';
 import { vlanWords } from './vlanWords.ts';
@@ -103,7 +103,7 @@ export function SwitchFront({
     from.every((n) => face.ports[n - 1 + by] !== undefined);
   /** One of the plugs does not go into the port it would be in. */
   const blocked = (from: readonly number[], by: number) =>
-    from.some((n) => misfitOf(face.ports[n - 1]!.cable?.plug, face.ports[n - 1 + by]!) === 'no');
+    from.some((n) => isBlocked(misfitOf(face.ports[n - 1]!.cable, face.ports[n - 1 + by]!)));
 
   /** Follows the pointer until it is let go; `drop` only when it went further than a click. */
   const follow = (
@@ -175,7 +175,7 @@ export function SwitchFront({
         if (!fits(from, by)) by = 0;
         // Said at the pointer: it does not go in, or only with a module.
         const at = by === 0 ? null : port.number + by;
-        const odd = at !== null && (blocked(from, by) || misfitOf(port.cable!.plug, face.ports[at - 1]!) !== null); // prettier-ignore
+        const odd = at !== null && (blocked(from, by) || misfitOf(port.cable, face.ports[at - 1]!) !== null); // prettier-ignore
         if (by !== 0 && blocked(from, by)) by = 0;
         setHeld((now) =>
           now && (now.to[0] ?? 0) === (by === 0 ? 0 : from[0]! + by)
@@ -196,6 +196,8 @@ export function SwitchFront({
       drop: () => {
         if (away?.over && away.over.face !== face.id) onDropAway(away);
         else if (by !== 0) onMove(from, by);
+        // It stays, and the reason is said.
+        else if (away?.over) onDropAway(away);
       },
     });
   };
@@ -309,15 +311,21 @@ export function SwitchFront({
                         if (e.detail === 0 || !dragged.current) onChoose(p.number, choiceOf(e));
                       }}
                       onKeyDown={(e) => {
-                        const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-                        if (!step || !c) return;
+                        const step = arrow(face, p, e.key);
+                        if (!step) return;
+                        const go = (n: number) =>
+                          root.current?.querySelector<HTMLElement>(`[data-port="${n}"]`)?.focus();
+                        // The arrows go from port to port; with Shift the cable comes along.
+                        if (!e.shiftKey || !c) {
+                          e.preventDefault();
+                          go(p.number + step);
+                          return;
+                        }
                         const from = together(p);
                         if (!fits(from, step) || blocked(from, step)) return;
                         e.preventDefault();
                         onMove(from, step);
-                        root.current
-                          ?.querySelector<HTMLElement>(`[data-port="${p.number + step}"]`)
-                          ?.focus();
+                        go(p.number + step);
                       }}
                       style={
                         {
@@ -346,7 +354,7 @@ export function SwitchFront({
                         <span className="flex items-center gap-0.5">
                           {(p.slow || p.misfit) && (
                             <TriangleAlert
-                              className={`h-2.5 w-2.5 shrink-0 ${p.misfit === 'no' ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}
+                              className={`h-2.5 w-2.5 shrink-0 ${isBlocked(p.misfit) ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}
                               aria-hidden
                             />
                           )}
@@ -386,6 +394,22 @@ export function SwitchFront({
       )}
     </div>
   );
+}
+
+/** Where an arrow key leads from this port, as they stand in the picture; 0 = nowhere. */
+function arrow(face: SwitchFace, from: FacePort, key: string): number {
+  const columns = frontOf(face).flatMap((b) => b.columns);
+  const at = columns.findIndex((c) => c.some((p) => p.number === from.number));
+  const row = columns[at]!.findIndex((p) => p.number === from.number);
+  const to =
+    key === 'ArrowLeft' || key === 'ArrowRight'
+      ? columns[at + (key === 'ArrowLeft' ? -1 : 1)]
+      : undefined;
+  const next =
+    key === 'ArrowUp' || key === 'ArrowDown'
+      ? columns[at]![row + (key === 'ArrowUp' ? -1 : 1)]
+      : (to?.[row] ?? to?.at(-1));
+  return next ? next.number - from.number : 0;
 }
 
 /** The VLANs of a port: a square for each tagged one, and a line at the edge for the untagged one. */

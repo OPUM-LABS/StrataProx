@@ -1,3 +1,4 @@
+import { tellUndone } from '../../lib/undone.ts';
 import { ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -27,6 +28,7 @@ export function DesignUndo({ current }: { current: DesignPage }) {
   const go = useCallback(
     (back: boolean) => {
       const step = back ? designHistory.undo() : designHistory.redo();
+      tellUndone();
       if (!step) return;
       setSaid((back ? s.undone : s.redone)(title(step)));
       // Where it can be seen.

@@ -1,18 +1,15 @@
-import { planStorages, storageDetails } from '../model/extraStorage.ts';
 import {
   backupRoom,
   isMetro,
-  isTwoSites,
   siteOf,
   siteRoom,
   storageRoom,
   switchRoom,
-  managerRoom,
-  qdeviceRoom,
+  twoRoomsInUse,
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, PEER_CABLES, peerPairs, plainLinks, portCable, type CableUse } from './cables.ts'; // prettier-ignore
+import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, PEER_CABLES, peerPairs, portCable, roomOfDevice, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { oobPlan } from './oobPlan.ts';
@@ -44,9 +41,9 @@ export interface RoomLinks {
   fixed: number;
 }
 
-/** Null as long as the servers stand in one room. */
+/** Null as long as everything stands in one room. */
 export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks | null {
-  if (!isTwoSites(config)) return null;
+  if (!twoRoomsInUse(config)) return null;
   const out = new Map<string, RoomLine>();
   const add = (line: RoomLine) => {
     if (line.count <= 0) return;
@@ -55,9 +52,7 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     if (known) known.count += line.count;
     else out.set(id, { ...line });
   };
-  /** Between room A and B: what stands elsewhere has a way of its own. */
-  const apart = (x: Room | null, y: Room | null) =>
-    x !== y && (x === 'a' || x === 'b') && (y === 'a' || y === 'b');
+  const apart = isBetweenRooms;
   const serverRoom = (node: number) => siteRoom(siteOf(config, node));
   const count = switchCount(config);
   const roomOf = (sw: number): Room => switchRoom(config, sw === 1 && count === 1 ? 0 : sw);
@@ -88,10 +83,9 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
       if (apart(roomOf(a), roomOf(b)))
         add({ use: 'peer', count: PEER_CABLES, speed: peer.speed, kind: peer.cable.kind });
 
-  const links = runs.filter((r) => r.use === 'link');
-  const crossing = plainLinks(config).filter(({ pair: [a, b] }) => apart(roomOf(a), roomOf(b)));
-  if (links[0])
-    add({ use: 'link', count: crossing.length, speed: links[0].speed, kind: links[0].cable.kind });
+  for (const { pair, speed, cable } of linkCables(config, plan))
+    if (apart(roomOf(pair[0]), roomOf(pair[1])))
+      add({ use: 'link', count: 1, speed, kind: cable.kind });
 
   for (const run of deviceCables(config, plan)) {
     const { device } = run;
@@ -106,17 +100,7 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
       add({ use: 'device', device, count: crossing, speed: run.speed, kind: run.cable.kind });
       continue;
     }
-    const from =
-      device === 'qdevice'
-        ? qdeviceRoom(config)
-        : device === 'pdm'
-          ? managerRoom(config)
-          : device === 'nas' || device === 'san'
-            ? storageDetails(
-                config,
-                planStorages(config).find((p) => p.id === run.storage)!,
-              ).room
-            : backupRoom(config);
+    const from = roomOfDevice(config, device, run.storage);
     const at = deviceSwitches(config, device, run.count, run.storage);
     const crossing = Array.from({ length: run.count }, (_, i) => at[i % at.length]!).filter((sw) =>
       apart(from, roomOf(sw)),

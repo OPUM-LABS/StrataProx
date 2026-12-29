@@ -69,7 +69,9 @@ export function EditsWindow({
   }, [before, config, locale]);
   return (
     <FormWindow title={s.changes(count)} onClose={onClose}>
-      <p className="text-sm">{s.changesText}</p>
+      <p className="text-sm">
+        {settings.length + order.length === 0 ? s.noDifference : s.changesText}
+      </p>
       {settings.length > 0 && (
         <section className="text-sm">
           <h3 className="mb-1 font-semibold">{s.settings}</h3>

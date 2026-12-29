@@ -47,6 +47,7 @@ export function SwitchPorts({
       <span className="inline-flex items-center gap-2">
         <span className="font-medium">{s.count}</span>
         <NumberStepper
+          late
           value={face.ports.length}
           min={1}
           max={mostPorts(face)}

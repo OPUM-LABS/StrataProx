@@ -86,11 +86,14 @@ export function withOneMore(c: Config): Config {
   const there = allSwitches(c);
   if (there.length >= MAX_SWITCHES) return c;
   const list = networkSwitches(c);
-  const next = !there.includes(1)
-    ? 1
-    : !there.includes(THIRD_SWITCH)
-      ? THIRD_SWITCH
-      : Math.max(THIRD_SWITCH, ...there) + 1;
+  // The place of the second one is free where it was removed: with two or more there, a new one
+  // comes behind them and nothing moves.
+  const next =
+    !there.includes(1) && (list.length < 2 || Math.max(...there) + 1 >= MAX_SWITCHES)
+      ? 1
+      : !there.includes(THIRD_SWITCH)
+        ? THIRD_SWITCH
+        : Math.max(THIRD_SWITCH, ...there) + 1;
   if (next >= MAX_SWITCHES) return c;
   return withSwitch(c, flagsOf([...list, next]));
 }
