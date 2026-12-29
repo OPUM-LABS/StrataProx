@@ -99,6 +99,11 @@ function deployDeed(asked: Asked, id: string, path: string, given: Given, readin
       return of(reading ? 'readingEnded' : 'deployEnded');
     case 'forget':
       return of('machineReleased');
+    // Of this moment: nothing is kept of it.
+    case 'stay':
+    case 'blink':
+    case 'leave':
+      return null;
     case 'open':
       return of('deployOpened');
     case 'close':

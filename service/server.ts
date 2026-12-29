@@ -7,7 +7,7 @@ import { accessApi } from './access.ts';
 import { api, statusFor } from './api.ts';
 import { indexFor, type BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
-import { MAX_READ } from './readings.ts';
+import { MAX_PORTS, MAX_READ } from './readings.ts';
 import type { GuestCreator } from './guests.ts';
 import type { RoundRunner } from './rounds.ts';
 import { accessDeed, doingOf, named, refusedAccess, rightsNow, said } from './deeds.ts';
@@ -229,14 +229,31 @@ export function createListener({
    */
   async function installer(req: IncomingMessage, res: ServerResponse, path: string) {
     const address = req.socket.remoteAddress ?? '';
-    if (!deployments || tooMany(address)) return send(res, deployments ? 429 : 404);
+    if (!deployments) return send(res, 404);
+    // Many times a minute, and behind Docker all machines have one address: the token counts.
+    if (path === '/install/ports' && req.method === 'POST') {
+      const token = String(req.headers.authorization ?? '');
+      if (!deployments.readings.knows(token))
+        return send(res, tooMany(address) ? 429 : 401, '', { Connection: 'close' });
+      const told = await bodyOf(req, MAX_PORTS);
+      if (told === null) return send(res, 413, '', { Connection: 'close' });
+      const { status, answer } = deployments.readings.ports(token, told);
+      return answer
+        ? send(res, status, JSON.stringify(answer), { 'Content-Type': 'application/json' })
+        : send(res, status);
+    }
+    if (tooMany(address)) return send(res, 429);
     if (path === '/install/read' && req.method === 'POST') {
       const token = String(req.headers.authorization ?? '');
       // Nothing is read from whoever does not have the token.
       if (!deployments.readings.knows(token)) return send(res, 401, '', { Connection: 'close' });
       const facts = await bodyOf(req, MAX_READ);
       if (facts === null) return send(res, 413, '', { Connection: 'close' });
-      const { status, then } = deployments.readings.take(token, facts);
+      const { status, then } = deployments.readings.take(
+        token,
+        facts,
+        req.headers['x-strataprox-can'] === 'stay',
+      );
       return then
         ? send(res, status, JSON.stringify({ then }), { 'Content-Type': 'application/json' })
         : send(res, status);

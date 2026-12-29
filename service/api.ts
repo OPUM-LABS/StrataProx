@@ -189,6 +189,19 @@ async function readingApi(
     r.end(id);
     return json(200, {});
   }
+  if (path === 'ports' && !given) return json(200, { machines: r.liveOf(id) });
+  if (path === 'stay' && given) {
+    r.setStay(id, given.on === true);
+    return json(200, {});
+  }
+  if (path === 'blink' && given) {
+    r.blink(id, textIn(given, 'machine'), textIn(given, 'port'));
+    return json(200, {});
+  }
+  if (path === 'leave' && given) {
+    r.leave(id, textIn(given, 'machine'));
+    return json(200, {});
+  }
   if (!/^(iso|dhcp)(\/|$)/.test(path)) return null;
   return installerApi(
     {

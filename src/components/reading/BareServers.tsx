@@ -1,10 +1,12 @@
-import { ArrowDown, ScanSearch, Square } from 'lucide-react';
+import { ArrowDown, Cable, ScanSearch, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
 import { keepChoices, readChoices, readingOf } from '../../lib/guideChoices.ts';
 import { beginReading, dhcpState, endReading, isoState, stopDhcp } from '../../lib/serviceApi.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { goToGuide } from '../../lib/scroll.ts';
+import type { ReadingState } from '../../lib/serviceTypes.ts';
 import type { StepState } from '../ui/StepGuide.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
@@ -19,6 +21,7 @@ import { Fold } from '../ui/Fold.tsx';
 import { Info } from '../ui/Info.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { StepText } from '../ui/StepText.tsx';
+import { StayOn } from './PortFinder.tsx';
 import type { ReadPlaces } from './useReadPlaces.ts';
 import type { ReadingLink } from './useReadingState.ts';
 
@@ -37,7 +40,9 @@ export function BareServers({
   /** Those that reported and are not in the design yet. */
   open: ReadPlaces['open'];
 }) {
-  const t = useT().bare;
+  const T = useT();
+  const t = T.bare;
+  const finder = T.portFinder;
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   if (!state) return null;
@@ -73,7 +78,13 @@ export function BareServers({
     );
   const done = read >= planned && open.length === 0;
   const steps = !installs && (
-    <Steps project={project} seen={machines.map((m) => m.at)} open={open.length} />
+    <Steps
+      project={project}
+      seen={machines.map((m) => m.at)}
+      open={open.length}
+      state={state}
+      act={act}
+    />
   );
   return (
     <div data-guide="reading" className="flex flex-col gap-3">
@@ -85,6 +96,18 @@ export function BareServers({
       </h3>
       {wrong}
       {installs && <p className="text-sm">{t.installs}</p>}
+      {installs && <StayOn state={state} act={act} />}
+      {state.live.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span className="font-medium">{finder.on(state.live.length)}</span>
+          <Button
+            icon={<Cable className="h-4 w-4" aria-hidden />}
+            onClick={() => goToField('network', 'network.nicNames')}
+          >
+            {finder.title}
+          </Button>
+        </div>
+      )}
       {!installs && <StillGiving done={done} act={act} />}
       {done && steps ? <Fold title={t.more}>{steps}</Fold> : steps}
       {!installs && (
@@ -108,7 +131,11 @@ function Steps({
   project,
   seen,
   open,
+  state,
+  act,
 }: {
+  state: ReadingState;
+  act: ReadingLink['act'];
   project: string;
   /** When each machine reported last; empty as long as nobody has. */
   seen: string[];
@@ -169,6 +196,7 @@ function Steps({
       </GuidePart>
       <GuidePart {...part('start', 'c')}>
         <IsoDownload of="reading" seen={seen} />
+        <StayOn state={state} act={act} />
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
           {t.steps.map((x) => (
             <li key={x}>{x}</li>

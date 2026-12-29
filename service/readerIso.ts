@@ -1,6 +1,7 @@
 import { plainName, type ProjectLabel } from '../src/lib/ownNumbers.ts';
 import { gzipSync } from 'node:zlib';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
+import { PORTS_SCRIPT } from './portsScript.ts';
 
 /**
  * What the installer ISO gets so that it reads a machine before it installs one (PLAN.md, “Read the
@@ -67,6 +68,13 @@ if [ -s ./vlan ]; then
 fi
 python3 -I ./send.py
 result=$?
+if [ $result = 11 ]; then
+  say \${project:+"$project"} "StrataProx has read this machine. Nothing was changed." \\
+    "It stays on, so that you can find out which port is which:" \\
+    "in StrataProx under Networking, Server ports. There you also switch it off."
+  python3 -I ./ports.py
+  result=$?
+fi
 for link in "\${tagged[@]}"; do dhclient -r "$link" >/dev/null 2>&1; ip link del "$link" 2>/dev/null; done
 case $result in
   10)
@@ -95,13 +103,13 @@ for left in range(5, -1, -1):
         # Before anything is sent: is it the StrataProx that built this ISO?
         if hashlib.sha256(h.sock.getpeercert(True)).hexdigest() != c['fingerprint']:
             sys.exit(3)
-        h.request('POST', '/install/read', body, {'Authorization': 'Bearer ' + c['token'], 'Content-Type': 'application/json'})
+        h.request('POST', '/install/read', body, {'Authorization': 'Bearer ' + c['token'], 'Content-Type': 'application/json', 'X-StrataProx-Can': 'stay'})
         r = h.getresponse()
         answer = r.read()
         if r.status != 200:
             print('StrataProx says', r.status)
             sys.exit(5)
-        sys.exit(10 if json.loads(answer).get('then') == 'off' else 0)
+        sys.exit({'off': 10, 'stay': 11}.get(json.loads(answer).get('then'), 0))
     except (OSError, http.client.HTTPException) as e:
         print('StrataProx not reached:', e)
         if left:
@@ -147,7 +155,7 @@ export function readerImage(target: ReaderTarget): Buffer {
     fingerprint: fingerprint.replaceAll(':', '').toLowerCase(),
   };
   const files: Record<string, string> = {
-    ...{ hook, 'send.py': send, 'config.json': JSON.stringify(config) },
+    ...{ hook, 'send.py': send, 'ports.py': PORTS_SCRIPT, 'config.json': JSON.stringify(config) },
     ...{ 'collect.sh': COLLECTOR_SCRIPT, vlan: vlan === null ? '' : String(vlan) },
     project: label ? `Project ${label.code} ${plainName(label.name)}`.trim() : '',
   };

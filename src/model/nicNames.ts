@@ -161,3 +161,67 @@ function conflictsOnlyHere(config: ProjectConfig, p: NodeNicNameProblem): boolea
   const d = defaults.find((n) => n.group === p.nic.group && n.position === p.nic.position)!;
   return nicNameConflict(d.name, d, defaults) === null;
 }
+
+/** Node `node`'s own name for a NIC; '' = the default name. */
+export function withNodeNicName(
+  c: ProjectConfig,
+  node: number,
+  group: number,
+  position: number,
+  name: string,
+): ProjectConfig {
+  // A server with ports of its own keeps its names with them.
+  const own = c.network.nodePorts?.[String(node)];
+  if (own) {
+    const nicGroups = own.nicGroups.map((g, i) =>
+      i === group
+        ? {
+            ...g,
+            names: Array.from({ length: g.count }, (_, k) =>
+              k === position ? name : (g.names?.[k] ?? ''),
+            ),
+          }
+        : g,
+    );
+    const nodePorts = {
+      ...c.network.nodePorts,
+      [String(node)]: { ...own, nicGroups },
+    };
+    return { ...c, network: { ...c.network, nodePorts } };
+  }
+  const all = { ...c.network.nodeNicNames };
+  const groups = (all[String(node)] ?? []).map((g) => [...g]);
+  while (groups.length <= group) groups.push([]);
+  const names = groups[group]!;
+  while (names.length <= position) names.push('');
+  names[position] = name;
+  // Drop trailing empties so "all default" leaves no trace.
+  for (const g of groups) while (g.length && g.at(-1) === '') g.pop();
+  while (groups.length && groups.at(-1)!.length === 0) groups.pop();
+  if (groups.length) all[String(node)] = groups;
+  else delete all[String(node)];
+  const network = { ...c.network, nodeNicNames: all };
+  if (Object.keys(all).length === 0) Reflect.deleteProperty(network, 'nodeNicNames');
+  return { ...c, network };
+}
+
+/**
+ * Somebody has found out that this port of the server is the one with that name. Two cannot be the
+ * same one: the port that had the name so far gets the one this had.
+ */
+export function withPortNamed(
+  c: ProjectConfig,
+  node: number,
+  group: number,
+  position: number,
+  name: string,
+): ProjectConfig {
+  const nics = namedNics(c, node);
+  const to = nics.find((n) => n.group === group && n.position === position);
+  const from = nics.find((n) => n.name === name);
+  if (!to || to === from) return c;
+  const put = (x: ProjectConfig, n: NamedNic, called: string) =>
+    withNodeNicName(x, node, n.group, n.position, called === n.defaultName ? '' : called);
+  const next = put(c, to, name);
+  return from ? put(next, from, to.name) : next;
+}

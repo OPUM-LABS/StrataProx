@@ -9,6 +9,7 @@ import { serverList as deServerList } from './de/serverList.ts';
 import { backups as deBackups } from './de/backups.ts';
 import { branding as deBranding } from './de/branding.ts';
 import { startValues as deStartValues } from './de/startValues.ts';
+import { portFinder as dePortFinder } from './de/portFinder.ts';
 import { common as deCommon } from './de/common.ts';
 import { customers as deCustomers } from './de/customers.ts';
 import { files as deFiles } from './de/files.ts';
@@ -42,6 +43,7 @@ import { admin } from './en/admin.ts';
 import { backups } from './en/backups.ts';
 import { branding } from './en/branding.ts';
 import { startValues } from './en/startValues.ts';
+import { portFinder } from './en/portFinder.ts';
 import { common } from './en/common.ts';
 import { customers } from './en/customers.ts';
 import { files } from './en/files.ts';
@@ -81,6 +83,7 @@ export const en = {
   rooms,
   branding,
   startValues,
+  portFinder,
   selfBackup,
   version,
   common,
@@ -120,6 +123,7 @@ export const de: Translation<Messages> = {
   rooms: deRooms,
   branding: deBranding,
   startValues: deStartValues,
+  portFinder: dePortFinder,
   selfBackup: deSelfBackup,
   version: deVersion,
   common: deCommon,

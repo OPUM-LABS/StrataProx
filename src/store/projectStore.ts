@@ -16,7 +16,7 @@ import { stable } from '../lib/mergeProjects.ts';
 import { isDone, buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { isInUse, isSettled, isWork } from '../lib/inUse.ts';
-import { withPortSettings } from '../model/nicNames.ts';
+import { withPortSettings, withNodeNicName, withPortNamed } from '../model/nicNames.ts';
 import { chosenPath, installChoice } from '../lib/deployGuide.ts';
 import { withCovered, type CoverWay } from '../engine/coverGuests.ts';
 import type { BackupServerFacts } from '../model/backupFacts.ts';
@@ -247,6 +247,8 @@ export interface ProjectState extends ProjectData {
   setNicName: (group: number, position: number, name: string) => void;
   /** Sets node `node`'s own name for a NIC; '' = use the default name. */
   setNodeNicName: (node: number, group: number, position: number, name: string) => void;
+  /** This port of the server is the one with that name; the one that had it gets the other. */
+  namePort: (node: number, group: number, position: number, name: string) => void;
   /** The model wanted for a line of the order list; '' = none. */
   setOrderModel: (line: string, model: string) => void;
   /** What one piece costs; null = not known. */
@@ -994,41 +996,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { ...c, storage: { ...c.storage, ceph } };
             }),
           setNodeNicName: (node, group, position, name) =>
-            setConfig((c) => {
-              // A server with ports of its own keeps its names with them.
-              const own = c.network.nodePorts?.[String(node)];
-              if (own) {
-                const nicGroups = own.nicGroups.map((g, i) =>
-                  i === group
-                    ? {
-                        ...g,
-                        names: Array.from({ length: g.count }, (_, k) =>
-                          k === position ? name : (g.names?.[k] ?? ''),
-                        ),
-                      }
-                    : g,
-                );
-                const nodePorts = {
-                  ...c.network.nodePorts,
-                  [String(node)]: { ...own, nicGroups },
-                };
-                return { ...c, network: { ...c.network, nodePorts } };
-              }
-              const all = { ...c.network.nodeNicNames };
-              const groups = (all[String(node)] ?? []).map((g) => [...g]);
-              while (groups.length <= group) groups.push([]);
-              const names = groups[group]!;
-              while (names.length <= position) names.push('');
-              names[position] = name;
-              // Drop trailing empties so "all default" leaves no trace.
-              for (const g of groups) while (g.length && g.at(-1) === '') g.pop();
-              while (groups.length && groups.at(-1)!.length === 0) groups.pop();
-              if (groups.length) all[String(node)] = groups;
-              else delete all[String(node)];
-              const network = { ...c.network, nodeNicNames: all };
-              if (Object.keys(all).length === 0) Reflect.deleteProperty(network, 'nodeNicNames');
-              return { ...c, network };
-            }),
+            setConfig((c) => withNodeNicName(c, node, group, position, name)),
+          namePort: (node, group, position, name) =>
+            setConfig((c) => withPortNamed(c, node, group, position, name)),
           changeAdmin: (edit) => setConfig(edit),
           changeBackup: (edit) => setConfig(edit),
           updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),

@@ -81,7 +81,13 @@ describe('reading servers for the design', { timeout: 30_000 }, () => {
   };
 
   it('needs no deployment and no passphrase, only a project', async () => {
-    expect(await get<ReadingState>()).toEqual({ since: null, machines: [], installs: false });
+    expect(await get<ReadingState>()).toEqual({
+      since: null,
+      machines: [],
+      installs: false,
+      stay: false,
+      live: [],
+    });
     expect((await post('/iso/build', { name: 'x' }))!.status).toBe(404);
     expect((await post(''))!.status).toBe(200);
     const secret = all.readings.secretOf(id);
@@ -322,6 +328,8 @@ describe('what the ISO gets beside Proxmox’s own files', () => {
       ]);
       answer = '{"then":"install"}';
       expect(await send(mine)).toBe(0);
+      answer = '{"then":"stay"}';
+      expect(await send(mine)).toBe(11);
       status = 401;
       expect(await send(mine)).toBe(5);
     });

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useT, type Messages } from '../../i18n/index.ts';
+import { useT } from '../../i18n/index.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import {
@@ -11,29 +11,17 @@ import {
 } from '../../model/nicNames.ts';
 import { IfaceNameSchema } from '../../model/schema.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { planForNode, type NetworkPlan } from '../../engine/networkGenerator.ts';
+import { planForNode } from '../../engine/networkGenerator.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
+import { isInUse } from '../../lib/inUse.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { PortFinder } from '../reading/PortFinder.tsx';
 import { Commands } from '../ui/Commands.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { ServerPick, type ServerChoice } from '../ui/ServerPick.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-
-/** What a NIC carries in the plan, e.g. “bond1 · Ceph public, Migration”. */
-function usage(plan: NetworkPlan, nicName: string, t: Messages): string {
-  const s = t.wizard.nicNames;
-  if (plan.mesh?.ports.includes(nicName)) return s.meshPort;
-  const link = plan.links.find((l) => l.members.some((m) => m.name === nicName));
-  if (!link) return s.unused;
-  const roles = [
-    ...new Set(
-      plan.assignments
-        .filter((a) => a.link === link.name)
-        .map((a) => t.common.labels.trafficRole[a.role]),
-    ),
-  ];
-  const what = roles.length ? roles.join(', ') : s.unused;
-  return link.kind === 'bond' ? `${link.name} · ${what}` : what;
-}
+import { portUsage } from './portUsage.ts';
 
 /** What the network ports are called on the servers, for all of them or one. */
 export function NicNames() {
@@ -58,6 +46,9 @@ export function NicNames() {
   const pve9 = config.meta.pveVersion === 9;
   const t = useT();
   const s = t.wizard.nicNames;
+  const inUse = useProject(isInUse);
+  // From the ISO of StrataProx: before Proxmox VE runs on them.
+  const finds = canDeploy && !inUse;
 
   const parserFor =
     (nic: NamedNic) =>
@@ -143,7 +134,7 @@ export function NicNames() {
                   {t.common.num(NIC_SPEED_LABEL[nic.speed])}
                 </td>
                 <td className="py-2 pr-3 text-slate-600 dark:text-slate-400">
-                  {usage(plan, nic.name, t)}
+                  {portUsage(plan, nic.name, t)}
                 </td>
                 <td className="w-56 py-1">
                   {node ? (
@@ -172,11 +163,22 @@ export function NicNames() {
         </table>
       </div>
 
-      <section>
-        <h4 className="text-sm font-medium">{s.identifyTitle}</h4>
-        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{s.identifyIntro}</p>
-        <Commands text={s.identifyCommands} />
-      </section>
+      {finds ? (
+        <section className="flex flex-col gap-3">
+          <h4 className="text-sm font-medium">{t.portFinder.title}</h4>
+          <PortFinder />
+          <Fold title={t.portFinder.byHand}>
+            <p className="text-xs text-slate-600 dark:text-slate-400">{s.identifyIntro}</p>
+            <Commands text={s.identifyCommands} />
+          </Fold>
+        </section>
+      ) : (
+        <section>
+          <h4 className="text-sm font-medium">{s.identifyTitle}</h4>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{s.identifyIntro}</p>
+          <Commands text={s.identifyCommands} />
+        </section>
+      )}
     </div>
   );
 }

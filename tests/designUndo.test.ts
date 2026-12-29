@@ -101,6 +101,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   setDeviceName: (s) => s().setDeviceName('server-1', 'alpha'),
   setDevices: (s) => s().setDevices([{ connection: 'x' } as never]),
   setNicName: (s) => s().setNicName(0, 0, 'eno1'),
+  namePort: (s) => s().namePort(1, 0, 0, 'eno9'),
   setNodeNicName: (s) => s().setNodeNicName(1, 0, 0, 'eno9'),
   setOrderModel: (s) => s().setOrderModel('servers', 'Example 1000'),
   setPortCables: (s) => s().setPortCables(['nic0'], { kind: 'cat6a' } as never),

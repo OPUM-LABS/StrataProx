@@ -1,0 +1,42 @@
+/** English texts — namespace "portFinder" (components/reading/PortFinder.tsx). */
+export const portFinder = {
+  title: 'Which port is which?',
+  stay: 'Servers stay on after they were read',
+  stayText:
+    'A server that starts from the USB stick then does not switch itself off: it tells here what happens at its ports. Nothing on its disks is changed. It goes off by itself when nobody has done anything with it for 2 hours.',
+  oldIso: 'The stick is from before servers could stay on',
+  oldIsoText:
+    'Build the ISO again and write it to the stick; then start the server from it once more.',
+  notBegun:
+    'A server without Proxmox VE can tell it itself: start it from the USB stick of StrataProx, plug in a cable and see here which port it was.',
+  toReading: 'To “Read the servers”',
+  waiting:
+    'No server is on yet. Start one from the USB stick; it appears here after a few minutes.',
+  notTaken: (n: number) =>
+    n === 1
+      ? 'A server is on that is not in the design yet. Take it over first.'
+      : `${n} servers are on that are not in the design yet. Take them over first.`,
+  toServers: 'To the servers',
+  on: (n: number) => (n === 1 ? '1 server stays on.' : `${n} servers stay on.`),
+  server: 'Server:',
+  tells: 'tells what happens at its ports',
+  away: (seconds: number) => `has not reported for ${seconds} seconds`,
+  how: 'Leave the cable in that it reports through. Plug a second one, whose other end is in a switch, into the port you want to know: its line lights up. Then choose which port of the design it is.',
+  pluggedIn: (port: string) => `${port}: cable just plugged in`,
+  pulled: (port: string) => `${port}: cable just pulled`,
+  up: 'connected',
+  down: 'no link',
+  neighbour: (name: string, port: string) =>
+    [name || 'switch without a name', port && `port ${port}`].filter(Boolean).join(', '),
+  via: 'it reports through this one',
+  port: (slot: string, use: string) => `${slot} · ${use}`,
+  isAria: (port: string) => `${port} is this port of the design`,
+  unknown: 'not in the design',
+  blink: 'Blink',
+  blinking: 'Blinks',
+  cannotBlink: 'This card cannot blink',
+  off: 'Switch it off',
+  goOn: 'Go on with the installation',
+  leaving: 'It goes …',
+  byHand: 'By hand, with commands on the server',
+};

@@ -24,6 +24,7 @@ import type {
   GuestScan,
   InstallState,
   IsoState,
+  LiveMachine,
   MailResult,
   MailSettings,
   MailState,
@@ -365,6 +366,13 @@ export const isoFile = (of: InstallArea = 'deploy') => `./api/${deployPath(`${of
 export const readingState = async () => (await (await ask('reading')).json()) as ReadingState;
 export const beginReading = () => ask('reading', {});
 export const endReading = () => ask('reading/end', {});
+/** Whether machines stay on once they were read, to find out which port is which. */
+export const stayOn = (on: boolean) => ask('reading/stay', { on });
+export const livePorts = async () =>
+  ((await (await ask('reading/ports')).json()) as { machines: LiveMachine[] }).machines;
+export const blinkPort = (machine: string, port: string) => ask('reading/blink', { machine, port });
+/** It switches itself off, or goes on with the installation. */
+export const letGo = (machine: string) => ask('reading/leave', { machine });
 export const forgetRead = (machine: string) => ask('reading/forget', { machine });
 export const runStep = (
   server: number,

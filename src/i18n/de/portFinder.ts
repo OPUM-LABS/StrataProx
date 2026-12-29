@@ -1,0 +1,44 @@
+import type { portFinder as en } from '../en/portFinder.ts';
+import type { Translation } from '../types.ts';
+
+export const portFinder: Translation<typeof en> = {
+  title: 'Welcher Port ist welcher?',
+  stay: 'Server bleiben nach dem Auslesen an',
+  stayText:
+    'Ein Server, der vom USB-Stick startet, schaltet sich dann nicht aus: Er meldet hier, was an seinen Ports passiert. Auf seinen Disks ändert sich nichts. Er geht von selbst aus, wenn 2 Stunden lang niemand etwas mit ihm gemacht hat.',
+  oldIso: 'Der Stick ist aus der Zeit, bevor Server an bleiben konnten',
+  oldIsoText:
+    'Bau das ISO neu und schreib es auf den Stick; dann starte den Server noch einmal davon.',
+  notBegun:
+    'Ein Server ohne Proxmox VE kann es selbst sagen: Starte ihn vom USB-Stick von StrataProx, steck ein Kabel ein und sieh hier, welcher Port es war.',
+  toReading: 'Zu „Server auslesen“',
+  waiting:
+    'Noch ist kein Server an. Starte einen vom USB-Stick; nach ein paar Minuten erscheint er hier.',
+  notTaken: (n) =>
+    n === 1
+      ? 'Ein Server ist an, der noch nicht in der Planung ist. Übernimm ihn zuerst.'
+      : `${n} Server sind an, die noch nicht in der Planung sind. Übernimm sie zuerst.`,
+  toServers: 'Zu den Servern',
+  on: (n) => (n === 1 ? '1 Server bleibt an.' : `${n} Server bleiben an.`),
+  server: 'Server:',
+  tells: 'meldet, was an seinen Ports passiert',
+  away: (seconds) => `hat sich seit ${seconds} Sekunden nicht gemeldet`,
+  how: 'Lass das Kabel stecken, über das er sich meldet. Steck ein zweites, dessen anderes Ende in einem Switch steckt, in den Port, den du suchst: Seine Zeile leuchtet auf. Dann wähl aus, welcher Port der Planung er ist.',
+  pluggedIn: (port) => `${port}: Kabel gerade eingesteckt`,
+  pulled: (port) => `${port}: Kabel gerade gezogen`,
+  up: 'verbunden',
+  down: 'keine Verbindung',
+  neighbour: (name, port) =>
+    [name || 'Switch ohne Namen', port && `Port ${port}`].filter(Boolean).join(', '),
+  via: 'darüber meldet er sich',
+  port: (slot, use) => `${slot} · ${use}`,
+  isAria: (port) => `${port} ist dieser Port der Planung`,
+  unknown: 'nicht in der Planung',
+  blink: 'Blinken',
+  blinking: 'Blinkt',
+  cannotBlink: 'Diese Karte kann nicht blinken',
+  off: 'Ausschalten',
+  goOn: 'Mit der Installation weitermachen',
+  leaving: 'Er geht …',
+  byHand: 'Von Hand, mit Befehlen auf dem Server',
+};

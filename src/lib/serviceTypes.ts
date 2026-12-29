@@ -556,6 +556,32 @@ export interface ReadMachine {
   from?: ReportedFrom;
 }
 
+/** One port of a machine that stays on, as it is just now. */
+export interface LivePort {
+  name: string;
+  /** It has a link. */
+  up: boolean;
+  speedMbps: number | null;
+  /** Seconds since its cable was plugged in or pulled; null = not since it is watched. */
+  ago: number | null;
+  /** What the switch at its other end says (LLDP); '' = not told. */
+  neighbour: { name: string; port: string } | null;
+}
+/** A machine that stays on after it was read, to find out which port is which. */
+export interface LiveMachine {
+  id: string;
+  /** Seconds since it reported last. */
+  silent: number;
+  /** The port it reports through; '' = not known. */
+  via: string;
+  ports: LivePort[];
+  blinking: string | null;
+  /** Its card cannot blink. */
+  cannotBlink: string[];
+  /** It was told to go on. */
+  leaving: boolean;
+}
+
 /** Reading the servers of a project before there is a deployment. */
 export interface ReadingState {
   /** Since when; null = not begun. */
@@ -563,6 +589,12 @@ export interface ReadingState {
   machines: ReadMachine[];
   /** The project has a deployment: a machine goes on with the installation once it was read. */
   installs: boolean;
+  /** A machine stays on once it was read, to find out which port is which. */
+  stay: boolean;
+  /** One came from an ISO of before that, so it did not. */
+  oldIso?: true;
+  /** Machines that are on just now. */
+  live: string[];
 }
 
 export interface InstallState {
