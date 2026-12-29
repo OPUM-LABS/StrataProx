@@ -40,6 +40,15 @@ describe('the Networking page', () => {
       expect(read('Bridges'), field).toContain(`field="${field}"`);
   });
 
+  it('has one line for each bridge, with a column for each server', () => {
+    const bridges = read('Bridges');
+    // Nothing but the line itself: no fields with a label of their own below it.
+    expect(bridges).not.toContain('<Field');
+    expect(bridges).toContain('portOn={(v) => <PortSelect');
+    for (const t of [MESSAGES.en, MESSAGES.de])
+      expect(t.wizard.bridges).not.toHaveProperty('portOn');
+  });
+
   it('has no fold in a fold, and a link can show the view that is hidden', () => {
     const ports = read('PortsSection');
     const folds = [...ports.matchAll(/<Fold\b|<\/Fold>/g)].map(([x]) => x);

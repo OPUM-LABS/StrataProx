@@ -121,7 +121,7 @@ export function TopBar({
         type="button"
         onClick={() => (v === 'change' ? onPlanChange() : onViewChange(v))}
         aria-current={shown === v ? 'page' : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm whitespace-nowrap transition-colors ${
+        className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm whitespace-nowrap transition-colors ${
           shown === v
             ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
             : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'

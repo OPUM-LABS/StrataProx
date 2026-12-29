@@ -1145,7 +1145,7 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
     sheet and the ports of the switches. The blocks in the list on the left are bands with their number.
   - ✅ Step 4: the ports of the servers without folds in folds: a cluster that was read has two views, all servers as they
     are, or the picture to change them (`data-opened-by`: a link to a setting shows its view). Below, all bridges in one
-    table (`Bridges.tsx`), the main one first. “Networks for VMs” is only the choice of SDN or Linux bridges.
+    table (`Bridges.tsx`), the main one first: one line each, a column for each server whose ports differ. “Networks for VMs” is only the choice of SDN or Linux bridges.
   - ✅ Step 5: remote maintenance is one choice (`RemoteMaintenance.tsx`: each switch, spread, or not planned) at the top
     of the switches, with LLDP; its section is gone. The button “Same ports as …” is gone too: “Duplicate” does it.
 - ✅ **Everything that stands there can go into a switch port** (asked 2026-12-29: “shouldn't all in StrataProx existing
