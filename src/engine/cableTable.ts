@@ -8,6 +8,7 @@ import { switchIndex } from '../model/switches.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { portVlans } from './portVlans.ts';
 import { switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
+import { switchLags } from './switchLags.ts';
 import type { SwitchPortRow } from './switchPortPlan.ts';
 
 /**
@@ -41,6 +42,7 @@ export function cableTables(
 ): CableTable[] {
   const faces = switchFaces(config, plan, servers, locale, true);
   const vlans = portVlans(config, plan, faces);
+  const lags = switchLags(config, faces);
   const word = MESSAGES[locale].engine.switchFaces;
   const nth = (c: Plugged) => Number(/(\d+)$/.exec(c.key)?.[1] ?? 1);
   const most = (f: SwitchFace) => Math.max(1500, ...f.cables.map((c) => c.row?.mtu ?? 0));
@@ -54,7 +56,12 @@ export function cableTables(
       const usual: SwitchPortRow = {
         // A port over there that is only assumed is no port to plug something into.
         ...{ key: c.key, switch: index, node: 0, host: c.device, port: there?.guessed ? word.cable(nth(c)) : c.port, link: '' }, // prettier-ignore
-        ...{ lag: null, speed: c.speed ?? port?.speed ?? '1G', untagged: null, tagged: [] },
+        ...{
+          lag: lags.get(f.id)?.get(c.key) ?? null,
+          speed: c.speed ?? port?.speed ?? '1G',
+          untagged: null,
+          tagged: [],
+        },
         // What goes through has to fit: as large as on the ports of both switches.
         mtu: there ? Math.min(most(f), most(there)) : 1500,
         description: [c.device, there?.guessed ? word.cable(nth(c)) : c.port, c.note]

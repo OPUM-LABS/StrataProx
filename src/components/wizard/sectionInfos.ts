@@ -82,6 +82,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   networks: ({ network: n }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
+    [n.addressing.timeServers ?? []],
     [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan, n.vlanColors],
   ],
   'vm-networks': ({ network: n }) => [n.stack, n.sdn, n.guestVlans],

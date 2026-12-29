@@ -8,6 +8,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, renderFrr, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
+import { TIME_FILE, timeServers, timeSources } from './timeServers.ts';
 
 /**
  * Per-server setup script (PLAN.md v1.2 item 6).
@@ -282,6 +283,26 @@ export function renderSetupScript(
     `  put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')`,
     'fi',
   );
+
+  // ------------------------------------------------------------------ time
+  const time = timeServers(config);
+  if (time.length > 0) {
+    covers.push('repos.time-servers');
+    out.push(
+      ...section(t.sections.time),
+      ...heredoc(TIME_FILE, timeSources(config)),
+      `if pending ${TIME_FILE}; then run chronyc reload sources || ${msg(m.timeLater)}; fi`,
+    );
+  } else
+    out.push(
+      '# Time servers of an earlier plan.',
+      `if [ -f ${TIME_FILE} ]; then`,
+      ...section(t.sections.time).slice(2),
+      `  PENDING+=(${TIME_FILE})`,
+      `  run rm -f ${TIME_FILE}`,
+      `  run chronyc reload sources || ${msg(m.timeLater)}`,
+      'fi',
+    );
 
   // ------------------------------------------------------------------ repos
   out.push(...section(t.sections.repos));

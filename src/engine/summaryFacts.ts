@@ -36,6 +36,7 @@ import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { routingFact } from './router.ts';
 import { storageNetwork } from './switchFailure.ts';
 import { backupLabel } from '../model/labels.ts';
+import { timeServers } from './timeServers.ts';
 
 export interface FactGroup {
   title: string;
@@ -47,11 +48,18 @@ export function addressFacts(config: ProjectConfig, locale: Locale = 'en'): Fact
   const M = MESSAGES[locale];
   const { sheet } = M.engine.install;
   const { gateway, dnsServer } = config.network.addressing;
+  const { labels, values } = M.engine.summary;
+  const time = timeServers(config);
   return {
     title: M.common.steps.network.title,
     facts: [
       [sheet.gateway, gateway],
       [sheet.dns, dnsServer],
+      // Of a cluster that runs, nobody knows what it asks.
+      [
+        labels.timeServers,
+        time.join(', ') || (config.meta.running ? values.timeOpen : values.timeDebian),
+      ],
     ],
   };
 }

@@ -56,6 +56,7 @@ import {
   cardChange,
   withoutUps,
 } from './settingsChange.ts';
+import { TIME_FILE } from './timeServers.ts';
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
 import { changedNotifications, changedRules, deletedTargets } from './notificationChange.ts';
 import { CEPH_POOL } from './clusterScript.ts';
@@ -1214,6 +1215,12 @@ export function buildChangePlan(
         s.commands = [s.commands, 'apt update'].filter(Boolean).join('\n');
         return s;
       }
+      case 'timeOn':
+        return perServer('repos.time-servers');
+      case 'timeOff':
+        return step(id, 'repos', x.timeOff.title, x.timeOff.detail, [
+          `rm -f ${TIME_FILE} && chronyc reload sources   ${x.onEvery}`,
+        ]);
       case 'lldpOn':
         return perServer('features.lldp');
       case 'lldpOff':

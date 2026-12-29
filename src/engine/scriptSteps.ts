@@ -21,6 +21,7 @@ const parts = (e: Engine): Record<ScriptStep, [title: string, steps: string[]][]
   const p = e.pbsScript.sections;
   return {
     setup: [
+      [s.time, ['repos.time-servers']],
       [s.repos, ['repos.configure']],
       [s.upgrade, ['repos.upgrade']],
       [s.tools, ['features.lldp']],

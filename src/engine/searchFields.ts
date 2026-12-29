@@ -410,6 +410,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'nameserver',
   },
   {
+    field: 'network.addressing.timeServers',
+    step: 'network',
+    label: (t) => t.wizard.network.timeServers,
+    words: 'ntp chrony time server clock zeit uhrzeit uhr',
+  },
+  {
     field: 'network.addressing.firstHostId',
     step: 'network',
     label: (t) => t.wizard.network.firstHost,

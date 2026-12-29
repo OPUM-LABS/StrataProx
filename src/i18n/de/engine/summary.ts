@@ -10,6 +10,7 @@ export const summary: Translation<typeof en> = {
     backup: 'Backup & Betrieb',
   },
   labels: {
+    timeServers: 'Zeitserver',
     topology: 'Topologie',
     nodes: 'Server',
     quorum: 'Quorum',
@@ -90,6 +91,8 @@ export const summary: Translation<typeof en> = {
     pve: (version, enterprise) =>
       `${version}.x · ${enterprise ? 'Enterprise' : 'No-Subscription'}-Repository`,
     bond: (name, ports, speed, mode) => `${name} (${ports}× ${speed}, ${mode})`,
+    timeDebian: 'die von Debian, im Internet',
+    timeOpen: 'nicht eingetragen',
     none: 'keine',
     noneUsed: 'keine verwendet',
     notAvailable: 'nicht verfügbar',

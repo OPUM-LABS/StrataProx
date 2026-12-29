@@ -35,6 +35,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   network.naming = { ...structuredClone(DEFAULT_NAMING), start: network.naming.start };
   network.addressing.nodeNamePrefix = PLAIN.network.addressing.nodeNamePrefix;
   network.addressing.domain = PLAIN.network.addressing.domain;
+  delete network.addressing.timeServers;
   network.sdn.zoneId = PLAIN.network.sdn.zoneId;
   const mainAt = network.sdn.vnets.findIndex((v) => v.id === network.sdn.mainVnet);
   if (mainAt >= 0) network.sdn.mainVnet = `vnet${mainAt + 1}`;

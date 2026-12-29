@@ -210,6 +210,12 @@ export const backup: Translation<typeof en> = {
     detail:
       'Der andere Raum hat eine. Fällt der Strom aus, stoppen diese Geräte sofort hart, und den Servern auf Batterie fehlt, was sie von hier brauchen:',
   },
+  'power.ups-idle': {
+    label: 'An jeder USV hängt etwas',
+    title: (room) => `In ${/^[AB]$/.test(room) ? `Raum ${room}` : room} steht nur noch die USV`,
+    detail:
+      'Sie bleibt in der Planung, bis du sagst, wohin sie kommt: Stell sie in den anderen Raum oder entfern sie. Solange sie hier ist, steht sie auf der Bestellliste und in den Dokumenten.',
+  },
   'power.short-runtime': {
     label: 'Die Batterie hält lange genug',
     title: (minutes) => `Eine Batterie für ${minutes} Minuten ist knapp`,

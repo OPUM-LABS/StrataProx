@@ -10,6 +10,7 @@ import {
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
 import { staysHere } from '../../engine/plugIn.ts';
+import { switchLags } from '../../engine/switchLags.ts';
 import type { PortVlans } from '../../engine/portVlans.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { cableKinds } from '../../engine/cables.ts';
@@ -75,6 +76,7 @@ export function SwitchPortCard({
   const change = (patch: Partial<NonNullable<typeof own>>) =>
     set({ ...all, own: all.own!.map((o) => (o === own ? { ...o, ...patch } : o)) });
   const row = c?.row;
+  const lag = c && switchLags(config, faces).get(face.id)?.get(c.key);
   const v = c ? vlans.get(c.key) : undefined;
   const plan = useNetworkPlan();
   const elsewhere = c
@@ -102,6 +104,7 @@ export function SwitchPortCard({
                   c.speed && speed(c.speed),
                   c.plug && plugName(c.plug, c.speed ?? port.speed),
                   row?.lag && `LACP ${row.lag}`,
+                  lag && `LAG ${lag}`,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

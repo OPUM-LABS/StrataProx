@@ -1,4 +1,5 @@
 import { withRacksKept } from '../engine/rackPlan.ts';
+import { withUpsKept } from '../engine/upsKept.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
 import { withPlacesFitting, withPlacesKept, withSwitchesDrawn } from '../engine/placesKept.ts';
@@ -559,7 +560,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           set((s) => {
             // Cables on a switch somebody arranged keep their ports, also those that came later.
             const base = withPlacesKept(s.config, s.servers);
-            const edited = fn(base);
+            const edited = withUpsKept(base, fn(base));
             // What runs is not drawn anew; while its import is still being corrected, it is.
             const runs = !known && s.config.meta.running && (s.change || s.asRuns || isSettled(s));
             const drawn = (c: Config) => (runs ? withSwitchesDrawn(base, c, s.servers) : c);
@@ -1321,7 +1322,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const left = count - gone.length;
               const turned = inOrder(s, goneLast(count, gone));
               const base = withPlacesKept(s.config, s.servers);
-              const less = withSuggestions(withoutServers(base, gone), base);
+              const less = withUpsKept(base, withSuggestions(withoutServers(base, gone), base));
               const config = withRacksKept(base, withMaintenanceKept(base, less));
               return {
                 config: { ...config, meta: { ...config.meta, updatedAt: now().toISOString() } },

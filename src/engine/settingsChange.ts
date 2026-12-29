@@ -18,6 +18,7 @@ import {
 import { hasCeph } from '../model/extraStorage.ts';
 import { sendsMetrics } from './monitoring.ts';
 import { osdLayout } from './cephCapacity.ts';
+import { timeServers } from './timeServers.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 import { networkSwitches } from '../model/switches.ts';
@@ -60,6 +61,8 @@ export function withOldNamespace(before: ProjectConfig, after: ProjectConfig): P
 export type SettingArea =
   | 'haOff'
   | 'repository'
+  | 'timeOn'
+  | 'timeOff'
   | 'lldpOn'
   | 'lldpOff'
   | 'gpuOn'
@@ -133,6 +136,8 @@ export function diffSettings(
   const cards = cardChange(before, after);
   if (cards.on.length > 0) changes.push('gpuOn');
   if (cards.off.length > 0) changes.push('gpuOff');
+  if (!same(timeServers(before), timeServers(after)))
+    changes.push(timeServers(after).length > 0 ? 'timeOn' : 'timeOff');
   if (!before.network.lldp !== !after.network.lldp)
     changes.push(after.network.lldp ? 'lldpOn' : 'lldpOff');
   if (b.features.nestedVirt !== a.features.nestedVirt)

@@ -119,7 +119,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ],
     ...['storage.zfs-replication-scale', 'storage.consumer-boot', 'mesh.corosync'],
     ...['operations.no-subscription', 'operations.gpu-ha', 'live.agent'],
-    ...['live.agent-silent', 'live.swap-limits', 'live.nic-names'],
+    ...['live.agent-silent', 'live.swap-limits', 'live.nic-names', 'power.ups-idle'],
   ],
 };
 

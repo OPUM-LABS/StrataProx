@@ -9,7 +9,7 @@ import { roomForBackups, storageBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
 import { channelsOf, failureMail, hearsFailures, targetsOf } from '../notifications.ts';
 import { hasAdmin } from '../../model/people.ts';
-import { designDevices, rackPlan } from '../rackPlan.ts';
+import { designDevices, rackDevices, rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { powerPlan, SHUTDOWN_MIN, wattsOfVa, wellFilled } from '../power.ts';
@@ -596,6 +596,31 @@ export const backupRules: Rule[] = [
         detail: r.detail,
         items: there.map((d) => ({ name: d.name })),
         inputs: { room, devices: there.map((d) => d.key).join(',') },
+      };
+    },
+  },
+  {
+    // It stays when the last device leaves: then it is said, not taken away.
+    id: 'power.ups-idle',
+    category: 'operations',
+    step: 'rooms',
+    field: 'power.ups',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ config, t, locale }) => {
+      const used = new Set(
+        rackDevices(config, locale).flatMap((d) => (d.kind === 'ups' ? [] : [d.room])),
+      );
+      const idle = upsRooms(config).filter((x) => !used.has(x.room));
+      if (idle.length === 0) return null;
+      const r = t.backup['power.ups-idle'];
+      const names = idle.flatMap((x) => x.names);
+      return {
+        severity: 'info',
+        title: r.title(roomName(config, idle[0]!.room)),
+        field: `power.ups.${names[0]}`,
+        detail: r.detail,
+        items: names.map((n) => ({ name: withName(config, deviceLabel(config, n, locale), n) })),
+        inputs: { ups: names.join(',') },
       };
     },
   },

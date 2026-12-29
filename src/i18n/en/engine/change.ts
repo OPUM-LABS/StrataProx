@@ -617,6 +617,11 @@ export const change = {
       remove: '# once per guest; it keeps running',
       policy: '# /etc/pve/datacenter.cfg: remove the line "ha: shutdown_policy=migrate"',
     },
+    timeOff: {
+      title: 'Back to the time servers of Debian',
+      detail:
+        'The servers get the time from the internet again: UDP port 123 has to be open for them on the way out.',
+    },
     lldpOff: {
       title: 'Remove lldpd',
       detail:

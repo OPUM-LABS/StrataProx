@@ -391,6 +391,17 @@ export const DeviceAddressSchema = z.union([
   z.ipv4({ error: 'Enter an IPv4 address' }),
   z.literal(''),
 ]);
+export const MAX_TIME_SERVERS = 4;
+/** An address or a name; it goes into a file of chrony. The end of a name is never a number. */
+export const TimeServerSchema = z
+  .string()
+  .refine(
+    (x) =>
+      z.ipv4().safeParse(x).success ||
+      (x.length <= 253 &&
+        /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x)),
+    { error: 'Enter an address or a name such as ntp.example.com' },
+  );
 export const MAX_OWN_DEVICES = 200;
 /** An access point, a printer, or a device of the design that has no place for its address. */
 export const OwnDeviceSchema = z.object({
@@ -842,6 +853,11 @@ export const NetworkSchema = z.object({
   addressing: z.object({
     gateway: z.ipv4({ error: 'Enter an IPv4 address' }),
     dnsServer: z.ipv4({ error: 'Enter an IPv4 address' }),
+    /** Where the servers get the time; missing = from those of Debian, on the internet. */
+    timeServers: z
+      .array(TimeServerSchema)
+      .max(MAX_TIME_SERVERS, { error: 'At most 4 time servers' })
+      .optional(),
     domain: dnsDomain,
     nodeNamePrefix: hostnamePrefix,
     /** Host part of the first node's addresses; node n gets firstHostId + n - 1. */

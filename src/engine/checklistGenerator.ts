@@ -58,6 +58,7 @@ import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, nextIdOption, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
+import { TIME_FILE, timeServers, timeSources } from './timeServers.ts';
 import { cephCapacity, describeHosts, describeLayout, cephRelease } from './cephCapacity.ts';
 import { describeZfs, otherDisks, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
@@ -325,17 +326,18 @@ const STEPS: StepDef[] = [
     phase: 'prep',
     build: (x) => {
       const t = x.t['prep.switches'];
+      // The cabling rule the topology diagram's failure simulation relies on.
+      const tables = cableTables(x.c, x.plan, {}, x.locale);
       const items = [
         x.c.network.switch.vlan8021q && t.vlanTrunks,
         x.c.network.switch.lacp8023ad &&
           x.plan.links.some((l) => l.bondMode === '802.3ad') &&
           t.lacp,
         switchesActAsOne(x.c) && t.mlag,
+        tables.some((s) => s.rows.some((r) => r.node === 0 && r.lag)) && t.links,
         x.plan.links.some((l) => l.mtu === 9000) && t.jumbo,
         t.portDescriptions,
       ].filter((i): i is string => typeof i === 'string');
-      // The cabling rule the topology diagram's failure simulation relies on.
-      const tables = cableTables(x.c, x.plan, {}, x.locale);
       return {
         title: t.title,
         detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${t.assumed}` : ''}`,
@@ -374,6 +376,7 @@ const STEPS: StepDef[] = [
         [nodeList(x), ...deviceNames(x.c).map((d) => d.name)].join(', '),
         x.c.network.addressing.domain,
         x.ceph,
+        timeServers(x.c),
       ),
     }),
   },
@@ -459,6 +462,21 @@ const STEPS: StepDef[] = [
       title: t['repos.upgrade'].title,
       detail: t['repos.upgrade'].detail,
       commands: 'apt update && apt full-upgrade\nreboot',
+    }),
+  },
+  {
+    id: 'repos.time-servers',
+    phase: 'repos',
+    when: (x) => timeServers(x.c).length > 0,
+    build: (x) => ({
+      title: x.t['repos.time-servers'].title,
+      detail: x.t['repos.time-servers'].detail(timeServers(x.c).join(', '), x.d.usesPbs),
+      commands: [
+        `cat > ${TIME_FILE} <<'EOF'`,
+        timeSources(x.c),
+        'EOF',
+        'chronyc reload sources',
+      ].join('\n'),
     }),
   },
   {

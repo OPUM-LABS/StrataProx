@@ -94,6 +94,9 @@ export function withNetworkMoved(
         ...addressing,
         gateway: to2(addressing.gateway),
         dnsServer: to2(addressing.dnsServer),
+        ...(addressing.timeServers && {
+          timeServers: addressing.timeServers.map((x) => (/^[\d.]+$/.test(x) ? to2(x) : x)),
+        }),
       },
     },
     monitoring: { ...next.monitoring, server: to2(next.monitoring.server) },

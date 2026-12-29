@@ -528,6 +528,10 @@ export const wizard = {
     jumboDescription: 'Less work for the CPU. Every switch port on the way has to allow it.',
     gateway: 'Default gateway',
     dnsServer: 'DNS server',
+    timeServers: 'Time servers (NTP)',
+    timeServersHint:
+      'Cluster and Ceph need the same time on every server. Empty: the servers get it from the internet. Without internet access, enter your own, such as the domain controllers or the firewall. Separate several with commas.',
+    timeServersEmpty: 'from the internet',
     dnsDomain: 'DNS domain',
     dnsDomainHint: 'home.arpa is reserved for home networks (RFC 8375).',
     firstHost: 'First address',

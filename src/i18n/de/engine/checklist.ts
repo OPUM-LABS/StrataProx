@@ -92,6 +92,8 @@ export const checklist: Translation<typeof en> = {
     vlanTrunks: 'VLAN-Trunks mit den VLANs aus dem Port- und VLAN-Plan',
     lacp: 'LACP-Port-Channels (802.3ad) für jeden Bond',
     mlag: 'MLAG/MC-LAG oder Stacking über beide Switches',
+    links:
+      'die Kabel zwischen Switches gebündelt wie in der Spalte „LAG“ (ein Stack macht das selbst)',
     jumbo: 'MTU 9000 (Jumbo Frames) auf allen Storage-Ports',
     portDescriptions: 'Port-Beschreibungen mit Server- und NIC-Namen',
     detail: (items: string[]) => `Vorbereiten: ${items.join('; ')}.`,
@@ -142,8 +144,8 @@ export const checklist: Translation<typeof en> = {
   },
   'prep.dns-ntp': {
     title: 'IPs reservieren, DNS-Einträge anlegen, NTP bereitstellen',
-    detail: (nodes: string, domain: string, ceph: boolean) =>
-      `A/PTR-Einträge für ${nodes} in ${domain} anlegen und sicherstellen, dass eine NTP-Quelle erreichbar ist — Corosync${ceph ? ' und Ceph brauchen' : ' braucht'} eine genaue Uhrzeit.`,
+    detail: (nodes, domain, ceph, time) =>
+      `A/PTR-Einträge für ${nodes} in ${domain} anlegen. Corosync${ceph ? ' und Ceph brauchen' : ' braucht'} eine genaue Uhrzeit: ${time.length > 0 ? `Stell sicher, dass ${time.join(', ')} auf UDP-Port 123 ${time.length === 1 ? 'antwortet' : 'antworten'}.` : 'Die Server holen sie aus dem Internet, also muss der UDP-Port 123 nach draussen offen sein. Ohne Internet trägst du unter Netzwerk → Netze einen Zeitserver ein.'}`,
   },
   'prep.qdevice-host': {
     title: 'QDevice-Host vorbereiten',
@@ -199,6 +201,11 @@ export const checklist: Translation<typeof en> = {
     title: 'Alle Updates installieren und neu starten',
     detail:
       'full-upgrade verwenden (nie nur `apt upgrade`), damit sich Abhängigkeiten korrekt ändern. In den neuen Kernel neu starten.',
+  },
+  'repos.time-servers': {
+    title: 'Zeitserver eintragen',
+    detail: (servers, pbs) =>
+      `chrony fragt zuerst ${servers}. Die Zeitserver von Debian im Internet bleiben als Reserve.${pbs ? ' Der Backup-Server braucht dieselbe Zeit: Mach dort dasselbe.' : ''}`,
   },
   'repos.time': {
     title: 'Zeitsynchronisation prüfen',

@@ -267,6 +267,31 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     expect(readFileSync(file, 'utf8')).toBe('nameserver 127.0.0.53\n');
   });
 
+  it('enters the time servers, and takes them out again when the plan has none', () => {
+    const config = sample('standalone');
+    const plain = sandbox(config);
+    expect(plain.exec(['--force']).stdout).not.toContain('Time server');
+    config.network.addressing.timeServers = ['192.0.2.53', 'ntp.example.com'];
+    const { root, exec } = sandbox(config);
+    writeFileSync(join(root, 'bin/chronyc'), `#!/bin/sh\necho "chronyc $*" >>"${root}/log"\n`, { mode: 0o755 }); // prettier-ignore
+    const file = join(root, 'etc/chrony/sources.d/strataprox.sources');
+    expect(exec(['--force']).stdout).toContain('> would run: chronyc reload sources');
+    expect(existsSync(file)).toBe(false);
+    exec(['--apply', '--yes', '--force']);
+    expect(readFileSync(file, 'utf8')).toBe(
+      'server 192.0.2.53 iburst prefer\nserver ntp.example.com iburst prefer\n',
+    );
+    expect(readFileSync(join(root, 'log'), 'utf8')).toContain('chronyc reload sources');
+    expect(exec(['--force']).stdout).toContain('Nothing needed to change.');
+    // The script of a plan without any, on the same server.
+    delete config.network.addressing.timeServers;
+    writeFileSync(join(root, 'setup.sh'), script(config).code.replaceAll('/etc/', `${root}/etc/`));
+    expect(exec(['--force']).stdout).toMatch(/would run: rm -f \S+strataprox\.sources/);
+    expect(existsSync(file)).toBe(true);
+    exec(['--apply', '--yes', '--force']);
+    expect(existsSync(file)).toBe(false);
+  });
+
   it('keeps refused updates open, also in the next dry run', () => {
     const { root, exec } = sandbox(sample('standalone'));
     const updates = '#!/bin/sh\n[ "$1" = -s ] && echo "Inst one [1] (2)" && echo "Inst two [1] (2)"\nexit 0\n'; // prettier-ignore

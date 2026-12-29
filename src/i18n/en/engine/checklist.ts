@@ -98,6 +98,7 @@ export const checklist = {
     vlanTrunks: 'VLAN trunks with the VLANs from the port and VLAN plan',
     lacp: 'LACP port-channels (802.3ad) for each bond',
     mlag: 'MLAG/MC-LAG or stacking across both switches',
+    links: 'the cables between switches bundled as in the column “LAG” (a stack does that itself)',
     jumbo: 'MTU 9000 (jumbo frames) on all storage ports',
     portDescriptions: 'port descriptions with server and NIC names',
     detail: (items: string[]) => `Prepare: ${items.join('; ')}.`,
@@ -148,8 +149,8 @@ export const checklist = {
   },
   'prep.dns-ntp': {
     title: 'Reserve IPs, create DNS records, provide NTP',
-    detail: (nodes: string, domain: string, ceph: boolean) =>
-      `Create A/PTR records for ${nodes} in ${domain} and make sure an NTP source is reachable — Corosync${ceph ? ' and Ceph need' : ' needs'} accurate time.`,
+    detail: (nodes: string, domain: string, ceph: boolean, time: string[]) =>
+      `Create A/PTR records for ${nodes} in ${domain}. Corosync${ceph ? ' and Ceph need' : ' needs'} accurate time: ${time.length > 0 ? `make sure ${time.join(', ')} ${time.length === 1 ? 'answers' : 'answer'} on UDP port 123.` : 'the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.'}`,
   },
   'prep.qdevice-host': {
     title: 'Prepare the QDevice host',
@@ -206,6 +207,11 @@ export const checklist = {
     title: 'Install all updates and reboot',
     detail:
       'Use full-upgrade (never plain `apt upgrade`) so dependencies change correctly. Reboot into the new kernel.',
+  },
+  'repos.time-servers': {
+    title: 'Enter the time servers',
+    detail: (servers: string, pbs: boolean) =>
+      `chrony asks ${servers} first. The time servers of Debian on the internet stay as a reserve.${pbs ? ' The backup server needs the same time: do the same there.' : ''}`,
   },
   'repos.time': {
     title: 'Verify time synchronization',

@@ -516,6 +516,10 @@ export const wizard: Translation<typeof en> = {
     jumboDescription: 'Weniger Arbeit für die CPU. Jeder Switch-Port auf dem Weg muss es erlauben.',
     gateway: 'Standard-Gateway',
     dnsServer: 'DNS-Server',
+    timeServers: 'Zeitserver (NTP)',
+    timeServersHint:
+      'Cluster und Ceph brauchen auf jedem Server dieselbe Zeit. Leer: Die Server holen sie aus dem Internet. Ohne Internet trägst du eigene ein, etwa die Domänencontroller oder die Firewall. Mehrere trennst du mit Kommas.',
+    timeServersEmpty: 'aus dem Internet',
     dnsDomain: 'DNS-Domain',
     dnsDomainHint: 'home.arpa ist für Heimnetze reserviert (RFC 8375).',
     firstHost: 'Erste Adresse',

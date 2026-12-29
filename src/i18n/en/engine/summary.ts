@@ -10,6 +10,7 @@ export const summary = {
     backup: 'Backup & operations',
   },
   labels: {
+    timeServers: 'Time servers',
     topology: 'Topology',
     nodes: 'Servers',
     quorum: 'Quorum',
@@ -95,6 +96,8 @@ export const summary = {
       `${version}.x · ${enterprise ? 'enterprise' : 'no-subscription'} repository`,
     bond: (name: string, ports: number, speed: string, mode: string) =>
       `${name} (${ports}× ${speed}, ${mode})`,
+    timeDebian: 'those of Debian, on the internet',
+    timeOpen: 'not entered',
     none: 'none',
     noneUsed: 'none used',
     notAvailable: 'not available',

@@ -207,6 +207,13 @@ export const backup = {
     detail:
       'The other room has one. When the power fails, these stop hard at once, and the servers on battery lose what they need from here:',
   },
+  'power.ups-idle': {
+    label: 'Something is plugged into every UPS',
+    title: (room: string) =>
+      `Nothing is left in ${/^[AB]$/.test(room) ? `Room ${room}` : room} but the UPS`,
+    detail:
+      'It stays in the design until you say where it goes: move it to the other room, or remove it. As long as it is here, it is on the order list and in the documents.',
+  },
   'power.short-runtime': {
     label: 'The battery lasts long enough',
     title: (minutes: number) => `A battery for ${minutes} minutes is short`,

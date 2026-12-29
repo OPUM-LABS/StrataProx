@@ -138,7 +138,13 @@ export const isTest = (s: PlanStep): boolean =>
 /** Before the first server is installed; left out once every server is. */
 const PREPARE = new Set(['install.iso', 'install.machine', 'install.answers', 'install.media']);
 const PER_NODE_PHASES = new Set(['repos', 'network']);
-const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested', 'features.lldp']);
+const PER_NODE = new Set([
+  'repos.time-servers',
+  'install.nodes',
+  'features.iommu',
+  'features.nested',
+  'features.lldp',
+]);
 
 /** Once, but after the deployment: they need people who have signed in, or VMs. */
 const AFTER = new Set(['security.2fa', 'ha.resources']);

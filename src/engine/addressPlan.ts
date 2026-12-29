@@ -133,11 +133,12 @@ function takenBy(
   plan: NetworkPlan,
   devices: readonly PlanDevice[],
 ): Set<number> {
-  const { gateway, dnsServer } = config.network.addressing;
+  const { gateway, dnsServer, timeServers = [] } = config.network.addressing;
   return new Set(
     [
       gateway,
       dnsServer,
+      ...timeServers.filter((x) => /^[\d.]+$/.test(x)),
       ...vnetGateways(config).map((v) => v.gateway),
       ...allNodes(config).flatMap((n) => ownNetworks(plan).map((a) => roleIp(plan, a.role, n))),
       ...oobPlan(config).ports.map((p) => p.address),

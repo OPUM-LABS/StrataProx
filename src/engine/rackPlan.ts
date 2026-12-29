@@ -18,6 +18,7 @@ import type {
   RacksConfig,
   ServerRoom,
 } from '../model/schema.ts';
+import { upsRooms } from '../model/ups.ts';
 import { fibreChannel } from './cables.ts';
 import { allNodes } from './networkRenderer.ts';
 import { deviceLabel } from './deviceList.ts';
@@ -369,6 +370,9 @@ export function switchesInOrder(
 const whoIs = (config: ProjectConfig, key: string): string => {
   const server = /^server-(\d+)$/.exec(key);
   if (server) return `server ${allNodes(config)[Number(server[1]) - 1]?.hostname ?? key}`;
+  // The name of a UPS says its room only while both have servers.
+  for (const { room, names } of upsRooms(config))
+    if (names.includes(key)) return `ups ${room}${names.indexOf(key)}`;
   const index = indexOfKey(key);
   return index === null ? key : `switch ${letterOf(config, index)}`;
 };

@@ -280,7 +280,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection. The consumer SSDs planned here work, with less speed and a shorter life.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 8 ports (3× 1 GbE, 5× 2.5 GbE)
@@ -291,8 +291,8 @@ _Before any server is installed._
   –            pve2                   nic0        nic0    –           1 GbE    20        –        1500  pve2 nic0
   –            Proxmox Backup Server  Port 1      Port 1  –           2.5 GbE  native    –        1500  Proxmox Backup Server Port 1
   –            QDevice                Port 1      Port 1  –           1 GbE    native    –        1500  QDevice Port 1
-  –            Switch B               cable 1     –       –           2.5 GbE  native    40, 100  1500  Switch B cable 1
-  –            Switch B               cable 2     –       –           2.5 GbE  native    40, 100  1500  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         2.5 GbE  native    40, 100  1500  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         2.5 GbE  native    40, 100  1500  Switch B cable 2
 
   # Switch B: 8 ports (3× 1 GbE, 5× 2.5 GbE)
   switch port  connected              port there  link    LAG         speed    untagged  tagged   MTU   description
@@ -302,8 +302,8 @@ _Before any server is installed._
   –            pve2                   nic1        nic1    –           1 GbE    native    21       1500  pve2 nic1
   –            Proxmox Backup Server  Port 2      Port 2  –           2.5 GbE  native    –        1500  Proxmox Backup Server Port 2
   –            QDevice                Port 2      Port 2  –           1 GbE    native    –        1500  QDevice Port 2
-  –            Switch A               cable 1     –       –           2.5 GbE  native    40, 100  1500  Switch A cable 1
-  –            Switch A               cable 2     –       –           2.5 GbE  native    40, 100  1500  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         2.5 GbE  native    40, 100  1500  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         2.5 GbE  native    40, 100  1500  Switch A cable 2
 
   # Switch C: 5 ports (5× 1 GbE)
   switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
@@ -324,16 +324,16 @@ _Before any server is installed._
   Switch A,,pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0
   Switch A,,Proxmox Backup Server,Port 1,Port 1,,2.5 GbE,native,,1500,Proxmox Backup Server Port 1
   Switch A,,QDevice,Port 1,Port 1,,1 GbE,native,,1500,QDevice Port 1
-  Switch A,,Switch B,cable 1,,,2.5 GbE,native,40 100,1500,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,2.5 GbE,native,40 100,1500,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,2.5 GbE,native,40 100,1500,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,2.5 GbE,native,40 100,1500,Switch B cable 2
   Switch B,,pve1,nic3,bond0,pve1-bond0,2.5 GbE,,40 100,1500,pve1 nic3 (bond0)
   Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
   Switch B,,pve2,nic3,bond0,pve2-bond0,2.5 GbE,,40 100,1500,pve2 nic3 (bond0)
   Switch B,,pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
   Switch B,,Proxmox Backup Server,Port 2,Port 2,,2.5 GbE,native,,1500,Proxmox Backup Server Port 2
   Switch B,,QDevice,Port 2,Port 2,,1 GbE,native,,1500,QDevice Port 2
-  Switch B,,Switch A,cable 1,,,2.5 GbE,native,40 100,1500,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,2.5 GbE,native,40 100,1500,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,2.5 GbE,native,40 100,1500,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,2.5 GbE,native,40 100,1500,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,Proxmox Backup Server,BMC,,,1 GbE,native,,1500,Proxmox Backup Server BMC
@@ -343,7 +343,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve2 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve2 in home.arpa. Corosync needs accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -568,6 +568,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -1232,6 +1239,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -3381,7 +3395,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 12 ports (3× 1 GbE, 1× 10 GbE, 8× 25 GbE)
@@ -3396,8 +3410,8 @@ _Before any server is installed._
   –            pve3                   nic4        bond1   pve3-bond1  25 GbE  –         30, 40       9000  pve3 nic4 (bond1)
   –            pve3                   nic0        nic0    –           1 GbE   20        –            1500  pve3 nic0
   –            Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –            1500  Proxmox Backup Server Port 1
-  –            Switch B               cable 1     –       –           25 GbE  native    30, 40, 100  9000  Switch B cable 1
-  –            Switch B               cable 2     –       –           25 GbE  native    30, 40, 100  9000  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         25 GbE  native    30, 40, 100  9000  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         25 GbE  native    30, 40, 100  9000  Switch B cable 2
 
   # Switch B: 12 ports (3× 1 GbE, 1× 10 GbE, 8× 25 GbE)
   switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
@@ -3411,8 +3425,8 @@ _Before any server is installed._
   –            pve3                   nic5        bond1   pve3-bond1  25 GbE  –         30, 40       9000  pve3 nic5 (bond1)
   –            pve3                   nic1        nic1    –           1 GbE   native    21           1500  pve3 nic1
   –            Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –            1500  Proxmox Backup Server Port 2
-  –            Switch A               cable 1     –       –           25 GbE  native    30, 40, 100  9000  Switch A cable 1
-  –            Switch A               cable 2     –       –           25 GbE  native    30, 40, 100  9000  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         25 GbE  native    30, 40, 100  9000  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         25 GbE  native    30, 40, 100  9000  Switch A cable 2
 
   # Switch C: 6 ports (6× 1 GbE)
   switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
@@ -3438,8 +3452,8 @@ _Before any server is installed._
   Switch A,,pve3,nic4,bond1,pve3-bond1,25 GbE,,30 40,9000,pve3 nic4 (bond1)
   Switch A,,pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
   Switch A,,Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,,Switch B,cable 1,,,25 GbE,native,30 40 100,9000,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,25 GbE,native,30 40 100,9000,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,25 GbE,native,30 40 100,9000,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,25 GbE,native,30 40 100,9000,Switch B cable 2
   Switch B,,pve1,nic3,bond0,pve1-bond0,25 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,,pve1,nic5,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic5 (bond1)
   Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
@@ -3450,8 +3464,8 @@ _Before any server is installed._
   Switch B,,pve3,nic5,bond1,pve3-bond1,25 GbE,,30 40,9000,pve3 nic5 (bond1)
   Switch B,,pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
   Switch B,,Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,,Switch A,cable 1,,,25 GbE,native,30 40 100,9000,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,25 GbE,native,30 40 100,9000,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,25 GbE,native,30 40 100,9000,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,25 GbE,native,30 40 100,9000,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
@@ -3462,7 +3476,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync and Ceph need accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa. Corosync and Ceph need accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -3692,6 +3706,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -4402,6 +4423,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -5110,6 +5138,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -7523,7 +7558,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 9 ports (9× 1 GbE)
@@ -7535,8 +7570,8 @@ _Before any server is installed._
   –            pve3                   nic0        bond0   pve3-bond0  1 GbE  –         21, 100      1500  pve3 nic0 (bond0)
   –            pve3                   nic2        bond1   pve3-bond1  1 GbE  native    20           1500  pve3 nic2 (bond1)
   –            Proxmox Backup Server  Port 1      Port 1  –           1 GbE  native    –            1500  Proxmox Backup Server Port 1
-  –            Switch B               cable 1     –       –           1 GbE  native    20, 21, 100  1500  Switch B cable 1
-  –            Switch B               cable 2     –       –           1 GbE  native    20, 21, 100  1500  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         1 GbE  native    20, 21, 100  1500  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         1 GbE  native    20, 21, 100  1500  Switch B cable 2
 
   # Switch B: 9 ports (9× 1 GbE)
   switch port  connected              port there  link    LAG         speed  untagged  tagged       MTU   description
@@ -7547,8 +7582,8 @@ _Before any server is installed._
   –            pve3                   nic1        bond0   pve3-bond0  1 GbE  –         21, 100      1500  pve3 nic1 (bond0)
   –            pve3                   nic3        bond1   pve3-bond1  1 GbE  native    20           1500  pve3 nic3 (bond1)
   –            Proxmox Backup Server  Port 2      Port 2  –           1 GbE  native    –            1500  Proxmox Backup Server Port 2
-  –            Switch A               cable 1     –       –           1 GbE  native    20, 21, 100  1500  Switch A cable 1
-  –            Switch A               cable 2     –       –           1 GbE  native    20, 21, 100  1500  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         1 GbE  native    20, 21, 100  1500  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         1 GbE  native    20, 21, 100  1500  Switch A cable 2
 
   # Switch C: 6 ports (6× 1 GbE)
   switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
@@ -7571,8 +7606,8 @@ _Before any server is installed._
   Switch A,,pve3,nic0,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic0 (bond0)
   Switch A,,pve3,nic2,bond1,pve3-bond1,1 GbE,native,20,1500,pve3 nic2 (bond1)
   Switch A,,Proxmox Backup Server,Port 1,Port 1,,1 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,,Switch B,cable 1,,,1 GbE,native,20 21 100,1500,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,1 GbE,native,20 21 100,1500,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,1 GbE,native,20 21 100,1500,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,1 GbE,native,20 21 100,1500,Switch B cable 2
   Switch B,,pve1,nic1,bond0,pve1-bond0,1 GbE,,21 100,1500,pve1 nic1 (bond0)
   Switch B,,pve1,nic3,bond1,pve1-bond1,1 GbE,native,20,1500,pve1 nic3 (bond1)
   Switch B,,pve2,nic1,bond0,pve2-bond0,1 GbE,,21 100,1500,pve2 nic1 (bond0)
@@ -7580,8 +7615,8 @@ _Before any server is installed._
   Switch B,,pve3,nic1,bond0,pve3-bond0,1 GbE,,21 100,1500,pve3 nic1 (bond0)
   Switch B,,pve3,nic3,bond1,pve3-bond1,1 GbE,native,20,1500,pve3 nic3 (bond1)
   Switch B,,Proxmox Backup Server,Port 2,Port 2,,1 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,,Switch A,cable 1,,,1 GbE,native,20 21 100,1500,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,1 GbE,native,20 21 100,1500,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,1 GbE,native,20 21 100,1500,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,1 GbE,native,20 21 100,1500,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
@@ -7600,7 +7635,7 @@ _Before any server is installed._
   # cable 3: pve2:nic5  ⇄  pve3:nic5
   \`\`\`
 
-- [ ] **6. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync and Ceph need accurate time.
+- [ ] **6. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa. Corosync and Ceph need accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -7827,6 +7862,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -8552,6 +8594,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -9275,6 +9324,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -11788,7 +11844,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 13 ports (3× 1 GbE, 10× 10 GbE)
@@ -11804,8 +11860,8 @@ _Before any server is installed._
   –            pve3                   nic0        nic0    –           1 GbE   20        –            1500  pve3 nic0
   –            Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –            1500  Proxmox Backup Server Port 1
   –            NAS nas-vm             Port 1      Port 1  –           10 GbE  32        –            9000  NAS nas-vm Port 1
-  –            Switch B               cable 1     –       –           10 GbE  native    32, 40, 100  9000  Switch B cable 1
-  –            Switch B               cable 2     –       –           10 GbE  native    32, 40, 100  9000  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 2
 
   # Switch B: 13 ports (3× 1 GbE, 10× 10 GbE)
   switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
@@ -11820,8 +11876,8 @@ _Before any server is installed._
   –            pve3                   nic1        nic1    –           1 GbE   native    21           1500  pve3 nic1
   –            Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –            1500  Proxmox Backup Server Port 2
   –            NAS nas-vm             Port 2      Port 2  –           10 GbE  32        –            9000  NAS nas-vm Port 2
-  –            Switch A               cable 1     –       –           10 GbE  native    32, 40, 100  9000  Switch A cable 1
-  –            Switch A               cable 2     –       –           10 GbE  native    32, 40, 100  9000  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 2
 
   # Switch C: 7 ports (7× 1 GbE)
   switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
@@ -11849,8 +11905,8 @@ _Before any server is installed._
   Switch A,,pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
   Switch A,,Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
   Switch A,,NAS nas-vm,Port 1,Port 1,,10 GbE,32,,9000,NAS nas-vm Port 1
-  Switch A,,Switch B,cable 1,,,10 GbE,native,32 40 100,9000,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,10 GbE,native,32 40 100,9000,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 2
   Switch B,,pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,,pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1)
   Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
@@ -11862,8 +11918,8 @@ _Before any server is installed._
   Switch B,,pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
   Switch B,,Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
   Switch B,,NAS nas-vm,Port 2,Port 2,,10 GbE,32,,9000,NAS nas-vm Port 2
-  Switch B,,Switch A,cable 1,,,10 GbE,native,32 40 100,9000,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,10 GbE,native,32 40 100,9000,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
@@ -11875,7 +11931,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa. Corosync needs accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -12107,6 +12163,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -12817,6 +12880,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -13525,6 +13595,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -15629,7 +15706,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 12 ports (3× 1 GbE, 9× 10 GbE)
@@ -15644,8 +15721,8 @@ _Before any server is installed._
   –            pve3                   nic4        bond1   pve3-bond1  10 GbE  40        –        9000  pve3 nic4 (bond1)
   –            pve3                   nic0        nic0    –           1 GbE   20        –        1500  pve3 nic0
   –            Proxmox Backup Server  Port 1      Port 1  –           10 GbE  native    –        1500  Proxmox Backup Server Port 1
-  –            Switch B               cable 1     –       –           10 GbE  native    40, 100  9000  Switch B cable 1
-  –            Switch B               cable 2     –       –           10 GbE  native    40, 100  9000  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         10 GbE  native    40, 100  9000  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         10 GbE  native    40, 100  9000  Switch B cable 2
 
   # Switch B: 12 ports (3× 1 GbE, 9× 10 GbE)
   switch port  connected              port there  link    LAG         speed   untagged  tagged   MTU   description
@@ -15659,8 +15736,8 @@ _Before any server is installed._
   –            pve3                   nic5        bond1   pve3-bond1  10 GbE  40        –        9000  pve3 nic5 (bond1)
   –            pve3                   nic1        nic1    –           1 GbE   native    21       1500  pve3 nic1
   –            Proxmox Backup Server  Port 2      Port 2  –           10 GbE  native    –        1500  Proxmox Backup Server Port 2
-  –            Switch A               cable 1     –       –           10 GbE  native    40, 100  9000  Switch A cable 1
-  –            Switch A               cable 2     –       –           10 GbE  native    40, 100  9000  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         10 GbE  native    40, 100  9000  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         10 GbE  native    40, 100  9000  Switch A cable 2
 
   # Switch C: 6 ports (6× 1 GbE)
   switch port  connected              port there  link  LAG  speed  untagged  tagged  MTU   description
@@ -15686,8 +15763,8 @@ _Before any server is installed._
   Switch A,,pve3,nic4,bond1,pve3-bond1,10 GbE,40,,9000,pve3 nic4 (bond1)
   Switch A,,pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
   Switch A,,Proxmox Backup Server,Port 1,Port 1,,10 GbE,native,,1500,Proxmox Backup Server Port 1
-  Switch A,,Switch B,cable 1,,,10 GbE,native,40 100,9000,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,10 GbE,native,40 100,9000,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,10 GbE,native,40 100,9000,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,10 GbE,native,40 100,9000,Switch B cable 2
   Switch B,,pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,,pve1,nic5,bond1,pve1-bond1,10 GbE,40,,9000,pve1 nic5 (bond1)
   Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
@@ -15698,8 +15775,8 @@ _Before any server is installed._
   Switch B,,pve3,nic5,bond1,pve3-bond1,10 GbE,40,,9000,pve3 nic5 (bond1)
   Switch B,,pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
   Switch B,,Proxmox Backup Server,Port 2,Port 2,,10 GbE,native,,1500,Proxmox Backup Server Port 2
-  Switch B,,Switch A,cable 1,,,10 GbE,native,40 100,9000,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,10 GbE,native,40 100,9000,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,10 GbE,native,40 100,9000,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,10 GbE,native,40 100,9000,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
@@ -15710,7 +15787,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa. Corosync needs accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -15937,6 +16014,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -16625,6 +16709,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -17311,6 +17402,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -19613,7 +19711,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
@@ -19634,8 +19732,8 @@ _Before any server is installed._
   –            QDevice                Port 1      Port 1  –           1 GbE   native    –            1500  QDevice Port 1
   –            SAN san-lvm (array A)  Port 1      Port 1  –           25 GbE  32        –            9000  SAN san-lvm (array A) Port 1
   –            SAN san-lvm (array B)  Port 1      Port 1  –           25 GbE  32        –            9000  SAN san-lvm (array B) Port 1
-  –            Switch B               cable 1     –       –           25 GbE  native    32, 40, 100  9000  Switch B cable 1
-  –            Switch B               cable 2     –       –           25 GbE  native    32, 40, 100  9000  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         25 GbE  native    32, 40, 100  9000  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         25 GbE  native    32, 40, 100  9000  Switch B cable 2
 
   # Switch B: 18 ports (5× 1 GbE, 1× 10 GbE, 12× 25 GbE)
   switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
@@ -19655,8 +19753,8 @@ _Before any server is installed._
   –            QDevice                Port 2      Port 2  –           1 GbE   native    –            1500  QDevice Port 2
   –            SAN san-lvm (array A)  Port 2      Port 2  –           25 GbE  32        –            9000  SAN san-lvm (array A) Port 2
   –            SAN san-lvm (array B)  Port 2      Port 2  –           25 GbE  32        –            9000  SAN san-lvm (array B) Port 2
-  –            Switch A               cable 1     –       –           25 GbE  native    32, 40, 100  9000  Switch A cable 1
-  –            Switch A               cable 2     –       –           25 GbE  native    32, 40, 100  9000  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         25 GbE  native    32, 40, 100  9000  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         25 GbE  native    32, 40, 100  9000  Switch A cable 2
 
   # Switch C: 11 ports (11× 1 GbE)
   switch port  connected              port there    link  LAG  speed  untagged  tagged  MTU   description
@@ -19693,8 +19791,8 @@ _Before any server is installed._
   Switch A,,QDevice,Port 1,Port 1,,1 GbE,native,,1500,QDevice Port 1
   Switch A,,SAN san-lvm (array A),Port 1,Port 1,,25 GbE,32,,9000,SAN san-lvm (array A) Port 1
   Switch A,,SAN san-lvm (array B),Port 1,Port 1,,25 GbE,32,,9000,SAN san-lvm (array B) Port 1
-  Switch A,,Switch B,cable 1,,,25 GbE,native,32 40 100,9000,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,25 GbE,native,32 40 100,9000,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,25 GbE,native,32 40 100,9000,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,25 GbE,native,32 40 100,9000,Switch B cable 2
   Switch B,,pve1,nic3,bond0,pve1-bond0,25 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,,pve1,nic5,bond1,pve1-bond1,25 GbE,,32 40,9000,pve1 nic5 (bond1)
   Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
@@ -19711,8 +19809,8 @@ _Before any server is installed._
   Switch B,,QDevice,Port 2,Port 2,,1 GbE,native,,1500,QDevice Port 2
   Switch B,,SAN san-lvm (array A),Port 2,Port 2,,25 GbE,32,,9000,SAN san-lvm (array A) Port 2
   Switch B,,SAN san-lvm (array B),Port 2,Port 2,,25 GbE,32,,9000,SAN san-lvm (array B) Port 2
-  Switch B,,Switch A,cable 1,,,25 GbE,native,32 40 100,9000,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,25 GbE,native,32 40 100,9000,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,25 GbE,native,32 40 100,9000,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,25 GbE,native,32 40 100,9000,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
@@ -19728,7 +19826,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve4 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve4 in home.arpa. Corosync needs accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -19973,6 +20071,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -20685,6 +20790,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -21396,6 +21508,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -22106,6 +22225,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -24481,7 +24607,7 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); MTU 9000 (jumbo frames) on all storage ports; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 18 ports (5× 1 GbE, 13× 10 GbE)
@@ -24502,8 +24628,8 @@ _Before any server is installed._
   –            Veeam server           Port 1      Port 1  –           10 GbE  native    –            1500  Veeam server Port 1
   –            QDevice                Port 1      Port 1  –           1 GbE   native    –            1500  QDevice Port 1
   –            SAN san-lvm            Port 1      Port 1  –           10 GbE  32        –            9000  SAN san-lvm Port 1
-  –            Switch B               cable 1     –       –           10 GbE  native    32, 40, 100  9000  Switch B cable 1
-  –            Switch B               cable 2     –       –           10 GbE  native    32, 40, 100  9000  Switch B cable 2
+  –            Switch B               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 1
+  –            Switch B               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch B cable 2
 
   # Switch B: 18 ports (5× 1 GbE, 13× 10 GbE)
   switch port  connected              port there  link    LAG         speed   untagged  tagged       MTU   description
@@ -24523,8 +24649,8 @@ _Before any server is installed._
   –            Veeam server           Port 2      Port 2  –           10 GbE  native    –            1500  Veeam server Port 2
   –            QDevice                Port 2      Port 2  –           1 GbE   native    –            1500  QDevice Port 2
   –            SAN san-lvm            Port 2      Port 2  –           10 GbE  32        –            9000  SAN san-lvm Port 2
-  –            Switch A               cable 1     –       –           10 GbE  native    32, 40, 100  9000  Switch A cable 1
-  –            Switch A               cable 2     –       –           10 GbE  native    32, 40, 100  9000  Switch A cable 2
+  –            Switch A               cable 1     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 1
+  –            Switch A               cable 2     –       A-B         10 GbE  native    32, 40, 100  9000  Switch A cable 2
 
   # Switch C: 10 ports (10× 1 GbE)
   switch port  connected              port there    link  LAG  speed  untagged  tagged  MTU   description
@@ -24560,8 +24686,8 @@ _Before any server is installed._
   Switch A,,Veeam server,Port 1,Port 1,,10 GbE,native,,1500,Veeam server Port 1
   Switch A,,QDevice,Port 1,Port 1,,1 GbE,native,,1500,QDevice Port 1
   Switch A,,SAN san-lvm,Port 1,Port 1,,10 GbE,32,,9000,SAN san-lvm Port 1
-  Switch A,,Switch B,cable 1,,,10 GbE,native,32 40 100,9000,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,10 GbE,native,32 40 100,9000,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch B cable 2
   Switch B,,pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
   Switch B,,pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1)
   Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
@@ -24578,8 +24704,8 @@ _Before any server is installed._
   Switch B,,Veeam server,Port 2,Port 2,,10 GbE,native,,1500,Veeam server Port 2
   Switch B,,QDevice,Port 2,Port 2,,1 GbE,native,,1500,QDevice Port 2
   Switch B,,SAN san-lvm,Port 2,Port 2,,10 GbE,32,,9000,SAN san-lvm Port 2
-  Switch B,,Switch A,cable 1,,,10 GbE,native,32 40 100,9000,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,10 GbE,native,32 40 100,9000,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,10 GbE,native,32 40 100,9000,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,pve2,BMC,,,1 GbE,native,,1500,pve2 BMC
   Switch C,,pve3,BMC,,,1 GbE,native,,1500,pve3 BMC
@@ -24594,7 +24720,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve4 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve4 in home.arpa. Corosync needs accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -24838,6 +24964,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -25550,6 +25683,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -26261,6 +26401,13 @@ else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
 fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
+fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -26971,6 +27118,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
@@ -29097,20 +29251,20 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; the cables between switches bundled as in the column “LAG” (a stack does that itself); port descriptions with server and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file): Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.
 
   \`\`\`text
   # Switch A: 3 ports (3× 1 GbE)
   switch port  connected  port there  link   LAG         speed  untagged  tagged  MTU   description
   –            pve1       nic0        bond0  pve1-bond0  1 GbE  native    100     1500  pve1 nic0 (bond0)
-  –            Switch B   cable 1     –      –           1 GbE  native    100     1500  Switch B cable 1
-  –            Switch B   cable 2     –      –           1 GbE  native    100     1500  Switch B cable 2
+  –            Switch B   cable 1     –      A-B         1 GbE  native    100     1500  Switch B cable 1
+  –            Switch B   cable 2     –      A-B         1 GbE  native    100     1500  Switch B cable 2
 
   # Switch B: 3 ports (3× 1 GbE)
   switch port  connected  port there  link   LAG         speed  untagged  tagged  MTU   description
   –            pve1       nic1        bond0  pve1-bond0  1 GbE  native    100     1500  pve1 nic1 (bond0)
-  –            Switch A   cable 1     –      –           1 GbE  native    100     1500  Switch A cable 1
-  –            Switch A   cable 2     –      –           1 GbE  native    100     1500  Switch A cable 2
+  –            Switch A   cable 1     –      A-B         1 GbE  native    100     1500  Switch A cable 1
+  –            Switch A   cable 2     –      A-B         1 GbE  native    100     1500  Switch A cable 2
 
   # Switch C: 3 ports (3× 1 GbE)
   switch port  connected  port there  link  LAG  speed  untagged  tagged  MTU   description
@@ -29124,11 +29278,11 @@ _Before any server is installed._
   \`\`\`
   switch,switch port,connected,port there,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description
   Switch A,,pve1,nic0,bond0,pve1-bond0,1 GbE,native,100,1500,pve1 nic0 (bond0)
-  Switch A,,Switch B,cable 1,,,1 GbE,native,100,1500,Switch B cable 1
-  Switch A,,Switch B,cable 2,,,1 GbE,native,100,1500,Switch B cable 2
+  Switch A,,Switch B,cable 1,,A-B,1 GbE,native,100,1500,Switch B cable 1
+  Switch A,,Switch B,cable 2,,A-B,1 GbE,native,100,1500,Switch B cable 2
   Switch B,,pve1,nic1,bond0,pve1-bond0,1 GbE,native,100,1500,pve1 nic1 (bond0)
-  Switch B,,Switch A,cable 1,,,1 GbE,native,100,1500,Switch A cable 1
-  Switch B,,Switch A,cable 2,,,1 GbE,native,100,1500,Switch A cable 2
+  Switch B,,Switch A,cable 1,,A-B,1 GbE,native,100,1500,Switch A cable 1
+  Switch B,,Switch A,cable 2,,A-B,1 GbE,native,100,1500,Switch A cable 2
   Switch C,,pve1,BMC,,,1 GbE,native,,1500,pve1 BMC
   Switch C,,Switch A,Management,,,1 GbE,native,,1500,Switch A Management
   Switch C,,Switch B,Management,,,1 GbE,native,,1500,Switch B Management
@@ -29136,7 +29290,7 @@ _Before any server is installed._
 
   See Network in the overview.
 
-- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+- [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 in home.arpa. Corosync needs accurate time: the servers get it from the internet, so UDP port 123 has to be open on the way out. Without internet access, enter a time server under Networking → Networks.
 
   \`ip-addresses.csv\`
 
@@ -29349,6 +29503,13 @@ if [ -L /etc/resolv.conf ]; then
 else
   # The first one is replaced; others and the search domain stay.
   put_file /etc/resolv.conf < <(cat /etc/resolv.conf 2>/dev/null | awk -v ip="$DNS" '$1 == "nameserver" { if (!n++) { print "nameserver " ip; next } if ($2 == ip) next } { print } END { if (!n) print "nameserver " ip }')
+fi
+# Time servers of an earlier plan.
+if [ -f /etc/chrony/sources.d/strataprox.sources ]; then
+section 'Time server'
+  PENDING+=(/etc/chrony/sources.d/strataprox.sources)
+  run rm -f /etc/chrony/sources.d/strataprox.sources
+  run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'
 fi
 
 # --- Package repositories
