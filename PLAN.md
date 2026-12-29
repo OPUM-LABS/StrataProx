@@ -1126,6 +1126,12 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Everything that stands there can go into a switch port** (asked 2026-12-29: “shouldn't all in StrataProx existing
+  devices be on the list?”). “Plug in here” offers, in groups: the other switches, what is on this switch, what is on
+  another one and can come over (it takes its setting along), and one more cable of any device: servers, storages,
+  UPSs, things in the racks, devices noted by hand. A virtual backup server, or one elsewhere, is not on it.
+  An entry of `switchFaces.own` can be a device (`device`) and one end of a cable between two switches (`far`);
+  both ends come and go together. That cable is on the order list and in the main drawing (`plugIn.ts`, `switchItems.ts`).
 - ✅ **The eight points left of the eighth round** (asked 2026-12-29: “fix the eight points that are left as well”).
   - “What changed” gives the values device by device (`changedDevices.ts`): ports, cables, racks, UPSs, names, rooms.
   - The order list buys a cable for a NAS or a backup server for the port it is in (`orderCables.ts`), unless

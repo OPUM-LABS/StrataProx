@@ -125,10 +125,12 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
       c.racks.own = c.racks.own.map((x, i) => (x.name ? { ...x, name: `Device ${i + 1}` } : x));
   }
   if (c.switchFaces?.own)
-    c.switchFaces.own = c.switchFaces.own.map((x, i) => ({
+    c.switchFaces.own = c.switchFaces.own.map(({ device, ...x }, i) => ({
       ...x,
       name: x.name && `Device ${i + 1}`,
       note: '',
+      // The key of a storage has its name in it.
+      ...(device && !/^(?:nas|san|fc)-/.test(device) && { device }),
     }));
   return c;
 }

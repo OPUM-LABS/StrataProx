@@ -114,15 +114,19 @@ function cableChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
         const where = titleOf(s, switchKey(switchIndex(f.id)));
         const placed = f.ports.flatMap((p) => (p.cable ? [{ c: p.cable, port: p.label }] : []));
         const rest = f.homeless.map((c) => ({ c, port: '' }));
-        return [...placed, ...rest]
-          .filter(({ c }) => (c.of === 'own') === own)
-          .map(({ c, port }): [string, Fact] => {
-            const at = port ? w.port(where, port) : where;
-            // The other end is part of the name of a cable between switches: it moves with it.
-            const label = c.of === 'peer' ? `${where} – ${c.device}` : own ? c.device : cableName(c); // prettier-ignore
-            const text = c.note ? `${at} (${c.note})` : at;
-            return [`${c.of === 'peer' ? f.id : ''}${c.key}`, { label, text, raw: `${f.id} ${port} ${c.note} ${own ? c.device : ''}` }]; // prettier-ignore
-          });
+        return (
+          [...placed, ...rest]
+            .filter(({ c }) => c.key.startsWith('port.') === own)
+            // A cable between two switches is told at one of its ends.
+            .filter(({ c }) => !(own && c.far) || c.key < c.far!.key)
+            .map(({ c, port }): [string, Fact] => {
+              const at = port ? w.port(where, port) : where;
+              // The other end is part of the name of a cable between switches: it moves with it.
+              const label = c.of === 'peer' ? `${where} – ${c.device}` : own ? c.device : cableName(c); // prettier-ignore
+              const text = c.note ? `${at} (${c.note})` : at;
+              return [`${c.of === 'peer' ? f.id : ''}${c.key}`, { label, text, raw: `${f.id} ${port} ${c.note} ${own ? c.device : ''}` }]; // prettier-ignore
+            })
+        );
       }),
     );
   const names = (s: Seen): Facts =>

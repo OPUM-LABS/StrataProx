@@ -3,7 +3,7 @@ import { onEthernet, onHba, planStorages } from '../model/extraStorage.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { CableChoice, CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { actingAsOne, switchId } from '../model/switches.ts';
+import { actingAsOne, allSwitches, indexOfKey, switchId, switchIndex } from '../model/switches.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
@@ -122,7 +122,25 @@ export const peerPairs = (config: ProjectConfig): [number, number][] =>
   actingAsOne(config).flatMap((g) => g.slice(1).map((b, i): [number, number] => [g[i]!, b]));
 
 /** What a cable is for; `device` names one of `deviceCables`. */
-export type CableUse = 'server' | 'mesh' | 'oob' | 'peer' | 'device';
+/** A cable somebody plugged in between two switches: its ends, and the switch of each. */
+interface PlainLink {
+  ends: [id: string, far: string];
+  pair: [number, number];
+}
+export const plainLinks = (config: ProjectConfig): PlainLink[] => {
+  const there = allSwitches(config);
+  return (config.switchFaces?.own ?? []).flatMap((o): PlainLink[] => {
+    const to = o.far && o.device ? indexOfKey(o.device) : null;
+    const from = switchIndex(o.on);
+    // Each of its ends names the other one: it counts once.
+    if (to === null || !o.far || o.id > o.far) return [];
+    return there.includes(from) && there.includes(to)
+      ? [{ ends: [o.id, o.far], pair: [from, to] }]
+      : [];
+  });
+};
+
+export type CableUse = 'server' | 'mesh' | 'oob' | 'peer' | 'link' | 'device';
 
 export interface CableRun {
   use: CableUse;
@@ -239,6 +257,21 @@ function peerSpeed(config: ProjectConfig, plan: NetworkPlan): NicSpeed {
   return speed;
 }
 
+/** The plain cables between switches by speed: as fast as the slower of their two ports. */
+function linkSpeeds(config: ProjectConfig, plan: NetworkPlan): Map<NicSpeed, number> {
+  const out = new Map<NicSpeed, number>();
+  for (const { ends, pair } of plainLinks(config)) {
+    const known = ends.flatMap((id, i) => {
+      const port = config.switchFaces?.faces[switchId(pair[i]!)]?.place?.[id];
+      return port === undefined ? [] : (portSpeeds(config, pair[i]!)?.[port - 1] ?? []);
+    });
+    const slower = (a: NicSpeed, b: NicSpeed) => (NIC_SPEED_GBPS[b] < NIC_SPEED_GBPS[a] ? b : a);
+    const speed = known.length > 0 ? known.reduce(slower) : fastestToSwitch(plan);
+    out.set(speed, (out.get(speed) ?? 0) + 1);
+  }
+  return out;
+}
+
 /** Every Ethernet cable of the plan, those of a kind for one purpose together. */
 export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
   const out = new Map<string, CableRun>();
@@ -275,6 +308,10 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
   if (peers > 0 && plan.links.some((l) => !l.purposes.includes('unused'))) {
     const speed = choice('peer')?.speed ?? peerSpeed(config, plan);
     add({ use: 'peer', key: 'peer', count: peers * PEER_CABLES, speed, cable: cableOf(config, speed, choice('peer')) }); // prettier-ignore
+  }
+  for (const [port, count] of linkSpeeds(config, plan)) {
+    const speed = choice('link')?.speed ?? port;
+    add({ use: 'link', key: 'link', count, speed, cable: cableOf(config, speed, choice('link')) });
   }
   // BMCs and management ports are RJ45.
   const oob = oobCables(oobPlan(config));

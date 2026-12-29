@@ -88,6 +88,7 @@ import { answerOf, openQuestions, type QuestionId } from '../confirm.ts';
 import { liveCluster } from '../liveCluster.ts';
 import { currentReads } from '../../model/serverFacts.ts';
 import { CLUSTER_FW_PATH } from '../firewall.ts';
+import { itemsAlone } from '../switchItems.ts';
 import { switchCount, ownAlone } from '../switchFailure.ts';
 import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } from '../../model/switches.ts'; // prettier-ignore
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
@@ -680,7 +681,7 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
       simulateFailure(config, plan, { kind: 'switch', index }, locale),
     );
     const management = plan.assignments.find((a) => a.role === 'management')?.link;
-    const names = [...new Set((config.switchFaces?.own ?? []).flatMap((o) => (o.name && ownAlone(config, o) ? o.name : [])))]; // prettier-ignore
+    const names = [...new Set(itemsAlone(config, locale).flatMap((o) => (o.name && ownAlone(config, o.item) ? o.name : [])))]; // prettier-ignore
     add(
       what,
       'none',

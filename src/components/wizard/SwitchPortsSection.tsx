@@ -142,6 +142,7 @@ export function SwitchPortsSection() {
           key={f.id}
           first={i === 0}
           face={f}
+          faces={faces}
           place={order.find((o) => o.index === switchIndex(f.id))?.place ?? null}
           order={order.map((o) => o.index)}
           like={faces.filter((o) => o !== f && !o.guessed)}
@@ -181,6 +182,7 @@ const union = (a: readonly number[], b: readonly number[]) => [...new Set([...a,
 function Face({
   first,
   face,
+  faces,
   place,
   order,
   like,
@@ -194,6 +196,7 @@ function Face({
   /** What is said about too few ports is about this one. */
   marked: boolean;
   face: SwitchFace;
+  faces: readonly SwitchFace[];
   place: SwitchPlace | null;
   order: readonly number[];
   onMoved: (text: string) => void;
@@ -364,7 +367,15 @@ function Face({
         {many && ports.length > 0 ? (
           <SwitchPortsCard face={face} ports={ports} onClose={close} />
         ) : (
-          ports[0] && <SwitchPortCard face={face} port={ports[0]} onMove={move} onClose={close} />
+          ports[0] && (
+            <SwitchPortCard
+              face={face}
+              faces={faces}
+              port={ports[0]}
+              onMove={move}
+              onClose={close}
+            />
+          )
         )}
       </div>
       {face.ports.some((p) => p.cable?.of === 'own') && (

@@ -125,8 +125,10 @@ interface Props {
   onLeave?: () => void;
 }
 
-/** Made smaller than this, its writing is too small. */
+/** Made smaller than this, its writing is too small … */
 const READABLE = 0.85;
+/** … on a phone, that is: a larger screen shows all of it at once, and has the wide view. */
+const PHONE = 560;
 
 /** Live topology of the planned cluster, redrawn from the store on every change. */
 export function TopologyDiagram({
@@ -175,7 +177,7 @@ export function TopologyDiagram({
   );
   const t = useT();
   // On a phone the drawing keeps its size and is moved sideways: shrunk, nobody could read it.
-  const scrolls = !layoutWidth && !thumb && width < topo.width * READABLE;
+  const scrolls = !layoutWidth && !thumb && width < PHONE && width < topo.width * READABLE;
 
   // In a scaled view, the legend, failure buttons and report grow with the drawing.
   const svgRef = useRef<SVGSVGElement>(null);

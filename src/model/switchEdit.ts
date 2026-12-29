@@ -193,7 +193,11 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
     const faces = keyed(c.switchFaces.faces, (k) => idAt(k as SwitchId)) ?? {};
     const items = c.switchFaces.own?.flatMap((o) => {
       const id = idAt(o.on);
-      return id === null ? [] : [{ ...o, on: id }];
+      // A cable to a switch that is gone goes as well.
+      const device = o.device === undefined ? undefined : keyAt(o.device);
+      return id === null || device === null
+        ? []
+        : [{ ...o, on: id, ...(device !== undefined && { device }) }];
     });
     // The cables of their own management ports are called after them.
     for (const [k, f] of Object.entries(faces))

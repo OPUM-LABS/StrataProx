@@ -8,7 +8,8 @@ import {
   type Plugged,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
-import { useT } from '../../i18n/index.ts';
+import { deviceOfItem } from '../../engine/switchItems.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { MAX_SWITCH_ITEMS, SwitchItemSchema } from '../../model/schema.ts';
@@ -17,6 +18,7 @@ import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { PlugIn } from './PlugIn.tsx';
 import { PortSpeed } from './PortSpeed.tsx';
 
 const parseName = zodParser(SwitchItemSchema.shape.name);
@@ -26,23 +28,29 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 /** What is in a port, or what could go there. */
 export function SwitchPortCard({
   face,
+  faces,
   port,
   onMove,
   onClose,
 }: {
   face: SwitchFace;
+  /** Every switch, as something can come from there or lead there. */
+  faces: readonly SwitchFace[];
   port: FacePort;
   onMove: (cable: Plugged, to: FacePort) => void;
   onClose: () => void;
 }) {
   const T = useT();
   const s = T.wizard.faces;
-  const stored = useProject((x) => x.config.switchFaces);
-  const all = withDrawn(stored, face);
+  const config = useProject((x) => x.config);
+  const locale = useLocale();
+  const all = withDrawn(config.switchFaces, face);
   const set = useProject((x) => x.setSwitchFaces);
   const speed = (x: FacePort['speed']) => T.common.num(NIC_SPEED_LABEL[x]);
   const c = port.cable;
   const own = c && all.own?.find((o) => o.id === c.key);
+  /** Its name is its own: a device of the project has it from there. */
+  const named = own && deviceOfItem(config, own, locale) === null;
   const change = (patch: Partial<NonNullable<typeof own>>) =>
     set({ ...all, own: all.own!.map((o) => (o === own ? { ...o, ...patch } : o)) });
   const row = c?.row;
@@ -56,8 +64,6 @@ export function SwitchPortCard({
     row.tagged.length > 0 && s.tagged(row.tagged.join(', ')),
     row.lag && `LACP ${row.lag}`,
   ];
-  const others = face.cables.filter((x) => x.key !== c?.key);
-  const at = (x: Plugged) => face.ports.find((p) => p.cable?.key === x.key)?.label ?? s.noPort;
   return (
     <FloatingCard
       title={s.portTitle(port.label)}
@@ -69,12 +75,13 @@ export function SwitchPortCard({
     >
       {c ? (
         <>
-          {!own && (
+          {!named && (
             <div className="text-sm">
               <p className="font-medium break-words">{cableName(c)}</p>
               <p className={muted}>
                 {[c.speed && speed(c.speed), ...(vlans || [])].filter(Boolean).join(' · ')}
               </p>
+              {c.far && <p className={muted}>{s.otherEnd}</p>}
             </div>
           )}
           {port.slow && (
@@ -85,18 +92,20 @@ export function SwitchPortCard({
           )}
           {own && (
             <>
-              <Field label={s.itemName}>
-                {(id) => (
-                  <ValidatedInput
-                    key={own.id}
-                    id={id}
-                    value={own.name}
-                    parse={parseName}
-                    placeholder={T.engine.switchFaces.other}
-                    onCommit={(name) => change({ name })}
-                  />
-                )}
-              </Field>
+              {named && (
+                <Field label={s.itemName}>
+                  {(id) => (
+                    <ValidatedInput
+                      key={own.id}
+                      id={id}
+                      value={own.name}
+                      parse={parseName}
+                      placeholder={T.engine.switchFaces.other}
+                      onCommit={(name) => change({ name })}
+                    />
+                  )}
+                </Field>
+              )}
               <Field label={s.itemNote} hint={s.itemNoteHint}>
                 {(id, hint) => (
                   <ValidatedInput
@@ -138,35 +147,14 @@ export function SwitchPortCard({
                 set(withoutItems(all, [own.id]));
               }}
             >
-              {s.removeItem(c.device)}
+              {named ? s.removeItem(c.device) : s.removeCable}
             </Button>
           )}
         </>
       ) : (
         <>
           <PortSpeed face={face} ports={[port]} />
-          {others.length > 0 && (
-            <Field label={s.putHere}>
-              {(id) => (
-                <select
-                  id={id}
-                  value=""
-                  onChange={(e) => {
-                    const cable = others.find((x) => x.key === e.target.value);
-                    if (cable) onMove(cable, port);
-                  }}
-                  className={inputClass}
-                >
-                  <option value="">{s.choose}</option>
-                  {others.map((x) => (
-                    <option key={x.key} value={x.key}>
-                      {cableName(x)} ({at(x)})
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          )}
+          <PlugIn face={face} faces={faces} port={port} onMove={onMove} />
           <Button
             className="w-fit"
             icon={<Plus className="h-4 w-4" aria-hidden />}

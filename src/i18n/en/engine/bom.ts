@@ -76,6 +76,7 @@ export const bom = {
   use: {
     server: 'server to switch',
     oob: 'remote maintenance (BMCs and management ports)',
+    link: 'between two switches',
     peer: 'between switches that act as one (MLAG/stacking), speed as the vendor advises',
   },
   device: {

@@ -63,6 +63,8 @@ const STAYS = [
   ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server', 'manager.address'],
   'migration.days[]',
   ...['order.models{}', 'racks.own[].id', 'switchFaces.own[].id'],
+  // The key of a storage goes (withoutNames.ts), the others say nothing.
+  ...['switchFaces.own[].device', 'switchFaces.own[].far'],
   // What the maker calls the ports: sfp-sfpplus.
   'switchFaces.faces{}.groups[].name',
 ];

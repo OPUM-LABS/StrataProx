@@ -12,7 +12,7 @@ import {
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, PEER_CABLES, peerPairs, portCable, type CableUse } from './cables.ts'; // prettier-ignore
+import { cableRuns, deviceCables, fibrePlug, PEER_CABLES, peerPairs, plainLinks, portCable, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { oobPlan } from './oobPlan.ts';
@@ -87,6 +87,11 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     for (const [a, b] of peerPairs(config))
       if (apart(roomOf(a), roomOf(b)))
         add({ use: 'peer', count: PEER_CABLES, speed: peer.speed, kind: peer.cable.kind });
+
+  const links = runs.filter((r) => r.use === 'link');
+  const crossing = plainLinks(config).filter(({ pair: [a, b] }) => apart(roomOf(a), roomOf(b)));
+  if (links[0])
+    add({ use: 'link', count: crossing.length, speed: links[0].speed, kind: links[0].cable.kind });
 
   for (const run of deviceCables(config, plan)) {
     const { device } = run;

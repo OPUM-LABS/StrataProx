@@ -23,7 +23,8 @@ import { switchesInOrder } from './rackPlan.ts';
 import { planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceSwitches } from './switchFailure.ts';
-import { allSwitches, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
+import { deviceOfItem } from './switchItems.ts';
+import { allSwitches, indexOfKey, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { allRows, deviceVlan, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
 import { SPEED_COLOR } from './speedColors.ts';
 import { fit } from '../lib/fitText.ts';
@@ -292,12 +293,16 @@ function cablesOf(
     }
   }
 
-  for (const o of config.switchFaces?.own ?? [])
-    if (allSwitches(config).includes(switchIndex(o.on)))
-      add(o.on, {
-        ...{ key: o.id, of: 'own', device: switchItemName(o, locale), port: '' },
-        ...{ speed: null, note: o.note },
-      });
+  for (const o of config.switchFaces?.own ?? []) {
+    if (!allSwitches(config).includes(switchIndex(o.on))) continue;
+    const known = deviceOfItem(config, o, locale);
+    const other = known && indexOfKey(known.key);
+    add(o.on, {
+      ...{ key: o.id, of: other === null ? 'own' : 'peer', port: '' },
+      ...{ device: known?.name ?? switchItemName(o, locale), speed: null, note: o.note },
+      ...(other !== null && o.far && { far: { on: switchId(other), key: o.far } }),
+    });
+  }
   return out;
 }
 
@@ -625,7 +630,9 @@ export const startedOver = (
 export function withoutFace(all: SwitchFacesConfig, id: SwitchId): SwitchFacesConfig | undefined {
   const faces = { ...all.faces };
   delete faces[id];
-  const own = (all.own ?? []).filter((o) => o.on !== id);
+  // The other end of a cable to another switch goes with it.
+  const gone = new Set((all.own ?? []).flatMap((o) => (o.on === id && o.far ? [o.far] : [])));
+  const own = (all.own ?? []).filter((o) => o.on !== id && !gone.has(o.id));
   if (Object.keys(faces).length === 0) return undefined;
   return { faces, ...(own.length > 0 ? { own } : {}) };
 }
@@ -659,7 +666,10 @@ export function withItems(
   return withFace(next, face.id, { place });
 }
 
-export function withoutItems(all: SwitchFacesConfig, ids: readonly string[]): SwitchFacesConfig {
+export function withoutItems(all: SwitchFacesConfig, chosen: readonly string[]): SwitchFacesConfig {
+  // A cable between two switches is one: both of its ends go.
+  const ends = (all.own ?? []).flatMap((o) => (chosen.includes(o.id) && o.far ? [o.far] : []));
+  const ids = [...chosen, ...ends];
   const own = (all.own ?? []).filter((o) => !ids.includes(o.id));
   const faces = structuredClone(all.faces);
   for (const f of Object.values(faces)) for (const id of ids) if (f?.place) delete f.place[id];

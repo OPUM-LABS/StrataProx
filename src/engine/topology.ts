@@ -62,7 +62,7 @@ import {
   uplinksOf,
 } from './switchFailure.ts';
 import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
-import { peerPairs } from './cables.ts';
+import { peerPairs, plainLinks } from './cables.ts';
 import { rackPlan } from './rackPlan.ts';
 import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
@@ -1129,7 +1129,10 @@ export function buildTopology(
   }
   boxes.push(...switches);
   /** The cables between two switches: of the first two always, of others where they act as one. */
-  const between = swCount === 2 ? [[order[0]!, order[1]!] as [number, number]] : peerPairs(config);
+  const pairs = swCount === 2 ? [[order[0]!, order[1]!] as [number, number]] : peerPairs(config);
+  const byHand = plainLinks(config).map((l) => l.pair).filter((p) => p.every((i) => switchAt.has(i))); // prettier-ignore
+  const sameTwo = (a: [number, number], b: [number, number]) => a.every((i) => b.includes(i));
+  const between = [...pairs, ...byHand].filter((p, i, all) => all.findIndex((x) => sameTwo(x, p)) === i); // prettier-ignore
   const isl = between.map((pair, k) => ({ pair, id: k ? `isl-${k + 1}` : 'isl' }));
   for (const { pair, id } of isl) {
     const [a, b] = pair.map((i) => switchAt.get(i)!).sort((p, q) => p.x - q.x) as [TopoBox, TopoBox]; // prettier-ignore

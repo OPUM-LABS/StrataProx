@@ -410,7 +410,7 @@ function DeviceCables() {
             {
               ...{ key: r.key, count: r.count, cable: r.cable, speed: r.speed },
               ...(r.key === 'oob' ? { kinds: ['copper'] as const } : {}),
-              name: r.use === 'device' ? b.device[r.device!](r.storage ?? '') : b.use[r.use as 'oob' | 'peer'], // prettier-ignore
+              name: r.use === 'device' ? b.device[r.device!](r.storage ?? '') : b.use[r.use as 'oob' | 'peer' | 'link'], // prettier-ignore
             },
           ]
         : [];

@@ -1733,6 +1733,13 @@ export const SwitchItemSchema = z.object({
   on: SwitchIdSchema,
   /** '' = none was given. */
   name: RackNameSchema,
+  /** The device of the project it is, by its key (engine/switchItems.ts); then that says the name. */
+  device: z.string().max(80).optional(),
+  /** `device` is another switch: the entry at the other end of the cable. */
+  far: z
+    .string()
+    .regex(/^port\.\d+$/)
+    .optional(),
   note: z.string().trim().max(120, { error: 'At most 120 characters' }).default(''),
 });
 export type SwitchItem = z.infer<typeof SwitchItemSchema>;

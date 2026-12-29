@@ -1,3 +1,4 @@
+import { itemsAlone } from './switchItems.ts';
 import {
   hasCeph,
   onEthernet,
@@ -333,7 +334,10 @@ export const ownAlone = (
   down: readonly number[] = [switchIndex(item.on)],
 ): boolean =>
   !(config.switchFaces?.own ?? []).some(
-    (x) => x.name !== '' && x.name === item.name && !down.includes(switchIndex(x.on)),
+    (x) =>
+      (x.device !== undefined || item.device !== undefined
+        ? x.device === item.device
+        : x.name !== '' && x.name === item.name) && !down.includes(switchIndex(x.on)),
   );
 
 /** What happens when a switch goes down, or several at once, as with their room. */
@@ -454,7 +458,7 @@ export function simulateSwitchFailure(
     add('info', t.managerDown, true);
 
   // What somebody plugged in besides the plan; one with a cable to another switch goes on.
-  const cutOff = (config.switchFaces?.own ?? []).filter((o) => down.includes(switchIndex(o.on)) && ownAlone(config, o, down)); // prettier-ignore
+  const cutOff = itemsAlone(config, locale).filter((o) => down.includes(switchIndex(o.item.on)) && ownAlone(config, o.item, down)); // prettier-ignore
   const names = [...new Set(cutOff.flatMap((o) => o.name || []))];
   if (names.length > 0) add('warning', t.ownDown(names.join(', '), letter), true);
   const nameless = cutOff.filter((o) => !o.name).length;
