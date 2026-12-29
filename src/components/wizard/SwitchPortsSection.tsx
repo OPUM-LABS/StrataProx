@@ -35,17 +35,23 @@ import { scrollToElement } from '../../lib/scroll.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { APPLE } from '../../lib/platform.ts';
 import { goToField } from '../../lib/focusField.ts';
-import { NIC_SPEED_GBPS } from '../../model/derive.ts';
 import {
   MAX_SWITCH_GROUPS,
   MAX_SWITCH_ITEMS,
   SwitchPortGroupSchema,
+  type ProjectConfig,
   type SwitchId,
   type SwitchPortGroup,
 } from '../../model/schema.ts';
 import { maintenanceOf, switchParts, withSwitchCount } from '../../model/switchEdit.ts';
 import { allSwitches, MAX_SWITCHES, switchId, switchIndex } from '../../model/switches.ts';
-import { goAlong, staysHere, withCablesOn, type Stays } from '../../engine/plugIn.ts';
+import {
+  sameOnOthers,
+  staysHere,
+  withCablesOn,
+  withSameOnOthers,
+  type Stays,
+} from '../../engine/plugIn.ts';
 import {
   onlyVlans,
   planVlans,
@@ -53,6 +59,7 @@ import {
   vlanColorOf,
   type PortVlans,
 } from '../../engine/portVlans.ts';
+import { misfitOf, plugName, type Misfit } from '../../engine/plugs.ts';
 import { withSwitchCopy } from '../../engine/switchCopy.ts';
 import { switchesInOrder, type SwitchPlace } from '../../engine/rackPlan.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
@@ -102,7 +109,10 @@ export function SwitchPortsSection() {
     () => switchFaces(config, plan, servers, locale, true),
     [config, plan, servers, locale],
   );
+  /** What is said about the ports is about these: too few, too slow, or another connector. */
   const short = faces.filter((f) => f.homeless.length > 0);
+  const odd = faces.filter((f) => f.ports.some((p) => p.slow || p.misfit));
+  const about = short.length > 0 ? short : odd.length > 0 ? odd : faces.slice(0, 1);
   const vlans = useMemo(() => portVlans(config, plan, faces), [config, plan, faces]);
   const colorOf = useMemo(() => vlanColorOf(config, plan), [config, plan]);
   /** VLANs whose ports stay bright; empty = all ports do. */
@@ -133,30 +143,42 @@ export function SwitchPortsSection() {
       away.over?.port !== over?.port
     ) {
       const cable = from.cables.find((c) => c.key === now.keys[0])!;
+      const port = over && faces.find((f) => f.id === over.face)?.ports[over.port - 1];
       const to = (over?.face as SwitchId | undefined) ?? faces.find((f) => f.id !== from.id)?.id;
       setAway({
         from: from.id,
         cable,
         over,
-        stays: to ? staysHere(config, plan, cable, to) : null,
+        stays: to && over?.face !== from.id ? staysHere(config, plan, cable, to) : null,
+        misfit: port ? misfitOf(cable.plug, port) : null,
       });
     }
   };
+  const plugWord = (c: Plugged) => plugName(c.plug!, c.speed ?? '1G');
+  const portWord = ({ face, port }: NonNullable<Away['over']>) => {
+    const p = faces.find((f) => f.id === face)!.ports[port - 1]!;
+    return plugName(p.plug, p.speed);
+  };
   /** Said below the pictures, as more can have changed than what was moved. */
-  const [told, setTold] = useState<{ text: string; faces: unknown } | null>(null);
+  const [told, setTold] = useState<Told | null>(null);
   const send = (from: SwitchFace, keys: string[], to: SwitchId, port?: number) => {
     const cable = from.cables.find((c) => c.key === keys[0]);
     if (!cable || staysHere(config, plan, cable, to) !== null) return;
-    const along = goAlong(from, cable).length;
+    const into = port === undefined ? undefined : faces.find((f) => f.id === to)?.ports[port - 1];
+    if (into && misfitOf(cable.plug, into) === 'no') return;
     change(
       (c) => withCablesOn(c, { from: from.id, keys, to, ...(port !== undefined && { port }) }),
       true,
     );
-    const name = along > 0 ? s.portOfAll(cable.port, along + 1) : cableName(cable);
     // Only as long as it is so: another move, or undo, ends it.
+    const now = projectStore.getState().config;
+    const left = keys.length === 1 ? sameOnOthers(from, cable).length : 0;
     setTold({
-      text: s.movedTo(name, titleOf(to)),
-      faces: projectStore.getState().config.switchFaces,
+      text: s.movedTo(keys.length > 1 ? s.cables(keys.length) : cableName(cable), titleOf(to)),
+      config: now,
+      ...(left > 0 && {
+        more: { from: from.id, key: cable.key, to, text: s.alsoOnOthers(cable.port, left) },
+      }),
     });
   };
   const order = useMemo(() => switchesInOrder(config, locale), [config, locale]);
@@ -230,21 +252,37 @@ export function SwitchPortsSection() {
           colorOf={colorOf}
           only={only}
           target={
-            away?.over?.face === f.id ? { port: away.over.port, fits: away.stays === null } : null
+            away?.over?.face === f.id
+              ? { port: away.over.port, fits: away.stays === null && away.misfit !== 'no' }
+              : null
           }
           onAway={(now) => hold(f, now)}
           onSend={(keys, to, port) => send(f, keys, to, port)}
-          marked={short.length > 0 ? short.includes(f) : f === faces[0]}
+          marked={about.includes(f)}
           onMoved={setMoved}
         />
       ))}
       <Outcomes items={outcomes.switches} />
-      {told && told.faces === config.switchFaces && (
+      {told && told.config === config && (
         <p
           role="status"
           className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-sm border border-accent-500 bg-white px-3 py-2 text-sm dark:bg-slate-900"
         >
-          {told.text}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+            {told.text}
+            {told.more && (
+              <Button
+                className="px-2! py-1! text-xs!"
+                onClick={() => {
+                  const { more } = told;
+                  change((c) => withSameOnOthers(c, more!), true);
+                  setTold(null);
+                }}
+              >
+                {told.more.text}
+              </Button>
+            )}
+          </span>
           <Button variant="ghost" className="px-2! py-1! text-xs!" onClick={() => setTold(null)}>
             {s.nameDone}
           </Button>
@@ -253,14 +291,16 @@ export function SwitchPortsSection() {
       <div
         ref={label}
         aria-hidden
-        className={`pointer-events-none fixed top-0 left-0 z-50 max-w-72 rounded-sm border bg-white px-2 py-1 text-xs font-medium dark:bg-slate-950 ${away?.stays ? 'border-red-600 dark:border-red-400' : 'border-accent-500'} ${away ? '' : 'invisible'}`}
+        className={`pointer-events-none fixed top-0 left-0 z-50 max-w-72 rounded-sm border bg-white px-2 py-1 text-xs font-medium dark:bg-slate-950 ${away?.stays || away?.misfit === 'no' ? 'border-red-600 dark:border-red-400' : 'border-accent-500'} ${away ? '' : 'invisible'}`}
       >
         {away &&
           (away.stays
             ? s.stays[away.stays]
-            : away.over
-              ? s.toPort(cableName(away.cable), titleOf(away.over.face), faces.find((f) => f.id === away.over!.face)!.ports[away.over.port - 1]!.label) // prettier-ignore
-              : cableName(away.cable))}
+            : away.misfit === 'no'
+              ? s.noFit(plugWord(away.cable), portWord(away.over!))
+              : away.over
+                ? [s.toPort(cableName(away.cable), titleOf(away.over.face), faces.find((f) => f.id === away.over!.face)!.ports[away.over.port - 1]!.label), away.misfit === 'module' && s.needsModuleHere].filter(Boolean).join(', ') // prettier-ignore
+                : cableName(away.cable))}
       </div>
       {going > 0 && <RemoveSwitches count={going} inUse={inUse} onClose={() => setGoing(0)} />}
       <p aria-live="polite" className="sr-only">
@@ -272,12 +312,21 @@ export function SwitchPortsSection() {
 
 const NO_VLANS: ReadonlySet<string> = new Set();
 
+/** What was moved to another switch, and the rest that could follow. */
+interface Told {
+  text: string;
+  config: ProjectConfig;
+  more?: { from: SwitchId; key: string; to: SwitchId; text: string };
+}
+
 interface AwayTo {
   from: SwitchId;
   cable: Plugged;
   over: Away['over'];
   /** Why it cannot go there. */
   stays: Stays | null;
+  /** What its plug says to the port it is over. */
+  misfit: Misfit | null;
 }
 
 interface Chosen {
@@ -344,10 +393,7 @@ function Face({
   const close = useCallback(() => setChosen(NONE), []);
   const ports = face.ports.filter((p) => chosen.includes(p.number));
   const used = portsInUse(face);
-  // Management ports are RJ45, and fast ports mostly SFP.
-  const needsModule = face.ports.some(
-    (p) => p.cable?.of === 'mgmt' && NIC_SPEED_GBPS[p.speed] >= 10,
-  );
+  const needsModule = face.ports.some((p) => p.cable?.of === 'mgmt' && p.misfit);
   const choose = (n: number, how: Choice) => {
     const range = how === 'range' && last.current !== null;
     if (!range) last.current = n;

@@ -44,12 +44,13 @@ function thirdInUse(c: Config): boolean {
   return (
     [backup.uplink, cluster.qdeviceUplink, storage.sharedUplink].includes('oob') ||
     Object.values(network.portSwitch ?? {}).includes('oob') ||
+    Object.values(network.nodeSwitches ?? {}).some((x) => Object.values(x).includes('oob')) ||
     Object.entries(network.switch.own ?? {}).some(([id, x]) => x.with && (id === 'oob' || x.with === 'oob')) // prettier-ignore
   );
 }
 
 /** The third switch counts as one like the others as soon as it is more than for maintenance. */
-function tidy(c: Config): Config {
+export function tidy(c: Config): Config {
   const { oob, switch: sw } = c.network;
   if (oob.placement !== 'separate') return c;
   if (sw.third && oob.on === 'oob' && !thirdInUse(c))
@@ -177,7 +178,17 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
       return to === null ? [] : [[ref, single && to < 2 ? uplinkOf(to) : switchId(to)] as const];
     }),
   );
+  const nodeSwitches = Object.fromEntries(
+    Object.entries(network.nodeSwitches ?? {}).flatMap(([node, all]) => {
+      const left = Object.entries(all).flatMap(([ref, id]) => {
+        const to = idAt(id);
+        return to === null ? [] : [[ref, to] as const];
+      });
+      return left.length > 0 ? [[node, Object.fromEntries(left)] as const] : [];
+    }),
+  );
   next = withNetwork(next, {
+    ...{ nodeSwitches: Object.keys(nodeSwitches).length > 0 ? nodeSwitches : undefined } as object, // prettier-ignore
     ...{ portSwitch: Object.keys(portSwitch).length > 0 ? portSwitch : undefined } as object, // prettier-ignore
     naming: clean({ ...network.naming, devices: keyed(network.naming.devices) }) as typeof network.naming, // prettier-ignore
   });
@@ -240,7 +251,7 @@ export function switchParts(c: Config, index: number): SwitchPart[] {
   const { network, racks, switchFaces, backup, cluster, storage } = c;
   const face = switchFaces?.faces[id];
   const pick = index < 2 ? uplinkOf(index) : id;
-  const picks = [...Object.values(network.portSwitch ?? {}), backup.uplink, cluster.qdeviceUplink, storage.sharedUplink, ...storage.extra.map((e) => e.uplink?.pick)]; // prettier-ignore
+  const picks = [...Object.values(network.portSwitch ?? {}), ...Object.values(network.nodeSwitches ?? {}).flatMap((x) => Object.values(x)), backup.uplink, cluster.qdeviceUplink, storage.sharedUplink, ...storage.extra.map((e) => e.uplink?.pick)]; // prettier-ignore
   const said: Record<SwitchPart, boolean> = {
     name: !!network.naming.devices?.[key],
     ports: !!face,

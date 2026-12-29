@@ -34,7 +34,7 @@ export function serverParts(c: Config, node: number): ServerPart[] {
     disks:
       has(storage.ceph.nodes, storage.zfs.nodes, storage.local.nodes) ||
       storage.extra.some((e) => has(e.diskNodes)),
-    ports: has(network.nodePorts, network.nodeNicNames),
+    ports: has(network.nodePorts, network.nodeNicNames, network.nodeSwitches),
     cables: Object.values(switchFaces?.faces ?? {}).some((f) =>
       Object.keys(f?.place ?? {}).some((p) => p.startsWith(`${key}/`) || p === `oob/bmc-${node}`),
     ),

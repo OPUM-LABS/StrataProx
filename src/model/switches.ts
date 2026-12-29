@@ -109,14 +109,19 @@ export function pickedIndex(
 export const fitsMaintenance = (config: WithSwitches, speed: NicSpeed): boolean =>
   onlyForMaintenance(config) && NIC_SPEED_GBPS[speed] <= 2.5;
 
-/** The switch each port of a link was given by hand, in their order; null = by nobody. */
+/**
+ * The switch each port of a link was given by hand, in their order; null = by nobody. `node`: as it
+ * is for this server, whose ports can go elsewhere than those of the others.
+ */
 export function pickedFor(
   config: WithSwitches,
   members: readonly { ref: string; speed: NicSpeed }[],
+  node?: number,
 ): (number | null)[] {
+  const own = node === undefined ? undefined : config.network.nodeSwitches?.[String(node)];
   const alone = members.length === 1;
   return members.map(({ ref, speed }) => {
-    const pick = config.network.portSwitch?.[ref];
+    const pick = own?.[ref] ?? config.network.portSwitch?.[ref];
     if (pick === 'oob' && onlyForMaintenance(config))
       return alone && fitsMaintenance(config, speed) ? THIRD_SWITCH : null;
     return !alone && (pick === 'a' || pick === 'b') ? null : pickedIndex(config, pick);
@@ -127,8 +132,9 @@ export function pickedFor(
 export const bondSwitches = (
   config: WithSwitches,
   members: readonly { ref: string; speed: NicSpeed }[],
+  node?: number,
 ): number[] =>
-  pickedFor(config, members).map(
+  pickedFor(config, members, node).map(
     (pick, i) => pick ?? (config.network.switch.redundantSwitches ? i % 2 : 0),
   );
 export const uplinkOf = (index: number): UplinkSwitch =>

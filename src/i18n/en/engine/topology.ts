@@ -189,6 +189,10 @@ export const topology = {
     verdictAll: 'Outage: the whole cluster stands still until the failed part is back.',
     noSpareCable: (host: string, link: string) =>
       `${host}: ${link} is down, as its other port has no cable.`,
+    allOnIt: (host: string, link: string) =>
+      `${host}: ${link} is down, as all of its cables go there.`,
+    ringsOnIt: (host: string) =>
+      `${host}: Corosync has no link left, as all of its cables go there. The server is on its own.`,
     noRingCable: (host: string) =>
       `${host}: Corosync has no link left, as the other port has no cable. The server is on its own.`,
     vmDown: (link: string) => `${link} is down: the VMs lose their network.`,

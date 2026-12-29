@@ -78,7 +78,7 @@ function partsOf(
   places: ReadonlyMap<string, string>,
 ): Part[] {
   const plan = planForNode(config, node, base);
-  const cabling = switchCabling(config, plan);
+  const cabling = switchCabling(config, plan, node);
   const port = (n: PlanNic, sw: number | undefined): TablePort => {
     const iface = facts?.live.ifaces.find((i) => i.name === n.name);
     const noCable = iface?.up === false && isWithoutCable(config, node, n.ref);

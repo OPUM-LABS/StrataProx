@@ -1457,9 +1457,24 @@ export function buildTopology(
   };
   // The cabling the plan prescribes (prep.switches), so the failure simulation is real.
   const cabling = switchCabling(config, plan);
-  const reach = uplinks.map((l) =>
-    switchesOf(l.plan === plan ? cabling : switchCabling(config, l.plan), l.link.name),
-  );
+  // Cables of single servers can go elsewhere: the lane reaches those switches, too.
+  const elsewhere = Object.keys(config.network.nodeSwitches ?? {})
+    .map(Number)
+    .filter((n) => ordered.some((h) => h.index === n))
+    .flatMap((n) =>
+      cablesOf(n).map((c) => ({
+        li: c.li,
+        at: switchCabling(config, c.plan, n)[c.link.name] ?? [],
+      })),
+    );
+  const reach = uplinks.map((l, li) => {
+    const shared = switchesOf(
+      l.plan === plan ? cabling : switchCabling(config, l.plan),
+      l.link.name,
+    );
+    const more = elsewhere.filter((x) => x.li === li).flatMap((x) => x.at);
+    return more.length > 0 ? [...new Set([...shared, ...more])].sort((a, b) => a - b) : shared;
+  });
   const laneXs: number[][] = uplinks.map(() => []);
 
   // ---- The ports of the switches: those of a network together, then the other devices. Only as

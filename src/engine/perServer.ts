@@ -57,19 +57,25 @@ const portsKey = (p: NetworkPlan): string =>
     p.mesh?.ports,
   ]);
 
+/** Where the cables of a server go otherwise than those of the others. */
+const switchesKey = (config: ProjectConfig, node: number | undefined): string =>
+  Object.entries((node && config.network.nodeSwitches?.[String(node)]) || {}).sort(([a], [b]) => a.localeCompare(b)).join(); // prettier-ignore
+
 /** The network plan of the servers, once for those whose ports are alike, by name too. */
 export function portGroups(
   config: ProjectConfig,
   plan: NetworkPlan,
-  /** Those with other ports without a cable are not alike. */
+  /** Those with other ports without a cable, or with cables to other switches, are not alike. */
   byCable = false,
 ): PortGroup[] {
   const cables = byCable ? config.network.noCable : undefined;
-  if (nodesWithOwnNicNames(config).length === 0 && !cables) return [{ hosts: '', node: 1, plan }];
+  const switches = byCable ? config.network.nodeSwitches : undefined;
+  if (nodesWithOwnNicNames(config).length === 0 && !cables && !switches)
+    return [{ hosts: '', node: 1, plan }];
   const groups = new Map<string, { hosts: string[]; node: number; plan: NetworkPlan }>();
   for (const n of allNodes(config)) {
     const own = planForNode(config, n.index, plan);
-    const key = portsKey(own) + (cables?.[String(n.index)]?.join() ?? '');
+    const key = [portsKey(own), cables?.[String(n.index)]?.join(), switchesKey(config, switches && n.index)].join('|'); // prettier-ignore
     const known = groups.get(key);
     if (known) known.hosts.push(n.hostname);
     else groups.set(key, { hosts: [n.hostname], node: n.index, plan: own });
@@ -95,14 +101,19 @@ export interface PortView {
  * server with ports of its own has its own picture; the others share one assignment, but each
  * is shown with the names it has.
  */
-export function portViews(config: ProjectConfig, plan: NetworkPlan): PortView[] {
+export function portViews(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  /** Also apart when only the switches are others. */
+  bySwitch = false,
+): PortView[] {
   const own = new Set(nodesWithOwnPorts(config));
   const nodes = allNodes(config);
   const shared = nodes.filter((n) => !own.has(n.index));
   const views = new Map<string, { node: number; hosts: string[]; plan: NetworkPlan }>();
   for (const n of nodes) {
     const mine = planForNode(config, n.index, plan);
-    const key = own.has(n.index) ? `own ${n.index}` : portsKey(mine);
+    const key = own.has(n.index) ? `own ${n.index}` : portsKey(mine) + (bySwitch ? switchesKey(config, n.index) : ''); // prettier-ignore
     const known = views.get(key);
     if (known) known.hosts.push(n.hostname);
     else views.set(key, { node: n.index, hosts: [n.hostname], plan: mine });

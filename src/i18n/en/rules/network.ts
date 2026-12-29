@@ -140,10 +140,26 @@ export const network = {
   },
   'network.plug-fits': {
     label: 'Every cable fits its port',
-    title: (n: number) =>
-      n === 1 ? '1 RJ45 cable has no port that fits' : `${n} RJ45 cables have no port that fits`,
-    detail:
-      'They are in ports from 25 GbE, which take modules (SFP28, QSFP) only. Send these ports of the servers to a switch that has RJ45 ports, plan ports with RJ45, or choose another cable.',
+    title: (n: number, onlyModules: boolean) =>
+      onlyModules
+        ? n === 1
+          ? '1 cable needs a module at the switch'
+          : `${n} cables need a module at the switch`
+        : n === 1
+          ? '1 cable does not fit its switch port'
+          : `${n} cables do not fit their switch ports`,
+    detail: (no: boolean, module: boolean) =>
+      [
+        no &&
+          'The plug of a DAC or a transceiver does not go into an RJ45 jack, nor RJ45 into a QSFP slot.',
+        module &&
+          'An RJ45 cable goes into an SFP slot only with a copper module (RJ45), one for each. At 10 GbE it gets warm and reaches about 30 m, and not every switch takes one: ask its maker.',
+        'Put the cable into another port, choose another cable at the server ports or on the card of the switch port, or correct the connector of the switch port in its picture.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    item: (face: string, port: string, has: string, takes: string) =>
+      `${has} into ${takes}: ${face}, port ${port}`,
   },
   'spof.single-router': {
     label: 'The way to the internet is there twice',
@@ -195,6 +211,8 @@ export const network = {
         .join(', '),
     detail: (fences: boolean) =>
       `There are two switches, but these links are a single port to one of them. If that switch fails, this traffic stops on every server${fences ? ', and without Corosync HA restarts all servers at once' : ''}. Give each of these links a second port of the same speed, or move the network to two ports that work together.`,
+    detailApart:
+      'On these servers all cables of the link go to one switch, unlike on the others. If that switch fails, this traffic stops there. Plug one of the cables into another switch.',
   },
   'network.management-one-switch': {
     label: 'The web interface survives the loss of a switch',

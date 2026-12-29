@@ -44,7 +44,7 @@ export function plugsOf(
   neighbours: readonly Neighbour[],
 ): Plug[] {
   const plan = planForNode(config, node, base);
-  const cabling = switchCabling(config, plan);
+  const cabling = switchCabling(config, plan, node);
   return neighbours.flatMap((n) => {
     const link = plan.links.find((l) => l.members.some((m) => m.name === n.nic));
     const planned = link && cabling[link.name]?.[link.members.findIndex((m) => m.name === n.nic)];

@@ -4,7 +4,7 @@ import { isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
-import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
+import { planForNode, planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
@@ -20,6 +20,7 @@ import {
 import { canVlan, letterOf, networkSwitches, switchId } from '../../model/switches.ts';
 import { oobPlan } from '../oobPlan.ts';
 import { roomLinkGap, roomLinks } from '../roomLinks.ts';
+import { plugName } from '../plugs.ts';
 import { cableName, slowLinks, slowPorts, switchFaces } from '../switchFaces.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -154,17 +155,34 @@ export const networkRules: Rule[] = [
     docs: DOCS.bond,
     evaluate: ({ config, d, t }) => {
       if (switchCount(config) < 2 || d.totalNics < 2) return null;
-      const single = singleSwitchLinks(config, planNetwork(config));
-      if (!single.length) return null;
+      const plan = planNetwork(config);
+      const single = singleSwitchLinks(config, plan);
+      // On single servers whose cables go elsewhere than those of the others.
+      const apart = allNodes(config).flatMap((n) =>
+        config.network.nodeSwitches?.[String(n.index)]
+          ? singleSwitchLinks(config, planForNode(config, n.index, plan), n.index)
+              .filter((l) => !single.some((s) => s.link === l.link))
+              .map((l) => ({ ...l, host: n.hostname }))
+          : [],
+      );
+      if (!single.length && !apart.length) return null;
       const x = t.network['spof.single-uplink'];
-      const links = single.map((l) => `${l.link} (${x.what(l.traffic)})`).join(', ');
+      const links = [
+        ...single.map((l) => `${l.link} (${x.what(l.traffic)})`),
+        ...apart.map((l) => `${l.host} ${l.link} (${x.what(l.traffic)})`),
+      ].join(', ');
       return {
         severity: 'warning',
         title: x.title(links),
-        detail: x.detail(
-          config.cluster.haRequired && single.some((l) => l.traffic.includes('corosync')),
-        ),
-        inputs: { links: single.map((l) => l.link).join(', '), redundantSwitches: true },
+        detail: single.length
+          ? x.detail(config.cluster.haRequired && single.some((l) => l.traffic.includes('corosync'))) // prettier-ignore
+          : x.detailApart,
+        inputs: {
+          links: [...single.map((l) => l.link), ...apart.map((l) => `${l.host} ${l.link}`)].join(
+            ', ',
+          ),
+          redundantSwitches: true,
+        },
       };
     },
   },
@@ -816,24 +834,29 @@ export const networkRules: Rule[] = [
     },
   },
   {
-    // The plug decides: a fibre port takes no RJ45 without a module.
+    // The plug decides: a jack takes no SFP plug, and a slot an RJ45 cable only with a module.
     id: 'network.plug-fits',
     category: 'network',
     step: 'network',
-    field: 'network.portLayout',
+    field: 'network.switch.portsPerSwitch',
     docs: DOCS.bond,
     evaluate: ({ config, t, locale }) => {
       if (!config.switchFaces) return undefined;
       const wrong = switchFaces(config, planNetwork(config), {}, locale).flatMap((f) =>
-        f.ports.filter((p) => p.noPlug).map((p) => ({ face: f.title, cable: cableName(p.cable!) })),
+        f.ports.flatMap((p) => {
+          const { cable, misfit } = p;
+          if (!cable || !misfit) return [];
+          const has = plugName(cable.plug!, cable.speed ?? p.speed);
+          return [{ misfit, has, port: p.label, takes: plugName(p.plug, p.speed), face: f.title, cable: cableName(cable) }]; // prettier-ignore
+        }),
       );
       if (wrong.length === 0) return null;
       const r = t.network['network.plug-fits'];
       return {
-        severity: 'warning',
-        title: r.title(wrong.length),
-        detail: r.detail,
-        items: wrong.map((w) => ({ name: w.cable, note: w.face })),
+        severity: wrong.some((w) => w.misfit === 'no') ? 'critical' : 'warning',
+        title: r.title(wrong.length, wrong.every((w) => w.misfit === 'module')), // prettier-ignore
+        detail: r.detail(wrong.some((w) => w.misfit === 'no'), wrong.some((w) => w.misfit === 'module')), // prettier-ignore
+        items: wrong.map((w) => ({ name: w.cable, note: r.item(w.face, w.port, w.has, w.takes) })),
         inputs: { cables: wrong.map((w) => w.cable).join('|') },
       };
     },

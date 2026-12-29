@@ -62,7 +62,7 @@ export function liveLooks(
     disks[node] = own.disks.filter((x) => x.transport !== 'usb' && x.sizeBytes > 0).length;
     if (!cabled || down) continue;
     const mineToo = planForNode(config, node, plan);
-    const cabling = switchCabling(config, mineToo);
+    const cabling = switchCabling(config, mineToo, node);
     const names = namedNics(config, node);
     for (const link of uplinksOf(mineToo))
       link.members.forEach((m, i) => {

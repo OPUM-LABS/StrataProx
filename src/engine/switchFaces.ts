@@ -6,15 +6,24 @@ import { deviceName } from '../model/naming.ts';
 import {
   MAX_ITEM_NAME,
   NIC_SPEEDS,
+  type CableKind,
   type NicSpeed,
   type ProjectConfig,
   type SwitchFacesConfig,
   type SwitchId,
   type SwitchItem,
+  type SwitchPlug,
   type SwitchPortGroup,
 } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
-import { cableRuns, deviceCables, PEER_CABLES, peerPairs, portCable } from './cables.ts';
+import {
+  cableRuns,
+  deviceCables,
+  type CableRun,
+  PEER_CABLES,
+  peerPairs,
+  portCable,
+} from './cables.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { readPlugs } from './cabling.ts';
 import { deviceLabel } from './deviceList.ts';
@@ -23,6 +32,7 @@ import { switchesInOrder } from './rackPlan.ts';
 import { planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { deviceSwitches } from './switchFailure.ts';
+import { misfitOf, onlySlots, plugName, plugOf, usualPlug, type Misfit } from './plugs.ts';
 import { deviceOfItem } from './switchItems.ts';
 import { allSwitches, indexOfKey, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { allRows, deviceVlan, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
@@ -47,8 +57,10 @@ export interface Plugged {
   port: string;
   /** null = of an own device, which goes anywhere. */
   speed: NicSpeed | null;
-  /** Ends in RJ45. */
-  copper?: boolean;
+  /** What it ends in; missing = nobody knows, as of an own device. */
+  plug?: SwitchPlug;
+  /** Of a device beside the servers, or between two switches: chosen on the card of its port. */
+  order?: { key: string; kind: CableKind; chosen: boolean };
   /** VLANs and LACP, for what the plan sets up on the port. */
   row?: SwitchPortRow;
   note: string;
@@ -70,8 +82,9 @@ export interface FacePort {
   cable: Plugged | null;
   /** The port is slower than what is plugged in. */
   slow: boolean;
-  /** An RJ45 cable in a port that takes modules only. */
-  noPlug: boolean;
+  plug: SwitchPlug;
+  /** The cable has another plug. */
+  misfit: Misfit | null;
 }
 
 export interface SwitchFace {
@@ -113,6 +126,7 @@ function portNumber(read: string): { name: string; number: number } | null {
 function portsOf(
   groups: readonly SwitchPortGroup[],
   speeds: Record<string, NicSpeed> = {},
+  plugs: Record<string, SwitchPlug> = {},
 ): FacePort[] {
   const out: FacePort[] = [];
   let plain = 0;
@@ -121,7 +135,9 @@ function portsOf(
       const label = g.name ? `${g.name}${i}` : String(++plain);
       const short = g.name ? String(i) : label;
       const number = out.length + 1;
-      out.push({ number, label, short, speed: speeds[number] ?? g.speed, group, cable: null, slow: false, noPlug: false }); // prettier-ignore
+      const speed = speeds[number] ?? g.speed;
+      const plug = onlySlots(speed) ? 'sfp' : (plugs[number] ?? usualPlug(speed, g.name));
+      out.push({ number, label, short, speed, plug, group, cable: null, slow: false, misfit: null }); // prettier-ignore
     }
   });
   return out;
@@ -176,11 +192,11 @@ export function suggestedGroups(cables: readonly Plugged[]): SwitchPortGroup[] {
 export const switchItemName = (o: SwitchItem, locale: Locale): string =>
   o.name || MESSAGES[locale].engine.switchFaces.other;
 
-/** The cable of a server's port ends in RJ45. */
-const isCopper = (config: ProjectConfig, row: SwitchPortRow): boolean => {
+/** What the cable of a server's port ends in. */
+const plugOfRow = (config: ProjectConfig, row: SwitchPortRow): SwitchPlug => {
   const nic = namedNics(config, row.node).find((x) => x.name === row.port);
   const ref = nic ? `${nic.group}.${nic.position}` : '';
-  return portCable(config, ref, row.speed, row.node).kind === 'copper';
+  return plugOf(portCable(config, ref, row.speed, row.node).kind);
 };
 
 /** Every cable by the switch it goes to. */
@@ -199,6 +215,15 @@ function cablesOf(
   const at = (index: number) => switchId(there.includes(index) ? index : 0);
   const nameOf = (key: string) => deviceName(config, key) ?? deviceLabel(config, key, locale);
 
+  const router = deviceCables(config, plan).find((r) => r.device === 'router');
+  const ofRun = ({
+    key,
+    cable: { kind },
+  }: Pick<CableRun, 'key' | 'cable'>): Pick<Plugged, 'plug' | 'order'> => ({
+    // prettier-ignore
+    plug: plugOf(kind),
+    order: { key: key!, kind, chosen: config.order?.cables?.[key!]?.kind !== undefined },
+  });
   const { plugs, order } = readPlugs(config, plan, servers);
   const portPlan = switchPortPlan(config, plan, locale, true);
   for (const row of portPlan.management)
@@ -214,7 +239,7 @@ function cablesOf(
       add(at(sw.index), {
         ...{ key: row.key, of: row.node === 0 ? 'device' : 'server', device: row.host },
         ...{ port: row.port, speed: row.speed, row, read: told?.port ?? '' },
-        copper: row.node > 0 && isCopper(config, row),
+        ...(row.node > 0 ? { plug: plugOfRow(config, row) } : router && ofRun(router)), // prettier-ignore
       });
     }
 
@@ -241,6 +266,7 @@ function cablesOf(
       const network = networkOf(run);
       add(at(index), {
         ...{ key: `${run.key}/${i + 1}`, of: 'device', device, port, speed: run.speed },
+        ...ofRun(run),
         ...(network && {
           row: {
             ...{
@@ -267,7 +293,7 @@ function cablesOf(
       device: p.device,
       port: p.port,
       speed: '1G',
-      copper: true,
+      plug: 'rj45',
     });
   for (const i of there) oobOnSwitch(oob, i).forEach((p) => mgmt(at(i), p));
   if (onlyForMaintenance(config))
@@ -284,6 +310,7 @@ function cablesOf(
         for (let k = 1; k <= PEER_CABLES; k++)
           add(at(i), {
             ...{ key: `peer/${from[side]! + k}`, of: 'peer', speed: peer.speed },
+            ...ofRun(peer),
             port: t.cable(k),
             far: { on: at(other), key: `peer/${from[1 - side]! + k}` },
             device: deviceName(config, switchKey(other)) ?? names.switchName(letterOf(config, other), false), // prettier-ignore
@@ -310,7 +337,10 @@ function cablesOf(
 function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined {
   const free = ports.filter((p) => !p.cable);
   const want = c.speed === null ? 0 : NIC_SPEED_GBPS[c.speed];
-  const fits = free.filter((p) => NIC_SPEED_GBPS[p.speed] >= want);
+  const fast = free.filter((p) => NIC_SPEED_GBPS[p.speed] >= want);
+  // Where its plug goes in, else where a module helps.
+  const by = [null, 'module'].map((m) => fast.filter((p) => misfitOf(c.plug, p) === m));
+  const fits = by.find((list) => list.length > 0) ?? fast;
   const least = Math.min(...fits.map((p) => NIC_SPEED_GBPS[p.speed]));
   const same = fits.filter((p) => NIC_SPEED_GBPS[p.speed] === least);
   return c.of === 'peer' ? same.at(-1) : same[0];
@@ -343,13 +373,19 @@ export function switchFaces(
     const key = switchKey(index);
     const label = deviceLabel(config, key, locale);
     const name = deviceName(config, key);
-    const ports = portsOf(set?.groups ?? [], set?.speeds);
+    const guessed = suggest && !told;
+    const ports = portsOf(set?.groups ?? [], set?.speeds, set?.plugs);
     const homeless: Plugged[] = [];
     const differs: SwitchFace['differs'] = [];
     const put = (p: FacePort | undefined | null, c: Plugged): boolean => {
       if (!p || p.cable) return false;
       p.cable = c;
-      p.noPlug = c.copper === true && NIC_SPEED_GBPS[p.speed] >= 25;
+      // Nobody said which cable the device has: it is one that goes into the port.
+      if (c.of === 'device' && c.order && !c.order.chosen && c.plug === 'sfp' && p.plug === 'rj45')
+        p.cable = c = { ...c, plug: 'rj45', order: { ...c.order, kind: 'copper' } };
+      // Suggested ports are as their cables need them.
+      if (guessed && c.plug && !onlySlots(p.speed)) p.plug = c.plug;
+      p.misfit = misfitOf(c.plug, p);
       p.slow = c.speed !== null && NIC_SPEED_GBPS[p.speed] < NIC_SPEED_GBPS[c.speed];
       return true;
     };
@@ -365,7 +401,7 @@ export function switchFaces(
       for (const { c } of byNeed) if (!put(freePort(ports, c), c)) homeless.push(c);
       // Its port gets free only now, so that every other cable stays where it is.
       for (const p of ports)
-        if (p.cable && isMissing(p.cable)) Object.assign(p, { cable: null, slow: false, noPlug: false }); // prettier-ignore
+        if (p.cable && isMissing(p.cable)) Object.assign(p, { cable: null, slow: false, misfit: null }); // prettier-ignore
       const waiting = homeless.splice(0).filter((c) => !isMissing(c));
       homeless.push(...waiting.filter((c) => !put(freePort(ports, c), c)));
       for (const p of ports) {
@@ -379,7 +415,7 @@ export function switchFaces(
       cables: cables.filter((c) => !isMissing(c)),
       noCable: cables.filter(isMissing),
       ...{ groups: set?.groups ?? [], ports, homeless, byUser: set?.place !== undefined, differs },
-      guessed: suggest && !told,
+      guessed,
       oneRow: set?.oneRow === true,
       fromBelow: set?.fromBelow === true && !set.oneRow,
     };
@@ -433,12 +469,23 @@ const withFace = (
   return { ...all, faces: { ...all?.faces, [id]: face } };
 };
 
+/** The connectors that are not the usual ones. */
+function plugsOf(
+  ports: readonly Pick<FacePort, 'number' | 'speed' | 'plug' | 'group'>[],
+  groups: readonly SwitchPortGroup[],
+): Record<string, SwitchPlug> | undefined {
+  const other = ports.filter((p) => p.plug !== usualPlug(p.speed, groups[p.group]?.name));
+  return other.length > 0 ? Object.fromEntries(other.map((p) => [p.number, p.plug])) : undefined;
+}
+
 /** What is said about the switches, with the ports of this one as they are drawn. */
 export const withDrawn = (
   all: SwitchFacesConfig | undefined,
   face: SwitchFace,
 ): SwitchFacesConfig =>
-  all?.faces[face.id] ? all : withFace(all, face.id, { groups: face.groups });
+  all?.faces[face.id]
+    ? all
+    : withFace(all, face.id, { groups: face.groups, plugs: plugsOf(face.ports, face.groups) });
 
 /** The cables are plugged in as they are drawn: the proposal stays as it is. */
 export const asDrawn = (all: SwitchFacesConfig, face: SwitchFace): SwitchFacesConfig =>
@@ -517,6 +564,7 @@ export function withGroups(
     return group < 0 ? undefined : next.filter((x) => x.group === group)[at]?.number;
   };
   const speeds: Record<string, NicSpeed> = {};
+  const plugs: Record<string, SwitchPlug> = {};
   const place: Record<string, number> = {};
   for (const p of face.ports) {
     const to = now(p);
@@ -524,11 +572,17 @@ export function withGroups(
     // One that had the speed of its group takes the new one.
     if (p.speed !== face.groups[p.group]!.speed && p.speed !== next[to - 1]!.speed)
       speeds[to] = p.speed;
+    const before = usualPlug(p.speed, face.groups[p.group]!.name);
+    // A group with another name says itself what it has.
+    const then = next[to - 1]!;
+    if (p.plug !== before && usualPlug(then.speed, groups[then.group]!.name) === before)
+      plugs[to] = p.plug;
     if (p.cable) place[p.cable.key] = to;
   }
   return withFace(all, face.id, {
     groups,
     speeds: Object.keys(speeds).length > 0 ? speeds : undefined,
+    plugs: Object.keys(plugs).length > 0 ? plugs : undefined,
     ...(face.byUser ? { place } : {}),
   });
 }
@@ -570,7 +624,11 @@ export function withPortsLike(
       .map((p) => [String(p.number), p.speed]),
   );
   const own = Object.keys(speeds).length > 0 ? speeds : undefined;
-  return withRows(withFace(next, face.id, { speeds: own }), face.id, rowsOf(other));
+  return withRows(
+    withFace(next, face.id, { speeds: own, plugs: plugsOf(other.ports, other.groups) }),
+    face.id,
+    rowsOf(other),
+  );
 }
 /** Another speed for these ports. */
 export function withPortSpeed(
@@ -589,6 +647,18 @@ export function withPortSpeed(
     speeds: Object.keys(speeds).length > 0 ? speeds : undefined,
     place: placesOf(face),
   });
+}
+
+/** Another connector for these ports: a jack, or a slot. */
+export function withPortPlug(
+  all: SwitchFacesConfig | undefined,
+  face: SwitchFace,
+  ports: readonly FacePort[],
+  plug: SwitchPlug,
+): SwitchFacesConfig {
+  const chosen = new Set(ports.map((p) => p.number));
+  const next = face.ports.map((p) => (chosen.has(p.number) ? { ...p, plug } : p));
+  return withFace(all, face.id, { plugs: plugsOf(next, face.groups), place: placesOf(face) });
 }
 
 /** How the ports stand: in pairs with the first one above or below, or all beside each other. */
@@ -616,7 +686,7 @@ export const startedOver = (
   face: SwitchFace,
 ): SwitchFacesConfig =>
   withFace(all, face.id, {
-    ...{ groups: suggestedGroups(face.cables), speeds: undefined, place: undefined },
+    ...{ groups: suggestedGroups(face.cables), speeds: undefined, plugs: undefined, place: undefined }, // prettier-ignore
     ...{ oneRow: undefined, fromBelow: undefined },
   });
 
@@ -777,12 +847,23 @@ export const speedsOf = (face: SwitchFace): { speed: NicSpeed; count: number }[]
     count: face.ports.filter((p) => p.speed === speed).length,
   })).filter((x) => x.count > 0);
 
+/** The same with their connectors: `8 × 1 GbE RJ45`, `4 × 10 GbE SFP+`. */
+export const portKinds = (
+  face: SwitchFace,
+): { speed: NicSpeed; plug: SwitchPlug; count: number }[] =>
+  NIC_SPEEDS.flatMap((speed) =>
+    (['rj45', 'sfp'] as const).map((plug) => ({
+      ...{ speed, plug },
+      count: face.ports.filter((p) => p.speed === speed && p.plug === plug).length,
+    })),
+  ).filter((x) => x.count > 0);
+
 /** For a table: every port with something in it, and the free ones between them as one row. */
 export function portRows(face: SwitchFace): { from: FacePort; to: FacePort }[] {
   const out: { from: FacePort; to: FacePort }[] = [];
   for (const p of face.ports) {
     const row = out.at(-1);
-    const same = row && !row.to.cable && row.to.group === p.group && row.to.speed === p.speed;
+    const same = row && !row.to.cable && row.to.group === p.group && row.to.speed === p.speed && row.to.plug === p.plug; // prettier-ignore
     if (!p.cable && same) row.to = p;
     else out.push({ from: p, to: p });
   }
@@ -899,8 +980,8 @@ export function switchSvg(face: SwitchFace, locale: Locale = 'en', vlans?: VlanP
     text(x + 14, y + 9, 10, label, ' fill="#52525b"');
     x += 34 + label.length * 5.4;
   };
-  for (const { speed, count } of speedsOf(face))
-    entry(`fill="${SPEED_COLOR[speed].light}"`, `${count} × ${M.common.num(NIC_SPEED_LABEL[speed])}`); // prettier-ignore
+  for (const { speed, plug, count } of portKinds(face))
+    entry(`fill="${SPEED_COLOR[speed].light}"`, `${count} × ${M.common.num(NIC_SPEED_LABEL[speed])} ${plugName(plug, speed)}`); // prettier-ignore
   if (face.ports.some((p) => p.cable?.of === 'own'))
     entry('fill="#ffffff" stroke="#71717a" stroke-dasharray="3 2"', t.own);
   if (vlans && vlans.list.length > 0) {

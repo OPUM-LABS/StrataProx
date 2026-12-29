@@ -1,3 +1,4 @@
+import { switchFaces } from './switchFaces.ts';
 import { ownModels, serverLine, SERVERS_LINE } from '../model/hardware.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { DiskSet, SsdClass } from '../model/schema.ts';
@@ -460,6 +461,15 @@ export function billOfMaterials(
     const module = transceiver(kind, run.speed);
     if (module) optics(module, 2 * run.count, t.transceiverReason);
   }
+  // An RJ45 cable in a slot of a switch: the module goes there.
+  if (config.switchFaces)
+    for (const f of switchFaces(config, plan, {}, locale))
+      for (const p of f.ports)
+        if (p.misfit === 'module') {
+          const at = p.cable?.speed === '10G' ? '10G' : '1G';
+          const name = `${MODULE[at]} RJ45 (${at === '10G' ? '10GBASE-T' : '1000BASE-T'})`;
+          optics(name, 1, t.copperModuleReason);
+        }
   const fabrics = fibreChannel(config);
   // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.
   for (const p of planStorages(config).filter(onHba)) {

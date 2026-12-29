@@ -134,6 +134,7 @@ export function renumberServers(config: ProjectConfig, order: readonly number[])
   if (network.nodePorts) network.nodePorts = turn(network.nodePorts)!;
   if (network.nodeNicNames) network.nodeNicNames = turn(network.nodeNicNames)!;
   if (network.noCable) network.noCable = turn(network.noCable)!;
+  if (network.nodeSwitches) network.nodeSwitches = turn(network.nodeSwitches)!;
   if (next.racks)
     next.racks = racksWith(next.racks, (n) => {
       const at = order.indexOf(n);
@@ -184,6 +185,7 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   if (network.nodePorts) network.nodePorts = keep(network.nodePorts);
   if (network.nodeNicNames) network.nodeNicNames = keep(network.nodeNicNames);
   if (network.noCable) network.noCable = keep(network.noCable);
+  if (network.nodeSwitches) network.nodeSwitches = keep(network.nodeSwitches);
   network.naming.own = keep(network.naming.own);
   // A later server with the number must not come with them. A storage that was only there is gone.
   if (storage.zfs.nodes) storage.zfs.nodes = keep(storage.zfs.nodes);

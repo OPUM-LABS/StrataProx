@@ -117,12 +117,25 @@ export const network: Translation<typeof en> = {
   },
   'network.plug-fits': {
     label: 'Jedes Kabel passt in seinen Port',
-    title: (n) =>
-      n === 1
-        ? '1 RJ45-Kabel hat keinen passenden Port'
-        : `${n} RJ45-Kabel haben keinen passenden Port`,
-    detail:
-      'Sie stecken in Ports ab 25 GbE, die nur Module aufnehmen (SFP28, QSFP). Führe diese Ports der Server zu einem Switch mit RJ45-Ports, plane Ports mit RJ45, oder wähle ein anderes Kabel.',
+    title: (n, onlyModules) =>
+      onlyModules
+        ? n === 1
+          ? '1 Kabel braucht ein Modul am Switch'
+          : `${n} Kabel brauchen ein Modul am Switch`
+        : n === 1
+          ? '1 Kabel passt nicht in seinen Switch-Port'
+          : `${n} Kabel passen nicht in ihre Switch-Ports`,
+    detail: (no, module) =>
+      [
+        no &&
+          'Der Stecker eines DAC oder eines Transceivers passt nicht in eine RJ45-Buchse, und RJ45 nicht in einen QSFP-Schacht.',
+        module &&
+          'Ein RJ45-Kabel passt nur mit einem Kupfermodul (RJ45) in einen SFP-Schacht, eines pro Kabel. Bei 10 GbE wird es warm und reicht etwa 30 m, und nicht jeder Switch nimmt eines: Frag den Hersteller.',
+        'Steck das Kabel in einen anderen Port, wähle bei den Server-Ports oder auf der Karte des Switch-Ports ein anderes Kabel, oder korrigiere den Anschluss des Switch-Ports in seinem Bild.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    item: (face, port, has, takes) => `${has} in ${takes}: ${face}, Port ${port}`,
   },
   'spof.single-router': {
     label: 'Den Weg ins Internet gibt es zweimal',
@@ -174,6 +187,8 @@ export const network: Translation<typeof en> = {
         .join(', '),
     detail: (fences) =>
       `Es gibt zwei Switches, aber diese Links sind ein einzelner Port an einem davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Jedem dieser Links einen zweiten Port gleicher Geschwindigkeit geben oder das Netz auf zwei Ports verschieben, die zusammen arbeiten.`,
+    detailApart:
+      'Auf diesen Servern gehen alle Kabel des Links an einen Switch, anders als auf den übrigen. Fällt dieser Switch aus, steht dieser Verkehr dort still. Eines der Kabel an einen anderen Switch stecken.',
   },
   'network.management-one-switch': {
     label: 'Die Weboberfläche übersteht den Ausfall eines Switches',

@@ -29,6 +29,7 @@ import { PortPicture } from './PortPicture.tsx';
 import { PortsTable } from './PortsTable.tsx';
 import { useNetworkTable } from './useNetworkTable.ts';
 import { nicNamesGiven } from './sectionInfos.ts';
+import { RowCable } from './RowCable.tsx';
 import { StorageTraffic } from './StorageTraffic.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -118,6 +119,7 @@ export function PortsSection() {
                     </option>
                   ))}
                 </select>
+                <RowCable index={i} group={group} />
                 {(NIC_SPEED_GBPS[group.speed] >= RDMA_GBPS || group.rdma) && (
                   <label
                     className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400"

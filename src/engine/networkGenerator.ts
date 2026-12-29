@@ -215,8 +215,8 @@ export function planNetwork(
 
   // A bond somebody put on other switches: they say whether it can use all its links at once.
   for (const l of links) {
-    if (l.kind !== 'bond' || pickedFor(config, l.members).every((i) => i === null)) continue;
-    const able = lacpAcross(config, bondSwitches(config, l.members));
+    if (l.kind !== 'bond' || pickedFor(config, l.members, node).every((i) => i === null)) continue;
+    const able = lacpAcross(config, bondSwitches(config, l.members, node));
     if (l.bondMode === '802.3ad' && !able) l.bondMode = 'active-backup';
     else if (able && !network.portLayout) l.bondMode = '802.3ad';
   }
@@ -918,5 +918,9 @@ export function roleLabel(role: TrafficRole, locale: Locale = 'en'): string {
 export function planForNode(config: ProjectConfig, node: number, base: NetworkPlan): NetworkPlan {
   if (config.network.nodePorts?.[String(node)]) return planNetwork(config, node);
   const own = nodeNicNames(config, node);
-  return own?.some((g) => g.some((name) => name !== '')) ? planNetwork(config, node) : base;
+  if (own?.some((g) => g.some((name) => name !== ''))) return planNetwork(config, node);
+  if (!config.network.nodeSwitches?.[String(node)]) return base;
+  // Its cables go elsewhere: another plan only where its bonds cannot work like the others then.
+  const mine = planNetwork(config, node);
+  return mine.links.every((l, i) => l.bondMode === base.links[i]?.bondMode) ? base : mine;
 }

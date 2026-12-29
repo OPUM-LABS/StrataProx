@@ -3,11 +3,10 @@ import { NIC_SPEED_GBPS } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig, SwitchFacesConfig, SwitchId } from '../model/schema.ts';
 import { withUplink } from '../model/storageEdit.ts';
-import { withPortsOn, withThirdLikeOthers } from '../model/switchEdit.ts';
-import { fitsMaintenance, networkSwitches, onlyForMaintenance, switchIndex, switchKey, THIRD_SWITCH, uplinkOf } from '../model/switches.ts'; // prettier-ignore
+import { networkSwitches, switchIndex, switchKey, uplinkOf } from '../model/switches.ts'; // prettier-ignore
 import { deviceCables } from './cables.ts';
-import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
-import { switchCabling, uplinksOf } from './switchFailure.ts';
+import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { withPortOnAll, withServerPortOn } from './serverCabling.ts';
 import { asDrawn, cableName, switchFaces, withCableAt, withDrawn, withItem, type FacePort, type Plugged, type SwitchFace } from './switchFaces.ts'; // prettier-ignore
 import { devicesThere, otherSwitches, type DeviceHere } from './switchItems.ts';
 
@@ -188,18 +187,30 @@ const portOfServer = (key: string) => {
   return m && { node: Number(m[1]), ref: m[2]! };
 };
 
-/** The cables of other servers that go along: a port goes to the same switch on each of them. */
-export const goAlong = (from: SwitchFace, cable: Plugged): Plugged[] => {
+/** The same port of the other servers, as long as their cables are still on this switch. */
+export const sameOnOthers = (from: SwitchFace, cable: Plugged): Plugged[] => {
   const at = portOfServer(cable.key);
   return at
     ? from.cables.filter((c) => c.key !== cable.key && portOfServer(c.key)?.ref === at.ref)
     : [];
 };
 
+/** They go where this one went; StrataProx finds their ports. */
+export function withSameOnOthers(
+  c: ProjectConfig,
+  { from, key, to }: { from: SwitchId; key: string; to: SwitchId },
+): ProjectConfig {
+  const at = portOfServer(key);
+  const faces = drawnNow(c);
+  const [a, b] = [from, to].map((id) => faces.find((f) => f.id === id));
+  if (!at || !a || !b) return c;
+  const drawn = asDrawn(withDrawn(asDrawn(withDrawn(c.switchFaces, a), a), b), b);
+  return withPortOnAll({ ...c, switchFaces: drawn }, at.node, at.ref);
+}
+
 /** The cable goes to this switch; which port, StrataProx decides. */
 function onSwitch(
   c: ProjectConfig,
-  plan: NetworkPlan,
   from: SwitchFace,
   cable: Plugged,
   to: SwitchFace,
@@ -212,26 +223,16 @@ function onSwitch(
     const faces = without(withDrawn(c.switchFaces, to), from, cable.key);
     return { ...next, switchFaces: { ...next.switchFaces!, faces: faces.faces } };
   }
-  const own = planForNode(c, server.node, plan);
-  const link = uplinksOf(own).find((l) => l.members.some((m) => m.ref === server.ref));
-  if (!link) return c;
-  const slow = link.members.length === 1 && fitsMaintenance(c, link.members[0]!.speed);
-  const like = index === THIRD_SWITCH && onlyForMaintenance(c) && !slow ? withThirdLikeOthers(c) : c; // prettier-ignore
-  // The other ports of the bond stay where they are.
-  const switches = (switchCabling(c, own)[link.name] ?? []).map((s, i) =>
-    link.members[i]!.ref === server.ref ? index : s,
-  );
-  let faces = withDrawn(c.switchFaces, to);
-  for (const k of [cable, ...goAlong(from, cable)]) faces = without(faces, from, k.key);
-  return { ...withPortsOn(like, link.members, switches), switchFaces: faces };
+  const faces = without(withDrawn(c.switchFaces, to), from, cable.key);
+  return { ...withServerPortOn(c, server.node, server.ref, index), switchFaces: faces };
 }
 
 const drawnNow = (c: ProjectConfig) => switchFaces(c, planNetwork(c), {}, 'en', true);
 
 /**
  * These cables go to another switch: the first one into this port, the others beside it as they
- * were. Without a port, StrataProx finds one. What was in the way looks for another port there. A
- * port of a server moves on all servers.
+ * were. Without a port, StrataProx finds one. What was in the way looks for another port there. Of a
+ * server only this cable moves, not the same port of the others.
  */
 export function withCablesOn(
   c: ProjectConfig,
@@ -252,9 +253,8 @@ export function withCablesOn(
     const faces = drawnNow(next);
     const [a, b] = [from, to].map((id) => faces.find((f) => f.id === id));
     const cable = a?.cables.find((x) => x.key === key);
-    // One of the same port of the servers has come along already.
     if (!a || !b || !cable) continue;
-    next = onSwitch(next, planNetwork(next), a, cable, b);
+    next = onSwitch(next, a, cable, b);
   }
   if (port === undefined) return next;
   for (const key of goes) {

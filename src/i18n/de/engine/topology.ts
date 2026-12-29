@@ -189,6 +189,9 @@ export const topology: Translation<typeof en> = {
     },
     verdictAll: 'Ausfall: Der ganze Cluster steht still, bis das ausgefallene Teil wieder läuft.',
     noSpareCable: (host, link) => `${host}: ${link} ist weg, denn der andere Port hat kein Kabel.`,
+    allOnIt: (host, link) => `${host}: ${link} ist weg, denn alle seine Kabel gehen dorthin.`,
+    ringsOnIt: (host) =>
+      `${host}: Corosync hat keinen Link mehr, denn alle seine Kabel gehen dorthin. Der Server steht allein da.`,
     noRingCable: (host) =>
       `${host}: Corosync hat keinen Link mehr, denn der andere Port hat kein Kabel. Der Server steht allein da.`,
     vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,

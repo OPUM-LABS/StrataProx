@@ -17,6 +17,7 @@ import type { NetworkPlan, PlanNic } from '../../engine/networkGenerator.ts';
 import { laneState, linkGbps, portLanes, pullEffects, type PortLane } from '../../engine/portLanes.ts'; // prettier-ignore
 import { meshHasRoom, moveNetwork, movePort, pairMode, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
+import { withServerPortOn } from '../../engine/serverCabling.ts';
 import { switchCabling, switchesOf } from '../../engine/switchFailure.ts';
 import { withPortsOn, withThirdLikeOthers } from '../../model/switchEdit.ts';
 import { allSwitches, bondSwitches, canLacp, fitsMaintenance, lacpAcross, networkSwitches, onlyForMaintenance, pairFrom, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
@@ -84,7 +85,7 @@ export function PortPicture({
 }) {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const views = useMemo(() => portViews(config, plan), [config, plan]);
+  const views = useMemo(() => portViews(config, plan, true), [config, plan]);
   const view = views.find((v) => host && v.hosts.split(', ').includes(host)) ?? views[0]!;
   const t = useT().wizard.portLayout;
   return (
@@ -128,7 +129,7 @@ function Ports({
   const drawn = useMemo(() => portLanes(config, plan), [config, plan]);
   const { cards } = drawn;
   const goesTo = useSwitchPorts(node);
-  const cabling = useMemo(() => switchCabling(config, plan), [config, plan]);
+  const cabling = useMemo(() => switchCabling(config, plan, node), [config, plan, node]);
   const own = config.network.portLayout !== undefined;
   const root = useRef<HTMLDivElement>(null);
   /** The port whose settings are open, by its place. */
@@ -696,9 +697,17 @@ function PortSettings({
           .filter((w, i, all) => new Set(w).size > 1 && all.findIndex((x) => x.join() === w.join()) === i)), // prettier-ignore
     ...there.map((i) => [i]),
   ];
-  const lacp = lacpAcross(config, inUse ? bondSwitches(config, ports) : [0]) || (more.length > 1 && !inUse && canLacp(config, 0)); // prettier-ignore
+  const lacp = lacpAcross(config, inUse ? bondSwitches(config, ports, node) : [0]) || (more.length > 1 && !inUse && canLacp(config, 0)); // prettier-ignore
+  /** Its cables go elsewhere than those of the others: a choice here is for this server only. */
+  const own = config.network.nodeSwitches?.[String(node)];
+  const apart = ports.some((p) => own?.[p.ref]);
   const goTo = (way: readonly number[] | null) =>
     change((c) => {
+      if (apart)
+        return ports.reduce(
+          (now, p, i) => withServerPortOn(now, node, p.ref, way && way[i % way.length]!),
+          c,
+        );
       const like =
         way?.includes(THIRD_SWITCH) &&
         onlyForMaintenance(c) &&
@@ -708,7 +717,7 @@ function PortSettings({
       return withPortsOn(like, ports, way);
     }, true);
   const now = reached.toSorted((a, b) => a - b).join();
-  const byHand = ports.some((p) => config.network.portSwitch?.[p.ref]);
+  const byHand = apart || ports.some((p) => config.network.portSwitch?.[p.ref]);
   return (
     <>
       {inUse && there.length > 1 && (
@@ -733,7 +742,7 @@ function PortSettings({
                   {way.length === 1 && !only ? ` (${s.oneSwitch})` : ''}
                 </option>
               ))}
-              {byHand && <option value={AUTO}>{s.switchAuto}</option>}
+              {byHand && <option value={AUTO}>{apart ? s.switchLikeOthers : s.switchAuto}</option>}
             </select>
           )}
         </Field>

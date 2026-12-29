@@ -747,6 +747,11 @@ export const NetworkSchema = z.object({
     .optional(),
   /** Read from the servers: a NAS or SAN and Ceph use different ports, which the plan shows as one. */
   storageApart: z.literal(true).optional(),
+  /**
+   * Ports of single servers that go to another switch than those of the others, by node number
+   * (engine/serverCabling.ts); `portSwitch` counts for all.
+   */
+  nodeSwitches: z.record(NodeKeySchema, z.record(PortRefSchema, z.enum(SWITCH_IDS))).optional(),
   /** Ports that have no cable on purpose, by node number (model/noCable.ts). */
   noCable: z
     .record(NodeKeySchema, z.array(PortRefSchema).max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP))
@@ -1760,6 +1765,9 @@ export const SwitchItemSchema = z.object({
   note: z.string().trim().max(120, { error: 'At most 120 characters' }).default(''),
 });
 export type SwitchItem = z.infer<typeof SwitchItemSchema>;
+/** A jack for copper, or a slot for a DAC or a module: SFP, SFP+, SFP28, QSFP. */
+export const SwitchPlugSchema = z.enum(['rj45', 'sfp']);
+export type SwitchPlug = z.infer<typeof SwitchPlugSchema>;
 /** What is plugged in where (engine/switchFaces.ts); missing = no switch is drawn. */
 export const SwitchFacesSchema = z.object({
   faces: z.partialRecord(
@@ -1768,6 +1776,8 @@ export const SwitchFacesSchema = z.object({
       groups: z.array(SwitchPortGroupSchema).min(1).max(MAX_SWITCH_GROUPS),
       /** Ports with another speed than their group, by their number over all groups. */
       speeds: z.record(z.string().regex(/^\d{1,4}$/), NicSpeedSchema).optional(),
+      /** Ports with another connector than is usual for their speed (engine/plugs.ts), by number. */
+      plugs: z.record(z.string().regex(/^\d{1,4}$/), SwitchPlugSchema).optional(),
       /** All ports beside each other; missing = in pairs, one above the other. */
       oneRow: z.literal(true).optional(),
       /** Of two rows, the first port is at the bottom left; missing = at the top left. */

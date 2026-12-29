@@ -60,8 +60,14 @@ export const MANAGEMENT_SWITCH = THIRD_SWITCH;
  * - Two switches: bond members alternate A, B, A, B (each bond survives either switch).
  *   Single ports carrying the two Corosync rings go to different switches (link0 on A,
  *   link1 on B), so one ring always survives. The other single ports are spread evenly.
+ *
+ * `node`: as it is on this server, where single ports can go elsewhere than on the others.
  */
-export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<string, number[]> {
+export function switchCabling(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node?: number,
+): Record<string, number[]> {
   const out: Record<string, number[]> = {};
   const uplinks = uplinksOf(plan);
   const one = switchCount(config) === 1;
@@ -85,6 +91,12 @@ export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<
   if (single1) place(single1, 1);
   for (const l of singles)
     if (l !== single0 && l !== single1) place(l, load[1]! < load[0]! ? 1 : 0);
+  const own = node === undefined ? undefined : config.network.nodeSwitches?.[String(node)];
+  if (own)
+    for (const l of uplinks) {
+      const mine = pickedFor(config, l.members, node);
+      out[l.name] = out[l.name]!.map((s, i) => (own[l.members[i]!.ref] ? (mine[i] ?? s) : s));
+    }
   return out;
 }
 
@@ -102,8 +114,9 @@ export type VitalTraffic = 'vm' | 'ceph' | 'storage' | 'corosync';
 export function singleSwitchLinks(
   config: ProjectConfig,
   plan: NetworkPlan,
+  node?: number,
 ): { link: string; traffic: VitalTraffic[] }[] {
-  const cabling = switchCabling(config, plan);
+  const cabling = switchCabling(config, plan, node);
   const linkOf = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
   const rings = [linkOf('corosync0'), linkOf('corosync1')].filter((l) => l !== undefined);
   const reached = new Set(rings.flatMap((l) => cabling[l] ?? []));

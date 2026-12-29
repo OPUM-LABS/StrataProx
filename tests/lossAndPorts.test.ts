@@ -49,7 +49,7 @@ describe('switch ports that do not fit', () => {
     // The document says how fast the port is, and what the cable would need.
     const p = { ...project(), config: { ...c, report: { ...c.report, level: 'full' as const } } };
     const md = reportMarkdown(buildReport(p, { now: NOW }).report);
-    expect(md).toMatch(/\| 1 GbE \|.*cable for (10|25) GbE, the port is slower/);
+    expect(md).toMatch(/\| 1 GbE RJ45 \|.*cable for (10|25) GbE, the port is slower/);
   });
 
   it('are none where nothing is plugged in at all: that switch is named', () => {

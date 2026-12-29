@@ -259,6 +259,7 @@ export const projects: Translation<typeof en> = {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches zwischen den Servern',
       'network.portSwitch': 'Welcher Port an welchen Switch geht',
+      'network.nodeSwitches': 'Welcher Port eines einzelnen Servers an welchen Switch geht',
       'network.cables': 'Kabel',
       'network.noCable': 'Ports ohne Kabel, mit Absicht',
       'network.nodePorts': 'Welches Netz welchen Port nutzt',

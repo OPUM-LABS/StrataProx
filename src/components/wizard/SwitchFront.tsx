@@ -11,7 +11,9 @@ import {
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import { onlyVlans, vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
 import { useT } from '../../i18n/index.ts';
+import { misfitOf, plugName } from '../../engine/plugs.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { PlugMark } from '../ui/PlugMark.tsx';
 import { vlanWords } from './vlanWords.ts';
 
 /** Pixels before a press becomes a drag. */
@@ -99,6 +101,9 @@ export function SwitchFront({
       : [port.number];
   const fits = (from: readonly number[], by: number) =>
     from.every((n) => face.ports[n - 1 + by] !== undefined);
+  /** One of the plugs does not go into the port it would be in. */
+  const blocked = (from: readonly number[], by: number) =>
+    from.some((n) => misfitOf(face.ports[n - 1]!.cable?.plug, face.ports[n - 1 + by]!) === 'no');
 
   /** Follows the pointer until it is let go; `drop` only when it went further than a click. */
   const follow = (
@@ -168,23 +173,28 @@ export function SwitchFront({
         const mine = front === root.current;
         by = el && mine ? Number(el.dataset.port) - port.number : 0;
         if (!fits(from, by)) by = 0;
+        // Said at the pointer: it does not go in, or only with a module.
+        const at = by === 0 ? null : port.number + by;
+        const odd = at !== null && (blocked(from, by) || misfitOf(port.cable!.plug, face.ports[at - 1]!) !== null); // prettier-ignore
+        if (by !== 0 && blocked(from, by)) by = 0;
         setHeld((now) =>
           now && (now.to[0] ?? 0) === (by === 0 ? 0 : from[0]! + by)
             ? now
             : { from, to: by === 0 ? [] : from.map((n) => n + by) },
         );
-        away = inside
-          ? null
-          : {
-              keys,
-              over: el && front && !mine ? { face: front.dataset.frontOf!, port: Number(el.dataset.port) } : null, // prettier-ignore
-              x: e.clientX,
-              y: e.clientY,
-            };
+        away =
+          inside && !odd
+            ? null
+            : {
+                keys,
+                over: el && front && (!mine || odd) ? { face: front.dataset.frontOf!, port: Number(el.dataset.port) } : null, // prettier-ignore
+                x: e.clientX,
+                y: e.clientY,
+              };
         onAway(away);
       },
       drop: () => {
-        if (away?.over) onDropAway(away);
+        if (away?.over && away.over.face !== face.id) onDropAway(away);
         else if (by !== 0) onMove(from, by);
       },
     });
@@ -293,7 +303,7 @@ export function SwitchFront({
                       aria-pressed={chosen.includes(p.number)}
                       aria-haspopup="dialog"
                       aria-label={s.portAria(p.label, c ? cableName(c) : s.free)}
-                      title={[p.label, speed(p), c && cableName(c), ...vlanWords(all, T)].filter(Boolean).join(' · ')} // prettier-ignore
+                      title={[p.label, `${speed(p)} ${plugName(p.plug, p.speed)}`, c && cableName(c), ...vlanWords(all, T)].filter(Boolean).join(' · ')} // prettier-ignore
                       onClick={(e) => {
                         // By keyboard (no detail) it was not dragged.
                         if (e.detail === 0 || !dragged.current) onChoose(p.number, choiceOf(e));
@@ -302,7 +312,7 @@ export function SwitchFront({
                         const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
                         if (!step || !c) return;
                         const from = together(p);
-                        if (!fits(from, step)) return;
+                        if (!fits(from, step) || blocked(from, step)) return;
                         e.preventDefault();
                         onMove(from, step);
                         root.current
@@ -315,7 +325,7 @@ export function SwitchFront({
                           '--speed-dark': SPEED_COLOR[p.speed].dark,
                         } as CSSProperties
                       }
-                      className={`flex h-16 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
+                      className={`@container flex h-16 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
                         marked
                           ? 'border-accent-500 bg-accent-500/20'
                           : aimed
@@ -334,13 +344,24 @@ export function SwitchFront({
                       <span className="flex w-full items-center justify-between gap-0.5 px-1 pt-0.5 font-mono text-[9px] text-slate-600 dark:text-slate-400">
                         <span>{p.short}</span>
                         <span className="flex items-center gap-0.5">
-                          {p.slow && (
+                          {(p.slow || p.misfit) && (
                             <TriangleAlert
-                              className="h-2.5 w-2.5 shrink-0 text-amber-700 dark:text-amber-400"
+                              className={`h-2.5 w-2.5 shrink-0 ${p.misfit === 'no' ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}
                               aria-hidden
                             />
                           )}
-                          {p.speed}
+                          {/* A narrow port has room for its number and speed, or a sign. */}
+                          <PlugMark
+                            plug={p.plug}
+                            className="hidden h-[7px]! w-[9px]! @min-[3.25rem]:block"
+                          />
+                          <span
+                            className={
+                              p.slow || p.misfit ? 'hidden @min-[3.25rem]:inline' : undefined
+                            }
+                          >
+                            {p.speed}
+                          </span>
                         </span>
                       </span>
                       {c && <DeviceName cable={c} />}

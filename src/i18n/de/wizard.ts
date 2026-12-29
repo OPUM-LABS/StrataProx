@@ -457,13 +457,15 @@ export const wizard: Translation<typeof en> = {
     bridge: 'Name der Bridge',
     bridgeHint: 'Üblich ist vmbr0. Ändere ihn nur, wenn sie auf deinen Servern anders heisst.',
     portsTitle: 'Ports jedes Servers',
-    nicsDescription: 'Eine Zeile pro Geschwindigkeit. Alle Server gelten als gleich.',
+    nicsDescription:
+      'Eine Zeile pro Geschwindigkeit und Anschluss. Alle Server gelten als gleich. Fibre-Channel-Karten sind keine Netzwerkports: Du wählst sie unter Speicher, beim SAN.',
     nicCountAria: (row) => `Anzahl Ports in Zeile ${row}`,
     nicSpeedAria: (row) => `Geschwindigkeit der Ports in Zeile ${row}`,
+    nicCableAria: (row) => `Anschluss und Kabel der Ports in Zeile ${row}`,
     rdmaAria: (row) => `Die Ports in Zeile ${row} können RDMA (RoCE v2)`,
     rdmaHint: 'RDMA (RoCE v2): nur für NVMe/RoCE-Speicher nötig.',
     removeRowAria: (row) => `Zeile ${row} entfernen`,
-    addNicRow: 'Weitere Geschwindigkeit',
+    addNicRow: 'Weitere Ports',
     nicsPerNode: (n) => `${n} ${n === 1 ? 'Port' : 'Ports'} pro Server`,
     lldpLabel: 'Server und Switches sagen, wer sie sind (LLDP)',
     lldpDescription:
@@ -802,6 +804,13 @@ export const wizard: Translation<typeof en> = {
       multimode: 'Glasfaser Multimode',
       singlemode: 'Glasfaser Singlemode',
     },
+    row: {
+      copper: 'Kupferkabel',
+      dac: 'DAC',
+      aoc: 'AOC',
+      multimode: 'Glasfaser Multimode',
+      singlemode: 'Glasfaser Singlemode',
+    },
     kindAria: (name) => `Art des Kabels: ${name}`,
     lengthAria: (name) => `Länge in Metern: ${name}`,
     tooFar: (m) => `Bei dieser Geschwindigkeit reicht es meist ${m} m weit.`,
@@ -926,9 +935,23 @@ export const wizard: Translation<typeof en> = {
     removeCable: 'Dieses Kabel entfernen',
     otherEnd: 'Das andere Ende steckt dort in einem freien Port. Dort kannst du es umstecken.',
     onSwitch: 'An Switch',
-    allServers: (n) => `Dieser Port geht auf allen ${n} Servern an denselben Switch.`,
-    portOfAll: (port, n) => `${port} aller ${n} Server`,
-    movedTo: (what, sw) => `${what} geht jetzt an ${sw}.`,
+    connector: 'Anschluss',
+    itsCable: 'Sein Kabel',
+    slotsOnly: 'Ab 25 GbE haben Switches nur Schächte.',
+    misfit: {
+      module: (cable, port) =>
+        `${cable}-Kabel in einem ${port}-Schacht: Es braucht dort ein Kupfermodul (RJ45).`,
+      no: (cable, port) => `Ein ${cable}-Stecker passt nicht in einen ${port}-Port.`,
+    },
+    noFit: (cable, port) => `Passt nicht: ${cable} in ${port}`,
+    needsModuleHere: 'mit einem Kupfermodul',
+    portIs: (plug) => `Dieser Port ist ${plug}`,
+    cables: (n) => `${n} Kabel`,
+    alsoOnOthers: (port, n) =>
+      n === 1
+        ? `Auch ${port} des anderen Servers umstecken`
+        : `Auch ${port} der anderen ${n} Server umstecken`,
+    movedTo: (what, sw) => `Umgesteckt an ${sw}: ${what}.`,
     toPort: (what, sw, port) => `${what} → ${sw}, Port ${port}`,
     stays: {
       maintenance: 'Die Fernwartung geht an einen Switch: Wähle ihn oben',
@@ -1167,6 +1190,7 @@ export const wizard: Translation<typeof en> = {
     meshTitle: 'Kabel zwischen den Servern',
     meshCables: (n) => `Ein Port für jeden der ${n} anderen Server, ohne Switch`,
     switchAuto: 'Wie StrataProx es anordnet',
+    switchLikeOthers: 'Wie auf den anderen Servern',
     switchTo: (letters, n) => (n === 1 ? `Switch ${letters}` : `Switches ${letters}`),
     oneSwitch: 'fällt er aus, sind alle weg',
     together: 'Beide gleichzeitig',

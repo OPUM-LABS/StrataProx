@@ -4,18 +4,26 @@ import {
   withItem,
   withoutItems,
   withDrawn,
+  withPortPlug,
   type FacePort,
   type Plugged,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
-import { goAlong, staysHere } from '../../engine/plugIn.ts';
+import { staysHere } from '../../engine/plugIn.ts';
 import type { PortVlans } from '../../engine/portVlans.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { cableKinds } from '../../engine/cables.ts';
+import { misfitOf, onlySlots, plugName, plugOf } from '../../engine/plugs.ts';
 import { deviceOfItem } from '../../engine/switchItems.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { MAX_SWITCH_ITEMS, SwitchItemSchema, type SwitchId } from '../../model/schema.ts';
+import {
+  MAX_SWITCH_ITEMS,
+  SwitchItemSchema,
+  type CableKind,
+  type SwitchId,
+} from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -58,6 +66,7 @@ export function SwitchPortCard({
   const locale = useLocale();
   const all = withDrawn(config.switchFaces, face);
   const set = useProject((x) => x.setSwitchFaces);
+  const setCable = useProject((x) => x.setDeviceCable);
   const speed = (x: FacePort['speed']) => T.common.num(NIC_SPEED_LABEL[x]);
   const c = port.cable;
   const own = c && all.own?.find((o) => o.id === c.key);
@@ -74,7 +83,6 @@ export function SwitchPortCard({
         .map((f) => ({ f, stays: staysHere(config, plan, c, f.id) }))
     : [];
   const [reason] = elsewhere;
-  const others = c ? goAlong(face, c).length : 0;
   return (
     <FloatingCard
       title={s.portTitle(port.label)}
@@ -90,7 +98,11 @@ export function SwitchPortCard({
             <div className="text-sm">
               <p className="font-medium break-words">{cableName(c)}</p>
               <p className={muted}>
-                {[c.speed && speed(c.speed), row?.lag && `LACP ${row.lag}`]
+                {[
+                  c.speed && speed(c.speed),
+                  c.plug && plugName(c.plug, c.speed ?? port.speed),
+                  row?.lag && `LACP ${row.lag}`,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
@@ -116,6 +128,27 @@ export function SwitchPortCard({
               <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
               {s.slow(speed(port.speed), speed(c.speed!))}
             </p>
+          )}
+          {port.misfit && (
+            <div className="flex flex-col items-start gap-2">
+              <p
+                className={`flex items-start gap-1 text-xs ${port.misfit === 'no' ? 'text-red-700 dark:text-red-400' : 'text-amber-800 dark:text-amber-300'}`}
+              >
+                <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+                {s.misfit[port.misfit](
+                  plugName(c.plug!, c.speed ?? port.speed),
+                  plugName(port.plug, port.speed),
+                )}
+              </p>
+              {!onlySlots(port.speed) && (
+                <Button
+                  className="px-2! py-1! text-xs!"
+                  onClick={() => set(withPortPlug(all, face, [port], c.plug!))}
+                >
+                  {s.portIs(plugName(c.plug!, port.speed))}
+                </Button>
+              )}
+            </div>
           )}
           {own && (
             <>
@@ -147,6 +180,24 @@ export function SwitchPortCard({
               </Field>
             </>
           )}
+          {c.order && c.speed && c.key !== own?.id && (
+            <Field label={s.itsCable}>
+              {(id) => (
+                <select
+                  id={id}
+                  value={c.order!.kind}
+                  onChange={(e) => setCable(c.order!.key, { kind: e.target.value as CableKind })}
+                  className={inputClass}
+                >
+                  {cableKinds(c.speed!).map((k) => (
+                    <option key={k} value={k}>
+                      {plugName(plugOf(k), c.speed!)}, {T.wizard.cable.row[k]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
           <PortSpeed face={face} ports={[port]} />
           <Field label={s.goesTo}>
             {(id) => (
@@ -157,19 +208,23 @@ export function SwitchPortCard({
                 className={inputClass}
               >
                 {face.ports.map((p) => (
-                  <option key={p.number} value={p.number}>
-                    {p.label} · {speed(p.speed)} · {p.cable ? cableName(p.cable) : s.free}
+                  <option
+                    key={p.number}
+                    value={p.number}
+                    disabled={p !== port && misfitOf(c.plug, p) === 'no'}
+                  >
+                    {p.label} · {speed(p.speed)} {plugName(p.plug, p.speed)} ·{' '}
+                    {p.cable ? cableName(p.cable) : s.free}
                   </option>
                 ))}
               </select>
             )}
           </Field>
           {elsewhere.some((e) => e.stays === null) ? (
-            <Field label={s.onSwitch} hint={others > 0 ? s.allServers(others + 1) : undefined}>
-              {(id, hint) => (
+            <Field label={s.onSwitch}>
+              {(id) => (
                 <select
                   id={id}
-                  aria-describedby={hint}
                   value={face.id}
                   onChange={(e) => {
                     onClose();

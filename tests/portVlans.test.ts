@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sectionInfos } from '../src/components/wizard/sectionInfos.ts';
 import { oobCollision } from '../src/engine/networks.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { goAlong, staysHere, withCablesOn } from '../src/engine/plugIn.ts';
+import { sameOnOthers, staysHere, withCablesOn, withSameOnOthers } from '../src/engine/plugIn.ts';
 import {
   planVlans,
   onlyVlans,
@@ -39,20 +39,25 @@ const send = (c: ProjectConfig, key: string, from: SwitchId, to: SwitchId, port?
   withCablesOn(c, { from, keys: [key], to, ...(port !== undefined && { port }) });
 
 describe('a cable that goes to another switch', () => {
-  it('goes along on every server, into the port it was dropped on', () => {
+  it('goes alone, into the port it was dropped on; the others can follow', () => {
     const c = design();
-    const single = keysOn(c, '0').find((k) => k.startsWith('server-1/0.'))!;
     const same = (id: SwitchId, x: ProjectConfig) =>
-      keysOn(x, id).filter((k) => k.endsWith(single.slice('server-1'.length)));
-    const cable = face(c, '0').cables.find((x) => x.key === single)!;
-    expect(goAlong(face(c, '0'), cable)).toHaveLength(same('0', c).length - 1);
-    const next = send(c, single, '0', '1', 12);
-    expect(same('0', next)).toEqual([]);
-    expect(same('1', next)).toHaveLength(same('0', c).length);
-    expect(portOf(next, '1', single)).toBe(12);
+      keysOn(x, id).filter((k) => k.endsWith('/0.0'));
+    const [from, to] = same('0', c).length > 0 ? (['0', '1'] as const) : (['1', '0'] as const);
+    const key = 'server-1/0.0';
+    const cable = face(c, from).cables.find((x) => x.key === key)!;
+    expect(sameOnOthers(face(c, from), cable)).toHaveLength(2);
+    const next = send(c, key, from, to, 12);
+    expect(same(from, next)).toEqual(['server-2/0.0', 'server-3/0.0']);
+    expect([same(to, next), portOf(next, to, key)]).toEqual([[key], 12]);
+    expect(next.network.nodeSwitches).toEqual({ '1': { '0.0': to } });
     expect(ProjectConfigSchema.safeParse(next).success).toBe(true);
-    // Every cable is still in a port.
-    expect(facesOf(next).flatMap((f) => f.homeless)).toEqual([]);
+
+    const all = withSameOnOthers(next, { from, key, to });
+    expect([same(from, all), same(to, all).length, portOf(all, to, key)]).toEqual([[], 3, 12]);
+    // It is the rule then, and no server is an exception.
+    expect(all.network.nodeSwitches).toBeUndefined();
+    expect(facesOf(all).flatMap((f) => f.homeless)).toEqual([]);
   });
 
   it('changes nothing else: not the ports of a switch, and not where the others are', () => {
@@ -73,7 +78,10 @@ describe('a cable that goes to another switch', () => {
     const bond = plan.links.find((l) => l.kind === 'bond')!;
     expect(switchCabling(c, plan)[bond.name]).toEqual([0, 1]);
     const next = send(c, `server-1/${bond.members[1]!.ref}`, '1', '0');
-    expect(switchCabling(next, planNetwork(next))[bond.name]).toEqual([0, 0]);
+    expect(switchCabling(next, planNetwork(next), 1)[bond.name]).toEqual([0, 0]);
+    // On the others nothing changes.
+    expect(switchCabling(next, planNetwork(next), 2)[bond.name]).toEqual([0, 1]);
+    expect(switchCabling(next, planNetwork(next))[bond.name]).toEqual([0, 1]);
   });
 
   it('of the backup server, and of a device of one’s own', () => {

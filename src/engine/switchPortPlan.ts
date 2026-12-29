@@ -129,11 +129,12 @@ export function switchPortPlan(
 
   for (const node of allNodes(config)) {
     // Its own names keep the shared link's name, its own ports have links of their own.
-    const own = config.network.nodePorts?.[String(node.index)]
-      ? planForNode(config, node.index, plan)
-      : plan;
+    const own =
+      config.network.nodePorts?.[String(node.index)] || config.network.nodeSwitches?.[String(node.index)] // prettier-ignore
+        ? planForNode(config, node.index, plan)
+        : plan;
     const names = namedNics(config, node.index);
-    const cabling = switchCabling(config, own);
+    const cabling = switchCabling(config, own, node.index);
     for (const link of uplinksOf(own)) {
       const vlans = linkVlans(config, own, link);
       const lacp = link.kind === 'bond' && link.bondMode === '802.3ad';

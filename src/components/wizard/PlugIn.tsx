@@ -12,6 +12,7 @@ import {
   type Plugged,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
+import { misfitOf } from '../../engine/plugs.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { handDevices } from '../../engine/handDevices.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -87,14 +88,18 @@ export function PlugIn({
             )}
           {group(
             s.groups.here,
-            list.here.map((c) => [`h:${c.key}`, withPort(c, at(c))]),
+            list.here
+              .filter((c) => misfitOf(c.plug, port) !== 'no')
+              .map((c) => [`h:${c.key}`, withPort(c, at(c))]),
           )}
           {group(
             s.groups.elsewhere,
-            list.elsewhere.map(({ cable, face: f, port: p }) => [
-              `e:${cable.key}`,
-              withPort(cable, [title(f), p].filter(Boolean).join(', ')),
-            ]),
+            list.elsewhere
+              .filter((x) => misfitOf(x.cable.plug, port) !== 'no')
+              .map(({ cable, face: f, port: p }) => [
+                `e:${cable.key}`,
+                withPort(cable, [title(f), p].filter(Boolean).join(', ')),
+              ]),
           )}
           {room >= 1 &&
             group(s.groups.devices, [

@@ -262,6 +262,7 @@ export const projects = {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches between the servers',
       'network.portSwitch': 'Which switch a port goes to',
+      'network.nodeSwitches': 'Which switch a port of a single server goes to',
       'network.cables': 'Cables',
       'network.noCable': 'Ports without a cable, on purpose',
       'network.nodePorts': 'Which network uses which port',

@@ -95,6 +95,8 @@ export const bom: Translation<typeof en> = {
   },
   transceiver: (name) => `Transceiver ${name}`,
   asItsPort: ', passend zum Port, in dem es steckt',
+  copperModuleReason:
+    'für ein RJ45-Kabel in einem SFP-Schacht eines Switches; freigegeben für diesen Switch',
   transceiverReason:
     'einer an jedem Ende eines Glasfaserkabels; freigegeben für das Gerät, in dem er steckt',
   fcSwitch: (speed) => `Fibre-Channel-Switch, ${speed}`,

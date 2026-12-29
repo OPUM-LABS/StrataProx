@@ -1,8 +1,8 @@
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { cableOf, cableRuns, type CableRun } from './cables.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
-import { slowPorts, switchFaces } from './switchFaces.ts';
+import { switchFaces } from './switchFaces.ts';
 
 /** A cable to buy. `port`: it is as fast as the port of the switch it is in, not as planned. */
 export type BoughtRun = CableRun & { port?: true };
@@ -16,8 +16,23 @@ export type BoughtRun = CableRun & { port?: true };
 export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRun[] {
   const runs = cableRuns(config, plan);
   if (!config.switchFaces) return runs;
-  const slow = slowPorts(switchFaces(config, plan)).flatMap(({ port }) =>
-    port.cable!.of === 'device' ? [{ key: port.cable!.key, speed: port.speed }] : [],
+  // In a slower port it is as fast as that, and in an RJ45 port a copper one.
+  const faces = switchFaces(config, plan);
+  const slow = faces.flatMap((f) =>
+    f.ports.flatMap((p) => {
+      const c = p.cable;
+      if (c?.of !== 'device' || !c.order) return [];
+      const other = config.order?.cables?.[c.order.key]?.kind === undefined && p.plug === 'rj45' && c.plug === 'rj45'; // prettier-ignore
+      return p.slow || other
+        ? [
+            {
+              key: c.key,
+              speed: p.slow ? p.speed : c.speed!,
+              ...(other && { kind: 'copper' as const }),
+            },
+          ]
+        : [];
+    }),
   );
   return runs.flatMap((run): BoughtRun[] => {
     const choice = config.order?.cables?.[run.key ?? ''];
@@ -25,12 +40,13 @@ export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRu
     const mine = slow.filter((s) => s.key.startsWith(`${run.key}/`));
     if (mine.length === 0) return [run];
     const speeds = [...new Set(mine.map((s) => s.speed))].sort((a, b) => NIC_SPEED_GBPS[b] - NIC_SPEED_GBPS[a]); // prettier-ignore
+    const kindAt = (speed: NicSpeed) => mine.find((s) => s.speed === speed && s.kind)?.kind;
     const rest = run.count - mine.length;
     return [
       ...(rest > 0 ? [{ ...run, count: rest }] : []),
       ...speeds.map((speed) => ({
         ...{ ...run, speed, count: mine.filter((s) => s.speed === speed).length },
-        ...{ cable: cableOf(config, speed, choice), port: true as const },
+        ...{ cable: cableOf(config, speed, kindAt(speed) ? { ...choice, kind: kindAt(speed) } : choice), port: true as const }, // prettier-ignore
       })),
     ];
   });

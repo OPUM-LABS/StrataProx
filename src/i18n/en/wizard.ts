@@ -467,13 +467,15 @@ export const wizard = {
     bridge: 'Name of the bridge',
     bridgeHint: 'Usually vmbr0. Only change it if your servers call it something else.',
     portsTitle: 'Ports of each server',
-    nicsDescription: 'One row for each speed. All servers count as the same.',
+    nicsDescription:
+      'One row for each speed and connector. All servers count as the same. Fibre Channel cards are no network ports: you choose them under Storage, at the SAN.',
     nicCountAria: (row: number) => `Number of ports in row ${row}`,
     nicSpeedAria: (row: number) => `Speed of the ports in row ${row}`,
+    nicCableAria: (row: number) => `Connector and cable of the ports in row ${row}`,
     rdmaAria: (row: number) => `The ports in row ${row} support RDMA (RoCE v2)`,
     rdmaHint: 'RDMA (RoCE v2): needed only for NVMe/RoCE storage.',
     removeRowAria: (row: number) => `Remove row ${row}`,
-    addNicRow: 'Add another speed',
+    addNicRow: 'Add other ports',
     nicsPerNode: (n: number) => `${n} port${n === 1 ? '' : 's'} per server`,
     lldpLabel: 'Servers and switches say who they are (LLDP)',
     lldpDescription:
@@ -824,6 +826,14 @@ export const wizard = {
       multimode: 'Fibre multimode',
       singlemode: 'Fibre single-mode',
     },
+    /** After the connector: `SFP+, DAC`. */
+    row: {
+      copper: 'copper cable',
+      dac: 'DAC',
+      aoc: 'AOC',
+      multimode: 'fibre multimode',
+      singlemode: 'fibre single-mode',
+    },
     kindAria: (name: string) => `Kind of cable: ${name}`,
     lengthAria: (name: string) => `Length in metres: ${name}`,
     tooFar: (m: number) => `At this speed it usually reaches ${m} m.`,
@@ -947,9 +957,23 @@ export const wizard = {
     },
     otherEnd: 'The other end is in a free port over there. You can move it there.',
     onSwitch: 'On switch',
-    allServers: (n: number) => `This port goes to the same switch on all ${n} servers.`,
-    portOfAll: (port: string, n: number) => `${port} of all ${n} servers`,
-    movedTo: (what: string, sw: string) => `${what} now goes to ${sw}.`,
+    connector: 'Connector',
+    itsCable: 'Its cable',
+    slotsOnly: 'From 25 GbE on, switches have slots only.',
+    misfit: {
+      module: (cable: string, port: string) =>
+        `${cable} cable in an ${port} slot: it needs a copper module (RJ45) there.`,
+      no: (cable: string, port: string) => `An ${cable} plug does not go into an ${port} port.`,
+    },
+    noFit: (cable: string, port: string) => `Does not fit: ${cable} into ${port}`,
+    needsModuleHere: 'with a copper module',
+    portIs: (plug: string) => `This port is ${plug}`,
+    cables: (n: number) => `${n} cables`,
+    alsoOnOthers: (port: string, n: number) =>
+      n === 1
+        ? `Move ${port} of the other server too`
+        : `Move ${port} of the other ${n} servers too`,
+    movedTo: (what: string, sw: string) => `Moved to ${sw}: ${what}.`,
     toPort: (what: string, sw: string, port: string) => `${what} → ${sw}, port ${port}`,
     /** Why a cable cannot be moved to another switch by itself. */
     stays: {
@@ -1181,6 +1205,7 @@ export const wizard = {
     meshTitle: 'Cables between the servers',
     meshCables: (n: number) => `One port for each of the other ${n} servers, no switch`,
     switchAuto: 'As StrataProx arranges it',
+    switchLikeOthers: 'As on the other servers',
     switchTo: (letters: string, n: number) =>
       n === 1 ? `Switch ${letters}` : `Switches ${letters}`,
     oneSwitch: 'if it fails, all are down',

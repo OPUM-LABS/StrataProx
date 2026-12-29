@@ -40,7 +40,12 @@ import {
   withPortCables,
   withThere,
 } from '../model/order.ts';
-import { noCableWithoutRow, withCablesSeen, withoutCable } from '../model/noCable.ts';
+import {
+  noCableWithoutRow,
+  switchesWithoutRow,
+  withCablesSeen,
+  withoutCable,
+} from '../model/noCable.ts';
 import type {
   CableChoice,
   Currency,
@@ -857,6 +862,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               if (!network.cables) delete network.cables;
               network.noCable = noCableWithoutRow(c, index);
               if (!network.noCable) delete network.noCable;
+              delete network.portSwitch;
+              delete network.nodeSwitches;
+              Object.assign(network, switchesWithoutRow(c, index));
               // Port references are `group.position`: drop the group, shift the later ones.
               if (c.network.portLayout) {
                 network.portLayout = c.network.portLayout

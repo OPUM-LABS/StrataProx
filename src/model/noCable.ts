@@ -78,3 +78,31 @@ export function noCableWithoutRow(config: ProjectConfig, index: number): Refs {
     ),
   );
 }
+
+/** The switches of the ports, without a row of the shared ones. */
+export function switchesWithoutRow(
+  config: ProjectConfig,
+  index: number,
+): Pick<ProjectConfig['network'], 'portSwitch' | 'nodeSwitches'> {
+  const { portSwitch, nodeSwitches, nodePorts } = config.network;
+  const shifted = <T>(all: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(
+      Object.entries(all).flatMap(([ref, x]) => {
+        const [group, position] = ref.split('.').map(Number) as [number, number];
+        return group === index ? [] : [[`${group > index ? group - 1 : group}.${position}`, x]];
+      }),
+    );
+  const some = <T extends object>(x: T): T | undefined =>
+    Object.keys(x).length > 0 ? x : undefined;
+  const shared = portSwitch && some(shifted(portSwitch));
+  const own =
+    nodeSwitches &&
+    some(
+      Object.fromEntries(
+        Object.entries(nodeSwitches)
+          .map(([node, all]) => [node, nodePorts?.[node] ? all : shifted(all)] as const)
+          .filter(([, all]) => Object.keys(all).length > 0),
+      ),
+    );
+  return { ...(shared && { portSwitch: shared }), ...(own && { nodeSwitches: own }) };
+}

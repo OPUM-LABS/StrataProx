@@ -242,7 +242,8 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'network.nicGroups',
     step: 'network',
     label: (t) => t.wizard.network.portsTitle,
-    words: 'nic ethernet 10gbe 25gbe netzwerkkarte network card rdma speed',
+    words:
+      'nic ethernet 10gbe 25gbe netzwerkkarte network card rdma speed rj45 sfp sfp+ dac copper fibre connector anschluss kupfer glasfaser kabel cable',
   },
   {
     field: 'network.portLayout',

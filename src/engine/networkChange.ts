@@ -2,7 +2,7 @@ import { guestVlans } from './guestVlans.ts';
 import { samePorts } from './portPlan.ts';
 import { hostName } from '../model/naming.ts';
 import type { PortLink, ProjectConfig, TrafficRole } from '../model/schema.ts';
-import { planNetwork } from './networkGenerator.ts';
+import { planForNode, planNetwork } from './networkGenerator.ts';
 import { pickedFor } from '../model/switches.ts';
 import { changedWhereActive } from '../model/inactive.ts';
 
@@ -111,6 +111,17 @@ const bondModes = (c: ProjectConfig) =>
         .map((l) => [l.name, l.bondMode])
     : [];
 
+/** The same for servers whose cables go to other switches than those of the rest. */
+const ownBondModes = (c: ProjectConfig) => {
+  const plan = planNetwork(c);
+  return Object.keys(c.network.nodeSwitches ?? {}).flatMap((node) => {
+    const own = planForNode(c, Number(node), plan);
+    return own === plan || c.network.nodePorts?.[node]
+      ? []
+      : [[node, own.links.map((l) => l.bondMode ?? '')]];
+  });
+};
+
 export function diffNetwork(before: ProjectConfig, after: ProjectConfig): NetworkDiff {
   const b = before.network;
   const a = after.network;
@@ -180,7 +191,8 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     !same(portsApart(before), portsApart(after)) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
     b.switch.redundantSwitches !== a.switch.redundantSwitches ||
-    !same(bondModes(before), bondModes(after))
+    !same(bondModes(before), bondModes(after)) ||
+    !same(ownBondModes(before), ownBondModes(after))
   )
     changes.push({ area: 'ports' });
   if (

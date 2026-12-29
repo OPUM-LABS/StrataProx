@@ -92,6 +92,7 @@ import { itemsAlone } from '../switchItems.ts';
 import { switchCount, ownAlone } from '../switchFailure.ts';
 import { letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex } from '../../model/switches.ts'; // prettier-ignore
 import { cableName, portRows, portsInUse, switchFaces, switchSvg } from '../switchFaces.ts';
+import { plugName } from '../plugs.ts';
 import { portVlans, vlanPicture } from '../portVlans.ts';
 import { switchPortPlan, tableGroups } from '../switchPortPlan.ts';
 import { budget, money } from '../budget.ts';
@@ -1507,13 +1508,14 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
             portRows(f).map(({ from, to }) => {
               const c = from.cable;
               const label = from === to ? from.label : `${from.label} – ${to.short}`;
-              if (!c) return [label, t.free, '', num(NIC_SPEED_LABEL[from.speed]), '', '', '', ''];
+              const speed = `${num(NIC_SPEED_LABEL[from.speed])} ${plugName(from.plug, from.speed)}`;
+              if (!c) return [label, t.free, '', speed, '', '', '', ''];
               const r = c.row;
               return [
                 label,
                 c.device,
                 c.port || none,
-                num(NIC_SPEED_LABEL[from.speed]),
+                speed,
                 r?.lag ?? none,
                 r ? (r.untagged === null ? none : r.untagged === 'native' ? native : r.untagged) : none, // prettier-ignore
                 r?.tagged.length ? r.tagged.join(', ') : none,

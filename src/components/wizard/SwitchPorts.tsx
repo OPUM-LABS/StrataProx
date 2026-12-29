@@ -2,15 +2,17 @@ import type { CSSProperties } from 'react';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import {
   mostPorts,
-  speedsOf,
+  portKinds,
   withDrawn,
   withPortCount,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
+import { plugName } from '../../engine/plugs.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { NicSpeed } from '../../model/schema.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
+import { PlugMark } from '../ui/PlugMark.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 
 /** The colour of a speed, as on the ports in the drawing. */
@@ -53,18 +55,25 @@ export function SwitchPorts({
         />
       </span>
       <ul aria-label={s.speeds} className="flex flex-wrap gap-1.5">
-        {speedsOf(face).map(({ speed, count }) => (
-          <li key={speed}>
+        {portKinds(face).map(({ speed, plug, count }) => (
+          <li key={`${speed} ${plug}`}>
             <button
               type="button"
               title={s.selectSpeed}
               onClick={() =>
-                onChoose(face.ports.filter((p) => p.speed === speed).map((p) => p.number))
+                onChoose(
+                  face.ports
+                    .filter((p) => p.speed === speed && p.plug === plug)
+                    .map((p) => p.number),
+                )
               }
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 px-2 py-1 text-[13px] hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700"
             >
               <SpeedMark speed={speed} />
               {count} × {t.common.num(NIC_SPEED_LABEL[speed])}
+              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
+                <PlugMark plug={plug} /> {plugName(plug, speed)}
+              </span>
               <span className="sr-only">: {s.selectSpeed}</span>
             </button>
           </li>
