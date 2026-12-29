@@ -15,7 +15,8 @@ import { Button } from './Button.tsx';
 export type StepState = 'done' | 'now' | 'later' | 'open';
 
 const CIRCLE: Record<StepState, string> = {
-  done: 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950',
+  // Quiet, as nothing is to be done there: the step that is next stands out.
+  done: 'border-slate-300 text-emerald-600 dark:border-slate-700 dark:text-emerald-400',
   now: 'border-accent-500 bg-accent-500 text-slate-950',
   open: 'border-dashed border-accent-600 text-accent-700 dark:border-accent-500 dark:text-accent-400',
   later: 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400',
@@ -96,7 +97,7 @@ export function StepGuide({
             {i > 0 && (
               <span
                 aria-hidden
-                className={`absolute top-3.5 right-[calc(50%+1.1rem)] left-[calc(-50%+1.1rem)] hidden h-px @xl:block ${steps[i - 1]!.state === 'done' ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+                className={`absolute top-3.5 right-[calc(50%+1.1rem)] left-[calc(-50%+1.1rem)] hidden h-px @xl:block ${steps[i - 1]!.state === 'done' ? 'bg-slate-400 dark:bg-slate-600' : 'bg-slate-300 dark:bg-slate-700'}`}
               />
             )}
             <StepCircle state={s.state}>{i + 1}</StepCircle>
@@ -159,7 +160,7 @@ export function StepGuide({
               <span key={s.id} className="flex items-center">
                 {i > 0 && (
                   <span
-                    className={`h-px w-2 ${steps[i - 1]!.state === 'done' ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+                    className={`h-px w-2 ${steps[i - 1]!.state === 'done' ? 'bg-slate-400 dark:bg-slate-600' : 'bg-slate-300 dark:bg-slate-700'}`}
                   />
                 )}
                 <StepCircle small state={s.state} title={s.label}>

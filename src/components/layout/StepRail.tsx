@@ -91,8 +91,9 @@ export function StepRail({ current, page, connections = false, onSelect }: StepR
               >
                 <span
                   className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs ${
+                    // In order is quiet: the steps with something open stand out.
                     !badge && !unsure
-                      ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950'
+                      ? 'border-slate-300 text-emerald-600 dark:border-slate-700 dark:text-emerald-400'
                       : active
                         ? 'border-accent-500 text-accent-700 dark:text-accent-400'
                         : 'border-slate-300 dark:border-slate-700'

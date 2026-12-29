@@ -92,7 +92,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
                 <span
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs ${
                     complete
-                      ? 'border-emerald-500 bg-emerald-500 text-white dark:border-emerald-500'
+                      ? 'border-slate-300 text-emerald-600 dark:border-slate-700 dark:text-emerald-400'
                       : active
                         ? 'border-accent-500 text-accent-700 dark:text-accent-400'
                         : 'border-slate-300 dark:border-slate-700'
