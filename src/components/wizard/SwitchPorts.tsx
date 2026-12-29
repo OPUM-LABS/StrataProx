@@ -1,20 +1,16 @@
-import { Copy } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
 import {
   mostPorts,
-  samePorts,
   speedsOf,
   withDrawn,
   withPortCount,
-  withPortsLike,
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { NicSpeed } from '../../model/schema.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
-import { Button } from '../ui/Button.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 
 /** The colour of a speed, as on the ports in the drawing. */
@@ -29,13 +25,10 @@ const SpeedMark = ({ speed }: { speed: NicSpeed }) => (
 /** How many ports a switch has, and of which speeds: those are set in the picture below. */
 export function SwitchPorts({
   face,
-  like,
   marked,
   onChoose,
 }: {
   face: SwitchFace;
-  /** Others whose ports somebody has said, to take over. */
-  like: readonly SwitchFace[];
   marked: boolean;
   /** Selects these ports in the picture. */
   onChoose: (ports: number[]) => void;
@@ -77,21 +70,6 @@ export function SwitchPorts({
           </li>
         ))}
       </ul>
-      {/* Two of one model are entered once. */}
-      {like
-        // Each kind of switch once.
-        .filter((o, i) => !samePorts(o, face) && like.findIndex((x) => samePorts(x, o)) === i)
-        .slice(0, 2)
-        .map((o) => (
-          <Button
-            key={o.id}
-            className="px-2! py-1! text-xs!"
-            icon={<Copy className="h-3.5 w-3.5" aria-hidden />}
-            onClick={() => set(withPortsLike(all(), face, o))}
-          >
-            {s.sameAs(o.title)}
-          </Button>
-        ))}
     </div>
   );
 }

@@ -59,6 +59,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { RemoteMaintenance } from './RemoteMaintenance.tsx';
 import { RemoveSwitches } from './RemoveSwitches.tsx';
 import { SwitchFront, type Choice } from './SwitchFront.tsx';
 import { SideScroll } from '../ui/SideScroll.tsx';
@@ -115,28 +116,42 @@ export function SwitchPortsSection() {
       {...(runs && { startsFolded: true })}
       title={g.titles.switchPorts}
       question={g.questions.switchPorts}
-      terms={['vlan', 'lacp', 'mlag']}
+      terms={['vlan', 'lacp', 'mlag', 'bmc']}
     >
-      <Field
-        field="network.switch.redundantSwitches"
-        label={n.switchCount}
-        hint={
-          <>
-            {n.switchCountHint} {faces.length > 1 && (racked ? s.orderRack : s.orderHere)}
-          </>
-        }
-      >
-        {(id, hint) => (
-          <NumberStepper
-            id={id}
-            describedBy={hint}
-            value={faces.length}
-            min={1}
-            max={MAX_SWITCHES}
-            onChange={setCount}
-          />
-        )}
-      </Field>
+      {/* What counts for all of them; each one follows with its picture. */}
+      <div className="@container flex flex-col gap-4">
+        <div className="grid items-start gap-x-6 gap-y-4 @lg:grid-cols-[max-content_minmax(0,1fr)]">
+          <Field
+            field="network.switch.redundantSwitches"
+            label={n.switchCount}
+            hint={
+              <>
+                {n.switchCountHint} {faces.length > 1 && (racked ? s.orderRack : s.orderHere)}
+              </>
+            }
+          >
+            {(id, hint) => (
+              <NumberStepper
+                id={id}
+                describedBy={hint}
+                value={faces.length}
+                min={1}
+                max={MAX_SWITCHES}
+                onChange={setCount}
+              />
+            )}
+          </Field>
+          <RemoteMaintenance />
+        </div>
+        <Toggle
+          field="network.lldp"
+          label={n.lldpLabel}
+          description={n.lldpDescription}
+          checked={config.network.lldp === true}
+          onChange={(on) => updateNetwork({ lldp: on || undefined })}
+        />
+        <Outcomes items={outcomes.oob} />
+      </div>
       {faces.map((f, i) => (
         <Face
           key={f.id}
@@ -145,18 +160,10 @@ export function SwitchPortsSection() {
           faces={faces}
           place={order.find((o) => o.index === switchIndex(f.id))?.place ?? null}
           order={order.map((o) => o.index)}
-          like={faces.filter((o) => o !== f && !o.guessed)}
           marked={short.length > 0 ? short.includes(f) : f === faces[0]}
           onMoved={setMoved}
         />
       ))}
-      <Toggle
-        field="network.lldp"
-        label={n.lldpLabel}
-        description={n.lldpDescription}
-        checked={config.network.lldp === true}
-        onChange={(on) => updateNetwork({ lldp: on || undefined })}
-      />
       <Outcomes items={outcomes.switches} />
       {going > 0 && <RemoveSwitches count={going} inUse={inUse} onClose={() => setGoing(0)} />}
       <p aria-live="polite" className="sr-only">
@@ -185,14 +192,11 @@ function Face({
   faces,
   place,
   order,
-  like,
   marked,
   onMoved,
 }: {
   /** The one on top. */
   first: boolean;
-  /** Others whose ports somebody has said, to take over. */
-  like: readonly SwitchFace[];
   /** What is said about too few ports is about this one. */
   marked: boolean;
   face: SwitchFace;
@@ -285,7 +289,6 @@ function Face({
       </div>
       <SwitchPorts
         face={face}
-        like={like}
         marked={marked}
         onChoose={(list) => {
           last.current = list[0] ?? null;

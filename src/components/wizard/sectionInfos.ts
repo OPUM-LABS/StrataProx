@@ -80,7 +80,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ],
   networks: ({ network: n }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
-    [n.oneCorosyncLink, n.router],
+    [n.oneCorosyncLink, n.router, n.oob.subnet, n.oob.vlan],
   ],
   'vm-networks': ({ network: n }) => [n.stack, n.sdn, n.guestVlans],
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
@@ -88,7 +88,6 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],
     [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses, n.devices, n.oob.addresses],
   ],
-  oob: (c) => c.network.oob,
   storage: ({ storage: s }) => [
     [s.primary, s.mainName, s.mainNodes, s.mainContent, s.extra],
     [s.sharedBlockProtocol, s.sharedFileProtocol, s.multipathPaths, s.sanMirror.mode],
@@ -117,7 +116,10 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
   manager: (c) => c.manager ?? null,
-  'switch-ports': (c) => [c.network.switch, c.network.lldp, c.switchFaces],
+  'switch-ports': (c) => [
+    [c.network.switch, c.network.lldp, c.switchFaces],
+    [c.network.oob.placement, c.network.oob.on],
+  ],
   power: ({ power: p }) => [p.serverWatts, p.otherWatts, p.connection, p.watts ?? null],
   admins: ({ security: s }) => [
     s.admins,
@@ -156,7 +158,7 @@ const PLACE: [WizardStep, string[]][] = [
   ['servers', ['purpose', 'servers', 'names', 'quorum']],
   ['cluster', ['compute', 'load', 'licensing']],
   ['storage', ['storage', 'disks']],
-  ['network', [...['networks', 'addresses', 'switch-ports', 'oob', 'ports', 'vm-networks']]],
+  ['network', [...['networks', 'addresses', 'switch-ports', 'ports', 'vm-networks']]],
   ['backup', ['backup', 'retention']],
   ['rooms', ['rooms', 'power']],
   ['operations', ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate']],
@@ -184,7 +186,6 @@ function sectionTitle(id: string, t: Messages): string {
   const other: Record<string, string> = {
     'vm-networks': t.wizard.guide.titles.vmNetworks,
     names: t.wizard.names.title,
-    oob: t.wizard.network.oobTitle,
     rooms: t.rooms.title,
     power: t.rooms.power.title,
     'switch-ports': t.wizard.guide.titles.switchPorts,
@@ -258,6 +259,11 @@ export function sectionInfos(
   ].includes('b');
   const { last, daily, weekly, monthly, yearly } = backup.retention;
   const every = t.output.view.every;
+  const maintenance = {
+    separate: w.portLayout.switchTo(switchWord(config, oobPlan(config).on ?? THIRD_SWITCH), 1),
+    shared: w.network.oobShared,
+    none: w.network.oobNone,
+  }[network.oob.placement];
   const texts: Record<string, string> = {
     servers: join(
       w.guide.rail.servers(d.nodeCount),
@@ -298,11 +304,6 @@ export function sectionInfos(
       network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
       s.bonds(plan.links.filter((l) => l.kind === 'bond').length),
     ),
-    oob: {
-      separate: w.portLayout.switchTo(switchWord(config, oobPlan(config).on ?? THIRD_SWITCH), 1),
-      shared: w.network.oobShared,
-      none: w.network.oobNone,
-    }[network.oob.placement],
     networks: join(
       s.networks(networkRows(config, plan).filter((r) => r.kind === 'own').length),
       s.addresses(network.addressing.vlans.management.subnet, network.addressing.gateway),
@@ -366,6 +367,7 @@ export function sectionInfos(
       network.switch.vlan8021q && 'VLAN',
       network.switch.lacp8023ad && 'LACP',
       facesText(config, plan, t),
+      `${w.network.oobTitle}: ${maintenance}`,
     ),
     power: config.power.ups === 'none' ? b.power.options.none.label : s.ups(config.power.ups === 'two' ? 2 : 1), // prettier-ignore
     admins: security.admins.length > 0 ? security.admins.join(', ') : s.onlyRoot,

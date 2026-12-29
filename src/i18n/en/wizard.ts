@@ -488,19 +488,16 @@ export const wizard = {
     oobTitle: 'Remote maintenance',
     oobDescription:
       'The management ports of the servers (iDRAC, iLO, IPMI), storage systems and switches. Proxmox VE runs without them, but they are the way in when the network of a server is gone.',
-    oobLabel: 'Where are they connected?',
     oobSeparate: 'All on one switch',
-    oobSeparateDescription:
-      'Best one that carries nothing else for the servers: it stays reachable when another fails.',
-    oobWhich: 'Which switch?',
-    oobWhichHint: 'More of them you add under Switches.',
+    /** In the list: a switch the servers are not on. */
+    oobAlone: (name: string) => `${name} (no other network of the servers)`,
+    oobElse: 'Otherwise',
+    oobHint:
+      'Best all on one switch that carries nothing else for the servers: it stays reachable when another fails. Spread, they are in a VLAN of their own, and a switch that fails takes the console of its servers with it.',
     oobShared: 'Spread over the switches of the servers',
-    oobSharedDescription:
-      'In a VLAN of their own. No extra switch, but one that fails takes the console of its servers with it.',
     oobNone: 'Not planned',
     oobPlan: 'Plan it',
     oobNetwork: 'Remote maintenance',
-    oobNoneDescription: 'A server without network can then only be repaired on site.',
     oobSubnet: 'Subnet',
     oobSubnetHint:
       'Each one ends in the same number as its server; other devices take free numbers from .2.',
@@ -594,8 +591,7 @@ export const wizard = {
       storageShared: 'Storage shares the VM link',
       fullMesh: 'Full mesh for storage',
       switchRedundant: 'Survives a switch failure',
-      oobPorts: (ports: number) =>
-        `${ports} port${ports === 1 ? '' : 's'} for it, addresses in the checklist`,
+      oobPorts: (ports: number) => `${ports} port${ports === 1 ? '' : 's'} for remote maintenance`,
       oobSeparate: 'Console and power stay reachable when a cluster switch fails',
       oobShared: 'A switch failure also takes the console of the servers on it',
       oobNone: 'A server without network can only be fixed on site',
@@ -926,7 +922,6 @@ export const wizard = {
     nameHint:
       'A block stands apart in the picture and can have a name, as the switch calls its ports: ether, sfp-sfpplus. Empty = only numbers.',
     morePorts: 'More ports to the right',
-    sameAs: (sw: string) => `Same ports as ${sw}`,
     block: (ports: string) => `Ports ${ports}`,
     addGroup: 'Add a block of ports',
     removeGroup: (n: number) => `Remove block ${n}`,
@@ -975,7 +970,7 @@ export const wizard = {
     oob: 'Remote maintenance is plugged in here: the management controllers (BMC) of the servers and the management ports of the other devices, all RJ45 with 1 GbE.',
     needsModule:
       'Management ports are RJ45. In an SFP port each needs a module; a small switch for them is the other way.',
-    oobGo: 'Change it under Remote maintenance',
+    oobGo: 'Use another switch',
   },
   racks: {
     options: {

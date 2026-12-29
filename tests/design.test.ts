@@ -233,7 +233,7 @@ describe('the order of the steps', () => {
       'AddressesSection',
       'DeviceAddresses',
       'NicNames',
-      'OobSection',
+      'RemoteMaintenance',
     ],
     backup: ['BackupStep', 'BackupTargets', 'BackupJobs', 'BackupNight'],
     rooms: ['RoomsStep', 'RoomsSection', 'UpsList', 'PowerSection'],
@@ -264,7 +264,7 @@ describe('the order of the steps', () => {
         .map((m) => m[1] ?? m[2]!),
     );
     const c = createDefaultConfig();
-    const network = ['ports', 'networks', 'vm-networks', 'addresses', 'oob'];
+    const network = ['ports', 'networks', 'vm-networks', 'addresses', 'switch-ports'];
     for (const id of network) expect(ids, id).toContain(id);
     const infos = Object.keys(sectionInfos(c, planNetwork(c), MESSAGES.en));
     expect(infos).toEqual(expect.arrayContaining(network));
@@ -287,7 +287,7 @@ describe('the order of the steps', () => {
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate'],
       // The plan, the switches, the servers: as somebody stages it.
-      NetworkStep: ['networks', 'addresses', 'switch-ports', 'oob', 'ports', 'vm-networks'],
+      NetworkStep: ['networks', 'addresses', 'switch-ports', 'ports', 'vm-networks'],
     };
     const c = createDefaultConfig();
     const infos = sectionInfos(c, planNetwork(c), MESSAGES.en);
@@ -325,7 +325,7 @@ describe('the order of the steps', () => {
       expect.arrayContaining(['section-networks', 'section-addresses']),
     );
     expect(found('names & addresses')).toContain('section-names');
-    expect(found('out-of-band')).toContain('section-oob');
+    expect(found('out-of-band')).toContain('field-network.oob.placement');
   });
 
   it('sends the search, the findings and links to the step that shows the setting', () => {

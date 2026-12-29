@@ -291,7 +291,6 @@ function wizardSections(config: ProjectConfig): Section[] {
       g('switchPorts'),
       'switch port patch cable plugged front kabel stecker belegung patchplan',
     ],
-    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     ['network', 'ports', g('ports')],
     [
       'network',

@@ -2,7 +2,6 @@ import { useT } from '../../i18n/index.ts';
 import { QuietContext } from '../ui/short.ts';
 import { AddressesSection } from './AddressesSection.tsx';
 import { NetworksSection } from './NetworksSection.tsx';
-import { OobSection } from './OobSection.tsx';
 import { PageBlock } from './PageBlock.tsx';
 import { PortsSection } from './PortsSection.tsx';
 import { SwitchPortsSection } from './SwitchPortsSection.tsx';
@@ -22,7 +21,6 @@ export function NetworkStep() {
       </PageBlock>
       <PageBlock n={2} {...b.switches}>
         <SwitchPortsSection />
-        <OobSection />
       </PageBlock>
       <PageBlock n={3} {...b.servers}>
         <PortsSection />

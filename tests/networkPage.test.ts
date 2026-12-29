@@ -13,15 +13,24 @@ describe('the Networking page', () => {
   it('has the plan first, then the switches, then the servers', () => {
     const step = read('NetworkStep');
     const at = (text: string) => step.indexOf(text);
-    const order = ['b.plan', '<NetworksSection', '<AddressesSection', 'b.switches', '<SwitchPortsSection', '<OobSection', 'b.servers', '<PortsSection', '<VmNetworksSection']; // prettier-ignore
+    const order = ['b.plan', '<NetworksSection', '<AddressesSection', 'b.switches', '<SwitchPortsSection', 'b.servers', '<PortsSection', '<VmNetworksSection']; // prettier-ignore
     expect(order.map(at).every((n) => n > 0)).toBe(true);
     expect(order.map(at)).toEqual(order.map(at).sort((a, b) => a - b));
   });
 
   it('asks for a VLAN and a subnet in one place only', () => {
     // The section about the switches and the one about the VMs have none any more.
-    for (const name of ['OobSection', 'VmNetworksSection', 'SdnZone'])
+    for (const name of ['RemoteMaintenance', 'VmNetworksSection', 'SdnZone'])
       expect(read(name), name).not.toMatch(/subnet:|parseVlanId|vlanIdAria/);
+  });
+
+  it('has what counts for all switches before the first one', () => {
+    const section = read('SwitchPortsSection');
+    const at = ['"network.switch.redundantSwitches"', '<RemoteMaintenance', '"network.lldp"', '<Face\n'].map((x) => section.indexOf(x)); // prettier-ignore
+    expect(at.every((n) => n > 0)).toBe(true);
+    expect(at).toEqual(at.toSorted((a, b) => a - b));
+    // One question: which switch, spread, or none.
+    expect(read('RemoteMaintenance').match(/<select/g)).toHaveLength(1);
   });
 
   it('has every bridge in one place, at the ports', () => {

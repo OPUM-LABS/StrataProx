@@ -13,7 +13,7 @@ import { switchesInOrder } from '../src/engine/rackPlan.ts';
 import { roomLinks } from '../src/engine/roomLinks.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { withSwitchCopy } from '../src/engine/switchCopy.ts';
-import { samePorts, suggestedGroups, switchFaces, withGroups, withItem, withPortSpeed } from '../src/engine/switchFaces.ts'; // prettier-ignore
+import { suggestedGroups, switchFaces, type SwitchFace, withGroups, withItem, withPortSpeed } from '../src/engine/switchFaces.ts'; // prettier-ignore
 import { switchCabling } from '../src/engine/switchFailure.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { buildTopology } from '../src/engine/topology.ts';
@@ -22,6 +22,12 @@ import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts'
 import { canGo, maintenanceOf, switchParts, withAbility, withMaintenance, withoutSwitch, withoutSwitches, withPortsOn, withSwitchCount, withSwitchRoom, type Maintenance } from '../src/model/switchEdit.ts'; // prettier-ignore
 import { actsAsOneWith, allSwitches, canLacp, canVlan, letterOf, MAX_SWITCHES, networkSwitches, onlyForMaintenance, pairFrom, switchId, switchKey, THIRD_SWITCH, uplinkOf } from '../src/model/switches.ts'; // prettier-ignore
 import { fakeCluster } from './clusterFixture.ts';
+
+/** Whether two switches have the same ports, whatever is plugged in. */
+const samePorts = (a: SwitchFace, b: SwitchFace): boolean => {
+  const of = (f: SwitchFace) => JSON.stringify(f.ports.map((p) => [p.label, p.group, p.speed]));
+  return of(a) === of(b);
+};
 
 /** Three servers with a NAS on ports of its own. */
 const base = (): ProjectConfig => {

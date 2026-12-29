@@ -49,6 +49,9 @@ export function OobAddresses() {
                 <PortLine port={p} ports={ports} />
               </li>
             ))}
+            <li className="text-xs text-slate-600 dark:text-slate-400">
+              {t.network.oobSubnetHint}
+            </li>
           </ul>
         </li>
       )}

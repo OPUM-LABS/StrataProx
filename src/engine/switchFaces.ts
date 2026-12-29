@@ -572,12 +572,6 @@ export function withPortsLike(
   const own = Object.keys(speeds).length > 0 ? speeds : undefined;
   return withRows(withFace(next, face.id, { speeds: own }), face.id, rowsOf(other));
 }
-/** Whether two switches have the same ports, whatever is plugged in. */
-export const samePorts = (a: SwitchFace, b: SwitchFace): boolean => {
-  const of = (f: SwitchFace) => JSON.stringify(f.ports.map((p) => [p.label, p.group, p.speed]));
-  return of(a) === of(b);
-};
-
 /** Another speed for these ports. */
 export function withPortSpeed(
   all: SwitchFacesConfig | undefined,

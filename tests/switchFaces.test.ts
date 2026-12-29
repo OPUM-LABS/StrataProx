@@ -14,7 +14,6 @@ import {
   portList,
   portRows,
   portsInUse,
-  samePorts,
   sharedItemName,
   rowsOf,
   speedsOf,
@@ -46,6 +45,12 @@ import { renumberServers, withoutGoneServers } from '../src/model/serverOrder.ts
 import type { ServerFacts } from '../src/model/serverFacts.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
 import { fakeCluster } from './clusterFixture.ts';
+
+/** Whether two switches have the same ports, whatever is plugged in. */
+const samePorts = (a: SwitchFace, b: SwitchFace): boolean => {
+  const of = (f: SwitchFace) => JSON.stringify(f.ports.map((p) => [p.label, p.group, p.speed]));
+  return of(a) === of(b);
+};
 
 const NOW = new Date('2026-12-24T12:00:00Z');
 const sample = (id = 'ceph-3-node'): ProjectConfig =>

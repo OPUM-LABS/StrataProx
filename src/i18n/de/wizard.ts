@@ -478,19 +478,15 @@ export const wizard: Translation<typeof en> = {
     oobTitle: 'Fernwartung',
     oobDescription:
       'Die Management-Ports der Server (iDRAC, iLO, IPMI), der Speichersysteme und der Switches. Proxmox VE läuft auch ohne sie, aber über sie kommst du hinein, wenn das Netzwerk eines Servers weg ist.',
-    oobLabel: 'Wo sind sie angeschlossen?',
     oobSeparate: 'Alle an einem Switch',
-    oobSeparateDescription:
-      'Am besten an einem, der sonst nichts für die Server trägt: Er bleibt erreichbar, wenn ein anderer ausfällt.',
-    oobWhich: 'Welcher Switch?',
-    oobWhichHint: 'Weitere fügst du unter Switches hinzu.',
+    oobAlone: (name) => `${name} (kein anderes Netz der Server)`,
+    oobElse: 'Sonst',
+    oobHint:
+      'Am besten alle an einem Switch, der sonst nichts für die Server trägt: Er bleibt erreichbar, wenn ein anderer ausfällt. Verteilt sind sie in einem eigenen VLAN, und ein Switch, der ausfällt, nimmt die Konsole seiner Server mit.',
     oobShared: 'Verteilt auf die Switches der Server',
-    oobSharedDescription:
-      'In einem eigenen VLAN. Kein zusätzlicher Switch, aber fällt einer aus, ist auch die Konsole seiner Server weg.',
     oobNone: 'Nicht geplant',
     oobPlan: 'Planen',
     oobNetwork: 'Fernwartung',
-    oobNoneDescription: 'Ein Server ohne Netzwerk lässt sich dann nur vor Ort reparieren.',
     oobSubnet: 'Subnetz',
     oobSubnetHint:
       'Jeder endet auf dieselbe Nummer wie sein Server; andere Geräte nehmen freie Nummern ab .2.',
@@ -581,8 +577,7 @@ export const wizard: Translation<typeof en> = {
       storageShared: 'Speicher teilt sich den VM-Link',
       fullMesh: 'Full Mesh für den Speicher',
       switchRedundant: 'Übersteht einen Switch-Ausfall',
-      oobPorts: (ports) =>
-        `${ports} ${ports === 1 ? 'Port' : 'Ports'} dafür, Adressen in der Checkliste`,
+      oobPorts: (ports) => `${ports} ${ports === 1 ? 'Port' : 'Ports'} für die Fernwartung`,
       oobSeparate: 'Konsole und Strom bleiben erreichbar, wenn ein Cluster-Switch ausfällt',
       oobShared: 'Ein Switch-Ausfall nimmt auch die Konsole der Server daran mit',
       oobNone: 'Ein Server ohne Netzwerk lässt sich nur vor Ort reparieren',
@@ -905,7 +900,6 @@ export const wizard: Translation<typeof en> = {
     nameHint:
       'Ein Block steht im Bild für sich und kann einen Namen haben, so wie der Switch seine Ports nennt: ether, sfp-sfpplus. Leer = nur Nummern.',
     morePorts: 'Rechts sind weitere Ports',
-    sameAs: (sw) => `Gleiche Ports wie ${sw}`,
     block: (ports) => `Ports ${ports}`,
     addGroup: 'Einen Block Ports hinzufügen',
     removeGroup: (n) => `Block ${n} entfernen`,
@@ -955,7 +949,7 @@ export const wizard: Translation<typeof en> = {
     oob: 'Hier steckt die Fernwartung: die Management-Controller (BMC) der Server und die Management-Ports der übrigen Geräte, alle RJ45 mit 1 GbE.',
     needsModule:
       'Management-Ports sind RJ45. In einem SFP-Port braucht jeder ein Modul; der andere Weg ist ein kleiner Switch nur dafür.',
-    oobGo: 'Unter Fernwartung ändern',
+    oobGo: 'Einen anderen Switch nehmen',
   },
   racks: {
     options: {
