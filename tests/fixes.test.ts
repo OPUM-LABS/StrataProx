@@ -286,6 +286,13 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
     },
     ['moreDisks'],
   ],
+  'storage.san-one-network': [
+    (c) => {
+      san(c);
+      c.storage.sharedBlockProtocol = 'iscsi';
+    },
+    ['twoNetworks'],
+  ],
   'storage.multipath': [
     (c) => {
       san(c);

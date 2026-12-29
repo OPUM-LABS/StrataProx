@@ -132,6 +132,7 @@ export const common: Translation<typeof en> = {
       corosync1: 'Corosync link1',
       vm: 'VM-Verkehr',
       storage: 'Speicher',
+      storage2: 'Speicher, zweiter Pfad',
       cephPublic: 'Ceph Public',
       cephCluster: 'Ceph Cluster',
       migration: 'Migration',

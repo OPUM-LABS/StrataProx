@@ -217,6 +217,8 @@ export const topology: Translation<typeof en> = {
       `Das QDevice (an Switch ${letter}) ist nicht erreichbar: seine Stimme fehlt, bis es zurück ist.`,
     storageHostDown: (ids, letter) =>
       `${ids} (an Switch ${letter}) ist nicht erreichbar: VM-Disks dort hängen.`,
+    storageOtherPath: (link, ids) =>
+      `${link} ist ausgefallen: ${ids} läuft über den anderen Pfad weiter.`,
     storageFilesDown: (ids, letter) =>
       `${ids} (an Switch ${letter}) ist nicht erreichbar: Backups und Dateien dort fehlen, bis er wieder da ist. Die Gäste laufen weiter.`,
     storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,

@@ -395,6 +395,8 @@ export const checklist: Translation<typeof en> = {
   'storage.iscsi': {
     title: 'iSCSI-Targets verbinden',
     detail: 'Auf jedem Server über jeden Speicherpfad am Target anmelden.',
+    twoNetworks:
+      'Eingetragen wird ein Portal; das andere im zweiten Netz nennt das SAN den Servern selbst. Hat ein Server danach nur eine Sitzung, nennt das SAN es nicht: Trag das zweite Portal genauso ein.',
   },
   'storage.fc': {
     title: 'FC-Fabric zonen und die LUNs bereitstellen',

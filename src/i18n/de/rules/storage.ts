@@ -73,6 +73,8 @@ export const storage: Translation<typeof en> = {
     titleStranded: (stranded) => `${dec(stranded)} der Ceph-Brutto-Kapazität sind nicht nutzbar`,
     detailStranded: (copies, hosts) =>
       `Jeder Server hält höchstens eine Kopie jedes Objekts, daher lassen sich die grösseren Server mit ${copies} Kopien nur so weit füllen, wie die kleineren spiegeln können (${dec(hosts)}). Server angleichen oder den kleineren Servern Platten hinzufügen.`,
+    costs: (host, tb) =>
+      `Ohne die Disks in ${host} liessen sich ${dec(tb)} mehr einplanen: Der Platz bleibt für den Ausfall eines grösseren Servers frei.`,
     titleUneven: 'Ungleiche Ceph-Server',
     detailUneven: (hosts) =>
       `${dec(hosts)}. Ceph gewichtet OSDs nach Grösse, grössere Server erhalten also mehr Daten und mehr I/O. Die Ausfallplanung berücksichtigt bereits den Verlust des grössten Servers.`,
@@ -260,6 +262,12 @@ export const storage: Translation<typeof en> = {
     title: 'Nur ein Pfad zum SAN',
     detail:
       'Der Ausfall eines einzigen Kabels, HBAs, Switches oder Controller-Ports lässt alle LUNs verschwinden und friert alle Gäste ein. Mindestens zwei unabhängige Pfade mit multipath-tools konfigurieren.',
+  },
+  'storage.san-one-network': {
+    label: 'Jeder Pfad zu einem SAN hat ein eigenes Netz',
+    title: (ids) => `${ids}: beide Pfade über ein Netz`,
+    detail:
+      'Multipath soll auch einen Fehler im Netz überstehen. Proxmox empfiehlt für zwei Pfade zwei Ports, zwei Netze und zwei Switches, damit eine Adresse, ein Kabel oder ein Switch nur einen davon mitnimmt.',
   },
   'storage.shared-lvm': {
     label: 'Einschränkungen von Shared LVM',

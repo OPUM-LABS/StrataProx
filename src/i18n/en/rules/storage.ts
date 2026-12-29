@@ -73,6 +73,8 @@ export const storage = {
     titleStranded: (stranded: string) => `${stranded} of Ceph raw capacity is unusable`,
     detailStranded: (copies: number, hosts: string) =>
       `Each server holds at most one copy of every object, so with ${copies} copies the larger servers cannot be filled beyond what the smaller ones can mirror (${hosts}). Even out the servers or add disks to the smaller ones.`,
+    costs: (host: string, tb: string) =>
+      `Without disks in ${host}, ${tb} more could be planned: room is kept for the loss of a larger server.`,
     titleUneven: 'Uneven Ceph servers',
     detailUneven: (hosts: string) =>
       `${hosts}. Ceph weights OSDs by size, so larger servers get more data and more I/O. Failure planning already accounts for losing the largest server.`,
@@ -259,6 +261,12 @@ export const storage = {
     title: 'Single path to the SAN',
     detail:
       'One cable, HBA, switch or controller port failure makes every LUN disappear and freezes all guests. Configure at least two independent paths with multipath-tools.',
+  },
+  'storage.san-one-network': {
+    label: 'Each path to a SAN has a network of its own',
+    title: (ids: string) => `${ids}: both paths over one network`,
+    detail:
+      'Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along.',
   },
   'storage.shared-lvm': {
     label: 'Shared LVM limitations',

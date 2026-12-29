@@ -258,10 +258,12 @@ function cablesOf(
   const main = planStorages(config).find((p) => p.main)?.id;
   // What the port of a device needs, as the one of a server: which network it is in.
   const devices = planDevices(config, plan, locale);
-  const networkOf = (run: { key?: string; storage?: string }) => {
+  const networkOf = (run: { key?: string; storage?: string }, cable: number) => {
     const at = planStorages(config).find((p) => p.id === run.storage);
     const key = at ? (at.main ? 'main' : `extra-${at.index}`) : run.key;
-    return (devices.find((d) => d.key === key || d.key.startsWith(`${key}-`)) ?? devices.find((d) => run.key === 'veeam' && d.key === 'pbs'))?.network ?? null; // prettier-ignore
+    // The paths of a SAN can be in two networks, by turns.
+    const mine = devices.filter((d) => d.key === key || d.key.startsWith(`${key}-`));
+    return mine[cable % Math.max(1, mine.length)]?.network ?? null;
   };
   for (const run of deviceCables(config, plan)) {
     if (run.device === 'router') continue;
@@ -275,7 +277,7 @@ function cablesOf(
       const index = homes[n % homes.length]!;
       const device = nameOf(`${run.key}${array}`);
       const port = run.count > 1 ? t.port(n + 1) : '';
-      const network = networkOf(run);
+      const network = networkOf(run, n);
       add(at(index), {
         ...{ key: `${run.key}/${i + 1}`, of: 'device', device, port, speed: run.speed },
         ...ofRun(run),
@@ -347,6 +349,9 @@ function cablesOf(
   }
   return out;
 }
+
+/** Servers and storages come with slots; a small computer or a UPS has a jack only. */
+const hasSlot = (c: Plugged): boolean => /^(?:pbs|veeam|nas-|san-|router)/.test(c.key);
 
 /** A free port for the cable: as fast as it, else the next faster one; the links between switches last. */
 function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined {
@@ -424,6 +429,20 @@ export function switchFaces(
       // Nobody said which cable the device has: it is one that goes into the port.
       if (c.of === 'device' && c.order && !c.order.chosen && c.plug === 'sfp' && p.plug === 'rj45')
         p.cable = c = { ...c, plug: 'rj45', order: { ...c.order, kind: 'copper' } };
+      // The other way round too: in a slot a NAS or a backup server gets the cable for a slot.
+      if (
+        c.of === 'device' &&
+        c.order &&
+        !c.order.chosen &&
+        c.plug === 'rj45' &&
+        p.plug === 'sfp' &&
+        hasSlot(c)
+      )
+        // prettier-ignore
+        p.cable = c = {
+          ...{ ...c, plug: 'sfp', kind: 'dac', speed: p.speed },
+          ...{ order: { ...c.order, kind: 'dac' }, ...(c.row && { row: { ...c.row, speed: p.speed } }) }, // prettier-ignore
+        };
       // Suggested ports are as their cables need them.
       if (guessed && c.plug && !onlySlots(p.speed)) p.plug = c.plug;
       p.misfit = misfitOf(c, p);

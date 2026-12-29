@@ -111,7 +111,10 @@ export function pullEffects({ lanes, cards }: PortLanes, out: ReadonlySet<string
   const mesh = cards.some((c) => c.link === null && c.ports.some((p) => out.has(p.ref)) && c.ports.some((p) => !out.has(p.ref))); // prettier-ignore
   const found: Record<PullEffect, boolean> = {
     outOfCluster: all,
-    noStorage: down('storage') || down('cephPublic') || down('cephCluster'),
+    noStorage:
+      (down('storage') && (!state.has('storage2') || down('storage2'))) ||
+      down('cephPublic') ||
+      down('cephCluster'),
     vmsOffline: down('vm'),
     noManagement: down('management'),
     oneHeartbeat: lost.length > 0 && !all,

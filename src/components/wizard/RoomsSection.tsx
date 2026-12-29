@@ -73,7 +73,7 @@ export function RoomsSection() {
   const { backup } = config;
   const remote = usesPbs(config) && backup.pbsPlacement === 'remote';
   const copy = d.hasBackup && backup.offsiteCopy;
-  const byHand = config.racks?.place !== undefined;
+  const byHand = config.racks?.place !== undefined || config.racks?.kept !== undefined;
   const bands = plan?.racks.some((x) => rackRows(x.units, x.devices, false).bands.some((b) => b.free)); // prettier-ignore
 
   return (
@@ -188,7 +188,7 @@ export function RoomsSection() {
         {plan && byHand && (
           <Button
             icon={<WandSparkles className="h-4 w-4" aria-hidden />}
-            onClick={() => updateRacks({ place: undefined })}
+            onClick={() => updateRacks({ place: undefined, kept: undefined })}
           >
             {t.wizard.racks.giveBack}
           </Button>

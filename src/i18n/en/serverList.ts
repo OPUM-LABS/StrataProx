@@ -51,6 +51,10 @@ export const serverList = {
     keep: 'Keep all',
     running:
       'It runs in the cluster, so it leaves step by step: first its VMs and its data move away, then it goes. StrataProx opens a change with these steps.',
+    several: (n: number) => `Remove ${n} servers?`,
+    inChange:
+      'It runs in the cluster today. Its leaving becomes a part of the open change: its VMs and its data move away first, then it goes.',
+    addToChange: 'Add to the change',
     openChange: 'Open the change',
   },
   votes: {

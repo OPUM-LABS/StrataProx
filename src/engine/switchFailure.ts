@@ -1,3 +1,4 @@
+import { pathedSans } from '../model/inactive.ts';
 import { upsRooms } from '../model/ups.ts';
 import { cutOffServers, type CutOff } from './switchNet.ts';
 import { itemsAlone } from './switchItems.ts';
@@ -92,8 +93,14 @@ export function switchCabling(
   const single1 = singles.find((l) => l.name === ring1 && l !== single0);
   if (single0) place(single0, 0);
   if (single1) place(single1, 1);
-  for (const l of singles)
-    if (l !== single0 && l !== single1) place(l, load[1]! < load[0]! ? 1 : 0);
+  // The two paths to a SAN too.
+  const path2 = singles.find((l) => l.name === ringLink('storage2'));
+  const path1 = path2 && singles.find((l) => l.name === ringLink('storage') && l !== path2);
+  if (path1 && path2 && !out[path1.name] && !out[path2.name]) {
+    place(path1, 0);
+    place(path2, 1);
+  }
+  for (const l of singles) if (!out[l.name]) place(l, load[1]! < load[0]! ? 1 : 0);
   const own = node === undefined ? undefined : config.network.nodeSwitches?.[String(node)];
   if (own)
     for (const l of uplinks) {
@@ -106,6 +113,12 @@ export function switchCabling(
 /** Switches a link reaches (sorted, unique). */
 export const switchesOf = (cabling: Record<string, number[]>, link: string): number[] =>
   [...new Set(cabling[link] ?? [])].sort();
+
+/** Nothing but SANs on the storage network: what has a second path loses nothing with the first. */
+const onlySans = (config: ProjectConfig): boolean =>
+  planStorages(config)
+    .filter(onEthernet)
+    .every((p) => p.kind === 'shared-block');
 
 /** Traffic that stops something when its link is gone. */
 export type VitalTraffic = 'vm' | 'ceph' | 'storage' | 'corosync';
@@ -123,6 +136,8 @@ export function singleSwitchLinks(
   const linkOf = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
   const rings = [linkOf('corosync0'), linkOf('corosync1')].filter((l) => l !== undefined);
   const reached = new Set(rings.flatMap((l) => cabling[l] ?? []));
+  const paths = [linkOf('storage'), linkOf('storage2')].map((l) => (l ? (cabling[l] ?? []) : []));
+  const twoPaths = onlySans(config) && new Set(paths.flat()).size > 1 && paths[1]!.length > 0;
   return uplinksOf(plan)
     .filter((l) => switchesOf(cabling, l.name).length === 1)
     .map((l) => {
@@ -130,7 +145,8 @@ export function singleSwitchLinks(
       const traffic: VitalTraffic[] = [
         ...(carries('vm') ? (['vm'] as const) : []),
         ...(carries('cephPublic', 'cephCluster') ? (['ceph'] as const) : []),
-        ...(carries('storage') ? (['storage'] as const) : []),
+        // A SAN goes on over its other path.
+        ...(carries('storage', 'storage2') && !twoPaths ? (['storage'] as const) : []),
         // Corosync only when no ring reaches the other switch.
         ...(rings.includes(l.name) && reached.size === 1 ? (['corosync'] as const) : []),
       ];
@@ -431,17 +447,17 @@ export function simulateSwitchFailure(
   link = roleDown('cephCluster');
   if (link) add('critical', t.cephClusterDown(link));
   link = roleDown('storage');
-  if (link)
-    add(
-      'critical',
-      t.storageDown(
-        link,
-        planStorages(config)
-          .filter(onEthernet)
-          .map((p) => p.id)
-          .join(', '),
-      ),
-    );
+  const path2 = roleDown('storage2');
+  const second = plan.assignments.some((a) => a.role === 'storage2');
+  // A SAN with two paths goes on over the other one; a NAS has only the first.
+  const paths = pathedSans(config).map((p) => p.id);
+  const cut = planStorages(config)
+    .filter(onEthernet)
+    .map((p) => p.id)
+    .filter((id) => !(second && !path2 && paths.includes(id)));
+  if (link && cut.length > 0) add('critical', t.storageDown(link, cut.join(', ')));
+  if (second && Boolean(link) !== Boolean(path2))
+    add('info', t.storageOtherPath((link ?? path2)!, paths.join(', ')));
 
   if (cluster) {
     const rings = (['corosync0', 'corosync1'] as const)

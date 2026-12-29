@@ -2536,7 +2536,7 @@ export function buildTopology(
   };
   uses('ceph', lanesWith('cephPublic', 'cephCluster'), 'ceph');
   uses('repl-label', lanesWith('migration'), 'storage');
-  for (const { box } of switchedBoxes) uses(box.id, lanesWith('storage'), 'storage');
+  for (const { box } of switchedBoxes) uses(box.id, lanesWith('storage', 'storage2'), 'storage');
   uses('qdevice', lanesWith('management'), 'management');
   uses('pdm', lanesWith('management'), 'management');
   if (config.manager?.place !== 'own') uses('pdm', [], 'management');
@@ -2614,7 +2614,7 @@ export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean):
   // So can migration, which counts as storage traffic, and the management network.
   const has = (role: string) =>
     plan.assignments.some((a) => a.link === link.name && a.role === role);
-  const storage = has('storage') || has('migration');
+  const storage = has('storage') || has('storage2') || has('migration');
   // With Ceph as primary storage the storage network is Ceph's public network.
   const ceph =
     cephPublic &&

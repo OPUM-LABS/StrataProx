@@ -103,6 +103,10 @@ export function kindBlocked(
   return null;
 }
 
+/** The first SAN beside another kind of storage is no second one. */
+const baseId = (config: ProjectConfig, kind: ExtraKind): string =>
+  kind === 'shared-block' && config.storage.primary !== 'shared-block' ? 'san' : BASE_ID[kind];
+
 /** A free ID from a base: `nas`, then `nas-2`, `nas-3`, … (entry `skip` does not count). */
 function freeId(config: ProjectConfig, base: string, skip?: number): string {
   const taken = new Set([
@@ -116,7 +120,7 @@ function freeId(config: ProjectConfig, base: string, skip?: number): string {
 /** A new extra storage of a kind, with a free ID and the content it usually holds. */
 export function newExtraStorage(config: ProjectConfig, kind: ExtraKind): ExtraStorage {
   return {
-    id: freeId(config, BASE_ID[kind]),
+    id: freeId(config, baseId(config, kind)),
     kind,
     fileProtocol: 'nfs',
     blockProtocol: 'iscsi',
@@ -130,7 +134,9 @@ export function newExtraStorage(config: ProjectConfig, kind: ExtraKind): ExtraSt
 
 /** Whether an ID is one this module gave the kind (`nas`, `nas-2`, …), not the user's own. */
 const autoId = (id: string, kind: ExtraKind) =>
-  id === BASE_ID[kind] || new RegExp(`^${BASE_ID[kind]}-\\d+$`).test(id);
+  id === BASE_ID[kind] ||
+  (kind === 'shared-block' && /^san(-\d+)?$/.test(id)) ||
+  new RegExp(`^${BASE_ID[kind]}-\\d+$`).test(id);
 
 /**
  * Entry `index` as another kind: content it cannot hold is dropped (the defaults when nothing
@@ -142,7 +148,7 @@ export function changeKind(config: ProjectConfig, index: number, kind: ExtraKind
   return {
     ...entry,
     kind,
-    id: autoId(entry.id, entry.kind) ? freeId(config, BASE_ID[kind], index) : entry.id,
+    id: autoId(entry.id, entry.kind) ? freeId(config, baseId(config, kind), index) : entry.id,
     content: content.length ? content : [...DEFAULT_CONTENT[kind]],
   };
 }

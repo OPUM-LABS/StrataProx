@@ -34,6 +34,7 @@ export const DEFAULT_VLANS: Record<TrafficRole, Vlan> = {
   corosync0: { id: 20, subnet: '10.10.20.0/24' },
   corosync1: { id: 21, subnet: '10.10.21.0/24' },
   storage: { id: 32, subnet: '10.10.32.0/24' },
+  storage2: { id: 33, subnet: '10.10.33.0/24' },
   cephPublic: { id: 30, subnet: '10.10.30.0/24' },
   cephCluster: { id: 31, subnet: '10.10.31.0/24' },
   migration: { id: 40, subnet: '10.10.40.0/24' },

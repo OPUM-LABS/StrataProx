@@ -401,6 +401,8 @@ export const checklist = {
   'storage.iscsi': {
     title: 'Connect the iSCSI targets',
     detail: 'Log in to the target on every server through each storage path.',
+    twoNetworks:
+      'One portal is entered; the SAN tells the servers the other one, in the second network. If a server has only one session afterwards, the SAN does not tell: enter the second portal the same way.',
   },
   'storage.fc': {
     title: 'Zone the FC fabric and present the LUNs',

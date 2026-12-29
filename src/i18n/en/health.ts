@@ -94,6 +94,7 @@ export const health = {
       adActivation: 'Activate through Active Directory',
       adminNetwork: 'Allow only the management network',
       switchLink: 'Plug in a cable between the switches',
+      twoNetworks: 'Two networks for the SAN, one for each path',
       fastStorage: 'Give the storage the faster ports',
       freeVlans: 'Give each network a VLAN of its own',
       fastManagement: 'Put management and backups on the fastest ports',
@@ -111,6 +112,8 @@ export const health = {
     } satisfies Record<CountedFix, (from: number, to: number) => string>,
     /** What the list of parts does not say. */
     notes: {
+      twoNetworks:
+        'The two ports of the storage leave their bond: one goes to each switch. The SAN needs an address in both networks.',
       fourthServer:
         'The QDevice is there because of the even number: four servers have four votes, and if the network splits in the middle, neither half may go on. Its vote is the fifth.',
       fasterPorts: 'The switches need ports of this speed too.',

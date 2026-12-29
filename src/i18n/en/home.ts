@@ -41,6 +41,10 @@ export const home = {
     stands: 'Where the plan stands',
     title: 'Still open',
     none: 'Nothing else.',
+    sizes: (n: number) =>
+      n === 1
+        ? 'The size of 1 part on the order list is open'
+        : `The size of ${n} parts on the order list is open`,
     asOf: (when: string) => `As of the last read, ${when}. It may have changed since.`,
     more: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
     toDesign: 'All of the design check',

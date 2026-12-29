@@ -17,6 +17,7 @@ export function RemoveServers({
   count,
   only,
   running,
+  onLeave,
   onClose,
 }: {
   /** How many go. */
@@ -24,6 +25,8 @@ export function RemoveServers({
   only?: number;
   /** It runs in a cluster: then it leaves with a change, step by step. */
   running: boolean;
+  /** A change is open: the leaving becomes a part of it. */
+  onLeave?: () => void;
   onClose: () => void;
 }) {
   const config = useProject((s) => s.config);
@@ -44,19 +47,23 @@ export function RemoveServers({
     );
   if (running && only !== undefined)
     return (
-      <FormWindow title={s.one(nameOf(only))} onClose={onClose}>
-        <p className="text-sm">{s.running}</p>
+      <FormWindow title={count > 1 ? s.several(count) : s.one(nameOf(only))} onClose={onClose}>
+        <p className="text-sm">{onLeave ? s.inChange : s.running}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="primary"
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}
             onClick={() => {
+              if (onLeave) {
+                onLeave();
+                return onClose();
+              }
               startRemoval(t.projects.change.quickName['remove-server'](nameOf(only)), only);
               onClose();
               goToElement(toHash({ view: 'change' }), []);
             }}
           >
-            {s.openChange}
+            {onLeave ? s.addToChange : s.openChange}
           </Button>
           <Button onClick={onClose}>{s.keep}</Button>
         </div>

@@ -262,11 +262,13 @@ export const network: Translation<typeof en> = {
     label: 'Corosync hat einen redundanten Link',
     title: 'Nur ein Corosync-Link möglich',
     detail:
-      'Corosync (kronosnet) unterstützt bis zu 8 Links und schwenkt zwischen ihnen um. Mit nur einer NIC gibt es keinen link1, sodass ein einzelner Port-Ausfall den Server aus dem Cluster entfernt.',
+      'Corosync (kronosnet) unterstützt bis zu 8 Links und schwenkt zwischen ihnen um. Mit nur einer NIC laufen beide Links über denselben Port, sodass ein einzelner Port-Ausfall den Server aus dem Cluster entfernt.',
   },
   'spof.single-switch': {
     label: 'Switches sind redundant',
     title: 'Ein einzelner Switch ist ein Single Point of Failure',
+    detailNoHa:
+      'Fällt der einzige Switch aus, verlieren die Server einander und ihre Gäste das Netz, bis er ersetzt ist. Zwei Switches (MLAG/Stacking) verwenden, oder einen Ersatz bereithalten.',
     detail:
       'Fällt der einzige Switch aus, verlieren alle Server gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
   },

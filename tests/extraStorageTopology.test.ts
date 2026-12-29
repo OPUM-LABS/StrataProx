@@ -104,7 +104,7 @@ describe('extra storages in the network, ports, parts and topology (v1.13 item 4
     expect(topo.lanes.some((l) => l.detail?.includes('storage'))).toBe(true);
     const iscsi = plan({ storage: { primary: 'shared-file' } }, ['shared-block']);
     const lanes = buildTopology(iscsi, planNetwork(iscsi), 'en', { width: 900 }).lanes;
-    expect(lanes.some((l) => l.detail?.includes('storage (nas-vm, san2)'))).toBe(true);
+    expect(lanes.some((l) => l.detail?.includes('storage (nas-vm, san)'))).toBe(true);
   });
 
   it('adds HBA ports for every SAN on FC or SAS, numbered on', () => {

@@ -42,6 +42,7 @@ export const VLAN_COLOR: Record<TrafficRole | 'oob' | 'native', string> = {
   corosync0: '#8a435b',
   corosync1: '#cb8a8c',
   storage: '#4076f5',
+  storage2: '#1f3f9c',
   cephPublic: '#861ccb',
   cephCluster: '#ab8efe',
   migration: '#5dacba',

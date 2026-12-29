@@ -1,3 +1,4 @@
+import type { Locale } from '../../i18n/types.ts';
 import { switchWord } from '../switchNames.ts';
 import { containsIp, networkCidr } from '../../lib/ipv4.ts';
 import { isHomelab, NIC_SPEED_LABEL } from '../../model/derive.ts';
@@ -8,7 +9,7 @@ import { planForNode, planNetwork, portLayoutProblems, usesVni } from '../networ
 import { deviceConflicts, farDevicesHere, outsideDevices, subnetProblems } from '../addressPlan.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
-import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
+import { SDN_ZONE_LABEL, sdnProblems, type SdnProblemText } from '../sdnGenerator.ts';
 import {
   routerDual,
   routerSwitch,
@@ -44,6 +45,12 @@ function requiredNetworks(ctx: Parameters<Rule['evaluate']>[0]): number {
   if (config.storage.primary === 'shared-block' || config.storage.primary === 'shared-file') n++; // SAN/NAS
   return n;
 }
+
+/** With the name of the network, not the word the file has for it. */
+const inWords = (p: SdnProblemText, locale: Locale): SdnProblemText =>
+  'role' in p
+    ? ({ ...p, role: MESSAGES[locale].common.labels.trafficRole[p.role as TrafficRole] ?? p.role } as SdnProblemText) // prettier-ignore
+    : p;
 
 export const networkRules: Rule[] = [
   {
@@ -136,10 +143,11 @@ export const networkRules: Rule[] = [
     evaluate: ({ config, d, t }) =>
       d.isCluster && !config.network.switch.redundantSwitches
         ? {
-            // Without HA nobody promised that the cluster survives it: worth knowing only.
-            severity: config.cluster.haRequired ? 'warning' : 'info',
+            severity: 'warning',
             title: t.network['spof.single-switch'].title,
-            detail: t.network['spof.single-switch'].detail,
+            detail: config.cluster.haRequired
+              ? t.network['spof.single-switch'].detail
+              : t.network['spof.single-switch'].detailNoHa,
             inputs: { ha: config.cluster.haRequired, redundantSwitches: false },
           }
         : null,
@@ -402,7 +410,7 @@ export const networkRules: Rule[] = [
     field: 'network.sdn',
     docs: DOCS.sdnVnets,
     overridable: false,
-    evaluate: ({ config, t }) => {
+    evaluate: ({ config, t, locale }) => {
       const problems = sdnProblems(config, planNetwork(config)).filter(
         (p) => p.severity === 'critical',
       );
@@ -411,7 +419,7 @@ export const networkRules: Rule[] = [
         severity: 'critical',
         title: t.network['sdn.config'].title,
         detail: t.network['sdn.config'].detail(
-          problems.map((p) => t.network.sdnProblem(p.text)).join('; '),
+          problems.map((p) => t.network.sdnProblem(inWords(p.text, locale))).join('; '),
         ),
         inputs: { problems: problems.map((p) => p.message).join('|') },
       };
@@ -423,7 +431,7 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.sdn',
     docs: DOCS.sdnSubnets,
-    evaluate: ({ config, t }) => {
+    evaluate: ({ config, t, locale }) => {
       const problems = sdnProblems(config, planNetwork(config)).filter(
         (p) => p.severity === 'warning',
       );
@@ -432,7 +440,7 @@ export const networkRules: Rule[] = [
         severity: 'warning',
         title: t.network['sdn.overlap'].title,
         detail: t.network['sdn.overlap'].detail(
-          problems.map((p) => t.network.sdnProblem(p.text)).join('; '),
+          problems.map((p) => t.network.sdnProblem(inWords(p.text, locale))).join('; '),
         ),
         inputs: { problems: problems.map((p) => p.message).join('|') },
       };

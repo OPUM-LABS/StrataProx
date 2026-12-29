@@ -1,3 +1,4 @@
+import { twoStorageNetworks } from '../model/inactive.ts';
 import { cableTables, cableTablesText } from './cableTable.ts';
 import { passthroughServers } from '../model/hardware.ts';
 import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
@@ -890,7 +891,9 @@ const STEPS: StepDef[] = [
       x.c.storage.primary === 'shared-block' && x.c.storage.sharedBlockProtocol === 'iscsi',
     build: ({ t, c }) => ({
       title: t['storage.iscsi'].title,
-      detail: t['storage.iscsi'].detail,
+      detail: twoStorageNetworks(c)
+        ? `${t['storage.iscsi'].detail} ${t['storage.iscsi'].twoNetworks}`
+        : t['storage.iscsi'].detail,
       commands: `pvesm add iscsi ${iscsiId(mainStorageId(c))} --portal ${c.storage.sharedAddresses[0] || '<PORTAL-IP>'} --target <IQN> --content none\niscsiadm -m session`,
     }),
   },

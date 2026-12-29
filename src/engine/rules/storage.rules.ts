@@ -1,3 +1,5 @@
+import { withoutServers } from '../../model/serverEdit.ts';
+import { pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
 import { zfsOnHdd } from '../zfsAdvice.ts';
 import { asksBootSsd, consumerCeph, consumerZfsPools } from '../ssdWear.ts';
 import { storageDualHomed, switchCount, switchedStorages } from '../switchFailure.ts';
@@ -235,6 +237,11 @@ export const storageRules: Rule[] = [
       if (!d.isHyperConverged) return null;
       const cap = cephCapacity(config);
       if (cap.nodes < cap.size) return null;
+      // A small server can cost more than it brings: Ceph plans for the loss of a large one.
+      const small = cap.hosts.toSorted((a, b) => a.rawTb - b.rawTb)[0]!;
+      const without = cap.nodes > cap.size ? cephCapacity(withoutServers(config, [small.node])) : null; // prettier-ignore
+      const cost = without ? without.recommendedTb - cap.recommendedTb : 0;
+      const more = cost > 0.1 ? ` ${t.storage['ceph.uneven'].costs(small.hostname, formatTb(cost))}` : ''; // prettier-ignore
       const raws = cap.hosts.map((h) => h.rawTb);
       const spread = Math.max(...raws) / Math.min(...raws);
       const stranded = cap.strandedTb / cap.rawTb;
@@ -242,7 +249,7 @@ export const storageRules: Rule[] = [
         return {
           severity: 'warning',
           title: t.storage['ceph.uneven'].titleStranded(formatTb(cap.strandedTb)),
-          detail: t.storage['ceph.uneven'].detailStranded(cap.size, describeHosts(cap)),
+          detail: t.storage['ceph.uneven'].detailStranded(cap.size, describeHosts(cap)) + more,
           inputs: { raws: raws.join(','), size: cap.size },
         };
       if (spread > 1.2 || cap.mediaUsed.length > 1)
@@ -251,8 +258,8 @@ export const storageRules: Rule[] = [
           title: t.storage['ceph.uneven'].titleUneven,
           detail:
             cap.mediaUsed.length > 1
-              ? t.storage['ceph.uneven'].detailUnevenMixed(describeHosts(cap))
-              : t.storage['ceph.uneven'].detailUneven(describeHosts(cap)),
+              ? t.storage['ceph.uneven'].detailUnevenMixed(describeHosts(cap)) + more
+              : t.storage['ceph.uneven'].detailUneven(describeHosts(cap)) + more,
           inputs: { raws: raws.join(','), media: cap.mediaUsed.join(',') },
         };
       return null;
@@ -544,6 +551,25 @@ export const storageRules: Rule[] = [
         detail: r.detail,
         inputs: { paths: single[0]!.paths },
         ...(single[0]!.main ? {} : { field: 'storage.extra' }),
+      };
+    },
+  },
+  {
+    // Proxmox: two paths of iSCSI over ports, networks and switches of their own.
+    id: 'storage.san-one-network',
+    ports: true,
+    category: 'storage',
+    step: 'network',
+    field: 'storage.twoNetworks',
+    docs: DOCS.multipath,
+    evaluate: ({ config, t }) => {
+      const sans = pathedSans(config);
+      if (sans.length === 0 || twoStorageNetworks(config)) return null;
+      const r = t.storage['storage.san-one-network'];
+      const ids = sans.map((p) => p.id).join(', ');
+      return {
+        ...{ severity: 'info', title: r.title(ids), detail: r.detail },
+        inputs: { ids },
       };
     },
   },

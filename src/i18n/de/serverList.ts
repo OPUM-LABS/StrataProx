@@ -53,6 +53,10 @@ export const serverList: Translation<typeof en> = {
     keep: 'Alle behalten',
     running:
       'Er läuft im Cluster, darum geht er Schritt für Schritt: Zuerst ziehen seine VMs und Daten um, dann geht er. StrataProx öffnet eine Änderung mit diesen Schritten.',
+    several: (n) => `${n} Server entfernen?`,
+    inChange:
+      'Er läuft heute im Cluster. Sein Weggang wird Teil der offenen Änderung: Zuerst ziehen seine VMs und Daten um, dann geht er.',
+    addToChange: 'In die Änderung aufnehmen',
     openChange: 'Änderung öffnen',
   },
   votes: {

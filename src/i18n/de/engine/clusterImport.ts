@@ -18,6 +18,7 @@ export const clusterImport: Translation<typeof en> = {
     corosync1: 'Corosync-Link 1',
     vm: 'Gäste',
     storage: 'Storage',
+    storage2: 'Speicher, zweiter Pfad',
     cephPublic: 'Ceph Public',
     cephCluster: 'Ceph Cluster',
     migration: 'Migration',

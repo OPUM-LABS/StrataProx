@@ -15,6 +15,7 @@ export const TRAFFIC_ROLE_LABEL: Record<TrafficRole, string> = {
   corosync1: 'Corosync link1',
   vm: 'VM traffic',
   storage: 'Storage',
+  storage2: 'Storage, second path',
   cephPublic: 'Ceph public',
   cephCluster: 'Ceph cluster',
   migration: 'Migration',

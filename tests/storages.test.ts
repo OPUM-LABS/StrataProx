@@ -201,8 +201,8 @@ describe('each storage with its own disks, size and switches', () => {
     c = withData(withSize(c, san(), 10), san(), 9.5);
     c = withPaths(c, san(), 1);
     const found = evaluate(c, {}).findings;
-    expect(found.find((f) => f.ruleId === 'storage.capacity')?.title).toMatch(/^san2: 9.5 TB/);
-    expect(found.find((f) => f.ruleId === 'storage.multipath')?.title).toMatch(/^san2: /);
+    expect(found.find((f) => f.ruleId === 'storage.capacity')?.title).toMatch(/^san: 9.5 TB/);
+    expect(found.find((f) => f.ruleId === 'storage.multipath')?.title).toMatch(/^san: /);
   });
 
   it('hangs a NAS on other switches than the SAN beside it', () => {

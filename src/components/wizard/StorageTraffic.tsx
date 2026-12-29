@@ -1,3 +1,4 @@
+import { pathedSans, twoStorageNetworks } from '../../model/inactive.ts';
 import { useMemo } from 'react';
 import { sameOutcome } from '../../engine/portPlan.ts';
 import { useT } from '../../i18n/index.ts';
@@ -24,6 +25,7 @@ export function StorageTraffic() {
   const off = useInactive();
   const labels = t.common.labels;
   const config = useProject((x) => x.config);
+  const changeStorages = useProject((x) => x.changeStorages);
   /** The ports are the same with it and without. */
   const same = useMemo(() => {
     const other = {
@@ -45,6 +47,22 @@ export function StorageTraffic() {
         onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
         inactive={off('storage.dedicatedStorageNetwork')}
       />
+      {pathedSans(config).length > 0 && (
+        <Toggle
+          field="storage.twoNetworks"
+          label={s.twoNetworks}
+          description={s.twoNetworksText}
+          checked={twoStorageNetworks(config)}
+          onChange={(on) =>
+            changeStorages((c) => {
+              const next = { ...c.storage };
+              if (on) next.twoNetworks = true;
+              else delete next.twoNetworks;
+              return { ...c, storage: next };
+            })
+          }
+        />
+      )}
       <Toggle
         field="network.jumboFramesStorage"
         label={n.jumboLabel}

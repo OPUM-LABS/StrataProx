@@ -7,7 +7,7 @@ import { roomForBackups } from '../storageBackups.ts';
 import { passthroughServers } from '../../model/hardware.ts';
 import { hasCeph, planStorages } from '../../model/extraStorage.ts';
 import { isMetro, isNvme, isTwoSites, qdeviceRoom, type Derived } from '../../model/derive.ts';
-import { dedicatedStorageInEffect } from '../../model/inactive.ts';
+import { dedicatedStorageInEffect, pathedSans } from '../../model/inactive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { backupDataTb } from '../backupSize.ts';
 import { channelsOf } from '../notifications.ts';
@@ -114,6 +114,7 @@ const APPLIES: Record<string, Applies> = {
   'storage.capacity': (c) =>
     c.storage.primary !== 'ceph' || c.storage.extra.some((e) => e.kind !== 'ceph' && e.dataTb),
   'storage.multipath': san,
+  'storage.san-one-network': (c) => pathedSans(c).length > 0,
   'storage.shared-lvm': san,
   'spof.nas': shared,
   'mesh.port-count': mesh,

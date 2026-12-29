@@ -1,3 +1,4 @@
+import { twoStorageNetworks } from '../model/inactive.ts';
 import { onlyForMaintenance } from '../model/switches.ts';
 import { planForNode } from './networkGenerator.ts';
 import { upsRooms, withUps } from '../model/ups.ts';
@@ -50,11 +51,11 @@ export interface PlanDevice {
   suggestion: string | null;
 }
 
-/** Portals the commands of a SAN need: one per array for iSCSI, one per path for NVMe. */
+/** Portals the commands of a SAN need: one per array and network for iSCSI, one per path for NVMe. */
 export function portalCount(config: ProjectConfig, p: PlanStorage): number {
   if (p.kind !== 'shared-block' || usesHba(p.blockProtocol)) return 0;
   const arrays = p.main && isMetro(config.storage) ? 2 : 1;
-  return arrays * (p.blockProtocol === 'iscsi' ? 1 : p.paths);
+  return arrays * (p.blockProtocol === 'iscsi' ? (twoStorageNetworks(config) && p.paths >= 2 ? 2 : 1) : p.paths); // prettier-ignore
 }
 
 /** The assignment whose subnet a role's traffic really uses. */
@@ -224,6 +225,7 @@ export function planDevices(
         addressNetworks(config, plan).find((n) => containsIp(n.subnet, d.address)) ?? OUTSIDE;
   }
   const storage = networkOf(plan, 'storage') ?? management;
+  const second = networkOf(plan, 'storage2');
   for (const p of planStorages(config)) {
     const key = p.main ? 'main' : `extra-${p.index}`;
     if (p.kind === 'shared-file')
@@ -245,7 +247,8 @@ export function planDevices(
           withName(config, M.oob.san(p.id, array), `san-${p.id}${array}`),
           perArray > 1 ? (i % perArray) + 1 : null,
         ),
-        storage,
+        // By turns: the two paths of a SAN are in two networks.
+        second && p.paths >= 2 && (i % perArray) % 2 === 1 ? second : storage,
         p.addresses[i] ?? '',
       );
     }

@@ -5,7 +5,10 @@ import { useMemo } from 'react';
 import { openItemText } from '../../engine/openItems.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
-import { useDateLocale, useT } from '../../i18n/index.ts';
+import { billOfMaterials, toOrder } from '../../engine/billOfMaterials.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { openPage, toHash, type Route } from '../../lib/hashNav.ts';
 import { LINE_GO } from '../../lib/lineHelpGo.ts';
 import { goToPart } from '../../lib/places.ts';
@@ -275,6 +278,16 @@ function Open({ data }: { data: HomeData }) {
   const shown = home.open.slice(0, OPEN);
   const states = t.service.deploy.guide.states;
   const building = card.state === 'building';
+  /** Parts nobody can order yet, as their size is not said. */
+  const config = useProject((s) => s.config);
+  const locale = useLocale();
+  const sizes = useMemo(() => {
+    if (config.meta.running) return 0;
+    const { sizeOpen, ramOpen } = MESSAGES[locale].engine.bom;
+    return toOrder(billOfMaterials(config, planNetwork(config), locale, { prices: false })).filter(
+      (l) => l.item.includes(sizeOpen) || l.item === ramOpen,
+    ).length;
+  }, [config, locale]);
   return (
     <Box title={building ? o.stands : o.title}>
       {building && (
@@ -312,7 +325,14 @@ function Open({ data }: { data: HomeData }) {
           })}
         </ul>
       ) : (
-        !building && <p className="text-sm">{o.none}</p>
+        !building && !sizes && <p className="text-sm">{o.none}</p>
+      )}
+      {sizes > 0 && (
+        <p className="text-sm">
+          <a href={toHash({ view: 'output', tab: 'order' })} className={linked}>
+            {o.sizes(sizes)}
+          </a>
+        </p>
       )}
       {(home.open.length > OPEN || card.inUse) && (
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">

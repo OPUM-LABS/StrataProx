@@ -260,7 +260,7 @@ export const meshHasRoom = (c: ProjectConfig, plan: NetworkPlan): boolean =>
     plan.derived.nodeCount - 1;
 
 /** Networks that slow every guest down when they get less than the guests themselves. */
-const STORAGE: readonly TrafficRole[] = ['storage', 'cephPublic', 'cephCluster'];
+const STORAGE: readonly TrafficRole[] = ['storage', 'storage2', 'cephPublic', 'cephCluster'];
 
 /**
  * After the ports of a row got another speed: the networks stay on the ports they were on when the

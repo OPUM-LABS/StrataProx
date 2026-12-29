@@ -1,3 +1,4 @@
+import { twoStorageNetworks } from '../model/inactive.ts';
 import { cablesOfHost, cableTables, cableTablesText } from './cableTable.ts';
 import { pbsStorageId, plannedJobs, storageTargets, usesPbs } from '../model/backupTargets.ts';
 import { hostName } from '../model/naming.ts';
@@ -1395,7 +1396,9 @@ export function buildChangePlan(
     const paths = target.storage.multipathPaths;
     // Array B's portals follow array A's, in the plan that has both arrays.
     const addressesB = (item.change.to === 'metro' ? target : before).storage.sharedAddresses;
-    const portalB = addressesB[1] || '<ARRAY-B-PORTAL-IP>';
+    const portalB =
+      addressesB[twoStorageNetworks(item.change.to === 'metro' ? target : before) ? 2 : 1] ||
+      '<ARRAY-B-PORTAL-IP>';
     const perHost = (lines: string[]) => hosts.map((h) => [x.onHost(h), ...lines].join('\n'));
     const portals = (verb: string) =>
       Array.from(

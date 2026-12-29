@@ -34,6 +34,8 @@ export const TRAFFIC_ROLES = [
   'corosync1',
   'vm',
   'storage',
+  // The second path to a SAN: a network, a port and a switch of its own.
+  'storage2',
   'cephPublic',
   'cephCluster',
   'migration',
@@ -528,7 +530,7 @@ export type CableChoice = z.infer<typeof CableSchema>;
 export const PORT_ROLES = [
   ...(['frontend', 'management', 'storage', 'cephCluster', 'corosync'] as const),
   // One network each. Where one is not named, it goes with `storage`, or the plan places it.
-  ...(['cephPublic', 'migration', 'corosync1'] as const),
+  ...(['cephPublic', 'migration', 'corosync1', 'storage2'] as const),
 ] as const;
 export const PortRoleSchema = z.enum(PORT_ROLES);
 export type PortRole = z.infer<typeof PortRoleSchema>;
@@ -858,7 +860,14 @@ export const NetworkSchema = z.object({
      * middle has left, the others keep theirs (model/serverOrder.ts).
      */
     hostIds: z.record(NodeKeySchema, z.number().int().min(1).max(254)).optional(),
-    vlans: z.record(TrafficRoleSchema, VlanSchema),
+    // The second path to a SAN came later: in a plan from before, its network waits here.
+    vlans: z.preprocess(
+      (v) =>
+        v && typeof v === 'object' && !('storage2' in v)
+          ? { ...v, storage2: { id: 33, subnet: '10.10.33.0/24' } }
+          : v,
+      z.record(TrafficRoleSchema, VlanSchema),
+    ),
     /**
      * Traffic without a network of its own, and whose network it uses (engine/networks.ts). What
      * `vlans` says of it waits until it gets its own again.
@@ -1157,6 +1166,8 @@ export const StorageSchema = z.object({
    */
   dataSsd: SsdClassSchema.optional(),
   bootSsd: SsdClassSchema.optional(),
+  /** Each path to an Ethernet SAN over a network, a port and a switch of its own. */
+  twoNetworks: z.literal(true).optional(),
   dedicatedStorageNetwork: z.boolean(),
   /**
    * Every NAS and Ethernet SAN (iSCSI, NVMe/TCP) has ports on both switches, so a switch
@@ -1768,6 +1779,11 @@ export const RacksSchema = z.object({
   feeds: z.record(z.string().max(80), z.int().min(0).max(2)).optional(),
   /** Missing = StrataProx arranges the devices. */
   place: z.record(z.string().max(80), RackPlaceSchema).optional(),
+  /**
+   * Where StrataProx had put them, once something came that would push them elsewhere: whoever has
+   * mounted a server must not find it in another place on the next printout.
+   */
+  kept: z.record(z.string().max(80), RackPlaceSchema).optional(),
   own: z
     .array(
       RackItemSchema.transform((o) => ({

@@ -286,11 +286,13 @@ export const network = {
     label: 'Corosync has a redundant link',
     title: 'Only one Corosync link possible',
     detail:
-      'Corosync (kronosnet) supports up to 8 links and fails over between them. With a single NIC there is no link1, so one port failure removes the server from the cluster.',
+      'Corosync (kronosnet) supports up to 8 links and fails over between them. With a single NIC both links run over the same port, so one port failure removes the server from the cluster.',
   },
   'spof.single-switch': {
     label: 'Switches are redundant',
     title: 'Single switch is a single point of failure',
+    detailNoHa:
+      'If the only switch fails, the servers lose each other and their guests lose the network until it is replaced. Use two switches (MLAG/stacking), or keep a spare one ready.',
     detail:
       'If the only switch fails, every server loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
   },

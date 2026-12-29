@@ -18,11 +18,11 @@ import {
 } from '../src/model/switchEdit.ts';
 import { allSwitches, letterOf, switchKey } from '../src/model/switches.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
-import { addressList } from '../src/engine/addressPlan.ts';
+import { addressList, planDevices } from '../src/engine/addressPlan.ts';
 import { newGuest } from '../src/engine/guestList.ts';
 import { withAutoPorts } from '../src/engine/portPlan.ts';
 import { planVlans } from '../src/engine/portVlans.ts';
-import { storageSwitches } from '../src/engine/switchFailure.ts';
+import { storageSwitches, switchCabling } from '../src/engine/switchFailure.ts';
 import { withStack } from '../src/engine/vmStack.ts';
 import { planStorages } from '../src/model/extraStorage.ts';
 import type { Guest } from '../src/model/guests.ts';
@@ -35,10 +35,14 @@ import { isWork } from '../src/lib/inUse.ts';
 import type { LiveGuest } from '../src/model/serverFacts.ts';
 import { buildReport } from '../src/engine/report/build.ts';
 import { networkRows } from '../src/engine/networks.ts';
+import { simulateFailure } from '../src/engine/failures.ts';
+import { fixesFor } from '../src/engine/fixes.ts';
+import { boughtCables } from '../src/engine/orderCables.ts';
+import { rackPlan } from '../src/engine/rackPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { buildTopology } from '../src/engine/topology.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
-import type { ProjectConfig, ProjectData } from '../src/model/schema.ts';
+import { ProjectDataSchema, type ProjectConfig, type ProjectData } from '../src/model/schema.ts';
 import { withNewStorage, withoutStorage } from '../src/model/storageEdit.ts';
 import { withNewUps, withoutUps } from '../src/model/ups.ts';
 
@@ -551,5 +555,116 @@ describe('the smaller things', () => {
     const one = withoutUps(c, 'b', 0);
     const report = JSON.stringify(buildReport({ ...createDefaultProject(), config: one }, { locale: 'en' })); // prettier-ignore
     expect(report).toMatch(/hang on no battery and stop hard at once: pve3/);
+  });
+});
+
+describe('two paths to a SAN', () => {
+  const san = (two: boolean, paths = 2) =>
+    config((c) => {
+      c.storage.primary = 'shared-block';
+      c.storage.sharedBlockProtocol = 'iscsi';
+      c.storage.multipathPaths = paths;
+      if (two) c.storage.twoNetworks = true;
+    });
+
+  it('have a port, a network, a switch and a portal each', () => {
+    const c = san(true);
+    const plan = planNetwork(c);
+    const at = (role: string) => plan.assignments.find((a) => a.role === role)!;
+    expect(linkOf(c, 'storage')).toMatchObject({ kind: 'nic' });
+    expect(linkOf(c, 'storage2')).toMatchObject({ kind: 'nic' });
+    expect(at('storage').link).not.toBe(at('storage2').link);
+    expect(at('storage').subnet).not.toBe(at('storage2').subnet);
+    const cabling = switchCabling(c, plan);
+    expect([cabling[at('storage').link], cabling[at('storage2').link]]).toEqual([[0], [1]]);
+    const portals = planDevices(c, plan).filter((d) => d.ref.kind === 'portal');
+    expect(portals.map((d) => d.network!.role)).toEqual(['storage', 'storage2']);
+    const untagged = (id: string) =>
+      switchFaces(c, plan, {}, 'en', true).find((f) => f.id === id)!.cables.find((x) => x.key.startsWith('san-'))!.row!.untagged; // prettier-ignore
+    expect([untagged('0'), untagged('1')]).toEqual([32, 33]);
+    // Four paths go by turns.
+    const four = planNetwork(san(true, 4));
+    expect(four.assignments.filter((a) => a.role === 'storage2')).toHaveLength(1);
+  });
+
+  it('are set up on every server, and go on when a switch fails', () => {
+    const c = san(true);
+    const plan = planNetwork(c);
+    const file = renderInterfaces(c, plan, allNodes(c)[0]!);
+    expect(file).toContain('10.10.32.11/24');
+    expect(file).toContain('10.10.33.11/24');
+    for (const index of [0, 1]) {
+      const sim = simulateFailure(c, plan, { kind: 'switch', index });
+      expect(sim.effects.map((e) => e.text).join(' ')).toMatch(/keeps serving over its other path/);
+      expect(sim.effects.filter((e) => e.severity === 'critical')).toEqual([]);
+    }
+    expect(document(c)).toContain('10.10.33.0/24');
+  });
+
+  it('are advised, and taken over from the check', () => {
+    const c = san(false);
+    const p = { ...createDefaultProject(), config: c };
+    const hit = evaluate(c).findings.find((f) => f.ruleId === 'storage.san-one-network')!;
+    expect(hit.severity).toBe('info');
+    const [fix] = fixesFor(p, hit);
+    expect(rules(fix!.config)).not.toContain('storage.san-one-network');
+    expect(rules(san(true))).not.toContain('spof.single-uplink');
+  });
+
+  it('leave the bond to a NAS or Ceph beside the SAN', () => {
+    const c = withNewStorage(san(true), 'shared-file');
+    expect(linkOf(c, 'storage')).toMatchObject({ kind: 'bond' });
+    expect(linkOf(c, 'storage2')!.name).toBe(linkOf(c, 'storage')!.name);
+  });
+
+  it('opens a project from before', () => {
+    const old = JSON.parse(JSON.stringify(san(false))) as ProjectConfig;
+    delete (old.network.addressing.vlans as Partial<ProjectConfig['network']['addressing']['vlans']>).storage2; // prettier-ignore
+    const read = ProjectDataSchema.parse({ ...createDefaultProject(), config: old });
+    expect(read.config.network.addressing.vlans.storage2.id).toBe(33);
+  });
+});
+
+describe('racks and cables that stay', () => {
+  const store = (edit: (c: ProjectConfig) => void = () => {}) => {
+    const s = createProjectStore(undefined);
+    s.getState().loadProject(project(edit));
+    return s;
+  };
+  const places = (c: ProjectConfig) =>
+    Object.fromEntries(rackPlan(c)!.racks.flatMap((r) => r.devices.map((d) => [d.name, `${r.id}/${d.at}`]))); // prettier-ignore
+
+  it('leaves every device in its unit when a NAS comes, and arranges anew when asked', () => {
+    const s = store((c) => void (c.racks = { use: 'new' }));
+    const was = places(s.getState().config);
+    const plain = s.getState().config.racks;
+    s.getState().changeStorages((c) => withNewStorage(c, 'shared-file'));
+    expect(places(s.getState().config)).toMatchObject(was);
+    s.getState().updateRacks({ place: undefined, kept: undefined });
+    expect(places(s.getState().config)).not.toMatchObject(was);
+    s.getState().changeStorages((c) => ({ ...c, storage: { ...c.storage, extra: [] } }));
+    expect(s.getState().config.racks!.use).toBe(plain!.use);
+  });
+
+  it('leaves the others where they are when a server goes', () => {
+    const s = store((c) => {
+      c.cluster.nodeCount = 5;
+      c.racks = { use: 'new' };
+    });
+    const was = places(s.getState().config);
+    s.getState().removeServers([2]);
+    const now = places(s.getState().config);
+    for (const name of ['pve1', 'pve3', 'pve4', 'pve5']) expect([name, now[name]]).toEqual([name, was[name]]); // prettier-ignore
+  });
+
+  it('gives a backup server in a slot the cable for a slot', () => {
+    const c = config((x) => void (x.network.nicGroups = [{ count: 2, speed: '1G' }]));
+    const groups = [{ count: 4, speed: '1G' as const, name: '' }, { count: 8, speed: '10G' as const, name: '' }]; // prettier-ignore
+    c.switchFaces = { faces: { '0': { groups, place: { 'pbs/1': 9 } }, '1': { groups, place: { 'pbs/2': 9 } } } }; // prettier-ignore
+    const plan = planNetwork(c);
+    const port = switchFaces(c, plan).find((f) => f.id === '0')!.ports[8]!;
+    expect(port.cable).toMatchObject({ key: 'pbs/1', kind: 'dac', speed: '10G' });
+    expect(port.misfit).toBeNull();
+    expect(boughtCables(c, plan).filter((r) => r.device === 'pbs')).toMatchObject([{ count: 2, speed: '10G', cable: { kind: 'dac' } }]); // prettier-ignore
   });
 });

@@ -1,3 +1,4 @@
+import { pathedSans, twoStorageNetworks } from '../model/inactive.ts';
 import { cutOffServers } from './switchNet.ts';
 import {
   cephStorage,
@@ -232,7 +233,13 @@ export function lostParts(
       // The storage network carries every NAS and every iSCSI or NVMe/TCP/RoCE SAN.
       if (roleDown('storage'))
         for (const p of planStorages(config).filter(onEthernet))
-          if (p.main) lost.storagePaths.push(...range(n));
+          if (
+            twoStorageNetworks(config) &&
+            !roleDown('storage2') &&
+            pathedSans(config).some((x) => x.id === p.id)
+          )
+            continue; // prettier-ignore
+          else if (p.main) lost.storagePaths.push(...range(n));
           else extraPathsLost(lost, p.id, range(n));
       break;
     }

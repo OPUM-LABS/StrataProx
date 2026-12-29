@@ -30,6 +30,8 @@ export const network = {
       'Ceph uses one network for public and cluster (OSD replication) traffic — fine for most clusters; a separate cluster network needs another fast link.',
     backupOnManagement:
       'Backup traffic to the backup server uses the management network unless you route it elsewhere.',
+    iscsiTwoNetworks:
+      'The two paths to the SAN are apart: each has a port, a network and a switch of its own. Multipath puts them together, so these ports are in no bond.',
     iscsiMultipath:
       'iSCSI multipath works best with two unbonded interfaces in separate subnets (one per SAN path). Adjust the storage link accordingly if your SAN uses two fabrics.',
     sdnPhysicalLayer:

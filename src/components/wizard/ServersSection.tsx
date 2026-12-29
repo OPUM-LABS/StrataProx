@@ -60,6 +60,11 @@ export function ServersSection() {
   const removeServers = useProject((s) => s.removeServers);
   const inUse = useProject(isInUse);
   const changing = useProject((s) => !!s.change || !!s.preparing);
+  /** So many are there today. */
+  const running = useProject((s) => {
+    const c = s.change?.before.cluster;
+    return !c ? 0 : c.deployment === 'cluster' ? c.nodeCount : 1;
+  });
   const reading = readsServers(config, readOverSsh(reads));
   // Without Proxmox VE there is no SSH: they start from the ISO of StrataProx and tell themselves.
   const bare =
@@ -71,7 +76,7 @@ export function ServersSection() {
   const places = useReadPlaces(link.state?.machines ?? []);
   /** A machine that is in the design already, looked at again to say which one it is. */
   const [again, setAgain] = useState<string | null>(null);
-  const [going, setGoing] = useState<{ count: number; only?: number } | null>(null);
+  const [going, setGoing] = useState<{ count: number; only?: number; to?: number } | null>(null);
   const [each, setEach] = useState(false);
   const { outcomes } = useOutcomes();
   const t = useT();
@@ -102,10 +107,14 @@ export function ServersSection() {
   const plain = nodes.filter((n) => !isSet(n.index) && !machineOf(n.index));
   const together = !each && count > LISTED && plain.length > 2 ? plain : [];
 
+  /** In an open change: one that runs today is asked about, one that only comes with it is not. */
+  const leaveChange = (n: number) =>
+    n < running ? setGoing({ count: count - n, only: n + 1, to: n }) : setCount(n);
   const fewer = (n: number) => {
     // In an open change, the last ones leave as before: its plan names every step.
-    if (changing) return setCount(n);
-    if (inUse) return setGoing({ count: 1, only: count });
+    if (changing) return leaveChange(n);
+    // One after the other, and with the same answer as the bin of the last one gives.
+    if (inUse) return remove(count);
     const last = nodes.slice(n - count);
     if (nodes.some((x) => isSet(x.index))) setGoing({ count: count - n });
     else removeServers(last.map((x) => x.index));
@@ -114,7 +123,7 @@ export function ServersSection() {
   const stays = (node: number): string | null =>
     count === 1 ? l.stays.only : changing ? (node === count ? null : l.stays.changing) : null;
   const remove = (node: number) => {
-    if (changing) return setCount(count - 1);
+    if (changing) return leaveChange(count - 1);
     if (inUse) {
       // The page of the changes says why it cannot go.
       if (!removable(config).includes(node) || removalBlocker(config, node))
@@ -262,6 +271,7 @@ export function ServersSection() {
           count={going.count}
           {...(going.only === undefined ? {} : { only: going.only })}
           running={inUse}
+          {...(going.to === undefined ? {} : { onLeave: () => setCount(going.to!) })}
           onClose={() => setGoing(null)}
         />
       )}

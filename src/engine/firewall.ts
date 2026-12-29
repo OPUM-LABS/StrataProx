@@ -127,7 +127,11 @@ export function firewallPlan(
   if (cluster) {
     const storage = roleSubnet(plan, 'storage');
     if (storage && !subnets('management', 'corosync0', 'corosync1', 'migration').includes(storage))
-      set('storage', t.ipset.storage, [{ cidr: storage }]);
+      set(
+        'storage',
+        t.ipset.storage,
+        subnets('storage', 'storage2').map((cidr) => ({ cidr })),
+      );
     for (const { name } of ipsets)
       if (['nodes', 'corosync', 'migration', 'ceph', 'storage'].includes(name))
         rules.push({ source: `+${name}`, macro: 'Ping', comment: t.rule.ping });

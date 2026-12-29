@@ -1,3 +1,4 @@
+import { pathedSans } from '../model/inactive.ts';
 import { hasBackup, plannedJobs, usesOther, usesPbs } from '../model/backupTargets.ts';
 import { channelsOf } from './notifications.ts';
 import { zfsHelps } from './zfsAdvice.ts';
@@ -642,6 +643,14 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'network',
     label: (t) => t.storage.step.dedicatedLabel,
     words: 'storage network speichernetz',
+  },
+  {
+    field: 'storage.twoNetworks',
+    step: 'network',
+    label: (t) => t.storage.step.twoNetworks,
+    words: 'iscsi multipath san pfad path netz network',
+    via: 'storage.dedicatedStorageNetwork',
+    on: (c) => pathedSans(c).length > 0,
   },
   {
     field: 'storage.storageTopology',

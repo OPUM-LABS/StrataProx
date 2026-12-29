@@ -18,6 +18,7 @@ export const clusterImport = {
     corosync1: 'Corosync link 1',
     vm: 'Guests',
     storage: 'Storage',
+    storage2: 'Storage, second path',
     cephPublic: 'Ceph public',
     cephCluster: 'Ceph cluster',
     migration: 'Migration',

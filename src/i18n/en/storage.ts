@@ -229,6 +229,9 @@ export const storage = {
     networkTitle: 'Storage traffic',
     dedicatedLabel: 'Storage traffic gets ports of its own',
     dedicatedDesc: 'Replication, Ceph, iSCSI and NFS then do not slow down the VMs.',
+    twoNetworks: 'Two networks for the SAN, one for each path',
+    twoNetworksText:
+      'Each path gets a port, a network and a switch of its own, as Proxmox recommends for multipath. These ports are then in no bond.',
     dedicatedSame:
       'With these ports it makes no difference: they are arranged the same either way.',
     sharedDualLabel: (nas: boolean, san: boolean) =>

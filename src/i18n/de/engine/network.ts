@@ -26,6 +26,8 @@ export const network: Translation<typeof en> = {
       'Ceph nutzt ein Netz für Public- und Cluster-Verkehr (OSD-Replikation) — für die meisten Cluster ausreichend; ein separates Cluster-Netz braucht einen weiteren schnellen Link.',
     backupOnManagement:
       'Backup-Verkehr zum Backup-Server läuft über das Management-Netz, sofern er nicht anders geroutet wird.',
+    iscsiTwoNetworks:
+      'Die zwei Pfade zum SAN sind getrennt: Jeder hat einen eigenen Port, ein eigenes Netz und einen eigenen Switch. Multipath führt sie zusammen, darum sind diese Ports in keinem Bond.',
     iscsiMultipath:
       'iSCSI-Multipath funktioniert am besten mit zwei Interfaces ohne Bond in getrennten Subnetzen (eines pro SAN-Pfad). Den Speicher-Link entsprechend anpassen, wenn das SAN zwei Fabrics nutzt.',
     sdnPhysicalLayer:

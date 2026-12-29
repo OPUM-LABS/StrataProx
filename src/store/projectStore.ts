@@ -1,3 +1,4 @@
+import { withRacksKept } from '../engine/rackPlan.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
 import { withPlacesFitting, withPlacesKept, withSwitchesDrawn } from '../engine/placesKept.ts';
@@ -566,7 +567,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               stable(edited) === stable(base)
                 ? fn(s.config)
                 : withPlacesKept(
-                    drawn(withMaintenanceKept(base, withPlacesFitting(base, edited, s.servers))),
+                    drawn(
+                      withRacksKept(
+                        base,
+                        withMaintenanceKept(base, withPlacesFitting(base, edited, s.servers)),
+                      ),
+                    ),
                     s.servers,
                   );
             // The cluster is there: nothing changes before somebody has said what the edit is.
@@ -1315,7 +1321,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const left = count - gone.length;
               const turned = inOrder(s, goneLast(count, gone));
               const base = withPlacesKept(s.config, s.servers);
-              const config = withSuggestions(withoutServers(base, gone), base);
+              const less = withSuggestions(withoutServers(base, gone), base);
+              const config = withRacksKept(base, withMaintenanceKept(base, less));
               return {
                 config: { ...config, meta: { ...config.meta, updatedAt: now().toISOString() } },
                 servers: withoutGoneKeys(turned.servers, left),

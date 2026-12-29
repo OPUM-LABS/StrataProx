@@ -14,7 +14,7 @@ import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 
 /** In the order of the table. Backups have no network of their own: they use the management one. */
 const ROLES: readonly TrafficRole[] = [
-  ...(['management', 'corosync0', 'corosync1', 'vm', 'storage'] as const),
+  ...(['management', 'corosync0', 'corosync1', 'vm', 'storage', 'storage2'] as const),
   ...(['cephPublic', 'cephCluster', 'migration'] as const),
 ];
 
@@ -167,7 +167,8 @@ export function sharePartners(
   role: TrafficRole,
   plan: NetworkPlan = planNetwork(config),
 ): TrafficRole[] {
-  if (role === 'management') return [];
+  // The second path is there to be apart from the first.
+  if (role === 'management' || role === 'storage2') return [];
   if (role === 'vm') return ['management'];
   if (role === 'cephCluster') return ['cephPublic'];
   const { uses = {} } = config.network.addressing;

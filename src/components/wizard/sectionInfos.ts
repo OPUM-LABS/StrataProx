@@ -78,7 +78,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
     [n.nodePorts, n.portLayout, n.portSwitch, n.nodeSwitches],
     [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
     [n.bridge ?? '', n.bridges ?? [], b.features.vlanAwareBridges, n.jumboFramesStorage],
-    [s.dedicatedStorageNetwork, s.storageTopology, s.meshMode, s.sharedDualUplink],
+    [s.dedicatedStorageNetwork, s.twoNetworks, s.storageTopology, s.meshMode, s.sharedDualUplink],
   ],
   networks: ({ network: n }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],

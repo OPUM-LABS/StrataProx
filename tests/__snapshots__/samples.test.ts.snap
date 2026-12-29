@@ -19395,7 +19395,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-68 of 76 checks passed · 0 critical · 0 warnings · 7 recommendations · 1 accepted risk
+68 of 77 checks passed · 0 critical · 0 warnings · 8 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -19403,6 +19403,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
+- **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
@@ -24259,7 +24260,7 @@ Everything this design needs, with the reason. Prices are up to you.
 
 ### Design check
 
-59 of 69 checks passed · 0 critical · 0 warnings · 8 recommendations · 2 accepted risks
+59 of 70 checks passed · 0 critical · 0 warnings · 9 recommendations · 2 accepted risks
 
 #### Recommendations
 
@@ -24267,6 +24268,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all servers, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
 - **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
+- **san-lvm: both paths over one network** — Multipath is meant to survive a fault of the network, too. Proxmox recommends two ports, two networks and two switches for two paths, so that one address, one cable or one switch takes only one of them along. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))

@@ -23,12 +23,16 @@ export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRu
       const c = p.cable;
       if (c?.of !== 'device' || !c.order) return [];
       const other = config.order?.cables?.[c.order.key]?.kind === undefined && p.plug === 'rj45' && c.plug === 'rj45'; // prettier-ignore
-      return p.slow || other
+      // Its cable follows the slot it is in, also where that is faster than the servers.
+      const planned = runs.find((r) => r.key === c.order!.key)?.cable.kind;
+      const slot = planned === 'copper' && c.kind === 'dac';
+      return p.slow || other || slot
         ? [
             {
               key: c.key,
               speed: p.slow ? p.speed : c.speed!,
               ...(other && { kind: 'copper' as const }),
+              ...(slot && { kind: 'dac' as const }),
             },
           ]
         : [];

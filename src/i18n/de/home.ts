@@ -42,6 +42,10 @@ export const home: Translation<typeof en> = {
     stands: 'Wo der Plan steht',
     title: 'Noch offen',
     none: 'Sonst nichts.',
+    sizes: (n) =>
+      n === 1
+        ? 'Bei 1 Teil der Bestellliste ist die Grösse offen'
+        : `Bei ${n} Teilen der Bestellliste ist die Grösse offen`,
     asOf: (when) => `Stand des letzten Auslesens, ${when}. Seither kann es sich geändert haben.`,
     more: (n) => (n === 1 ? 'und 1 weiterer Punkt' : `und ${n} weitere Punkte`),
     toDesign: 'Die ganze Prüfung der Planung',

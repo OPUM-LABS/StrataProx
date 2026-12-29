@@ -91,6 +91,7 @@ export const health: Translation<typeof en> = {
       adActivation: 'Über Active Directory aktivieren',
       adminNetwork: 'Nur das Management-Netz zulassen',
       switchLink: 'Ein Kabel zwischen den Switches einstecken',
+      twoNetworks: 'Zwei Netze für das SAN, eines je Pfad',
       fastStorage: 'Dem Speicher die schnelleren Ports geben',
       freeVlans: 'Jedem Netz ein eigenes VLAN geben',
       fastManagement: 'Management und Backups auf die schnellsten Ports legen',
@@ -107,6 +108,8 @@ export const health: Translation<typeof en> = {
       battery: (from, to) => `Eine Batterie für ${to} Minuten statt ${from}`,
     },
     notes: {
+      twoNetworks:
+        'Die zwei Ports des Speichers verlassen ihren Bond: Einer geht an jeden Switch. Das SAN braucht eine Adresse in beiden Netzen.',
       fourthServer:
         'Das QDevice ist wegen der geraden Zahl dabei: Vier Server haben vier Stimmen, und teilt sich das Netz in der Mitte, darf keine Hälfte weitermachen. Seine Stimme ist die fünfte.',
       fasterPorts: 'Auch die Switches brauchen Ports mit dieser Geschwindigkeit.',

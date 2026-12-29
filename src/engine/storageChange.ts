@@ -14,7 +14,12 @@ import { kindOf, withMain } from '../model/storageEdit.ts';
 import { derive, isMetro } from '../model/derive.ts';
 import { CEPH_FULL, osdLayout } from './cephCapacity.ts';
 import { mainSpace, plannedDataTb } from './storageCapacity.ts';
-import { changedWhereActive, fullMeshInEffect } from '../model/inactive.ts';
+import {
+  changedWhereActive,
+  fullMeshInEffect,
+  pathedSans,
+  twoStorageNetworks,
+} from '../model/inactive.ts';
 
 /**
  * The storage difference between a running cluster and its target, split into changes
@@ -255,6 +260,9 @@ export function diffStorage(was: ProjectConfig, is: ProjectConfig): StorageDiff 
   if (
     changedWhereActive(before, after, 'storage.dedicatedStorageNetwork') ||
     changedWhereActive(before, after, 'storage.storageTopology') ||
+    (pathedSans(before).length > 0 &&
+      pathedSans(after).length > 0 &&
+      twoStorageNetworks(before) !== twoStorageNetworks(after)) ||
     (fullMeshInEffect(before) && fullMeshInEffect(after) && b.meshMode !== a.meshMode)
   )
     unplanned.push('storageNetwork');

@@ -46,7 +46,7 @@ const TRAFFIC_OF: Record<TrafficRole, Traffic> = {
     corosync0: 'corosync',
     corosync1: 'corosync',
   } as const),
-  ...({ storage: 'storage', migration: 'storage', backup: 'backup' } as const),
+  ...({ storage: 'storage', storage2: 'storage', migration: 'storage', backup: 'backup' } as const), // prettier-ignore
   ...({ cephPublic: 'ceph', cephCluster: 'ceph' } as const),
 };
 /** The lanes: tinted, so that what stands in them can be read. */

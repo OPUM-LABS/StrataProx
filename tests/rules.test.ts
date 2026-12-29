@@ -186,7 +186,7 @@ const cases: Case[] = [
       network: { switch: { redundantSwitches: false } },
     }),
     'spof.single-switch',
-    'info',
+    'warning',
   ],
   ['every link on both switches', cleanConfig(), 'spof.single-uplink', undefined],
   [

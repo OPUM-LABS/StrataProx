@@ -26,6 +26,7 @@ import { backupHosts } from './switchFailure.ts';
 import {
   allSwitches,
   indexOfKey,
+  letterOf,
   onlyForMaintenance,
   switchIndex,
   switchKey,
@@ -256,7 +257,7 @@ export function rackPlan(config: ProjectConfig, locale: Locale = 'en'): RackPlan
     const own = devices.filter((d) => d.room === room);
     // What the user placed comes first; where it no longer fits, it is arranged like the rest.
     const rest = own.filter((d) => {
-      const place = config.racks?.place?.[d.key];
+      const place = config.racks?.place?.[d.key] ?? config.racks?.kept?.[d.key];
       const rack = place && here[place.rack];
       if (!rack || !isFree(rack, place.at, d.units)) return true;
       rack.devices.push({ ...d, at: place.at });
@@ -291,7 +292,9 @@ export function movedTo(
   key: string,
   to: RackPlace,
 ): RacksConfig {
-  return { ...config.racks!, place: { ...placesOf(plan), [key]: to } };
+  const racks = { ...config.racks!, place: { ...placesOf(plan), [key]: to } };
+  delete racks.kept;
+  return racks;
 }
 
 export const usedUnits = (rack: Rack): number => rack.devices.reduce((n, d) => n + d.units, 0);
@@ -360,4 +363,38 @@ export function switchesInOrder(
   }
   const given = (config.network.switch.order ?? []).map(switchIndex).filter((i) => there.includes(i)); // prettier-ignore
   return [...new Set([...given, ...there])].map((index) => ({ index, place: null }));
+}
+
+/** The same device before and after an edit, whatever its number is now. */
+const whoIs = (config: ProjectConfig, key: string): string => {
+  const server = /^server-(\d+)$/.exec(key);
+  if (server) return `server ${allNodes(config)[Number(server[1]) - 1]?.hostname ?? key}`;
+  const index = indexOfKey(key);
+  return index === null ? key : `switch ${letterOf(config, index)}`;
+};
+
+/** Racks StrataProx arranged stay as they are when something comes or goes: the new one finds a gap. */
+export function withRacksKept(before: ProjectConfig, after: ProjectConfig): ProjectConfig {
+  if (!racksPlanned(before) || !racksPlanned(after) || after.racks!.place) return after;
+  const racks = { ...after.racks! };
+  delete racks.kept;
+  const plain = { ...after, racks };
+  // Somebody asked to have them arranged anew.
+  if ((before.racks!.place || before.racks!.kept) && !after.racks!.kept) return plain;
+  const placed = (c: ProjectConfig) =>
+    new Map(
+      (rackPlan(c)?.racks ?? []).flatMap((r) =>
+        r.devices.map((d) => [whoIs(c, d.key), { d, at: { rack: r.index, at: d.at } }] as const),
+      ),
+    );
+  const was = placed(before);
+  const stays = [...placed(plain)].flatMap(([who, now]) => {
+    const old = was.get(who);
+    // In another room, or of another height, it is mounted anew.
+    return old && old.d.room === now.d.room && old.d.units === now.d.units ? [{ now, old }] : [];
+  });
+  if (stays.every(({ now, old }) => now.at.rack === old.at.rack && now.at.at === old.at.at))
+    return plain;
+  const kept = Object.fromEntries(stays.map(({ now, old }) => [now.d.key, old.at]));
+  return { ...plain, racks: { ...racks, kept } };
 }

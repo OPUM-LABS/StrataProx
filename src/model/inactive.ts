@@ -87,3 +87,11 @@ export function changedWhereActive(
         : c.network.jumboFramesStorage;
   return value(before) !== value(after);
 }
+
+/** SANs over Ethernet with more than one path: each path can have a network of its own. */
+export const pathedSans = (c: ProjectConfig) =>
+  planStorages(c).filter((p) => p.kind === 'shared-block' && onEthernet(p) && p.paths >= 2);
+
+/** Two storage networks as they take effect. */
+export const twoStorageNetworks = (c: ProjectConfig): boolean =>
+  c.storage.twoNetworks === true && pathedSans(c).length > 0;

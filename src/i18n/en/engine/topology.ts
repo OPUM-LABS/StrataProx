@@ -217,6 +217,8 @@ export const topology = {
       `The QDevice (connected to Switch ${letter}) is unreachable: no tie-break vote until it is back.`,
     storageHostDown: (ids: string, letter: string) =>
       `${ids} (connected to Switch ${letter}) is unreachable: VM disks there stall.`,
+    storageOtherPath: (link: string, ids: string) =>
+      `${link} is down: ${ids} keeps serving over its other path.`,
     storageFilesDown: (ids: string, letter: string) =>
       `${ids} (connected to Switch ${letter}) is unreachable: the backups and files there are away until it is back. The guests go on running.`,
     storageOtherSwitch: (ids: string, letter: string) =>

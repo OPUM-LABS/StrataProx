@@ -53,7 +53,14 @@ export const FIX_IDS = [
   ] as const),
   ...(['retention', 'datastore', 'encrypt', 'mail', 'sshKeys', 'ups', 'battery'] as const),
   ...(['subscription', 'adActivation', 'adminNetwork'] as const),
-  ...(['freeVlans', 'shareNetworks', 'autoPorts', 'switchLink', 'fastStorage'] as const),
+  ...([
+    'freeVlans',
+    'shareNetworks',
+    'autoPorts',
+    'switchLink',
+    'fastStorage',
+    'twoNetworks',
+  ] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
 
@@ -294,12 +301,14 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   subscription: (c) => withBackup(c, { repository: 'enterprise' }),
   adActivation: (c) => ({ ...c, windows: { ...c.windows, activation: 'ad' } }),
   // None named = the management network.
+  twoNetworks: (c) => withStorage(c, { twoNetworks: true }),
   adminNetwork: (c) => ({ ...c, security: { ...c.security, adminSources: [] } }),
 };
 
 /** The solutions of a check, the usual one first. */
 const FIXES: Record<string, readonly FixId[]> = {
   'network.vm-cut-off': ['fastManagement'],
+  'storage.san-one-network': ['twoNetworks'],
   'cluster.pve-eol': ['pve9'],
   'quorum.site-loss': ['qdevice', 'qdeviceRoomC'],
   'quorum.ha-single-node': ['threeServers', 'haOff'],
