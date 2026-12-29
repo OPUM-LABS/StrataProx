@@ -30,7 +30,11 @@ export function SwitchAbilities({ index }: { index: number }) {
             type="checkbox"
             className={box}
             checked={canVlan(config, index)}
-            onChange={(e) => change((c) => withAbility(c, index, { vlan: e.target.checked }))}
+            onChange={(e) => {
+              // Read now: the edit may first wait for an answer.
+              const vlan = e.target.checked;
+              change((c) => withAbility(c, index, { vlan }));
+            }}
           />
           {t.network.vlanLabel}
           <Info of={t.network.vlanLabel}>{t.network.vlanDescription}</Info>
@@ -40,9 +44,10 @@ export function SwitchAbilities({ index }: { index: number }) {
             type="checkbox"
             className={box}
             checked={canLacp(config, index)}
-            onChange={(e) =>
-              change((c) => withWaysKept(c, withAbility(c, index, { lacp: e.target.checked })))
-            }
+            onChange={(e) => {
+              const lacp = e.target.checked;
+              change((c) => withWaysKept(c, withAbility(c, index, { lacp })));
+            }}
           />
           {t.network.lacpLabel}
           <Info of={t.network.lacpLabel}>{t.network.lacpDescription}</Info>
@@ -53,12 +58,10 @@ export function SwitchAbilities({ index }: { index: number }) {
             <Info of={s.asOne}>{s.asOneHint}</Info>
             <select
               value={group[0] ?? ''}
-              onChange={(e) =>
-                change(
-                  (c) =>
-                  withWaysKept(c, withAbility(c, index, { with: e.target.value === '' ? null : Number(e.target.value) })), // prettier-ignore
-                )
-              }
+              onChange={(e) => {
+                const other = e.target.value === '' ? null : Number(e.target.value);
+                change((c) => withWaysKept(c, withAbility(c, index, { with: other })));
+              }}
               className={`${inputClass} w-auto! max-w-full`}
             >
               <option value="">{s.asOneNone}</option>

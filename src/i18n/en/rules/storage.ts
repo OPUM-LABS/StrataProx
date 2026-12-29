@@ -142,6 +142,8 @@ export const storage = {
   'storage.shared-single-uplink': {
     label: 'Shared storage on both switches',
     title: (ids: string) => `${ids} hangs on one switch`,
+    detailFiles:
+      'If that switch fails, the files on it are out of reach until it is back: backups do not run, and ISO images are missing. The guests go on running. Cable the storage to both switches if that matters (Storage → “connected to”: pick both).',
     detail:
       'If that switch fails, the storage is cut off and every VM disk on it stalls, although the servers still run. Cable the storage to both switches (Storage → “connected to”: pick both).',
   },
@@ -268,6 +270,9 @@ export const storage = {
   },
   'spof.nas': {
     label: 'Shared storage is not a single point of failure',
+    titleOther: (ids: string) => `${ids}: a single point of failure`,
+    detailOther: (ids: string) =>
+      `HA protects against server failures, but the guest disks on ${ids} live on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops all guests on it.`,
     titleNas: 'The NAS is a single point of failure',
     titleSan: 'The SAN is a single point of failure',
     detail:
@@ -288,8 +293,14 @@ export const storage = {
   'mesh.port-count': {
     label: 'Enough ports for the mesh',
     title: 'Not enough NICs for a full mesh',
-    detail: (meshPorts: number, total: number, planned: number) =>
-      `Each server needs ${meshPorts} ports for the mesh plus at least one for management/VM/Corosync traffic — ${total} in total, but only ${planned} are planned.`,
+    detail: (meshPorts: number, total: number, planned: number, host: string) =>
+      `Each server needs ${meshPorts} ports for the mesh plus at least one for management/VM/Corosync traffic — ${total} in total, but ${host || 'they'} ${host ? 'has' : 'have'} only ${planned}.`,
+  },
+  'mesh.unlike-ports': {
+    label: 'Both ends of a mesh cable fit',
+    title: 'A cable of the mesh does not fit at both ends',
+    detail: (cables: string) =>
+      `The servers are connected directly, so both ports of a cable need the same plug. This does not work: ${cables}. Give these servers ports of the same kind, or connect the storage through switches.`,
   },
   'mesh.node-count': {
     label: 'Mesh size',

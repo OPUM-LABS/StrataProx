@@ -232,7 +232,7 @@ export function securityConcept(
         running
           ? has('diskEncryption') && p.dataDisksEncrypted
           : ceph && s.osdEncryption && p.disksEncrypted,
-        s.certificate !== 'self-signed' && p.certificate,
+        s.certificate !== 'self-signed' && !found('security.acme-domain') && p.certificate,
       ],
       open: [
         central && o.centralEncryption,

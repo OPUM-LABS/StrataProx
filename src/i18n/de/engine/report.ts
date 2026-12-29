@@ -470,6 +470,7 @@ export const report: Translation<typeof en> = {
 
   failures: {
     power: 'Der Strom, für längere Zeit',
+    powerHard: (hosts) => `Diese hängen an keiner Batterie und gehen sofort hart aus: ${hosts}.`,
     powerText:
       'Dank der Batterie (USV) fahren die Server sauber herunter, und es werden keine Daten beschädigt. Alle Systeme stehen still, bis der Strom zurück ist.',
     intro: 'So verhält sich der geplante Aufbau bei den häufigsten Ausfällen:',
@@ -588,6 +589,7 @@ export const report: Translation<typeof en> = {
       remote: 'Einem Backup-Server an einem anderen Standort',
     },
     offsite: 'Zweite Kopie',
+    onlyAway: 'Keine: Die einzigen Backups sind in einem anderen Gebäude',
     offsitePlace: { external: 'In einem anderen Gebäude', building: 'Im selben Gebäude' },
     encrypted: 'Verschlüsselt',
     direct: 'Direkt auf einen Speicher',

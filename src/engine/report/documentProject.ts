@@ -1,5 +1,6 @@
 import type { Change, ProjectConfig } from '../../model/schema.ts';
 
+import { diffProjects } from '../changePlan.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
 import { orderBefore, renumberRecord, renumberServers } from '../../model/serverOrder.ts';
 
@@ -9,8 +10,19 @@ const orderOf = (change: Change) => orderBefore(change.before.cluster.nodeCount,
  * The config the documents describe. While a change is open the project holds the target, which
  * nobody has built yet: the documents keep to the cluster as it runs, with their own settings.
  */
-export function documentConfig(config: ProjectConfig, change: Change | undefined): ProjectConfig {
-  if (!change) return config;
+export function documentConfig(
+  config: ProjectConfig,
+  change: Change | undefined,
+  /** The cluster as it runs, while edits of its design wait for an answer what they are. */
+  asRuns?: ProjectConfig,
+): ProjectConfig {
+  if (!change) {
+    if (!asRuns) return config;
+    const { items, unplanned } = diffProjects(asRuns, config);
+    return items.length + unplanned.length > 0
+      ? { ...asRuns, meta: { ...asRuns.meta, name: config.meta.name }, report: config.report }
+      : config;
+  }
   const before = renumberServers(change.before, orderOf(change));
   return {
     ...before,
@@ -24,12 +36,13 @@ export const documentProject = <
     config: ProjectConfig;
     servers: Record<string, ServerFacts>;
     change?: Change | undefined;
+    asRuns?: ProjectConfig | undefined;
   },
 >(
   project: T,
 ): T => ({
   ...project,
-  config: documentConfig(project.config, project.change),
+  config: documentConfig(project.config, project.change, project.asRuns),
   servers: project.change
     ? renumberRecord(project.servers, orderOf(project.change))
     : project.servers,

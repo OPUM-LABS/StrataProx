@@ -104,9 +104,8 @@ export function stripsOf(
     const plugs = units[i] ? plugsOn(config, rack.room, i) : strips.outlets;
     return units[i] && outletsDo(units[i], plugs) ? 0 : plugs;
   }).filter((n) => n > 0);
-  return left.length === strips.count
-    ? strips
-    : { count: left.length, outlets: Math.max(0, ...left) };
+  // Behind one UPS hang also those with a single plug: that side needs more.
+  return { count: left.length, outlets: Math.max(0, ...left) };
 }
 
 /** Plugs of the UPSs that have too few outlets: each of these needs a power strip, also without a rack. */

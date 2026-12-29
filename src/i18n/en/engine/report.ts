@@ -450,6 +450,7 @@ export const report = {
 
   failures: {
     power: 'A longer power failure',
+    powerHard: (hosts: string) => `These hang on no battery and stop hard at once: ${hosts}.`,
     powerText:
       'The battery (UPS) lets the servers shut down cleanly, so no data is damaged. All systems stop until the power is back.',
     intro: 'What the planned design does in the most common failures:',
@@ -559,6 +560,7 @@ export const report = {
       remote: 'A backup server at another site',
     },
     offsite: 'Second copy',
+    onlyAway: 'None: the only backups are in another building',
     offsitePlace: { external: 'In another building', building: 'In the same building' },
     encrypted: 'Encrypted',
     direct: 'Straight to a storage',

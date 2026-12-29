@@ -5,7 +5,7 @@ import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../../model/router.ts';
 import { planForNode, planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
-import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
+import { deviceConflicts, farDevicesHere, outsideDevices, subnetProblems } from '../addressPlan.ts';
 import { allNodes } from '../networkRenderer.ts';
 import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
@@ -196,10 +196,12 @@ export const networkRules: Rule[] = [
     docs: DOCS.bond,
     evaluate: ({ config, d, t }) => {
       // In a homelab one walks to the server.
-      if (switchCount(config) < 2 || d.totalNics < 2 || isHomelab(config)) return null;
+      if (switchCount(config) < 2 || d.totalNics < 2) return null;
       const plan = planNetwork(config);
       const link = managementOnOne(config, plan);
       if (!link) return null;
+      // It is not in order either.
+      if (isHomelab(config)) return undefined;
       const x = t.network['network.management-one-switch'];
       return { severity: 'info', title: x.title(link), detail: x.detail, inputs: { link } };
     },
@@ -367,7 +369,7 @@ export const networkRules: Rule[] = [
     field: 'network.jumboFramesStorage',
     docs: DOCS.networkConfig,
     evaluate: ({ config, t }) =>
-      jumboInEffect(config)
+      jumboInEffect(config) && planNetwork(config).assignments.some((a) => a.mtu === 9000)
         ? {
             severity: 'info',
             title: t.network['network.jumbo-frames'].title,
@@ -650,16 +652,25 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.addressing.devices',
     docs: DOCS.networkConfig,
-    evaluate: ({ config, live, t, locale }) => {
+    evaluate: ({ config, live, t, locale }): RuleHit | null => {
       // Servers with an address in the device's network reach it directly.
       const direct = (ip: string) =>
         !!live &&
         live.servers.every((s) =>
           s.live.ifaces.some((i) => i.addrs.some((a) => containsIp(networkCidr(a), ip))),
         );
-      const devices = outsideDevices(config, planNetwork(config), locale).filter(
-        (x) => !direct(x.address),
-      );
+      const plan = planNetwork(config);
+      const devices = outsideDevices(config, plan, locale).filter((x) => !direct(x.address));
+      // At another place, but with an address of a network that is here.
+      const far = farDevicesHere(config, plan, locale);
+      if (!devices.length && far.length) {
+        const r = t.network['network.address-outside'];
+        return {
+          ...{ severity: 'warning', title: r.titleFar },
+          detail: r.detailFar(far.map((x) => `${x.label} (${x.address})`).join(', ')),
+          inputs: { far: far.map((x) => `${x.key}=${x.address}`).join('|') },
+        };
+      }
       if (!devices.length) return null;
       const r = t.network['network.address-outside'];
       return {

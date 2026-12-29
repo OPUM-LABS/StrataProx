@@ -70,7 +70,18 @@ const withMeta = (c: ProjectConfig, now: ProjectConfig): ProjectConfig => ({
   ...c,
   meta: { ...now.meta, pveVersion: c.meta.pveVersion },
   report: now.report,
+  // How StrataProx drew the switches is nobody's edit: as they are drawn now.
+  network: { ...c.network, switch: drawnAs(c.network.switch, now.network.switch) },
 });
+function drawnAs(
+  mine: ProjectConfig['network']['switch'],
+  { drawn }: ProjectConfig['network']['switch'],
+): ProjectConfig['network']['switch'] {
+  const out = { ...mine };
+  if (drawn) out.drawn = drawn;
+  else delete out.drawn;
+  return out;
+}
 
 /** How a prepared change goes with the design as it is now. */
 export function fitOf(p: Prepared, now: ProjectConfig): Fit {

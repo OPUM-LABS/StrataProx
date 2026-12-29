@@ -11,6 +11,7 @@ import {
   type Room,
 } from '../model/derive.ts';
 import { onEthernet, onHba, planStorages, storageDetails } from '../model/extraStorage.ts';
+import { nameableDevices } from '../model/naming.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import type { CableChoice, CableKind, NicSpeed, ProjectConfig, SwitchId, SwitchPlug } from '../model/schema.ts'; // prettier-ignore
@@ -22,9 +23,10 @@ import {
   switchId,
   switchIndex,
 } from '../model/switches.ts';
-import type { NetworkPlan } from './networkGenerator.ts';
+import { meshEnds, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
+import { upsRooms } from '../model/ups.ts';
 import { onlySlots, usualPlug } from './plugs.ts';
 import { routerSpeed } from './router.ts';
 import {
@@ -77,7 +79,10 @@ export function roomOfDevice(
   config: ProjectConfig,
   device: NonNullable<CableRun['device']>,
   storage?: string,
+  /** Which UPS. */
+  key?: string,
 ): Room | null {
+  if (device === 'ups') return upsRooms(config).find((r) => r.names.includes(key!))?.room ?? null;
   if (device === 'router') return config.rooms.router ?? 'a';
   if (device === 'qdevice') return qdeviceRoom(config);
   if (device === 'pdm') return managerRoom(config);
@@ -120,12 +125,28 @@ export const portCable = (
   ref: string,
   speed: NicSpeed,
   node?: number,
+  /** Its other end stands in the other room; when nothing is said, whether any does. */
+  rooms?: boolean,
 ): Cable =>
   cableOf(
     config,
     speed,
     (node === undefined ? config : configForNode(config, node)).network.cables?.[ref],
+    rooms,
   );
+
+/** The room of server `node`. */
+const roomOfServer = (config: ProjectConfig, node: number): Room => siteRoom(siteOf(config, node));
+
+/** The cable from a server to this switch: fibre only where it leaves the room. */
+export const cableToSwitch = (
+  config: ProjectConfig,
+  ref: string,
+  speed: NicSpeed,
+  node: number,
+  at: number,
+): Cable =>
+  portCable(config, ref, speed, node, isBetweenRooms(roomOfServer(config, node), switchRoom(config, at))); // prettier-ignore
 
 /** How far a cable usually reaches at this speed, in metres. */
 export function reach(kind: CableKind, speed: NicSpeed): number {
@@ -200,7 +221,7 @@ export interface CableRun {
   /** Key of the choice in `order.cables`; missing for the ports of the servers. */
   key?: string;
   /** The device beside the servers. */
-  device?: 'pbs' | 'veeam' | 'pdm' | 'qdevice' | 'nas' | 'san' | 'router';
+  device?: 'pbs' | 'veeam' | 'pdm' | 'qdevice' | 'nas' | 'san' | 'router' | 'ups';
   /** The storage of a NAS or SAN. */
   storage?: string;
   count: number;
@@ -219,6 +240,10 @@ const fastestToSwitch = (plan: NetworkPlan): NicSpeed =>
       .flatMap((l) => l.members.map((m) => m.speed)),
   );
 
+/** Where each firewall stands: two of them apart, where the servers are in two rooms. */
+export const routerRooms = (config: ProjectConfig): Room[] =>
+  nameableDevices(config).flatMap((d) => (/^router(-2)?$/.test(d.key) ? [d.room] : []));
+
 /** The Ethernet cables of the devices beside the servers, to the cluster's switches. */
 export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
   const out: CableRun[] = [];
@@ -231,11 +256,12 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
   ) => {
     const choice = config.order?.cables?.[key];
     const s = choice?.speed ?? speed;
-    // The arrays of a mirrored pair stand one in each room, as do two firewalls.
-    const pair = (device === 'san' && isMetro(config.storage)) || (device === 'router' && key === 'router' && isRouterPair(routerOf(config)!)); // prettier-ignore
-    const at = device === 'router' ? [routerSwitch(config), ...(count > 1 ? [otherSwitch(routerSwitch(config))] : [])] : deviceSwitches(config, device, count, storage); // prettier-ignore
-    const room = roomOfDevice(config, device, storage);
-    const far = isTwoSites(config) || (!pair && at.some((i) => isBetweenRooms(room, switchRoom(config, i)))); // prettier-ignore
+    // The arrays of a mirrored pair stand one in each room, each at a switch there.
+    const pair = device === 'san' && isMetro(config.storage) && planStorages(config).some((p) => p.main && p.id === storage); // prettier-ignore
+    const at = device === 'router' ? [routerSwitch(config), ...(count > 1 ? [otherSwitch(routerSwitch(config))] : [])] : deviceSwitches(config, device, count, storage, key); // prettier-ignore
+    // Of two firewalls each stands in a room of its own where there are two.
+    const rooms = device === 'router' ? routerRooms(config) : [roomOfDevice(config, device, storage, key)]; // prettier-ignore
+    const far = !pair && at.some((i, k) => isBetweenRooms(rooms[k % rooms.length]!, switchRoom(config, i))); // prettier-ignore
     out.push({
       ...{ use: 'device', device, key, count, speed: s, cable: cableOf(config, s, choice, far) },
       ...(storage ? { storage } : {}),
@@ -256,6 +282,9 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
       routerSpeed(config, plan),
     );
   if (managerRoom(config)) add('pdm', 'pdm', 1, '1G');
+  // The network card of a UPS: the servers ask it over the network.
+  if (config.power.connection === 'network')
+    for (const r of upsRooms(config)) for (const name of r.names) add('ups', name, 1, '1G');
   if (plan.derived.hasQDevice) add('qdevice', 'qdevice', qdeviceDualHomed(config) ? 2 : 1, '1G');
   const link = plan.assignments.find((a) => a.role === 'storage')?.link;
   const storageSpeed = plan.links.find((l) => l.name === link)?.members[0]?.speed ?? top;
@@ -356,7 +385,8 @@ export function linkCables(config: ProjectConfig, plan: NetworkPlan): LinkCable[
     const known = looks.filter((l) => l.length > 0);
     const speed = choice?.speed ?? least(known.map((l) => fastest(l.map((p) => p.speed))));
     const jack = known.some((l) => l.filter((p) => gbps(p.speed) >= gbps(speed)).every((p) => p.plug === 'rj45')); // prettier-ignore
-    const base = cableOf(config, speed, choice);
+    const apart = isBetweenRooms(switchRoom(config, pair[0]), switchRoom(config, pair[1]));
+    const base = cableOf(config, speed, choice, apart);
     const slots = known.length > 0 && !jack && base.kind === 'copper' && speed !== '2.5G';
     const kind = choice?.kind ? base.kind : jack && !onlySlots(speed) ? 'copper' : slots ? 'dac' : base.kind; // prettier-ignore
     return { ends, pair, speed, cable: { ...base, kind } };
@@ -372,7 +402,7 @@ function ownCables(config: ProjectConfig): { speed: NicSpeed; cable: Cable }[] {
     const port = at === undefined ? undefined : portLooks(config, o.on)?.[at - 1];
     const choice = config.order?.cables?.own;
     const speed = choice?.speed ?? port?.speed ?? '1G';
-    const base = cableOf(config, speed, choice);
+    const base = cableOf(config, speed, choice, false);
     const jack = !port || port.plug === 'rj45';
     const kind = choice?.kind ? base.kind : jack ? 'copper' : base.kind === 'copper' ? 'dac' : base.kind; // prettier-ignore
     return [
@@ -401,23 +431,28 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
     const ref = refs.get(row.node)?.get(row.port) ?? '';
     add({
       ...{ use: 'server', count: 1, speed: row.speed },
-      cable: portCable(config, ref, row.speed, row.node),
+      cable: cableToSwitch(config, ref, row.speed, row.node, row.switch),
     });
   }
-  if (plan.mesh) {
-    const nic = plan.nics.find((x) => x.name === plan.mesh!.ports[0]);
-    if (nic)
-      add({
-        ...{ use: 'mesh', count: plan.mesh.cabling.length, speed: nic.speed },
-        cable: portCable(config, nic.ref, nic.speed),
-      });
-  }
+  // From server to server, as fast as the slower of the two ports.
+  meshEnds(config, plan).forEach(({ a, b }, i) => {
+    const slow = a && b && b.gbps < a.gbps ? b : a;
+    if (!slow || !b) return;
+    const ends = plan.mesh!.cabling[i]!;
+    const { node } = ends[slow === a ? 'a' : 'b'];
+    const apart = isBetweenRooms(roomOfServer(config, ends.a.node), roomOfServer(config, ends.b.node)); // prettier-ignore
+    add({
+      ...{ use: 'mesh', count: 1, speed: slow.speed },
+      cable: portCable(config, slow.ref, slow.speed, node, apart),
+    });
+  });
   const choice = (key: string) => config.order?.cables?.[key];
-  const peers = peerPairs(config).length;
-  if (peers > 0 && plan.links.some((l) => !l.purposes.includes('unused'))) {
-    const speed = choice('peer')?.speed ?? peerSpeed(config, plan);
-    add({ use: 'peer', key: 'peer', count: peers * PEER_CABLES, speed, cable: cableOf(config, speed, choice('peer')) }); // prettier-ignore
-  }
+  if (plan.links.some((l) => !l.purposes.includes('unused')))
+    for (const [x, y] of peerPairs(config)) {
+      const speed = choice('peer')?.speed ?? peerSpeed(config, plan);
+      const apart = isBetweenRooms(switchRoom(config, x), switchRoom(config, y));
+      add({ use: 'peer', key: 'peer', count: PEER_CABLES, speed, cable: cableOf(config, speed, choice('peer'), apart) }); // prettier-ignore
+    }
   for (const { speed, cable } of linkCables(config, plan))
     add({ use: 'link', key: 'link', count: 1, speed, cable });
   for (const { speed, cable } of ownCables(config))
@@ -470,3 +505,19 @@ export const serverPorts = (config: ProjectConfig, node: number) =>
       return { speed: g.speed, rdma: !!g.rdma, plug: connector(kind, g.speed) };
     }),
   );
+
+/** The cables a port has on these servers, each as long as its way needs it. */
+export function cablesOfPort(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  ref: string,
+  speed: NicSpeed,
+  nodes: readonly number[],
+): Cable[] {
+  const { switches, management } = switchPortPlan(config, plan);
+  const rows = [...switches.flatMap((s) => s.rows), ...management];
+  const mine = rows.filter((r) => nodes.some((n) => r.key === `server-${n}/${ref}`));
+  return mine.length > 0
+    ? mine.map((r) => cableToSwitch(config, ref, r.speed, r.node, r.switch))
+    : [portCable(config, ref, speed, nodes[0])];
+}

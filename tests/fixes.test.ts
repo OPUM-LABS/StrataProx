@@ -113,9 +113,18 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
     (c) => void (c.network = withAbility(c, 0, { vlan: false }).network),
     ['vlans'],
   ],
+  'network.vm-cut-off': [
+    (c) => {
+      c.backup.solution = 'pbs';
+      c.backup.pbsPlacement = 'vm';
+    },
+    ['fastManagement'],
+  ],
   'network.storage-behind': [
     (c) => {
       ceph(c);
+      // A plan from before the storage got the fastest ports by itself.
+      delete c.network.storageFirst;
       c.network.nicGroups = [
         { count: 2, speed: '1G' },
         { count: 2, speed: '25G' },
@@ -482,7 +491,7 @@ describe('every finding with a solution', () => {
     const f = findingsOf(project(c)).find((x) => x.ruleId === 'storage.shared-storage-link');
     expect(f).toBeDefined();
     const [fix] = fixesFor(project(c), f!);
-    expect(fix!.count).toEqual([0, 4]);
+    expect(fix!.count).toEqual([0, 2]);
     // With that speed they share it well.
     expect(fix!.left).toBe('info');
   });
@@ -491,7 +500,8 @@ describe('every finding with a solution', () => {
 describe('what comes with a solution', () => {
   it('names the parts, the yearly cost and what else it solves', () => {
     const [fix] = solutions(createDefaultProject(NOW), 'ceph.dedicated-network');
-    expect(fix!.solved).toEqual([]);
+    // The new ports are for Ceph, so it is faster as well.
+    expect(fix!.solved.map((f) => f.ruleId)).toEqual(['ceph.network-speed']);
     expect(fix!.left).toBeNull();
     expect(fix!.buy[0]).toEqual({ count: 6, item: expect.stringMatching(/25 GbE/) as string });
     expect(fix!.score).toEqual({ from: 76, to: 84 });
@@ -511,9 +521,11 @@ describe('what comes with a solution', () => {
     const speed = (x: ProjectConfig) =>
       evaluate(x).findings.find((f) => f.ruleId === 'ceph.network-speed')?.severity;
     expect(speed(c)).toBe('warning');
-    // Two more would go to the VMs and leave Ceph on 10 GbE.
+    // Two more are for Ceph; in a plan from before they go to the VMs.
     const more = structuredClone(c);
     more.network.nicGroups.push({ count: 2, speed: '25G' });
+    expect(speed(more)).toBeUndefined();
+    delete more.network.storageFirst;
     expect(speed(more)).toBe('warning');
     const [fix] = solutions(project(c), 'ceph.network-speed');
     expect(fix!.id).toBe('fasterPorts');

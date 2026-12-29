@@ -1,3 +1,4 @@
+import { networkCidr } from '../lib/ipv4.ts';
 import { DEFAULT_BRIDGE } from '../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -208,7 +209,7 @@ export function planNetwork(
 
   // --- 1.–4. Links and their purposes: automatic, or as the user assigned them -----
   const bondMode: BondMode = network.switch.lacp8023ad ? '802.3ad' : 'active-backup';
-  const ctx: LayoutContext = { config, d, nics, storageRoles, shared: sharing, bondMode, notes, t };
+  const ctx: LayoutContext = { config, d, nics, storageRoles, shared: sharing, bondMode, notes, t, node }; // prettier-ignore
   const { mesh, links, frontend, storageLink, cephClusterLink, mgmtLink, placed } =
     network.portLayout ? manualLayout(ctx, network.portLayout) : autoLayout(ctx);
   if (network.portLayout) notes.push(t.manualLayout);
@@ -527,6 +528,8 @@ interface LayoutContext {
   bondMode: BondMode;
   notes: string[];
   t: NoteTexts;
+  /** The plan is that of one server. */
+  node: number | undefined;
 }
 
 interface Layout {
@@ -571,6 +574,22 @@ export function sharedNetworks(
     if (role === 'cephCluster' && owner !== 'cephPublic') continue;
     out.set(role, owner);
   }
+  // On a running cluster, one VLAN with one subnet is one network. A server has one address in it,
+  // on one port: a second port with the same address would cut it off.
+  if (config.meta.running) {
+    const { vlans } = config.network.addressing;
+    const own = networkCidr(vlans.management.subnet);
+    for (const role of storageRoles)
+      if (
+        role !== mesh &&
+        !out.has(role) &&
+        !uses[role] &&
+        vlans[role].id === vlans.management.id &&
+        networkCidr(vlans[role].subnet) === own
+      )
+        // prettier-ignore
+        out.set(role, 'management');
+  }
   return out;
 }
 
@@ -606,7 +625,7 @@ function autoLayout(ctx: LayoutContext): Layout {
     if (pool.length >= meshPorts + 1) {
       const ports = pool.slice(-meshPorts);
       pool = pool.slice(0, -meshPorts);
-      mesh = buildMesh(config, ports, meshRoleOf(config));
+      mesh = buildMesh(config, ports, meshRoleOf(config), ctx.node);
     } else {
       notes.push(t.meshTooFewNics(meshPorts, pool.length));
     }
@@ -652,12 +671,34 @@ function autoLayout(ctx: LayoutContext): Layout {
   // The VMs leave the only RDMA link to the storage when another one serves them as well:
   // as redundant, and 10 GbE or faster.
   const rdmaLinks = roce ? rawLinks.filter(rdma) : [];
+  /** More than moving guests now and then. */
+  const heavy =
+    storageRoles.some((r) => r !== 'migration' && shared.get(r) !== 'management') ||
+    (storage.primary === 'zfs-replication' &&
+      d.isCluster &&
+      shared.get('migration') !== 'management');
+  const needsStorageLink =
+    heavy ||
+    // Without it, the guests are moved on ports of their own as well when there are some.
+    (config.network.storageFirst === true &&
+      storageRoles.includes('migration') &&
+      shared.get('migration') !== 'management');
   const frontend =
     (rdmaLinks.length === 1
       ? rawLinks.find(
           (l) => !rdma(l) && l.gbps >= 10 && l.members.length >= rdmaLinks[0]!.members.length,
         )
-      : undefined) ?? rawLinks[0];
+      : undefined) ??
+    // Heavy storage traffic gets the fastest ports, as long as what is left does for the guests.
+    (config.network.storageFirst && !roce && heavy && !mesh
+      ? rawLinks.find(
+          (l) =>
+            l.gbps < rawLinks[0]!.gbps &&
+            l.gbps >= 10 &&
+            l.members.length >= rawLinks[0]!.members.length,
+        )
+      : undefined) ??
+    rawLinks[0];
   const spare = () => rawLinks.filter((l) => l.purposes.length === 0);
   if (frontend) frontend.purposes.push('frontend');
   // A link of its own is no gain when it gives up redundancy: a single port next to a bond
@@ -665,12 +706,6 @@ function autoLayout(ctx: LayoutContext): Layout {
   const worthIt = (l: Omit<Link, 'name'>) =>
     l.members.length >= (frontend?.members.length ?? 1) || dedicatedStorageInEffect(config);
 
-  const needsStorageLink =
-    // In the network of the migration it still is storage traffic.
-    storageRoles.some((r) => r !== 'migration' && shared.get(r) !== 'management') ||
-    (storage.primary === 'zfs-replication' &&
-      d.isCluster &&
-      shared.get('migration') !== 'management');
   let storageLink: Omit<Link, 'name'> | undefined;
   if (frontend && !mesh && needsStorageLink) {
     storageLink = spare().find((l) =>
@@ -783,7 +818,7 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
     for (const r of roles) placed[NETWORK_OF[r]] ??= link;
   }
   if (meshPorts.length === d.nodeCount - 1 && d.isFullMesh) {
-    mesh = buildMesh(config, meshPorts, meshRoleOf(config));
+    mesh = buildMesh(config, meshPorts, meshRoleOf(config), ctx.node);
   } else {
     // Wrong number of mesh ports: they carry nothing (reported by portLayoutProblems).
     for (const nic of meshPorts) {
@@ -851,7 +886,16 @@ function effectiveOwner(assignments: RoleAssignment[], role: TrafficRole): Traff
   return a ? (a.sharesAddressWith ?? a.role) : undefined;
 }
 
-function buildMesh(config: ProjectConfig, ports: PlanNic[], role: TrafficRole): MeshPlan {
+/** In place of a port that a server does not have. */
+export const NO_PORT = '–';
+
+function buildMesh(
+  config: ProjectConfig,
+  ports: PlanNic[],
+  role: TrafficRole,
+  /** The plan is that of one server: then nobody asks for the ports of the others. */
+  own: number | undefined,
+): MeshPlan {
   const n = config.cluster.nodeCount;
   // Node i's k-th port connects to the k-th other node in ascending order.
   const peers = Array.from({ length: n }, (_, i) =>
@@ -859,6 +903,9 @@ function buildMesh(config: ProjectConfig, ports: PlanNic[], role: TrafficRole): 
   );
   // Cables connect physical ports, so each end uses that node's own interface name.
   const portName = (node: number, k: number) => {
+    // A server with other ports has other ones for the mesh too, or none left.
+    if (own === undefined && config.network.nodePorts?.[String(node)])
+      return planNetwork(config, node).mesh?.ports[k] ?? NO_PORT;
     const slot = ports[k]!.slot;
     return (namedNics(config, node).find((x) => x.slot === slot) ?? ports[k]!).name;
   };
@@ -923,4 +970,14 @@ export function planForNode(config: ProjectConfig, node: number, base: NetworkPl
   // Its cables go elsewhere: another plan only where its bonds cannot work like the others then.
   const mine = planNetwork(config, node);
   return mine.links.every((l, i) => l.bondMode === base.links[i]?.bondMode) ? base : mine;
+}
+
+/** The two ports of each cable of the mesh, those of the server itself; null = it has none left. */
+export function meshEnds(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): { a: PlanNic | null; b: PlanNic | null }[] {
+  const nicOf = ({ node, port }: MeshCable['a']) =>
+    planForNode(config, node, plan).nics.find((n) => n.name === port) ?? null;
+  return (plan.mesh?.cabling ?? []).map((c) => ({ a: nicOf(c.a), b: nicOf(c.b) }));
 }

@@ -1,3 +1,4 @@
+import { namedNics } from '../model/nicNames.ts';
 import { guestVlans } from './guestVlans.ts';
 import { samePorts } from './portPlan.ts';
 import { hostName } from '../model/naming.ts';
@@ -93,11 +94,19 @@ const layoutChanged = (c: ProjectConfig, layout: PortLink[] | undefined) =>
   !same(c.network.portLayout ?? null, layout ?? null) &&
   !samePorts(c, c.network.portLayout, layout);
 
-/** The ports of single servers; which cable is in them changes nothing on the servers. */
-const portsApart = (c: ProjectConfig) =>
-  Object.entries(c.network.nodePorts ?? {}).map(([node, { nicGroups, portLayout }]) => [
-    ...[node, nicGroups, portLayout ?? null],
-  ]);
+/**
+ * The ports each server really has: one that is told to have its own, and has the same as the rest,
+ * is no work for anybody.
+ */
+const portsEach = (c: ProjectConfig, servers: number) =>
+  Array.from({ length: servers }, (_, i) => {
+    const own = c.network.nodePorts?.[String(i + 1)];
+    const other = own && !same(own.portLayout, c.network.portLayout);
+    return [
+      namedNics(c, i + 1).map((n) => [n.name, n.group, n.position, n.speed]),
+      other ? (own.portLayout ?? null) : null,
+    ];
+  });
 const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges[0]?.vlanAware ?? false;
 /** The bridges beside the main one, without what they are for: that is only a note. */
 const others = (c: ProjectConfig) =>
@@ -184,11 +193,11 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   )
     changes.push({ area: 'gateway' });
 
+  const stay = Math.min(count(before), count(after));
   if (
     !same(b.nicGroups, a.nicGroups) ||
-    !same(b.nodeNicNames ?? {}, a.nodeNicNames ?? {}) ||
     layoutChanged(before, a.portLayout) ||
-    !same(portsApart(before), portsApart(after)) ||
+    !same(portsEach(before, stay), portsEach(after, stay)) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
     b.switch.redundantSwitches !== a.switch.redundantSwitches ||
     !same(bondModes(before), bondModes(after)) ||

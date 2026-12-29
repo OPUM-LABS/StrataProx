@@ -1,3 +1,5 @@
+import { planForNode } from '../../engine/networkGenerator.ts';
+import { nodesWithOwnPorts } from '../../model/nicNames.ts';
 import { switchFaces } from '../../engine/switchFaces.ts';
 import { productAway } from '../../model/backupTargets.ts';
 import { roomsUsed } from '../../model/rooms.ts';
@@ -76,8 +78,12 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
       : [{ tone: 'warn', text: o.haNeedsCluster }];
 
   const bonds = plan.links.filter((l) => l.kind === 'bond').length;
-  const frontend = plan.bridges[0]?.port;
+  // On every server, also on one with other ports.
+  const plans = [plan, ...nodesWithOwnPorts(config).map((n) => planForNode(config, n, plan))];
   const storageLinks = plan.assignments.filter((a) => STORAGE_ROLES.has(a.role)).map((a) => a.link);
+  const apart = plans.every((p) =>
+    p.assignments.every((a) => !STORAGE_ROLES.has(a.role) || a.link !== p.bridges[0]?.port),
+  );
   const ports: Outcome[] = [];
   if (d.isCluster) {
     ports.push(
@@ -89,9 +95,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   if (plan.mesh) ports.push({ tone: 'good', text: o.fullMesh });
   else if (storageLinks.length > 0) {
     ports.push(
-      storageLinks.some((l) => l !== frontend)
-        ? { tone: 'good', text: o.storageOwn }
-        : { tone: 'neutral', text: o.storageShared },
+      apart ? { tone: 'good', text: o.storageOwn } : { tone: 'neutral', text: o.storageShared },
     );
   }
 

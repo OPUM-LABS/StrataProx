@@ -13,7 +13,7 @@ export const summary: Translation<typeof en> = {
     topology: 'Topologie',
     nodes: 'Server',
     quorum: 'Quorum',
-    toleratedFailures: 'Tolerierte Ausfälle',
+    toleratedFailures: 'Ausfälle ohne Verlust der Mehrheit',
     perServer: 'Pro Server',
     guestRoom: 'Platz für Gäste',
     windows: 'Windows Server',
@@ -53,6 +53,7 @@ export const summary: Translation<typeof en> = {
     features: 'Funktionen',
   },
   values: {
+    onlyAway: 'nein: Die einzigen Backups liegen an einem anderen Standort',
     onlyOn: (hosts) => `nur auf ${hosts}`,
     backupsEncrypted: 'verschlüsselte Backups',
     osdsEncrypted: 'verschlüsselte Ceph-Disks',

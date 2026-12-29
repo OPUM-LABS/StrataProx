@@ -1126,6 +1126,19 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **What five testers and a stress run found in the whole Design (2026-12-29).** No page goes
+  empty any more: an error is caught, says so and offers to undo the last edit. A copy of a NAS at
+  another place, servers with other ports in a full mesh and a UPS in an empty room are drawn and
+  documented. Every device keeps its address, its letter and its place when something comes or goes
+  beside it, on a running cluster also its port; a new management subnet takes the gateway, the
+  devices and the firewall list along. New plans give the fastest ports to the storage
+  (`network.storageFirst`; older ones stay as they are). The networks of the VMs go to bridges and
+  back with what was changed there. Fibre is only planned for cables that leave the room. The
+  backup server follows its own licence, and commands use the name its storage really has. A change
+  lists the cables that come and go, leaves guests where only one server can run them, and is asked
+  about whenever an edit is work. New checks: both ends of a mesh cable, VMs without a backup job or
+  outside their network, a firewall or backup server as a VM that reaches nobody, room for its
+  backups, ports a switch needs, and switches called alike.
 - ✅ **A step that is in order is quiet.** Its check mark is green in the frame all steps have, no longer a
   filled green box, in the lists of the design and of the deployment plan and in the guided steps: what is open stands out.
 - ✅ **Servers with other ports.** So far only an import knew them. Under “Ports of each server” one is

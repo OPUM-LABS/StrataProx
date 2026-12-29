@@ -13,6 +13,7 @@ import {
   type SwitchId,
   type SwitchItem,
   type SwitchPlug,
+  MAX_SWITCH_GROUPS,
   type SwitchPortGroup,
 } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -23,7 +24,7 @@ import {
   type CableRun,
   PEER_CABLES,
   peerPairs,
-  portCable,
+  cableToSwitch,
 } from './cables.ts';
 import { namedNics } from '../model/nicNames.ts';
 import { readPlugs } from './cabling.ts';
@@ -206,7 +207,7 @@ export const switchItemName = (o: SwitchItem, locale: Locale): string =>
 const plugOfRow = (config: ProjectConfig, row: SwitchPortRow): Pick<Plugged, 'plug' | 'kind'> => {
   const nic = namedNics(config, row.node).find((x) => x.name === row.port);
   const ref = nic ? `${nic.group}.${nic.position}` : '';
-  const { kind } = portCable(config, ref, row.speed, row.node);
+  const { kind } = cableToSwitch(config, ref, row.speed, row.node, row.switch);
   return { plug: plugOf(kind), kind };
 };
 
@@ -267,7 +268,7 @@ function cablesOf(
     // A mirrored SAN has one array in each room, both of the main storage.
     const pair = isMetro(config.storage) && run.storage === main;
     // Two cables or more reach two switches.
-    const homes = deviceSwitches(config, run.device!, run.count, run.storage);
+    const homes = deviceSwitches(config, run.device!, run.count, run.storage, run.key);
     for (let i = 0; i < run.count; i++) {
       const array = pair ? (i < run.count / 2 ? 'A' : 'B') : '';
       const n = pair ? i % (run.count / 2) : i;
@@ -362,6 +363,27 @@ function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined 
   return c.of === 'peer' ? same.at(-1) : same[0];
 }
 
+/** The ports a switch was drawn with; more of them only for cables that find none. */
+function withRoomFor(
+  { groups, place }: { groups: SwitchPortGroup[]; place: Record<string, number> },
+  cables: readonly Plugged[],
+): Face {
+  const ports = portsOf(groups);
+  const more = cables.filter((c) => {
+    const at = ports[(place[c.key] ?? 0) - 1];
+    if (at && !at.cable) at.cable = c;
+    return at?.cable !== c;
+  });
+  // The plug does not matter: a suggested port is as its cable needs it.
+  const without = more.filter((c) => {
+    const at = freePort(ports, { ...c, plug: undefined } as Plugged);
+    if (at) at.cable = c;
+    return !at;
+  });
+  if (without.length === 0) return { groups, place };
+  return { groups: [...groups, ...suggestedGroups(without)].slice(0, MAX_SWITCH_GROUPS), place };
+}
+
 /**
  * Every switch of the design as they stand in the rack, with its cables and, once somebody said
  * which it has, its ports. `suggest`: with ports that would do, until then.
@@ -384,8 +406,11 @@ export function switchFaces(
     const id = switchId(index);
     const cables = all.get(id) ?? [];
     const told = config.switchFaces?.faces[id];
+    const drawn = suggest && !told ? config.network.switch.drawn?.[id] : undefined;
     const set: Face | undefined =
-      told ?? (suggest ? { groups: suggestedGroups(cables) } : undefined);
+      told ??
+      (drawn && withRoomFor(drawn, cables)) ??
+      (suggest ? { groups: suggestedGroups(cables) } : undefined);
     const key = switchKey(index);
     const label = deviceLabel(config, key, locale);
     const name = deviceName(config, key);

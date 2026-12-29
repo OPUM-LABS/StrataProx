@@ -36,6 +36,9 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   network.addressing.nodeNamePrefix = PLAIN.network.addressing.nodeNamePrefix;
   network.addressing.domain = PLAIN.network.addressing.domain;
   network.sdn.zoneId = PLAIN.network.sdn.zoneId;
+  const mainAt = network.sdn.vnets.findIndex((v) => v.id === network.sdn.mainVnet);
+  if (mainAt >= 0) network.sdn.mainVnet = `vnet${mainAt + 1}`;
+  else delete network.sdn.mainVnet;
   network.sdn.vnets = network.sdn.vnets.map((v, i) => ({ ...v, id: `vnet${i + 1}`, alias: '' }));
 
   const ids = new Map<string, string>();
@@ -130,6 +133,13 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     if (c.racks.own)
       c.racks.own = c.racks.own.map((x, i) => (x.name ? { ...x, name: `Device ${i + 1}` } : x));
   }
+  // How the switches were drawn, and the numbers of ports: their keys have names of storages in them.
+  delete c.network.switch.drawn;
+  const numbers = c.network.oob.hosts;
+  if (numbers)
+    c.network.oob.hosts = Object.fromEntries(
+      Object.entries(numbers).filter(([key]) => !/^(?:nas|san)-/.test(key)),
+    );
   if (c.switchFaces?.own)
     c.switchFaces.own = c.switchFaces.own.map(({ device, ...x }, i) => ({
       ...x,

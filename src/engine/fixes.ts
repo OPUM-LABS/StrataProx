@@ -7,6 +7,7 @@ import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
 import { licensing } from '../model/licensing.ts';
 import { withFreeServers } from '../model/serverOrder.ts';
+import { withQdeviceRoom } from '../model/rooms.ts';
 import { withAbility, withMaintenance, withOneMore } from '../model/switchEdit.ts';
 import { allSwitches } from '../model/switches.ts';
 import { backupSize } from './backupSize.ts';
@@ -15,7 +16,7 @@ import { diffProjects } from './changePlan.ts';
 import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { withSwitchesLinked } from './plugIn.ts';
-import { managementOnFast, withFastStorage } from './portPlan.ts';
+import { managementOnFast, withAutoPorts, withFastStorage } from './portPlan.ts';
 import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
 
 /**
@@ -97,6 +98,8 @@ const ports = (c: Config, speed: NicSpeed, count = 2, rdma = false): Config | nu
   c.network.portLayout || c.network.nodePorts
     ? null
     : withNetwork(c, {
+        // The new ones are for the storage.
+        storageFirst: true,
         nicGroups: [...c.network.nicGroups, { count, speed, ...(rdma ? { rdma } : {}) }],
       });
 
@@ -120,8 +123,8 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   threeServers: (c) =>
     c.cluster.nodeCount < 3 ? withCluster(servers(c, 3), { qdevice: 'none' }) : null,
   // An even number needs the tie-breaker.
-  fourthServer: (c) => withCluster(servers(c, 4), { qdevice: 'available' }),
-  qdevice: (c) => withRooms(withCluster(c, { qdevice: 'available' }), { qdevice: 'c' }),
+  fourthServer: (c) => withCluster(withQdeviceRoom(servers(c, 4)), { qdevice: 'available' }),
+  qdevice: (c) => withCluster(withQdeviceRoom(c), { qdevice: 'available' }),
   noQdevice: (c) => withCluster(c, { qdevice: 'none' }),
   qdeviceRoomC: (c) => withRooms(c, { qdevice: 'c' }),
   qdeviceBoth: (c) => withCluster(c, { qdeviceDualUplink: true }),
@@ -179,9 +182,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   freeVlans: (c) => networkCollisions(c).reduce((next, p) => withFreeVlan(next, p.role), c),
   autoPorts: (c) => {
     if (!c.network.portLayout) return null;
-    const network = { ...c.network };
-    delete network.portLayout;
-    return { ...c, network };
+    return withAutoPorts(c);
   },
   shareNetworks: (c) => {
     let next = c;
@@ -298,6 +299,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
 
 /** The solutions of a check, the usual one first. */
 const FIXES: Record<string, readonly FixId[]> = {
+  'network.vm-cut-off': ['fastManagement'],
   'cluster.pve-eol': ['pve9'],
   'quorum.site-loss': ['qdevice', 'qdeviceRoomC'],
   'quorum.ha-single-node': ['threeServers', 'haOff'],

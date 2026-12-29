@@ -28,6 +28,18 @@ export const app: Translation<typeof en> = {
     redone: (step) => `Wiederholt: eine Änderung unter ${step}`,
     discarded: 'Alle Änderungen verworfen',
   },
+  broken: {
+    title: 'Diese Seite lässt sich nicht anzeigen',
+    text: 'StrataProx hat beim Zeichnen einen Fehler gemacht. Dein Projekt ist gespeichert, nichts ist verloren.',
+    undoText:
+      'Wahrscheinlich kam er mit der letzten Änderung. Mach sie rückgängig, dann ist die Seite wieder da.',
+    undo: 'Letzte Änderung rückgängig',
+    again: 'Nochmals versuchen',
+    projects: 'Zu den Projekten',
+    versions:
+      'Selbst gehostet findest du einen älteren Stand des Projekts unter Projekte → Versionen dieses Projekts.',
+    detail: 'Was schiefging',
+  },
   openCount: (n) => (n === 1 ? '1 Punkt offen' : `${n} Punkte offen`),
   stepAssumed: 'Kein Server sagt es: Hier ist etwas nur angenommen',
   stepClear: 'nichts offen',

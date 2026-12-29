@@ -1,3 +1,4 @@
+import { upsRooms } from '../model/ups.ts';
 import { cutOffServers, type CutOff } from './switchNet.ts';
 import { itemsAlone } from './switchItems.ts';
 import {
@@ -6,6 +7,7 @@ import {
   planStorages,
   storageDetails,
   type PlanStorage,
+  holdsDisks,
 } from '../model/extraStorage.ts';
 import {
   backupRoom,
@@ -224,23 +226,38 @@ export function storageSwitches(
  */
 export function deviceSwitches(
   config: ProjectConfig,
-  device: 'nas' | 'san' | 'qdevice' | 'pbs' | 'veeam' | 'pdm',
+  device: 'nas' | 'san' | 'qdevice' | 'pbs' | 'veeam' | 'pdm' | 'ups',
   cables: number,
   /** Which NAS or SAN, by its ID. */
   storage?: string,
+  /** Which UPS. */
+  key?: string,
 ): number[] {
   const at =
     device === 'qdevice'
       ? qdeviceSwitches(config)
       : device === 'pdm'
         ? [managerSwitch(config)]
-        : device === 'nas' || device === 'san'
-          ? storageSwitches(
-              config,
-              planStorages(config).find((p) => p.id === storage),
-            )
-          : backupSwitches(config, device);
-  return cables > 1 && at.length === 1 && switchCount(config) > 1 ? pairFrom(config, at[0]!) : at;
+        : device === 'ups'
+          ? [
+              switchIn(
+                config,
+                upsRooms(config).find((r) => r.names.includes(key!))?.room ?? null,
+              ) ?? 0,
+            ]
+          : device === 'nas' || device === 'san'
+            ? storageSwitches(
+                config,
+                planStorages(config).find((p) => p.id === storage),
+              )
+            : backupSwitches(config, device);
+  // Whoever chose one switch for it wants all of its cables there.
+  const p = storage === undefined ? undefined : planStorages(config).find((x) => x.id === storage);
+  const chosen =
+    p && !storageDetails(config, p).uplink.dual && storageDetails(config, p).uplink.pick;
+  return cables > 1 && at.length === 1 && switchCount(config) > 1 && !chosen
+    ? pairFrom(config, at[0]!)
+    : at;
 }
 /** The other one of the first two, for a second NIC. */
 export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
@@ -461,15 +478,18 @@ export function simulateSwitchFailure(
   // it with it.
   if (switchCount(config) > 1) {
     // Those on the same switches are named together.
-    const byWay = new Map<string, { at: number[]; ids: string[] }>();
+    const byWay = new Map<string, { at: number[]; disks: boolean; ids: string[] }>();
     for (const p of switchedStorages(config)) {
       const at = storageSwitches(config, p);
-      const key = at.toSorted().join();
-      byWay.set(key, { at, ids: [...(byWay.get(key)?.ids ?? []), p.id] });
+      const key = `${at.toSorted().join()} ${holdsDisks(p)}`;
+      byWay.set(key, { at, disks: holdsDisks(p), ids: [...(byWay.get(key)?.ids ?? []), p.id] });
     }
-    for (const { at, ids } of byWay.values()) {
+    for (const { at, disks, ids } of byWay.values()) {
       if (reach(at) === 'left') add('info', t.storageOtherSwitch(ids.join(', '), leftOf(at)));
-      if (reach(at) === 'cut') add('critical', t.storageHostDown(ids.join(', '), letter));
+      if (reach(at) !== 'cut') continue;
+      if (disks) add('critical', t.storageHostDown(ids.join(', '), letter));
+      // The guests go on: only backups and files are away for a while.
+      else effects.push({ severity: 'warning', text: t.storageFilesDown(ids.join(', '), letter), cuts: true }); // prettier-ignore
     }
   }
   // Out-of-band management on the cluster switches: the BMCs on this one are out of reach.
@@ -510,7 +530,7 @@ export function simulateSwitchFailure(
   const router = routerOf(config);
   if (config.network.router?.kind === 'switch') {
     // Which one routes is not planned: one of the first two.
-    if (!down.some((i) => i < 2)) add('info', routing.otherSwitchRoutes);
+    if (!down.some((i) => i < 2)) add('info', routing.othersRoute);
     else if (switchCount(config) < 2 || reach([0, 1]) === 'cut')
       add('critical', routing.switchRoutes);
     else if (switchesActAsOne(config)) add('info', routing.otherSwitchRoutes);

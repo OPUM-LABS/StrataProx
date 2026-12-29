@@ -29,6 +29,19 @@ export const backup: Translation<typeof en> = {
     detail:
       'Die Offsite-Kopie steht in einem anderen Raum desselben Gebäudes: Sie übersteht einen Brand im Serverraum, aber keinen, der das Gebäude erfasst, und auch kein Hochwasser oder einen Einbruch dort. Eine Kopie ausserhalb des Gebäudes (anderer Standort oder Anbieter) deckt das ab.',
   },
+  'backup.guest-left-out': {
+    label: 'Jede geplante VM ist in einem Backup-Job',
+    title: (n) =>
+      n === 1 ? 'Eine VM ist in keinem Backup-Job' : `${n} VMs sind in keinem Backup-Job`,
+    detail:
+      'Die Backup-Jobs sichern nur die Gäste, die sie nennen. Diese sind geplant, aber in keinem davon. Nimm sie in einen Job auf, oder lass einen Job alle Gäste sichern.',
+  },
+  'backup.vm-space': {
+    label: 'Der Backup-Server als VM hat Platz für seine Backups',
+    title: (size) => `Kein Platz für ${size} Backups auf dem Speicher der VMs`,
+    detail: (id, room) =>
+      `Der Backup-Server läuft als VM, sein Datastore liegt also mit allen anderen Gästen auf ${id}. Plane dort höchstens ${room}. Nimm einen eigenen Server, oder gib ihm einen Speicher ausserhalb des Clusters.`,
+  },
   'backup.no-offsite': {
     label: 'Externe Kopie (3-2-1)',
     title: 'Keine externe Backup-Kopie',

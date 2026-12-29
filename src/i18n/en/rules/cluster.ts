@@ -71,7 +71,7 @@ export const cluster = {
     label: 'QDevice on both switches',
     title: 'The QDevice hangs on one switch',
     detail:
-      'If that switch fails, the cluster loses the tie-break vote exactly when it may need it. Give the QDevice host a second NIC on the other switch (Cluster → QDevice on both switches).',
+      'If that switch fails, the cluster loses the tie-break vote exactly when it may need it. Give the QDevice host a second NIC on the other switch (Servers → Votes → “QDevice connected to”).',
   },
   'quorum.large-cluster': {
     label: 'Cluster size within comfortable Corosync limits',

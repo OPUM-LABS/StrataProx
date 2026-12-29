@@ -1,5 +1,7 @@
-import { cableKinds, portCable } from '../../engine/cables.ts';
+import { cableKinds, cablesOfPort } from '../../engine/cables.ts';
+import { sharedPortNodes } from '../../engine/ownPorts.ts';
 import { plugName, plugOf } from '../../engine/plugs.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import type { CableKind, NicGroup } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -25,7 +27,11 @@ export function RowCable({
   const config = useProject((s) => s.config);
   const set = useProject((s) => s.setPortCables);
   const refs = Array.from({ length: group.count }, (_, i) => `${index}.${i}`);
-  const kinds = new Set(refs.map((ref) => portCable(config, ref, group.speed, nodes?.[0]).kind));
+  const plan = useNetworkPlan();
+  const at = nodes ?? sharedPortNodes(config);
+  const kinds = new Set(
+    refs.flatMap((ref) => cablesOfPort(config, plan, ref, group.speed, at).map((x) => x.kind)),
+  );
   const [kind] = kinds;
   const same = kinds.size === 1;
   const name = (k: CableKind) => `${plugName(plugOf(k), group.speed)}, ${t.cable.row[k]}`;

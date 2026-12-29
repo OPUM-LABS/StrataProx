@@ -34,7 +34,11 @@ export function OtherPorts() {
       aria-label={o.otherIn}
       value=""
       disabled={shared.length < 2}
-      onChange={(e) => change((c) => withOwnPorts(c, Number(e.target.value)))}
+      onChange={(e) => {
+        // Read now: the edit may first wait for an answer, and the list is empty again by then.
+        const node = Number(e.target.value);
+        change((c) => withOwnPorts(c, node));
+      }}
       className={`${selectClass} disabled:opacity-50`}
     >
       <option value="">{o.otherIn}</option>
@@ -91,7 +95,10 @@ export function OwnPorts() {
               <select
                 aria-label={o.alsoIn(names)}
                 value=""
-                onChange={(e) => change((c) => withOwnPorts(c, Number(e.target.value), nodes[0]))}
+                onChange={(e) => {
+                  const node = Number(e.target.value);
+                  change((c) => withOwnPorts(c, node, nodes[0]));
+                }}
                 className={`${selectClass} py-1! text-xs!`}
               >
                 <option value="">{o.also}</option>

@@ -115,6 +115,12 @@ const withLayout = (c: ProjectConfig, layout: PortLink[] | undefined): ProjectCo
   return { ...c, network };
 };
 
+/** As StrataProx arranges the ports: the fastest ones are for the storage. */
+export function withAutoPorts(c: ProjectConfig): ProjectConfig {
+  const plain = withLayout(c, undefined);
+  return { ...plain, network: { ...plain.network, storageFirst: true } };
+}
+
 /** What two assignments come to on the servers: links, addresses and cables. */
 const outcome = (p: NetworkPlan) =>
   JSON.stringify([
@@ -129,6 +135,10 @@ export const samePorts = (
   a: PortLink[] | undefined,
   b: PortLink[] | undefined,
 ): boolean => outcome(planNetwork(withLayout(c, a))) === outcome(planNetwork(withLayout(c, b)));
+
+/** Whether two designs come to the same ports, links and networks on the servers. */
+export const sameOutcome = (a: ProjectConfig, b: ProjectConfig): boolean =>
+  outcome(planNetwork(a)) === outcome(planNetwork(b));
 
 /** Nothing of the user's own when it is what StrataProx chooses anyway. */
 const settled = (c: ProjectConfig, layout: PortLink[]): PortLink[] | undefined =>

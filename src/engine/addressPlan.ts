@@ -1,3 +1,4 @@
+import { onlyForMaintenance } from '../model/switches.ts';
 import { planForNode } from './networkGenerator.ts';
 import { upsRooms, withUps } from '../model/ups.ts';
 import { deviceLabel } from './deviceList.ts';
@@ -28,6 +29,7 @@ export type DeviceRef =
   | { kind: 'pbs' }
   | { kind: 'offsite' }
   | { kind: 'pdm' }
+  | { kind: 'veeam' }
   /** One of `network.devices`. */
   | { kind: 'own'; id: string }
   | { kind: 'ups'; room: 'a' | 'b'; index: number }
@@ -76,6 +78,10 @@ const vnetGateways = (config: ProjectConfig) =>
 export type AddressPlace = Pick<AddressRow, 'network' | 'vlan' | 'subnet'>;
 const OUTSIDE: AddressPlace = { network: 'outside', vlan: null, subnet: null };
 
+/** The VLAN of the remote maintenance; null on a switch that carries nothing else. */
+const maintenanceVlan = (c: ProjectConfig): number | null =>
+  c.network.oob.placement === 'none' || onlyForMaintenance(c) ? null : c.network.oob.vlan;
+
 /** Every network with a subnet, those of the VMs and of the remote maintenance included. */
 export function addressNetworks(
   config: ProjectConfig,
@@ -94,7 +100,7 @@ export function addressNetworks(
       : (guestVlans ?? []).map((v) => ({
           ...{ network: { vnet: v.name || `VLAN ${v.vlan}` }, vlan: v.vlan, subnet: v.subnet },
         }))),
-    ...(oob.placement === 'none' ? [] : [{ network: 'oob' as const, vlan: oob.placement === 'shared' ? oob.vlan : null, subnet: oob.subnet }]), // prettier-ignore
+    ...(oob.placement === 'none' ? [] : [{ network: 'oob' as const, vlan: maintenanceVlan(config), subnet: oob.subnet }]), // prettier-ignore
   ];
   return all.flatMap((n) => (n.subnet ? [{ ...n, subnet: networkCidr(n.subnet) }] : []));
 }
@@ -178,6 +184,14 @@ export function planDevices(
       config.backup.pbsPlacement === 'remote' ? null : (networkOf(plan, 'backup') ?? management),
       config.backup.pbsAddress,
     );
+  if (config.backup.solution.includes('veeam'))
+    add(
+      'veeam',
+      { kind: 'veeam' },
+      withName(config, M.oob.backupHost.veeam, 'veeam'),
+      networkOf(plan, 'backup') ?? management,
+      config.backup.veeamAddress ?? '',
+    );
   const { offsiteCopy, offsiteAddress } = config.backup;
   // At another place: it is only here so its address stands with the others.
   if (usesPbs(config) && offsiteCopy && offsiteAddress)
@@ -190,12 +204,11 @@ export function planDevices(
       config.manager.place === 'elsewhere' ? null : management,
       config.manager.address,
     );
-  // Only one that was entered: with USB, or before it is bought, there is none.
+  // With USB it has none.
   if (config.power.connection === 'network')
     for (const { room, units } of upsRooms(config))
       units.forEach(({ name: key, address }, index) => {
-        if (address)
-          add(key, { kind: 'ups', room, index }, withName(config, deviceLabel(config, key, locale), key), management, address); // prettier-ignore
+        add(key, { kind: 'ups', room, index }, withName(config, deviceLabel(config, key, locale), key), management, address); // prettier-ignore
       });
   const maintenance = oobPlan(config).ports;
   for (const d of config.network.devices ?? []) {
@@ -257,6 +270,7 @@ export function withDeviceAddresses(
     if (ref.kind === 'qdevice') next.cluster.qdeviceAddress = address;
     else if (ref.kind === 'pbs') next.backup.pbsAddress = address;
     else if (ref.kind === 'offsite') next.backup.offsiteAddress = address;
+    else if (ref.kind === 'veeam') next.backup.veeamAddress = address;
     else if (ref.kind === 'pdm') {
       if (next.manager) next.manager.address = address;
     } else if (ref.kind === 'own') {
@@ -312,7 +326,7 @@ export function addressList(
     }
     for (const d of devices) {
       const address = d.address || d.suggestion;
-      if (address && d.network === a)
+      if (address && d.network === a && (!d.address || containsIp(a.subnet, d.address)))
         here.push({ ...base, address, device: d.label, port: '', suggested: !d.address });
     }
     rows.push(...here.sort((x, y) => ipToInt(x.address) - ipToInt(y.address)));
@@ -338,7 +352,7 @@ export function addressList(
                 device: p.device,
                 port: p.port,
                 network: 'oob',
-                vlan: oob.placement === 'shared' ? oob.vlan : null,
+                vlan: maintenanceVlan(config),
                 subnet: networkCidr(oob.subnet),
                 suggested: false,
               },
@@ -348,12 +362,13 @@ export function addressList(
       .sort((x, y) => ipToInt(x.address) - ipToInt(y.address)),
   );
   for (const d of devices)
-    if (d.address && !d.network)
+    // At another place, or with an address that is not of its network.
+    if (d.address && (!d.network || !containsIp(d.network.subnet, d.address)))
       rows.push({
         address: d.address,
         device: d.label,
         port: '',
-        ...(d.place ?? { network: null, vlan: null, subnet: null }),
+        ...placeOf(config, plan, d),
         suggested: false,
       });
   return rows;
@@ -542,3 +557,19 @@ export const outsideDevices = (
     (d) =>
       d.ref.kind !== 'qdevice' && d.address && d.network && !isHost(d.network.subnet, d.address),
   );
+
+/** Devices at another place whose address is one of a network that is here: nobody gets there. */
+export const farDevicesHere = (
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): PlanDevice[] => {
+  const here = addressNetworks(config, plan);
+  return planDevices(config, plan, locale).filter(
+    (d) =>
+      (d.ref.kind === 'pbs' || d.ref.kind === 'offsite') &&
+      d.network === null &&
+      d.address &&
+      here.some((n) => containsIp(n.subnet, d.address)),
+  );
+};

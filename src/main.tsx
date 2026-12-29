@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { PageGuard } from './components/layout/PageGuard.tsx';
 import { startPagesAtTop } from './lib/hashNav.ts';
 import { hasService } from './lib/service.ts';
 import { keepPreparing } from './store/preparing.ts';
@@ -32,6 +33,8 @@ startPagesAtTop();
 keepPreparing();
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <PageGuard about="">
+      <App />
+    </PageGuard>
   </StrictMode>,
 );

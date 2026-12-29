@@ -1,3 +1,4 @@
+import { PBS_ID } from '../model/backupTargets.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Messages } from '../i18n/index.ts';
 import { isMember, type Deployment, type DeployRun } from '../lib/serviceTypes.ts';
@@ -67,7 +68,7 @@ const WAITS_FOR: Record<OpenPart, string[]> = {
 };
 
 /** The steps a line of “Still to do by you” belongs to. */
-function laterSteps(e: Engine, line: string): string[] {
+function laterSteps(e: Engine, line: string, pbs: string): string[] {
   const l = e.clusterScript.later;
   const like = (make: (x: string) => string) => {
     const [before, after] = make('\0').split('\0') as [string, string];
@@ -89,13 +90,18 @@ function laterSteps(e: Engine, line: string): string[] {
   const [jobFrom, jobTo] = l.job('\0', '\0').split('\0') as [string, string];
   if (line.startsWith(jobFrom) && line.includes(jobTo)) return ['backup.job'];
   const storage = like(l.storage);
-  if (storage === 'pbs1') return ['backup.pbs-connect', 'backup.encryption', 'backup.job'];
+  if (storage === pbs) return ['backup.pbs-connect', 'backup.encryption', 'backup.job'];
   if (storage !== null) return ['storage.'];
   return [];
 }
 
 /** The steps the output of a finished script shows as done, in either language. */
-export function stepsDoneIn(step: ScriptStep, output: string): string[] {
+export function stepsDoneIn(
+  step: ScriptStep,
+  output: string,
+  /** What the storage of the backup server is called. */
+  pbs = PBS_ID,
+): string[] {
   const lines = output.split('\n').map((l) => l.replace(/\r$/, ''));
   const done = new Set<string>();
   const open = new Set<string>();
@@ -109,7 +115,7 @@ export function stepsDoneIn(step: ScriptStep, output: string): string[] {
         now = titles.get(title) ?? [];
         now.forEach((id) => done.add(id));
       } else if (line === e.clusterScript.msg.later) later = true;
-      else if (later) laterSteps(e, line.trim()).forEach((id) => open.add(id));
+      else if (later) laterSteps(e, line.trim(), pbs).forEach((id) => open.add(id));
       else if (line.startsWith('! ') || isLeftOut(line)) now.forEach((id) => open.add(id));
     }
   }

@@ -231,7 +231,7 @@ export const clusterScript = {
     wouldAppend: '> would add %s to %s',
     appending: '> adding %s to %s',
     groupExists: '= Group %s exists',
-    aclExists: '= Group %s has the Administrator role on /',
+    aclExists: '= Group %s has the role %s on /',
     noPassword: 'i %s has no password yet, so nobody can sign in with it',
     userExists: '= User %s exists',
     hasPassword: '= %s has a password',

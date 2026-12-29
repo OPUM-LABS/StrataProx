@@ -34,6 +34,7 @@ export const router = {
     'The other firewall takes over within seconds. Connections survive only when the two share them (state synchronisation).',
   notTogether: 'That holds only as long as the two VMs run on different servers.',
   switchRoutes: 'The switch also connects the networks: no internet and no way between them.',
+  othersRoute: 'It is none of the two that connect the networks: they go on doing that.',
   otherSwitchRoutes: 'The other switch goes on connecting the networks, as the two act as one.',
   otherSwitchMaybe:
     'The switches also connect the networks. The other one takes that over only when both share the gateway address (VRRP or the like).',

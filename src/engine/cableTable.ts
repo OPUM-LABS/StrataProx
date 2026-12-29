@@ -26,6 +26,8 @@ export interface CableTable {
   title: string;
   /** Its ports are only assumed. */
   assumed: boolean;
+  /** Its ports are known, but StrataProx chose which cable goes where. */
+  proposed: boolean;
   rows: CableRow[];
 }
 
@@ -66,7 +68,7 @@ export function cableTables(
       };
     });
     return {
-      ...{ index, title: f.title, assumed: f.guessed },
+      ...{ index, title: f.title, assumed: f.guessed, proposed: !f.guessed && !f.byUser },
       rows: rows.toSorted((a, b) => a.rank - b.rank).map((x) => x.row),
     };
   });
@@ -83,6 +85,8 @@ export interface CableTableTexts {
   columns: readonly string[];
   heading: (name: string, total: number, speeds: string) => string;
   native: string;
+  /** After the name of a switch whose cables StrataProx arranged. */
+  proposed: string;
 }
 
 export const cableHeading = (table: CableTable, t: CableTableTexts): string => {
@@ -92,7 +96,9 @@ export const cableHeading = (table: CableTable, t: CableTableTexts): string => {
     .sort((a, b) => NIC_SPEED_GBPS[a[0]] - NIC_SPEED_GBPS[b[0]])
     .map(([speed, n]) => `${n}× ${NIC_SPEED_LABEL[speed]}`)
     .join(', ');
-  return t.heading(table.title, table.rows.length, speeds);
+  return (
+    t.heading(table.title, table.rows.length, speeds) + (table.proposed ? ` – ${t.proposed}` : '')
+  );
 };
 
 const NONE = '–';

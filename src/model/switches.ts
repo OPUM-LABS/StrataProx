@@ -50,9 +50,21 @@ export const allSwitches = (config: WithSwitches): number[] =>
     : networkSwitches(config);
 
 /** A, B, C …: counted over those there are. */
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export function letterOf(config: WithSwitches, index: number): string {
-  const at = allSwitches(config).indexOf(index);
-  return 'ABCDEFGH'[at < 0 ? index : at] ?? String(index + 1);
+  const there = allSwitches(config);
+  const kept = config.network.switch.letters;
+  if (!kept) return ALPHABET[Math.max(0, there.indexOf(index)) || (there.includes(index) ? 0 : index)] ?? String(index + 1); // prettier-ignore
+  // The others keep theirs when one goes, and a new one gets a letter none has had.
+  const used = new Set(Object.values(kept));
+  const out = new Map<number, string>();
+  there.forEach((i, at) => {
+    const free = used.has(ALPHABET[at]!) ? ALPHABET[ALPHABET.indexOf([...used].sort().at(-1)!) + 1] : ALPHABET[at]; // prettier-ignore
+    const letter = kept[switchId(i)] ?? free ?? String(i + 1);
+    used.add(letter);
+    out.set(i, letter);
+  });
+  return out.get(index) ?? ALPHABET[index] ?? String(index + 1);
 }
 
 /** What a switch can do. */
@@ -147,6 +159,8 @@ export const uplinkOf = (index: number): UplinkSwitch =>
 export function pairFrom(config: WithSwitches, first: number): number[] {
   if (first < THIRD_SWITCH) return [0, 1];
   const there = networkSwitches(config);
+  const kept = config.network.switch.partners?.[switchId(first)];
+  if (kept && there.includes(switchIndex(kept))) return [first, switchIndex(kept)];
   const partner =
     actsAsOneWith(config, first).find((i) => i !== first) ??
     there.find((i) => i > first) ??

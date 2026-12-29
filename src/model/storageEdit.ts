@@ -1,3 +1,5 @@
+import { overlaps } from '../lib/ipv4.ts';
+import { DEFAULT_VLANS } from './defaults.ts';
 import { pbsStorageId, usesPbs, withoutLostJobs } from './backupTargets.ts';
 import { sanPortSpeed, usesHba } from './derive.ts';
 import {
@@ -241,12 +243,40 @@ export const withMainNamed = (c: Config, id: string, inUse: boolean): Config => 
 const STARTING: DiskSet = { disks: 2, sizeTb: 1.92, media: 'ssd' };
 
 /** One more storage of a kind, with a free name; its index is the last one. */
-export function withNewStorage(c: Config, kind: ExtraKind): Config {
+export function withNewStorage(given: Config, kind: ExtraKind): Config {
+  const c = kind.startsWith('shared-') ? withStorageNetworkHere(given) : given;
   const e = newExtraStorage(c, kind);
   const disks = kind === 'local-zfs' ? STARTING : { ...STARTING, disks: 1 };
   return withStorage(c, {
     extra: [...c.storage.extra, isLocal(e) ? { ...e, disks } : e],
   });
+}
+
+/**
+ * The network of the storage as StrataProx suggests it is in a range of its own examples. Whoever
+ * has moved the network of the servers elsewhere wants the new one there too.
+ */
+function withStorageNetworkHere(c: Config): Config {
+  const { vlans } = c.network.addressing;
+  const { storage, management } = vlans;
+  const usual = DEFAULT_VLANS.storage.subnet;
+  if (planStorages(c).some(onEthernet) || storage.subnet !== usual) return c;
+  const range = (subnet: string) => subnet.split('.').slice(0, 2).join('.');
+  if (range(management.subnet) === range(usual) || !/^(10|172|192)\./.test(management.subnet))
+    return c;
+  const others = [
+    ...Object.entries(vlans).flatMap(([role, v]) => (role === 'storage' ? [] : [v.subnet])),
+    ...c.network.sdn.vnets.map((v) => v.subnet),
+    ...(c.network.guestVlans ?? []).map((v) => v.subnet),
+    c.network.oob.subnet,
+  ].filter(Boolean);
+  const third = [32, 33, 34, 35, 36].find(
+    (n) => !others.some((o) => overlaps(o, `${range(management.subnet)}.${n}.0/24`)),
+  );
+  if (third === undefined) return c;
+  const subnet = `${range(management.subnet)}.${third}.0/24`;
+  const addressing = { ...c.network.addressing, vlans: { ...vlans, storage: { ...storage, subnet } } }; // prettier-ignore
+  return { ...c, network: { ...c.network, addressing } };
 }
 
 /** Why the storage at this place cannot be of a kind, or null. */
@@ -311,8 +341,47 @@ export function removeBlocked(c: Config, p: PlanStorage): 'last' | 'metro' | nul
 }
 
 /** Without this storage; when new VMs went there, they go to the next one that can hold them. */
-export const withoutStorage = (c: Config, p: PlanStorage): Config =>
-  withoutLostJobs(c, storageGone(c, p));
+export const withoutStorage = (c: Config, p: PlanStorage): Config => {
+  const next = withoutLostJobs(c, storageGone(c, p));
+  return planStorages(next).some((x) => x.id === p.id) ? next : withoutParts(next, p.id);
+};
+
+/** Its place in the rack, its ports, its name and its watts go with it. */
+function withoutParts(c: Config, id: string): Config {
+  const name = id.replace(/[.]/g, '\\.');
+  const mine = new RegExp(
+    `^(?:oob/)?(?:nas|san|fc)-${name}(?:[AB])?(?:-(?:[AB]|\\d+))?(?:/\\d+)?$`,
+  );
+  const left = <T>(r: Record<string, T>) =>
+    Object.fromEntries(Object.entries(r).filter(([k]) => !mine.test(k)));
+  const next = { ...c };
+  if (c.network.naming.devices)
+    next.network = {
+      ...c.network,
+      naming: { ...c.network.naming, devices: left(c.network.naming.devices) },
+    };
+  if (c.power.watts) next.power = { ...c.power, watts: left(c.power.watts) };
+  if (c.racks) {
+    const { units, feeds, place } = c.racks;
+    next.racks = {
+      ...c.racks,
+      ...(units ? { units: left(units) } : {}),
+      ...(feeds ? { feeds: left(feeds) } : {}),
+      ...(place ? { place: left(place) } : {}),
+    };
+  }
+  if (c.switchFaces)
+    next.switchFaces = {
+      ...c.switchFaces,
+      faces: Object.fromEntries(
+        Object.entries(c.switchFaces.faces).map(([k, f]) => [
+          k,
+          f?.place ? { ...f, place: left(f.place) } : f,
+        ]),
+      ),
+    };
+  return next;
+}
 function storageGone(given: Config, p: PlanStorage): Config {
   const c = p.kind === 'ceph' ? withoutPool(given) : given;
   if (p.index !== undefined)

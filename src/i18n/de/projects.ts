@@ -263,6 +263,7 @@ export const projects: Translation<typeof en> = {
       'network.cables': 'Kabel',
       'network.noCable': 'Ports ohne Kabel, mit Absicht',
       'network.nodePorts': 'Server mit anderen Ports',
+      'network.storageFirst': 'Welcher Port was trägt',
       'network.nodeNicNames': 'Namen der Netzwerkkarten',
       'network.naming': 'Namen von Servern und Geräten',
       'network.addressing': 'Adressen',

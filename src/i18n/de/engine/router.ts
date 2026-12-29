@@ -36,6 +36,7 @@ export const router: Translation<typeof en> = {
     'Die andere Firewall übernimmt innert Sekunden. Verbindungen überstehen das nur, wenn die beiden sie teilen (State-Synchronisation).',
   notTogether: 'Das gilt nur, solange die beiden VMs auf verschiedenen Servern laufen.',
   switchRoutes: 'Der Switch verbindet auch die Netze: kein Internet und kein Weg zwischen ihnen.',
+  othersRoute: 'Er ist keiner der beiden, die die Netze verbinden: Sie tun das weiter.',
   otherSwitchRoutes:
     'Der andere Switch verbindet die Netze weiterhin, weil die beiden wie einer arbeiten.',
   otherSwitchMaybe:

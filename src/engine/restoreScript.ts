@@ -1,6 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { derive } from '../model/derive.ts';
+import { pbsStorageId } from '../model/backupTargets.ts';
 import { mainStorageId } from '../model/extraStorage.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectData, Service } from '../model/schema.ts';
@@ -261,5 +262,5 @@ export function renderRestoreScript(
     `  ${msg(base.msg.modeDry)}`,
     'fi',
   ];
-  return { filename: RESTORE_SCRIPT_FILENAME, code: out.join('\n') + '\n', covers: [] };
+  return { filename: RESTORE_SCRIPT_FILENAME, code: out.join('\n').replace(/\bpbs1\b/g, pbsStorageId(config)) + '\n', covers: [] }; // prettier-ignore
 }

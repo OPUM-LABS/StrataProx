@@ -1,3 +1,4 @@
+import { pbsStorageId } from '../../model/backupTargets.ts';
 import { useShown } from '../../store/asItRuns.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { provenKeys, stepsDoneIn, tellsSteps } from '../../engine/scriptSteps.ts';
@@ -34,6 +35,7 @@ export function usePlanTicks(
     steps: new Map(),
   });
   const asked = useRef(new Set<string>());
+  const pbs = pbsStorageId(config);
   useEffect(() => {
     if (!deployment) return;
     const of = deployment.createdAt;
@@ -44,7 +46,7 @@ export function usePlanTicks(
       const { step } = r;
       runOutput(r.n, 0).then(
         (bytes) => {
-          const steps = stepsDoneIn(step, new TextDecoder().decode(bytes));
+          const steps = stepsDoneIn(step, new TextDecoder().decode(bytes), pbs);
           setRead((old) => ({
             of,
             steps: new Map(old.of === of ? old.steps : []).set(r.n, steps),
@@ -54,7 +56,7 @@ export function usePlanTicks(
         () => asked.current.delete(key),
       );
     }
-  }, [deployment]);
+  }, [deployment, pbs]);
 
   useEffect(() => {
     // The plan of a running cluster is not carried out.

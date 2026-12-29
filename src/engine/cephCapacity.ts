@@ -263,13 +263,19 @@ export function describeHosts(cap: CephCapacity, locale: Locale = 'en'): string 
   const groups: { layout: string; names: string[] }[] = [];
   for (const h of cap.hosts) {
     const layout = describeLayout(h, locale);
-    const last = groups.at(-1);
-    if (last?.layout === layout) last.names.push(h.hostname);
+    const same = groups.find((g) => g.layout === layout);
+    if (same) same.names.push(h.hostname);
     else groups.push({ layout, names: [h.hostname] });
   }
+  // `pve1–pve3` only when there is a pve2: a server that is gone is in no list.
+  const number = (name: string) => Number(/(\d+)$/.exec(name)?.[1] ?? NaN);
+  const stem = (name: string) => name.replace(/\d+$/, '');
+  const inARow = (names: string[]) =>
+    names.length > 1 &&
+    names.every((n, i) => stem(n) === stem(names[0]!) && number(n) === number(names[0]!) + i);
   return groups
     .map((g) => {
-      const who = g.names.length > 1 ? `${g.names[0]}–${g.names.at(-1)}` : g.names[0];
+      const who = inARow(g.names) ? `${g.names[0]}–${g.names.at(-1)}` : g.names.join(', ');
       return `${who}: ${g.layout}`;
     })
     .join(' · ');

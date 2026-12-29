@@ -230,10 +230,19 @@ export function summaryFacts(
         ...(d.usesPbs
           ? ([[L.pbsPlacement, labels.pbsPlacement[backup.pbsPlacement]]] as [string, string][])
           : []),
-        [L.offsiteCopy, !d.hasBackup ? t.dash : backupsAway(config) ? v.yes : v.no],
+        [
+          L.offsiteCopy,
+          !d.hasBackup
+            ? t.dash
+            : backup.offsiteCopy
+              ? v.yes
+              : backupsAway(config)
+                ? v.onlyAway
+                : v.no,
+        ],
         [L.features, features.join(', ') || v.none],
         [L.security, security.join(', ') || v.none],
-        ...(config.power.ups === 'none'
+        ...(powerPlan(config) === null
           ? []
           : ([[L.ups, v.ups(powerPlan(config)!.count, leastRuntime(config))]] as [
               string,

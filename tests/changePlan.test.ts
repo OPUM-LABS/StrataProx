@@ -142,6 +142,7 @@ describe('change plan (v1.8 item 4)', () => {
       'change.remove.ceph.pve4',
       'change.remove.pve4',
       'change.remove.pve4.cleanup',
+      'change.cables.remove',
       'change.update.security.firewall-old',
     ]);
     const [guests, ceph, leave, cleanup] = p.change;

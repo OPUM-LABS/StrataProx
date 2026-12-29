@@ -56,6 +56,7 @@ export const topology: Translation<typeof en> = {
   noBackup: { title: 'Kein Backup', sub: 'Daten ungeschützt' },
   oob: { sub: (what) => `Fernwartung: eigene Kabel zu ${what}` },
   offsite: 'Offsite-Kopie',
+  offsiteFrom: (storage) => `von ${storage}`,
   manager: {
     title: 'Datacenter Manager',
     sub: {
@@ -216,6 +217,8 @@ export const topology: Translation<typeof en> = {
       `Das QDevice (an Switch ${letter}) ist nicht erreichbar: seine Stimme fehlt, bis es zurück ist.`,
     storageHostDown: (ids, letter) =>
       `${ids} (an Switch ${letter}) ist nicht erreichbar: VM-Disks dort hängen.`,
+    storageFilesDown: (ids, letter) =>
+      `${ids} (an Switch ${letter}) ist nicht erreichbar: Backups und Dateien dort fehlen, bis er wieder da ist. Die Gäste laufen weiter.`,
     storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,
     oobLost: (ports) => `Kein Out-of-Band-Zugang mehr zu: ${ports}.`,
     qdeviceOtherSwitch: (letter) =>

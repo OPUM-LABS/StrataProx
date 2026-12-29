@@ -11,7 +11,7 @@ import { changedKeys } from './whatChanged.ts';
  */
 
 type Approved = Pick<ProjectData, 'config'> &
-  Partial<Pick<ProjectData, 'guests' | 'change' | 'approval'>>;
+  Partial<Pick<ProjectData, 'guests' | 'change' | 'approval' | 'asRuns'>>;
 
 /**
  * What an approval is about. Left out is what tells nothing about the design: name and dates, how
@@ -51,7 +51,7 @@ export const approvalNow = (
 ): Approval => ({
   ...{ name: who.name.trim(), company: who.company.trim(), at },
   // A copy: whatever changes the design later must not reach the approved one.
-  config: structuredClone(documentConfig(p.config, p.change)),
+  config: structuredClone(documentConfig(p.config, p.change, p.asRuns)),
   guests: p.config.meta.running ? [] : structuredClone(p.guests ?? []),
 });
 
@@ -64,7 +64,7 @@ export interface ApprovalState {
 export function approvalOf(p: Approved): ApprovalState | null {
   const { approval } = p;
   if (!approval) return null;
-  const now = documentConfig(p.config, p.change);
+  const now = documentConfig(p.config, p.change, p.asRuns);
   // Whether it runs already is no part of the design, but decides what counts.
   const then = {
     ...approval.config,

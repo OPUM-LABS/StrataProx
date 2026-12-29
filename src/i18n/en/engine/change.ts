@@ -299,6 +299,10 @@ export const change = {
     template: (name: string): string => `${name}, a template`,
     bound: (guest: string): string =>
       `# ${guest} uses hardware of this server: shut it down, take the hardware out, then migrate it`,
+    onlyHere: (guest: string, storage: string): string =>
+      `# ${guest} cannot move: its disks are on ${storage}, which only this server has. Shut it down while the server is away; if the server goes for good, move its disks first`,
+    waits: (guests: string): string =>
+      `these cannot move and stand still meanwhile, shut them down first: ${guests}`,
     lostHardware: (guest: string): string =>
       `${guest} used hardware of the dead server: take it out of its settings, then start it`,
     noOthers: (ha: boolean): string =>
@@ -734,7 +738,7 @@ export const change = {
     reload:
       'each server loses its network for a few seconds, one after the other. Guests stay where they are; plan it outside of working hours.',
     servers:
-      'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move.',
+      'one server after the other is away, about 30 minutes each. VMs move to the others first and keep running; containers restart when they move. What only one server can run stands still meanwhile.',
     repair: 'what failed is away already. The steps below bring it back and touch nothing else.',
   },
   prune: {
@@ -851,7 +855,10 @@ export const change = {
       `One server at a time, and only while the cluster is healthy: its guests move away first, then it is shut down, moved, cabled to the same switch ports in its new room, and started. ${ha ? 'Maintenance mode lets HA move the guests and keeps them away until the server is back.' : 'Without HA, migrate its guests yourself.'} Wait for quorum before the next server.`,
     maintenance: '# its guests move to the others',
     empty: (host: string) => `# ${host} in maintenance, no guests left`,
-    migrate: (host: string) => `# for each guest on ${host}`,
+    latency:
+      'Corosync needs LAN latency on every link between the rooms: keep the round trip well below 5 ms, ideally under 2 ms, with no loss. Test it on every Corosync link before the first server moves.',
+    migrate: (host: string) =>
+      `# move every guest off ${host}: qm migrate <VMID> <target> --online, containers with pct migrate <CTID> <target> --restart`,
     shutdown: (host: string, letter: string) =>
       `# on ${host}; then move it to room ${letter} and start it`,
     back: (host: string) => `# ${host} back, Quorate: Yes`,
@@ -934,6 +941,16 @@ export const change = {
     checkDetail: (mtu: number, size: number) =>
       `Once every server has its new network: from each server, a ping of ${size} bytes (MTU ${mtu} less 28 bytes of headers) that must not be fragmented, to every other server on each network that changes. Every ping must answer.${mtu > 1500 ? ' “Message too long” or no answer means a server or switch port still has the old MTU.' : ''}`,
   },
+  cables: {
+    addTitle: 'New cables, and where each one goes',
+    addDetail:
+      'Plug each one in as soon as its device or network card is there. The ports of a switch are only named where the design knows them.',
+    removeTitle: 'Pull the cables nothing uses any more',
+    removeDetail:
+      'Last, once the steps before are done. Look at both ends before you pull one: the label counts, not the colour.',
+    line: (sw: string, port: string, to: string) =>
+      port ? `# ${sw}, port ${port}: ${to}` : `# ${sw}, a free port: ${to}`,
+  },
   vlans: {
     guestAddTitle: (name: string) => `Use the new network ${name}`,
     guestAddDetail: (vlan: number, subnet: string) =>
@@ -952,7 +969,7 @@ export const change = {
       `# switch ${sw}, ${port}${bond ? ` (${bond})` : ''} to ${host}: VLAN ${vlans}`,
     switchAddTitle: 'Add the new VLANs on the switch trunks',
     switchAddDetail:
-      'Before any server or guest uses a new VLAN, allow it as tagged on every trunk to the servers, on both switches. For an LACP bond, on its port-channel, not on the member ports. The port plan of the target lists every port with its VLANs.',
+      'Before any server or guest uses a new VLAN, allow it as tagged on every trunk to the servers and between the switches. For an LACP bond, on its port-channel, not on the member ports. The port plan of the target lists every port with its VLANs.',
     switchRemoveTitle: 'Remove the old VLANs from the switch trunks',
     switchRemoveDetail:
       'Last: once no server and no guest uses these VLANs any more, take them off the trunks to the servers.',
@@ -1075,6 +1092,10 @@ export const change = {
       'The place of the Proxmox Backup Server: set up the new one next to the old, let it take over the backups with a sync job, then point the storage entry to it.',
     hostUplinks:
       'The cables of the QDevice, the backup server or the storage to the switches: one port or one on each switch. Plug them in and set the bond on the device itself.',
+    serverUplinks:
+      'The cables of the servers go to other switches. Move one cable at a time and wait until its bond has both links again; set the VLANs on the new port first.',
+    switchCount:
+      'The number of switches: mount a new one, connect it with the others and give it its VLANs before the first cable moves. One that goes is pulled last.',
     storageAddress:
       'The address of the NAS or SAN: Proxmox VE keeps using the old one. Stop the guests on it, or move them, before its storage entry is created again with the new address.',
     rooms:

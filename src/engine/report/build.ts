@@ -1,3 +1,5 @@
+import { upsForServers } from '../../model/ups.ts';
+import { powerPlan } from '../power.ts';
 import { cableCells, cableHeading, cableTables } from '../cableTable.ts';
 import { isWithoutCable } from '../../model/noCable.ts';
 import { backupsAway } from '../../model/backupTargets.ts';
@@ -702,6 +704,9 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
     );
   else if (storage.primary === 'shared-block' || storage.primary === 'shared-file')
     add(t.storage, 'stop', t.storageStop);
+  for (const p of planStorages(config))
+    if (!p.main && (p.kind === 'shared-block' || p.kind === 'shared-file') && holdsDisks(p))
+      add(`${t.storage} (${p.id})`, 'stop', t.storageStop);
 
   if (isTwoSites(config) && twoRoomsInUse(config)) {
     const room = worst(
@@ -713,8 +718,11 @@ function failureRows(c: Context): [what: string, effect: string, happens: string
   }
 
   if (open.has('ups')) add(t.power, 'unknown', r.upsUnknown);
-  else if (config.power.ups !== 'none') add(t.power, 'stop', t.powerText);
-  else if (running) add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
+  else if (powerPlan(config) !== null) {
+    const kept = new Set(upsForServers(config).flatMap((r) => r.servers));
+    const hard = allNodes(config).filter((n) => !kept.has(n.index));
+    add(t.power, 'stop', t.powerText, hard.length > 0 && t.powerHard(hard.map((n) => n.hostname).join(', '))); // prettier-ignore
+  } else if (running) add(t.power, 'stop', MESSAGES[locale].engine.report.security.open.withoutUps);
 
   if (!d.hasBackup) add(t.data, 'stop', imported ? r.dataLost : t.dataLost);
   else
@@ -844,7 +852,9 @@ function backup({
     known(
       'offsite',
       backupsAway(config)
-        ? t.offsitePlace[b.offsiteCopy ? config.rooms.offsite : 'external']
+        ? b.offsiteCopy
+          ? t.offsitePlace[config.rooms.offsite]
+          : t.onlyAway
         : yes(false),
     ),
   ]);
@@ -1483,7 +1493,7 @@ function addresses({ config, plan, locale, project }: Context): Block[] {
 /** The front of each switch that was drawn, and its ports in their order. */
 function switchFronts({ config, plan, locale, project }: Context): Map<string, Block[]> {
   const t = MESSAGES[locale].engine.switchFaces;
-  const { native } = MESSAGES[locale].engine.checklist['prep.switches'].ports;
+  const { native, proposed } = MESSAGES[locale].engine.checklist['prep.switches'].ports;
   const { num } = MESSAGES[locale].common;
   const none = '–';
   const faces = switchFaces(config, plan, project.servers ?? {}, locale);
@@ -1495,7 +1505,7 @@ function switchFronts({ config, plan, locale, project }: Context): Map<string, B
       .map((f) => [
         f.id,
         [
-          heading(2, `${f.title}: ${t.usage(portsInUse(f), f.ports.length)}`),
+          heading(2, `${f.title}: ${t.usage(portsInUse(f), f.ports.length)}${f.byUser ? '' : ` – ${proposed}`}`), // prettier-ignore
           {
             ...{
               kind: 'picture',
@@ -1571,7 +1581,7 @@ function switchPorts(context: Context): Block[] {
       ? [note(MESSAGES[locale].engine.report.running.switchPorts)]
       : []),
     ...ports,
-    ...(open.length > 0 && !context.imported ? [note(t.assumed)] : []),
+    ...(open.length > 0 && !context.imported ? [note(t.assumedAll)] : []),
   ];
 }
 

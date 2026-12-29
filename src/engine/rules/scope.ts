@@ -1,3 +1,4 @@
+import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { upsForServers, upsRooms } from '../../model/ups.ts';
 import { roomWatts } from '../power.ts';
 import { designDevices } from '../rackPlan.ts';
@@ -46,6 +47,11 @@ const both =
   (c, d) =>
     all.every((f) => f(c, d));
 
+const vmRouter = (c: ProjectConfig): boolean => {
+  const router = routerOf(c);
+  return router !== null && !isRouterDevice(router);
+};
+
 /** By rule; one that is not named always applies. */
 const APPLIES: Record<string, Applies> = {
   'quorum.site-loss': twoRooms,
@@ -65,6 +71,10 @@ const APPLIES: Record<string, Applies> = {
   'corosync.single-link': cluster,
   'spof.single-uplink': twoSwitches,
   'network.management-one-switch': twoSwitches,
+  'network.switch-more-ports': (c) => c.network.switch.drawn !== undefined,
+  'network.vm-cut-off': (c, d) => (d.usesPbs && c.backup.pbsPlacement === 'vm') || vmRouter(c),
+  'backup.vm-space': (c, d) =>
+    d.usesPbs && c.backup.pbsPlacement === 'vm' && c.backup.pbsDiskTb > 0,
   'network.switch-vlan': (c) => c.network.switch.own !== undefined,
   'network.slow-switch-ports': (c) => c.switchFaces !== undefined,
   'network.switches-apart': (c) => networkSwitches(c).length > 1,
@@ -105,8 +115,9 @@ const APPLIES: Record<string, Applies> = {
     c.storage.primary !== 'ceph' || c.storage.extra.some((e) => e.kind !== 'ceph' && e.dataTb),
   'storage.multipath': san,
   'storage.shared-lvm': san,
-  'spof.nas': (c) => c.storage.primary === 'shared-file',
+  'spof.nas': shared,
   'mesh.port-count': mesh,
+  'mesh.unlike-ports': mesh,
   'mesh.node-count': mesh,
   'mesh.routing-mode': mesh,
   'mesh.corosync': mesh,

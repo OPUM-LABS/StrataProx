@@ -15,6 +15,8 @@ const titleOf = (fix: Fix, t: Messages): string =>
     ? t.health.fix.counted[fix.id](...fix.count)
     : t.health.fix.titles[fix.id as keyof typeof t.health.fix.titles];
 
+const intoView = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 /** The solutions of a finding: what each brings with it, and the button that takes it over. */
 export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
   const t = useT();
@@ -31,7 +33,8 @@ export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
     } else setFixed({ title, before, after: projectStore.getState().config });
   };
   return (
-    <div id={id} className="mt-3 flex flex-col gap-3">
+    // Opened at the end of a list, it would else be below the edge.
+    <div id={id} ref={intoView} className="mt-3 flex flex-col gap-3">
       <h3 className="text-xs font-semibold">{f.title}</h3>
       {fixes.map((fix) => (
         <div

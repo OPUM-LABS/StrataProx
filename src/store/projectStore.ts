@@ -1,10 +1,12 @@
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
-import { withPlacesKept } from '../engine/placesKept.ts';
+import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
+import { withPlacesFitting, withPlacesKept, withSwitchesDrawn } from '../engine/placesKept.ts';
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
 import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
-import { withStorageKept } from '../engine/portPlan.ts';
+import { withAutoPorts, withStorageKept } from '../engine/portPlan.ts';
+import { withQdeviceRoom } from '../model/rooms.ts';
 import { withLineModel } from '../model/hardware.ts';
 import { FILED } from '../lib/handover.ts';
 import { stable } from '../lib/mergeProjects.ts';
@@ -557,9 +559,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             // Cables on a switch somebody arranged keep their ports, also those that came later.
             const base = withPlacesKept(s.config, s.servers);
             const edited = fn(base);
-            const own = stable(edited) === stable(base) ? fn(s.config) : withPlacesKept(edited, s.servers); // prettier-ignore
+            // What runs is not drawn anew; while its import is still being corrected, it is.
+            const runs = !known && s.config.meta.running && (s.change || s.asRuns || isSettled(s));
+            const drawn = (c: Config) => (runs ? withSwitchesDrawn(base, c, s.servers) : c);
+            const own =
+              stable(edited) === stable(base)
+                ? fn(s.config)
+                : withPlacesKept(
+                    drawn(withMaintenanceKept(base, withPlacesFitting(base, edited, s.servers))),
+                    s.servers,
+                  );
             // The cluster is there: nothing changes before somebody has said what the edit is.
-            if (!known && isSettled(s) && isWork(s.config, own)) return { held: { edit: fn } };
+            // Also after an edit that was none, such as a number half typed.
+            if (!known && isSettled({ ...s, asRuns: undefined }) && isWork(s.config, own))
+              return { held: { edit: fn } };
             const next = withGuestLoad(own, s.guests, s.servers, s.moves);
             // What is written on the documents is no part of the design: nothing gets out of date by it.
             if (stable({ ...s.config, report: null }) === stable({ ...next, report: null }))
@@ -617,7 +630,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateCluster: (patch) =>
             setConfig((c) => {
               const count = (x: Config) => (x.cluster.deployment === 'cluster' ? x.cluster.nodeCount : 1); // prettier-ignore
-              const counted = { ...c, cluster: normalizeCluster(c.cluster, patch) };
+              const first = patch.qdevice === 'available' && c.cluster.qdevice === 'none';
+              const placed = first ? withQdeviceRoom(c) : c;
+              const counted = { ...placed, cluster: normalizeCluster(c.cluster, patch) };
               // A change to servers that are there names every step itself.
               const next = get().change ? counted : withSuggestions(counted, c);
               return count(next) > count(c) ? withFreeServers(next, count(c)) : next;
@@ -762,10 +777,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip)),
           updateVlan: (role, patch) =>
             setConfig((c) =>
-              withColorKept(
-                withVlan(c, role, patch),
-                c.network.addressing.vlans[role].id,
-                patch.id,
+              withNetworkMoved(
+                c,
+                withColorKept(
+                  withVlan(c, role, patch),
+                  c.network.addressing.vlans[role].id,
+                  patch.id,
+                ),
+                role,
               ),
             ),
           removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
@@ -910,7 +929,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { ...c, network, ...(faces && { switchFaces: faces }) };
             }),
           setPortLayout: (portLayout, node) =>
-            setConfig((c) => withPortSettings(c, { portLayout }, node)),
+            setConfig((c) =>
+              // Given back: as it would be arranged today, not as long ago.
+              portLayout || node !== undefined
+                ? withPortSettings(c, { portLayout }, node)
+                : withAutoPorts(withPortSettings(c, { portLayout })),
+            ),
           // The order list says nothing about how the cluster runs, so it is no edit of it.
           setOrderModel: (line, model) => setConfig((c) => withLineModel(c, line, model), true),
           setOrderPrice: (line, price) => setConfig((c) => withPrice(c, line, price), true),
@@ -1343,7 +1367,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             const { held } = get();
             if (!held) return;
             set({ held: undefined });
-            if (what === 'change') get().startChange(name);
+            if (what === 'change') get().startChange(name, { fromEdits: true });
             if (what !== 'leave') setConfig(held.edit, what === 'runs');
           },
           startChange: (name, { repair, fromEdits = false, then } = {}) =>

@@ -138,7 +138,8 @@ export function networkRows(
         {
           ...{ role, kind: 'shared', with: owner },
           because:
-            uses[role] || (merge && sameSubnet(vlans[role], vlans[owner]))
+            // One number and one subnet are one network, whatever port it is on.
+            uses[role] || ((merge || config.meta.running) && sameSubnet(vlans[role], vlans[owner]))
               ? 'chosen'
               : at?.link === 'mesh'
                 ? 'mesh'

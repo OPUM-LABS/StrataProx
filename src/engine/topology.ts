@@ -1,5 +1,5 @@
 import { portLost } from './lostParts.ts';
-import { productAway } from '../model/backupTargets.ts';
+import { productAway, storageTargets } from '../model/backupTargets.ts';
 import { openQuestions, type QuestionId } from './confirm.ts';
 import { deviceName, shortName } from '../model/naming.ts';
 import {
@@ -63,7 +63,7 @@ import {
   uplinksOf,
 } from './switchFailure.ts';
 import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
-import { peerPairs, plainLinks } from './cables.ts';
+import { peerPairs, plainLinks, routerRooms } from './cables.ts';
 import { rackPlan } from './rackPlan.ts';
 import { upsRooms } from '../model/ups.ts';
 import { oobPlan } from './oobPlan.ts';
@@ -504,6 +504,12 @@ export interface TopologyOptions {
   pools?: readonly PoolLook[];
 }
 
+/** The names of the two firewalls, when they have some. */
+const pairName = (config: ProjectConfig): string | null => {
+  const names = ['router', 'router-2'].map((k) => deviceName(config, k));
+  return names.every(Boolean) ? names.join(' + ') : null;
+};
+
 export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
@@ -599,7 +605,7 @@ export function buildTopology(
         ...{ id: 'router', x: 0, y: 0, w: 0, h: 0 },
         ...(ownDevice
           ? pair
-            ? { title: x.pair, sub: x.networks(passing.length) }
+            ? { title: pairName(config) ?? x.pair, sub: x.networks(passing.length) }
             : named('router', x[router.kind], x.networks(passing.length))
           : { title: pair ? x.vms : x.vm, sub: x.onCluster }),
         ...{ tone: 'muted', traffic: passes, dashed: !ownDevice, steps: ['network'] },
@@ -665,11 +671,14 @@ export function buildTopology(
     });
   }
   if (!d.hasBackup) backups.push(side('no-backup', t.noBackup, 'muted', true));
+  /** The box the copy at another place comes from; none when the backups lie on a storage. */
+  const feeder = backups.filter((b) => ['pbs', 'veeam', 'other-backup'].includes(b.id)).at(-1);
   const offsite: TopoBox | null =
     d.hasBackup && backup.offsiteCopy
       ? {
           ...side('offsite', { title: deviceName(config, 'offsite') ?? t.offsite, sub: '' }, 'backup', true), // prettier-ignore
-          sub: undefined,
+          // Copied from a storage, which has no box up here: then it says which.
+          sub: feeder ? undefined : t.offsiteFrom(storageTargets(config).map((p) => p.id).join(', ')), // prettier-ignore
         }
       : null;
   /** Backup boxes with a cable of the plan (not a VM, another product or "no backup"). */
@@ -895,8 +904,8 @@ export function buildTopology(
     const bw = (W - 2 * PAD - gap * (row.length - 1)) / row.length;
     row.forEach((b, i) => Object.assign(b, { x: PAD + i * (bw + gap), y: top, w: bw, h: SIDE_H }));
     boxes.push(...row);
-    if (offsite) {
-      const from = backups.at(-1)!;
+    if (offsite && feeder) {
+      const from = feeder;
       edges.push({
         id: 'offsite-sync',
         d: `M${from.x + from.w} ${from.y + from.h / 2} H${offsite.x}`,
@@ -1208,8 +1217,8 @@ export function buildTopology(
     });
   });
   // The offsite copy (wide): fed by the last backup box, from wherever it stands.
-  if (wide && offsite) {
-    const from = backups.at(-1)!;
+  if (wide && offsite && feeder) {
+    const from = feeder;
     const ox = offsite.x + offsite.w / 2;
     const oy = offsite.y + offsite.h;
     const row = bandGroups.flatMap((g) => g.boxes);
@@ -1693,8 +1702,8 @@ export function buildTopology(
     pairs.forEach((c, i) => {
       const a = drawnAt(c.a.node)!;
       const b = drawnAt(c.b.node)!;
-      const ax = portX(a.x, a.w, Math.max(0, mesh.ports.indexOf(c.a.port)), np);
-      const bx = portX(b.x, b.w, Math.max(0, mesh.ports.indexOf(c.b.port)), np);
+      const ax = portX(a.x, a.w, mesh.peers[c.a.node - 1]!.indexOf(c.b.node), np);
+      const bx = portX(b.x, b.w, mesh.peers[c.b.node - 1]!.indexOf(c.a.node), np);
       const ty = bottom + band + 14 + i * 10;
       edges.push({
         id: `mesh-${mesh.cabling.indexOf(c)}`,
@@ -2323,7 +2332,12 @@ export function buildTopology(
   if (failure && failedRoom) {
     for (const b of hosts) {
       // Of two firewalls the other one goes on.
-      if (placeOf(b) !== failedRoom || (b === routerBox && pair)) continue;
+      if (b === routerBox && pair) {
+        // One of the two stands in the room that is gone.
+        if (routerRooms(config).includes(failedRoom)) b.sub = x.oneLeft;
+        continue;
+      }
+      if (placeOf(b) !== failedRoom) continue;
       Object.assign(b, { failed: true, sub: t.failure.failedNode });
       for (const e of edges)
         if (e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`)) e.failed = true;

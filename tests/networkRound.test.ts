@@ -207,7 +207,7 @@ describe('two rooms', () => {
   it('count when only a switch stands in the second one', () => {
     const c = withSwitchRoom(withSecondRoom(design()), 1, 'b');
     const runs = cableRuns(c, planNetwork(c));
-    expect(runs.filter((r) => r.use === 'peer' || (r.use === 'server' && r.speed === '10G')).map((r) => r.cable.kind)).toEqual(['multimode', 'multimode']); // prettier-ignore
+    expect(runs.filter((r) => r.use === 'peer' || (r.use === 'server' && r.speed === '10G')).map((r) => r.cable.kind).toSorted()).toEqual(['dac', 'multimode', 'multimode']); // prettier-ignore
     expect(roomLinks(c, planNetwork(c))!.lines.length).toBeGreaterThan(0);
     const one = design();
     expect(cableRuns(one, planNetwork(one)).some((r) => r.cable.kind === 'multimode')).toBe(false);
@@ -334,6 +334,7 @@ describe('the networks of the VMs', () => {
 describe('the ports of the servers', () => {
   it('give the storage the fast ones when that is asked for', () => {
     const c = design((x) => {
+      delete x.network.storageFirst;
       x.storage.primary = 'ceph';
       x.network.nicGroups = [
         { count: 2, speed: '1G' },

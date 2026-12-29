@@ -38,10 +38,11 @@ function reportOf(project: ProjectData, locale: Locale, brand: Brand | null): Re
 export function useDocumentConfig(): ProjectConfig {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.change);
+  const asRuns = useProject((s) => s.asRuns);
   const deployed = useProject((s) => s.deployed);
   return useMemo(
-    () => builtConfig(documentConfig(config, change), { deployed }),
-    [config, change, deployed],
+    () => builtConfig(documentConfig(config, change, asRuns), { deployed }),
+    [config, change, asRuns, deployed],
   );
 }
 

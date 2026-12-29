@@ -235,6 +235,8 @@ export const storage: Translation<typeof en> = {
     networkTitle: 'Speicherverkehr',
     dedicatedLabel: 'Speicherverkehr bekommt eigene Ports',
     dedicatedDesc: 'Replikation, Ceph, iSCSI und NFS bremsen dann die VMs nicht aus.',
+    dedicatedSame:
+      'Mit diesen Ports macht es keinen Unterschied: Sie sind so oder so gleich verteilt.',
     sharedDualLabel: (nas, san) =>
       `${nas && san ? 'NAS und SAN' : san ? 'SAN' : 'NAS'} angeschlossen an`,
     sharedDualDesc:

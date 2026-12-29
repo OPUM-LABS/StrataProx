@@ -56,8 +56,20 @@ export function readOn(
 }
 
 /** How many of the guests HA restarts, when that is only some of them; null = all, or not known. */
-export function someHa({ config, running, live }: Context): { on: number; all: number } | null {
-  if (!running || !live || !config.cluster.haRequired) return null;
+export function someHa({
+  config,
+  running,
+  live,
+  project,
+}: Context): { on: number; all: number } | null {
+  if (!config.cluster.haRequired) return null;
+  if (!running) {
+    // As they are planned; without any, the design says what it is made for.
+    const guests = (project.guests ?? []).filter((g) => !g.draft);
+    const on = guests.filter((g) => g.ha).length;
+    return on < guests.length ? { on, all: guests.length } : null;
+  }
+  if (!live) return null;
   const all = live.guests.length;
   return live.ha.size < all ? { on: live.ha.size, all } : null;
 }

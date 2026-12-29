@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 import { changePicture } from '../../engine/changePicture.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { whatChanged } from '../../engine/whatChanged.ts';
+import { tellUndone } from '../../lib/undone.ts';
+import type { ProjectConfig, ProjectData } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormWindow } from '../ui/FormWindow.tsx';
@@ -18,15 +21,27 @@ export function HeldEdit() {
   const locale = useLocale();
   const held = useProject((s) => s.held);
   const config = useProject((s) => s.config);
-  const answer = useProject((s) => s.answerHeld);
-  const facts = useMemo(
-    () => (held ? changePicture(config, held.edit(config), [], {}, locale).facts : []),
-    [held, config, locale],
-  );
+  const say = useProject((s) => s.answerHeld);
+  const answer: typeof say = (what, name) => {
+    say(what, name);
+    // Fields with what was typed show the design again.
+    if (what === 'leave') tellUndone();
+  };
+  const facts = useMemo(() => {
+    if (!held) return [];
+    const next = held.edit(config);
+    const known = changePicture(config, next, [], {}, locale).facts;
+    if (known.length > 0) return known;
+    // What does not show in the numbers of the cluster: the settings themselves.
+    const as = (c: ProjectConfig) => ({ config: c }) as ProjectData;
+    return whatChanged(as(config), as(next), T).map((c, i) => ({
+      ...{ group: String(i), label: c.label, from: c.from || null, to: c.to || null },
+    }));
+  }, [held, config, locale, T]);
   if (!held) return null;
   // What it changes says more than that something was edited.
   const first = facts[0];
-  const full = first ? `${first.label}: ${first.to ?? '–'}` : t.editsName;
+  const full = !first ? t.editsName : first.to ? `${first.label}: ${first.to}` : first.label;
   const name = full.length > 80 ? `${full.slice(0, 78)} …` : full;
   return (
     <FormWindow title={t.held.title} onClose={() => answer('leave')}>
@@ -35,10 +50,20 @@ export function HeldEdit() {
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
             {facts.slice(0, TOLD).map((f) => (
               <div key={`${f.group} ${f.label}`} className="contents">
-                <dt className="text-slate-600 dark:text-slate-400">{f.label}</dt>
-                <dd className="font-medium wrap-anywhere">
-                  {f.from ?? '–'} → {f.to ?? '–'}
-                </dd>
+                <dt
+                  className={
+                    f.from || f.to
+                      ? 'text-slate-600 dark:text-slate-400'
+                      : 'col-span-2 font-medium wrap-anywhere'
+                  }
+                >
+                  {f.label}
+                </dt>
+                {(f.from || f.to) && (
+                  <dd className="font-medium wrap-anywhere">
+                    {f.from ?? '–'} → {f.to ?? '–'}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>

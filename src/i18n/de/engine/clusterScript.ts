@@ -237,7 +237,7 @@ export const clusterScript: Translation<typeof en> = {
     wouldAppend: '> würde %s an %s anfügen',
     appending: '> füge %s an %s an',
     groupExists: '= Gruppe %s besteht',
-    aclExists: '= Gruppe %s hat die Rolle Administrator auf /',
+    aclExists: '= Gruppe %s hat die Rolle %s auf /',
     noPassword: 'i %s hat noch kein Passwort, darum kann sich damit niemand anmelden',
     userExists: '= Benutzer %s besteht',
     hasPassword: '= %s hat ein Passwort',

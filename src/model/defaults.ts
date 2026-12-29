@@ -67,6 +67,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       compute: { ...DEFAULT_COMPUTE },
     },
     network: {
+      storageFirst: true,
       nicGroups: [
         { count: 2, speed: '1G' },
         { count: 2, speed: '10G' },

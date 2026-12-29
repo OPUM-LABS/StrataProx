@@ -13,7 +13,7 @@ export const summary = {
     topology: 'Topology',
     nodes: 'Servers',
     quorum: 'Quorum',
-    toleratedFailures: 'Tolerated failures',
+    toleratedFailures: 'Failures without losing the majority',
     perServer: 'Per server',
     guestRoom: 'Room for guests',
     windows: 'Windows Server',
@@ -53,6 +53,7 @@ export const summary = {
     features: 'Features',
   },
   values: {
+    onlyAway: 'no: the only backups are at another site',
     onlyOn: (hosts: string) => `only on ${hosts}`,
     backupsEncrypted: 'encrypted backups',
     osdsEncrypted: 'encrypted Ceph disks',

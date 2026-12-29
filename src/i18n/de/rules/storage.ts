@@ -143,6 +143,8 @@ export const storage: Translation<typeof en> = {
   'storage.shared-single-uplink': {
     label: 'Gemeinsamer Speicher an beiden Switches',
     title: (ids) => `${ids} hängt an einem Switch`,
+    detailFiles:
+      'Fällt dieser Switch aus, sind die Dateien darauf nicht erreichbar, bis er wieder da ist: Backups laufen nicht, und ISO-Images fehlen. Die Gäste laufen weiter. Verkable den Speicher mit beiden Switches, wenn dir das wichtig ist (Speicher → „angeschlossen an“: beide wählen).',
     detail:
       'Fällt dieser Switch aus, ist der Speicher abgeschnitten und jede VM-Disk darauf hängt, obwohl die Server weiterlaufen. Verkable den Speicher mit beiden Switches (Speicher → „angeschlossen an“: beide wählen).',
   },
@@ -269,6 +271,9 @@ export const storage: Translation<typeof en> = {
   },
   'spof.nas': {
     label: 'Gemeinsamer Speicher ist kein Single Point of Failure',
+    titleOther: (ids) => `${ids}: ein Single Point of Failure`,
+    detailOther: (ids) =>
+      `HA schützt vor Serverausfällen, aber die Gast-Disks auf ${ids} liegen auf einem einzigen externen System. Sicherstellen, dass es redundante Controller, Stromversorgung und Netzwerkpfade hat – sonst stehen bei seinem Ausfall alle Gäste darauf still.`,
     titleNas: 'Das NAS ist ein Single Point of Failure',
     titleSan: 'Das SAN ist ein Single Point of Failure',
     detail:
@@ -289,8 +294,14 @@ export const storage: Translation<typeof en> = {
   'mesh.port-count': {
     label: 'Genügend Ports für das Mesh',
     title: 'Nicht genügend NICs für ein Full Mesh',
-    detail: (meshPorts, total, planned) =>
-      `Jeder Server braucht ${meshPorts} Ports für das Mesh plus mindestens einen für Management-, VM- und Corosync-Verkehr – insgesamt ${total}, geplant sind aber nur ${planned}.`,
+    detail: (meshPorts, total, planned, host) =>
+      `Jeder Server braucht ${meshPorts} Ports für das Mesh plus mindestens einen für Management-, VM- und Corosync-Verkehr – insgesamt ${total}, ${host ? `${host} hat` : 'geplant sind'} aber nur ${planned}.`,
+  },
+  'mesh.unlike-ports': {
+    label: 'Beide Enden eines Mesh-Kabels passen',
+    title: 'Ein Kabel des Mesh passt nicht an beiden Enden',
+    detail: (cables) =>
+      `Die Server sind direkt verbunden, darum brauchen beide Ports eines Kabels denselben Anschluss. Das geht nicht: ${cables}. Gib diesen Servern Ports derselben Art, oder verbinde den Speicher über Switches.`,
   },
   'mesh.node-count': {
     label: 'Grösse des Mesh',

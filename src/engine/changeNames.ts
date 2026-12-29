@@ -94,7 +94,16 @@ export function guestNames(guests: LiveGuest[] | null): string {
 export function guestMoves(
   guests: LiveGuest[] | null,
   stays: { host: string; ramGb: number; usedGb: number }[],
-  { localDisks, locale }: { localDisks: boolean; locale: Locale },
+  {
+    localDisks,
+    onlyHere = () => [],
+    locale,
+  }: {
+    localDisks: boolean;
+    /** Storages of this server alone that hold its disks. */
+    onlyHere?: (g: LiveGuest) => string[];
+    locale: Locale;
+  },
 ): string[] | null {
   if (!guests || guests.length > MAX_GUESTS || stays.length === 0) return null;
   const t = MESSAGES[locale].engine.change.names;
@@ -104,6 +113,11 @@ export function guestMoves(
   for (const g of [...guests].sort((a, b) => b.memoryGb - a.memoryGb || a.id - b.id)) {
     if (usesHardware(g)) {
       bound.push(t.bound(named(g)));
+      continue;
+    }
+    const here = onlyHere(g);
+    if (here.length > 0) {
+      bound.push(t.onlyHere(named(g), here.join(', ')));
       continue;
     }
     // Unknown RAM counts as the same everywhere.

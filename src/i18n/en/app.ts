@@ -25,6 +25,18 @@ export const app = {
     redone: (step: string) => `Made again: a change under ${step}`,
     discarded: 'All changes discarded',
   },
+  /** A page that cannot be drawn: never an empty window (test round 10). */
+  broken: {
+    title: 'This page cannot be shown',
+    text: 'StrataProx made a mistake while drawing it. Your project is saved, nothing is lost.',
+    undoText: 'It most likely came with the last edit. Undo it, and the page is back.',
+    undo: 'Undo the last edit',
+    again: 'Try again',
+    projects: 'Go to Projects',
+    versions:
+      'Self-hosted, an older state of the project is under Projects → Versions of this project.',
+    detail: 'What went wrong',
+  },
   openCount: (n: number) => (n === 1 ? '1 thing open' : `${n} things open`),
   stepAssumed: 'No server tells it: something here is only assumed',
   stepClear: 'nothing open',

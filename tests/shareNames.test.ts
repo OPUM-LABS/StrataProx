@@ -47,7 +47,8 @@ const STAYS = [
   'network.noCable{}[]',
   ...['network.portLayout[].ports[]', 'network.nodePorts{}.nicGroups[].names[]'],
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
-  'network.bridges[].subnet',
+  ...['network.bridges[].subnet', 'network.switch.letters{}'],
+  'backup.veeamAddress',
   'network.guestVlans[].subnet',
   'network.vlanColors{}',
   // The key of a storage goes (withoutNames.ts).
@@ -118,6 +119,7 @@ const GOES = [
   ...['order.delivery.address', 'order.delivery.date', 'order.delivery.note'],
   ...['racks.rooms.a[].name', 'racks.rooms.b[].name', 'racks.own[].name'],
   ...['switchFaces.own[].name', 'switchFaces.own[].note'],
+  ...['network.switch.drawn{}.groups[].name', 'network.sdn.mainVnet'],
 ];
 
 const KEY = `ssh-ed25519 AAAA${'zebra'.repeat(12)}`;

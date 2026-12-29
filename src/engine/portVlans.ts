@@ -72,10 +72,12 @@ export function planVlans(
     const color = own?.[key] ?? (vlan === null ? VLAN_COLOR.native : usual);
     out.set(key, { key, names: [name], color, chosen: own?.[key] !== undefined });
   };
+  // With the name it has in the SDN, whose first network it is.
+  const main = stack === 'linux' ? sdn.vnets.find((v) => v.id === sdn.mainVnet)?.alias : '';
   for (const r of networkRows(config, plan))
     // On the cables between the servers it reaches no switch.
     if (r.kind === 'own' && r.link !== 'mesh')
-      add(addressing.vlans[r.role].id, M.common.labels.trafficRole[r.role], VLAN_COLOR[r.role]);
+      add(addressing.vlans[r.role].id, (r.role === 'vm' && main) || M.common.labels.trafficRole[r.role], VLAN_COLOR[r.role]); // prettier-ignore
   if (stack === 'sdn' && sdn.zoneType === 'vlan')
     // The first one is the network of the VMs.
     sdn.vnets.forEach((v, i) =>

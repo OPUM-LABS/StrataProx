@@ -148,9 +148,10 @@ function OneUps({
             <select
               id={id}
               value={room}
-              onChange={(e) =>
-                change((c) => withUpsRoom(c, room, at, e.target.value as ServerRoom))
-              }
+              onChange={(e) => {
+                const to = e.target.value as ServerRoom;
+                change((c) => withUpsRoom(c, room, at, to));
+              }}
               className={`${inputClass} w-fit! max-w-full`}
             >
               {POWER_ROOMS.map((r) => (

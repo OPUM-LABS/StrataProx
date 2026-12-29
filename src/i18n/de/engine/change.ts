@@ -300,6 +300,10 @@ export const change: Translation<typeof en> = {
     template: (name) => `${name}, eine Vorlage`,
     bound: (guest) =>
       `# ${guest} nutzt Hardware dieses Servers: herunterfahren, die Hardware entfernen, dann migrieren`,
+    onlyHere: (guest, storage) =>
+      `# ${guest} kann nicht wechseln: Seine Disks liegen auf ${storage}, das nur dieser Server hat. Herunterfahren, solange der Server weg ist; geht der Server ganz, zuerst die Disks verschieben`,
+    waits: (guests) =>
+      `diese können nicht wechseln und stehen solange still, vorher herunterfahren: ${guests}`,
     lostHardware: (guest) =>
       `${guest} nutzte Hardware des toten Servers: sie aus seinen Einstellungen entfernen, dann starten`,
     noOthers: (ha) =>
@@ -740,7 +744,7 @@ export const change: Translation<typeof en> = {
     reload:
       'Jeder Server verliert sein Netzwerk für ein paar Sekunden, einer nach dem anderen. Die Gäste bleiben, wo sie sind; plan es ausserhalb der Arbeitszeit.',
     servers:
-      'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu.',
+      'Ein Server nach dem anderen fehlt, je etwa 30 Minuten. VMs ziehen vorher um und laufen weiter; Container starten beim Umzug neu. Was nur ein Server ausführen kann, steht solange still.',
     repair:
       'Was ausgefallen ist, fehlt schon. Die Schritte unten bringen es zurück und fassen sonst nichts an.',
   },
@@ -858,7 +862,10 @@ export const change: Translation<typeof en> = {
       `Ein Server nach dem anderen und nur, solange der Cluster gesund ist: Zuerst ziehen seine Gäste um, dann wird er heruntergefahren, umgezogen, im neuen Raum an dieselben Switch-Ports angeschlossen und gestartet. ${ha ? 'Der Wartungsmodus lässt HA die Gäste verschieben und hält sie fern, bis der Server zurück ist.' : 'Ohne HA seine Gäste selbst migrieren.'} Vor dem nächsten Server auf das Quorum warten.`,
     maintenance: '# seine Gäste ziehen zu den anderen',
     empty: (host) => `# ${host} im Wartungsmodus, keine Gäste mehr`,
-    migrate: (host) => `# für jeden Gast auf ${host}`,
+    latency:
+      'Corosync braucht auf jedem Link zwischen den Räumen LAN-Latenz: die Laufzeit hin und zurück deutlich unter 5 ms, am besten unter 2 ms, ohne Verluste. Teste das auf jedem Corosync-Link, bevor der erste Server umzieht.',
+    migrate: (host) =>
+      `# jeden Gast von ${host} wegbringen: qm migrate <VMID> <Ziel> --online, Container mit pct migrate <CTID> <Ziel> --restart`,
     shutdown: (host, letter) => `# auf ${host}; dann in Raum ${letter} umziehen und starten`,
     back: (host) => `# ${host} zurück, Quorate: Yes`,
   },
@@ -932,6 +939,16 @@ export const change: Translation<typeof en> = {
     checkDetail: (mtu, size) =>
       `Sobald jeder Server sein neues Netzwerk hat: von jedem Server ein Ping mit ${size} Bytes (MTU ${mtu} minus 28 Bytes Header), der nicht fragmentiert werden darf, zu jedem anderen Server in jedem Netz, das sich ändert. Jeder Ping muss antworten.${mtu > 1500 ? ' „Message too long“ oder keine Antwort heisst, ein Server oder Switch-Port hat noch die alte MTU.' : ''}`,
   },
+  cables: {
+    addTitle: 'Neue Kabel, und wohin jedes gehört',
+    addDetail:
+      'Jedes einstecken, sobald sein Gerät oder die Netzwerkkarte da ist. Die Ports eines Switches stehen nur dort, wo die Planung sie kennt.',
+    removeTitle: 'Die Kabel ausstecken, die nichts mehr nutzt',
+    removeDetail:
+      'Zuletzt, wenn die Schritte davor erledigt sind. Vor dem Ausstecken beide Enden ansehen: Es zählt das Etikett, nicht die Farbe.',
+    line: (sw, port, to) =>
+      port ? `# ${sw}, Port ${port}: ${to}` : `# ${sw}, ein freier Port: ${to}`,
+  },
   vlans: {
     guestAddTitle: (name) => `Das neue Netz ${name} benutzen`,
     guestAddDetail: (vlan, subnet) =>
@@ -950,7 +967,7 @@ export const change: Translation<typeof en> = {
       `# Switch ${sw}, ${port}${bond ? ` (${bond})` : ''} zu ${host}: VLAN ${vlans}`,
     switchAddTitle: 'Die neuen VLANs auf den Switch-Trunks hinzufügen',
     switchAddDetail:
-      'Bevor ein Server oder Gast ein neues VLAN nutzt, es auf jedem Trunk zu den Servern als tagged erlauben, auf beiden Switches. Bei einem LACP-Bond auf seinem Port-Channel, nicht auf den einzelnen Ports. Der Port-Plan des Ziels listet jeden Port mit seinen VLANs.',
+      'Bevor ein Server oder Gast ein neues VLAN nutzt, es auf jedem Trunk zu den Servern und zwischen den Switches als tagged erlauben. Bei einem LACP-Bond auf seinem Port-Channel, nicht auf den einzelnen Ports. Der Port-Plan des Ziels listet jeden Port mit seinen VLANs.',
     switchRemoveTitle: 'Die alten VLANs von den Switch-Trunks entfernen',
     switchRemoveDetail:
       'Zuletzt: sobald kein Server und kein Gast diese VLANs mehr nutzt, sie von den Trunks zu den Servern nehmen.',
@@ -1074,6 +1091,10 @@ export const change: Translation<typeof en> = {
       'Der Ort des Proxmox Backup Servers: Den neuen neben dem alten aufsetzen, die Backups mit einem Sync-Job übernehmen lassen, dann den Speichereintrag auf ihn richten.',
     hostUplinks:
       'Die Kabel von QDevice, Backup-Server oder Speicher zu den Switches: ein Port oder einer an jedem Switch. Einstecken und den Bond auf dem Gerät selbst einrichten.',
+    serverUplinks:
+      'Die Kabel der Server gehen an andere Switches. Ein Kabel nach dem anderen umstecken und warten, bis sein Bond wieder beide Links hat; vorher am neuen Port die VLANs einstellen.',
+    switchCount:
+      'Die Anzahl der Switches: einen neuen einbauen, mit den anderen verbinden und ihm seine VLANs geben, bevor das erste Kabel umzieht. Einer, der wegfällt, kommt zuletzt weg.',
     storageAddress:
       'Die Adresse des NAS oder SAN: Proxmox VE nutzt weiter die alte. Die Gäste darauf stoppen oder verschieben, bevor der Speichereintrag mit der neuen Adresse neu angelegt wird.',
     rooms:

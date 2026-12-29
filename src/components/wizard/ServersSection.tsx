@@ -345,9 +345,10 @@ function ServerRow({
               <select
                 aria-label={l.roomOf(hostname)}
                 value={config.rooms.servers[node - 1] ?? 'a'}
-                onChange={(e) =>
-                  change((c) => withDeviceRoom(c, `server-${node}`, e.target.value as 'a' | 'b'))
-                }
+                onChange={(e) => {
+                  const room = e.target.value as 'a' | 'b';
+                  change((c) => withDeviceRoom(c, `server-${node}`, room));
+                }}
                 className="h-7 rounded-sm border border-slate-300 bg-white px-1.5 text-[13px] dark:border-slate-700 dark:bg-slate-950"
               >
                 {(['a', 'b'] as const).map((r) => (

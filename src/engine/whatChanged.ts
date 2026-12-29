@@ -62,8 +62,9 @@ export function pathLabel(path: Path, t: Messages): { label: string; field?: str
   if (part !== 'config')
     return { label: (w.parts as Record<string, string>)[String(part)] ?? w.other };
   const s = settingAt(rest);
-  if (s) return { label: s.label(t), field: s.field };
   const names = w.areas as Record<string, string>;
+  // The label of the field itself may only make sense beside the field.
+  if (s) return { label: names[s.field] ?? s.label(t), field: s.field };
   return { label: names[partOf(rest)] ?? names[String(rest[0])] ?? w.other };
 }
 

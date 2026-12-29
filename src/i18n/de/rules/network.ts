@@ -82,9 +82,35 @@ export const network: Translation<typeof en> = {
   'network.address-outside': {
     label: 'Geräte liegen in ihrem Netz',
     title: 'Gerät liegt ausserhalb seines Netzes',
+    titleFar: 'Ein Gerät anderswo hat eine Adresse von hier',
+    detailFar: (devices) =>
+      `${devices}: Das Gerät steht an einem anderen Standort, seine Adresse gehört aber zu einem Netz dieses Clusters. Die Server suchen es hier und finden es nicht. Trag die Adresse ein, die es dort hat.`,
     device: (device, address, subnet) => `${device} (${address}) liegt nicht in ${subnet}`,
     detail: (devices) =>
       `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.`,
+  },
+  'network.switch-more-ports': {
+    label: 'Die Switches haben Ports für die neuen Kabel',
+    title: (switches) => `${switches}: Ports für die neuen Kabel?`,
+    detail: (what) =>
+      `Die neuen Kabel brauchen Ports, die bisher niemand brauchte (${what}). Sieh nach, ob die Switches freie haben, und trag ihre echten Ports unter Netzwerk → Switches & Kabel ein.`,
+  },
+  'network.guest-outside': {
+    label: 'VMs liegen in ihrem Netz',
+    title: (n) =>
+      n === 1 ? 'Eine VM liegt ausserhalb ihres Netzes' : `${n} VMs liegen ausserhalb ihres Netzes`,
+    detail:
+      'Die feste Adresse gehört nicht zum Netz, in dem der Gast ist: Er erreicht weder sein Gateway noch die anderen dort. Ändere die Adresse, oder gib dem Gast das Netz, für das er gedacht ist.',
+    note: (address, subnet) => `${address} liegt nicht in ${subnet}`,
+  },
+  'network.vm-cut-off': {
+    label: 'Firewall und Backup-Server kommen in die Netze, für die sie da sind',
+    title: 'Eine VM kommt nicht in das Netz, für das sie da ist',
+    firewall: (networks) =>
+      `Die Firewall läuft als VM, aber keine Bridge für VMs führt in diese Netze: ${networks}. Die Server hätten dort kein Gateway.`,
+    backup: (network) =>
+      `Der Backup-Server läuft als VM und hat seine Adresse im Netz ${network}, aber keine Bridge für VMs führt dorthin.`,
+    detail: 'Leg das Netz auf die Ports der VMs, oder nimm ein eigenes Gerät.',
   },
   'network.firewall-vm': {
     label: 'Der Weg zwischen den Netzen hängt nicht vom Cluster ab',

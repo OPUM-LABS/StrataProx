@@ -17,6 +17,7 @@ const sample = () => {
     new Date('2026-12-18T12:00:00Z'),
   ).config;
   c.backup.repository = 'no-subscription';
+  c.backup.pbsSubscription = 'none';
   c.backup.offsiteCopy = true;
   return c;
 };

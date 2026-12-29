@@ -27,6 +27,18 @@ export const backup = {
     detail:
       'The offsite copy stands in another room of the same building: it survives a fire in the server room, but not one that takes the building, nor a flood or a break-in there. A copy outside the building (another site or a provider) covers that.',
   },
+  'backup.guest-left-out': {
+    label: 'Every planned VM is in a backup job',
+    title: (n: number) => (n === 1 ? 'A VM is in no backup job' : `${n} VMs are in no backup job`),
+    detail:
+      'The backup jobs only save the guests they name. These are planned, but in none of them. Add them to a job, or let one job save all guests.',
+  },
+  'backup.vm-space': {
+    label: 'The backup server as a VM has room for its backups',
+    title: (size: string) => `No room for ${size} of backups on the storage of the VMs`,
+    detail: (id: string, room: string) =>
+      `The backup server runs as a VM, so its datastore lies on ${id} with all other guests. Plan at most ${room} there. Take a server of its own, or give it a storage outside the cluster.`,
+  },
   'backup.no-offsite': {
     label: 'Offsite copy (3-2-1)',
     title: 'No offsite backup copy',

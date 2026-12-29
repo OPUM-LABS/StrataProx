@@ -235,7 +235,8 @@ export function renderPbsScript(
     ...section(base.sections.repos),
   ];
 
-  if (config.backup.repository === 'no-subscription') {
+  // Its own licence, not that of Proxmox VE.
+  if (config.backup.pbsSubscription === 'none') {
     out.push(
       '# Debian release of this server: trixie (PBS 4) or bookworm (PBS 3).',
       'CODENAME="$(. "$ROOT/etc/os-release" && echo "$VERSION_CODENAME")"',

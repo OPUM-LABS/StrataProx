@@ -13,6 +13,7 @@ import { clusterRules } from './rules/cluster.rules.ts';
 import { byImportance } from './rules/consequence.ts';
 import { homelabSeverity } from './rules/homelab.ts';
 import { ONLY_WHEN_BUILDING } from './rules/running.ts';
+import { guestRules } from './rules/guests.rules.ts';
 import { liveRules } from './rules/live.rules.ts';
 import { unreadChecks } from './confirm.ts';
 import { worthOf } from './rules/scope.ts';
@@ -57,6 +58,7 @@ export const registry: readonly Rule[] = [
   ...cablingRules,
   ...storageRules,
   ...backupRules,
+  ...guestRules,
   ...liveRules,
 ];
 

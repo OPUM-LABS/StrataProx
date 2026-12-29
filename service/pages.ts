@@ -43,6 +43,7 @@ header h1,header h2{margin:0}
 .steps [aria-current]{border-color:#e57000;color:inherit;font-weight:600}
 .command{display:block;margin:4px 0 12px;padding:8px 10px;border-radius:3px;background:light-dark(#edf0f4,#10161f);font-size:13px;user-select:all}
 .hint{margin:-8px 0 14px;font-size:13px;color:light-dark(#42505f,#b3bfce)}
+form+.hint{margin-top:14px}
 .where{font-size:13px;color:light-dark(#42505f,#b3bfce)}
 details{margin-top:20px;font-size:13px}
 summary{cursor:pointer}

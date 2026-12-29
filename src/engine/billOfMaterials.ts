@@ -13,7 +13,7 @@ import {
   connector,
   fibreChannel,
   fibrePlug,
-  portCable,
+  cableToSwitch,
   serverPorts,
   transceiver,
   type Cable,
@@ -351,7 +351,7 @@ export function billOfMaterials(
       const here = new Map<string, number>();
       for (const row of sw.rows) {
         const nic = refs[row.node - 1]?.get(row.port);
-        const { kind } = portCable(config, nic ? `${nic.group}.${nic.position}` : '', row.speed, row.node); // prettier-ignore
+        const { kind } = cableToSwitch(config, nic ? `${nic.group}.${nic.position}` : '', row.speed, row.node, row.switch); // prettier-ignore
         const label = `${speed(row.speed)} ${connector(kind, row.speed)}`;
         here.set(label, (here.get(label) ?? 0) + 1);
       }

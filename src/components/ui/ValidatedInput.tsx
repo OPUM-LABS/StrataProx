@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { LateEdits } from '../../lib/lateEdits.ts';
 import { onUndone } from '../../lib/undone.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { useT } from '../../i18n/index.ts';
@@ -52,6 +53,11 @@ export function ValidatedInput<T>({
     setDraft(formatted);
   }
 
+  const late = useContext(LateEdits);
+  const settle = () => {
+    if (late && result.ok && format(result.value) !== formatted) onCommit(result.value);
+  };
+
   const t = useT();
   const result = parse(draft);
   const error = result.ok ? null : result.error;
@@ -71,13 +77,17 @@ export function ValidatedInput<T>({
         spellCheck={false}
         autoComplete="off"
         onFocus={() => (before.current = value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') settle();
+        }}
         onBlur={() => {
+          settle();
           if (!result.ok && format(before.current) !== formatted) onCommit(before.current);
         }}
         onChange={(e) => {
           setDraft(e.target.value);
           const r = parse(e.target.value);
-          if (r.ok && format(r.value) !== formatted) onCommit(r.value);
+          if (!late && r.ok && format(r.value) !== formatted) onCommit(r.value);
         }}
         className={`${inputClass} ${mono ? 'font-mono' : ''} ${
           error ? 'border-red-500 focus:border-red-500 focus:ring-red-500 dark:border-red-500' : ''

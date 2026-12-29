@@ -43,7 +43,7 @@ export function failoverTests(
   ) => {
     const sim = simulateFailure(config, plan, s, locale);
     if (sim.verdict === 'outage') return;
-    const expect = sim.effects.map((e) => e.text).join(' ');
+    const expect = sim.effects.map((e) => e.text).join(' ') || t.nothing;
     steps.push({
       id,
       phase: 'validate',

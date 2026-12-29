@@ -114,6 +114,7 @@ export const checklist: Translation<typeof en> = {
       heading: (name, total, speeds) =>
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
       native: 'nativ',
+      proposed: 'Vorschlag von StrataProx',
     },
     csvHeader: [
       'Switch',
@@ -128,6 +129,8 @@ export const checklist: Translation<typeof en> = {
       'MTU',
       'Beschreibung',
     ],
+    assumedAll:
+      'Noch niemand hat gesagt, welche Ports die Switches haben, darum nennen diese Tabellen keine: Trag sie unter Netzwerk → Switches & Kabel ein.',
     assumed:
       'Ohne Nummer in der ersten Spalte hat noch niemand gesagt, welche Ports der Switch hat: Trag sie unter Netzwerk → Switches & Kabel ein.',
     listingTitle: 'Port-Plan',
@@ -628,6 +631,7 @@ export const checklist: Translation<typeof en> = {
   // ---------------------------------------------------------------- validate
   'validate.failover': {
     expect: 'Erwartet:',
+    nothing: 'Nichts ändert sich, alles läuft weiter.',
     on: (host) => `# auf ${host}`,
     onConsole: (host) => `# auf ${host}, über die BMC-Konsole (Management ist ausgefallen)`,
     switch: {

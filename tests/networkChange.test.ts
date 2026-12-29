@@ -380,11 +380,14 @@ describe('bonds and ports on a running cluster (v1.9 item 6)', () => {
 
   it('active-backup to LACP: guests off, the switch side with the server, the bond checked', () => {
     const steps = change(lacp(false), lacp(true));
+    // Bonds over both switches need them to act as one: with cables between them.
     expect(steps.map((s) => s.id)).toEqual([
+      'change.cables.add',
       'change.net.pve1',
       'change.net.pve2',
       'change.net.pve3',
     ]);
+    expect(steps.shift()!.commands!.split('\n')).toHaveLength(2);
     const lines = steps[0]!.commands!.split('\n');
     const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
     expect(at(/node-maintenance enable pve1/)).toBeLessThan(at(/^systemd-run /));

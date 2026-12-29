@@ -3,15 +3,15 @@ import {
   isMetro,
   siteOf,
   siteRoom,
-  storageRoom,
   switchRoom,
   twoRoomsInUse,
   type Room,
 } from '../model/derive.ts';
 import type { CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, PEER_CABLES, peerPairs, portCable, roomOfDevice, type CableUse } from './cables.ts'; // prettier-ignore
+import { cableRuns, deviceCables, fibrePlug, isBetweenRooms, linkCables, PEER_CABLES, peerPairs, cableToSwitch, roomOfDevice, routerRooms, type CableRun, type CableUse } from './cables.ts'; // prettier-ignore
 import type { NetworkPlan } from './networkGenerator.ts';
 import { namedNics } from '../model/nicNames.ts';
+import { nameableDevices } from '../model/naming.ts';
 import { oobPlan } from './oobPlan.ts';
 import { deviceSwitches, switchCount } from './switchFailure.ts';
 import { indexOfKey, THIRD_SWITCH } from '../model/switches.ts';
@@ -25,7 +25,7 @@ import { switchPortPlan } from './switchPortPlan.ts';
 
 export interface RoomLine {
   use: CableUse;
-  device?: 'pbs' | 'veeam' | 'pdm' | 'qdevice' | 'nas' | 'san' | 'router';
+  device?: CableRun['device'];
   count: number;
   speed: NicSpeed;
   kind: CableKind;
@@ -65,23 +65,20 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     const ref = nic ? `${nic.group}.${nic.position}` : '';
     add({
       ...{ use: 'server', count: 1, speed: row.speed },
-      kind: portCable(config, ref, row.speed, row.node).kind,
+      kind: cableToSwitch(config, ref, row.speed, row.node, row.switch).kind,
     });
   }
 
   const runs = cableRuns(config, plan);
-  const mesh = runs.find((r) => r.use === 'mesh');
-  if (mesh && plan.mesh)
-    add({
-      ...{ use: 'mesh', speed: mesh.speed, kind: mesh.cable.kind },
-      count: plan.mesh.cabling.filter((c) => apart(serverRoom(c.a.node), serverRoom(c.b.node)))
-        .length,
-    });
-  const peer = runs.find((r) => r.use === 'peer');
-  if (peer)
-    for (const [a, b] of peerPairs(config))
-      if (apart(roomOf(a), roomOf(b)))
-        add({ use: 'peer', count: PEER_CABLES, speed: peer.speed, kind: peer.cable.kind });
+  // Those that leave the room have a length nobody has said yet, or one of their own.
+  for (const [use, cables] of Object.entries({
+    mesh: (plan.mesh?.cabling ?? []).filter((c) => apart(serverRoom(c.a.node), serverRoom(c.b.node))).length, // prettier-ignore
+    peer: peerPairs(config).filter(([a, b]) => apart(roomOf(a), roomOf(b))).length * PEER_CABLES,
+  }) as ['mesh' | 'peer', number][]) {
+    const of = runs.filter((r) => r.use === use);
+    const run = of.find((r) => r.count === cables && r.cable.lengthM === 0) ?? of.find((r) => r.cable.lengthM === 0) ?? of[0]; // prettier-ignore
+    if (run && cables > 0) add({ use, count: cables, speed: run.speed, kind: run.cable.kind });
+  }
 
   for (const { pair, speed, cable } of linkCables(config, plan))
     if (apart(roomOf(pair[0]), roomOf(pair[1])))
@@ -91,17 +88,16 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     const { device } = run;
     // The arrays of a mirrored pair stand one in each room, with a switch beside them.
     if (!device || (isMetro(config.storage) && device === 'san')) continue;
-    // Two firewalls stand one in each room, each at the switch there.
+    // Two firewalls stand one in each room, but there may be a switch in one of them only.
     if (device === 'router') {
       const at = ports.switches.flatMap((s) => s.others);
-      const pair = at.some((r) => r.key === 'router-2');
-      const from = config.rooms.router ?? 'a';
-      const crossing = pair ? 0 : at.filter((r) => apart(from, roomOf(r.switch))).length;
+      const rooms = routerRooms(config);
+      const crossing = at.filter((r) => apart(rooms[r.key === 'router-2' ? 1 : 0] ?? 'a', roomOf(r.switch))).length; // prettier-ignore
       add({ use: 'device', device, count: crossing, speed: run.speed, kind: run.cable.kind });
       continue;
     }
-    const from = roomOfDevice(config, device, run.storage);
-    const at = deviceSwitches(config, device, run.count, run.storage);
+    const from = roomOfDevice(config, device, run.storage, run.key);
+    const at = deviceSwitches(config, device, run.count, run.storage, run.key);
     const crossing = Array.from({ length: run.count }, (_, i) => at[i % at.length]!).filter((sw) =>
       apart(from, roomOf(sw)),
     ).length;
@@ -115,7 +111,9 @@ export function roomLinks(config: ProjectConfig, plan: NetworkPlan): RoomLinks |
     const sw = indexOfKey(id);
     if (sw !== null) return roomOf(sw);
     if (id.startsWith('bmc-')) return backupRoom(config);
-    return isMetro(config.storage) ? null : storageRoom(config);
+    // `san-tank-A` is the controller of `san-tank`, `san-tankB-A` that of the array in room B.
+    const key = id.replace(/^(san-.+)-[AB]$/, '$1');
+    return nameableDevices(config).find((d) => d.key === key)?.room ?? null;
   };
   add({
     ...{ use: 'oob', speed: '1G', kind: 'copper' },

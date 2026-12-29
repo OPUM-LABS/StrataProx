@@ -1,3 +1,5 @@
+import { planStorages } from './extraStorage.ts';
+import { withoutStorage } from './storageEdit.ts';
 import { newExtraStorage, canAddExtra } from './extraStorage.ts';
 import {
   backupStorages,
@@ -100,9 +102,15 @@ export function withBackupNas(c: Config): Config {
   return withStorageTarget(next, nas.id);
 }
 
-/** No more backups to a storage; the storage itself stays in the design. */
+/**
+ * No more backups to a storage; the storage itself stays in the design, unless it is a NAS planned
+ * for the backups and nothing else.
+ */
 export const withoutStorageTarget = (c: Config, id: string): Config => {
-  const next = withBackup(c, { jobs: plannedJobs(c).filter((j) => j.storage !== id) });
+  const left = withBackup(c, { jobs: plannedJobs(c).filter((j) => j.storage !== id) });
+  const p = planStorages(left).find((x) => x.id === id);
+  const only = p?.kind === 'shared-file' && !p.main && p.content.join() === 'backup';
+  const next = p && only && !c.meta.running ? withoutStorage(left, p) : left;
   return next.backup.solution !== 'none' || storageTargets(next).length > 0
     ? next
     : { ...next, backup: { ...next.backup, offsiteCopy: false } };

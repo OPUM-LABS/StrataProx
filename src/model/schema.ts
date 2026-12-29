@@ -486,6 +486,8 @@ export const SdnSchema = z.object({
   zoneType: SdnZoneTypeSchema,
   zoneId: SdnIdSchema,
   vnets: z.array(VnetSchema).max(MAX_VNETS),
+  /** The one the bridge itself stands for without SDN; missing = the one with its number. */
+  mainVnet: SdnIdSchema.optional(),
   /** BGP AS number of the EVPN controller (private range by default). */
   evpnAsn: z.number().int().min(1).max(4_294_967_295),
   /** VNI of the EVPN zone's VRF (layer-3 routing between VNets). */
@@ -645,6 +647,16 @@ export const OrderSchema = z.object({
 });
 export type OrderConfig = z.infer<typeof OrderSchema>;
 
+/** Ports of one kind beside each other on the front of a switch. */
+export const SwitchPortGroupSchema = z.object({
+  count: z.int().min(1).max(128),
+  speed: NicSpeedSchema,
+  /** What stands before the number, `sfp-sfpplus`; '' = numbered on after the group before. */
+  name: z.string().trim().max(20, { error: 'At most 20 characters' }).default(''),
+});
+export type SwitchPortGroup = z.infer<typeof SwitchPortGroupSchema>;
+export const MAX_SWITCH_GROUPS = 8;
+
 /**
  * Out-of-band management: the BMCs of the servers and hosts, the management ports of the
  * storage controllers and switches. `separate` = a switch of its own, `shared` = a VLAN on
@@ -662,6 +674,11 @@ export const OobSchema = z.object({
   on: SwitchIdSchema.optional(),
   /** Addresses of the servers' controllers as they are, by server; missing = counted. */
   addresses: z.record(NodeKeySchema, z.ipv4()).optional(),
+  /**
+   * Host numbers of the other ports, by their ID (`bmc-pbs`, `switch-1`): where they would get
+   * another one because something was added or went. Missing = counted.
+   */
+  hosts: z.record(z.string().max(80), z.int().min(1).max(65_534)).optional(),
 });
 export type OobConfig = z.infer<typeof OobSchema>;
 export const DEFAULT_OOB: OobConfig = { placement: 'separate', subnet: '10.10.99.0/24', vlan: 99 };
@@ -703,6 +720,23 @@ export const NetworkSchema = z.object({
     third: z.literal(true).optional(),
     /** How many there are beside the first three. */
     more: z.number().int().min(1).max(MAX_MORE_SWITCHES).optional(),
+    /**
+     * How StrataProx drew the switches of a running cluster while nobody has said which ports they
+     * have: what stands there does not get another one because a server comes or goes.
+     */
+    drawn: z
+      .partialRecord(
+        SwitchIdSchema,
+        z.object({
+          groups: z.array(SwitchPortGroupSchema).min(1).max(MAX_SWITCH_GROUPS),
+          place: z.record(z.string().max(100), z.int().min(1).max(1024)),
+        }),
+      )
+      .optional(),
+    /** The other switch of what has a cable to two, where it stays although another one came. */
+    partners: z.partialRecord(SwitchIdSchema, SwitchIdSchema).optional(),
+    /** Letters of switches that keep theirs since one before them went; missing = counted. */
+    letters: z.partialRecord(SwitchIdSchema, z.string().regex(/^[A-Z]$/)).optional(),
     /** What a switch can do, where it differs from the above. */
     own: z
       .partialRecord(
@@ -737,6 +771,11 @@ export const NetworkSchema = z.object({
       z.array(z.array(z.union([IfaceNameSchema, z.literal('')])).max(MAX_NICS_PER_GROUP)),
     )
     .optional(),
+  /**
+   * StrataProx gives the fastest ports to the storage, not to the guests. Missing in plans from
+   * before: their ports stay as they were.
+   */
+  storageFirst: z.literal(true).optional(),
   /**
    * Manual port assignment (v1.2). Absent = the planner assigns ports automatically.
    * Ports not listed in any link stay unused.
@@ -1247,6 +1286,8 @@ export const BackupSchema = z.object({
   dualUplink: z.boolean().default(true),
   /** The one switch without a second NIC; null = the switch in its room. Added in v1.14. */
   uplink: UplinkSwitchSchema.nullable().default(null),
+  /** The address of a Veeam server; missing = not decided. */
+  veeamAddress: DeviceAddressSchema.optional(),
   /** When the backup job runs (Proxmox calendar event). Added in v1.7 (defaults on load). */
   schedule: CalendarEventSchema.default('21:00'),
   retention: RetentionSchema.default(() => ({ ...DEFAULT_RETENTION })),
@@ -1739,15 +1780,6 @@ export const RacksSchema = z.object({
 });
 export type RacksConfig = z.infer<typeof RacksSchema>;
 
-/** Ports of one kind beside each other on the front of a switch. */
-export const SwitchPortGroupSchema = z.object({
-  count: z.int().min(1).max(128),
-  speed: NicSpeedSchema,
-  /** What stands before the number, `sfp-sfpplus`; '' = numbered on after the group before. */
-  name: z.string().trim().max(20, { error: 'At most 20 characters' }).default(''),
-});
-export type SwitchPortGroup = z.infer<typeof SwitchPortGroupSchema>;
-export const MAX_SWITCH_GROUPS = 8;
 export const MAX_SWITCH_ITEMS = 200;
 /** Something in a port that the design does not know, e.g. an access point. */
 export const SwitchItemSchema = z.object({

@@ -16,7 +16,13 @@ import { upsRooms } from './ups.ts';
 import { onHba, planStorages } from './extraStorage.ts';
 import { isRouterDevice, isRouterPair, routerOf } from './router.ts';
 import type { DeviceType, ProjectConfig } from './schema.ts';
-import { networkSwitches, onlyForMaintenance, switchKey } from './switches.ts';
+import {
+  allSwitches,
+  letterOf,
+  networkSwitches,
+  onlyForMaintenance,
+  switchKey,
+} from './switches.ts';
 
 /**
  * Names from one pattern (v1.23): `abc-pve-###` → abc-pve-001, abc-pve-002, …
@@ -240,7 +246,12 @@ export function duplicateNames(config: ProjectConfig): string[] {
     ...Array.from({ length: nodeCountOf(config) }, (_, i) => hostName(config, i + 1)),
     ...deviceNames(config).map((d) => d.name),
   ];
+  // A switch without a name is called by its letter: another one must not be called that.
+  const letters = allSwitches(config).flatMap((i) =>
+    config.network.naming.devices?.[switchKey(i)] ? [] : [letterOf(config, i).toLowerCase()],
+  );
+  const taken = all.filter((n) => letters.includes(n.toLowerCase().replace(/^switch\s+/, '')));
   // DNS knows no capitals.
   const plain = all.map((n) => n.toLowerCase());
-  return [...new Set(all.filter((_, i) => plain.indexOf(plain[i]!) !== i))];
+  return [...new Set([...all.filter((_, i) => plain.indexOf(plain[i]!) !== i), ...taken])];
 }

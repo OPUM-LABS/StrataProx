@@ -229,6 +229,8 @@ export const storage = {
     networkTitle: 'Storage traffic',
     dedicatedLabel: 'Storage traffic gets ports of its own',
     dedicatedDesc: 'Replication, Ceph, iSCSI and NFS then do not slow down the VMs.',
+    dedicatedSame:
+      'With these ports it makes no difference: they are arranged the same either way.',
     sharedDualLabel: (nas: boolean, san: boolean) =>
       `${nas && san ? 'NAS and SAN' : san ? 'SAN' : 'NAS'} connected to`,
     sharedDualDesc:

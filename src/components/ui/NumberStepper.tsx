@@ -1,5 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { LateEdits } from '../../lib/lateEdits.ts';
+import { onUndone } from '../../lib/undone.ts';
 import { useT } from '../../i18n/index.ts';
 
 interface NumberStepperProps {
@@ -28,8 +30,10 @@ export function NumberStepper({
   onChange,
   ariaLabel,
   describedBy,
-  late = false,
+  late: always = false,
 }: NumberStepperProps) {
+  const settled = useContext(LateEdits);
+  const late = always || settled;
   // Local draft so the field can be cleared while typing without committing an invalid value.
   const [draft, setDraft] = useState(String(value));
   const [prev, setPrev] = useState(value);
@@ -37,6 +41,9 @@ export function NumberStepper({
     setPrev(value);
     setDraft(String(value));
   }
+
+  // An edit that was not made after all.
+  useEffect(() => onUndone(() => setDraft(String(value))), [value]);
 
   const t = useT();
   const commit = (n: number) => onChange(Math.min(max, Math.max(min, n)));

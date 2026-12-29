@@ -532,9 +532,10 @@ function San({ p }: { p: PlanStorage }) {
               <select
                 id={id}
                 value={mirror.vendor}
-                onChange={(e) =>
-                  change((c) => withMirror(c, { vendor: e.target.value as MetroVendor }))
-                }
+                onChange={(e) => {
+                  const vendor = e.target.value as MetroVendor;
+                  change((c) => withMirror(c, { vendor }));
+                }}
                 className="h-[34px] w-full max-w-72 rounded-sm border border-slate-300 bg-white px-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
                 {METRO_VENDORS.map((v) => (

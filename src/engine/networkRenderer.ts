@@ -445,7 +445,7 @@ export function renderSdnFabricSteps(
         t.fabricNode(
           n.hostname,
           `${nodeIp(n, mesh.role, mesh.subnet)}`,
-          planForNode(config, n.index, plan).mesh!.ports.join(', '),
+          planForNode(config, n.index, plan).mesh?.ports.join(', ') || '–',
         ),
       ),
       t.fabricApply,
@@ -474,7 +474,8 @@ export function sdnFabricCommands(
     fabric: `pvesh create /cluster/sdn/fabrics/fabric --id ${MESH_FABRIC} --protocol ${protocol} --ip_prefix ${networkCidr(mesh.subnet)}${area}`,
     nodes: nodes.map((n) => {
       const ip = nodeIp(n, mesh.role, mesh.subnet)!;
-      const ports = planForNode(config, n.index, plan).mesh!.ports;
+      // Without a port left for it, the design check says so; the fabric then has nothing to name.
+      const ports = planForNode(config, n.index, plan).mesh?.ports ?? [];
       return {
         host: n.hostname,
         ip,

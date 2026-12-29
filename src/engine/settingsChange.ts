@@ -18,6 +18,8 @@ import {
 import { hasCeph } from '../model/extraStorage.ts';
 import { sendsMetrics } from './monitoring.ts';
 import { osdLayout } from './cephCapacity.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { switchPortPlan } from './switchPortPlan.ts';
 import { networkSwitches } from '../model/switches.ts';
 import { backupSwitches, qdeviceSwitches, storageSwitches, switchCount } from './switchFailure.ts';
 
@@ -91,6 +93,8 @@ export type UnplannedSetting =
   | 'oob'
   | 'pbsPlacement'
   | 'hostUplinks'
+  | 'serverUplinks'
+  | 'switchCount'
   | 'storageAddress'
   | 'rooms'
   | 'cephExtra';
@@ -201,7 +205,18 @@ export function diffSettings(
     };
     if ((Object.keys(kept) as (keyof typeof kept)[]).some((k) => kept[k] && u[k] !== v[k]))
       unplanned.push('hostUplinks');
-  }
+    // Which switch each port of a server goes to; another port of the same switch is no work.
+    const goesTo = (c: ProjectConfig) =>
+      new Map(
+        switchPortPlan(c, planNetwork(c)).switches.flatMap((s) =>
+          s.rows.map((r) => [r.key, s.letter] as const),
+        ),
+      );
+    const there = goesTo(before);
+    const elsewhere = ([key, sw]: [string, string]) => there.has(key) && there.get(key) !== sw;
+    if (was.nodeCount === now.nodeCount && [...goesTo(after)].some(elsewhere))
+      unplanned.push('serverUplinks');
+  } else unplanned.push('switchCount');
 
   if (
     usesSharedStorage(before) &&
@@ -211,6 +226,14 @@ export function diffSettings(
     before.storage.sharedAddresses.some(
       (x, i) => x && after.storage.sharedAddresses[i] && x !== after.storage.sharedAddresses[i],
     )
+  )
+    unplanned.push('storageAddress');
+  // A further storage with another address.
+  else if (
+    before.storage.extra.some((e) => {
+      const now = after.storage.extra.find((x) => x.id === e.id);
+      return now && e.addresses.some((x, i) => x && now.addresses[i] && x !== now.addresses[i]);
+    })
   )
     unplanned.push('storageAddress');
 

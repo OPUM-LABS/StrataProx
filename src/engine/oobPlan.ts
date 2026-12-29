@@ -2,7 +2,7 @@ import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro } from '../model/derive.ts';
-import { planStorages } from '../model/extraStorage.ts';
+import { onHba, planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { containsIp, hostIp, ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -76,10 +76,17 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
     }),
     ...given.map((d) => ipToInt(d.address) - network),
   ]);
+  // What had a number keeps it, whatever comes or goes beside it.
+  const kept = new Map(
+    Object.entries(config.network.oob.hosts ?? {}).filter(([, id]) => !taken.has(id)),
+  );
+  for (const id of kept.values()) taken.add(id);
   // Hosts other than the servers take the free host numbers from .2 upwards (.1 is the
   // gateway), around the servers' own numbers.
   let next = 2;
-  const freeId = () => {
+  const freeId = (of: string) => {
+    const mine = kept.get(of);
+    if (mine !== undefined) return mine;
     while (taken.has(next)) next++;
     taken.add(next);
     return next;
@@ -113,7 +120,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
       port: inBand ? t.inBand : t.mgmt,
       address:
         (placement !== 'none' && given.find((d) => d.device === switchKey(i))?.address) ||
-        ip(freeId()),
+        ip(freeId(switchKey(i))),
       switch: inBand ? null : on,
       cabled: placement === 'separate' && !inBand,
     });
@@ -129,7 +136,13 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   // management port per NAS. Controller A on switch A, B on B.
   for (const p of planStorages(config)) {
     if (p.kind === 'shared-file')
-      add(`nas-${p.id}`, withName(config, t.nas(p.id), `nas-${p.id}`), t.mgmt, freeId(), 0);
+      add(
+        `nas-${p.id}`,
+        withName(config, t.nas(p.id), `nas-${p.id}`),
+        t.mgmt,
+        freeId(`nas-${p.id}`),
+        0,
+      );
     if (p.kind !== 'shared-block') continue;
     const arrays = p.main && isMetro(config.storage) ? ['A', 'B'] : [''];
     for (const array of arrays)
@@ -138,7 +151,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
           `san-${p.id}${array}-${c}`,
           withName(config, t.san(p.id, array), `san-${p.id}${array}`),
           t.controller(c),
-          freeId(),
+          freeId(`san-${p.id}${array}-${c}`),
           i % switches,
         ),
       );
@@ -147,7 +160,21 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   // Backup hosts on site, next to the backup server's switch.
   for (const h of backupHosts(config))
     if (!(h === 'pbs' && config.backup.pbsPlacement === 'remote'))
-      add(`bmc-${h}`, withName(config, t.backupHost[h], h), t.bmc, freeId(), backupSwitch(config));
+      add(
+        `bmc-${h}`,
+        withName(config, t.backupHost[h], h),
+        t.bmc,
+        freeId(`bmc-${h}`),
+        backupSwitch(config),
+      );
+
+  // The switches of a Fibre Channel SAN are looked after over Ethernet as well.
+  for (const p of planStorages(config))
+    if (onHba(p) && p.blockProtocol !== 'sas')
+      for (let i = 0; i < (p.paths > 1 ? 2 : 1); i++) {
+        const id = `fc-${p.id}-${i}`;
+        add(id, withName(config, MESSAGES[locale].engine.racks.fcSwitch(i + 1), id), t.mgmt, freeId(id), i % switches); // prettier-ignore
+      }
 
   return { placement, subnet, vlan, on, ports: [...ports, ...switchPorts] };
 }

@@ -1,12 +1,17 @@
 import { zfsOnHdd } from '../zfsAdvice.ts';
 import { asksBootSsd, consumerCeph, consumerZfsPools } from '../ssdWear.ts';
+import { storageDualHomed, switchCount, switchedStorages } from '../switchFailure.ts';
+import { hostName } from '../../model/naming.ts';
+import { namedNics, nodesWithOwnPorts } from '../../model/nicNames.ts';
+import { portCable } from '../cables.ts';
+import { misfitOf, plugName, plugOf } from '../plugs.ts';
 import {
-  storageDualHomed,
-  storageNetwork,
-  switchCount,
-  switchedStorages,
-} from '../switchFailure.ts';
-import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
+  meshEnds,
+  planNetwork,
+  type Link,
+  type NetworkPlan,
+  type PlanNic,
+} from '../networkGenerator.ts';
 import {
   isMetro,
   isTwoSites,
@@ -16,7 +21,7 @@ import {
   siteName,
   storageRoom,
 } from '../../model/derive.ts';
-import type { ProjectConfig } from '../../model/schema.ts';
+import type { ProjectConfig, SwitchPlug } from '../../model/schema.ts';
 import {
   CEPH_FULL,
   CEPH_NEARFULL,
@@ -39,6 +44,14 @@ import {
   planStorages,
   storageDetails,
 } from '../../model/extraStorage.ts';
+
+/** The guests use the ports of Ceph. What a NAS beside it uses is no matter of Ceph. */
+const cephWithGuests = (plan: NetworkPlan): boolean => {
+  const guests = plan.links.find((l) => l.purposes.includes('frontend'))?.name;
+  return plan.assignments.some(
+    (a) => (a.role === 'cephPublic' || a.role === 'cephCluster') && a.link === guests,
+  );
+};
 
 export const storageRules: Rule[] = [
   // --- Ceph ----------------------------------------------------------------
@@ -114,7 +127,7 @@ export const storageRules: Rule[] = [
       d.isHyperConverged &&
       d.isCluster &&
       !config.storage.dedicatedStorageNetwork &&
-      storageNetwork(config, planNetwork(config)).shared !== null
+      cephWithGuests(planNetwork(config))
         ? {
             severity: 'warning',
             title: t.storage['ceph.dedicated-network'].title,
@@ -541,7 +554,7 @@ export const storageRules: Rule[] = [
     field: 'storage.primary',
     docs: DOCS.sharedLvm,
     evaluate: ({ config, t }) =>
-      config.storage.primary === 'shared-block'
+      planStorages(config).some((p) => p.kind === 'shared-block' && holdsDisks(p))
         ? {
             severity: 'info',
             title: t.storage['storage.shared-lvm'].title,
@@ -559,21 +572,30 @@ export const storageRules: Rule[] = [
     step: 'storage',
     field: 'storage.primary',
     docs: DOCS.storageTypes,
-    evaluate: ({ config, d, t }) =>
-      (config.storage.primary === 'shared-file' || config.storage.primary === 'shared-block') &&
-      !isMetro(config.storage) &&
-      d.isCluster &&
-      config.cluster.haRequired
-        ? {
-            severity: 'warning',
-            title:
-              config.storage.primary === 'shared-file'
-                ? t.storage['spof.nas'].titleNas
-                : t.storage['spof.nas'].titleSan,
-            detail: t.storage['spof.nas'].detail,
-            inputs: { storage: config.storage.primary },
-          }
-        : null,
+    evaluate: ({ config, d, t }) => {
+      if (!d.isCluster || !config.cluster.haRequired) return null;
+      const alone = planStorages(config).filter(
+        (p) =>
+          (p.kind === 'shared-file' || p.kind === 'shared-block') &&
+          holdsDisks(p) &&
+          !(p.main && isMetro(config.storage)),
+      );
+      const [first] = alone;
+      if (!first) return null;
+      const r = t.storage['spof.nas'];
+      const ids = alone.map((p) => p.id).join(', ');
+      return {
+        severity: 'warning',
+        title: !first.main
+          ? r.titleOther(ids)
+          : first.kind === 'shared-file'
+            ? r.titleNas
+            : r.titleSan,
+        detail: first.main ? r.detail : r.detailOther(ids),
+        inputs: { storage: first.main ? config.storage.primary : ids },
+        ...(first.main ? {} : { field: 'storage.extra' }),
+      };
+    },
   },
 
   // --- Boot disk -----------------------------------------------------------
@@ -605,15 +627,55 @@ export const storageRules: Rule[] = [
     field: 'network.nicGroups',
     docs: DOCS.fullMesh,
     overridable: false,
-    evaluate: ({ d, t }) =>
-      d.isFullMesh && d.totalNics < d.nodeCount
-        ? {
-            severity: 'critical',
-            title: t.storage['mesh.port-count'].title,
-            detail: t.storage['mesh.port-count'].detail(d.nodeCount - 1, d.nodeCount, d.totalNics),
-            inputs: { nics: d.totalNics, nodes: d.nodeCount },
-          }
-        : null,
+    evaluate: ({ config, d, t }) => {
+      if (!d.isFullMesh) return null;
+      const x = t.storage['mesh.port-count'];
+      const short = (nics: number, host = '') => ({
+        severity: 'critical' as const,
+        title: x.title,
+        detail: x.detail(d.nodeCount - 1, d.nodeCount, nics, host),
+        inputs: { nics, nodes: d.nodeCount, ...(host && { host }) },
+      });
+      if (d.totalNics < d.nodeCount) return short(d.totalNics);
+      // One with other ports than the rest.
+      for (const node of nodesWithOwnPorts(config)) {
+        const nics = namedNics(config, node).length;
+        if (nics < d.nodeCount) return short(nics, hostName(config, node));
+      }
+      return null;
+    },
+  },
+  {
+    // A cable from server to server has the same plug at both ends.
+    id: 'mesh.unlike-ports',
+    ports: true,
+    category: 'mesh',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.fullMesh,
+    overridable: false,
+    evaluate: ({ config, d, t }) => {
+      if (!d.isFullMesh) return null;
+      const plan = planNetwork(config);
+      const plug = (nic: PlanNic, node: number) =>
+        plugOf(portCable(config, nic.ref, nic.speed, node).kind);
+      const bad = meshEnds(config, plan).flatMap(({ a, b }, i) => {
+        const c = plan.mesh!.cabling[i]!;
+        if (!a || !b) return [];
+        const [x, y] = [plug(a, c.a.node), plug(b, c.b.node)];
+        const end = (n: PlanNic, node: number, p: SwitchPlug) =>
+          `${hostName(config, node)} ${n.name} (${plugName(p, n.speed)})`;
+        return x === y && !misfitOf({ plug: x, speed: a.speed }, { plug: y, speed: b.speed })
+          ? []
+          : [`${end(a, c.a.node, x)} – ${end(b, c.b.node, y)}`];
+      });
+      if (bad.length === 0) return null;
+      const x = t.storage['mesh.unlike-ports'];
+      return {
+        ...{ severity: 'critical', title: x.title, detail: x.detail(bad.join(', ')) },
+        inputs: { cables: bad.join(', ') },
+      };
+    },
   },
   {
     id: 'mesh.node-count',
@@ -861,7 +923,10 @@ export const storageRules: Rule[] = [
       return {
         severity: 'warning',
         title: t.storage['storage.shared-single-uplink'].title(ids.join(', ')),
-        detail: t.storage['storage.shared-single-uplink'].detail,
+        // Without disks of guests on it, they do not notice.
+        detail: single.some(holdsDisks)
+          ? t.storage['storage.shared-single-uplink'].detail
+          : t.storage['storage.shared-single-uplink'].detailFiles,
         inputs: { ids: ids.join(', '), sharedDualUplink: false },
       };
     },

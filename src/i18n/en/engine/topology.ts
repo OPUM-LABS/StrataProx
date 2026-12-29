@@ -54,6 +54,7 @@ export const topology = {
   otherBackup: { title: 'Backup solution', sub: 'not part of this plan' },
   noBackup: { title: 'No backup', sub: 'nothing protects the data' },
   offsite: 'Offsite copy',
+  offsiteFrom: (storage: string) => `of ${storage}`,
   manager: {
     title: 'Datacenter Manager',
     sub: { own: 'one view of all clusters', vm: 'VM on this cluster', elsewhere: 'somewhere else' },
@@ -216,6 +217,8 @@ export const topology = {
       `The QDevice (connected to Switch ${letter}) is unreachable: no tie-break vote until it is back.`,
     storageHostDown: (ids: string, letter: string) =>
       `${ids} (connected to Switch ${letter}) is unreachable: VM disks there stall.`,
+    storageFilesDown: (ids: string, letter: string) =>
+      `${ids} (connected to Switch ${letter}) is unreachable: the backups and files there are away until it is back. The guests go on running.`,
     storageOtherSwitch: (ids: string, letter: string) =>
       `${ids} keeps serving over its ports on Switch ${letter}.`,
     oobLost: (ports: string) => `Out-of-band access is gone for: ${ports}.`,

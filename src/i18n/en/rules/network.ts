@@ -104,10 +104,36 @@ export const network = {
   'network.address-outside': {
     label: 'Devices are in their network',
     title: 'Device is outside its network',
+    titleFar: 'A device elsewhere has an address from here',
+    detailFar: (devices: string) =>
+      `${devices}: it stands at another site, but its address is one of a network of this cluster. The servers look for it here and do not find it. Enter the address it has over there.`,
     device: (device: string, address: string, subnet: string) =>
       `${device} (${address}) is not in ${subnet}`,
     detail: (devices: string) =>
       `${devices}. Its traffic then goes through the gateway instead of directly: slower, and dependent on the router.`,
+  },
+  'network.switch-more-ports': {
+    label: 'The switches have ports for the new cables',
+    title: (switches: string) => `${switches}: ports for the new cables?`,
+    detail: (what: string) =>
+      `The new cables need ports the switches had no use for until now (${what}). Look whether they have free ones, and enter their real ports under Networking → Switches & cables.`,
+  },
+  'network.guest-outside': {
+    label: 'VMs are in their network',
+    title: (n: number) =>
+      n === 1 ? 'A VM is outside its network' : `${n} VMs are outside their network`,
+    detail:
+      'The fixed address does not belong to the network the guest is in: it reaches neither its gateway nor the others there. Change the address, or put the guest into the network it is meant for.',
+    note: (address: string, subnet: string) => `${address} is not in ${subnet}`,
+  },
+  'network.vm-cut-off': {
+    label: 'The firewall and the backup server get into the networks they serve',
+    title: 'A VM cannot get into the network it is there for',
+    firewall: (networks: string) =>
+      `The firewall runs as a VM, but no bridge for VMs leads into these networks: ${networks}. The servers would have no gateway there.`,
+    backup: (network: string) =>
+      `The backup server runs as a VM and has its address in ${network}, but no bridge for VMs leads there.`,
+    detail: 'Put the network on the ports of the VMs, or use a device of its own.',
   },
   'network.firewall-vm': {
     label: 'The way between the networks does not depend on the cluster',

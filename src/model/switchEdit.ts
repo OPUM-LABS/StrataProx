@@ -5,9 +5,11 @@ import {
   canLacp,
   canVlan,
   indexOfKey,
+  letterOf,
   MAX_SWITCHES,
   networkSwitches,
   onlyForMaintenance,
+  pairFrom,
   roomOfSwitch,
   switchId,
   switchIndex,
@@ -121,7 +123,20 @@ export function withoutSwitch(c: Config, index: number): Config {
     .slice(0, left.length);
   const moves = new Map<number, number | null>([[index, null]]);
   left.forEach((i, k) => moves.set(i, to[k]!));
-  return renumbered(maintained, moves, to);
+  return lettersKept(c, renumbered(maintained, moves, to), moves);
+}
+
+/** Whoever has labelled the devices finds every one of them again: B stays B when A goes. */
+function lettersKept(before: Config, after: Config, moves: Map<number, number | null>): Config {
+  const from = new Map([...moves].flatMap(([a, b]) => (b === null ? [] : [[b, a] as const])));
+  const plain = withSwitch(after, { letters: undefined });
+  const letters = Object.fromEntries(
+    allSwitches(after).flatMap((i) => {
+      const letter = letterOf(before, from.get(i) ?? i);
+      return letter === letterOf(plain, i) ? [] : [[switchId(i), letter] as const];
+    }),
+  );
+  return Object.keys(letters).length > 0 ? withSwitch(plain, { letters }) : plain;
 }
 
 function renumbered(c: Config, moves: Map<number, number | null>, list: readonly number[]): Config {
@@ -161,6 +176,18 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
     order: network.switch.order?.flatMap((id) => idAt(id) ?? []),
   });
   if (on) next = withOob(next, { on: idAt(on) ?? undefined });
+  if (network.oob.hosts) next = withOob(next, { hosts: keyed(network.oob.hosts) });
+  if (network.switch.partners)
+    next = withSwitch(next, {
+      partners: Object.fromEntries(
+        Object.entries(network.switch.partners).flatMap(([a, b]) => {
+          const [x, y] = [idAt(a as SwitchId), idAt(b)];
+          return x && y ? [[x, y] as const] : [];
+        }),
+      ),
+    });
+  if (network.switch.drawn)
+    next = withSwitch(next, { drawn: keyed(network.switch.drawn, (k) => idAt(k as SwitchId)) });
   // Each one goes on doing what it did, with those it did it with.
   const able = new Map<number, Ability>();
   let pair = false;
@@ -198,7 +225,13 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
   next = {
     ...next,
     cluster: { ...c.cluster, qdeviceUplink: pickAt(c.cluster.qdeviceUplink) },
-    storage: { ...c.storage, sharedUplink: pickAt(c.storage.sharedUplink) },
+    storage: {
+      ...c.storage,
+      sharedUplink: pickAt(c.storage.sharedUplink),
+      extra: c.storage.extra.map((e) =>
+        e.uplink ? { ...e, uplink: { ...e.uplink, pick: pickAt(e.uplink.pick) } } : e,
+      ),
+    },
     backup: { ...c.backup, uplink: pickAt(c.backup.uplink) },
   };
   if (network.devices)
@@ -372,6 +405,21 @@ export function maintenanceOf(c: Config): Maintenance {
   return placement === 'separate' ? switchIndex(on ?? 'oob') : placement;
 }
 export function withMaintenance(c: Config, to: Maintenance): Config {
+  const next = maintainedAt(c, to);
+  // What has a cable to two switches keeps both: a further one is no reason to plug it in anew.
+  const there = networkSwitches(next);
+  const partners = Object.fromEntries(
+    networkSwitches(c).flatMap((i) => {
+      const old = pairFrom(c, i)[1]!;
+      const stays = there.includes(i) && there.includes(old);
+      return stays && pairFrom(next, i)[1] !== old ? [[switchId(i), switchId(old)] as const] : [];
+    }),
+  );
+  return Object.keys(partners).length > 0
+    ? withSwitch(next, { partners: { ...next.network.switch.partners, ...partners } })
+    : next;
+}
+function maintainedAt(c: Config, to: Maintenance): Config {
   // The switch it was on stays: only its number says how many there are.
   const kept = onlyForMaintenance(c) && to !== THIRD_SWITCH ? withSwitch(c, { third: true }) : c;
   if (to === 'none' || to === 'shared') return withOob(kept, { placement: to, on: undefined });

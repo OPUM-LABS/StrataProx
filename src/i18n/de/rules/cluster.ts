@@ -69,7 +69,7 @@ export const cluster: Translation<typeof en> = {
     label: 'QDevice an beiden Switches',
     title: 'Das QDevice hängt an einem Switch',
     detail:
-      'Fällt dieser Switch aus, verliert der Cluster die Stimme des QDevice genau dann, wenn er sie brauchen könnte. Gib dem QDevice-Host eine zweite NIC am anderen Switch (Cluster → QDevice an beiden Switches).',
+      'Fällt dieser Switch aus, verliert der Cluster die Stimme des QDevice genau dann, wenn er sie brauchen könnte. Gib dem QDevice-Host eine zweite NIC am anderen Switch (Server → Stimmen → „QDevice angeschlossen an“).',
   },
   'quorum.large-cluster': {
     label: 'Clustergrösse in komfortablen Corosync-Grenzen',

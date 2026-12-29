@@ -34,7 +34,13 @@ import { encryptionKeyLines, jobWaitsLines } from './oldKey.ts';
 import { osdLayout, cephRelease } from './cephCapacity.ts';
 import { jobCommand } from './backupJobs.ts';
 import type { BackupJob } from '../model/schema.ts';
-import { PBS_ID, plannedJobs, storageOfJob, storageTargets } from '../model/backupTargets.ts';
+import {
+  PBS_ID,
+  pbsStorageId,
+  plannedJobs,
+  storageOfJob,
+  storageTargets,
+} from '../model/backupTargets.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { DEFAULT_SAFETY_MINUTES } from './netback.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -766,7 +772,7 @@ export function renderClusterScript(
         const { group, roles } = GROUP_OF[role];
         return [
           `if json_has "$PVE_ACL" '"ugid":"${group}"' '"roleid":"${roles[0]}"' '"path":"/"'; then`,
-          `  ${msg(m.aclExists, group)}`,
+          `  ${msg(m.aclExists, group, roles[0]!)}`,
           'else',
           `  run "$FIRST" pveum acl modify / --groups ${group} --roles ${roles.join(',')}`,
           'fi',
@@ -1410,7 +1416,9 @@ export function renderClusterScript(
     ),
   );
 
-  return { filename: file, code: out.join('\n') + '\n', covers };
+  // A cluster that was read calls the storage of its backup server something else.
+  const code = out.join('\n').replace(/\bpbs1\b/g, pbsStorageId(config)) + '\n';
+  return { filename: file, code, covers };
 }
 
 /**

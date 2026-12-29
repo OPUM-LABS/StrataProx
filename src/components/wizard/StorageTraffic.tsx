@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { sameOutcome } from '../../engine/portPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -21,12 +23,24 @@ export function StorageTraffic() {
   const n = t.wizard.network;
   const off = useInactive();
   const labels = t.common.labels;
+  const config = useProject((x) => x.config);
+  /** The ports are the same with it and without. */
+  const same = useMemo(() => {
+    const other = {
+      ...config,
+      storage: {
+        ...config.storage,
+        dedicatedStorageNetwork: !config.storage.dedicatedStorageNetwork,
+      },
+    };
+    return sameOutcome(config, other);
+  }, [config]);
   return (
     <>
       <Toggle
         field="storage.dedicatedStorageNetwork"
         label={s.dedicatedLabel}
-        description={s.dedicatedDesc}
+        description={same ? `${s.dedicatedDesc} ${s.dedicatedSame}` : s.dedicatedDesc}
         checked={storage.dedicatedStorageNetwork}
         onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
         inactive={off('storage.dedicatedStorageNetwork')}

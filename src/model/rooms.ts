@@ -1,4 +1,4 @@
-import { siteOf, siteRoom, type Room } from './derive.ts';
+import { roomInUse, siteOf, siteRoom, twoRoomsInUse, type Room } from './derive.ts';
 import { nameableDevices } from './naming.ts';
 import type { ProjectConfig, Rooms } from './schema.ts';
 
@@ -30,3 +30,12 @@ export const roomsUsed = (config: ProjectConfig): number =>
       ...nameableDevices(config).map((d) => d.room),
     ].filter((r) => r !== 'offsite'),
   ).size;
+
+/**
+ * Where a QDevice begins: with two rooms in a third one, as it decides between them. In one room
+ * there is nothing to decide between, so it stands beside the servers.
+ */
+export const withQdeviceRoom = (c: ProjectConfig): ProjectConfig => {
+  const one = roomInUse(c, 'b') && !roomInUse(c, 'a') ? 'b' : 'a';
+  return { ...c, rooms: { ...c.rooms, qdevice: twoRoomsInUse(c) ? 'c' : one } };
+};

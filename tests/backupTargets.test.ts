@@ -91,10 +91,12 @@ describe('the targets of the backups', () => {
     ]);
     expect(retentionOf(c, plannedJobs(c)[0]!)).toEqual(c.backup.retention);
     expect(retentionOf(c, plannedJobs(c)[1]!)).toEqual(WEEKLY_RETENTION);
-    // Without it the design is what it was, and the NAS itself stays.
+    // Without it the design is what it was: a NAS for nothing but backups goes along.
     const back = withoutStorageTarget(c, 'nas');
     expect(back.backup).toEqual(start().backup);
-    expect(nasOf(back)).toBeDefined();
+    expect(nasOf(back)).toBeUndefined();
+    const files = withContent(c, nasOf(c), ['backup', 'iso']);
+    expect(nasOf(withoutStorageTarget(files, 'nas'))).toBeDefined();
   });
 
   it('takes its jobs along when the storage goes, and keeps them when it is renamed', () => {
@@ -107,7 +109,8 @@ describe('the targets of the backups', () => {
   });
 
   it('a storage that may hold backups is no target before a job writes there', () => {
-    const c = withoutStorageTarget(withBackupNas(start()), 'nas');
+    const nas = withBackupNas(start());
+    const c = withoutStorageTarget(withContent(nas, nasOf(nas), ['backup', 'iso']), 'nas');
     expect(storageTargets(c)).toEqual([]);
     expect(storageTargets(withStorageTarget(c, 'nas')).map((p) => p.id)).toEqual(['nas']);
     expect(withStorageTarget(c, 'gone')).toBe(c);

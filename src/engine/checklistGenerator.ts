@@ -4,7 +4,13 @@ import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
 import { bondNames, storageHosts } from './perServer.ts';
 import { jobCommand } from './backupJobs.ts';
 import { later } from './backupNight.ts';
-import { PBS_ID, plannedJobs, storageOfJob, timesOf } from '../model/backupTargets.ts';
+import {
+  PBS_ID,
+  pbsStorageId,
+  plannedJobs,
+  storageOfJob,
+  timesOf,
+} from '../model/backupTargets.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
@@ -233,7 +239,7 @@ const STEPS: StepDef[] = [
   {
     id: 'prep.power',
     phase: 'prep',
-    when: (x) => x.c.power.ups !== 'none',
+    when: (x) => powerPlan(x.c) !== null,
     build: (x) => {
       const t = x.t['prep.power'];
       const { rooms } = powerPlan(x.c)!;
@@ -1119,7 +1125,7 @@ const STEPS: StepDef[] = [
           'proxmox-backup-manager cert info | grep Fingerprint',
           '',
           c.onPve,
-          `pvesm add pbs pbs1 --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore ${pbsStore(config)}${pbsSpace(config) ? ` --namespace ${pbsSpace(config)}` : ''} --username '${pbsToken(config)}' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
+          `pvesm add pbs ${pbsStorageId(config)} --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore ${pbsStore(config)}${pbsSpace(config) ? ` --namespace ${pbsSpace(config)}` : ''} --username '${pbsToken(config)}' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
         ].join('\n'),
       };
     },
@@ -1128,14 +1134,15 @@ const STEPS: StepDef[] = [
     id: 'backup.encryption',
     phase: 'backup',
     when: (x) => x.d.usesPbs && x.c.backup.encrypt,
-    build: ({ t }) => {
+    build: ({ t, c }) => {
       const e = t['backup.encryption'];
+      const id = pbsStorageId(c);
       return {
         title: e.title,
         detail: e.detail,
         commands: [
-          `pvesm set pbs1 --encryption-key autogen   ${e.autogenComment}`,
-          `proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text   ${e.paperComment}`,
+          `pvesm set ${id} --encryption-key autogen   ${e.autogenComment}`,
+          `proxmox-backup-client key paperkey /etc/pve/priv/storage/${id}.enc --output-format text   ${e.paperComment}`,
         ].join('\n'),
       };
     },

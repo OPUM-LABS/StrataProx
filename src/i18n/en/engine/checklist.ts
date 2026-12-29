@@ -120,6 +120,7 @@ export const checklist = {
       heading: (name: string, total: number, speeds: string) =>
         `${name}: ${total} port${total === 1 ? '' : 's'} (${speeds})`,
       native: 'native',
+      proposed: 'proposed by StrataProx',
     },
     csvHeader: [
       'switch',
@@ -134,6 +135,8 @@ export const checklist = {
       'MTU',
       'description',
     ],
+    assumedAll:
+      'Nobody has said yet which ports the switches have, so these tables name none: enter them under Networking → Switches & cables.',
     assumed:
       'Without a number in the first column nobody has said yet which ports the switch has: enter them under Networking → Switches & cables.',
     listingTitle: 'Port plan',
@@ -630,6 +633,7 @@ export const checklist = {
   // ---------------------------------------------------------------- validate
   'validate.failover': {
     expect: 'Expect:',
+    nothing: 'nothing changes, everything goes on running.',
     on: (host: string) => `# on ${host}`,
     onConsole: (host: string) => `# on ${host}, from its BMC console (management is down)`,
     switch: {

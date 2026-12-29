@@ -1,6 +1,6 @@
 import { DEFAULT_BRIDGE } from '../../model/schema.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
-import { NIC_SPEED_GBPS } from '../../model/derive.ts';
+import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { canVlan, networkSwitches, onlyForMaintenance, switchIndex, THIRD_SWITCH } from '../../model/switches.ts'; // prettier-ignore
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -50,6 +50,31 @@ const ownVlans = (c: ProjectConfig, plan: NetworkPlan) =>
   );
 
 export const cablingRules: Rule[] = [
+  {
+    // Nobody has said which ports the switches of a running cluster have.
+    id: 'network.switch-more-ports',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.cables',
+    docs: DOCS.bond,
+    evaluate: ({ config, t, locale }) => {
+      const { drawn } = config.network.switch;
+      if (!drawn) return undefined;
+      const more = switchFaces(config, planNetwork(config), {}, locale, true).flatMap((f) => {
+        const old = drawn[f.id];
+        if (!f.guessed || !old) return [];
+        const add = f.groups.slice(old.groups.length);
+        return add.length > 0 ? [{ title: f.title, speeds: add.map((g) => NIC_SPEED_LABEL[g.speed]).join(', ') }] : []; // prettier-ignore
+      });
+      if (more.length === 0) return null;
+      const r = t.network['network.switch-more-ports'];
+      return {
+        ...{ severity: 'warning', title: r.title(more.map((m) => m.title).join(', ')) },
+        detail: r.detail(more.map((m) => `${m.title}: ${m.speeds}`).join('; ')),
+        inputs: { switches: more.map((m) => m.title).join(',') },
+      };
+    },
+  },
   {
     id: 'network.switches-apart',
     category: 'network',
