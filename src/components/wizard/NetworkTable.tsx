@@ -9,27 +9,40 @@ import {
   type NetworkRow,
 } from '../../engine/networks.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
-import { portGroups, portsOfNetwork } from '../../engine/perServer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { goToField } from '../../lib/focusField.ts';
+import { networkCidr } from '../../lib/ipv4.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
-import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { VlanSchema, type TrafficRole } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
+import { OobNetworkRow } from './OobNetworkRow.tsx';
+import { RoutedBy } from './RoutedBy.tsx';
+import { VmNetworkRows } from './VmNetworkRows.tsx';
 
 const parseSubnet = zodParser(VlanSchema.shape.subnet);
 
-/** One line on a wide panel, the fields below the name on a narrow one. */
-const COLS = '@lg:grid-cols-[8rem_6.75rem_minmax(0,1fr)_minmax(0,8.5rem)_2.25rem]';
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const link =
   'cursor-pointer text-left text-sm underline underline-offset-2 hover:text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:text-accent-400';
 
-/** The networks this design needs: VLAN, subnet, the port, and a way to do without one. */
+/** Networks for the same: the servers, the VMs, the remote maintenance. */
+function Group({ title, field, children }: { title: string; field?: string; children: ReactNode }) {
+  return (
+    <section data-field={field} aria-label={title} className="not-first:mt-1">
+      <h4 className="bg-slate-100 px-2 py-1 text-xs font-semibold dark:bg-slate-800">{title}</h4>
+      <ul className="divide-y divide-slate-200 dark:divide-slate-800">{children}</ul>
+    </section>
+  );
+}
+
+/**
+ * Every network there is, with its VLAN, its subnet and who routes it. On which port one runs is
+ * said at the ports of the servers.
+ */
 export function NetworkTable() {
   const t = useT();
   const n = t.wizard.network;
@@ -37,97 +50,56 @@ export function NetworkTable() {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const rows = useMemo(() => networkRows(config, plan), [config, plan]);
-  // Each server under the names it has; empty when none of them has a port to spare.
-  const unused = useMemo(
-    () =>
-      portGroups(config, plan)
-        .flatMap((g) => {
-          const idle = g.plan.links
-            .filter((l) => l.purposes.includes('unused'))
-            .map((l) => `${l.name} · ${t.common.num(NIC_SPEED_LABEL[l.members[0]!.speed])}`)
-            .join(', ');
-          return idle ? [g.hosts ? `${idle} (${g.hosts})` : idle] : [];
-        })
-        .join('; '),
-    [config, plan, t],
+  const { stack } = config.network;
+  const servers = rows.filter((r) => r.role !== 'vm');
+  const vms = rows.filter((r) => r.role === 'vm' && r.kind !== 'vnets');
+  const ofVms = (
+    <>
+      {vms.map((r) => (
+        <li key={r.role} data-network={r.role} className="py-2">
+          <Row row={r} plan={plan} />
+        </li>
+      ))}
+      <VmNetworkRows />
+      {stack === 'sdn' && config.network.sdn.vnets.length === 0 && (
+        <li className={`py-2 ${muted}`}>{t.wizard.sdn.noVnets}</li>
+      )}
+    </>
   );
   return (
     <div className="@container">
       <div
         aria-hidden
-        className={`hidden gap-x-3 pb-2 text-xs font-medium text-slate-600 @lg:grid dark:text-slate-400 ${COLS}`}
+        className={`hidden gap-x-3 pb-2 text-xs font-medium text-slate-600 @lg:grid dark:text-slate-400 ${NETWORK_COLS}`}
       >
         <span>{n.colTraffic}</span>
-        <span>{n.colVlanId}</span>
+        <span>{stack === 'sdn' ? x.vlanOrTag : n.colVlanId}</span>
         <span>{n.colSubnet}</span>
-        <span>{x.runsOn}</span>
+        <span>{t.wizard.router.column}</span>
       </div>
-      <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-        {rows.map((r) => (
+      <Group title={x.groups.servers}>
+        {servers.map((r) => (
           <li key={r.role} data-network={r.role} className="py-2">
             <Row row={r} plan={plan} />
           </li>
         ))}
-      </ul>
-      {unused && <p className={`mt-2 ${muted}`}>{x.unused(unused)}</p>}
+      </Group>
+      {stack === 'sdn' ? (
+        <Group title={x.groups.vms} field="network.sdn">
+          {ofVms}
+        </Group>
+      ) : (
+        <Group title={x.groups.vms} field="network.guestVlans">
+          {ofVms}
+        </Group>
+      )}
+      <Group title={x.groups.oob}>
+        <li data-network="oob" className="py-2">
+          <OobNetworkRow />
+        </li>
+      </Group>
     </div>
   );
-}
-
-/** `bond0 · 2 × 10 GbE`. */
-function usePortText(plan: NetworkPlan) {
-  const t = useT();
-  return (name: string | null): string => {
-    if (name === null) return t.wizard.ipPlan.table.noPort;
-    if (name === 'mesh') return t.wizard.ipPlan.table.mesh;
-    const l = plan.links.find((x) => x.name === name);
-    if (!l) return name;
-    const speed = t.common.num(NIC_SPEED_LABEL[l.members[0]!.speed]);
-    return `${l.name} · ${l.members.length > 1 ? `${l.members.length} × ` : ''}${speed}`;
-  };
-}
-
-/** The port of a network; where the servers call theirs differently, its bridge or each name. */
-function PortNames({
-  role,
-  port,
-  plan,
-}: {
-  role: TrafficRole;
-  port: string | null;
-  plan: NetworkPlan;
-}) {
-  const t = useT();
-  const config = useProject((s) => s.config);
-  const portText = usePortText(plan);
-  const there = useMemo(() => portsOfNetwork(config, plan, role), [config, plan, role]);
-  if (there.length < 2)
-    return (
-      <span translate="no" className="font-mono">
-        {portText(port)}
-      </span>
-    );
-  const name = (x: (typeof there)[number]) =>
-    x.name === null || x.name === 'mesh' ? portText(x.name) : x.name;
-  const bridges = new Set(there.map((x) => x.link?.bridge ?? null));
-  const [bridge] = bridges;
-  if (bridges.size === 1 && bridge) {
-    const speeds = there.map((x) => t.common.num(NIC_SPEED_LABEL[x.link!.members[0]!.speed]));
-    return (
-      <span
-        translate="no"
-        className="font-mono"
-        title={there.map((x) => `${x.hosts}: ${name(x)}`).join('\n')}
-      >
-        {bridge} · {[...new Set(speeds)].join(' / ')}
-      </span>
-    );
-  }
-  return there.map((x) => (
-    <span key={x.hosts} translate="no" className="block font-mono break-words">
-      {x.hosts}: {name(x)}
-    </span>
-  ));
 }
 
 function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
@@ -135,12 +107,11 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
   const n = t.wizard.network;
   const x = t.wizard.ipPlan.table;
   const label = t.common.labels.trafficRole;
-  const { sdn } = useProject((s) => s.config.network);
   const own = useProject((s) => s.ownNetwork);
   const { role } = row;
   /** A line without a network of its own. */
   const line = (children: ReactNode) => (
-    <div className="grid items-center gap-x-3 gap-y-1 @lg:grid-cols-[8rem_minmax(0,1fr)]">
+    <div className="grid items-center gap-x-3 gap-y-1 @lg:grid-cols-[8.5rem_minmax(0,1fr)]">
       <span className="text-sm">{label[role]}</span>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">{children}</div>
     </div>
@@ -149,22 +120,8 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
     case 'own':
       return <OwnRow row={row} plan={plan} />;
     case 'vnets':
-      return line(
-        <>
-          {sdn.zoneType === 'vlan' && sdn.vnets.length > 0 && (
-            <span translate="no" className="font-mono">
-              VLAN {sdn.vnets.map((v) => v.tag).join(', ')}
-            </span>
-          )}
-          <button
-            type="button"
-            className={link}
-            onClick={() => goToField('network', 'network.sdn')}
-          >
-            {t.wizard.ipPlan.vnetsDefine}
-          </button>
-        </>,
-      );
+      // Each VNet has a line of its own.
+      return null;
     case 'none':
       return line(
         <>
@@ -237,7 +194,7 @@ function SharedRow({
 }
 
 function OwnRow({
-  row: { role, link: port, wire, collision },
+  row: { role, collision },
   plan,
 }: {
   row: Extract<NetworkRow, { kind: 'own' }>;
@@ -252,25 +209,16 @@ function OwnRow({
   const remove = useProject((s) => s.removeNetwork);
   const separate = useProject((s) => s.separateNetwork);
   const vlan = config.network.addressing.vlans[role];
+  // In the subnet of the servers it goes the way of that one.
+  const inManagement =
+    networkCidr(vlan.subnet) === networkCidr(config.network.addressing.vlans.management.subnet);
+  const wayKey = role === 'management' || inManagement ? 'management' : role === 'vm' ? 'vm' : null;
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
-  const alone = plan.assignments.filter((a) => a.link === port && !a.sharesAddressWith).length < 2;
-  const on =
-    port === 'mesh' || port === null
-      ? ''
-      : wire === 'tagged'
-        ? x.tagged
-        : wire === 'port'
-          ? x.port(vlan.id!)
-          : alone
-            ? x.ownPort
-            : x.untagged;
   return (
-    <div className="flex flex-col gap-2">
-      <div
-        className={`grid grid-cols-[6.75rem_minmax(0,1fr)_2.25rem] items-start gap-x-3 gap-y-1 ${COLS}`}
-      >
-        <div className="col-span-2 self-center text-sm @lg:col-span-1">
+    <NetworkLine
+      name={
+        <>
           {role === 'corosync0' || role === 'corosync1' ? (
             <Term id="corosync">{label[role]}</Term>
           ) : (
@@ -281,43 +229,42 @@ function OwnRow({
               <ServerMark field="network.addressing.vlans.management.subnet" />
             </span>
           )}
-        </div>
-        <div className="order-3 @lg:order-none">
-          <ValidatedInput
-            value={vlan.id}
-            parse={parseVlanId}
-            format={formatVlanId}
-            onCommit={(id) => update(role, { id })}
-            placeholder={n.untagged}
-            ariaLabel={n.vlanIdAria(label[role])}
-            mono
+        </>
+      }
+      vlan={
+        <ValidatedInput
+          value={vlan.id}
+          parse={parseVlanId}
+          format={formatVlanId}
+          onCommit={(id) => update(role, { id })}
+          placeholder={n.untagged}
+          ariaLabel={n.vlanIdAria(label[role])}
+          mono
+        />
+      }
+      subnet={
+        <ValidatedInput
+          value={vlan.subnet}
+          parse={parseSubnet}
+          onCommit={(subnet) => update(role, { subnet })}
+          ariaLabel={n.subnetAria(label[role])}
+          mono
+        />
+      }
+      routed={<RoutedBy of={wayKey} name={label[role]} />}
+      action={
+        (partners.length > 0 || role === 'corosync1') && (
+          <Button
+            variant="ghost"
+            className="px-1.5!"
+            aria-label={x.remove(label[role])}
+            title={x.remove(label[role])}
+            icon={<Trash2 className="h-4 w-4" aria-hidden />}
+            onClick={() => remove(role, partners[0] ?? null)}
           />
-        </div>
-        <div className="order-4 col-span-2 @lg:order-none @lg:col-span-1">
-          <ValidatedInput
-            value={vlan.subnet}
-            parse={parseSubnet}
-            onCommit={(subnet) => update(role, { subnet })}
-            ariaLabel={n.subnetAria(label[role])}
-            mono
-          />
-        </div>
-        <div className="order-5 col-span-3 self-center text-xs @lg:order-none @lg:col-span-1">
-          <PortNames role={role} port={port} plan={plan} />
-          {on && <span className={`block ${muted}`}>{on}</span>}
-        </div>
-        <div className="order-2 justify-self-end @lg:order-none">
-          {(partners.length > 0 || role === 'corosync1') && (
-            <Button
-              variant="ghost"
-              aria-label={x.remove(label[role])}
-              title={x.remove(label[role])}
-              icon={<Trash2 className="h-4 w-4" aria-hidden />}
-              onClick={() => remove(role, partners[0] ?? null)}
-            />
-          )}
-        </div>
-      </div>
+        )
+      }
+    >
       {collision && (
         <div
           role="alert"
@@ -344,6 +291,6 @@ function OwnRow({
           </div>
         </div>
       )}
-    </div>
+    </NetworkLine>
   );
 }

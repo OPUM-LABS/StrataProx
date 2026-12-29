@@ -42,8 +42,11 @@ export function OnThisPage() {
             {t.toTop}
           </button>
           <ul className="border-t border-slate-200 dark:border-slate-700">
-            {sections.map((s) => (
+            {sections.map((s, i) => (
               <li key={s.id}>
+                {s.block && s.block !== sections[i - 1]?.block && (
+                  <p className={HEADING}>{s.block}</p>
+                )}
                 <button type="button" className={ITEM} onClick={go(() => goToSection(s.id))}>
                   <span className="min-w-0 flex-1">{s.title}</span>
                   {marks[s.id] && <FindingDot mark={marks[s.id]!} />}

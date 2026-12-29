@@ -199,7 +199,7 @@ describe('from the design into the deployment', () => {
 describe('the order of the steps', () => {
   /** The files of each step, with the sections they are made of. */
   const FILES: Record<string, string[]> = {
-    servers: ['ServersStep', 'BasicsSection', 'ServersSection', 'VotesSection'],
+    servers: ['ServersStep', 'BasicsSection', 'ServersSection', 'NamesSection', 'DeviceNames', 'VotesSection'], // prettier-ignore
     cluster: [
       'ClusterStep',
       'HardwareSection',
@@ -225,9 +225,12 @@ describe('the order of the steps', () => {
       'StorageTraffic',
       'PortPicture',
       'VmNetworksSection',
-      'SdnNetworks',
-      'NamesSection',
-      'DeviceNames',
+      'SdnZone',
+      'NetworkTable',
+      'OobNetworkRow',
+      'RouterQuestion',
+      'SwitchPortsSection',
+      'AddressesSection',
       'DeviceAddresses',
       'NicNames',
       'OobSection',
@@ -261,7 +264,7 @@ describe('the order of the steps', () => {
         .map((m) => m[1] ?? m[2]!),
     );
     const c = createDefaultConfig();
-    const network = ['ports', 'networks', 'vm-networks', 'names', 'oob'];
+    const network = ['ports', 'networks', 'vm-networks', 'addresses', 'oob'];
     for (const id of network) expect(ids, id).toContain(id);
     const infos = Object.keys(sectionInfos(c, planNetwork(c), MESSAGES.en));
     expect(infos).toEqual(expect.arrayContaining(network));
@@ -279,11 +282,12 @@ describe('the order of the steps', () => {
   it('goes from the hardware up, on the page, in the summary and in the search', () => {
     const read = (name: string) => readFileSync(`src/components/wizard/${name}.tsx`, 'utf8');
     const ORDER = {
-      ServersStep: ['purpose', 'servers', 'quorum'],
+      ServersStep: ['purpose', 'servers', 'names', 'quorum'],
       ClusterStep: ['compute', 'load', 'licensing'],
       StorageStep: [...['storage', 'disks', 'zfs-cache', 'ssd-wear']],
       OperationsStep: ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate'],
-      NetworkStep: ['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob'],
+      // The plan, the switches, the servers: as somebody stages it.
+      NetworkStep: ['networks', 'addresses', 'switch-ports', 'oob', 'ports', 'vm-networks'],
     };
     const c = createDefaultConfig();
     const infos = sectionInfos(c, planNetwork(c), MESSAGES.en);
@@ -317,7 +321,10 @@ describe('the order of the steps', () => {
         .slice(0, 8)
         .map((e) => e.id);
     expect(found('network stack')).toContain('section-vm-networks');
-    expect(found('ip plan')).toEqual(expect.arrayContaining(['section-networks', 'section-names']));
+    expect(found('ip plan')).toEqual(
+      expect.arrayContaining(['section-networks', 'section-addresses']),
+    );
+    expect(found('names & addresses')).toContain('section-names');
     expect(found('out-of-band')).toContain('section-oob');
   });
 
@@ -485,9 +492,9 @@ describe('the summary after the last step', () => {
         'licensing',
         'storage',
         'disks',
-        'ports',
+        'networks',
       ],
-      ...['switch-ports', 'networks', 'backup', 'rooms', 'power', 'admins', 'alerts', 'security'],
+      ...['switch-ports', 'ports', 'backup', 'rooms', 'power', 'admins', 'alerts', 'security'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';

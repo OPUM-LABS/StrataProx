@@ -58,3 +58,15 @@ export function integerParser(min: number, max: number, { emptyAs }: { emptyAs?:
     return { ok: true, value: n };
   };
 }
+
+/** The same for a field that has to say what it is, as it stands in a table without a label. */
+export function intParser(min: number, max: number, what: string) {
+  return (text: string): ParseResult<number> => {
+    const t = text.trim();
+    if (!/^\d+$/.test(t)) return { ok: false, error: `${what} must be a whole number` };
+    const n = Number(t);
+    return n < min || n > max
+      ? { ok: false, error: `${what} must be between ${min} and ${max}` }
+      : { ok: true, value: n };
+  };
+}

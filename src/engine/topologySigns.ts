@@ -68,7 +68,7 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
 
 /** Where the names of all servers, or of all other devices, are set. */
 export const namesTarget = (key: string): Target => ({
-  step: 'network',
+  step: 'servers',
   field: key.startsWith('server-') ? 'network.naming.pattern' : 'network.naming.devices',
 });
 

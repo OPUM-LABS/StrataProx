@@ -1,9 +1,7 @@
 import { Check } from 'lucide-react';
-import { useMemo } from 'react';
-import { networkLabel, routedNetworks, type RoutedNetwork } from '../../engine/router.ts';
+import { useMemo, type ReactNode } from 'react';
 import { routerFound, tellsMore } from '../../engine/routerFound.ts';
-import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useT } from '../../i18n/index.ts';
 import type { RouterConfig } from '../../model/schema.ts';
 import { useConnections } from '../../store/connections.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -16,8 +14,11 @@ import { Toggle } from '../ui/Toggle.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
-/** What connects the networks: the internet router, a firewall or the switch, and for which. */
-export function RouterQuestion() {
+/**
+ * Who routes between the networks: the internet router, a firewall or a switch. For which ones is
+ * in the table above it (RoutedBy.tsx).
+ */
+export function RouterQuestion({ children }: { children: ReactNode }) {
   const t = useT().wizard.router;
   const router = useProject((s) => s.config.network.router);
   const twoSwitches = useProject((s) => s.config.network.switch.redundantSwitches);
@@ -83,7 +84,7 @@ export function RouterQuestion() {
           {router.place === 'vm' && <WhichVm router={router} onChange={change} />}
         </PanelRow>
       )}
-      {router && router.kind !== 'switch' && <Ways router={router} onChange={change} />}
+      {children}
     </SubPanel>
   );
 }
@@ -162,54 +163,5 @@ function WhichVm({ router, onChange }: PartProps) {
         </Field>
       ))}
     </div>
-  );
-}
-
-/** Each network with a way out, and which one. */
-function Ways({ router, onChange }: PartProps) {
-  const t = useT().wizard.router;
-  const locale = useLocale();
-  const config = useProject((s) => s.config);
-  const plan = useNetworkPlan();
-  const networks = useMemo(() => routedNetworks(config, plan), [config, plan]);
-  const set = (n: RoutedNetwork, way: string) => {
-    const routes = { ...router.routes };
-    if (way === 'switch' || way === 'none') routes[n.key] = way;
-    else delete routes[n.key];
-    onChange({ routes });
-  };
-  return (
-    <PanelRow cols={1} note={t.networksNote}>
-      <h4 className="text-sm font-medium">{t.networks}</h4>
-      <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-        {networks.map((n) => {
-          const name = networkLabel(n, locale);
-          return (
-            <li key={n.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-              <span className="min-w-0 flex-1 basis-48">
-                <span className="text-sm">{name}</span>
-                <span className={`block font-mono ${muted}`}>
-                  {[n.vlan === null ? '' : t.vlan(n.vlan), n.subnet].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              {n.by === 'servers' ? (
-                <span className="text-sm">{t.bySdn}</span>
-              ) : (
-                <select
-                  aria-label={t.wayOf(name)}
-                  className={`${inputClass} max-w-64`}
-                  value={n.by}
-                  onChange={(e) => set(n, e.target.value)}
-                >
-                  <option value="router">{t.by[router.kind]}</option>
-                  <option value="switch">{t.by.switch}</option>
-                  <option value="none">{t.by.none}</option>
-                </select>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </PanelRow>
   );
 }

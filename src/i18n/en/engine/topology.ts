@@ -101,7 +101,7 @@ export const topology = {
   nasSub: (protocol: string) => `${protocol} share`,
   localLabel: 'Local ZFS on the server · no replication target',
   legend: {
-    vm: 'VM / frontend',
+    vm: 'VMs',
     management: 'Management',
     corosync: 'Corosync',
     storage: 'Storage / migration',

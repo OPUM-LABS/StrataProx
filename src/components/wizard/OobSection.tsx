@@ -4,18 +4,16 @@ import { planNetwork } from '../../engine/networkGenerator.ts';
 import { switchCabling } from '../../engine/switchFailure.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { containsIp } from '../../lib/ipv4.ts';
-import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { deviceName } from '../../model/naming.ts';
-import { OobSchema, type ProjectConfig } from '../../model/schema.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
 import { maintenanceOf, withMaintenance } from '../../model/switchEdit.ts';
-import { allSwitches, onlyForMaintenance, switchKey } from '../../model/switches.ts';
+import { allSwitches, switchKey } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 /** The switch that is best for it: one without the servers' networks, else the last one. */
@@ -24,8 +22,6 @@ const best = (c: ProjectConfig): number => {
   const there = allSwitches(c);
   return there.findLast((i) => !used.has(i)) ?? there.at(-1)!;
 };
-
-const parseOobSubnet = zodParser(OobSchema.shape.subnet);
 
 /** “Remote maintenance”: where the management controllers of the servers are connected. */
 export function OobSection() {
@@ -60,9 +56,9 @@ export function OobSection() {
           { value: 'none', label: n.oobNone, description: n.oobNoneDescription },
         ]}
       />
-      {oob.placement !== 'none' && (
+      {oob.placement === 'separate' && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {oob.placement === 'separate' && (
+          {
             <Field label={n.oobWhich} hint={n.oobWhichHint} className="sm:col-span-2">
               {(id, hint) => (
                 <select
@@ -80,37 +76,11 @@ export function OobSection() {
                 </select>
               )}
             </Field>
-          )}
-          <Field field="network.oob.subnet" label={n.oobSubnet} hint={n.oobSubnetHint}>
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={oob.subnet}
-                parse={parseOobSubnet}
-                onCommit={(subnet) => updateNetwork({ oob: { ...oob, subnet } })}
-                mono
-              />
-            )}
-          </Field>
-          {!onlyForMaintenance(config) && (
-            <Field field="network.oob.vlan" label={n.oobVlan} hint={n.oobVlanHint}>
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={oob.vlan}
-                  parse={parseVlanId}
-                  format={formatVlanId}
-                  onCommit={(vlan) => updateNetwork({ oob: { ...oob, vlan } })}
-                  placeholder={n.untagged}
-                  className="max-w-32"
-                  mono
-                />
-              )}
-            </Field>
-          )}
+          }
         </div>
+      )}
+      {oob.placement !== 'none' && (
+        <p className="text-sm text-slate-600 dark:text-slate-400">{n.oobSubnetHint}</p>
       )}
       {oob.placement !== 'none' && own.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

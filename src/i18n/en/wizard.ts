@@ -1,5 +1,5 @@
 import type { PullEffect } from '../../engine/portLanes.ts';
-import type { SdnZoneType, TrafficRole } from '../../model/schema.ts';
+import type { SdnZoneType } from '../../model/schema.ts';
 import type { WizardStep } from '../../lib/routes.ts';
 
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
@@ -335,8 +335,8 @@ export const wizard = {
     virtualGuide: 'Virtual environments',
   },
   names: {
-    title: 'Names & addresses',
-    question: 'What are the servers and devices called, and which addresses do they get?',
+    title: 'Names',
+    question: 'What are the servers and the other devices called?',
     patternLabel: 'Name pattern',
     legend:
       '# is the number, one # per digit: ### gives 001. {room} is the name of the room. Servers are numbered across all rooms.',
@@ -344,13 +344,12 @@ export const wizard = {
     startHint: 'For example 5 when 1 to 4 are already in use elsewhere.',
     examples: 'Examples:',
     servers: 'Servers',
-    own: 'Servers with another name',
-    ownNote: 'Empty = the name from the pattern.',
+    ownNote: 'A single server gets another name in the list above, with the pencil.',
     server: (n: number) => `Server ${n}`,
     ownAria: (n: number) => `Own name of server ${n}`,
     devices: 'Names of the other devices',
     devicesHow:
-      'Type a name for any of them. Empty = the grey one from the pattern, or none. The diagram and the racks take names, too: click a device there.',
+      'Type a name for any of them. Some come up only later in the design, such as a NAS. Empty = the grey one from the pattern, or none. The diagram and the racks take names, too: click a device there.',
     noName: 'no name',
     nameOf: (device: string) => `Name of ${device}`,
     name: 'Name',
@@ -400,12 +399,11 @@ export const wizard = {
       'Read from the cluster: these do not count up from the first server. The documents and commands use them.',
   },
   ipPlan: {
-    networks: 'Networks of the servers',
+    networks: 'All networks',
     /** The networks this design needs, one line each. */
     table: {
-      runsOn: 'Runs on',
-      mesh: 'the cables between the servers',
-      noPort: 'no port',
+      groups: { servers: 'Servers', vms: 'VMs', oob: 'Remote maintenance' },
+      vlanOrTag: 'VLAN / tag',
       remove: (network: string) => `Remove the network ${network}`,
       usesOf: 'uses the network of',
       usesAria: (traffic: string) => `Network that ${traffic} uses`,
@@ -417,19 +415,13 @@ export const wizard = {
         mesh: (other: string) => `In the network of ${other}, on the cables between the servers.`,
         noPort: (other: string) => `In the network of ${other}: no further fast port is free.`,
       },
-      tagged: 'tagged',
-      untagged: 'untagged',
-      port: (vlan: number) => `own port; the switch puts it into VLAN ${vlan}`,
-      ownPort: 'own port, untagged',
       sameWire: (other: string) =>
         `${other} is untagged on the same port. One port carries only one untagged network, so these addresses would be left out.`,
       sameVlan: (other: string, vlan: number) =>
         `${other} is in VLAN ${vlan} too. Two networks need two VLANs.`,
       useVlan: (vlan: number) => `Use VLAN ${vlan}`,
       share: (other: string) => `Use the network of ${other}`,
-      unused: (links: string) => `Carries nothing: ${links}`,
     },
-    vnetsDefine: 'Defined by the VNets',
     servers: 'Servers',
     devices: 'Addresses of other devices',
     suggestionNote:
@@ -447,7 +439,6 @@ export const wizard = {
     bridgeHint: 'Usually vmbr0. Only change it if your servers call it something else.',
     bridgePlain: 'one bridge for each VLAN',
     bridgeAware: 'one bridge for all VLANs',
-    linuxNote: 'The network of the VMs is in the table above, under “Networks”.',
     portsTitle: 'Ports of each server',
     nicsDescription: 'One row for each speed. All servers count as the same.',
     nicCountAria: (row: number) => `Number of ports in row ${row}`,
@@ -480,6 +471,8 @@ export const wizard = {
     oobSharedDescription:
       'In a VLAN of their own. No extra switch, but one that fails takes the console of its servers with it.',
     oobNone: 'Not planned',
+    oobPlan: 'Plan it',
+    oobNetwork: 'BMC',
     oobNoneDescription: 'A server without network can then only be repaired on site.',
     oobOwn: 'As on the servers:',
     oobCount: 'Count them like the servers',
@@ -487,11 +480,16 @@ export const wizard = {
     oobSubnetHint:
       'Each one ends in the same number as its server; other devices take free numbers from .2.',
     oobVlan: 'VLAN ID',
-    oobVlanHint: 'Empty = untagged.',
     switchCount: 'Number of switches',
     switchCountHint:
       'The servers go to the first two, so that one can fail. What goes to another one, you choose under Server ports.',
-    stackLabel: 'Where are they set up?',
+    stackLabel: 'How do VMs reach their networks?',
+    /** The page in the order somebody stages it (components/wizard/NetworkStep.tsx). */
+    blocks: {
+      plan: { title: 'Plan', text: 'Networks and addresses, before anything is set up' },
+      switches: { title: 'Switches', text: 'Ready before a server is plugged in' },
+      servers: { title: 'Servers', text: 'Their ports, and the VMs on them' },
+    },
     linuxLabel: 'On each server (Linux bridges)',
     linuxDescription: 'Simple, and enough for a single server.',
     sdnLabel: 'Once for the cluster (Proxmox SDN)',
@@ -504,9 +502,11 @@ export const wizard = {
     dnsServer: 'DNS server',
     dnsDomain: 'DNS domain',
     dnsDomainHint: 'home.arpa is reserved for home networks (RFC 8375).',
-    firstHost: 'Address of the first server',
+    firstHost: 'First address',
+    firstHostWrong: (from: string, to: string) =>
+      `Enter an address of the management network, from ${from} to ${to}`,
     firstHostHint: (range: string) =>
-      `The addresses of the servers end in ${range} in every network.`,
+      `The servers count up from there: they end in ${range} in every network.`,
     colTraffic: 'Network',
     colVlanId: 'VLAN ID',
     oneCorosync: 'Corosync runs on one link only.',
@@ -521,11 +521,12 @@ export const wizard = {
   /** Wizard redesign (v1.2): step intros, outcome chips and step-rail results. */
   guide: {
     intro: {
-      servers: 'What it is for, which servers there are, and how many votes the cluster needs.',
+      servers:
+        'What it is for, which servers there are, what they are called, and how many votes the cluster needs.',
       cluster:
         'What is in the servers, whether everything fits on them, and which licences it takes.',
       network:
-        'The ports of the servers, the switches they are plugged into, and the networks on them.',
+        'First the plan of networks and addresses, then the switches, then the ports of the servers.',
       storage: 'Which storages there are, and which disks are in the servers.',
       backup: 'How you get data back after a mistake or a failure.',
       rooms: 'Where everything stands, in which rack, and what happens without power.',
@@ -695,7 +696,6 @@ export const wizard = {
     },
     /** A section in one line, while it is folded. */
     summary: {
-      hosts: (first: string, range: string) => `${first} · addresses ${range}`,
       networks: (n: number) => (n === 1 ? '1 network' : `${n} networks`),
       none: 'none',
       notGiven: 'not given yet',
@@ -752,8 +752,9 @@ export const wizard = {
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
-      vmNetworks: 'VM networks',
+      vmNetworks: 'Networks for VMs',
       networks: 'Networks',
+      addresses: 'Addresses',
       purpose: 'Basics',
       servers: 'Servers',
       quorum: 'Votes',
@@ -771,11 +772,14 @@ export const wizard = {
       security: 'Protection',
       monitoring: 'Monitoring',
       manager: 'Datacenter Manager',
-      switchPorts: 'Switches',
+      switchPorts: 'Switches & cables',
     },
     questions: {
-      vmNetworks: 'Which networks can the VMs use?',
-      networks: 'Which networks do the servers have?',
+      vmNetworks:
+        'How do they reach the servers? Decided once; the networks are in the table under Plan.',
+      networks:
+        'Which networks are there, with which VLAN and subnet, and who routes between them?',
+      addresses: 'Which address does each server and device get?',
       servers: 'How many Proxmox servers?',
       ports: 'Which ports do the servers have, and what does each carry?',
       switchPorts: 'Which switches are there, and what is plugged in where?',
@@ -1007,12 +1011,10 @@ export const wizard = {
   },
   guestVlans: {
     title: 'Further networks for VMs',
-    text: 'Each one is a VLAN on the bridge of the guests, like a port group in VMware. The servers stay as they are; the switch ports let the VLAN through, and a guest gets it as its network.',
-    add: 'Add a network',
+    add: 'Add a network for VMs',
+    subnetOpen: 'optional',
     name: 'Name',
     namePlaceholder: 'e.g. Helpdesk',
-    vlan: 'VLAN ID',
-    subnet: 'Subnet (optional)',
     remove: (name: string) => `Remove the network ${name}`,
     taken: 'Something else has this VLAN',
     vlanNeeded: 'A number from 1 to 4094',
@@ -1041,7 +1043,11 @@ export const wizard = {
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
   },
   router: {
-    title: 'What connects the networks?',
+    title: 'Who routes between the networks?',
+    /** Of the table of the networks. */
+    column: 'Routed by',
+    open: 'not said yet',
+    say: 'Say who routes',
     text: 'What passes traffic between the networks and to the internet. StrataProx shows what depends on it; its rules stay in the device itself.',
     kinds: {
       router: {
@@ -1053,7 +1059,7 @@ export const wizard = {
         text: 'It decides what may pass from one network to another, such as OPNsense, pfSense or a UniFi gateway.',
       },
       switch: {
-        label: 'The switch',
+        label: 'A layer 3 switch',
         text: 'A switch that routes (layer 3): fast, but it filters little.',
       },
     },
@@ -1078,18 +1084,16 @@ export const wizard = {
     which: (n: number): string => (n === 0 ? 'Which VM is it?' : 'Which is the second one?'),
     whichHint: 'Then its server and its start are checked with every read.',
     noGuest: 'Not chosen',
-    networks: 'Which way does each network go?',
     networksNote:
       'Networks of storage, Ceph and Corosync are not here: they should stay among themselves.',
     by: {
       router: 'Internet router',
       firewall: 'Firewall',
-      switch: 'The switch',
-      none: 'Nowhere: it stays by itself',
+      switch: 'Layer 3 switch',
+      none: 'Not routed',
     },
     bySdn: 'The servers themselves (SDN zone)',
-    wayOf: (network: string) => `Way of ${network}`,
-    vlan: (id: number) => `VLAN ${id}`,
+    wayOf: (network: string) => `Who routes ${network}`,
   },
   portTable: {
     free: 'Free',
@@ -1141,23 +1145,6 @@ export const wizard = {
     lanes: {
       assumed:
         'Which switch each cable goes to is assumed: the servers do not tell it. Say it under Switches before you rely on it.',
-      names: {
-        vm: 'VMs',
-        management: 'Management',
-        corosync0: 'Cluster heartbeat 1',
-        corosync1: 'Cluster heartbeat 2',
-        storage: 'Storage',
-        cephPublic: 'Ceph public',
-        cephCluster: 'Ceph cluster',
-        migration: 'Moving VMs',
-        backup: 'Backups',
-      } satisfies Record<TrafficRole, string>,
-      /** The word of Proxmox VE, where the name is another one. */
-      terms: {
-        corosync0: 'Corosync link0',
-        corosync1: 'Corosync link1',
-        migration: 'Migration',
-      } as Partial<Record<TrafficRole, string>>,
       ceph: 'Ceph',
       with: (network: string) => `with ${network}`,
       vlan: (id: number) => `VLAN ${id}`,
@@ -1187,7 +1174,7 @@ export const wizard = {
         noStorage: 'The server no longer reaches the storage: the VMs on it stop.',
         vmsOffline: 'The VMs on this server have no network.',
         noManagement: 'The web interface and SSH of this server cannot be reached.',
-        oneHeartbeat: 'The cluster goes on over the other heartbeat.',
+        oneHeartbeat: 'The cluster goes on over the other Corosync link.',
         noBackup: 'Backups of this server fail.',
         noMoving: 'VMs cannot be moved to or from this server.',
         oneNeighbour:
@@ -1268,17 +1255,13 @@ export const wizard = {
     tunnelsEnd: '.',
     exitNodes: (nodes: string) => ` Exit nodes: ${nodes} (route traffic out of the overlay).`,
     simpleNote: 'Each server gets its own isolated bridge; the gateway lives on the server itself.',
-    vnets: 'Networks of the VMs (VNets)',
     noVnets: 'No VNets yet — add one for each guest network.',
-    addVnet: 'Add VNet',
     vnetId: 'VNet ID',
-    vnetDescription: 'Description',
-    aliasPlaceholder: 'Servers',
     vni: 'VNI',
     vlanTag: 'VLAN tag',
-    subnetOptional: 'Subnet (optional)',
     gateway: 'Gateway',
     gatewayIpamOnly: 'Gateway (IPAM only)',
+    moreOf: (name: string) => `ID and gateway of ${name}`,
     removeVnetAria: (n: number) => `Remove VNet ${n}`,
   },
   backup: {

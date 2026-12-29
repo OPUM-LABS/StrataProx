@@ -11,13 +11,12 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-import { GuestVlans } from './GuestVlans.tsx';
 import { MoreBridges } from './MoreBridges.tsx';
-import { SdnNetworks } from './SdnNetworks.tsx';
+import { SdnZone } from './SdnZone.tsx';
 
 const parseBridge = zodParser(BridgeNameSchema);
 
-/** “VM networks”: set up once for the cluster with SDN, or on each server. */
+/** How VMs reach their networks: once for the cluster with SDN, or over bridges on each server. */
 export function VmNetworksSection() {
   const config = useProject((s) => s.config);
   const updateNetwork = useProject((s) => s.updateNetwork);
@@ -64,14 +63,7 @@ export function VmNetworksSection() {
           },
         ]}
       />
-      {network.stack === 'sdn' ? (
-        <SdnNetworks />
-      ) : (
-        <>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{n.linuxNote}</p>
-          <GuestVlans />
-        </>
-      )}
+      {network.stack === 'sdn' && <SdnZone />}
       <Field field="network.bridge" label={n.bridge} hint={n.bridgeHint} className="max-w-md">
         {(id, hint) => (
           <ValidatedInput

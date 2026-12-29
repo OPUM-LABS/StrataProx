@@ -151,7 +151,8 @@ function scoreOf(title: string, words: string, token: string, loose: boolean): n
 /** The entries that match every word of the query, best first; `[]` without a query. */
 export function search(entries: readonly SearchEntry[], query: string, limit = 40): SearchEntry[] {
   const folded = fold(query).trim();
-  const all = folded.split(/\s+/).filter(Boolean);
+  // An “&” as in a title says nothing by itself.
+  const all = folded.split(/\s+/).filter((w) => w !== '' && w !== '&');
   const telling = all.filter((w) => !FILLERS.has(w));
   const tokens = telling.length > 0 ? telling : all;
   if (tokens.length === 0) return [];
@@ -231,6 +232,12 @@ function wizardSections(config: ProjectConfig): Section[] {
       g('servers'),
       'servers number of servers add remove server name cluster name anzahl server hinzufügen entfernen name',
     ],
+    [
+      'servers',
+      'names',
+      (l) => MESSAGES[l].wizard.names.title,
+      'hostname naming names & addresses namen & adressen dns domain',
+    ],
     ...(config.cluster.deployment === 'cluster'
       ? ([
           [
@@ -271,27 +278,27 @@ function wizardSections(config: ProjectConfig): Section[] {
       g('disks'),
       'disks of the servers what is in each server nas san other disks server front bays inventory disk list disks der server andere disks liste',
     ],
-    ['network', 'ports', g('ports')],
-    [
-      'network',
-      'switch-ports',
-      g('switchPorts'),
-      'switch port patch cable plugged front kabel stecker belegung patchplan',
-    ],
     [
       'network',
       'networks',
       g('networks'),
       'ip plan ip-plan subnet subnetz layout vlan list vlan plan vlan-liste vlanliste vlan-plan vlanplan',
     ],
+    ['network', 'addresses', g('addresses'), 'ip plan ip-plan ip address adresse'],
+    [
+      'network',
+      'switch-ports',
+      g('switchPorts'),
+      'switch port patch cable plugged front kabel stecker belegung patchplan',
+    ],
+    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
+    ['network', 'ports', g('ports')],
     [
       'network',
       'vm-networks',
       g('vmNetworks'),
       'network stack netzwerk-stack sdn vnet zone new add vlan port group portgroup neues vlan',
     ],
-    ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
-    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     [
       'backup',
       'backup',

@@ -14,6 +14,8 @@ export interface SectionEntry {
   title: string;
   /** Starts folded, e.g. a plan step already done, until it is opened by hand. */
   startsFolded: boolean;
+  /** The heading it stands under on a page with several (`data-block`). */
+  block?: string;
 }
 
 interface State {
@@ -66,7 +68,10 @@ function publish() {
     .sort(([, a], [, b]) =>
       a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     )
-    .map(([id, { title, startsFolded }]) => ({ id, title, startsFolded }));
+    .map(([id, { title, startsFolded, el }]) => {
+      const block = el.closest<HTMLElement>('[data-block]')?.dataset.block;
+      return { id, title, startsFolded, ...(block && { block }) };
+    });
   set({ sections });
 }
 

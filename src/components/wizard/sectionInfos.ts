@@ -74,6 +74,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   ports: ({ network: n }) => [
     n.nicGroups.map(({ speed, count, rdma }) => [speed, count, rdma ?? false]),
     [n.nodePorts, n.portLayout, n.portSwitch],
+    [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
   ],
   networks: ({ network: n, storage: s }) => [
     [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
@@ -83,10 +84,9 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   'vm-networks': ({ network: n, backup: b }) => [
     ...[n.stack, n.sdn, n.guestVlans, b.features.vlanAwareBridges],
   ],
-  names: ({ network: n, backup: b, cluster: x, storage: s }) => [
-    [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
+  names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
+  addresses: ({ network: n, backup: b, cluster: x, storage: s }) => [
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],
-    [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
     [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses],
   ],
   oob: (c) => c.network.oob,
@@ -154,10 +154,10 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
 
 /** Where each section stands, in the order of the page. */
 const PLACE: [WizardStep, string[]][] = [
-  ['servers', ['purpose', 'servers', 'quorum']],
+  ['servers', ['purpose', 'servers', 'names', 'quorum']],
   ['cluster', ['compute', 'load', 'licensing']],
   ['storage', ['storage', 'disks']],
-  ['network', [...['ports', 'switch-ports', 'networks', 'vm-networks', 'names', 'oob']]],
+  ['network', [...['networks', 'addresses', 'switch-ports', 'oob', 'ports', 'vm-networks']]],
   ['backup', ['backup', 'retention']],
   ['rooms', ['rooms', 'power']],
   ['operations', ['admins', 'alerts', 'security', 'monitoring', 'manager', 'operate']],
@@ -312,9 +312,12 @@ export function sectionInfos(
       network.stack === 'sdn'
         ? s.vnets(`SDN · ${network.sdn.zoneType.toUpperCase()}`, network.sdn.vnets.length)
         : 'Linux bridge',
-    names: s.hosts(
+    names: join(
       nodes.length > 1 ? `${nodes[0]!.hostname} … ${nodes.at(-1)!.hostname}` : nodes[0]!.hostname,
-      addressRange(config, plan, 'management') ?? '',
+      network.addressing.domain,
+    ),
+    addresses: join(
+      `${w.names.servers}: ${addressRange(config, plan, 'management') ?? s.notGiven}`,
     ),
     storage: join(
       mainStorageLabel(config, t),

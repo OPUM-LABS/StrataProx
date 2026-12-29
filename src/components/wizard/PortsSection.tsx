@@ -1,7 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { storageNetwork } from '../../engine/switchFailure.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { nicsByServer } from '../../engine/perServer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { scrollBehavior } from '../../lib/scroll.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, isHomelab } from '../../model/derive.ts';
 import {
@@ -19,10 +22,13 @@ import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
+import { NicNames } from './NicNames.tsx';
 import { OwnPorts } from './OwnPorts.tsx';
 import { PortPicture } from './PortPicture.tsx';
 import { PortsTable } from './PortsTable.tsx';
 import { useNetworkTable } from './useNetworkTable.ts';
+import { nicNamesGiven } from './sectionInfos.ts';
+import { StorageTraffic } from './StorageTraffic.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 /** Ports slower than this have no RDMA, so nobody is asked. */
@@ -44,7 +50,21 @@ export function PortsSection() {
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
+  const given = nicNamesGiven(network);
   const locale = useLocale();
+  const plan = useNetworkPlan();
+  const storageOn = storageNetwork(config, plan);
+  const storage = [
+    plan.mesh
+      ? g.outcome.fullMesh
+      : storageOn.links.length === 0
+        ? g.summary.none
+        : storageOn.shared
+          ? g.summary.sharedNetwork
+          : g.summary.ownNetwork,
+    ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
+  ].join(' · ');
+
   const table = useNetworkTable();
   const [host, setHost] = useState<string | null>(null);
   const arrange = (of: string) => {
@@ -151,6 +171,24 @@ export function PortsSection() {
       <OwnPorts />
 
       <PortPicture host={host} onHost={setHost} />
+      <Fold
+        title={t.wizard.nicNames.title}
+        text={given > 0 ? g.summary.namesGiven(given) : g.summary.namesAuto}
+      >
+        <NicNames />
+        {/* What stands there is how the servers are; new names need a restart of each. */}
+        {config.meta.running && (
+          <p className="mt-3 text-sm">
+            {t.guided.nics.short}{' '}
+            <a
+              href={toHash({ view: 'nic-names' })}
+              className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+            >
+              {t.guided.nics.open}
+            </a>
+          </p>
+        )}
+      </Fold>
     </>
   );
   return (
@@ -168,6 +206,9 @@ export function PortsSection() {
           {settings}
         </Fold>
       )}
+      <Fold title={t.storage.step.networkTitle} text={storage}>
+        <StorageTraffic />
+      </Fold>
       <Outcomes items={outcomes.ports} />
     </FormSection>
   );

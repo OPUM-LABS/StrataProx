@@ -1,56 +1,44 @@
-import { storageNetwork } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { NetworkSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
-import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkTable } from './NetworkTable.tsx';
+import { AddVmNetwork } from './VmNetworkRows.tsx';
 import { RouterQuestion } from './RouterQuestion.tsx';
-import { StorageTraffic } from './StorageTraffic.tsx';
-import { useAsItRuns } from './useNetworkTable.ts';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
 
-/** “Networks”: which ones the servers have and the port each runs on; how, only when asked. */
+/** “Networks”: all of them in one table, and below who routes between them. */
 export function NetworksSection() {
   const t = useT();
   const config = useProject((s) => s.config);
   const updateAddressing = useProject((s) => s.updateAddressing);
   const plan = useNetworkPlan();
-  // The table above says what most come for.
-  const runs = useAsItRuns();
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const a = config.network.addressing;
-  const storageOn = storageNetwork(config, plan);
-  const storage = [
-    plan.mesh
-      ? g.outcome.fullMesh
-      : storageOn.links.length === 0
-        ? g.summary.none
-        : storageOn.shared
-          ? g.summary.sharedNetwork
-          : g.summary.ownNetwork,
-    ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
-  ].join(' · ');
-
   return (
     <FormSection
       id="networks"
-      {...(runs && { startsFolded: true })}
       title={g.titles.networks}
       question={g.questions.networks}
       terms={plan.derived.isCluster ? ['corosync', 'vlan', 'fullMesh', 'jumbo'] : ['vlan', 'jumbo']}
     >
-      <SubPanel title={t.wizard.ipPlan.networks} field="network.addressing.networks">
-        <PanelRow cols={1} note={n.vlanTableNote}>
+      <SubPanel
+        title={t.wizard.ipPlan.networks}
+        field="network.addressing.networks"
+        meta={<AddVmNetwork />}
+      >
+        <PanelRow cols={1} note={`${n.vlanTableNote} ${t.wizard.router.networksNote}`}>
           <NetworkTable />
         </PanelRow>
+      </SubPanel>
+      <RouterQuestion>
         <PanelRow>
           <Field label={n.gateway} field="network.addressing.gateway">
             {(id) => (
@@ -81,11 +69,7 @@ export function NetworksSection() {
             )}
           </Field>
         </PanelRow>
-      </SubPanel>
-      <RouterQuestion />
-      <Fold title={t.storage.step.networkTitle} text={storage}>
-        <StorageTraffic />
-      </Fold>
+      </RouterQuestion>
     </FormSection>
   );
 }

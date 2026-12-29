@@ -123,6 +123,8 @@ function Ports({
   const setLayout = (layout: PortLink[] | undefined) => save(layout, node);
   const t = useT();
   const s = t.wizard.portLayout;
+  /** As everywhere else: one name for a network. */
+  const roleName = t.common.labels.trafficRole;
   const drawn = useMemo(() => portLanes(config, plan), [config, plan]);
   const { cards } = drawn;
   const goesTo = useSwitchPorts(node);
@@ -158,7 +160,7 @@ function Ports({
     setMoved({ id, text });
   };
   const putNetwork = (role: TrafficRole, to: PortCard) =>
-    apply(moveNetwork(config, role, to.ref), role, s.moved(s.lanes.names[role], nameOf(to)));
+    apply(moveNetwork(config, role, to.ref), role, s.moved(roleName[role], nameOf(to)));
   const putPort = (ref: string, to: PortCard | null) => {
     const nic = plan.nics.find((n) => n.ref === ref)!;
     apply(movePort(config, ref, to?.ref ?? null), ref, s.moved(nic.name, to ? nameOf(to) : s.alone)); // prettier-ignore
@@ -182,7 +184,7 @@ function Ports({
       .filter((a) => a.movable)
       .flatMap(
         (a) =>
-        ways(a.role).map((w) => ({ ...w, key: `${a.role} ${w.key}`, label: s.lanes.only(s.lanes.names[a.role], w.label) })), // prettier-ignore
+        ways(a.role).map((w) => ({ ...w, key: `${a.role} ${w.key}`, label: s.lanes.only(roleName[a.role], w.label) })), // prettier-ignore
       ),
   ];
   const ways = (role: TrafficRole): (MenuItem & { label: string })[] =>
@@ -282,19 +284,18 @@ function Ports({
   const pulled = pulling ? out : NONE;
   const effects = pullEffects(drawn, pulled);
   const nameOfLane = (l: PortLane) =>
-    l.role === null ? l.bridge! : l.ceph ? s.lanes.ceph : s.lanes.names[l.role];
+    l.role === null ? l.bridge! : l.ceph ? s.lanes.ceph : roleName[l.role];
   /** What else is in the network of this lane; Ceph once, as long as both of its networks are there. */
   const alsoIn = (l: PortLane) => {
     const roles = l.also.map((a) => a.role).filter((r) => !(l.ceph && r === 'cephCluster'));
     const both = roles.includes('cephPublic') && roles.includes('cephCluster');
     return roles
       .filter((r) => !(both && r === 'cephCluster'))
-      .map((r) => (both && r === 'cephPublic' ? s.lanes.ceph : s.lanes.names[r]))
+      .map((r) => (both && r === 'cephPublic' ? s.lanes.ceph : roleName[r]))
       .join(', ');
   };
   const below = (l: PortLane) =>
     [
-      l.role && s.lanes.terms[l.role],
       alsoIn(l) && s.lanes.with(alsoIn(l)),
       l.role === null &&
         (config.network.bridges?.find((x) => x.name === l.bridge)?.note ||

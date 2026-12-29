@@ -349,27 +349,27 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   },
   {
     field: 'network.naming.pattern',
-    step: 'network',
+    step: 'servers',
     label: (t) => t.wizard.names.patternLabel,
     words: 'hostname server name naming convention namenskonvention',
   },
   {
     field: 'network.naming.devices',
-    step: 'network',
+    step: 'servers',
     label: (t) => t.wizard.names.devices,
     words:
       'device name gerätename switch nas san ups usv backup label rename umbenennen kürzel type',
   },
   {
     field: 'network.naming.start',
-    step: 'network',
+    step: 'servers',
     label: (t) => t.wizard.names.start,
     words: 'hostname number nummer',
     via: 'network.naming.pattern',
   },
   {
     field: 'network.addressing.domain',
-    step: 'network',
+    step: 'servers',
     label: (t) => t.wizard.network.dnsDomain,
     words: 'dns fqdn',
   },

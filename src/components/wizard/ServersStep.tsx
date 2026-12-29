@@ -1,16 +1,18 @@
 import { useProject } from '../../store/projectStore.ts';
 import { QuietContext } from '../ui/short.ts';
 import { BasicsSection } from './BasicsSection.tsx';
+import { NamesSection } from './NamesSection.tsx';
 import { ServersSection } from './ServersSection.tsx';
 import { VotesSection } from './VotesSection.tsx';
 
-/** The first step of every project: what it is for, which servers there are, and who decides. */
+/** The first step of every project: what it is for, which servers there are, what they are called, and who decides. */
 export function ServersStep() {
   const isCluster = useProject((s) => s.config.cluster.deployment === 'cluster');
   return (
     <QuietContext value={true}>
       <BasicsSection />
       <ServersSection />
+      <NamesSection />
       {isCluster && <VotesSection />}
     </QuietContext>
   );

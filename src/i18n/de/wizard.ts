@@ -327,8 +327,8 @@ export const wizard: Translation<typeof en> = {
     virtualGuide: 'Virtuelle Umgebungen',
   },
   names: {
-    title: 'Namen & Adressen',
-    question: 'Wie heissen Server und Geräte, und welche Adressen bekommen sie?',
+    title: 'Namen',
+    question: 'Wie heissen die Server und die anderen Geräte?',
     patternLabel: 'Namensmuster',
     legend:
       '# ist die Nummer, ein # pro Stelle: ### ergibt 001. {room} ist der Name des Raums. Server werden über alle Räume durchnummeriert.',
@@ -336,13 +336,12 @@ export const wizard: Translation<typeof en> = {
     startHint: 'Zum Beispiel 5, wenn 1 bis 4 anderswo schon vergeben sind.',
     examples: 'Beispiele:',
     servers: 'Server',
-    own: 'Server mit anderem Namen',
-    ownNote: 'Leer = der Name aus dem Muster.',
+    ownNote: 'Einen anderen Namen bekommt ein einzelner Server in der Liste oben, mit dem Stift.',
     server: (n) => `Server ${n}`,
     ownAria: (n) => `Eigener Name von Server ${n}`,
     devices: 'Namen der anderen Geräte',
     devicesHow:
-      'Tipp für jedes einen Namen ein. Leer = der graue aus dem Muster, oder keiner. Auch im Diagramm und in den Racks geht es: Klick dort ein Gerät an.',
+      'Tipp für jedes einen Namen ein. Manche kommen erst später in der Planung dazu, zum Beispiel ein NAS. Leer = der graue aus dem Muster, oder keiner. Auch im Diagramm und in den Racks geht es: Klick dort ein Gerät an.',
     noName: 'kein Name',
     nameOf: (device) => `Name von ${device}`,
     name: 'Name',
@@ -392,11 +391,10 @@ export const wizard: Translation<typeof en> = {
       'Aus dem Cluster gelesen: Diese zählen nicht vom ersten Server an hoch. Dokumente und Befehle verwenden sie.',
   },
   ipPlan: {
-    networks: 'Netze der Server',
+    networks: 'Alle Netze',
     table: {
-      runsOn: 'Läuft über',
-      mesh: 'die Kabel zwischen den Servern',
-      noPort: 'keinen Port',
+      groups: { servers: 'Server', vms: 'VMs', oob: 'Fernwartung' },
+      vlanOrTag: 'VLAN / Tag',
       remove: (network) => `Das Netz ${network} entfernen`,
       usesOf: 'nutzt das Netz von',
       usesAria: (traffic) => `Netz, das ${traffic} nutzt`,
@@ -408,19 +406,13 @@ export const wizard: Translation<typeof en> = {
         mesh: (other) => `Im Netz von ${other}, über die Kabel zwischen den Servern.`,
         noPort: (other) => `Im Netz von ${other}: Es ist kein weiterer schneller Port frei.`,
       },
-      tagged: 'getaggt',
-      untagged: 'ungetaggt',
-      port: (vlan) => `eigener Port; der Switch legt ihn ins VLAN ${vlan}`,
-      ownPort: 'eigener Port, ungetaggt',
       sameWire: (other) =>
         `${other} ist ungetaggt auf demselben Port. Ein Port trägt nur ein ungetaggtes Netz, darum würden diese Adressen weggelassen.`,
       sameVlan: (other, vlan) =>
         `${other} ist auch im VLAN ${vlan}. Zwei Netze brauchen zwei VLANs.`,
       useVlan: (vlan) => `VLAN ${vlan} nehmen`,
       share: (other) => `Das Netz von ${other} nutzen`,
-      unused: (links) => `Trägt nichts: ${links}`,
     },
-    vnetsDefine: 'Durch die VNets festgelegt',
     servers: 'Server',
     devices: 'Adressen anderer Geräte',
     suggestionNote:
@@ -438,7 +430,6 @@ export const wizard: Translation<typeof en> = {
     bridgeHint: 'Üblich ist vmbr0. Ändere ihn nur, wenn sie auf deinen Servern anders heisst.',
     bridgePlain: 'eine Bridge pro VLAN',
     bridgeAware: 'eine Bridge für alle VLANs',
-    linuxNote: 'Das Netz der VMs steht in der Tabelle oben, unter „Netze“.',
     portsTitle: 'Ports jedes Servers',
     nicsDescription: 'Eine Zeile pro Geschwindigkeit. Alle Server gelten als gleich.',
     nicCountAria: (row) => `Anzahl Ports in Zeile ${row}`,
@@ -471,6 +462,8 @@ export const wizard: Translation<typeof en> = {
     oobSharedDescription:
       'In einem eigenen VLAN. Kein zusätzlicher Switch, aber fällt einer aus, ist auch die Konsole seiner Server weg.',
     oobNone: 'Nicht geplant',
+    oobPlan: 'Planen',
+    oobNetwork: 'BMC',
     oobNoneDescription: 'Ein Server ohne Netzwerk lässt sich dann nur vor Ort reparieren.',
     oobOwn: 'Wie auf den Servern:',
     oobCount: 'Zählen wie die Server',
@@ -478,11 +471,15 @@ export const wizard: Translation<typeof en> = {
     oobSubnetHint:
       'Jeder endet auf dieselbe Nummer wie sein Server; andere Geräte nehmen freie Nummern ab .2.',
     oobVlan: 'VLAN-ID',
-    oobVlanHint: 'Leer = ungetaggt.',
     switchCount: 'Anzahl Switches',
     switchCountHint:
       'Die Server gehen an die ersten zwei, damit einer ausfallen darf. Was an einen anderen geht, wählst du unter Server-Ports.',
-    stackLabel: 'Wo werden sie eingerichtet?',
+    stackLabel: 'Wie erreichen VMs ihre Netze?',
+    blocks: {
+      plan: { title: 'Plan', text: 'Netze und Adressen, bevor etwas eingerichtet wird' },
+      switches: { title: 'Switches', text: 'Bereit, bevor ein Server eingesteckt wird' },
+      servers: { title: 'Server', text: 'Ihre Ports und die VMs darauf' },
+    },
     linuxLabel: 'Auf jedem Server (Linux-Bridges)',
     linuxDescription: 'Einfach, und genug für einen einzelnen Server.',
     sdnLabel: 'Einmal für den Cluster (Proxmox SDN)',
@@ -495,8 +492,11 @@ export const wizard: Translation<typeof en> = {
     dnsServer: 'DNS-Server',
     dnsDomain: 'DNS-Domain',
     dnsDomainHint: 'home.arpa ist für Heimnetze reserviert (RFC 8375).',
-    firstHost: 'Adresse des ersten Servers',
-    firstHostHint: (range) => `Die Adressen der Server enden in jedem Netz auf ${range}.`,
+    firstHost: 'Erste Adresse',
+    firstHostWrong: (from, to) =>
+      `Gib eine Adresse aus dem Management-Netz ein, von ${from} bis ${to}`,
+    firstHostHint: (range) =>
+      `Von dort wird hochgezählt: Die Server enden in jedem Netz auf ${range}.`,
     colTraffic: 'Netz',
     colVlanId: 'VLAN-ID',
     oneCorosync: 'Corosync läuft nur über einen Link.',
@@ -510,9 +510,11 @@ export const wizard: Translation<typeof en> = {
   },
   guide: {
     intro: {
-      servers: 'Wofür es ist, welche Server es gibt und wie viele Stimmen der Cluster braucht.',
+      servers:
+        'Wofür es ist, welche Server es gibt, wie sie heissen und wie viele Stimmen der Cluster braucht.',
       cluster: 'Was in den Servern steckt, ob alles darauf passt und welche Lizenzen es braucht.',
-      network: 'Die Ports der Server, die Switches, in denen sie stecken, und die Netze darauf.',
+      network:
+        'Zuerst der Plan mit Netzen und Adressen, dann die Switches, dann die Ports der Server.',
       storage: 'Welche Speicher es gibt und welche Disks in den Servern stecken.',
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
       rooms: 'Wo alles steht, in welchem Rack, und was ohne Strom passiert.',
@@ -676,7 +678,6 @@ export const wizard: Translation<typeof en> = {
       rest: 'Alles, was hier nicht steht, ist so, wie StrataProx es vorschlägt.',
     },
     summary: {
-      hosts: (first, range) => `${first} · Adressen ${range}`,
       networks: (n) => (n === 1 ? '1 Netz' : `${n} Netze`),
       none: 'keine',
       notGiven: 'noch nicht angegeben',
@@ -732,8 +733,9 @@ export const wizard: Translation<typeof en> = {
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
-      vmNetworks: 'VM-Netze',
+      vmNetworks: 'Netze für VMs',
       networks: 'Netze',
+      addresses: 'Adressen',
       purpose: 'Grundlagen',
       servers: 'Server',
       quorum: 'Stimmen',
@@ -751,11 +753,14 @@ export const wizard: Translation<typeof en> = {
       security: 'Schutz',
       monitoring: 'Monitoring',
       manager: 'Datacenter Manager',
-      switchPorts: 'Switches',
+      switchPorts: 'Switches & Kabel',
     },
     questions: {
-      vmNetworks: 'Welche Netze können die VMs nutzen?',
-      networks: 'Welche Netze haben die Server?',
+      vmNetworks:
+        'Wie kommen sie auf die Server? Einmal entschieden; die Netze selbst stehen in der Tabelle unter „Plan“.',
+      networks:
+        'Welche Netze gibt es, mit welchem VLAN und Subnetz, und wer routet zwischen ihnen?',
+      addresses: 'Welche Adresse bekommt jeder Server und jedes Gerät?',
       servers: 'Wie viele Proxmox-Server?',
       ports: 'Welche Ports haben die Server, und was trägt jeder?',
       switchPorts: 'Welche Switches gibt es, und was steckt wo?',
@@ -993,12 +998,10 @@ export const wizard: Translation<typeof en> = {
   },
   guestVlans: {
     title: 'Weitere Netze für VMs',
-    text: 'Jedes ist ein VLAN auf der Bridge der Gäste, wie eine Portgruppe in VMware. Die Server bleiben, wie sie sind; die Switch-Ports lassen das VLAN durch, und ein Gast bekommt es als Netz.',
-    add: 'Ein Netz hinzufügen',
+    add: 'Netz für VMs hinzufügen',
+    subnetOpen: 'optional',
     name: 'Name',
     namePlaceholder: 'z. B. Helpdesk',
-    vlan: 'VLAN-ID',
-    subnet: 'Subnetz (optional)',
     remove: (name) => `Das Netz ${name} entfernen`,
     taken: 'Dieses VLAN hat schon etwas anderes',
     vlanNeeded: 'Eine Zahl von 1 bis 4094',
@@ -1026,7 +1029,10 @@ export const wizard: Translation<typeof en> = {
     inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
   },
   router: {
-    title: 'Was verbindet die Netze?',
+    title: 'Wer routet zwischen den Netzen?',
+    column: 'Geroutet von',
+    open: 'noch offen',
+    say: 'Angeben, wer routet',
     text: 'Was den Verkehr zwischen den Netzen und ins Internet weitergibt. StrataProx zeigt, was davon abhängt; die Regeln bleiben im Gerät selbst.',
     kinds: {
       router: {
@@ -1038,7 +1044,7 @@ export const wizard: Translation<typeof en> = {
         text: 'Sie entscheidet, was von einem Netz ins andere darf, zum Beispiel OPNsense, pfSense oder ein UniFi-Gateway.',
       },
       switch: {
-        label: 'Der Switch',
+        label: 'Ein Layer-3-Switch',
         text: 'Ein Switch, der routet (Layer 3): schnell, aber er filtert wenig.',
       },
     },
@@ -1063,18 +1069,16 @@ export const wizard: Translation<typeof en> = {
     which: (n) => (n === 0 ? 'Welche VM ist es?' : 'Welche ist die zweite?'),
     whichHint: 'Dann werden ihr Server und ihr Start bei jeder Auslesung geprüft.',
     noGuest: 'Nicht gewählt',
-    networks: 'Welchen Weg nimmt jedes Netz?',
     networksNote:
       'Netze von Speicher, Ceph und Corosync stehen nicht hier: Sie sollten unter sich bleiben.',
     by: {
       router: 'Internet-Router',
       firewall: 'Firewall',
-      switch: 'Der Switch',
-      none: 'Keinen: Es bleibt für sich',
+      switch: 'Layer-3-Switch',
+      none: 'Nicht geroutet',
     },
     bySdn: 'Die Server selbst (SDN-Zone)',
-    wayOf: (network) => `Weg von ${network}`,
-    vlan: (id) => `VLAN ${id}`,
+    wayOf: (network) => `Wer routet ${network}`,
   },
   portTable: {
     free: 'Frei',
@@ -1127,22 +1131,6 @@ export const wizard: Translation<typeof en> = {
     lanes: {
       assumed:
         'An welchem Switch jedes Kabel steckt, ist angenommen: Die Server sagen es nicht. Trag es unter Switches ein, bevor du dich darauf verlässt.',
-      names: {
-        vm: 'VMs',
-        management: 'Management',
-        corosync0: 'Lebenszeichen 1',
-        corosync1: 'Lebenszeichen 2',
-        storage: 'Speicher',
-        cephPublic: 'Ceph öffentlich',
-        cephCluster: 'Ceph intern',
-        migration: 'VMs verschieben',
-        backup: 'Backups',
-      },
-      terms: {
-        corosync0: 'Corosync link0',
-        corosync1: 'Corosync link1',
-        migration: 'Migration',
-      },
       ceph: 'Ceph',
       with: (network) => `mit ${network}`,
       vlan: (id) => `VLAN ${id}`,
@@ -1172,7 +1160,7 @@ export const wizard: Translation<typeof en> = {
         noStorage: 'Der Server erreicht den Speicher nicht mehr: Die VMs darauf stehen.',
         vmsOffline: 'Die VMs auf diesem Server haben kein Netz.',
         noManagement: 'Weboberfläche und SSH dieses Servers sind nicht erreichbar.',
-        oneHeartbeat: 'Der Cluster läuft über das andere Lebenszeichen weiter.',
+        oneHeartbeat: 'Der Cluster läuft über den anderen Corosync-Link weiter.',
         noBackup: 'Backups dieses Servers schlagen fehl.',
         noMoving: 'VMs lassen sich nicht auf diesen Server oder von ihm weg verschieben.',
         oneNeighbour:
@@ -1254,17 +1242,13 @@ export const wizard: Translation<typeof en> = {
     exitNodes: (nodes) => ` Exit-Knoten: ${nodes} (leiten Verkehr aus dem Overlay heraus).`,
     simpleNote:
       'Jeder Server erhält eine eigene isolierte Bridge; das Gateway liegt auf dem Server selbst.',
-    vnets: 'Netze der VMs (VNets)',
     noVnets: 'Noch keine VNets — für jedes Gastnetz eines hinzufügen.',
-    addVnet: 'VNet hinzufügen',
     vnetId: 'VNet-ID',
-    vnetDescription: 'Beschreibung',
-    aliasPlaceholder: 'Server',
     vni: 'VNI',
     vlanTag: 'VLAN-Tag',
-    subnetOptional: 'Subnetz (optional)',
     gateway: 'Gateway',
     gatewayIpamOnly: 'Gateway (nur IPAM)',
+    moreOf: (name) => `ID und Gateway von ${name}`,
     removeVnetAria: (n) => `VNet ${n} entfernen`,
   },
   backup: {

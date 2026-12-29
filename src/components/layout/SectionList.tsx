@@ -39,10 +39,15 @@ export function SectionList({ label }: { label: string }) {
       aria-label={t.common.sections.list(label)}
       className="mt-1 mb-2 ml-6.5 hidden flex-col border-l border-slate-300 lg:flex dark:border-slate-700"
     >
-      {sections.map((s) => {
+      {sections.map((s, i) => {
         const active = s.id === current;
         return (
           <li key={s.id}>
+            {s.block && s.block !== sections[i - 1]?.block && (
+              <span className="block pt-1.5 pb-0.5 pl-3 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {s.block}
+              </span>
+            )}
             <button
               type="button"
               aria-current={active ? 'location' : undefined}
