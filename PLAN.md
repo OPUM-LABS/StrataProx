@@ -1126,6 +1126,11 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Time servers from the import to the backup server.** The collector reads the names of the servers
+  chrony is told to ask (`time_servers`, no keys); those of Debian do not count as entered. An import
+  takes them over and says when the servers differ, a single server is compared and taken over like the
+  DNS server, and the check after the setup says which ones are missing. The script of the backup
+  server enters them too, not on the offsite copy. What chrony is told already is left as it is.
 - ✅ **The last three leftovers of the test rounds.** A UPS somebody said something about stays when the
   last server leaves its room, with its rack, name and place (`engine/upsKept.ts`); the design check
   says that nothing hangs on it (`power.ups-idle`). Time servers can be entered beside the DNS server

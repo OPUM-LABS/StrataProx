@@ -115,6 +115,7 @@ export const script = {
     dnsRight: '= The DNS server %s is set',
     dnsManaged:
       '! The DNS server is not %s. Another program writes /etc/resolv.conf on this server: set it there.',
+    timeRight: '= chrony asks these time servers already',
     timeLater: 'i chrony did not take it over now; it does at the next start.',
     settled: 'The settings are as planned.',
     stillOpen: 'i Still open: %s. To make up for it, run this script again.',

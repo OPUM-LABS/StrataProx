@@ -22,6 +22,8 @@ import {
 } from '../model/schema.ts';
 import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
 import { pathedSans } from '../model/inactive.ts';
+import { MAX_TIME_SERVERS } from '../model/schema.ts';
+import { timeServersOf } from './timeServers.ts';
 import { withChannels } from './notifications.ts';
 import { z } from 'zod';
 import { BackupSchema, CephSchema, PbsNamespaceSchema } from '../model/schema.ts';
@@ -638,6 +640,7 @@ class Importer {
       firstHostId: first.network.addressing.firstHostId,
       gateway: first.network.addressing.gateway,
       dnsServer: first.network.addressing.dnsServer,
+      ...this.time(),
       vlans: first.network.addressing.vlans,
     };
     this.nodes.forEach((n, i) => {
@@ -1066,6 +1069,22 @@ class Importer {
       t.zfsPool(name, zfs.disksPerNode, this.num(tb), t.layouts[pool.layout]),
       to,
     );
+  }
+
+  /** The time servers any of them asks; those that differ are named. */
+  private time(): { timeServers?: string[] } {
+    const { t } = this;
+    const to = { step: 'network', field: 'network.addressing.timeServers' } as const;
+    const read = this.nodes.flatMap((n) => (n.setup?.facts.timeServers ? [n.setup.facts] : []));
+    const all = [...new Set(read.flatMap(timeServersOf))];
+    if (read.length === 0) return {};
+    if (all.length === 0) {
+      this.add('found', 'network', t.timeDebian, to);
+      return {};
+    }
+    const alike = read.every((f) => all.every((x) => timeServersOf(f).includes(x)));
+    this.add(alike ? 'found' : 'unclear', 'network', (alike ? t.time : t.timeDiffers)(all.join(', ')), to); // prettier-ignore
+    return { timeServers: all.slice(0, MAX_TIME_SERVERS) };
   }
 
   // ------------------------------------------------------------------- network

@@ -8,7 +8,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, renderFrr, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
-import { TIME_FILE, timeServers, timeSources } from './timeServers.ts';
+import { asksAlready, TIME_FILE, timeServers, timeSources } from './timeServers.ts';
 
 /**
  * Per-server setup script (PLAN.md v1.2 item 6).
@@ -290,7 +290,11 @@ export function renderSetupScript(
     covers.push('repos.time-servers');
     out.push(
       ...section(t.sections.time),
+      `if [ ! -f ${TIME_FILE} ] && ${asksAlready(config)}; then`,
+      `  ${msg(m.timeRight)}`,
+      'else',
       ...heredoc(TIME_FILE, timeSources(config)),
+      'fi',
       `if pending ${TIME_FILE}; then run chronyc reload sources || ${msg(m.timeLater)}; fi`,
     );
   } else

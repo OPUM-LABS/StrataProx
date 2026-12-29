@@ -225,6 +225,13 @@ log_servers() {
     sed -nE 's/.*omfwd.*[Tt]arget="([^"]+)".*/\\1/p; s/^[^#"]*[[:space:]]@@?(\\([^)]*\\))?([A-Za-z0-9.-]+).*/\\2/p' | sort -u)"
 }
 
+# Which time servers chrony is told to ask: only their names, not the keys that can stand there.
+time_servers() {
+  [ -r "$ROOT/etc/chrony/chrony.conf" ] || { echo null; return; }
+  s "$(sed -nE 's/^[[:space:]]*(server|pool|peer)[[:space:]]+([A-Za-z0-9.:-]+).*/\\2/p' \\
+    "$ROOT"/etc/chrony/chrony.conf "$ROOT"/etc/chrony/sources.d/*.sources "$ROOT"/etc/chrony/conf.d/*.conf 2>/dev/null)"
+}
+
 # What certificate the web interface shows: Proxmox VE's own, one from ACME, or an uploaded one.
 certificate() {
   local d="$ROOT/etc/pve/nodes/$HOST"
@@ -1113,7 +1120,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*' | sed 's#://[^/@ ]*@#://#g')"
   printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"
   printf '"subscription":%s,' "$(s "$(run pvesubscription get | grep -E '^ *(status|level|productname|nextduedate):')")"
-  printf '"timeSync":%s,' "$(text chronyc tracking)"
+  printf '"timeSync":%s,"timeServers":%s,' "$(text chronyc tracking)" "$(time_servers)"
   printf '"certificate":%s,"logServers":%s,' "$(certificate)" "$(log_servers)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
   printf '"updates":%s,' "$(updates)"

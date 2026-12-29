@@ -30,6 +30,7 @@ export const inventory = {
   hostIdOutOfRange: (cidr: string) =>
     `The address ${cidr} does not fit the plan’s numbering (first server’s host number 1–${254 - 32}); the first address stays as planned.`,
   gateway: (plan: string, server: string) => `Gateway: ${plan} → ${server}`,
+  timeServers: (plan: string, server: string) => `Time servers: ${plan} → ${server}`,
   dns: (plan: string, server: string) => `DNS server: ${plan} → ${server}`,
   compute: (cores: number | string, ram: number | string) => `${cores} cores · ${ram} GB RAM`,
   computeChange: (plan: string, server: string) =>

@@ -205,7 +205,7 @@ export const checklist: Translation<typeof en> = {
   'repos.time-servers': {
     title: 'Zeitserver eintragen',
     detail: (servers, pbs) =>
-      `chrony fragt zuerst ${servers}. Die Zeitserver von Debian im Internet bleiben als Reserve.${pbs ? ' Der Backup-Server braucht dieselbe Zeit: Mach dort dasselbe.' : ''}`,
+      `chrony fragt zuerst ${servers}. Die Zeitserver von Debian im Internet bleiben als Reserve.${pbs ? ' Der Backup-Server braucht dieselbe Zeit: Sein eigenes Skript trägt sie dort ein, oder du machst dort dasselbe von Hand.' : ''}`,
   },
   'repos.time': {
     title: 'Zeitsynchronisation prüfen',

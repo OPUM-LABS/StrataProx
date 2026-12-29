@@ -103,6 +103,10 @@ export const clusterImport = {
   moreCorosync: (n: number) => `Corosync has ${n} links; the plan shows the first two.`,
   noCephNetwork:
     'The networks of Ceph. This file comes from an older script; run the current one, or enter them.',
+  time: (list: string) => `Time servers: ${list}`,
+  timeDebian: 'The servers get the time from those of Debian, on the internet',
+  timeDiffers: (list: string) =>
+    `Not every server asks the same time servers. The plan has all of them: ${list}`,
   storageRouted: (ips: string) =>
     `The storage (${ips}) is in none of the servers’ networks, so it is reached through a router. The plan expects a storage network.`,
   migrationMoved:

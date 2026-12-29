@@ -1,3 +1,4 @@
+import { timeServers } from './timeServers.ts';
 import { hasBackup, usesPbs } from '../model/backupTargets.ts';
 import type { HelpId } from './lineHelp.ts';
 import type { WizardStep } from '../lib/routes.ts';
@@ -460,6 +461,17 @@ export function verifyServers(
       });
 
     // Time and repository.
+    const time = timeServers(config);
+    if (time.length > 0 && f.timeServers) {
+      const missing = time.filter((x) => !f.timeServers!.includes(x));
+      if (missing.length === 0)
+        add(lines, key('repos.time-servers'), 'pass', t.timeServers(time.join(', ')));
+      else
+        add(lines, key('repos.time-servers'), 'fail', t.timeServersWrong(missing.join(', ')), {
+          step: 'network',
+          field: 'network.addressing.timeServers',
+        });
+    }
     if (live.timeSynced === null) add(lines, key('repos.time'), 'unknown', t.timeUnknown);
     else
       add(

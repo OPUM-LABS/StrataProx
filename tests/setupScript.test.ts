@@ -290,6 +290,17 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     expect(existsSync(file)).toBe(true);
     exec(['--apply', '--yes', '--force']);
     expect(existsSync(file)).toBe(false);
+    // Of a server that was there before: chrony is told already.
+    config.network.addressing.timeServers = ['192.0.2.53'];
+    writeFileSync(
+      join(root, 'setup.sh'),
+      script(config).code.replaceAll(' /etc/', ` ${root}/etc/`),
+    );
+    writeFileSync(join(root, 'etc/chrony/chrony.conf'), 'pool 192.0.2.53 iburst\n');
+    expect(exec(['--apply', '--yes', '--force']).stdout).toContain(
+      'chrony asks these time servers already',
+    );
+    expect(existsSync(file)).toBe(false);
   });
 
   it('keeps refused updates open, also in the next dry run', () => {

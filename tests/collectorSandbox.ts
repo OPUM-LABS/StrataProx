@@ -185,6 +185,10 @@ export function runCollectorSandbox(
       ].join('\n'),
     );
     put('etc/resolv.conf', 'search lab.example.com\nnameserver 10.10.10.1\n');
+    // The last line has no end; a key is only a number here, and stays on the server all the same.
+    put('etc/chrony/chrony.conf', '# server 192.0.2.9\npool 2.debian.pool.ntp.org iburst\nkeyfile /etc/chrony/chrony.keys\nserver 192.0.2.53 iburst key 47110815'); // prettier-ignore
+    put('etc/chrony/sources.d/own.sources', 'server ntp.example.com iburst\n');
+    put('etc/chrony/chrony.keys', '47110815 SHA256 S3cret\n');
     put('etc/hosts', '127.0.0.1 localhost\n10.10.10.11 pve1.lab.example.com pve1\n');
     put(
       'etc/pve/storage.cfg',

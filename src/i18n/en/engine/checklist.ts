@@ -211,7 +211,7 @@ export const checklist = {
   'repos.time-servers': {
     title: 'Enter the time servers',
     detail: (servers: string, pbs: boolean) =>
-      `chrony asks ${servers} first. The time servers of Debian on the internet stay as a reserve.${pbs ? ' The backup server needs the same time: do the same there.' : ''}`,
+      `chrony asks ${servers} first. The time servers of Debian on the internet stay as a reserve.${pbs ? ' The backup server needs the same time: its own script enters them there, or do the same by hand.' : ''}`,
   },
   'repos.time': {
     title: 'Verify time synchronization',

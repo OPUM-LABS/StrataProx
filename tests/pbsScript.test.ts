@@ -103,6 +103,38 @@ describe('backup server script', SCRIPT_TEST, () => {
     expect(existsSync(join(root, 'etc/apt/sources.list.d/proxmox.sources'))).toBe(false);
   });
 
+  it('enters the time servers, and takes them out again', () => {
+    const c = sample();
+    c.network.addressing.timeServers = ['192.0.2.53', 'ntp.example.com'];
+    const s = server(c);
+    expect(s.run([]).out).toContain('chrony is not installed here');
+    mkdirSync(join(root, 'etc/chrony'));
+    writeFileSync(join(root, 'bin/chronyc'), `#!/bin/bash\necho "chronyc $*" >>${root}/log\n`, { mode: 0o755 }); // prettier-ignore
+    const file = join(root, 'etc/chrony/sources.d/strataprox.sources');
+    expect(s.run([]).out).toContain('would run: chronyc reload sources');
+    expect(existsSync(file)).toBe(false);
+    s.run(['--apply']);
+    expect(readFileSync(file, 'utf8')).toBe(
+      'server 192.0.2.53 iburst prefer\nserver ntp.example.com iburst prefer\n',
+    );
+    const calls = () => s.log().filter((x) => x.startsWith('chronyc')).length;
+    expect(calls()).toBe(1);
+    s.run(['--apply']);
+    expect(calls()).toBe(1);
+    delete c.network.addressing.timeServers;
+    writeFileSync(join(root, 'pbs.sh'), render(c)!.code);
+    s.run([]);
+    expect(existsSync(file)).toBe(true);
+    s.run(['--apply']);
+    expect(existsSync(file)).toBe(false);
+    // Entered by hand there: left as it is.
+    c.network.addressing.timeServers = ['192.0.2.53'];
+    writeFileSync(join(root, 'pbs.sh'), render(c)!.code);
+    writeFileSync(join(root, 'etc/chrony/chrony.conf'), 'server 192.0.2.53 iburst\n');
+    expect(s.run(['--apply']).out).toContain('chrony asks these time servers already');
+    expect(existsSync(file)).toBe(false);
+  });
+
   it('sets up the datastore, access and jobs once', () => {
     const s = server(sample());
     const r = s.run(['--apply']);

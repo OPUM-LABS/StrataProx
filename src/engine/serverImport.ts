@@ -14,6 +14,7 @@ import {
 import type { Taken } from './verifyServers.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { dataDisksOf } from './bareDisks.ts';
+import { timeServers, timeServersOf } from './timeServers.ts';
 import { installedRamGb } from './collector.ts';
 import {
   applyInventory,
@@ -282,6 +283,11 @@ export function compareServer(
   }
   if (facts.dns && facts.dns !== a.dnsServer && addressing.dnsServer.safeParse(facts.dns).success)
     change(t.dns(a.dnsServer, facts.dns));
+  // One that asks only those of Debian has nothing to say against the plan.
+  const time = timeServersOf(facts);
+  const entered = timeServers(config);
+  if (time.length > 0 && !time.every((x) => entered.includes(x)))
+    change(t.timeServers(entered.join(', ') || '–', time.join(', ')));
 
   // Compute
   const comp = computeOf(facts, sharing(config, node, known));
@@ -330,6 +336,7 @@ export function applyServer(
       a.gateway = mgmt.gateway;
   }
   if (facts.dns && addressing.dnsServer.safeParse(facts.dns).success) a.dnsServer = facts.dns;
+  if (timeServersOf(facts).length > 0) a.timeServers = timeServersOf(facts);
   const comp = computeOf(facts, sharing(config, node, known));
   // A server with hardware of its own (v1.35) changes only that.
   const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;
@@ -408,6 +415,11 @@ const TRACKED: Tracked[] = [
     field: 'network.addressing.dnsServer',
     provided: (f) => !!f.dns,
     show: (c) => c.network.addressing.dnsServer,
+  },
+  {
+    field: 'network.addressing.timeServers',
+    provided: (f) => timeServersOf(f).length > 0,
+    show: (c) => timeServers(c).join(', '),
   },
   {
     field: 'network.addressing.domain',

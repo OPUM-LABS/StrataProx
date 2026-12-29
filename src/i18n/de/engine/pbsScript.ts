@@ -33,6 +33,8 @@ export const pbsScript: Translation<typeof en> = {
   askFingerprint: 'Sein Fingerprint (das Skript zeigt ihn dort am Ende an):',
   askSecret: 'Secret des Tokens sync@pbs!offsite:',
   msg: {
+    noChrony:
+      '! chrony ist hier nicht installiert. Trag die Zeitserver in dem Programm ein, das die Uhr dieser Maschine stellt.',
     needRoot: 'Als root ausführen: --apply ändert diesen Server.',
     notPbs: 'Dies ist kein Proxmox Backup Server (proxmox-backup-manager nicht gefunden).',
     exists: '= %s besteht',

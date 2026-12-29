@@ -280,6 +280,21 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     expect(cmd.endsWith(`,${config.network.addressing.gateway}`)).toBe(true);
   });
 
+  it('checks the time servers where they were read', () => {
+    const c = createDefaultProject().config;
+    c.network.addressing.timeServers = ['192.0.2.53', 'ntp.example.com'];
+    const told = (timeServers?: string[]) => {
+      const servers = allRead(c);
+      if (timeServers) servers['1']!.timeServers = timeServers;
+      return JSON.stringify(check(c, servers));
+    };
+    expect(told()).not.toContain('192.0.2.53');
+    expect(told(['ntp.example.com', '192.0.2.53'])).toContain(
+      'Time servers 192.0.2.53, ntp.example.com',
+    );
+    expect(told(['192.0.2.53'])).toContain('does not ask these time servers: ntp.example.com');
+  });
+
   it('reads the checks from the collector in the sandbox', SCRIPT_TEST, () => {
     const [one] = readCollectorFile(
       runCollectorSandbox(['--stdout', '--peers', '10.10.10.11,10.10.20.12:9000,10.10.10.13'], {

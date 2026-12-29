@@ -29,6 +29,7 @@ export const inventory: Translation<typeof en> = {
   hostIdOutOfRange: (cidr) =>
     `Die Adresse ${cidr} passt nicht zur Nummerierung des Plans (Hostnummer des ersten Servers 1–${254 - 32}); die erste Adresse bleibt wie geplant.`,
   gateway: (plan, server) => `Gateway: ${plan} → ${server}`,
+  timeServers: (plan, server) => `Zeitserver: ${plan} → ${server}`,
   dns: (plan, server) => `DNS-Server: ${plan} → ${server}`,
   compute: (cores, ram) => `${cores} Kerne · ${ram} GB RAM`,
   computeChange: (plan, server) => `Pro Server: ${plan} im Plan → ${server} am Server`,

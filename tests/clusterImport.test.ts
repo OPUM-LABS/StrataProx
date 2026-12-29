@@ -279,6 +279,32 @@ describe('clusters that do not fit the plan', () => {
     expect(of(lines, 'missing').join()).toContain('usable capacity');
   });
 
+  it('takes the time servers over, and says when the servers ask different ones', () => {
+    const asks = (lists: (string | null)[]) => {
+      const roots = fakeCluster((s) => {
+        const at = SERVERS.findIndex((x) => x.host === s.system.hostname);
+        s.operations.timeServers = lists[at] ?? null;
+      });
+      return run(roots);
+    };
+    const own = '2.debian.pool.ntp.org\n192.0.2.53';
+    const same = asks([own, own, own]);
+    expect(same.config.network.addressing.timeServers).toEqual(['192.0.2.53']);
+    expect(of(same.lines, 'found')).toContain('Time servers: 192.0.2.53');
+    const mixed = asks([own, 'ntp.example.com', own]);
+    expect(mixed.config.network.addressing.timeServers).toEqual(['192.0.2.53', 'ntp.example.com']);
+    expect(of(mixed.lines, 'unclear').join()).toContain('Not every server asks the same');
+    const usual = asks(['2.debian.pool.ntp.org', '2.debian.pool.ntp.org', '2.debian.pool.ntp.org']);
+    expect(usual.config.network.addressing.timeServers).toBeUndefined();
+    expect(of(usual.lines, 'found').join()).toContain('those of Debian');
+    // An older script did not look.
+    expect(
+      asks([null, null, null])
+        .lines.map((l) => l.text)
+        .join(),
+    ).not.toContain('Debian');
+  });
+
   /** Two portals of one array: `second` is the network of the other path. */
   const withSan = (second: string) =>
     fakeCluster((s) => {

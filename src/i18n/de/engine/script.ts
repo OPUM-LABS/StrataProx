@@ -119,6 +119,7 @@ export const script: Translation<typeof en> = {
     dnsRight: '= Der DNS-Server %s ist eingetragen',
     dnsManaged:
       '! Der DNS-Server ist nicht %s. Ein anderes Programm schreibt /etc/resolv.conf auf diesem Server: Trag ihn dort ein.',
+    timeRight: '= chrony fragt diese Zeitserver schon',
     timeLater: 'i chrony hat es jetzt nicht übernommen; beim nächsten Start schon.',
     settled: 'Die Einstellungen sind wie geplant.',
     stillOpen: 'i Noch offen: %s. Zum Nachholen dieses Skript erneut ausführen.',

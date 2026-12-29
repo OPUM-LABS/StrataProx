@@ -1829,6 +1829,10 @@ if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply c
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
 
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
+
 # --- Package repositories
 section 'Package repositories'
 # Debian release of this server: trixie (PBS 4) or bookworm (PBS 3).
@@ -5772,6 +5776,10 @@ section 'Checks'
 if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply changes this server.'; fi
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
+
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -9973,6 +9981,10 @@ section 'Checks'
 if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply changes this server.'; fi
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
+
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -14230,6 +14242,10 @@ if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply c
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
 
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
+
 # --- Package repositories
 section 'Package repositories'
 if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
@@ -18014,6 +18030,10 @@ section 'Checks'
 if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply changes this server.'; fi
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
+
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -22861,6 +22881,10 @@ section 'Checks'
 if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply changes this server.'; fi
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
+
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
 
 # --- Package repositories
 section 'Package repositories'
@@ -27755,6 +27779,10 @@ if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply c
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
 
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
+
 # --- Package repositories
 section 'Package repositories'
 if grep -qiw active <<< "$(proxmox-backup-manager subscription get 2>/dev/null)"; then
@@ -30034,6 +30062,10 @@ section 'Checks'
 if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail 'Run as root: --apply changes this server.'; fi
 command -v proxmox-backup-manager >/dev/null 2>&1 || fail 'This is not a Proxmox Backup Server (proxmox-backup-manager not found).'
 if [ "$APPLY" -eq 1 ]; then msg 'Applying the changes.'; else msg 'Dry run: nothing is written. Run again with --apply to make the changes.'; fi
+
+# Time servers of an earlier plan.
+F="$ROOT/etc/chrony/sources.d/strataprox.sources"
+if [ -f "$F" ]; then run rm -f "$F"; run chronyc reload sources || msg 'i chrony did not take it over now; it does at the next start.'; fi
 
 # --- Package repositories
 section 'Package repositories'

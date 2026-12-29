@@ -496,6 +496,8 @@ export const ServerFactsSchema = z.object({
     .object({ iface: text(64), cidr: text(64), gateway: text(64).nullable() })
     .nullable(),
   dns: text(64).nullable(),
+  /** What chrony asks, without the ones of Debian; missing = not read. */
+  timeServers: z.array(text(253)).max(32).optional(),
   bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']).nullable(),
   cluster: z.object({ name: text(64), nodes: z.array(nameText()).max(64) }).nullable(),
   ceph: z.boolean(),

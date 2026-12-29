@@ -77,6 +77,9 @@ export const verify = {
   dns: (ip: string) => `DNS server ${ip}`,
   dnsWrong: (planned: string, found: string) =>
     `DNS server: planned ${planned}, the server uses ${found}. The setup script changes it`,
+  timeServers: (list: string) => `Time servers ${list}`,
+  timeServersWrong: (list: string) =>
+    `The server does not ask these time servers: ${list}. The setup script enters them`,
   timeUnknown: 'Time sync not read (chrony missing?)',
   timeOk: 'Time is in sync (chrony)',
   timeOff: 'Time is not in sync (chronyc tracking)',

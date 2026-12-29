@@ -1,3 +1,4 @@
+import { asksAlready, TIME_FILE, timeServers, timeSources } from './timeServers.ts';
 import { derive, pbsStore } from '../model/derive.ts';
 import { namespaceCommand, pbsLevels, pbsToken } from '../model/pbsNamespace.ts';
 import { deviceName } from '../model/naming.ts';
@@ -160,6 +161,43 @@ export function renderPbsScript(
     ];
   };
 
+  /** The same time servers as the cluster; the copy elsewhere may not reach them. */
+  const timeLines = (): string[] => {
+    const file = `F="$ROOT${TIME_FILE}"`;
+    const reload = `run chronyc reload sources || ${msg(base.msg.timeLater)}`;
+    if (timeServers(config).length === 0)
+      return [
+        '',
+        '# Time servers of an earlier plan.',
+        file,
+        `if [ -f "$F" ]; then run rm -f "$F"; ${reload}; fi`,
+      ];
+    return [
+      ...(offsite ? ['', 'if [ "$OFFSITE" -eq 0 ]; then'] : []),
+      ...section(base.sections.time),
+      file,
+      `TIME=${sq(timeSources(config))}`,
+      'if [ ! -d "$ROOT/etc/chrony" ]; then',
+      `  ${msg(m.noChrony)}`,
+      `elif [ ! -f "$F" ] && ${asksAlready(config, '"$ROOT"')}; then`,
+      `  ${msg(base.msg.timeRight)}`,
+      'elif [ -f "$F" ] && [ "$(cat "$F")" = "$TIME" ]; then',
+      `  ${msg(base.msg.unchanged, '"$F"')}`,
+      'else',
+      '  CHANGES=$((CHANGES + 1))',
+      '  if [ "$APPLY" -eq 0 ]; then',
+      `    ${msg(base.msg.wouldChange, '"$F"')}`,
+      '  else',
+      '    mkdir -p "${F%/*}"',
+      `    printf '%s\\n' "$TIME" >"$F"`,
+      `    ${msg(base.msg.written, '"$F"')}`,
+      '  fi',
+      `  ${reload}`,
+      'fi',
+      ...(offsite ? ['fi'] : []),
+    ];
+  };
+
   const out: string[] = [
     '#!/usr/bin/env bash',
     `# ${t.title}`,
@@ -232,6 +270,7 @@ export function renderPbsScript(
     `if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail ${sq(m.needRoot)}; fi`,
     `command -v ${PBM} >/dev/null 2>&1 || fail ${sq(m.notPbs)}`,
     `if [ "$APPLY" -eq 1 ]; then ${msg(base.msg.modeApply)}; else ${msg(base.msg.modeDry)}; fi`,
+    ...timeLines(),
     ...section(base.sections.repos),
   ];
 

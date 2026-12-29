@@ -186,6 +186,8 @@ describe('collector script', SCRIPT_TEST, () => {
     ]);
     expect(f.host).toBe('pve1');
     expect(f.fqdn).toBe('pve1.lab.example.com');
+    // Without those of Debian, which nobody entered.
+    expect(f.timeServers).toEqual(['192.0.2.53', 'ntp.example.com']);
     expect(f.hardware).toMatchObject({
       vendor: 'Dell Inc.',
       product: 'PowerEdge R660',

@@ -180,6 +180,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const power = readPower(operations.power, str(root.collectedAt));
   const diskUse = readDiskUse(root, disks);
   const raid = readRaid(storage.disks, devices);
+  const asked = obj(root.operations).timeServers;
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -201,6 +202,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     disks,
     management: readManagement(network.routes, network.addresses),
     dns: /^nameserver\s+(\S+)/m.exec(str(network.resolv))?.[1] ?? null,
+    ...(typeof asked === 'string' ? { timeServers: readTimeServers(asked) } : {}),
     bootDisk: readBootDisk(str(storage.zpoolStatus), disks, storage.disks),
     cluster: readCluster(cluster.status),
     ceph: storage.cephStatus !== null && storage.cephStatus !== undefined,
@@ -788,6 +790,10 @@ export function readBackupServer(root: Record<string, Json>): BackupServerFacts 
     ).slice(0, 200),
   };
 }
+
+/** Those of Debian are what every server begins with: nobody entered them. */
+const readTimeServers = (asked: string): string[] =>
+  [...new Set(asked.split('\n').filter((x) => x && !/\.debian\.pool\.ntp\.org$/i.test(x)))].slice(0, 32); // prettier-ignore
 
 function readLive(root: Record<string, Json>): ServerLive {
   const network = obj(root.network);
