@@ -12,6 +12,7 @@ import { MAX_NODES, type ProjectConfig, type TrafficRole } from '../model/schema
 import type { NetworkPlan, RoleAssignment } from './networkGenerator.ts';
 import { allNodes, nodeIp, roleIp } from './networkRenderer.ts';
 import { oobPlan } from './oobPlan.ts';
+import { ownDeviceName } from './switchItems.ts';
 
 /**
  * The IP plan (v1.15): the devices outside the servers that need an address (witness, backup
@@ -26,6 +27,8 @@ export type DeviceRef =
   | { kind: 'pbs' }
   | { kind: 'offsite' }
   | { kind: 'pdm' }
+  /** One of `network.devices`. */
+  | { kind: 'own'; id: string }
   | { kind: 'ups'; room: 'a' | 'b'; index: number }
   /** A NAS or a SAN portal; `extra` = index in `storage.extra`, undefined for the main one. */
   | { kind: 'nas' | 'portal'; extra?: number; index: number };
@@ -36,6 +39,8 @@ export interface PlanDevice {
   label: string;
   /** Network it belongs in; null for a backup server at another site. */
   network: RoleAssignment | null;
+  /** Of a device of one's own, whose address says the network: where none of the servers is. */
+  place?: AddressPlace;
   /** '' = not decided yet. */
   address: string;
   /** A free address in its network, while none is entered. */
@@ -66,6 +71,42 @@ const ownNetworks = (plan: NetworkPlan) =>
 const vnetGateways = (config: ProjectConfig) =>
   config.network.stack === 'sdn' ? config.network.sdn.vnets.filter((v) => v.gateway) : [];
 
+/** The network an address is in, as the plan calls it. */
+export type AddressPlace = Pick<AddressRow, 'network' | 'vlan' | 'subnet'>;
+const OUTSIDE: AddressPlace = { network: 'outside', vlan: null, subnet: null };
+
+/** Every network with a subnet, those of the VMs and of the remote maintenance included. */
+export function addressNetworks(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): (AddressPlace & { subnet: string })[] {
+  const { stack, sdn, guestVlans, oob } = config.network;
+  const vm = stack === 'linux' && !config.meta.running && plan.assignments.find((a) => a.role === 'vm'); // prettier-ignore
+  const all = [
+    ...ownNetworks(plan).map((a) => ({ network: a.role, vlan: a.vlan, subnet: a.subnet })),
+    ...(vm ? [{ network: vm.role, vlan: vm.vlan, subnet: vm.subnet }] : []),
+    ...(stack === 'sdn'
+      ? sdn.vnets.map((v) => ({
+          ...{ network: { vnet: v.alias || v.id }, subnet: v.subnet },
+          vlan: sdn.zoneType === 'vlan' ? v.tag : null,
+        }))
+      : (guestVlans ?? []).map((v) => ({
+          ...{ network: { vnet: v.name || `VLAN ${v.vlan}` }, vlan: v.vlan, subnet: v.subnet },
+        }))),
+    ...(oob.placement === 'none' ? [] : [{ network: 'oob' as const, vlan: oob.placement === 'shared' ? oob.vlan : null, subnet: oob.subnet }]), // prettier-ignore
+  ];
+  return all.flatMap((n) => (n.subnet ? [{ ...n, subnet: networkCidr(n.subnet) }] : []));
+}
+
+/** The network a device really is in: the one of its address, else the one it belongs in. */
+export function placeOf(config: ProjectConfig, plan: NetworkPlan, d: PlanDevice): AddressPlace {
+  const { network: n } = d;
+  if (n && (!d.address || containsIp(n.subnet, d.address)))
+    return { network: n.role, vlan: n.vlan, subnet: networkCidr(n.subnet) };
+  if (!n) return d.place ?? { network: null, vlan: null, subnet: null };
+  return addressNetworks(config, plan).find((x) => containsIp(x.subnet, d.address)) ?? OUTSIDE;
+}
+
 /** A free host address: from .5 up, leaving room for servers added later. */
 function freeAddress(config: ProjectConfig, subnet: string, taken: Set<number>): string | null {
   const { network, size } = parseCidr(subnet);
@@ -77,6 +118,32 @@ function freeAddress(config: ProjectConfig, subnet: string, taken: Set<number>):
   for (let id = 2; id <= last; id++) if (free(id)) return intToIp(network + id);
   return null;
 }
+
+/** Addresses something in the plan has. */
+function takenBy(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  devices: readonly PlanDevice[],
+): Set<number> {
+  const { gateway, dnsServer } = config.network.addressing;
+  return new Set(
+    [
+      gateway,
+      dnsServer,
+      ...vnetGateways(config).map((v) => v.gateway),
+      ...allNodes(config).flatMap((n) => ownNetworks(plan).map((a) => roleIp(plan, a.role, n))),
+      ...oobPlan(config).ports.map((p) => p.address),
+      ...devices.flatMap((d) => [d.address, d.suggestion]),
+    ].flatMap((ip) => (ip ? [ipToInt(ip)] : [])),
+  );
+}
+
+/** A free address in this network for one more device. */
+export const freeAddressIn = (
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  subnet: string,
+): string | null => freeAddress(config, subnet, takenBy(config, plan, planDevices(config, plan)));
 
 export function planDevices(
   config: ProjectConfig,
@@ -129,6 +196,15 @@ export function planDevices(
         if (address)
           add(key, { kind: 'ups', room, index }, withName(config, deviceLabel(config, key, locale), key), management, address); // prettier-ignore
       });
+  for (const d of config.network.devices ?? []) {
+    const network = d.address
+      ? (ownNetworks(plan).find((a) => containsIp(a.subnet, d.address)) ?? null)
+      : null;
+    add(d.id, { kind: 'own', id: d.id }, ownDeviceName(config, d, locale), network, d.address);
+    if (d.address && !network)
+      out.at(-1)!.place =
+        addressNetworks(config, plan).find((n) => containsIp(n.subnet, d.address)) ?? OUTSIDE;
+  }
   const storage = networkOf(plan, 'storage') ?? management;
   for (const p of planStorages(config)) {
     const key = p.main ? 'main' : `extra-${p.index}`;
@@ -157,17 +233,7 @@ export function planDevices(
     }
   }
 
-  const { gateway, dnsServer } = config.network.addressing;
-  const taken = new Set(
-    [
-      gateway,
-      dnsServer,
-      ...vnetGateways(config).map((v) => v.gateway),
-      ...allNodes(config).flatMap((n) => ownNetworks(plan).map((a) => roleIp(plan, a.role, n))),
-      ...oobPlan(config).ports.map((p) => p.address),
-      ...out.map((d) => d.address),
-    ].flatMap((ip) => (ip ? [ipToInt(ip)] : [])),
-  );
+  const taken = takenBy(config, plan, out);
   for (const d of out) {
     if (d.address || !d.network) continue;
     d.suggestion = freeAddress(config, d.network.subnet, taken);
@@ -188,6 +254,9 @@ export function withDeviceAddresses(
     else if (ref.kind === 'offsite') next.backup.offsiteAddress = address;
     else if (ref.kind === 'pdm') {
       if (next.manager) next.manager.address = address;
+    } else if (ref.kind === 'own') {
+      const mine = next.network.devices?.find((d) => d.id === ref.id);
+      if (mine) mine.address = address;
     } else if (ref.kind === 'ups')
       next.power = withUps(next, ref.room, ref.index, { address }).power;
     else {
@@ -207,8 +276,8 @@ export interface AddressRow {
   device: string;
   /** Port or purpose on the device, e.g. `BMC`; '' when there is nothing to add. */
   port: string;
-  /** Traffic role, `oob` or a VNet ID; null = outside the plan's networks. */
-  network: TrafficRole | 'oob' | { vnet: string } | null;
+  /** Traffic role, `oob` or a network of VMs; null = another site, `outside` = in none of the plan. */
+  network: TrafficRole | 'oob' | 'outside' | { vnet: string } | null;
   vlan: number | null;
   subnet: string | null;
   /** Only suggested: nobody has confirmed it. */
@@ -278,18 +347,17 @@ export function addressList(
         address: d.address,
         device: d.label,
         port: '',
-        network: null,
-        vlan: null,
-        subnet: null,
+        ...(d.place ?? { network: null, vlan: null, subnet: null }),
         suggested: false,
       });
   return rows;
 }
 
 /** Name of a row's network. */
-export function networkName(row: AddressRow, locale: Locale): string {
+export function networkName(row: Pick<AddressRow, 'network'>, locale: Locale): string {
   const M = MESSAGES[locale];
   if (row.network === null) return M.engine.network.ipPlan.elsewhere;
+  if (row.network === 'outside') return M.engine.network.ipPlan.outside;
   if (row.network === 'oob') return M.engine.network.ipPlan.oob;
   if (typeof row.network === 'object') return row.network.vnet;
   return M.common.labels.trafficRole[row.network];
@@ -417,11 +485,18 @@ export function deviceConflicts(
       const ip = roleIp(plan, a.role, n);
       if (ip) fixed.set(ip, n.hostname);
     }
-  fixed.set(config.network.addressing.gateway, t.gateway);
+  const { gateway } = config.network.addressing;
+  fixed.set(gateway, t.gateway);
+  /** The router has the address of the gateway: it is the same thing. */
+  const isGateway = (d: PlanDevice) => {
+    const { ref } = d;
+    if (ref.kind !== 'own' || d.address !== gateway) return false;
+    return /^router/.test(config.network.devices?.find((o) => o.id === ref.id)?.device ?? '');
+  };
   const out: DeviceConflict[] = [];
   devices.forEach((d, i) => {
     const other =
-      fixed.get(d.address) ??
+      (isGateway(d) ? undefined : fixed.get(d.address)) ??
       devices
         .slice(0, i)
         .find(

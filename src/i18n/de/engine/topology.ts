@@ -105,7 +105,7 @@ export const topology: Translation<typeof en> = {
   nasSub: (protocol: string) => `${protocol}-Freigabe`,
   localLabel: 'Lokales ZFS auf dem Server · kein Replikationsziel',
   legend: {
-    vm: 'VM / Frontend',
+    vm: 'VMs',
     management: 'Management',
     corosync: 'Corosync',
     storage: 'Speicher / Migration',

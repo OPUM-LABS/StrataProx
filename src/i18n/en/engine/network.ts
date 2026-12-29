@@ -151,6 +151,7 @@ export const network = {
     vnetGateway: (id: string) => `Gateway of ${id}`,
     oob: 'Out-of-band',
     elsewhere: 'Another site',
+    outside: 'Not in this plan',
     suggested: 'suggested',
     csvHeader: ['IP address', 'device', 'port', 'network', 'VLAN', 'subnet', 'status'],
   },

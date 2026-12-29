@@ -10,6 +10,9 @@ const FEW = 3;
 const ITEM =
   'flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 dark:hover:bg-slate-700';
 const HEADING = 'px-4 pt-3 pb-1 text-xs font-semibold text-slate-600 dark:text-slate-400';
+/** Sections about one thing: a band, so that nobody takes it for a link. */
+const BLOCK =
+  'mt-1 bg-slate-200 px-4 py-1.5 text-xs font-semibold tracking-wider text-slate-700 uppercase dark:bg-slate-900 dark:text-slate-300';
 
 /**
  * The parts of the page where no column stands beside it: a button that stays at the bottom, as a
@@ -45,7 +48,7 @@ export function OnThisPage() {
             {sections.map((s, i) => (
               <li key={s.id}>
                 {s.block && s.block !== sections[i - 1]?.block && (
-                  <p className={HEADING}>{s.block}</p>
+                  <p className={BLOCK}>{s.block}</p>
                 )}
                 <button type="button" className={ITEM} onClick={go(() => goToSection(s.id))}>
                   <span className="min-w-0 flex-1">{s.title}</span>

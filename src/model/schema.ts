@@ -389,6 +389,17 @@ export const DeviceAddressSchema = z.union([
   z.ipv4({ error: 'Enter an IPv4 address' }),
   z.literal(''),
 ]);
+export const MAX_OWN_DEVICES = 200;
+/** An access point, a printer, or a device of the design that has no place for its address. */
+export const OwnDeviceSchema = z.object({
+  id: z.string().regex(/^device\.\d+$/),
+  name: z.string().trim().max(40, { error: 'At most 40 characters' }),
+  /** The device of the project it is, by its key; then that says the name. */
+  device: z.string().max(80).optional(),
+  /** Its network is the one this is in. */
+  address: DeviceAddressSchema,
+});
+export type OwnDevice = z.infer<typeof OwnDeviceSchema>;
 /** A NAS has one address, a SAN one per portal; missing entries are not decided yet. */
 const StorageAddressesSchema = z.array(DeviceAddressSchema).max(16).default([]);
 
@@ -774,6 +785,8 @@ export const NetworkSchema = z.object({
   /** The cable of each port of a server, where it is not the suggested one. */
   cables: z.record(PortRefSchema, CableSchema).optional(),
   router: RouterSchema.optional(),
+  /** Devices with an address that nothing else in the design knows, or says the address of. */
+  devices: z.array(OwnDeviceSchema).max(MAX_OWN_DEVICES).optional(),
   /** Added in v1.23 (defaults on load). */
   naming: NamingSchema.default(() => structuredClone(DEFAULT_NAMING)),
   addressing: z.object({

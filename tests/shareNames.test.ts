@@ -49,6 +49,8 @@ const STAYS = [
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
   'network.bridges[].subnet',
   'network.guestVlans[].subnet',
+  // The key of a storage goes (withoutNames.ts).
+  ...['network.devices[].id', 'network.devices[].device', 'network.devices[].address'],
   'network.oob.addresses{}',
   ...['network.sdn.vnets[].gateway', 'network.sdn.corePeers[]', 'network.oob.subnet'],
   ...['network.addressing.gateway', 'network.addressing.dnsServer'],
@@ -85,7 +87,7 @@ const GOES = [
     'storage.ceph.pool',
   ],
   ...['network.bridge', 'network.bridges[].name', 'network.bridges[].note'],
-  'network.guestVlans[].name',
+  ...['network.guestVlans[].name', 'network.devices[].name'],
   ...['network.portLayout[].bridge', 'network.nodePorts{}.portLayout[].bridge'],
   'backup.datastore',
   'backup.product',
@@ -139,6 +141,10 @@ function named(): ProjectConfig {
   storage.ceph.pool = 'zebra-pool';
   c.network.bridge = 'zebra';
   c.network.guestVlans = [{ vlan: 230, name: 'Zebra desk', subnet: '192.0.2.0/24' }];
+  c.network.devices = [
+    { id: 'device.1', name: 'Zebra printer', address: '192.0.2.60' },
+    { id: 'device.2', name: 'Zebra FC', device: 'fc-zebra-san-0', address: '192.0.2.61' },
+  ];
   c.network.bridges = [{ name: 'zebrawan', note: 'Zebra', vlanAware: false, subnet: '' }];
   c.backup.datastore = 'zebra-backups';
   c.backup.product = 'Zebra Backup';

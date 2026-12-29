@@ -265,6 +265,7 @@ export const projects: Translation<typeof en> = {
       'network.nodeNicNames': 'Namen der Netzwerkkarten',
       'network.naming': 'Namen von Servern und Geräten',
       'network.addressing': 'Adressen',
+      'network.devices': 'Eigene Geräte mit Adresse',
       'storage.ceph': 'Ceph',
       'backup.jobs': 'Backup-Jobs',
       'rooms.switches': 'In welchem Raum etwas steht',

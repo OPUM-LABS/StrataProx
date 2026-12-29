@@ -109,7 +109,16 @@ function addressesOf(c: ProjectConfig): Owner[] {
     }),
   );
   const devices = planDevices(c, plan).flatMap((d): Owner[] =>
-    d.address ? [{ ip: d.address, vlan: d.network?.vlan, label: d.label, kind: d.ref.kind }] : [],
+    d.address
+      ? [
+          {
+            ip: d.address,
+            vlan: d.network ? d.network.vlan : d.place?.vlan,
+            label: d.label,
+            kind: d.ref.kind,
+          },
+        ]
+      : [],
   );
   return [...servers, ...devices];
 }
@@ -289,6 +298,8 @@ export function clusterFit(clusters: readonly FitCluster[], link: FitLink | null
           // The same backup server or NAS for both is one device.
           if (list.every((e) => SHARED.includes(e.x.kind) && e.x.kind === first!.x.kind))
             return false;
+          // So is a device of one's own that both call the same.
+          if (list.every((e) => e.x.kind === 'own' && e.x.label === first!.x.label)) return false;
           // On another VLAN it is another wire; what the design cannot say counts as the same.
           return list.some(
             (a) =>

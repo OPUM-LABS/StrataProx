@@ -405,6 +405,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'ip plan ip-plan ipam qdevice pbs nas san switch address adresse',
     via: 'network.addressing.firstHostId',
   },
+  {
+    field: 'network.devices',
+    step: 'network',
+    label: (t) => t.wizard.addressTable.add,
+    words: 'own device ip address printer access point camera eigenes gerät drucker kamera adresse',
+  },
 
   // Storage
   {

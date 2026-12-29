@@ -130,6 +130,7 @@ export const network: Translation<typeof en> = {
     vnetGateway: (id) => `Gateway von ${id}`,
     oob: 'Out-of-Band',
     elsewhere: 'Anderer Standort',
+    outside: 'Nicht in diesem Plan',
     suggested: 'Vorschlag',
     csvHeader: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz', 'Status'],
   },

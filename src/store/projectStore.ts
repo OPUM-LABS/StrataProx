@@ -1,3 +1,5 @@
+import { withAddedDevice } from '../engine/ownDevices.ts';
+import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
 import { withStorageKept } from '../engine/portPlan.ts';
 import { withLineModel } from '../model/hardware.ts';
 import { FILED } from '../lib/handover.ts';
@@ -199,6 +201,13 @@ export interface ProjectState extends ProjectData {
   separateNetwork: (role: TrafficRole) => void;
   /** Addresses of devices outside the servers (the IP plan). */
   setDeviceAddresses: (entries: readonly { ref: DeviceRef; address: string }[]) => void;
+  /** One more device with an address: one of the project by its key, or something with a name. */
+  addDevice: (what: { name: string; device?: string }, address: string) => void;
+  renameDevice: (id: string, name: string) => void;
+  removeDevice: (id: string) => void;
+  /** null = it counts up from the first server again. */
+  setServerAddress: (node: number, ip: string | null) => void;
+  setBmcAddress: (node: number, ip: string | null) => void;
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
   /** Removes NIC group `index`; port layout and per-node names of later groups move up. */
@@ -705,7 +714,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...c,
               network: { ...c.network, addressing: { ...c.network.addressing, ...patch } },
             })),
-          setDeviceAddresses: (entries) => setConfig((c) => withDeviceAddresses(c, entries)),
+          setDeviceAddresses: (entries) =>
+            setConfig(
+              (c) => withDeviceAddresses(c, entries),
+              // The servers know nothing of a device of one's own.
+              entries.every((e) => e.ref.kind === 'own'),
+            ),
+          addDevice: (what, address) => setConfig((c) => withAddedDevice(c, what, address), true),
+          renameDevice: (id, name) => setConfig((c) => renameOwnDevice(c, id, name), true),
+          removeDevice: (id) => setConfig((c) => removeOwnDevice(c, id), true),
+          setServerAddress: (node, ip) => setConfig((c) => withServerAddress(c, node, ip)),
+          setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip)),
           updateVlan: (role, patch) => setConfig((c) => withVlan(c, role, patch)),
           removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
           ownNetwork: (role) => setConfig((c) => withOwnNetwork(c, role)),

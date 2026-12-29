@@ -50,6 +50,17 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
     edit: (s) => s().removeBridge(s().config.network.bridges![0]!.name),
   },
   setBridge: (s) => s().setBridge('vmbr7'),
+  addDevice: (s) => s().addDevice({ name: 'Printer' }, '192.0.2.60'),
+  renameDevice: {
+    first: (s) => s().addDevice({ name: 'Printer' }, '192.0.2.60'),
+    edit: (s) => s().renameDevice('device.1', 'Camera'),
+  },
+  removeDevice: {
+    first: (s) => s().addDevice({ name: 'Printer' }, '192.0.2.60'),
+    edit: (s) => s().removeDevice('device.1'),
+  },
+  setServerAddress: (s) => s().setServerAddress(2, '10.10.10.40'),
+  setBmcAddress: (s) => s().setBmcAddress(1, '10.10.99.40'),
   addGuestVlan: (s) => s().addGuestVlan(),
   changeGuestVlan: {
     first: (s) => s().addGuestVlan(),

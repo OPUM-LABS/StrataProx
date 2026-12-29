@@ -187,6 +187,15 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
     storage: { ...c.storage, sharedUplink: pickAt(c.storage.sharedUplink) },
     backup: { ...c.backup, uplink: pickAt(c.backup.uplink) },
   };
+  if (network.devices)
+    next.network = {
+      ...next.network,
+      // One that is gone from the design keeps its address, with the name it was added with.
+      devices: network.devices.map(({ device, ...d }) => {
+        const key = device === undefined ? null : keyAt(device);
+        return key === null ? d : { ...d, device: key };
+      }),
+    };
   if (c.power.watts) next.power = clean({ ...c.power, watts: keyed(c.power.watts) });
   if (c.racks) next.racks = clean({ ...c.racks, place: keyed(c.racks.place), units: keyed(c.racks.units), feeds: keyed(c.racks.feeds) }); // prettier-ignore
   if (c.switchFaces) {

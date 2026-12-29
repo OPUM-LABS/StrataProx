@@ -21,6 +21,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
 import { OobNetworkRow } from './OobNetworkRow.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
+import { TableGroup } from './TableGroup.tsx';
 import { VmNetworkRows } from './VmNetworkRows.tsx';
 
 const parseSubnet = zodParser(VlanSchema.shape.subnet);
@@ -28,16 +29,6 @@ const parseSubnet = zodParser(VlanSchema.shape.subnet);
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const link =
   'cursor-pointer text-left text-sm underline underline-offset-2 hover:text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:hover:text-accent-400';
-
-/** Networks for the same: the servers, the VMs, the remote maintenance. */
-function Group({ title, field, children }: { title: string; field?: string; children: ReactNode }) {
-  return (
-    <section data-field={field} aria-label={title} className="not-first:mt-1">
-      <h4 className="bg-slate-100 px-2 py-1 text-xs font-semibold dark:bg-slate-800">{title}</h4>
-      <ul className="divide-y divide-slate-200 dark:divide-slate-800">{children}</ul>
-    </section>
-  );
-}
 
 /**
  * Every network there is, with its VLAN, its subnet and who routes it. On which port one runs is
@@ -77,27 +68,27 @@ export function NetworkTable() {
         <span>{n.colSubnet}</span>
         <span>{t.wizard.router.column}</span>
       </div>
-      <Group title={x.groups.servers}>
+      <TableGroup title={x.groups.servers}>
         {servers.map((r) => (
           <li key={r.role} data-network={r.role} className="py-2">
             <Row row={r} plan={plan} />
           </li>
         ))}
-      </Group>
+      </TableGroup>
       {stack === 'sdn' ? (
-        <Group title={x.groups.vms} field="network.sdn">
+        <TableGroup title={x.groups.vms} field="network.sdn">
           {ofVms}
-        </Group>
+        </TableGroup>
       ) : (
-        <Group title={x.groups.vms} field="network.guestVlans">
+        <TableGroup title={x.groups.vms} field="network.guestVlans">
           {ofVms}
-        </Group>
+        </TableGroup>
       )}
-      <Group title={x.groups.oob}>
+      <TableGroup title={x.groups.oob}>
         <li data-network="oob" className="py-2">
           <OobNetworkRow />
         </li>
-      </Group>
+      </TableGroup>
     </div>
   );
 }

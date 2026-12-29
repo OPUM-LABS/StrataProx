@@ -12,7 +12,7 @@ export function DeviceAddress({
   kind,
   field,
 }: {
-  kind: Exclude<DeviceRef['kind'], 'nas' | 'portal' | 'ups'>;
+  kind: Exclude<DeviceRef['kind'], 'nas' | 'portal' | 'ups' | 'own'>;
   field: string;
 }) {
   const config = useProject((s) => s.config);

@@ -268,6 +268,7 @@ export const projects = {
       'network.nodeNicNames': 'Names of the network cards',
       'network.naming': 'Names of servers and devices',
       'network.addressing': 'Addresses',
+      'network.devices': 'Your own devices with an address',
       'storage.ceph': 'Ceph',
       'backup.jobs': 'Backup jobs',
       'rooms.switches': 'Which room something stands in',

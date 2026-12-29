@@ -1133,7 +1133,10 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
     name for each network everywhere; “Who routes between the networks?” instead of “What connects the networks?”.
   - ✅ Step 2: one table for all networks (`NetworkTable.tsx`, `NetworkLine.tsx`): servers, VMs (VLANs or VNets) and
     remote maintenance, with who routes each one. A VLAN is entered nowhere else. The storage traffic is at the ports.
-  - Step 3: one table for all addresses, with devices of one's own.
+  - ✅ Step 3: one table for all addresses (`AddressesSection.tsx`): servers (the first one, and each on a click), other
+    devices, remote maintenance. “Add a device” (`network.devices`, `ownDevices.ts`): one of the design that has no
+    address yet, or anything else with a name; the address says the network. They are in the address list, the emergency
+    sheet and the ports of the switches. The blocks in the list on the left are bands with their number.
   - Step 4: the ports of the servers without folds in folds, and a short choice of how VMs reach their networks.
   - Step 5: remote maintenance and LLDP in the section of the switches.
 - ✅ **Everything that stands there can go into a switch port** (asked 2026-12-29: “shouldn't all in StrataProx existing

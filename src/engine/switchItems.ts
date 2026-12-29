@@ -1,8 +1,8 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { managerRoom } from '../model/derive.ts';
-import { deviceName, hostName, nameableDevices } from '../model/naming.ts';
-import type { ProjectConfig, SwitchItem } from '../model/schema.ts';
+import { deviceName, hostName, nameableDevices, withName } from '../model/naming.ts';
+import type { OwnDevice, ProjectConfig, SwitchItem } from '../model/schema.ts';
 import { allSwitches, indexOfKey, switchKey } from '../model/switches.ts';
 import { deviceLabel } from './deviceList.ts';
 
@@ -32,6 +32,9 @@ export const otherSwitches = (config: ProjectConfig, index: number, locale: Loca
     .filter((i) => i !== index)
     .map((i) => ({ key: switchKey(i), name: called(config, switchKey(i), locale) }));
 
+const inRack = (config: ProjectConfig, id: string) =>
+  config.racks?.own?.some((o) => o.id === id) === true;
+
 /**
  * Every device that stands there and can have a cable, without the switches: the servers, then the
  * rest, then what somebody put into the racks. One that is virtual, or somewhere else, has none.
@@ -53,13 +56,17 @@ export function devicesThere(config: ProjectConfig, locale: Locale): DeviceHere[
     ...(config.racks?.own ?? [])
       .filter((o) => !o.placeholder)
       .map((o) => ({ key: o.id, name: o.name || MESSAGES[locale].wizard.racks.newOwn })),
+    // Those that are a device from above stand there already.
+    ...(config.network.devices ?? [])
+      .filter((d) => !d.device || (d.device.startsWith('rack.') && !inRack(config, d.device)))
+      .map((d) => ({ key: d.id, name: d.name || MESSAGES[locale].wizard.racks.newOwn })),
   ];
 }
 
 /** The device an entry is; null = it has a name of its own, or its device is gone. */
 export function deviceOfItem(
   config: ProjectConfig,
-  item: SwitchItem,
+  item: Pick<SwitchItem, 'device'>,
   locale: Locale,
 ): DeviceHere | null {
   const key = item.device;
@@ -69,6 +76,15 @@ export function deviceOfItem(
   if (sw === null ? !there : !allSwitches(config).includes(sw)) return null;
   // In a port there is room for one of both.
   return { key, name: deviceName(config, key) ?? there?.name ?? deviceLabel(config, key, locale) };
+}
+
+/** What a device with an address of its own is called; `Switch A · core-1` for one of the design. */
+export function ownDeviceName(config: ProjectConfig, d: OwnDevice, locale: Locale): string {
+  const known = deviceOfItem(config, d, locale);
+  if (!known) return d.name || MESSAGES[locale].wizard.racks.newOwn;
+  return known.key.startsWith('rack.')
+    ? known.name
+    : withName(config, deviceLabel(config, known.key, locale), known.key);
 }
 
 /** Those whose failure nothing else tells, by the name they have. */

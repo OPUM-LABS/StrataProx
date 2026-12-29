@@ -1,15 +1,12 @@
-import { allNodes } from '../../engine/networkRenderer.ts';
 import { deviceLabel } from '../../engine/deviceList.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { switchCabling } from '../../engine/switchFailure.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { containsIp } from '../../lib/ipv4.ts';
 import { deviceName } from '../../model/naming.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { maintenanceOf, withMaintenance } from '../../model/switchEdit.ts';
 import { allSwitches, switchKey } from '../../model/switches.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
@@ -27,7 +24,6 @@ const best = (c: ProjectConfig): number => {
 export function OobSection() {
   const config = useProject((s) => s.config);
   const { oob } = config.network;
-  const updateNetwork = useProject((s) => s.updateNetwork);
   const change = useProject((s) => s.changeSwitches);
   const locale = useLocale();
   const n = useT().wizard.network;
@@ -37,11 +33,6 @@ export function OobSection() {
     return name ? `${label} · ${name}` : label;
   };
   const { outcomes } = useOutcomes();
-  // Those outside the subnet do not count, as after a change of it.
-  const own = allNodes(config).flatMap((node) => {
-    const ip = oob.addresses?.[String(node.index)];
-    return ip && containsIp(oob.subnet, ip) ? [`${node.hostname} ${ip}`] : [];
-  });
   return (
     <FormSection id="oob" title={n.oobTitle} description={n.oobDescription} terms={['bmc']}>
       <Segmented
@@ -81,19 +72,6 @@ export function OobSection() {
       )}
       {oob.placement !== 'none' && (
         <p className="text-sm text-slate-600 dark:text-slate-400">{n.oobSubnetHint}</p>
-      )}
-      {oob.placement !== 'none' && own.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span>
-            {n.oobOwn} <span className="font-mono">{own.join(', ')}</span>
-          </span>
-          <Button
-            variant="ghost"
-            onClick={() => updateNetwork({ oob: { ...oob, addresses: undefined } })}
-          >
-            {n.oobCount}
-          </Button>
-        </p>
       )}
       <Outcomes items={outcomes.oob} />
     </FormSection>

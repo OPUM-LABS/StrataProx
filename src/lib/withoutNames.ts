@@ -45,6 +45,12 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   delete storage.ceph.pool;
   delete network.bridge;
   if (network.guestVlans) network.guestVlans = network.guestVlans.map((v) => ({ ...v, name: '' }));
+  if (network.devices)
+    network.devices = network.devices.map(({ device, ...d }, i) => ({
+      ...{ ...d, name: `Device ${i + 1}` },
+      // The key of a storage has its name in it.
+      ...(device && !/^(?:nas|san|fc)-/.test(device) && { device }),
+    }));
   const bridges = new Map((network.bridges ?? []).map((b, i) => [b.name, `vmbr${i + 1}`]));
   const onBridge = (l: PortLink) => (l.bridge ? { ...l, bridge: bridges.get(l.bridge)! } : l);
   if (network.bridges)

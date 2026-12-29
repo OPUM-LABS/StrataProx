@@ -87,7 +87,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
   addresses: ({ network: n, backup: b, cluster: x, storage: s }) => [
     [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],
-    [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses],
+    [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses, n.devices, n.oob.addresses],
   ],
   oob: (c) => c.network.oob,
   storage: ({ storage: s }) => [
