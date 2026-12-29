@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { OWN_CUSTOMER, type Customer, type Right } from '../lib/rights.ts';
 import { hasService, me } from '../lib/service.ts';
+import { startFor, type StartValues } from '../model/startValues.ts';
 
 /**
  * Whose the projects are and what whoever is signed in may do with each, as the service said with
@@ -13,6 +14,8 @@ export interface Access {
   projects: Record<string, { right: Right; customer: string; number?: string; open: string[] }>;
   /** Who else may be there: people have names only then. */
   known: boolean;
+  /** What new projects of every customer begin with. */
+  start?: StartValues | undefined;
 }
 
 let access: Access = { customers: [], projects: {}, known: false };
@@ -35,6 +38,10 @@ export const useAccess = (): Access => useSyncExternalStore(subscribe, getAccess
 
 /** What they may do with a project; one they made here and nobody else has is theirs. */
 export const rightOf = (id: string, a: Access = access): Right => a.projects[id]?.right ?? 'edit';
+
+/** What a new project for this customer begins with. */
+export const startValuesOf = (customer: string | null, a: Access = access): StartValues =>
+  startFor(a.start, a.customers.find((c) => c.id === customer)?.start);
 
 /** Customers for whom they may make a project. */
 export const makesFor = (a: Access = access) => a.customers.filter((c) => c.right === 'edit');

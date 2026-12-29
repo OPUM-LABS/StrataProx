@@ -32,7 +32,7 @@ export const customers = {
   events: 'What happened last',
   settings: 'Settings',
   settingsText:
-    'Name, number, logo, who has access, and the nightly report. Only administrators see this.',
+    'Name, number, logo, defaults for new projects, who has access, and the nightly report. Only administrators see this.',
   logo: {
     title: 'Logo',
     choose: 'Choose a picture',

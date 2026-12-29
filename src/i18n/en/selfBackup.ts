@@ -248,6 +248,7 @@ export const selfBackup = {
       mail: 'Mail server, with the password of then',
       channels: 'Other messages, with their tokens of then',
       brand: 'Licence and logo',
+      start: 'What new projects begin with',
       holes: 'Search for vulnerabilities',
       certificate: 'Own certificate',
       plan: 'Schedule and passphrase of the backups',

@@ -18,7 +18,8 @@ import { FIT_LINKS, isCompared, type FitChange } from '../../lib/customerFit.ts'
 import { goToField } from '../../lib/focusField.ts';
 import { changeFit } from '../../lib/serviceApi.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
-import type { Access } from '../../store/access.ts';
+import { withStartValues } from '../../model/startValues.ts';
+import { startValuesOf, useAccess, type Access } from '../../store/access.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -33,7 +34,6 @@ const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
 /** Of a long list, so many are written out. */
 const SHOWN = 4;
 /** What stands in every design first; the free values are counted from it. */
-const FRESH = createDefaultConfig();
 
 /** What the clusters of one customer do to each other, and what a further one could use. */
 export function ClustersTogether({
@@ -177,7 +177,7 @@ export function ClustersTogether({
                 )}
               </div>
             )}
-            <SideBySide clusters={clusters} findings={open} />
+            <SideBySide clusters={clusters} findings={open} customer={customer.id} />
           </>
         )}
       </Box>
@@ -300,12 +300,16 @@ function FindingRow({
 function SideBySide({
   clusters,
   findings,
+  customer,
 }: {
   clusters: readonly FitCluster[];
   findings: readonly FitFinding[];
+  customer: string;
 }) {
+  const access = useAccess();
+  const fresh = withStartValues(createDefaultConfig(), startValuesOf(customer, access));
   const f = useT().fit.table;
-  const free = freeStart(clusters, FRESH);
+  const free = freeStart(clusters, fresh);
   const cell = 'px-3 py-2 text-left align-top';
   const wrong = (row: (typeof FIT_ROWS)[number], project: string) =>
     findings.some(
@@ -347,7 +351,7 @@ function SideBySide({
                 </td>
               ))}
               <td translate="no" className={`${cell} max-w-64 font-mono wrap-anywhere`}>
-                {freeCell(free, clusters, FRESH, row) || f.nothing}
+                {freeCell(free, clusters, fresh, row) || f.nothing}
               </td>
             </tr>
           ))}

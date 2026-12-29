@@ -5,6 +5,8 @@ import { plannedJobs, storageOfJob, usesPbs } from '../model/backupTargets.ts';
 import { pbsStore } from '../model/derive.ts';
 import type { ProjectConfig, ProjectData, TrafficRole } from '../model/schema.ts';
 import { FIRST_NET, withFreeStart, type FreeStart } from '../model/freeStart.ts';
+import { namePattern } from '../model/naming.ts';
+import { MAX_START_NUMBER } from '../model/schema.ts';
 import { planDevices } from './addressPlan.ts';
 import { minutesOf, NIGHT_GAP } from './backupNight.ts';
 import { backupSize } from './backupSize.ts';
@@ -413,6 +415,27 @@ export const ROW_KINDS: Record<FitRow, readonly FitKind[]> = {
 
 const VLAN_STEP = 200;
 const ID_BLOCK = 1000;
+/** Of a design nobody has named (model/defaults.ts). */
+const USUAL_PATTERN = 'pve#';
+
+/**
+ * Where a company has a pattern of its own, the next cluster keeps to it and counts on from the
+ * highest number. Null = the names are those StrataProx begins with: they get another prefix.
+ */
+function nextStart(others: readonly FitCluster[], fresh: ProjectConfig): number | null {
+  const pattern = namePattern(fresh);
+  if (pattern === USUAL_PATTERN) return null;
+  const { start, types } = fresh.network.naming;
+  const name = pattern.replace('{type}', types.pve).replace('{room}', '[a-z0-9-]+');
+  const like = new RegExp(`^${name.replace(/#+/, '(\\d{1,4})')}$`);
+  const used = others.flatMap((c) =>
+    allNodes(c.config).flatMap((n) => {
+      const found = like.exec(n.hostname.toLowerCase());
+      return found ? [Number(found[1])] : [];
+    }),
+  );
+  return Math.min(MAX_START_NUMBER, Math.max(start, ...used.map((x) => x + 1)));
+}
 
 export function freeStart(
   others: readonly FitCluster[],
@@ -430,10 +453,12 @@ export function freeStart(
   const clusters = new Set(others.map((c) => c.config.cluster.clusterName.toLowerCase()));
   const base = fresh.network.addressing.nodeNamePrefix;
   const { clusterName } = fresh.cluster;
+  const start = nextStart(others, fresh);
   let n = 1;
   const named = (i: number) => (i === 1 ? { prefix: base, cluster: clusterName } : { prefix: `${base}${i}-`, cluster: `${clusterName}-${i}` }); // prettier-ignore
   while (
-    hosts.some((h) => h.startsWith(named(n).prefix) && /^\d+$/.test(h.slice(named(n).prefix.length))) || // prettier-ignore
+    (start === null &&
+    hosts.some((h) => h.startsWith(named(n).prefix) && /^\d+$/.test(h.slice(named(n).prefix.length)))) || // prettier-ignore
     clusters.has(named(n).cluster)
   )
     n++;
@@ -448,7 +473,8 @@ export function freeStart(
     from += ID_BLOCK;
   return {
     ...{ net, vlans: vlans > 3800 ? 0 : vlans },
-    ...{ prefix: named(n).prefix, clusterName: named(n).cluster },
+    ...{ prefix: start === null ? named(n).prefix : base, clusterName: named(n).cluster },
+    ...(start !== null && { start }),
     vmIds: { from, to: from + ID_BLOCK - 1 },
   };
 }

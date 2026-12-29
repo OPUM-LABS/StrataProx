@@ -252,6 +252,7 @@ export const selfBackup: Translation<typeof en> = {
       mail: 'Mailserver, mit dem Passwort von damals',
       channels: 'Andere Meldungen, mit ihren Tokens von damals',
       brand: 'Lizenz und Logo',
+      start: 'Womit neue Projekte beginnen',
       holes: 'Suche nach Sicherheitslücken',
       certificate: 'Eigenes Zertifikat',
       plan: 'Zeitplan und Passphrase der Backups',

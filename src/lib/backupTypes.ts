@@ -160,6 +160,7 @@ export const RESTORE_SETTINGS = [
   'mail',
   'channels',
   'brand',
+  'start',
   'holes',
   'certificate',
   'plan',

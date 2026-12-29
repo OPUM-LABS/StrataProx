@@ -564,6 +564,7 @@ export const service = {
     denied: 'You do not have the right to do that. An administrator can give it to you.',
     signedOut: 'You are signed out. Reload the page to sign in again.',
     offline: 'StrataProx does not answer.',
+    missing: 'This StrataProx does not have this function: it is there when it runs with a login.',
     exists: 'There is a deployment already. End it first.',
     short: 'The passphrase needs at least 12 characters.',
     passphrase: 'The passphrase is wrong.',
@@ -1496,6 +1497,9 @@ export const service = {
       'For StrataProx itself: your login, who else can sign in, the certificate and who is signed in. How a cluster is built is set in its project.',
     onlyService:
       'Only for StrataProx in your own network. Here on the public website there is no login.',
+    noLogin: 'This StrataProx runs without a login',
+    noLoginText:
+      'That is so on a test page. Password, people, certificate and sign-ins are there when StrataProx runs in your own network with a login. What works without one is below.',
     unknownBrowser: 'Unknown browser',
     first: {
       title: 'First steps',

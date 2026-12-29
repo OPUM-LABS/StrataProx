@@ -123,6 +123,7 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   updateMeta: (s) => s().updateMeta({ name: 'Another name' }),
   updateMigration: (s) => s().updateMigration({ source: 'vmware' }),
   updateMonitoring: (s) => s().updateMonitoring({ system: 'influxdb' }),
+  takeStartValues: (s) => s().takeStartValues({ pattern: 'abc-pve-###', domain: 'example.com' }),
   updateNetwork: (s) => s().updateNetwork({ lldp: true }),
   updateNotifications: (s) => s().updateNotifications({ mailto: 'team@example.org' }),
   updateOperations: (s) => s().updateOperations({ updateEvery: 'quarter' }),

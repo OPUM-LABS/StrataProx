@@ -40,12 +40,17 @@ import type {
 /** Requests to the self-hosted service, which is where the page comes from (v2.0 item 3). */
 
 export class ServiceFailure extends Error {
-  readonly code: ServiceErrorCode | 'signedOut' | 'offline';
+  /** `missing`: StrataProx answers, but has no such function, as without a login. */
+  readonly code: ServiceErrorCode | 'signedOut' | 'offline' | 'missing';
   constructor(code: ServiceFailure['code']) {
     super(code);
     this.code = code;
   }
 }
+
+/** What an answer that is none of what was asked for means. */
+export const failureOf = (status: number, error?: ServiceErrorCode): ServiceFailure =>
+  new ServiceFailure(status === 401 ? 'signedOut' : (error ?? (status === 404 ? 'missing' : 'offline'))); // prettier-ignore
 
 /**
  * A deployment belongs to its project (one per project): `deploy/…` goes to the one of the
@@ -73,9 +78,8 @@ async function ask(path: string, body?: unknown, project?: string): Promise<Resp
   }
   if (body !== undefined) asked();
   if (r.ok) return r;
-  if (r.status === 401) throw new ServiceFailure('signedOut');
   const answer = (await r.json().catch(() => ({}))) as { error?: ServiceErrorCode };
-  throw new ServiceFailure(answer.error ?? 'offline');
+  throw failureOf(r.status, answer.error);
 }
 
 export const readJson = async <T>(path: string): Promise<T> =>
@@ -351,9 +355,8 @@ export async function uploadIso(file: File, of: InstallArea = 'deploy'): Promise
     throw new ServiceFailure('offline');
   }
   if (r.ok) return;
-  if (r.status === 401) throw new ServiceFailure('signedOut');
   const answer = (await r.json().catch(() => ({}))) as { error?: ServiceErrorCode };
-  throw new ServiceFailure(answer.error ?? 'offline');
+  throw failureOf(r.status, answer.error);
 }
 /** Where the browser downloads the built ISO. */
 export const isoFile = (of: InstallArea = 'deploy') => `./api/${deployPath(`${of}/iso/file`)}`;

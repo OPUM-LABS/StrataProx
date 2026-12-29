@@ -1,3 +1,4 @@
+import { hasStart } from '../src/model/startValues.ts';
 import type { Updates } from './updates.ts';
 import type { Activity } from './activity.ts';
 import type { ProjectDeployment } from './deploy.ts';
@@ -404,10 +405,14 @@ function projectApi(
       customers: customers
         .list()
         .filter((c) => scope.seesCustomer(c.id))
-        .map(({ id, name, number, logo, fit }) => ({
+        .map(({ id, name, number, logo, fit, start }) => ({
           ...{ id, name, number, logo, fit: fitFor(id, fit) },
           right: scope.customer(id) ?? undefined,
+          ...(start && scope.makesFor(id) && { start }),
         })),
+      // For whoever makes projects.
+      ...(hasStart(customers.start) &&
+        customers.list().some((c) => scope.makesFor(c.id)) && { start: customers.start }),
     });
   }
   if (path === 'deleted')

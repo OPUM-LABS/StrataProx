@@ -1,3 +1,4 @@
+import type { StartValues } from '../model/startValues.ts';
 import type { CustomerFit } from './customerFit.ts';
 
 /**
@@ -38,6 +39,8 @@ export interface Customer {
   logo?: string | undefined;
   /** How their clusters get along. */
   fit?: CustomerFit | undefined;
+  /** What their new projects begin with, where that is not as for all. */
+  start?: StartValues | undefined;
 }
 
 const right = (g: Given | undefined, otherwise: Right | null): Right | null =>

@@ -107,6 +107,8 @@ export const journal: Translation<typeof en> = {
     customerNumbered: (a, d) => `Hat die Nummer des Kunden geändert${about(a)}, jetzt ${d}`,
     customerMail: () => 'Hat geändert, wer den nächtlichen Bericht des Kunden bekommt',
     customerLogo: () => 'Hat das Logo des Kunden geändert',
+    customerStart: () => 'Hat geändert, womit neue Projekte des Kunden beginnen',
+    startChanged: () => 'Hat geändert, womit neue Projekte beginnen',
     fitChanged: () =>
       'Hat geändert, welche Cluster des Kunden verglichen werden oder wie sie verbunden sind',
     fitAccepted: () => 'Hat akzeptiert, dass sich zwei Cluster des Kunden in die Quere kommen',

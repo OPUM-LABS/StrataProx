@@ -154,6 +154,9 @@ export function customerApi(x: CustomerContext, path: string, given: Given | nul
             },
       );
       return {};
+    case 'start':
+      x.customers.setStart(id, given.values);
+      return {};
     case 'logo':
       x.customers.setLogo(id, given.picture === null ? null : text(given, 'picture'));
       return {};

@@ -23,6 +23,7 @@ export function useAccessError(min = 0): (e: unknown) => string {
         case 'ended':
           return access.certificate.problems[problem.error];
         case 'offline':
+        case 'missing':
         case 'signedOut':
           return failures[problem.error];
         default:

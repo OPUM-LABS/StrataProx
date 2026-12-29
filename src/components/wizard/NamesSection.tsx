@@ -10,6 +10,7 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { DeviceNames } from './DeviceNames.tsx';
+import { TakeStartValues } from './TakeStartValues.tsx';
 
 const parsePattern = (text: string) => zodParser(NamePatternSchema)(text.trim().toLowerCase());
 const parseDomain = zodParser(NetworkSchema.shape.addressing.shape.domain);
@@ -41,6 +42,7 @@ export function NamesSection() {
 
   return (
     <FormSection id="names" title={s.title} question={s.question}>
+      <TakeStartValues />
       <SubPanel title={s.servers} meta={<span className="font-mono text-xs">{example}</span>}>
         <PanelRow note={`${s.legend} ${s.ownNote}`}>
           <Field field="network.naming.pattern" label={s.patternLabel}>

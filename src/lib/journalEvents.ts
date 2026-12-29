@@ -5,7 +5,7 @@ import type { UserRole } from './serviceTypes.ts';
 export const JOURNAL = {
   signIns: ['in', 'recovery', 'out', 'setup', 'failed', 'password', 'authenticator', 'codes', 'ended', 'unlocked'], // prettier-ignore
   people: ['userAdded', 'userRole', 'userInvited', 'userRemoved', 'ownName'],
-  customers: ['customerAdded', 'customerRemoved', 'customerRenamed', 'customerNumbered', 'customerMail', 'customerLogo', 'projectMoved', 'connectionMoved', 'fitChanged', 'fitAccepted', 'fitTakenBack'], // prettier-ignore
+  customers: ['customerAdded', 'customerRemoved', 'customerRenamed', 'customerNumbered', 'customerMail', 'customerLogo', 'customerStart', 'projectMoved', 'connectionMoved', 'fitChanged', 'fitAccepted', 'fitTakenBack'], // prettier-ignore
   projects: ['projectAdded', 'projectChanged', 'clusterTaken', 'changeBegun', 'changeDone', 'changeDropped', 'projectNumbered', 'projectDeleted', 'versionRestored', 'versionNamed', 'projectBack', 'projectPurged'], // prettier-ignore
   files: ['fileAdded', 'fileChanged', 'fileRemoved', 'fileBack', 'filePurged', 'filesFolder'],
   snippets: ['snippetAdded', 'snippetChanged', 'snippetRemoved'],
@@ -14,7 +14,7 @@ export const JOURNAL = {
   staging: ['deployStarted', 'deployOpened', 'deployClosed', 'deployEnded', 'deployConnected', 'deployKey', 'installPassword', 'machineAssigned', 'machineReleased', 'isoDownloaded', 'isoUploaded', 'isoBuilt', 'isoRemoved', 'dhcpOn', 'dhcpOff', 'witnessPrepared', 'witnessReady', 'readingStarted', 'readingEnded'], // prettier-ignore
   security: ['holesOn', 'holesOff', 'holeAccepted', 'holeTakenBack'],
   backups: ['backupMade', 'backupFetched', 'backupUploaded', 'backupOpened', 'backupRestored', 'backupDeleted', 'backupOn', 'backupOff', 'backupPassphrase', 'backupTarget', 'backupTargetOff'], // prettier-ignore
-  settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'licenceAdded', 'licenceRemoved', 'brandChanged', 'schedule', 'zone', 'certificate', 'certificateOwn', 'newerOn', 'newerOff'], // prettier-ignore
+  settings: ['mailChanged', 'mailOff', 'mailTested', 'channelAdded', 'channelChanged', 'channelTested', 'channelRemoved', 'licenceAdded', 'licenceRemoved', 'brandChanged', 'startChanged', 'schedule', 'zone', 'certificate', 'certificateOwn', 'newerOn', 'newerOff'], // prettier-ignore
 } as const;
 
 export type JournalKind = keyof typeof JOURNAL;

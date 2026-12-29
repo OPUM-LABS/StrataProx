@@ -99,6 +99,7 @@ const SAYS: Record<RestoreSetting, (dir: string) => unknown> = {
     const s = jsonIn(dir, 'branding.json') as { licence?: string; logo?: unknown } | null;
     return s && (s.licence || s.logo) ? s : null;
   },
+  start: (dir) => Customers.in(dir)?.start ?? null,
   holes: (dir) => ((jsonIn(dir, 'security.json') as { on?: boolean } | null)?.on ? true : null),
   certificate: (dir) => textIn(dir, 'tls.crt'),
   plan: (dir) => {
@@ -465,6 +466,8 @@ export class Restore {
         return need(channels).takeBack(jsonIn(dir, 'channels.json'));
       case 'brand':
         return need(branding).takeBack(jsonIn(dir, 'branding.json'));
+      case 'start':
+        return this.parts.customers.setStart('', SAYS.start(dir));
       case 'holes':
         return void need(security).switch(true);
       case 'certificate': {

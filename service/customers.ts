@@ -4,6 +4,12 @@ import { join } from 'node:path';
 import { OWN_CUSTOMER, type Customer } from '../src/lib/rights.ts';
 import { withFitChange, type CustomerFit, type FitChange } from '../src/lib/customerFit.ts';
 import { CUSTOMER_LOGO_MAX } from '../src/lib/customerLogo.ts';
+import {
+  hasStart,
+  StartValuesSchema,
+  tidyStart,
+  type StartValues,
+} from '../src/model/startValues.ts';
 import type { CustomerMail } from '../src/lib/serviceTypes.ts';
 import { isNumber, nextNumber, projectCode, sameNumber, type NumberKind, type ProjectLabel } from '../src/lib/ownNumbers.ts'; // prettier-ignore
 import { ADDRESS } from '../src/lib/mailAddress.ts';
@@ -23,6 +29,8 @@ interface Kept extends Customer {
   logo?: string;
   /** How their clusters get along. */
   fit?: CustomerFit;
+  /** What a new project of theirs begins with, where that is not as for all. */
+  start?: StartValues;
 }
 interface File {
   version: 1;
@@ -35,6 +43,8 @@ interface File {
    * to another one, as it may stand on a stick or in a folder. Missing = from before there were any.
    */
   numbers?: Record<NumberKind, Record<string, string>>;
+  /** What every new project begins with; missing = as StrataProx has it. */
+  start?: StartValues;
 }
 
 const MAX_CUSTOMERS = 500;
@@ -129,13 +139,20 @@ export class Customers {
   });
 
   /** All of them, the own one first, then by name. */
-  list(): (Customer & { mail?: CustomerMail; logo?: string; fit?: CustomerFit })[] {
+  list(): (Customer & {
+    mail?: CustomerMail;
+    logo?: string;
+    fit?: CustomerFit;
+    start?: StartValues;
+  })[] {
+    // prettier-ignore
     return this.data.customers
-      .map(({ id, name, mail, logo, fit }) => ({
+      .map(({ id, name, mail, logo, fit, start }) => ({
         ...{ id, name, number: this.numberOf('customers', id) },
         ...(mail && { mail }),
         ...(logo && { logo }),
         ...(fit && { fit }),
+        ...(start && { start }),
       }))
       .sort(
         (a, b) =>
@@ -218,6 +235,24 @@ export class Customers {
     });
   }
 
+  /** For all customers; a customer can have others (`setStart`). */
+  get start(): StartValues {
+    return this.data.start ?? {};
+  }
+  /** What new projects begin with: for all with `id` '', else for this customer. */
+  setStart(id: string, given: unknown) {
+    const parsed = StartValuesSchema.safeParse(given);
+    if (!parsed.success) throw new ServiceError('input');
+    const start = tidyStart(parsed.data);
+    const put = <T extends { start?: StartValues }>(x: T): T => {
+      const next = { ...x };
+      delete next.start;
+      return hasStart(start) ? { ...next, start } : next;
+    };
+    if (id) this.patch(id, put);
+    else this.save(put(this.data));
+  }
+
   /** The picture of a customer, in base64; null takes it away. */
   setLogo(id: string, picture: string | null) {
     this.get(id);
@@ -250,7 +285,9 @@ export class Customers {
   }
 
   /** What a backup of StrataProx has of the customers; null = nothing that can be read. */
-  static in(dir: string): Pick<File, 'customers' | 'projects' | 'servers' | 'numbers'> | null {
+  static in(
+    dir: string,
+  ): Pick<File, 'customers' | 'projects' | 'servers' | 'numbers' | 'start'> | null {
     try {
       const read: unknown = JSON.parse(readFileSync(join(dir, 'customers.json'), 'utf8'));
       return isFile(read) ? read : null;
@@ -262,7 +299,7 @@ export class Customers {
   same(theirs: Kept, number?: string): boolean {
     const now = this.data.customers.find((c) => c.id === theirs.id);
     const of = (c: Kept | undefined) =>
-      JSON.stringify([c?.name, c?.mail ?? null, c?.logo ?? null, c?.fit ?? null]);
+      JSON.stringify([c?.name, c?.mail ?? null, c?.logo ?? null, c?.fit ?? null, c?.start ?? null]);
     return of(now) === of(theirs) && (!number || number === this.numberOf('customers', theirs.id));
   }
 
@@ -303,6 +340,7 @@ export class Customers {
     });
     this.numberBack(dir, 'customers', id, this.has);
     if (theirs.mail) this.setMail(id, theirs.mail);
+    if (theirs.start) this.setStart(id, theirs.start);
     if (!theirs.logo) return rmSync(join(this.logos, id), { force: true });
     try {
       this.setLogo(id, readFileSync(join(dir, 'customer-logos', id)).toString('base64'));

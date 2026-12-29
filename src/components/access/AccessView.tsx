@@ -1,7 +1,7 @@
 import { ArrowDown, LogOut, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import { accessState, endSessions } from '../../lib/accessApi.ts';
+import { accessState, endSessions, noLogin } from '../../lib/accessApi.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { openPage } from '../../lib/hashNav.ts';
 import { toHash } from '../../lib/routes.ts';
@@ -20,6 +20,7 @@ import { FirstSteps } from './FirstSteps.tsx';
 import { OwnName } from './OwnName.tsx';
 import { PasswordSection } from './PasswordSection.tsx';
 import { RecoverySection } from './RecoverySection.tsx';
+import { StartValuesPanel } from './StartValuesPanel.tsx';
 import { UnlockBar } from './Unlock.tsx';
 import { UsersSection } from './UsersSection.tsx';
 import { VersionSection } from './VersionSection.tsx';
@@ -32,10 +33,10 @@ const SHOWN = 10;
 /** Who can sign in to this StrataProx, who is and who was signed in (self-hosted only). */
 export function AccessView() {
   const t = useT().service.access;
-  const backup = useT().selfBackup;
   const why = useAccessError();
   const [state, setState] = useState<AccessState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [without, setWithout] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   /** People and the certificate can be changed until then, by the clock of this browser. */
   const [until, setUntil] = useState<number | null>(null);
@@ -47,7 +48,7 @@ export function AccessView() {
           setUntil(s.unlocked > 0 ? Date.now() + s.unlocked * 1000 : null);
           setError(null);
         },
-        (e: unknown) => setError(why(e)),
+        (e: unknown) => (noLogin(e) ? setWithout(true) : setError(why(e))),
       ),
     [why],
   );
@@ -82,6 +83,14 @@ export function AccessView() {
       {error && <Banner tone="error" title={error} />}
       {done && <Banner tone="success" title={done} onDismiss={() => setDone(null)} />}
       {until !== null && <UnlockBar until={until} onLocked={relock} />}
+      {without && (
+        <>
+          <Banner tone="info" title={t.noLogin}>
+            <p>{t.noLoginText}</p>
+          </Banner>
+          {isAdmin && <OfStrataProx />}
+        </>
+      )}
       {state && (
         <>
           {/* One thing to do at a time: the lost phone first. */}
@@ -139,17 +148,7 @@ export function AccessView() {
               onChanged={changed}
             />
           )}
-          {state.me.role === 'admin' && <MailPanel />}
-          {state.me.role === 'admin' && <ChannelsPanel />}
-          {state.me.role === 'admin' && <BrandingPanel />}
-          {state.me.role === 'admin' && <VersionSection />}
-          {state.me.role === 'admin' && (
-            <FormSection id="access-backup" title={backup.title} description={backup.intro}>
-              <div>
-                <Button onClick={() => openPage({ view: 'backups' })}>{backup.toBackup}</Button>
-              </div>
-            </FormSection>
-          )}
+          {state.me.role === 'admin' && <OfStrataProx version />}
           {state.certificate && (
             <CertificateSection
               certificate={state.certificate}
@@ -171,6 +170,25 @@ export function AccessView() {
         </>
       )}
     </div>
+  );
+}
+
+/** What counts for the whole of StrataProx, for administrators. */
+function OfStrataProx({ version }: { version?: boolean }) {
+  const backup = useT().selfBackup;
+  return (
+    <>
+      <StartValuesPanel />
+      <MailPanel />
+      <ChannelsPanel />
+      <BrandingPanel />
+      {version && <VersionSection />}
+      <FormSection id="access-backup" title={backup.title} description={backup.intro}>
+        <div>
+          <Button onClick={() => openPage({ view: 'backups' })}>{backup.toBackup}</Button>
+        </div>
+      </FormSection>
+    </>
   );
 }
 

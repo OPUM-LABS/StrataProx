@@ -3,7 +3,8 @@ import type { AccessState, CertificateProblem, LoginError, UserRole } from './se
 
 /** Requests of the page “Settings” (service/access.ts). */
 
-export type AccessProblem = LoginError | { error: CertificateProblem | 'signedOut' | 'offline' };
+export type AccessProblem =
+  LoginError | { error: CertificateProblem | 'signedOut' | 'offline' | 'missing' };
 
 export class AccessFailure extends Error {
   readonly problem: AccessProblem;
@@ -32,10 +33,14 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
   if (r.ok) return (await r.json()) as T;
   if (r.status === 401) throw new AccessFailure({ error: 'signedOut' });
   const answer = (await r.json().catch(() => null)) as AccessProblem | null;
-  throw new AccessFailure(answer?.error ? answer : { error: 'offline' });
+  // It answers, but has no login: the test page, or the preview while something is built.
+  throw new AccessFailure(answer?.error ? answer : { error: r.status === 404 ? 'missing' : 'offline' }); // prettier-ignore
 }
 
 export const accessState = () => ask<AccessState>('');
+/** Whether this StrataProx has no login at all, which is no error. */
+export const noLogin = (e: unknown): boolean =>
+  e instanceof AccessFailure && e.problem.error === 'missing';
 export const changePassword = (proof: Proof, next: string, repeat: string) =>
   ask('/password', { ...proof, next, repeat });
 /** The key for another authenticator, also as a picture (SVG) and as a link for this device. */

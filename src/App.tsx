@@ -1,5 +1,6 @@
 import { PassingBanner } from './components/ui/PassingBanner.tsx';
 import type { FreeStart } from './model/freeStart.ts';
+import type { StartValues } from './model/startValues.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
 import { HomeView } from './components/home/HomeView.tsx';
@@ -237,9 +238,9 @@ export default function App() {
     setDeployMode('app');
     navigate({ view: 'output', tab: 'node' });
   }, [route.view, navigate]);
-  const createProject = (answers: FirstAnswers, free: FreeStart | null) => {
+  const createProject = (answers: FirstAnswers, free: FreeStart | null, start: StartValues) => {
     // On to the first question that the start page has not asked.
-    if (openNew(namedProject(answers, new Date(), free)).ok)
+    if (openNew(namedProject(answers, new Date(), free, start)).ok)
       showField('servers', 'cluster.nodeCount');
   };
   const pickSample = (sample: Sample) => {

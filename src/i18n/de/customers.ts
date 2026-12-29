@@ -33,7 +33,7 @@ export const customers: Translation<typeof en> = {
   events: 'Was zuletzt geschah',
   settings: 'Einstellungen',
   settingsText:
-    'Name, Nummer, Logo, wer Zugriff hat und der nächtliche Bericht. Das sehen nur Administratoren.',
+    'Name, Nummer, Logo, Vorgaben für neue Projekte, wer Zugriff hat und der nächtliche Bericht. Das sehen nur Administratoren.',
   logo: {
     title: 'Logo',
     choose: 'Bild auswählen',

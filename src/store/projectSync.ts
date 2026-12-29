@@ -49,6 +49,8 @@ export interface ProjectList {
   whole?: boolean;
   /** Whose the projects are, of those they see. */
   customers?: Access['customers'];
+  /** What new projects begin with. */
+  start?: Access['start'];
 }
 
 export interface ProjectApi {
@@ -557,6 +559,7 @@ export function createProjectSync({
     if (list.me) {
       access = {
         customers: list.customers ?? [],
+        ...(list.start && { start: list.start }),
         projects: Object.fromEntries(
           list.projects.map((p) => [
             p.id,

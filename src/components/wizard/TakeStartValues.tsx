@@ -1,0 +1,34 @@
+import { ClipboardCheck } from 'lucide-react';
+import { useT } from '../../i18n/index.ts';
+import { isInUse } from '../../lib/inUse.ts';
+import { withStartValues } from '../../model/startValues.ts';
+import { startValuesOf, useAccess } from '../../store/access.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { Button } from '../ui/Button.tsx';
+import { Info } from '../ui/Info.tsx';
+
+/** For a project from before the company had its own names: they are taken over with one click. */
+export function TakeStartValues() {
+  const t = useT().startValues;
+  const access = useAccess();
+  const { activeId } = useLibraryIndex();
+  const config = useProject((s) => s.config);
+  const inUse = useProject(isInUse);
+  const take = useProject((s) => s.takeStartValues);
+  const values = startValuesOf(access.projects[activeId]?.customer ?? null, access);
+  // Servers that are there keep their names.
+  if (inUse || JSON.stringify(withStartValues(config, values)) === JSON.stringify(config))
+    return null;
+  return (
+    <div className="flex items-center gap-1.5">
+      <Button
+        icon={<ClipboardCheck className="h-4 w-4" aria-hidden />}
+        onClick={() => take(values)}
+      >
+        {t.take}
+      </Button>
+      <Info of={t.take}>{t.takeText}</Info>
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import type { CustomerLeft, CustomerMail, CustomerState } from './serviceTypes.ts';
+import type { StartValues } from '../model/startValues.ts';
 import { postJson, readJson } from './serviceApi.ts';
 
 /** Customers of the self-hosted edition, for administrators. */
@@ -26,6 +27,9 @@ export const setCustomerMail = (id: string, mail: CustomerMail | null) =>
 /** The logo as a small picture in base64; null takes it away. */
 export const setCustomerLogo = (id: string, picture: string | null) =>
   postJson('customers/logo', { id, picture });
+/** What new projects begin with; `id` '' = those of every customer. */
+export const setStartValues = (id: string, values: StartValues) =>
+  postJson('customers/start', { id, values });
 /** Everything of theirs goes for good. An error of the login comes as `{ error }`. */
 export const customerLeaves = (id: string, people: string[]) =>
   postJson<CustomerLeft | { error: string }>('customers/leave', { id, people });

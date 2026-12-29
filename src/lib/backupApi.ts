@@ -1,5 +1,5 @@
 import type { BackupKeep, BackupPart, BackupResult, BackupState, RestoreChoice, RestoreDone } from './backupTypes.ts'; // prettier-ignore
-import { postJson, readJson, ServiceFailure } from './serviceApi.ts';
+import { postJson, readJson, failureOf, ServiceFailure } from './serviceApi.ts';
 import type { ServiceErrorCode } from './serviceTypes.ts';
 
 /** Requests of the page “Backup of StrataProx” (service/backupApi.ts). */
@@ -54,5 +54,5 @@ export async function uploadBackup(file: File): Promise<string> {
   }
   const answer = (await r.json().catch(() => ({}))) as { name?: string; error?: ServiceErrorCode };
   if (r.ok) return answer.name ?? '';
-  throw new ServiceFailure(r.status === 401 ? 'signedOut' : (answer.error ?? 'offline'));
+  throw failureOf(r.status, answer.error);
 }

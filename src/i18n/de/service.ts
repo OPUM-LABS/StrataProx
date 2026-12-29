@@ -562,6 +562,8 @@ export const service: Translation<typeof en> = {
     denied: 'Dazu fehlt dir das Recht. Die Administration kann es dir geben.',
     signedOut: 'Du bist abgemeldet. Seite neu laden, um dich wieder anzumelden.',
     offline: 'StrataProx antwortet nicht.',
+    missing:
+      'Dieses StrataProx hat diese Funktion nicht: Es gibt sie, wenn es mit einer Anmeldung läuft.',
     exists: 'Es gibt schon eine Bereitstellung. Diese zuerst beenden.',
     short: 'Die Passphrase braucht mindestens 12 Zeichen.',
     passphrase: 'Die Passphrase ist falsch.',
@@ -1515,6 +1517,9 @@ export const service: Translation<typeof en> = {
       'Für StrataProx selbst: deine Anmeldung, wer sich sonst anmelden kann, das Zertifikat und wer angemeldet ist. Wie ein Cluster gebaut ist, stellst du in seinem Projekt ein.',
     onlyService:
       'Nur für StrataProx im eigenen Netzwerk. Hier auf der öffentlichen Website gibt es keine Anmeldung.',
+    noLogin: 'Dieses StrataProx läuft ohne Anmeldung',
+    noLoginText:
+      'Das ist auf einer Testseite so. Passwort, Personen, Zertifikat und Anmeldungen gibt es, wenn StrataProx im eigenen Netzwerk mit einer Anmeldung läuft. Was ohne sie geht, steht hier darunter.',
     unknownBrowser: 'Unbekannter Browser',
     first: {
       title: 'Erste Schritte',

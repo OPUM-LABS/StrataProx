@@ -1,4 +1,5 @@
 import { withRacksKept } from '../engine/rackPlan.ts';
+import { withStartValues, type StartValues } from '../model/startValues.ts';
 import { withUpsKept } from '../engine/upsKept.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
@@ -205,6 +206,8 @@ export interface ProjectState extends ProjectData {
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
+  /** Names, domain and time servers as new projects have them. */
+  takeStartValues: (values: StartValues) => void;
   updateSwitch: (patch: Partial<Config['network']['switch']>) => void;
   updateAddressing: (patch: Partial<Omit<Config['network']['addressing'], 'vlans'>>) => void;
   updateVlan: (role: TrafficRole, patch: Partial<Vlan>) => void;
@@ -419,7 +422,8 @@ export interface ProjectState extends ProjectData {
   setDeployed: (deployed: ProjectData['deployed']) => void;
   /** What the scripts ran with, by hand. */
   setRanWith: (ranWith: ProjectData['ranWith']) => void;
-  resetProject: () => void;
+  /** `start`: what new projects of this customer begin with. */
+  resetProject: (start?: StartValues) => void;
   dismissRestoreError: () => void;
 }
 
@@ -703,6 +707,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return next;
             }, true),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
+          takeStartValues: (values) => setConfig((c) => withStartValues(c, values)),
           updateNetwork: (patch) =>
             setConfig((c) =>
               withColorKept(
@@ -1669,7 +1674,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             followGuests();
             opening = false;
           },
-          resetProject: () => {
+          resetProject: (start) => {
             useFailure.getState().setScenario(null);
             set({
               change: undefined,
@@ -1696,7 +1701,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               recordSigned: undefined,
               approval: undefined,
               taskLog: undefined,
-              ...newProject(now()),
+              ...newProject(now(), start),
               restoreError: null,
               restoredFrom: null,
             });

@@ -1,5 +1,5 @@
 import type { FileChange, FileEnds, FileInfo, FileList, NewFile } from './fileTypes.ts';
-import { postJson, readJson, ServiceFailure } from './serviceApi.ts';
+import { postJson, readJson, failureOf, ServiceFailure } from './serviceApi.ts';
 import type { ServiceErrorCode } from './serviceTypes.ts';
 
 /** Requests about the files of customers and projects (service/fileApi.ts). */
@@ -38,5 +38,5 @@ export async function uploadFile(file: File, about: NewFile): Promise<string> {
   }
   const answer = (await r.json().catch(() => ({}))) as { id?: string; error?: ServiceErrorCode };
   if (r.ok) return answer.id ?? '';
-  throw new ServiceFailure(r.status === 401 ? 'signedOut' : (answer.error ?? 'offline'));
+  throw failureOf(r.status, answer.error);
 }

@@ -7,12 +7,14 @@ import { nothingIn } from '../lib/emptyProject.ts';
 import { createDefaultProject } from '../model/defaults.ts';
 import { withFreeStart, type FreeStart } from '../model/freeStart.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
+import { withStartValues, type StartValues } from '../model/startValues.ts';
 
 export { isEmptyProject } from '../lib/emptyProject.ts';
 
 /** A new project, with the installer's keyboard, country and time zone from this browser. */
-export function newProject(now: Date = new Date()): ProjectData {
+export function newProject(now: Date = new Date(), start: StartValues = {}): ProjectData {
   const project = createDefaultProject(now);
+  project.config = withStartValues(project.config, start);
   project.config.meta.name = MESSAGES[currentLocale()].projects.start.newName;
   Object.assign(project.config.install, browserRegion());
   return project;
@@ -31,8 +33,10 @@ export function namedProject(
   now: Date = new Date(),
   /** For a customer with other clusters: what those do not use. */
   free: FreeStart | null = null,
+  /** The conventions of the company or this customer. */
+  start: StartValues = {},
 ): ProjectData {
-  const project = newProject(now);
+  const project = newProject(now, start);
   if (free) project.config = withFreeStart(project.config, free);
   const updatedAt = new Date(now.getTime() + 1).toISOString();
   const { meta, install } = keptAs(servers);

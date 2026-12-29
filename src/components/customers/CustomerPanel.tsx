@@ -3,7 +3,7 @@ import { Recipients } from '../operation/Recipients.tsx';
 import { ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { accessState, unlock } from '../../lib/accessApi.ts';
+import { accessState, noLogin, unlock } from '../../lib/accessApi.ts';
 import {
   customerLeaves,
   customers as allCustomers,
@@ -20,16 +20,24 @@ import { openPage } from '../../lib/hashNav.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { mailState, ServiceFailure } from '../../lib/serviceApi.ts';
 import { shownName, type CustomerState, type UserInfo } from '../../lib/serviceTypes.ts';
+import { useAccess } from '../../store/access.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { ProofForm } from '../access/ProofForm.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { CustomerLogo } from './CustomerLogo.tsx';
 import { NumberField } from './NumberField.tsx';
+import { StartValuesForm } from './StartValuesForm.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
+const NOTHING = {};
+/** Without a login there is nobody else. */
+const orNone = (e: unknown) => {
+  if (noLogin(e)) return null;
+  throw e;
+};
 
 /** What belongs to one customer besides the projects; for administrators. */
 export function CustomerPanel({
@@ -48,6 +56,7 @@ export function CustomerPanel({
   const t = useT();
   const c = t.projects.customers;
   const errors = t.service.failures;
+  const access = useAccess();
   const [customer, setCustomer] = useState<CustomerState | null>(null);
   const [users, setUsers] = useState<UserInfo[]>([]);
   const [mailing, setMailing] = useState(true);
@@ -62,9 +71,13 @@ export function CustomerPanel({
   );
   const load = useCallback(async () => {
     try {
-      const [list, access, mail] = await Promise.all([allCustomers(), accessState(), mailState()]);
+      const [list, access, mail] = await Promise.all([
+        allCustomers(),
+        accessState().catch(orNone),
+        mailState(),
+      ]);
       setCustomer(list.find((x) => x.id === id) ?? null);
-      setUsers(access.users.filter((u) => u.role !== 'admin'));
+      setUsers((access?.users ?? []).filter((u) => u.role !== 'admin'));
       setMailing(mail.settings !== null);
     } catch (e) {
       why(e);
@@ -115,6 +128,15 @@ export function CustomerPanel({
         }
       />
       <Logo customer={customer} name={name} onSave={(p) => run(setCustomerLogo(id, p))} />
+      <Part title={t.startValues.customer}>
+        <p className={muted}>{t.startValues.customerText}</p>
+        <StartValuesForm
+          key={id}
+          id={id}
+          values={customer.start ?? {}}
+          company={access.start ?? NOTHING}
+        />
+      </Part>
       <Part title={c.people}>
         {people.length === 0 ? (
           <p className="text-sm">{c.onlyAdmins}</p>

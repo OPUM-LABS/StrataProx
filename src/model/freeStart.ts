@@ -1,4 +1,5 @@
 import type { ProjectConfig } from './schema.ts';
+import { sameStart } from './startValues.ts';
 
 /**
  * Other values than those every design begins with, for a further cluster of the same customer:
@@ -13,6 +14,8 @@ export interface FreeStart {
   vlans: number;
   /** Servers are called `<prefix>1`. */
   prefix: string;
+  /** Number of the first server where all clusters go by one pattern; missing = as it is. */
+  start?: number;
   clusterName: string;
   vmIds: { from: number; to: number };
 }
@@ -30,6 +33,7 @@ export function withFreeStart(config: ProjectConfig, free: FreeStart): ProjectCo
   addressing.gateway = move(addressing.gateway);
   addressing.dnsServer = move(addressing.dnsServer);
   addressing.nodeNamePrefix = free.prefix;
+  if (free.start !== undefined) network.naming.start = free.start;
   for (const v of Object.values(addressing.vlans)) {
     v.subnet = move(v.subnet);
     if (v.id !== null) v.id += free.vlans;
@@ -46,8 +50,12 @@ export function withFreeStart(config: ProjectConfig, free: FreeStart): ProjectCo
   return next;
 }
 
-/** What a design began with, when it is still exactly that; `fresh` = one without others. */
-export function begunWith(config: ProjectConfig, fresh: ProjectConfig): ProjectConfig {
+/**
+ * What a design began with, when it is still exactly that; `fresh` = one without others. Names,
+ * domain and time servers can be those of the company (startValues.ts), so they do not count.
+ */
+export function begunWith(config: ProjectConfig, plain: ProjectConfig): ProjectConfig {
+  const fresh = sameStart(config, plain);
   const { addressing } = config.network;
   const { vmIds, clusterName } = config.cluster;
   const net = Number(/^10\.(\d+)\./.exec(addressing.vlans.management.subnet)?.[1] ?? NaN);

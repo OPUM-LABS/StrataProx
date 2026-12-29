@@ -1,6 +1,6 @@
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { zodParser, type ParseResult } from '../../lib/parsers.ts';
+import { zodParser } from '../../lib/parsers.ts';
 import { NetworkSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
@@ -9,17 +9,10 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkTable } from './NetworkTable.tsx';
 import { AddVmNetwork } from './VmNetworkRows.tsx';
+import { parseTimeServers, timeServerList } from './parseTimeServers.ts';
 import { RouterQuestion } from './RouterQuestion.tsx';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
-const parseList = zodParser(
-  NetworkSchema.shape.addressing.shape.timeServers.unwrap(),
-  (s: string) => [...new Set(s.split(/[\s,;]+/).filter(Boolean))],
-);
-const parseTime = (text: string): ParseResult<string> => {
-  const r = parseList(text);
-  return r.ok ? { ok: true, value: r.value.join(', ') } : r;
-};
 
 /** “Networks”: all of them in one table, and below who routes between them. */
 export function NetworksSection() {
@@ -85,11 +78,8 @@ export function NetworksSection() {
               <ValidatedInput
                 id={id}
                 value={(a.timeServers ?? []).join(', ')}
-                parse={parseTime}
-                onCommit={(list) => {
-                  const servers = list.split(', ').filter(Boolean);
-                  updateAddressing({ timeServers: servers.length > 0 ? servers : undefined });
-                }}
+                parse={parseTimeServers}
+                onCommit={(list) => updateAddressing({ timeServers: timeServerList(list) })}
                 placeholder={n.timeServersEmpty}
                 mono
               />

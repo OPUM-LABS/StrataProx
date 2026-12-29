@@ -10,14 +10,16 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freeStart } from '../../engine/clusterFit.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
-import type { FreeStart } from '../../model/freeStart.ts';
+import { withFreeStart, type FreeStart } from '../../model/freeStart.ts';
+import { patternName } from '../../model/naming.ts';
+import { hasStart, withStartValues, type StartValues } from '../../model/startValues.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useOtherClusters } from '../customers/useFitClusters.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { toHash, type StartWith } from '../../lib/routes.ts';
 import { hasService, isAdmin } from '../../lib/service.ts';
-import { customerForNew, useAccess } from '../../store/access.ts';
+import { customerForNew, startValuesOf, useAccess } from '../../store/access.ts';
 import type { Sample } from '../../model/samples.ts';
 import type { ServerState } from '../../lib/serverState.ts';
 import { MetaSchema } from '../../model/schema.ts';
@@ -66,7 +68,7 @@ export function StartView({
   onChoose: (what: StartWith) => void;
   /** The import has a page of its own. */
   onRunning: () => void;
-  onCreate: (answers: FirstAnswers, free: FreeStart | null) => void;
+  onCreate: (answers: FirstAnswers, free: FreeStart | null, start: StartValues) => void;
   onSample: (sample: Sample) => void;
   /** `name`: what a project from a file is called from now on; '' = as in the file. */
   onFiles: (files: CollectorText[], name: string) => void;
@@ -210,15 +212,23 @@ function NewCluster({
   suggestedName: string;
   /** Whose it will be; '' = without the service. */
   customer: string;
-  onCreate: (answers: FirstAnswers, free: FreeStart | null) => void;
+  onCreate: (answers: FirstAnswers, free: FreeStart | null, start: StartValues) => void;
 }) {
   const T = useT();
   const t = T.projects.start;
   const { others } = useOtherClusters(customer);
+  const access = useAccess();
+  const start = useMemo(() => startValuesOf(customer, access), [customer, access]);
   const free = useMemo(
-    () => (others.length > 0 ? freeStart(others, createDefaultConfig()) : null),
-    [others],
+    () =>
+      others.length > 0 ? freeStart(others, withStartValues(createDefaultConfig(), start)) : null,
+    [others, start],
   );
+  const names = useMemo(() => {
+    const plain = withStartValues(createDefaultConfig(), start);
+    const begins = free ? withFreeStart(plain, free) : plain;
+    return [1, 2].map((n) => patternName(begins, n)).join(', ');
+  }, [start, free]);
   const [purpose, setPurpose] = useState<FirstAnswers['purpose']>('production');
   const [servers, setServers] = useState<ServerState>('planned');
   return (
@@ -232,19 +242,16 @@ function NewCluster({
           <p className="font-semibold">{T.fit.start.title}</p>
           <p>
             {T.fit.start.text(others.length)}{' '}
-            {T.fit.start.values(
-              `10.${free.net}.x.x`,
-              `${free.prefix}1, ${free.prefix}2`,
-              `${free.vmIds.from}–${free.vmIds.to}`,
-            )}
+            {T.fit.start.values(`10.${free.net}.x.x`, names, `${free.vmIds.from}–${free.vmIds.to}`)}
           </p>
         </div>
       )}
+      {!free && hasStart(start) && <p className="text-sm">{T.startValues.begins(names)}</p>}
       <NameForm
         focus={false}
         suggested={suggestedName}
         label={t.next.new.go}
-        onDone={(name) => onCreate({ name, purpose, servers }, free)}
+        onDone={(name) => onCreate({ name, purpose, servers }, free, start)}
       />
     </div>
   );

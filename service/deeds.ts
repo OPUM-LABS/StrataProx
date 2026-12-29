@@ -171,6 +171,8 @@ function customerDeed({ customers, projects, servers }: Asked, path: string, giv
       return { event: 'customerMail', customer: id };
     case 'logo':
       return { event: 'customerLogo', customer: id };
+    case 'start':
+      return id ? { event: 'customerStart', customer: id } : { event: 'startChanged' };
     default:
       return undefined;
   }

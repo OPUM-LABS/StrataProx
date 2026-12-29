@@ -369,6 +369,11 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
     words: 'settings access zugang einstellungen strataprox login options optionen',
   },
   {
+    ...{ id: 'access-start', title: (t) => t.startValues.title, place: settings },
+    ...{ route: { view: 'access' }, at: ['access-start'], needs: 'admin' },
+    words: 'names naming convention pattern hostname prefix domain ntp company namen namenskonvention muster präfix vorgaben standard firma zeitserver', // prettier-ignore
+  },
+  {
     ...{ id: 'access-branding', title: (t) => t.branding.title, place: settings },
     ...{ route: { view: 'access' }, at: ['access-branding'], needs: 'admin' },
     words: 'own logo licence license branding brand corporate colour color company report documents support lizenz firmenlogo eigenes farbe briefkopf unterstützen', // prettier-ignore

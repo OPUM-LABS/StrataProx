@@ -110,6 +110,8 @@ export const journal = {
       `Changed the number of the customer${about(a)}, now ${d}`,
     customerMail: () => 'Changed who gets the nightly report of the customer',
     customerLogo: () => 'Changed the logo of the customer',
+    customerStart: () => 'Changed what new projects of the customer begin with',
+    startChanged: () => 'Changed what new projects begin with',
     fitChanged: () =>
       'Changed which clusters of the customer are compared, or how they are connected',
     fitAccepted: () => 'Accepted that two clusters of the customer get in each other’s way',
