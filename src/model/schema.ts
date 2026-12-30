@@ -732,8 +732,11 @@ export const RouterSchema = z.object({
   on: z.partialRecord(z.enum(['router', 'router-2', 'router/2']), SwitchIdSchema).optional(),
   /** The VMs it is, by their numbers. */
   guests: z.array(z.int().min(1).max(999_999_999)).max(2).default([]),
-  /** Networks that go another way (engine/router.ts): over the switch, or nowhere. */
-  routes: z.record(z.string().max(64), z.enum(['switch', 'none'])).optional(),
+  /**
+   * Networks that go another way (engine/router.ts): over the switch, or nowhere. Of a bridge beside
+   * the main one nobody knows it, so `router` is said as well.
+   */
+  routes: z.record(z.string().max(64), z.enum(['router', 'switch', 'none'])).optional(),
 });
 export type RouterConfig = z.infer<typeof RouterSchema>;
 

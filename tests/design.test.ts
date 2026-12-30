@@ -229,6 +229,7 @@ describe('the order of the steps', () => {
       'NetworkTable',
       'OobNetworkRow',
       'RouterQuestion',
+      'BridgeRows',
       'SwitchPortsSection',
       'AddressesSection',
       'DeviceAddresses',

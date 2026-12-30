@@ -16,7 +16,6 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
-import { Bridges } from './Bridges.tsx';
 import { DevicePorts } from './DevicePorts.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { NicNames } from './NicNames.tsx';
@@ -93,7 +92,6 @@ export function PortsSection() {
           </Button>
         </p>
       )}
-      <Bridges />
       <DevicePorts />
     </>
   );

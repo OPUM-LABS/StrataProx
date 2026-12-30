@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { wasThere } from '../../engine/guestCompare.ts';
 import { guestNetworkIds } from '../../engine/guestList.ts';
 import { guestsIn, guestVlans, takenVlans } from '../../engine/guestVlans.ts';
+import { mainBridge } from '../../engine/mainBridge.ts';
 import { usesVni } from '../../engine/networkGenerator.ts';
 import { routesOnNode, sdnProblems, type SdnProblem } from '../../engine/sdnGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -12,6 +13,7 @@ import { intParser, parseVlanId, zodParser, type ParseResult } from '../../lib/p
 import {
   GuestVlanSchema,
   MAX_GUEST_VLANS,
+  MAX_MORE_BRIDGES,
   MAX_VNETS,
   MAX_VNI,
   SdnIdSchema,
@@ -22,6 +24,7 @@ import {
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
+import { MenuButton } from '../ui/MenuButton.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
@@ -33,25 +36,48 @@ const parseId = zodParser(SdnIdSchema);
 const parseAlias = zodParser(VnetSchema.shape.alias);
 const parseVnetSubnet = zodParser(VnetSchema.shape.subnet);
 const parseGateway = zodParser(VnetSchema.shape.gateway);
+/** Looks like the other buttons, not like the small dashed ones. */
+const BUTTON =
+  'inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-600 dark:bg-slate-800';
 
-/** One more network for VMs, whichever way they reach it. */
+/** One more network for VMs: on the bridge that is there, or on a bridge of its own. */
 export function AddVmNetwork() {
-  const t = useT().wizard.guestVlans;
-  const network = useProject((s) => s.config.network);
+  const T = useT().wizard;
+  const t = T.guestVlans;
+  const config = useProject((s) => s.config);
+  const { network } = config;
   const addVlan = useProject((s) => s.addGuestVlan);
   const addVnet = useProject((s) => s.addVnet);
+  const addBridge = useProject((s) => s.addBridge);
   const sdn = network.stack === 'sdn';
   const full = sdn
     ? network.sdn.vnets.length >= MAX_VNETS
     : (network.guestVlans?.length ?? 0) >= MAX_GUEST_VLANS;
   return (
-    <Button
+    <MenuButton
       icon={<Plus className="h-4 w-4" aria-hidden />}
-      onClick={sdn ? addVnet : addVlan}
-      disabled={full}
-    >
-      {t.add}
-    </Button>
+      label={t.add}
+      empty={t.full}
+      className={BUTTON}
+      items={[
+        ...(full
+          ? []
+          : [
+              {
+                key: 'here',
+                label: sdn ? t.addVnet : t.addVlan,
+                // Tunnels between the servers are on no bridge.
+                ...(sdn && network.sdn.zoneType !== 'vlan'
+                  ? {}
+                  : { sub: t.addHere(mainBridge(config)) }),
+                onSelect: sdn ? addVnet : addVlan,
+              },
+            ]),
+        ...((network.bridges?.length ?? 0) >= MAX_MORE_BRIDGES
+          ? []
+          : [{ key: 'bridge', label: T.serverPorts.newBridge, sub: t.addBridge, onSelect: addBridge }]), // prettier-ignore
+      ]}
+    />
   );
 }
 

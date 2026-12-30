@@ -8,6 +8,7 @@ import {
   sharePartners,
   type NetworkRow,
 } from '../../engine/networks.ts';
+import { moreBridges } from '../../engine/moreBridges.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
@@ -18,6 +19,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { BridgeRows, MainBridge } from './BridgeRows.tsx';
 import { NETWORK_COLS, NetworkLine } from './NetworkLine.tsx';
 import { OobNetworkRow } from './OobNetworkRow.tsx';
 import { RoutedBy } from './RoutedBy.tsx';
@@ -76,12 +78,17 @@ export function NetworkTable() {
         ))}
       </TableGroup>
       {stack === 'sdn' ? (
-        <TableGroup title={x.groups.vms} field="network.sdn">
+        <TableGroup title={x.groups.vms} field="network.sdn" head={<MainBridge />}>
           {ofVms}
         </TableGroup>
       ) : (
-        <TableGroup title={x.groups.vms} field="network.guestVlans">
+        <TableGroup title={x.groups.vms} field="network.guestVlans" head={<MainBridge />}>
           {ofVms}
+        </TableGroup>
+      )}
+      {moreBridges(config).length > 0 && (
+        <TableGroup title={x.groups.bridges} field="network.bridges">
+          <BridgeRows />
         </TableGroup>
       )}
       <TableGroup title={x.groups.oob}>

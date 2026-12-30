@@ -33,11 +33,16 @@ describe('the Networking page', () => {
     expect(read('RemoteMaintenance').match(/<select/g)).toHaveLength(1);
   });
 
-  it('has every bridge in one place, at the ports', () => {
+  it('has every bridge in the table of the networks, and its port at the port', () => {
     expect(read('VmNetworksSection')).not.toMatch(/setBridge|vlanAware/);
-    expect(read('PortsSection')).toContain('<Bridges />');
-    for (const field of ['network.bridge', 'network.bridges', 'backup.features.vlanAwareBridges'])
-      expect(read('Bridges'), field).toContain(`field="${field}"`);
+    expect(read('PortsSection')).not.toMatch(/Bridges|BridgeRows/);
+    expect(read('NetworkTable')).toContain('<BridgeRows />');
+    expect(read('NetworkTable')).toContain('field="network.bridges"');
+    for (const field of ['network.bridge', 'backup.features.vlanAwareBridges'])
+      expect(read('BridgeRows'), field).toContain(`field="${field}"`);
+    // They are folded: a link opens them.
+    expect(read('BridgeRows')).toMatch(/id=\{MAIN\}[\s\S]*data-opened-by=\{MAIN\}/);
+    expect(read('ServerPorts')).toContain('<BridgePick');
   });
 
   it('draws the servers like the switches, and says at the port what is on it', () => {

@@ -3,7 +3,7 @@ import type { Locale } from '../i18n/types.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import { isRouterDevice, isRouterPair, routerOf } from '../model/router.ts';
 import { NIC_SPEED_GBPS } from '../model/derive.ts';
-import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
+import type { NicSpeed, PortLink, ProjectConfig, RouterConfig } from '../model/schema.ts';
 import { onlyForMaintenance } from '../model/switches.ts';
 import { outsideDevices } from './addressPlan.ts';
 import type { FailureEffect } from './switchFailure.ts';
@@ -19,7 +19,7 @@ import { routesOnNode } from './sdnGenerator.ts';
 export type Way = 'router' | 'switch' | 'none' | 'servers';
 
 export interface RoutedNetwork {
-  /** `management`, `vm`, `oob` or `vnet:<id>`, as in `router.routes`. */
+  /** `management`, `vm`, `oob`, `vnet:<id>` or `bridge:<name>`, as in `router.routes`. */
   key: string;
   /** The VNet; '' = one of the plan's own networks. */
   vnet: string;
@@ -28,6 +28,37 @@ export interface RoutedNetwork {
   /** It is a VLAN or the plain network there; tunnels between the servers are not. */
   onSwitch: boolean;
   by: Way;
+}
+
+export const bridgeKey = (name: string): string => `bridge:${name}`;
+
+/** How a bridge beside the main one is plugged in; null = it is only inside the servers. */
+function portOfBridge({ network }: ProjectConfig, name: string): PortLink | null {
+  const all = [network, ...Object.values(network.nodePorts ?? {})];
+  return all.flatMap((x) => x.portLayout ?? []).find((l) => l.bridge === name) ?? null;
+}
+
+/**
+ * Who routes the network of a bridge beside the main one: one without a port reaches nothing, and of
+ * the others nobody knows it before somebody says so (null).
+ */
+export function bridgeWay(config: ProjectConfig, name: string): Way | null {
+  const { router } = config.network;
+  const said = router?.routes?.[bridgeKey(name)];
+  if (!router) return null;
+  if (!said) return portOfBridge(config, name) ? null : 'none';
+  return router.kind === 'switch' && said === 'router' ? 'switch' : said;
+}
+
+/** The device routes every network from now on, also those of bridges with a port. */
+export function routedByAll(config: ProjectConfig, kind: RouterConfig['kind']): RouterConfig {
+  const { router, bridges = [] } = config.network;
+  const next: RouterConfig = { place: 'device', pair: false, guests: [], ...router, kind };
+  const more = bridges.filter((b) => portOfBridge(config, b.name));
+  delete next.routes;
+  if (more.length > 0)
+    next.routes = Object.fromEntries(more.map((b) => [bridgeKey(b.name), 'router' as const]));
+  return next;
 }
 
 /** The networks that need a way out: those of storage, Ceph and Corosync stay among themselves. */
@@ -45,6 +76,14 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
     ...{ key: `vlan:${v.vlan}`, vnet: v.name || `VLAN ${v.vlan}`, vlan: v.vlan },
     ...{ subnet: v.subnet, onSwitch: true, by: way(`vlan:${v.vlan}`) },
   }));
+  /** Those somebody said something about. */
+  const ofBridges = (config.network.bridges ?? []).flatMap((b): RoutedNetwork[] => {
+    const key = bridgeKey(b.name);
+    if (!router.routes?.[key]) return [];
+    const port = portOfBridge(config, b.name);
+    const at = { vlan: port?.native ?? null, subnet: b.subnet, onSwitch: port !== null };
+    return [{ key, vnet: b.note || b.name, ...at, by: bridgeWay(config, b.name)! }];
+  });
   const vnets =
     stack === 'sdn'
       ? sdn.vnets.map((v): RoutedNetwork => ({
@@ -62,6 +101,7 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
         ? own('vm', vm)
         : []),
     ...further,
+    ...ofBridges,
     ...(oob.placement === 'none' ? [] : [{ key: 'oob', vnet: '', vlan: oob.vlan, subnet: oob.subnet, onSwitch: !onlyForMaintenance(config), by: way('oob') }]), // prettier-ignore
   ];
 }

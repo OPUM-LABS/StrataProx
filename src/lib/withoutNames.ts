@@ -41,6 +41,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const mainAt = network.sdn.vnets.findIndex((v) => v.id === network.sdn.mainVnet);
   if (mainAt >= 0) network.sdn.mainVnet = `vnet${mainAt + 1}`;
   else delete network.sdn.mainVnet;
+  const vnets = new Map(network.sdn.vnets.map((v, i) => [v.id, `vnet${i + 1}`]));
   network.sdn.vnets = network.sdn.vnets.map((v, i) => ({ ...v, id: `vnet${i + 1}`, alias: '' }));
 
   const ids = new Map<string, string>();
@@ -62,6 +63,18 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const onBridge = (l: PortLink) => (l.bridge ? { ...l, bridge: bridges.get(l.bridge)! } : l);
   if (network.bridges)
     network.bridges = network.bridges.map((b) => ({ ...b, name: bridges.get(b.name)!, note: '' }));
+  // Who routes a network is said by its name.
+  if (network.router?.routes)
+    network.router = {
+      ...network.router,
+      routes: Object.fromEntries(
+        Object.entries(network.router.routes).flatMap(([key, way]) => {
+          const m = /^(vnet|bridge):(.*)$/.exec(key);
+          const now = m && (m[1] === 'vnet' ? vnets : bridges).get(m[2]!);
+          return m ? (now ? [[`${m[1]}:${now}`, way]] : []) : [[key, way]];
+        }),
+      ),
+    };
   if (network.portLayout) network.portLayout = network.portLayout.map(onBridge);
   for (const own of Object.values(network.nodePorts ?? {}))
     if (own.portLayout) own.portLayout = own.portLayout.map(onBridge);

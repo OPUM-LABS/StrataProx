@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { routedNetworks } from '../../engine/router.ts';
+import { bridgeWay, routedByAll, routedNetworks } from '../../engine/router.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import type { RouterConfig } from '../../model/schema.ts';
@@ -26,40 +26,44 @@ export function RoutedBy({ of: key, name }: { of: string | null; name: string })
     [config, plan, key],
   );
   if (key === null) return <span className={muted}>{t.by.none}</span>;
-  if (router && !network) return <span className={muted}>–</span>;
+  const bridge = key.startsWith('bridge:') ? key.slice('bridge:'.length) : null;
+  if (router && !network && bridge === null) return <span className={muted}>–</span>;
   if (network?.by === 'servers') return <span className={muted}>{t.bySdn}</span>;
+  const now = bridge === null ? network?.by : bridgeWay(config, bridge);
   const set = (way: string) => {
     if (way === ALL) return setRouter(undefined);
-    if (way.startsWith(ALL)) {
-      const next: RouterConfig = { place: 'device', pair: false, guests: [], ...router, kind: way.slice(ALL.length) as RouterConfig['kind'] }; // prettier-ignore
-      // Every network goes that way, also one that had another.
-      delete next.routes;
-      return setRouter(next);
-    }
+    if (way.startsWith(ALL)) return setRouter(routedByAll(config, way.slice(ALL.length) as RouterConfig['kind'])); // prettier-ignore
     if (!router) return;
     const routes = { ...router.routes };
-    if (way === 'switch' || way === 'none') routes[key] = way;
+    if (way === 'switch' || way === 'none' || bridge !== null) routes[key] = way as 'router';
     else delete routes[key];
     setRouter({ ...router, routes });
   };
-  /** A layer 3 switch routes every network it has. */
-  const single = router && router.kind !== 'switch';
+  /** A layer 3 switch routes every network it has; only a bridge may be apart from it. */
+  const ways = !router
+    ? []
+    : router.kind !== 'switch'
+      ? (['router', 'switch', 'none'] as const)
+      : bridge !== null
+        ? (['switch', 'none'] as const)
+        : (['switch'] as const);
   return (
     <select
       aria-label={t.wayOf(name)}
-      className={`w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 ${router ? '' : 'text-slate-600 dark:text-slate-400'}`}
-      value={network?.by ?? ''}
+      className={`w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 ${now ? '' : 'text-slate-600 dark:text-slate-400'}`}
+      value={now ?? ''}
       onChange={(e) => set(e.target.value)}
     >
-      {!router && <option value="">{t.open}</option>}
-      {single && (
+      {!now && <option value="">{t.open}</option>}
+      {ways.length > 0 && (
         <optgroup label={t.this}>
-          <option value="router">{t.by[router.kind]}</option>
-          <option value="switch">{t.by.switch}</option>
-          <option value="none">{t.by.none}</option>
+          {ways.map((w) => (
+            <option key={w} value={w}>
+              {t.by[w === 'router' ? router!.kind : w]}
+            </option>
+          ))}
         </optgroup>
       )}
-      {router?.kind === 'switch' && <option value="switch">{t.by.switch}</option>}
       <optgroup label={t.all}>
         {KINDS.map((kind) => (
           <option key={kind} value={ALL + kind}>

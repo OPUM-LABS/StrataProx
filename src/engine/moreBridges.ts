@@ -12,6 +12,7 @@ import type { ServerFacts, ServerIface } from '../model/serverFacts.ts';
 import { mainBridge } from './mainBridge.ts';
 import { nodeInfo } from './networkRenderer.ts';
 import { explicitLayout } from './portPlan.ts';
+import { bridgeKey } from './router.ts';
 
 /**
  * Bridges for guests beside the main one, e.g. for the WAN on a port of its own, or an internal
@@ -65,6 +66,17 @@ export function addBridge(c: ProjectConfig): ProjectConfig {
   return withBridges(c, [...all, { name: `vmbr${n}`, note: '', vlanAware: false, subnet: '' }]);
 }
 
+/** Who routes it is said by its name; null = it is gone. */
+function withRouteOf(c: ProjectConfig, from: string, to: string | null): ProjectConfig {
+  const { router } = c.network;
+  const way = router?.routes?.[bridgeKey(from)];
+  if (!router || !way) return c;
+  const routes = { ...router.routes };
+  delete routes[bridgeKey(from)];
+  if (to !== null) routes[bridgeKey(to)] = way;
+  return { ...c, network: { ...c.network, router: { ...router, routes } } };
+}
+
 export function changeBridge(
   c: ProjectConfig,
   name: string,
@@ -77,17 +89,23 @@ export function changeBridge(
   );
   return patch.name === undefined || patch.name === name
     ? next
-    : mapLayouts(next, (l) => (l.bridge === name ? { ...l, bridge: patch.name! } : l));
+    : withRouteOf(
+        mapLayouts(next, (l) => (l.bridge === name ? { ...l, bridge: patch.name! } : l)),
+        name,
+        patch.name,
+      );
 }
 
-export const removeBridge = (c: ProjectConfig, name: string): ProjectConfig =>
-  mapLayouts(
+export const removeBridge = (before: ProjectConfig, name: string): ProjectConfig => {
+  const c = withRouteOf(before, name, null);
+  return mapLayouts(
     withBridges(
       c,
       moreBridges(c).filter((b) => b.name !== name),
     ),
     (l) => (l.bridge === name ? without(l) : l),
   );
+};
 
 /** Puts a bridge on the ports with `to` in them; null = on none, so it is only inside the server. */
 export function moveBridge(

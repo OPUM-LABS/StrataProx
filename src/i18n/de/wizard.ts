@@ -437,7 +437,7 @@ export const wizard: Translation<typeof en> = {
   ipPlan: {
     networks: 'Alle Netze',
     table: {
-      groups: { servers: 'Server', vms: 'VMs', oob: 'Fernwartung' },
+      groups: { servers: 'Server', vms: 'VMs', bridges: 'Weitere Bridges', oob: 'Fernwartung' },
       vlanOrTag: 'VLAN / Tag',
       remove: (network) => `Das Netz ${network} entfernen`,
       usesOf: 'nutzt das Netz von',
@@ -1097,6 +1097,11 @@ export const wizard: Translation<typeof en> = {
   guestVlans: {
     title: 'Weitere Netze für VMs',
     add: 'Netz für VMs hinzufügen',
+    full: 'Mehr Netze sind nicht möglich.',
+    addVlan: 'VLAN',
+    addVnet: 'VNet',
+    addHere: (bridge) => `auf ${bridge}`,
+    addBridge: 'ein Netz für sich, mit eigenem Port oder ohne',
     subnetOpen: 'optional',
     name: 'Name',
     namePlaceholder: 'z. B. Helpdesk',
@@ -1111,20 +1116,20 @@ export const wizard: Translation<typeof en> = {
   bridges: {
     title: 'Bridges',
     text: 'Die meisten Cluster brauchen nur diese. Eine weitere ist für Gäste, die ein Netz getrennt von den anderen brauchen, etwa eine Firewall mit dem Internetanschluss an einem eigenen Port. „intern“ = sie hat keinen Port: Gäste darauf erreichen nur einander, auf demselben Server.',
-    main: 'Netze der VMs',
     aware: 'VLAN-fähig',
-    add: 'Bridge hinzufügen',
     name: 'Name',
     taken: 'Eine andere Bridge oder ein Netz heisst schon so.',
     note: 'Wofür',
     notePlaceholder: 'z. B. WAN',
     noPort: 'intern',
-    subnet: 'Subnetz',
     subnetHint:
-      'Der Adressen, die die Server auf dieser Bridge haben. Leer = sie haben dort keine.',
-    noSubnet: 'kein Subnetz',
+      'Subnetz: Mit einem bekommen die Server eine Adresse auf dieser Bridge. Für die VMs darauf braucht es keines.',
+    noSubnet: 'Server ohne Adresse',
     remove: (name) => `Bridge ${name} entfernen`,
     inUse: (name, guests) => `${guests} wären ohne Netz. Die Bridge ${name} trotzdem entfernen?`,
+    details: (name) => `Bridge ${name}: mehr`,
+    ports: (ports) => `Ports: ${ports}`,
+    toPorts: 'Ihren Port wählen',
   },
   router: {
     title: 'Wer routet zwischen den Netzen?',
@@ -1271,9 +1276,6 @@ export const wizard: Translation<typeof en> = {
     bridgeHint: 'VMs hängen an einer Bridge und erreichen das Netz über deren Port.',
     mainStays: (name) =>
       `${name} trägt die Netze der VMs. Um sie zu verschieben, wähle sie an einem anderen Port.`,
-    bridges: 'Bridges',
-    bridgeAt: (name, port) => `${name} auf ${port}`,
-    details: (name) => `Bridge ${name}`,
     giveBack: 'StrataProx anordnen lassen',
     byApp: 'Von StrataProx angeordnet',
     byYou: 'Von dir angeordnet',

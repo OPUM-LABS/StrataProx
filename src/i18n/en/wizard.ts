@@ -448,7 +448,12 @@ export const wizard = {
     networks: 'All networks',
     /** The networks this design needs, one line each. */
     table: {
-      groups: { servers: 'Servers', vms: 'VMs', oob: 'Remote maintenance' },
+      groups: {
+        servers: 'Servers',
+        vms: 'VMs',
+        bridges: 'Other bridges',
+        oob: 'Remote maintenance',
+      },
       vlanOrTag: 'VLAN / tag',
       remove: (network: string) => `Remove the network ${network}`,
       usesOf: 'uses the network of',
@@ -1117,6 +1122,11 @@ export const wizard = {
   guestVlans: {
     title: 'Further networks for VMs',
     add: 'Add a network for VMs',
+    full: 'No more networks are possible.',
+    addVlan: 'VLAN',
+    addVnet: 'VNet',
+    addHere: (bridge: string) => `on ${bridge}`,
+    addBridge: 'a network apart, with a port of its own or none',
     subnetOpen: 'optional',
     name: 'Name',
     namePlaceholder: 'e.g. Helpdesk',
@@ -1131,20 +1141,21 @@ export const wizard = {
   bridges: {
     title: 'Bridges',
     text: 'Most clusters need only this one. Another one is for guests that need a network apart from the others, such as a firewall with the internet connection on a port of its own. “internal” = it has no port: guests on it reach only each other, on the same server.',
-    main: 'Networks of the VMs',
     aware: 'VLAN-aware',
-    add: 'Add a bridge',
     name: 'Name',
     taken: 'Another bridge or network has this name.',
     note: 'What for',
     notePlaceholder: 'e.g. WAN',
     noPort: 'internal',
-    subnet: 'Subnet',
-    subnetHint: 'Of the addresses the servers have on this bridge. Empty = they have none there.',
-    noSubnet: 'no subnet',
+    subnetHint:
+      'Subnet: with one, the servers get an address on this bridge. For the VMs on it, none is needed.',
+    noSubnet: 'servers have no address',
     remove: (name: string) => `Remove the bridge ${name}`,
     inUse: (name: string, guests: string) =>
       `${guests} would be without a network. Remove the bridge ${name} all the same?`,
+    details: (name: string) => `Bridge ${name}: more`,
+    ports: (ports: string) => `Ports: ${ports}`,
+    toPorts: 'Choose its port',
   },
   router: {
     title: 'Who routes between the networks?',
@@ -1291,9 +1302,6 @@ export const wizard = {
     bridgeHint: 'VMs are on a bridge, and reach the network over its port.',
     mainStays: (name: string) =>
       `${name} carries the networks of the VMs. To move it, choose it at another port.`,
-    bridges: 'Bridges',
-    bridgeAt: (name: string, port: string) => `${name} on ${port}`,
-    details: (name: string) => `Bridge ${name}`,
     giveBack: 'Let StrataProx arrange it',
     byApp: 'Arranged by StrataProx',
     byYou: 'Arranged by you',
