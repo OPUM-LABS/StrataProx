@@ -24,7 +24,7 @@ export const projects: Translation<typeof en> = {
     ways: {
       new: {
         title: 'Ein neuer Cluster',
-        text: 'Mit einem Server oder vielen, gekauft oder nicht. Du planst alles, vom Netzwerk bis zum Backup, auch wenn deine VMs von VMware oder Hyper-V kommen.',
+        text: 'Du planst alles, vom Netzwerk bis zum Backup, auch für VMs von VMware oder Hyper-V.',
       },
       running: {
         title: 'Ein laufender Cluster',

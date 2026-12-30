@@ -5,6 +5,7 @@ import { EXTRA_KINDS, type ExtraKind, type PrimaryStorage } from '../../model/sc
 import { kindBlockedAt } from '../../model/storageEdit.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { InactiveNote } from '../ui/InactiveNote.tsx';
+import type { PictureOf } from '../ui/Picture.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
 /** From the servers' own disks to devices beside them. */
@@ -19,6 +20,15 @@ const ABOUT: Record<ExtraKind, PrimaryStorage> = {
   ceph: 'ceph',
   'shared-block': 'shared-block',
   'shared-file': 'shared-file',
+};
+
+const PICTURE: Record<ExtraKind, PictureOf> = {
+  'local-zfs': 'storage-zfs',
+  'local-lvm': 'storage-lvm',
+  'local-dir': 'storage-dir',
+  ceph: 'storage-ceph',
+  'shared-block': 'storage-san',
+  'shared-file': 'storage-nas',
 };
 
 /** The kinds a storage can be of, each with what it is and whom it suits. */
@@ -47,6 +57,8 @@ export function KindPicker({
         options={ORDER.map((kind) => ({
           value: kind,
           label: t.list.kinds[kind],
+          picture: PICTURE[kind],
+          line: t.list.kindLine[kind],
           disabled: kindBlockedAt(config, p, kind) !== null,
           description: (
             <>

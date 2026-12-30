@@ -62,16 +62,16 @@ export function RoomsBetween() {
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
           <Segmented
             label={b.title}
-            hint={(['direct', 'fibre', 'none'] as const).map((w) => (
-              <span key={w} className="block">
-                {b.ways[w].label}: {b.ways[w].text}
-              </span>
-            ))}
             value={between?.way ?? null}
             onChange={(way) => update({ between: { way, fibres: between?.fibres ?? 0 } })}
+            variant="cards"
+            columns={3}
+            narrow
             options={(['direct', 'fibre', 'none'] as const).map((value) => ({
               value,
               label: b.ways[value].label,
+              description: b.ways[value].text,
+              picture: `rooms-${value}` as const,
             }))}
           />
           {between?.way === 'fibre' && (

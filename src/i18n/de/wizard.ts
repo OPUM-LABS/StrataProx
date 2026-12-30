@@ -104,6 +104,7 @@ export const wizard: Translation<typeof en> = {
   },
   mode: {
     question: 'Wie weit sind die Server?',
+    bareReadLine: 'Vom USB-Stick ausgelesen oder von Hand eingetragen',
     bareRead:
       'StrataProx liest ihre Hardware von einem USB-Stick aus, oder du trägst sie von Hand ein. Mit demselben Stick wird später Proxmox VE installiert.',
     states: {
@@ -111,16 +112,19 @@ export const wizard: Translation<typeof en> = {
         label: 'Noch nicht gekauft',
         description:
           'Du planst alles und gibst die Hardware von Hand ein. Die Server stehen auf der Bestellliste.',
+        line: 'Sie kommen auf die Bestellliste',
       },
       bare: {
         label: 'Da, ohne Proxmox VE',
         description:
           'Nichts vorzubereiten: Gib ein, was du von ihrer Hardware weisst. Der Bereitstellungsplan installiert Proxmox VE, danach vergleicht StrataProx die echte Hardware mit deiner Planung.',
+        line: 'Du trägst ihre Hardware ein',
       },
       installed: {
         label: 'Proxmox VE ist installiert',
         description:
           'StrataProx liest die Hardware von den Servern. Die Installation entfällt im Bereitstellungsplan.',
+        line: 'StrataProx liest ihre Hardware aus',
       },
     },
   },

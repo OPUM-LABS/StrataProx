@@ -1,4 +1,5 @@
 import { AssumedMark } from './AssumedMark.tsx';
+import { Picture, type PictureOf } from './Picture.tsx';
 import { useContext, useId, type ReactNode } from 'react';
 import { InactiveNote } from './InactiveNote.tsx';
 import { Info } from './Info.tsx';
@@ -10,6 +11,10 @@ export interface SegmentedOption<T extends string> {
   description?: ReactNode;
   badge?: string;
   icon?: ReactNode;
+  /** A drawing above the label (cards only); the description then opens behind the (i). */
+  picture?: PictureOf;
+  /** With a drawing: a few words below the label that everybody sees. */
+  line?: string;
   /** Full name for screen readers when the visible label is short (e.g. `EN`). */
   ariaLabel?: string;
   /** Language of the label, for a language switch. */
@@ -27,6 +32,8 @@ interface SegmentedProps<T extends string> {
   /** `pills` = compact inline buttons; `cards` = larger tiles with descriptions. */
   variant?: 'pills' | 'cards';
   columns?: 2 | 3 | 4;
+  /** Cards that do not need the whole width. */
+  narrow?: boolean;
   hint?: ReactNode;
   /** The hint also stays in the expert view. */
   always?: boolean;
@@ -56,6 +63,7 @@ export function Segmented<T extends string>({
   onChange,
   variant = 'pills',
   columns = 2,
+  narrow,
   hint: given,
   always,
   field,
@@ -93,7 +101,7 @@ export function Segmented<T extends string>({
       <div
         className={`${inactive ? 'pointer-events-none opacity-50' : ''} ${
           isCards
-            ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
+            ? `grid grid-cols-1 gap-2 ${COLS[columns]} ${narrow ? 'max-w-2xl' : ''}`
             : `inline-flex w-fit divide-x divide-slate-300 overflow-hidden rounded-sm border border-slate-300 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-950 ${size === 'sm' ? 'max-w-full flex-nowrap overflow-x-auto!' : 'flex-wrap'}`
         }`}
       >
@@ -116,7 +124,7 @@ export function Segmented<T extends string>({
               />
               {isCards ? (
                 <span
-                  className={`flex h-full flex-col gap-1 rounded-sm border px-3.5 py-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-500 ${
+                  className={`flex h-full ${opt.picture ? 'items-center gap-3 sm:flex-col sm:items-stretch sm:gap-1' : ''} rounded-sm border px-3.5 py-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-500 ${
                     checked
                       ? `border-accent-500 ${ACTIVE}`
                       : opt.disabled
@@ -124,26 +132,42 @@ export function Segmented<T extends string>({
                         : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
                   }`}
                 >
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
-                    {/* A long label breaks beside its icon, not below it. */}
-                    <span className="flex min-w-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:shrink-0">
-                      {opt.icon}
-                      <span className="min-w-0">{opt.label}</span>
-                      {opt.description && quiet && !short && (
-                        <Info of={opt.label}>{opt.description}</Info>
+                  {opt.picture && <Picture of={opt.picture} />}
+                  <span
+                    className={
+                      opt.picture
+                        ? 'flex min-w-0 flex-col gap-1'
+                        : 'flex min-w-0 flex-1 flex-col gap-1'
+                    }
+                  >
+                    <span
+                      className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium ${opt.picture ? 'sm:justify-center sm:pt-1 sm:text-center' : ''}`}
+                    >
+                      {/* A long label breaks beside its icon, not below it. */}
+                      <span className="flex min-w-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                        {opt.icon}
+                        <span className="min-w-0">{opt.label}</span>
+                        {opt.description && (quiet || opt.picture) && !short && (
+                          <Info of={opt.label}>{opt.description}</Info>
+                        )}
+                      </span>
+                      {opt.badge && (
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
+                          {opt.badge}
+                        </span>
                       )}
                     </span>
-                    {opt.badge && (
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
-                        {opt.badge}
+                    {opt.line && !short && (
+                      <span className="text-xs text-slate-600 sm:text-center dark:text-slate-400">
+                        {opt.line}
+                      </span>
+                    )}
+                    {opt.description && !quiet && !opt.picture && !short && (
+                      <span className="text-xs text-slate-600 dark:text-slate-400">
+                        {opt.description}
                       </span>
                     )}
                   </span>
-                  {opt.description && !quiet && !short && (
-                    <span className="text-xs text-slate-600 dark:text-slate-400">
-                      {opt.description}
-                    </span>
-                  )}
                 </span>
               ) : (
                 <span

@@ -1,12 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Factory,
-  FileUp,
-  LayoutTemplate,
-  Waypoints,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freeStart } from '../../engine/clusterFit.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
@@ -28,6 +20,7 @@ import { ForCustomer } from '../projects/ForCustomer.tsx';
 import { FirstStepsHint } from '../access/FirstSteps.tsx';
 import { goToElement } from '../../lib/focusField.ts';
 import { Button } from '../ui/Button.tsx';
+import { Picture } from '../ui/Picture.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import type { CollectorText } from '../../store/takeReads.ts';
 import { CollectorInput } from '../wizard/CollectorInput.tsx';
@@ -35,12 +28,6 @@ import { PurposeCards } from '../wizard/PurposeCards.tsx';
 import { ServerStateCards } from '../wizard/ServerStateCards.tsx';
 import { SampleList } from './SampleList.tsx';
 
-const ICON: Record<StartWith | 'running', LucideIcon> = {
-  new: Factory,
-  running: Waypoints,
-  sample: LayoutTemplate,
-  file: FileUp,
-};
 const ORDER = ['new', 'running', 'sample', 'file'] as const;
 
 const parseName = zodParser(MetaSchema.shape.name);
@@ -133,9 +120,8 @@ export function StartView({
         <h2 id="start-what" className="text-lg font-semibold">
           {t.question}
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ORDER.map((what) => {
-            const Icon = ICON[what];
             const active = what === chosen;
             return (
               <li key={what}>
@@ -143,15 +129,14 @@ export function StartView({
                   type="button"
                   aria-pressed={what === 'running' ? undefined : active}
                   onClick={() => (what === 'running' ? onRunning() : onChoose(what))}
-                  className={`flex h-full w-full cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-colors hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 ${active ? 'border-accent-500 bg-accent-500/14' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}
+                  className={`flex h-full w-full cursor-pointer items-center gap-3 rounded-lg border p-4 text-left transition-colors sm:flex-col sm:gap-1 sm:text-center hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500 ${active ? 'border-accent-500 bg-accent-500/14' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}
                 >
-                  <Icon
-                    className="mt-0.5 h-5 w-5 shrink-0 text-accent-700 dark:text-accent-400"
-                    aria-hidden
-                  />
+                  <Picture of={`start-${what}`} />
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{t.ways[what].title}</span>
-                    <span className="mt-0.5 block text-sm text-slate-600 dark:text-slate-400">
+                    <span className="block text-sm font-semibold sm:mt-1">
+                      {t.ways[what].title}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] text-slate-600 dark:text-slate-400">
                       {t.ways[what].text}
                     </span>
                   </span>

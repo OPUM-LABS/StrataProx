@@ -53,6 +53,7 @@ export function RouterQuestion({ children }: { children: ReactNode }) {
             value,
             label: t.kinds[value].label,
             description: t.kinds[value].text,
+            picture: `router-${value}` as const,
           }))}
         />
       </PanelRow>

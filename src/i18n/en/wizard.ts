@@ -109,6 +109,7 @@ export const wizard = {
   mode: {
     question: 'How far are the servers?',
     /** Where StrataProx can read them itself. */
+    bareReadLine: 'Read from a USB stick, or entered by hand',
     bareRead:
       'StrataProx reads their hardware from a USB stick, or you enter it by hand. The same stick installs Proxmox VE later.',
     states: {
@@ -116,16 +117,19 @@ export const wizard = {
         label: 'Not bought yet',
         description:
           'You plan everything and enter the hardware by hand. The servers are on the order list.',
+        line: 'They go on the order list',
       },
       bare: {
         label: 'There, without Proxmox VE',
         description:
           'Nothing to prepare: enter what you know of their hardware. The deployment plan installs Proxmox VE, then StrataProx compares the real hardware with your design.',
+        line: 'You enter their hardware',
       },
       installed: {
         label: 'Proxmox VE is installed',
         description:
           'StrataProx reads the hardware from the servers. The installation drops out of the deployment plan.',
+        line: 'StrataProx reads their hardware',
       },
     },
   },

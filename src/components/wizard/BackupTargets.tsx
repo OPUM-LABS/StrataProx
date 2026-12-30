@@ -159,9 +159,13 @@ function Pbs() {
             hint={b.placeHint}
             value={backup.pbsPlacement}
             onChange={(pbsPlacement) => update({ pbsPlacement })}
+            variant="cards"
+            columns={3}
+            narrow
             options={(['dedicated', 'vm', 'remote'] as const).map((value) => ({
               value,
               label: b.places[value],
+              picture: `backup-${value}` as const,
             }))}
           />
         </div>

@@ -85,9 +85,13 @@ export function RoomsSection() {
           hint={r.racksHint}
           value={config.racks?.use ?? null}
           onChange={(use) => updateRacks({ use })}
+          variant="cards"
+          columns={3}
+          narrow
           options={(['none', 'existing', 'new'] as const).map((value) => ({
             value,
             label: r.rackUse[value],
+            picture: `racks-${value}` as const,
           }))}
         />
         <span className="flex flex-wrap items-center gap-2">

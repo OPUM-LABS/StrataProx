@@ -23,7 +23,7 @@ export const projects = {
     ways: {
       new: {
         title: 'A new cluster',
-        text: 'With one server or many, bought or not. You plan everything, from the network to the backup, also when your VMs come from VMware or Hyper-V.',
+        text: 'You plan everything, from the network to the backup, also for VMs from VMware or Hyper-V.',
       },
       running: {
         title: 'A running cluster',
