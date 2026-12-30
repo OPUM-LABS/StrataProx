@@ -558,8 +558,20 @@ export const wizard: Translation<typeof en> = {
     addCorosync: 'Zweiten Link planen',
     colSubnet: 'Subnetz',
     untagged: 'ungetaggt',
+    tagBy: {
+      label: 'Tag setzt',
+      hint: 'Der Server: Seine Schnittstelle ist ein Linux VLAN wie nic1.10, und der Switch-Port lässt das VLAN getaggt durch. Der Switch: Der Server sendet ohne Tag, und der Switch-Port legt es in dieses VLAN (Access- oder Native-VLAN).',
+      server: 'der Server (getaggt)',
+      switch: 'der Switch (ungetaggt)',
+      number:
+        'Das VLAN, in dem dieses Netz ist. Solange der Switch das Tag setzt, ändert die Nummer nichts auf den Servern: Sie steht dann für die Switch-Ports und die Dokumente da. Lass sie leer, wenn du sie nicht kennst.',
+      gives: (other) =>
+        `Nur ein Netz eines Ports kann ungetaggt sein: ${other} bekommt dann ein Tag.`,
+      stays: (other) =>
+        `${other} ist auf diesem Port ungetaggt und ohne Nummer. Gib ihm zuerst eine, dann kann es ein Tag bekommen.`,
+    },
     vlanTableNote:
-      'Nur die Netze, die diese Planung braucht. Ohne VLAN-ID ist ein Netz ungetaggt. Entfernst du eines, nutzt sein Verkehr ein anderes. Backups nutzen das Management-Netz.',
+      'Nur die Netze, die diese Planung braucht. Ein Netz ohne VLAN-ID ist ungetaggt, und seine Nummer hat noch niemand gesagt. Entfernst du eines, nutzt sein Verkehr ein anderes. Backups nutzen das Management-Netz.',
   },
   guide: {
     intro: {
@@ -1190,6 +1202,8 @@ export const wizard: Translation<typeof en> = {
     moreOnIt: (n) => `und ${n} weitere`,
     awareNeeded: 'nötig für die Linux VLANs darauf',
     stays: 'Diese Bridge trägt die Netze der VMs, darum kann sie nicht weg.',
+    number:
+      'Das VLAN, in das der Switch legt, was die VMs hier ohne Tag senden. Es ändert nichts auf den Servern: Es steht für den Switch-Port und die Dokumente da.',
     noneFree: 'Kein Port ist frei.',
     morePorts: 'Einen bei den Server-Ports hinzufügen',
     sitsOnAt: (hosts) => `Liegt auf, bei ${hosts}`,

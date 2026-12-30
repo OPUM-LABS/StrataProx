@@ -1834,11 +1834,19 @@ export function buildChangePlan(
           .flatMap(({ letter, rows }) => rows.map((r) => `${trunk(letter, r)}|${r.untagged}`)),
       );
     const [plainWas, plainNow] = [plain(was), plain(now)];
+    /** VLANs that were there before without anybody having written down their number. */
+    const only = [plainWas, plainNow].map((all) => new Map([...all].map((x) => [x.slice(0, x.lastIndexOf('|')), x.slice(x.lastIndexOf('|') + 1)]))); // prettier-ignore
+    const named = new Set(
+      [...only[0]!].flatMap(([k, a]) => {
+        const b = only[1]!.get(k);
+        return b === undefined || (a === 'native') === (b === 'native') || [a, b].includes('null') ? [] : [Number(a === 'native' ? b : a)]; // prettier-ignore
+      }),
+    );
     const lines = (from: Map<string, Set<number>>, to: Map<string, Set<number>>) =>
       [...to].flatMap(([k, tags]) => {
         const other = to === neu ? plainWas : plainNow;
         const more = [...tags].filter(
-          (v) => !(from.get(k) ?? new Set()).has(v) && !other.has(`${k}|${v}`),
+          (v) => !(from.get(k) ?? new Set()).has(v) && !other.has(`${k}|${v}`) && !named.has(v),
         );
         if (!more.length || !from.has(k)) return [];
         const [sw, host, port, bond] = k.split('|') as [string, string, string, string];
@@ -2182,7 +2190,9 @@ export function buildChangePlan(
     if (stage === (early ? 'first' : 'last'))
       for (const [k, r] of now) {
         const old = was.get(k);
-        if (old && shape(old) === shape(r)) continue;
+        // A number nobody had written down before is no work at the switch.
+        const said = old && old.untagged !== null && r.untagged !== null && [old.untagged, r.untagged].includes('native'); // prettier-ignore
+        if (old && shape(said ? { ...old, untagged: r.untagged } : old) === shape(r)) continue;
         const sw = k.split('|')[0]!;
         const tagged = [...new Set([...r.tagged, ...(early && later ? (old?.tagged ?? []) : [])])];
         lines.push(

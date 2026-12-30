@@ -32,6 +32,8 @@ import { RemoveNetwork, RoutedField, RowNote, VlanField } from './NetworkFields.
 import { SubnetField } from './SubnetField.tsx';
 import { ServerNetRows } from './ServerNetRows.tsx';
 import { SitsOn } from './SitsOn.tsx';
+import { TaggedField } from './TaggedField.tsx';
+import { taggedBy } from '../../engine/plainVlans.ts';
 import { TableGroup } from './TableGroup.tsx';
 import { useAskForVms } from './useSafeEdit.ts';
 import { VmStack } from './VmStack.tsx';
@@ -240,6 +242,7 @@ function OwnRow({
   const range = role === 'vm' ? null : addressesIn(config, (node) => roleIp(plan, role, node));
   /** Cables between the servers are no bridge, bond or port one could choose here. */
   const movable = iface?.kind != null && ROLE_OF[role] !== undefined && !onCables(config, role);
+  const tagged = useMemo(() => taggedBy(config, role), [config, role]);
   const partners = sharePartners(config, role, plan);
   const instead = collision && sharedWith(config, collision);
   return (
@@ -252,7 +255,8 @@ function OwnRow({
           kind: iface.kind ? x.kinds[iface.kind] : undefined,
         }
       }
-      vlan={vlan.id === null ? n.untagged : String(vlan.id)}
+      vlan={vlan.id === null ? n.untagged : tagged === 'switch' ? `${vlan.id} ${n.untagged}` : String(vlan.id)} // prettier-ignore
+      wrap
       color={vlan.id}
       subnet={vlan.subnet}
       routed={wayKey}
@@ -298,7 +302,10 @@ function OwnRow({
         format={formatVlanId}
         onCommit={(id) => update(role, { id })}
         placeholder={n.untagged}
+        hint={role === 'vm' ? undefined : n.tagBy.number}
+        late
       />
+      <TaggedField role={role} />
       <SubnetField
         of={name}
         field={management ? 'network.addressing.vlans.management.subnet' : undefined}

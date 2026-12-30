@@ -572,8 +572,21 @@ export const wizard = {
     addCorosync: 'Plan a second link',
     colSubnet: 'Subnet',
     untagged: 'untagged',
+    /** Who gives the packets of a network their VLAN. */
+    tagBy: {
+      label: 'Tag set by',
+      hint: 'By the server: its interface is a Linux VLAN such as nic1.10, and the switch port lets the VLAN through with a tag. By the switch: the server sends without a tag, and the switch port puts it into this VLAN (access or native VLAN).',
+      server: 'the server (tagged)',
+      switch: 'the switch (untagged)',
+      number:
+        'The VLAN this network is in. As long as the switch sets the tag, the number changes nothing on the servers: it is there for the switch ports and the documents. Leave it empty when you do not know it.',
+      gives: (other: string) =>
+        `Only one network of a port can be untagged: ${other} then gets a tag.`,
+      stays: (other: string) =>
+        `${other} is untagged on this port without a number. Give it one first, then it can get a tag.`,
+    },
     vlanTableNote:
-      'Only the networks this design needs. Without a VLAN ID a network is untagged. When you remove one, its traffic uses another network. Backups use the management network.',
+      'Only the networks this design needs. A network without a VLAN ID is untagged, and nobody has said its number yet. When you remove one, its traffic uses another network. Backups use the management network.',
   },
   /** Wizard redesign (v1.2): step intros, outcome chips and step-rail results. */
   guide: {
@@ -1216,6 +1229,8 @@ export const wizard = {
     moreOnIt: (n: number) => `and ${n} more`,
     awareNeeded: 'needed for the Linux VLANs on it',
     stays: 'This bridge carries the networks of the VMs, so it cannot be removed.',
+    number:
+      'The VLAN the switch gives what the VMs here send without a tag. It changes nothing on the servers: it is there for the switch port and the documents.',
     noneFree: 'No port is free.',
     morePorts: 'Add one at the server ports',
     sitsOnAt: (hosts: string) => `Sits on, on ${hosts}`,

@@ -8,6 +8,7 @@ import { onlyForMaintenance } from '../model/switches.ts';
 import { outsideDevices } from './addressPlan.ts';
 import type { FailureEffect } from './switchFailure.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
+import { numberOf } from './plainVlans.ts';
 import { routesOnNode } from './sdnGenerator.ts';
 
 /**
@@ -93,7 +94,18 @@ export function routedNetworks(config: ProjectConfig, plan: NetworkPlan): Routed
   const management = plan.assignments.find((a) => a.role === 'management');
   const vm = plan.assignments.find((a) => a.role === 'vm');
   const own = (key: 'management' | 'vm', n: typeof vm): RoutedNetwork[] =>
-    n ? [{ key, vnet: '', vlan: n.vlan, subnet: n.subnet, onSwitch: true, by: way(key) }] : [];
+    n
+      ? [
+          {
+            key,
+            vnet: '',
+            vlan: numberOf(config, n),
+            subnet: n.subnet,
+            onSwitch: true,
+            by: way(key),
+          },
+        ]
+      : [];
   /** Of the guests, beside their first one. */
   const further = guestVlans(config).map((v): RoutedNetwork => ({
     ...{ key: `vlan:${v.vlan}`, vnet: v.name || `VLAN ${v.vlan}`, vlan: v.vlan },

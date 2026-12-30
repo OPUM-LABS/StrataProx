@@ -4,21 +4,22 @@ import { mainBridge } from '../../engine/mainBridge.ts';
 import { bridgeNameTaken, moreBridges } from '../../engine/moreBridges.ts';
 import { guestCalled } from '../../engine/guestReach.ts';
 import { planForNode } from '../../engine/networkGenerator.ts';
-import { guestsOn } from '../../engine/networkUse.ts';
+import { guestsOn, vlanUsed } from '../../engine/networkUse.ts';
 import { mostlyBy } from '../../engine/perServer.ts';
 import type { Guest } from '../../model/guests.ts';
 import { bridgeKey } from '../../engine/router.ts';
 import { serverInterfaces } from '../../engine/serverInterfaces.ts';
 import { asVlan } from '../../engine/serverNets.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { useT } from '../../i18n/index.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
-import { zodParser, type ParseResult } from '../../lib/parsers.ts';
+import { formatVlanId, parseVlanId, zodParser, type ParseResult } from '../../lib/parsers.ts';
 import { BridgeNameSchema, MoreBridgeSchema, type MoreBridge } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Info } from '../ui/Info.tsx';
-import { RemoveNetwork, RoutedField, RowNote, TextField } from './NetworkFields.tsx';
+import { bridgeNumber } from '../../engine/plainVlans.ts';
+import { RemoveNetwork, RoutedField, RowNote, TextField, VlanField } from './NetworkFields.tsx';
 import { SubnetField } from './SubnetField.tsx';
 import { NetworkLine } from './NetworkLine.tsx';
 import { OpenRow } from './openRow.ts';
@@ -38,9 +39,11 @@ function useBridgeFacts(name: string) {
     const port = (node: number) =>
       planForNode(config, node, plan).bridges.find((b) => b.name === name)?.port;
     const vlans = bridgeVlans(config, plan, name);
+    const plain = bridgeNumber(config, name);
     return {
       on: { names: mostlyBy(config, (node) => port(node) || T.bridges.noPort) },
-      vlan: vlans?.map((v) => (v === 'native' ? T.network.untagged : v)).join(', ') ?? '–',
+      vlan:
+        vlans?.map((v, i) => (v === 'native' ? T.network.untagged : i === 0 && plain?.vlan === v ? `${v} ${T.network.untagged}` : v)).join(', ') ?? '–', // prettier-ignore
     };
   }, [config, plan, name, T]);
 }
@@ -216,6 +219,15 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
   const on = useGuestsOn(b.name);
   const cut = guestsWithoutVlan(config, plan, b.name, on);
   const itself = useItself(b.name);
+  const setNumber = useProject((s) => s.setBridgeNumber);
+  const locale = useLocale();
+  const number = useMemo(() => bridgeNumber(config, b.name), [config, b.name]);
+  const parseNumber = (text: string): ParseResult<number | null> => {
+    const r = parseVlanId(text);
+    // The VMs may be in a VLAN that other VMs use with a tag, but not in one of the servers.
+    const used = r.ok && r.value !== null && r.value !== number?.vlan ? vlanUsed(config, r.value, '', locale, true) : null; // prettier-ignore
+    return used ? { ok: false, error: T.wizard.guestVlans.taken(used.by, r.ok ? r.value! : 0, used.free) } : r; // prettier-ignore
+  };
   const aware = plan.bridges.find((x) => x.name === b.name)?.vlanAware ?? false;
   return (
     <NetworkLine
@@ -261,6 +273,19 @@ function Row({ row, bridge: b }: { row: string; bridge: MoreBridge }) {
         mono
       />
       <BridgeSitsOn name={b.name} />
+      {number && !number.role && (
+        <VlanField
+          of={b.name}
+          vlan={number.vlan}
+          value={number.vlan}
+          parse={parseNumber}
+          format={formatVlanId}
+          onCommit={(vlan) => setNumber(b.name, vlan)}
+          placeholder={T.wizard.network.untagged}
+          hint={t.number}
+          late
+        />
+      )}
       <SubnetField
         hint={t.subnetHint}
         of={b.name}

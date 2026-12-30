@@ -1,3 +1,4 @@
+import { numberOf } from './plainVlans.ts';
 import { twoStorageNetworks } from '../model/inactive.ts';
 import { onlyForMaintenance } from '../model/switches.ts';
 import { netAddress, planForNode } from './networkGenerator.ts';
@@ -95,7 +96,11 @@ export function addressNetworks(
   const { stack, sdn, guestVlans, oob } = config.network;
   const vm = stack === 'linux' && !config.meta.running && plan.assignments.find((a) => a.role === 'vm'); // prettier-ignore
   const all = [
-    ...ownNetworks(plan).map((a) => ({ network: a.role, vlan: a.vlan, subnet: a.subnet })),
+    ...ownNetworks(plan).map((a) => ({
+      network: a.role,
+      vlan: numberOf(config, a),
+      subnet: a.subnet,
+    })),
     ...plan.nets.map((n) => ({ network: { vnet: netLabel(n) }, vlan: n.vlan, subnet: n.subnet })),
     ...(vm ? [{ network: vm.role, vlan: vm.vlan, subnet: vm.subnet }] : []),
     ...(stack === 'sdn'
@@ -340,7 +345,7 @@ export function addressList(
   const devices = planDevices(config, plan, locale);
   const rows: AddressRow[] = [];
   for (const a of ownNetworks(plan)) {
-    const base = { network: a.role, vlan: a.vlan, subnet: networkCidr(a.subnet) };
+    const base = { network: a.role, vlan: numberOf(config, a), subnet: networkCidr(a.subnet) };
     const here: AddressRow[] = [];
     if (a.role === 'management')
       here.push({ ...base, address: gateway, device: t.gateway, port: '', suggested: false });

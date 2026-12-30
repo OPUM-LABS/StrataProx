@@ -113,7 +113,7 @@ Rated as a homelab or test setup: missing redundancy is listed as a recommendati
 | Traffic | Interface | Carrier | VLAN | Subnet | Server addresses | MTU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .12 | 1500 |
-| Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .12 | 1500 |
+| Corosync link0 | \`nic0\` | nic0 (1 GbE) | 20 (untagged) | 10.10.20.0/24 | 10.10.20.11 – .12 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .12 | 1500 |
 | VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 2.5 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Migration | \`vmbr0.40\` | bond0 = nic2 + nic3 (2× 2.5 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .12 | 1500 |
@@ -355,8 +355,8 @@ _Before any server is installed._
   10.10.10.9,Proxmox Backup Server,,Management,,10.10.10.0/24,
   10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
   10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
-  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,20,10.10.20.0/24,
   10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.40.11,pve1,vmbr0.40,Migration,40,10.10.40.0/24,
@@ -3357,7 +3357,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Traffic | Interface | Carrier | VLAN | Subnet | Server addresses | MTU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
-| Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
+| Corosync link0 | \`nic0\` | nic0 (1 GbE) | 20 (untagged) | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
 | VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Ceph public | \`bond1.30\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 30 | 10.10.30.0/24 | 10.10.30.11 – .13 | 9000 |
@@ -3492,9 +3492,9 @@ _Before any server is installed._
   10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
   10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
   10.10.10.13,pve3,nic1,Management,,10.10.10.0/24,
-  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,20,10.10.20.0/24,
   10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.13,pve3,nic1.21,Corosync link1,21,10.10.21.0/24,
@@ -11814,7 +11814,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Traffic | Interface | Carrier | VLAN | Subnet | Server addresses | MTU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
-| Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
+| Corosync link0 | \`nic0\` | nic0 (1 GbE) | 20 (untagged) | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
 | VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .13 | 9000 |
@@ -11955,9 +11955,9 @@ _Before any server is installed._
   10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
   10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
   10.10.10.13,pve3,nic1,Management,,10.10.10.0/24,
-  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,20,10.10.20.0/24,
   10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.13,pve3,nic1.21,Corosync link1,21,10.10.21.0/24,
@@ -15682,10 +15682,10 @@ Everything this design needs, with the reason. Prices are up to you.
 | Traffic | Interface | Carrier | VLAN | Subnet | Server addresses | MTU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .13 | 1500 |
-| Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
+| Corosync link0 | \`nic0\` | nic0 (1 GbE) | 20 (untagged) | 10.10.20.0/24 | 10.10.20.11 – .13 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .13 | 1500 |
 | VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
-| Migration | \`bond1\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | untagged | 10.10.40.0/24 | 10.10.40.11 – .13 | 9000 |
+| Migration | \`bond1\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 40 (untagged) | 10.10.40.0/24 | 10.10.40.11 – .13 | 9000 |
 
 #### Physical ports (per server)
 
@@ -15815,15 +15815,15 @@ _Before any server is installed._
   10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
   10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
   10.10.10.13,pve3,nic1,Management,,10.10.10.0/24,
-  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,20,10.10.20.0/24,
   10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.13,pve3,nic1.21,Corosync link1,21,10.10.21.0/24,
-  10.10.40.11,pve1,bond1,Migration,,10.10.40.0/24,
-  10.10.40.12,pve2,bond1,Migration,,10.10.40.0/24,
-  10.10.40.13,pve3,bond1,Migration,,10.10.40.0/24,
+  10.10.40.11,pve1,bond1,Migration,40,10.10.40.0/24,
+  10.10.40.12,pve2,bond1,Migration,40,10.10.40.0/24,
+  10.10.40.13,pve3,bond1,Migration,40,10.10.40.0/24,
   10.10.99.2,Switch A,Management,Remote maintenance,,10.10.99.0/24,
   10.10.99.3,Switch B,Management,Remote maintenance,,10.10.99.0/24,
   10.10.99.4,Proxmox Backup Server,BMC,Remote maintenance,,10.10.99.0/24,
@@ -19535,8 +19535,8 @@ Everything this design needs, with the reason. Prices are up to you.
 | Traffic | Interface | Carrier | VLAN | Subnet | Server addresses | MTU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Management | \`vmbr0\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | untagged | 10.10.10.0/24 | 10.10.10.11 – .14 | 1500 |
-| Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
-| Corosync link1 | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.21.0/24 | 10.10.21.11 – .14 | 1500 |
+| Corosync link0 | \`nic0\` | nic0 (1 GbE) | 20 (untagged) | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
+| Corosync link1 | \`nic1\` | nic1 (1 GbE) | 21 (untagged) | 10.10.21.0/24 | 10.10.21.11 – .14 | 1500 |
 | VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 25 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .14 | 9000 |
 | Migration | \`bond1.40\` | bond1 = nic4 + nic5 (2× 25 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .14 | 9000 |
@@ -19854,14 +19854,14 @@ _Before any server is installed._
   10.10.10.12,pve2,vmbr0,Management,,10.10.10.0/24,
   10.10.10.13,pve3,vmbr0,Management,,10.10.10.0/24,
   10.10.10.14,pve4,vmbr0,Management,,10.10.10.0/24,
-  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.14,pve4,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.21.11,pve1,nic1,Corosync link1,,10.10.21.0/24,
-  10.10.21.12,pve2,nic1,Corosync link1,,10.10.21.0/24,
-  10.10.21.13,pve3,nic1,Corosync link1,,10.10.21.0/24,
-  10.10.21.14,pve4,nic1,Corosync link1,,10.10.21.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.14,pve4,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.21.11,pve1,nic1,Corosync link1,21,10.10.21.0/24,
+  10.10.21.12,pve2,nic1,Corosync link1,21,10.10.21.0/24,
+  10.10.21.13,pve3,nic1,Corosync link1,21,10.10.21.0/24,
+  10.10.21.14,pve4,nic1,Corosync link1,21,10.10.21.0/24,
   10.10.32.5,"SAN san-lvm (array A), portal",,Storage,32,10.10.32.0/24,suggested
   10.10.32.6,"SAN san-lvm (array B), portal",,Storage,32,10.10.32.0/24,suggested
   10.10.32.11,pve1,bond1.32,Storage,32,10.10.32.0/24,
@@ -24425,7 +24425,7 @@ Everything this design needs, with the reason. Prices are up to you.
 | Traffic | Interface | Carrier | VLAN | Subnet | Server addresses | MTU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Management | \`nic1\` | nic1 (1 GbE) | untagged | 10.10.10.0/24 | 10.10.10.11 – .14 | 1500 |
-| Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
+| Corosync link0 | \`nic0\` | nic0 (1 GbE) | 20 (untagged) | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .14 | 1500 |
 | VMs (vnet100) | \`vnet100\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
 | Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .14 | 9000 |
@@ -24741,10 +24741,10 @@ _Before any server is installed._
   10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
   10.10.10.13,pve3,nic1,Management,,10.10.10.0/24,
   10.10.10.14,pve4,nic1,Management,,10.10.10.0/24,
-  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
-  10.10.20.14,pve4,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,20,10.10.20.0/24,
+  10.10.20.14,pve4,nic0,Corosync link0,20,10.10.20.0/24,
   10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
   10.10.21.13,pve3,nic1.21,Corosync link1,21,10.10.21.0/24,

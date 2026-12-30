@@ -71,6 +71,7 @@ import { onceSteps } from '../../lib/handover.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
 import { approvedBy, validApproval } from '../approval.ts';
+import { numberOf } from '../plainVlans.ts';
 import { planNetwork, roleLabel, vlanLabel, type NetworkPlan } from '../networkGenerator.ts';
 import { addressRange, allNodes } from '../networkRenderer.ts';
 import {
@@ -1498,7 +1499,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
           trafficName(config, a, locale),
           real.get(a.role) ?? iface,
           carrier,
-          vlanLabel(a, t.untagged),
+          vlanLabel(a, t.untagged, numberOf(config, a)),
           a.subnet || '—',
           a.hostAddressed
             ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`

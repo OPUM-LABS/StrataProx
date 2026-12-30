@@ -3,6 +3,7 @@ import { hostName } from '../../model/naming.ts';
 import { Cable, Info } from 'lucide-react';
 import { addressList, networkName } from '../../engine/addressPlan.ts';
 import { addressRange } from '../../engine/networkRenderer.ts';
+import { numberOf } from '../../engine/plainVlans.ts';
 import { vlanLabel } from '../../engine/networkGenerator.ts';
 import {
   groupTitle,
@@ -56,7 +57,7 @@ export function NetworkMatrix() {
                   </td>
                   <td className={`${td} text-xs`}>{carrier}</td>
                   <td translate="no" className={`${td} font-mono text-xs`}>
-                    {vlanLabel(a, t.output.network.untagged)}
+                    {vlanLabel(a, t.output.network.untagged, numberOf(config, a))}
                     {a.role === 'vm' && a.vlan !== null && !a.vnet && (
                       <span className="block font-sans text-xs text-slate-600 dark:text-slate-400">
                         {t.output.network.perGuestNic}

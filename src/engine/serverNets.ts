@@ -219,7 +219,12 @@ export function withSeat(c: Config, what: TrafficRole | { net: string }, to: Sea
       if (!has || !view.network.switch.vlan8021q)
         return moveNetwork(view, what as TrafficRole, ref);
       // The same as at the port itself: no other network gets another tag by it.
-      const r = setServerVlan(view, ref, vlan ?? 'native', vlan === null ? 'untagged' : 'tagged', true); // prettier-ignore
+      const now = planNetwork(view);
+      const there = now.links.find((l) => l.members.some((m) => m.ref === ref));
+      const bySwitch = vlan !== null && now.links.some((l) => l.name === linkOfNet(now, what) && l.native === vlan); // prettier-ignore
+      const free = !there?.open && there?.native == null && !now.assignments.some((a) => a.link === there?.name && a.vlan === null); // prettier-ignore
+      const untagged = vlan === null || (bySwitch && free);
+      const r = setServerVlan(view, ref, vlan ?? 'native', untagged ? 'untagged' : 'tagged', true);
       return 'no' in r ? moveNetwork(view, what as TrafficRole, ref) : r.layout;
     });
   }, c);

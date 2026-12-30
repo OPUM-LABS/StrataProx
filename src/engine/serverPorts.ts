@@ -516,7 +516,7 @@ export function setServerVlan(
         return with_({ ...l, roles: left }, { native: null, plain: true });
       // One that was alone here gave way to it: it is as before.
       const again = moved && goes && vlan === 'native' && l.native === null && left.length === 1 && !l.bridge && !l.vlans; // prettier-ignore
-      return with_({ ...l, roles: left }, { native: native === vlan || again ? undefined : native, ...stays(l) }); // prettier-ignore
+      return with_({ ...l, roles: left }, { native: again || (native === vlan && left.length === 0) ? undefined : native === vlan ? null : native, ...stays(l) }); // prettier-ignore
     }
     const was = kept(l);
     let extra = (l.vlans ?? []).filter((v) => v !== vlan);

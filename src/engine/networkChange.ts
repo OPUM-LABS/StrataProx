@@ -1,8 +1,9 @@
-import { namedNics } from '../model/nicNames.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
+import { allNodes } from './networkRenderer.ts';
 import { guestVlans } from './guestVlans.ts';
-import { samePorts } from './portPlan.ts';
+import { sameOnServers } from './portPlan.ts';
 import { hostName } from '../model/naming.ts';
-import type { PortLink, ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { planForNode, planNetwork } from './networkGenerator.ts';
 import { pickedFor } from '../model/switches.ts';
 import { changedWhereActive } from '../model/inactive.ts';
@@ -106,10 +107,16 @@ export function riskOf(change: NetworkChange): NetworkRisk {
   }
 }
 
-/** Another assignment of the ports that comes to the same plan is no work on the servers. */
-const layoutChanged = (c: ProjectConfig, layout: PortLink[] | undefined) =>
-  !same(c.network.portLayout ?? null, layout ?? null) &&
-  !samePorts(c, c.network.portLayout, layout);
+/**
+ * Another assignment of the ports that comes to the same plan is no work on the servers: in the
+ * design as it was, or as it is now, where a network has got its number.
+ */
+const layoutChanged = (before: ProjectConfig, after: ProjectConfig) => {
+  const [was, now] = [before.network.portLayout, after.network.portLayout];
+  return (
+    !same(was ?? null, now ?? null) && ![before, after].some((c) => sameOnServers(c, was, now))
+  );
+};
 
 /**
  * The ports each server really has: one that is told to have its own, and has the same as the rest,
@@ -118,12 +125,32 @@ const layoutChanged = (c: ProjectConfig, layout: PortLink[] | undefined) =>
 const portsEach = (c: ProjectConfig, servers: number) =>
   Array.from({ length: servers }, (_, i) => {
     const own = c.network.nodePorts?.[String(i + 1)];
-    const other = own && !same(own.portLayout, c.network.portLayout);
     return [
       namedNics(c, i + 1).map((n) => [n.name, n.group, n.position, n.speed]),
-      other ? (own.portLayout ?? null) : null,
+      own !== undefined && !same(own.portLayout, c.network.portLayout),
     ];
   });
+/** The same for how they are used, where one of the two says it for this server alone. */
+const layoutsEach = (before: ProjectConfig, after: ProjectConfig, servers: number) =>
+  Array.from({ length: servers }, (_, i) => i + 1).some((node) => {
+    const [a, b] = [before, after].map((c) => c.network.nodePorts?.[String(node)]);
+    if (!a && !b) return false;
+    const [was, now] = [configForNode(before, node), configForNode(after, node)];
+    return layoutChanged(was, now);
+  });
+/**
+ * Only its number was written down, or taken away: the servers have the network on the same
+ * interface as before, without a tag.
+ */
+function onlyNumber(before: ProjectConfig, after: ProjectConfig, role: TrafficRole): boolean {
+  const [was, now] = [before, after].map((c) => c.network.addressing.vlans[c.network.addressing.uses?.[role] ?? role]); // prettier-ignore
+  if (!was || !now || was.subnet !== now.subnet || (was.id !== null && now.id !== null)) return false; // prettier-ignore
+  const faces = (c: ProjectConfig) => {
+    const base = planNetwork(c);
+    return allNodes(c).map((n) => planForNode(c, n.index, base).assignments.find((a) => a.role === role)?.iface); // prettier-ignore
+  };
+  return same(faces(before), faces(after));
+}
 const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges[0]?.vlanAware ?? false;
 /** The bridges beside the main one, without what they are for: that is only a note. */
 const others = (c: ProjectConfig) =>
@@ -177,7 +204,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     // One without a network of its own has that of another.
     const was = b.addressing.vlans[b.addressing.uses?.[role] ?? role];
     const now = a.addressing.vlans[a.addressing.uses?.[role] ?? role];
-    if (same(was, now)) continue;
+    if (same(was, now) || onlyNumber(before, after, role)) continue;
     // With SDN the VNets are the VM networks, so this one is not used.
     if (role === 'vm' && (b.stack === 'sdn' || a.stack === 'sdn')) continue;
     const op = !was ? 'add' : !now ? 'remove' : 'change';
@@ -213,8 +240,9 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   const stay = Math.min(count(before), count(after));
   if (
     !same(b.nicGroups, a.nicGroups) ||
-    layoutChanged(before, a.portLayout) ||
+    layoutChanged(before, after) ||
     !same(portsEach(before, stay), portsEach(after, stay)) ||
+    layoutsEach(before, after, stay) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
     b.switch.redundantSwitches !== a.switch.redundantSwitches ||
     !same(bondModes(before), bondModes(after)) ||

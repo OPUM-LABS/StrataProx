@@ -60,8 +60,11 @@ export function vlanUsed(
   vlan: number,
   except: string,
   locale: Locale,
+  /** Only networks of the servers: one of the VMs may have it as well. */
+  servers = false,
 ): { by: string; free: number } | null {
-  const all = networksUsed(c, locale).filter((n) => n.key !== except);
+  const ofVms = (key: string) => key === 'vm' || /^(?:vnet|vlan):/.test(key);
+  const all = networksUsed(c, locale).filter((n) => n.key !== except && !(servers && ofVms(n.key)));
   const by = all.find((n) => n.vlan === vlan);
   if (!by) return null;
   const taken = new Set(all.map((n) => n.vlan));

@@ -14,6 +14,7 @@ import type { ProjectData } from '../model/schema.ts';
 import { COLLECTOR_FILENAME } from './collectorScript.ts';
 import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
+import { numberOf } from './plainVlans.ts';
 import { planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange } from './networkRenderer.ts';
 import {
@@ -250,7 +251,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
               ? `\`${iface}\``
               : iface,
           carrier,
-          vlanLabel(a, t.untagged),
+          vlanLabel(a, t.untagged, numberOf(config, a)),
           a.subnet || '—',
           a.hostAddressed
             ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`

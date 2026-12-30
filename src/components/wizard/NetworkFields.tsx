@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useContext, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
+import { LateEdits } from '../../lib/lateEdits.ts';
 import type { ParseResult } from '../../lib/parsers.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
@@ -49,9 +50,14 @@ export function VlanField<T>({
   vlan,
   field,
   of,
+  hint,
+  late = false,
   ...input
 }: {
   vlan: number | null;
+  hint?: ReactNode;
+  /** Only once it is typed: half a number would be another VLAN. */
+  late?: boolean;
   field?: string;
   of: string;
   value: T;
@@ -61,12 +67,21 @@ export function VlanField<T>({
   placeholder?: string;
 }) {
   const label = useT().wizard.network.colVlanId;
+  const always = useContext(LateEdits);
   return (
-    <Field label={label} {...(field && { field })}>
-      {(id) => (
-        <VlanColor vlan={vlan} name={of}>
-          <ValidatedInput id={id} ariaLabel={`${label}: ${of}`} mono {...input} />
-        </VlanColor>
+    <Field label={label} hint={hint} {...(field && { field })}>
+      {(id, about) => (
+        <LateEdits value={late || always}>
+          <VlanColor vlan={vlan} name={of}>
+            <ValidatedInput
+              id={id}
+              ariaLabel={`${label}: ${of}`}
+              {...(about && { describedBy: about })}
+              mono
+              {...input}
+            />
+          </VlanColor>
+        </LateEdits>
       )}
     </Field>
   );

@@ -107,6 +107,15 @@ export function planVlans(
   );
   if (oob.placement !== 'none')
     add(onlyForMaintenance(config) ? null : oob.vlan, M.wizard.network.oobNetwork, VLAN_COLOR.oob);
+  // What the VMs of a further bridge send without a tag, where somebody has said its number.
+  for (const l of [config.network, ...Object.values(config.network.nodePorts ?? {})].flatMap(
+    (x) => x.portLayout ?? [],
+  )) {
+    // prettier-ignore
+    const bridge = config.network.bridges?.find((b) => b.name === l.bridge);
+    if (bridge && typeof l.native === 'number' && !out.has(String(l.native)))
+      add(l.native, bridge.note || bridge.name, MORE[l.native % MORE.length]!);
+  }
   // Those that are only on ports: nothing of the design runs in them.
   for (const v of furtherVlans(config)) {
     if (out.has(String(v))) continue;

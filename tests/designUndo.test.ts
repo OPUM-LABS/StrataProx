@@ -159,6 +159,14 @@ const EDITS: Record<string, Edit | { first: Edit; edit: Edit }> = {
   updateSdn: (s) => s().updateSdn({ zoneType: 'evpn' } as never),
   updateSecurity: (s) => s().updateSecurity({ sshKeysOnly: !s().config.security.sshKeysOnly }),
   updateStorage: (s) => s().updateStorage({ bootDiskGb: 960 }),
+  setBridgeNumber: {
+    first: (s) => {
+      s().addBridge();
+      s().addNicGroup({ count: 1, speed: '2.5G' });
+      s().moveBridge('vmbr1', `${s().config.network.nicGroups.length - 1}.0`);
+    },
+    edit: (s) => s().setBridgeNumber('vmbr1', 50),
+  },
   updateVlan: (s) => s().updateVlan('storage', { subnet: '192.0.2.0/24' }),
   updateWindows: (s) => s().updateWindows({ vms: 3 }),
 };

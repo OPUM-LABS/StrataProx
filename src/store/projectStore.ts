@@ -13,6 +13,7 @@ import {
   withPlacesKept,
   withSwitchesDrawn,
 } from '../engine/placesKept.ts';
+import { withBridgeNumber, withNumber } from '../engine/plainVlans.ts';
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withPortVlansMoved, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
@@ -235,6 +236,8 @@ export interface ProjectState extends ProjectData {
   addGuestVlan: () => void;
   changeGuestVlan: (vlan: number, patch: Partial<GuestVlan>) => void;
   removeGuestVlan: (vlan: number) => void;
+  /** The VLAN the switch gives what the VMs on a further bridge send without a tag. */
+  setBridgeNumber: (name: string, vlan: number | null) => void;
   changeBridge: (name: string, patch: Partial<MoreBridge>) => void;
   /** On the ports with this one in them; null = on none. */
   moveBridge: (name: string, port: string | null, node?: number) => void;
@@ -672,6 +675,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           return { config, ...(first ? { asRuns: s.config } : {}), ...touched(s) };
         };
         /**
+         * An edit that can be a number for the documents alone, such as the VLAN the switch gives a
+         * port: nobody is asked then whether it is a change of the running cluster.
+         */
+        const noted = (fn: (c: Config) => Config) => {
+          const { config } = get();
+          return setConfig(fn, isInUse(get()) && !isWork(config, fn(config)) ? 'drawn' : false);
+        };
+        /**
          * Tasks are about looking after the cluster, not about how it is built: they are no part
          * of an open change, and no edit that has to be explained.
          */
@@ -884,17 +895,19 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           setServerAddress: (node, ip) => setConfig((c) => withServerAddress(c, node, ip)),
           setBmcAddress: (node, ip) => setConfig((c) => withBmcAddress(c, node, ip)),
           updateVlan: (role, patch) =>
-            setConfig((c) =>
-              withNetworkMoved(
+            noted((c) => {
+              const numbered = patch.id === undefined ? c : withNumber(c, role, patch.id);
+              return withNetworkMoved(
                 c,
                 withColorKept(
-                  withVlan(c, role, patch),
+                  withVlan(numbered, role, patch),
                   c.network.addressing.vlans[role].id,
                   patch.id,
                 ),
                 role,
-              ),
-            ),
+              );
+            }),
+          setBridgeNumber: (name, vlan) => noted((c) => withBridgeNumber(c, name, vlan)),
           removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
           ownNetwork: (role) => setConfig((c) => withOwnNetwork(c, role)),
           separateNetwork: (role) => setConfig((c) => withFreeVlan(c, role)),

@@ -185,8 +185,14 @@ export const VXLAN_OVERHEAD = 50;
 export const usesVni = (type: SdnZoneType) => type === 'vxlan' || type === 'evpn';
 
 /** The VLAN of a row as the tables show it: the tag, a VNet's VNI, or `untagged`. */
-export const vlanLabel = (a: RoleAssignment, untagged: string): string | number =>
-  a.vlan ?? (a.vni ? `VNI ${a.vni}` : a.vnet ? '—' : untagged);
+export const vlanLabel = (
+  a: RoleAssignment,
+  untagged: string,
+  /** The one the switch gives it, where that is known (engine/plainVlans.ts). */
+  number: number | null = null,
+): string | number =>
+  a.vlan ??
+  (number !== null ? `${number} (${untagged})` : a.vni ? `VNI ${a.vni}` : a.vnet ? '—' : untagged);
 
 const ROLE_PRIORITY: TrafficRole[] = [
   'management',

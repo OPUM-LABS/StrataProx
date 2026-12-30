@@ -145,6 +145,31 @@ const outcome = (p: NetworkPlan) =>
     p.nets.map((n) => [n.id, n.iface]),
   ]);
 
+/**
+ * Whether two assignments are the same for the servers: that somebody has written down which VLAN the
+ * switch gives the VMs of a bridge changes nothing on them.
+ */
+export function sameOnServers(
+  c: ProjectConfig,
+  a: PortLink[] | undefined,
+  b: PortLink[] | undefined,
+): boolean {
+  // prettier-ignore
+  const [x, y] = [a, b].map((l) => planNetwork(withLayout(c, l))) as [NetworkPlan, NetworkPlan];
+  const known = (p: NetworkPlan, other: NetworkPlan): NetworkPlan => ({
+    ...p,
+    links: p.links.map((l) => {
+      if (!l.open) return l;
+      const now = other.links.find((o) => o.bridge === l.bridge && o.name === l.name);
+      if (typeof now?.native !== 'number') return l;
+      const next = { ...l, native: now.native };
+      delete next.open;
+      return next;
+    }),
+  });
+  return outcome(known(x, y)) === outcome(known(y, x));
+}
+
 /** Whether two assignments of the ports make the same plan. */
 export const samePorts = (
   c: ProjectConfig,
