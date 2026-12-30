@@ -217,7 +217,14 @@ function renumbered(c: Config, moves: Map<number, number | null>, list: readonly
       return left.length > 0 ? [[node, Object.fromEntries(left)] as const] : [];
     }),
   );
+  const jackOn = Object.fromEntries(
+    Object.entries(network.jackOn ?? {}).flatMap(([key, id]) => {
+      const to = idAt(id);
+      return to === null ? [] : [[key, to] as const];
+    }),
+  );
   next = withNetwork(next, {
+    ...({ jackOn: Object.keys(jackOn).length > 0 ? jackOn : undefined } as object),
     ...{ nodeSwitches: Object.keys(nodeSwitches).length > 0 ? nodeSwitches : undefined } as object, // prettier-ignore
     ...{ portSwitch: Object.keys(portSwitch).length > 0 ? portSwitch : undefined } as object, // prettier-ignore
     naming: clean({ ...network.naming, devices: keyed(network.naming.devices) }) as typeof network.naming, // prettier-ignore

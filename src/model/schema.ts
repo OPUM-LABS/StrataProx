@@ -816,6 +816,11 @@ export const NetworkSchema = z.object({
    * (engine/serverCabling.ts); `portSwitch` counts for all.
    */
   nodeSwitches: z.record(NodeKeySchema, z.record(PortRefSchema, z.enum(SWITCH_IDS))).optional(),
+  /**
+   * Where the RJ45 cable of a port for remote maintenance (`oob/bmc-pbs`) or of a UPS (`ups-1/1`)
+   * goes, when the switch it would go to has no RJ45 port free; missing = the usual one.
+   */
+  jackOn: z.record(z.string().max(100), SwitchIdSchema).optional(),
   /** What stands at the back of a server beside a port, by its name (model/sockets.ts). */
   sockets: z.record(NodeKeySchema, z.record(z.string().max(64), SocketSchema)).optional(),
   /** Ports that have no cable on purpose, by node number (model/noCable.ts). */

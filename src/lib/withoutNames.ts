@@ -142,6 +142,11 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
     c.network.oob.hosts = Object.fromEntries(
       Object.entries(numbers).filter(([key]) => !/^(?:nas|san)-/.test(key)),
     );
+  // A NAS or a UPS has its name in the key as well.
+  if (c.network.jackOn)
+    c.network.jackOn = Object.fromEntries(
+      Object.entries(c.network.jackOn).filter(([key]) => /^oob\/bmc-/.test(key)),
+    );
   if (c.switchFaces?.own)
     c.switchFaces.own = c.switchFaces.own.map(({ device, ...x }, i) => ({
       ...x,

@@ -1,8 +1,10 @@
 import type { ProjectConfig, SwitchId } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { planNetwork } from './networkGenerator.ts';
-import { switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
-import { letterOf, switchIndex } from '../model/switches.ts';
+import { switchFaces, type FacePort, type Plugged, type SwitchFace } from './switchFaces.ts';
+import { switchRoom } from '../model/derive.ts';
+import { letterOf, networkSwitches, switchId, switchIndex } from '../model/switches.ts';
+import { upsRooms } from '../model/ups.ts';
 
 /**
  * On a switch somebody has arranged, a cable that comes later gets a free port from StrataProx. That
@@ -117,4 +119,59 @@ export function withPlacesFitting(
     if (now.bad.length < bad.length) next = tried;
   }
   return next;
+}
+
+/**
+ * A cable for remote maintenance or of a UPS needs an RJ45 port, whatever switch it goes to. Where
+ * StrataProx would put it into a slot, or finds no port, it goes to another switch in the same room
+ * that has one free. What is plugged in on a running cluster stays where it is.
+ */
+export function withJacksFound(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  servers: Record<string, ServerFacts> = {},
+): ProjectConfig {
+  // Only where somebody has said which ports there are: suggested ones are as the cables need them.
+  if (!after.switchFaces) return after;
+  const drawn = (c: ProjectConfig) => switchFaces(c, planNetwork(c), servers, 'en', true);
+  const faces = drawn(after);
+  const mine = (x: Plugged) =>
+    (x.of === 'mgmt' && after.network.oob.placement === 'shared') ||
+    (x.order !== undefined && upsRooms(after).some((r) => r.names.includes(x.order!.key)));
+  const fits = (p: FacePort) => p.plug === 'rj45' && !p.cable;
+  const stuck = faces.flatMap((f) => {
+    if (f.guessed) return [];
+    const slots = f.ports.flatMap((p) => (p.cable && p.misfit ? [p.cable] : []));
+    return [...slots, ...f.homeless].filter(mine).map((cable) => ({ from: f, cable }));
+  });
+  if (stuck.length === 0) return after;
+  const was = new Map(drawn(before).map((f) => [f.id, f]));
+  const there = networkSwitches(after);
+  const free = new Map(faces.map((f) => [f.id, f.ports.filter(fits).length]));
+  const stood = (f: SwitchFace, key: string) => was.get(f.id)?.cables.some((x) => x.key === key);
+  const wasStuck = (f: SwitchFace, key: string) => {
+    const old = was.get(f.id)!;
+    const at = old.ports.find((p) => p.cable?.key === key);
+    return !old.guessed && (!at || at.misfit !== null);
+  };
+  const found = new Map<string, SwitchId>();
+  for (const { from, cable } of stuck) {
+    let goes: Plugged | undefined = cable;
+    if (stood(from, cable.key)) {
+      // Whoever has put it there is told; it is not taken out again.
+      const placed = after.switchFaces.faces[from.id]?.place?.[cable.key] !== undefined;
+      if (placed || wasStuck(from, cable.key)) continue;
+      // One that came just now took its port: that one goes elsewhere.
+      const fresh = from.ports.find((p) => p.cable && p.plug === 'rj45' && mine(p.cable) && !found.has(p.cable.key) && !stood(from, p.cable.key)); // prettier-ignore
+      goes = fresh?.cable ?? (after.meta.running ? undefined : cable);
+    }
+    const room = switchRoom(after, switchIndex(from.id));
+    const to = there.find((i) => switchRoom(after, i) === room && (free.get(switchId(i)) ?? 0) > 0);
+    if (!goes || to === undefined) continue;
+    free.set(switchId(to), free.get(switchId(to))! - 1);
+    found.set(goes.key, switchId(to));
+  }
+  if (found.size === 0) return after;
+  const jackOn = { ...after.network.jackOn, ...Object.fromEntries(found) };
+  return { ...after, network: { ...after.network, jackOn } };
 }

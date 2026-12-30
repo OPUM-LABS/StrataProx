@@ -24,6 +24,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
   bondSwitches,
+  networkSwitches,
   onlyForMaintenance,
   pairFrom,
   pickedFor,
@@ -256,10 +257,14 @@ export function deviceSwitches(
         ? [managerSwitch(config)]
         : device === 'ups'
           ? [
-              switchIn(
+              jackSwitch(
                 config,
-                upsRooms(config).find((r) => r.names.includes(key!))?.room ?? null,
-              ) ?? 0,
+                `${key}/1`,
+                switchIn(
+                  config,
+                  upsRooms(config).find((r) => r.names.includes(key!))?.room ?? null,
+                ) ?? 0,
+              ),
             ]
           : device === 'nas' || device === 'san'
             ? storageSwitches(
@@ -275,6 +280,18 @@ export function deviceSwitches(
     ? pairFrom(config, at[0]!)
     : at;
 }
+/**
+ * Where a cable that needs an RJ45 port goes: to the usual switch, or to one in the same room that
+ * has a port for it (`network.jackOn`, engine/placesKept.ts). `key` as in the pictures.
+ */
+export function jackSwitch(config: ProjectConfig, key: string, usual: number): number {
+  const id = config.network.jackOn?.[key];
+  if (!id) return usual;
+  const index = switchIndex(id);
+  const there = networkSwitches(config).includes(index);
+  return there && switchRoom(config, index) === switchRoom(config, usual) ? index : usual;
+}
+
 /** The other one of the first two, for a second NIC. */
 export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
 

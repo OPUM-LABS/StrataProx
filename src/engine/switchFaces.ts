@@ -44,7 +44,7 @@ import {
   type Misfit,
 } from './plugs.ts';
 import { deviceOfItem } from './switchItems.ts';
-import { allSwitches, indexOfKey, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
+import { actsAsOneWith, allSwitches, indexOfKey, letterOf, networkSwitches, onlyForMaintenance, switchId, switchIndex, switchKey } from '../model/switches.ts'; // prettier-ignore
 import { allRows, deviceVlan, switchPortPlan, type SwitchPortRow } from './switchPortPlan.ts';
 import { SPEED_COLOR } from './speedColors.ts';
 import { fit } from '../lib/fitText.ts';
@@ -369,12 +369,31 @@ function freePort(ports: readonly FacePort[], c: Plugged): FacePort | undefined 
   return c.of === 'peer' ? same.at(-1) : same[0];
 }
 
+/** Two that act as one are bought as a pair: with room for the fuller one of them in both. */
+function suggestedFor(lists: readonly (readonly Plugged[])[]): SwitchPortGroup[] {
+  const most = new Map<string, SwitchPortGroup>();
+  for (const g of lists.flatMap((l) => (l.length > 0 ? suggestedGroups(l) : []))) {
+    const id = `${g.name} ${g.speed}`;
+    if (g.count > (most.get(id)?.count ?? 0)) most.set(id, g);
+  }
+  const out = [...most.values()].sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed]);
+  return out.length > 0 ? out.slice(0, MAX_SWITCH_GROUPS) : suggestedGroups([]);
+}
+
 /** The ports a switch was drawn with; more of them only for cables that find none. */
 function withRoomFor(
-  { groups, place }: { groups: SwitchPortGroup[]; place: Record<string, number> },
+  drawn: { groups: SwitchPortGroup[]; place: Record<string, number> },
   cables: readonly Plugged[],
 ): Face {
+  const { groups } = drawn;
   const ports = portsOf(groups);
+  // The port was assumed for the cable that was there: one that is faster now needs another.
+  const slow = cables.filter((c) => {
+    const at = ports[(drawn.place[c.key] ?? 0) - 1];
+    return at && c.speed && NIC_SPEED_GBPS[at.speed] < NIC_SPEED_GBPS[c.speed];
+  });
+  const place = { ...drawn.place };
+  for (const c of slow) delete place[c.key];
   const more = cables.filter((c) => {
     const at = ports[(place[c.key] ?? 0) - 1];
     if (at && !at.cable) at.cable = c;
@@ -408,6 +427,11 @@ export function switchFaces(
     ),
   );
   const isMissing = (c: Plugged) => missing.has(c.key);
+  /** What is on it, and what the plan has on those it acts as one with, whoever entered theirs. */
+  const together = (index: number): Plugged[][] =>
+    actsAsOneWith(config, index).map((i) =>
+      (all.get(switchId(i)) ?? []).filter((c) => i === index || c.of !== 'own'),
+    );
   const faces = switchesInOrder(config, locale).map(({ index }): SwitchFace => {
     const id = switchId(index);
     const cables = all.get(id) ?? [];
@@ -416,7 +440,7 @@ export function switchFaces(
     const set: Face | undefined =
       told ??
       (drawn && withRoomFor(drawn, cables)) ??
-      (suggest ? { groups: suggestedGroups(cables) } : undefined);
+      (suggest ? { groups: suggestedFor(together(index)) } : undefined);
     const key = switchKey(index);
     const label = deviceLabel(config, key, locale);
     const name = deviceName(config, key);

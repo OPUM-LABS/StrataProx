@@ -5,7 +5,12 @@ import { withStartValues, type StartValues } from '../model/startValues.ts';
 import { withUpsKept } from '../model/upsKept.ts';
 import { DEFAULT_NIC_GROUP } from '../engine/ownPorts.ts';
 import { withMaintenanceKept, withNetworkMoved } from '../engine/addressesKept.ts';
-import { withPlacesFitting, withPlacesKept, withSwitchesDrawn } from '../engine/placesKept.ts';
+import {
+  withJacksFound,
+  withPlacesFitting,
+  withPlacesKept,
+  withSwitchesDrawn,
+} from '../engine/placesKept.ts';
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
 import { withColorKept, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
@@ -589,7 +594,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                     drawn(
                       withRacksKept(
                         base,
-                        withMaintenanceKept(base, withPlacesFitting(base, edited, s.servers)),
+                        withMaintenanceKept(
+                          base,
+                          withJacksFound(
+                            base,
+                            withPlacesFitting(base, edited, s.servers),
+                            s.servers,
+                          ),
+                        ),
                       ),
                     ),
                     s.servers,

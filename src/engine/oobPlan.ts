@@ -6,7 +6,7 @@ import { onHba, planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { containsIp, hostIp, ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { allNodes } from './networkRenderer.ts';
-import { backupHosts, backupSwitch, switchCount } from './switchFailure.ts';
+import { backupHosts, backupSwitch, jackSwitch, switchCount } from './switchFailure.ts';
 import {
   allSwitches,
   letterOf,
@@ -109,7 +109,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
       device,
       port,
       address: ip(hostId),
-      switch: shared ? sw : on,
+      switch: shared ? jackSwitch(config, `oob/${id}`, sw) : on,
       cabled: placement !== 'none',
     });
 

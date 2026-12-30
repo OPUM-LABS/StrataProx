@@ -15,9 +15,10 @@ export type BoughtRun = CableRun & { port?: true };
  */
 export function boughtCables(config: ProjectConfig, plan: NetworkPlan): BoughtRun[] {
   const runs = cableRuns(config, plan);
-  if (!config.switchFaces) return runs;
-  // In a slower port it is as fast as that, and in an RJ45 port a copper one.
-  const faces = switchFaces(config, plan);
+  if (!config.switchFaces && !config.network.switch.drawn) return runs;
+  // In a slower port it is as fast as that, and in an RJ45 port a copper one. Ports that are only
+  // assumed count as well: the list has the cables of the picture.
+  const faces = switchFaces(config, plan, {}, 'en', true);
   const slow = faces.flatMap((f) =>
     f.ports.flatMap((p) => {
       const c = p.cable;
