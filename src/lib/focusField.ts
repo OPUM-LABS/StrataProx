@@ -1,4 +1,5 @@
 import { scrollBehavior } from './scroll.ts';
+import { atOnce } from './foldMotion.ts';
 import { rememberWay } from './wayBack.ts';
 import { openSectionOf } from './sections.ts';
 import { stepOfField } from './designSteps.ts';
@@ -76,7 +77,7 @@ export function goToElement(
     const view = el.closest<HTMLElement>('[data-opened-by][hidden]');
     const opens = view && document.getElementById(view.dataset.openedBy!);
     if (opens) {
-      opens.click();
+      atOnce(() => opens.click());
       setTimeout(tryFocus, 0);
       return;
     }

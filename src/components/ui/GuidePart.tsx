@@ -2,6 +2,7 @@ import { Check, ChevronDown, Lock } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { StepCircle, type StepState } from './StepGuide.tsx';
+import { Unfold } from './Unfold.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
@@ -73,9 +74,9 @@ export function GuidePart({
       </h3>
       {!locked && (
         // Folded it stays mounted: its panels go on telling the guide what runs.
-        <div id={body} hidden={!open} className="px-3 pb-3">
-          <div className="flex flex-col gap-3">{children}</div>
-        </div>
+        <Unfold open={open} keep id={body}>
+          <div className="flex flex-col gap-3 px-3 pb-3">{children}</div>
+        </Unfold>
       )}
     </div>
   );

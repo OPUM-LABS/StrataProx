@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { copyText } from '../../lib/clipboard.ts';
 import { downloadText } from '../../lib/download.ts';
+import { Unfold } from './Unfold.tsx';
 
 interface CodeBlockProps {
   title: string;
@@ -124,24 +125,24 @@ export function CodeBlock({
           </button>
         )}
       </figcaption>
-      <pre
-        id={bodyId}
-        hidden={!open}
-        translate="no"
-        // Long lines scroll sideways in every block, so keyboard users must be able to reach it.
-        tabIndex={0}
-        aria-label={title}
-        className={`overflow-x-auto bg-white p-4 ${scroll ? 'max-h-[36rem] overflow-y-auto' : ''} font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap`}
-      >
-        <code>
-          {lines.map((l, i) => (
-            <span key={i} className="block">
-              {highlight(l, i)}
-              {'\n'}
-            </span>
-          ))}
-        </code>
-      </pre>
+      <Unfold open={open} keep id={bodyId}>
+        <pre
+          translate="no"
+          // Long lines scroll sideways in every block, so keyboard users must be able to reach it.
+          tabIndex={0}
+          aria-label={title}
+          className={`overflow-x-auto bg-white p-4 ${scroll ? 'max-h-[36rem] overflow-y-auto' : ''} font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap`}
+        >
+          <code>
+            {lines.map((l, i) => (
+              <span key={i} className="block">
+                {highlight(l, i)}
+                {'\n'}
+              </span>
+            ))}
+          </code>
+        </pre>
+      </Unfold>
     </figure>
   );
 }

@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.ts';
 import { RoutedText } from './RoutedBy.tsx';
 import { OpenRow } from './openRow.ts';
 import { useVlanColor } from './useVlanColor.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 /**
  * Name, what it is on the servers, VLAN, subnet, who routes: one line. On a narrow panel the facts
@@ -166,19 +167,12 @@ export function NetworkLine({
         )}
       </div>
       {alert && <div className="px-1 pt-1 pb-2">{alert}</div>}
-      {children && (open || linked) && (
-        <div
-          data-opened-by={id}
-          data-editor
-          hidden={!open}
-          className={
-            open
-              ? 'my-2 ml-1 grid items-start gap-x-4 gap-y-3 border-l-2 border-accent-500 pl-3 @min-[26rem]:grid-cols-2 @min-[45rem]:grid-cols-3'
-              : undefined
-          }
-        >
-          {children}
-        </div>
+      {children && (
+        <Unfold open={open} keep={linked} data-opened-by={id} data-editor>
+          <div className="my-2 ml-1 grid items-start gap-x-4 gap-y-3 border-l-2 border-accent-500 pl-3 @min-[26rem]:grid-cols-2 @min-[45rem]:grid-cols-3">
+            {children}
+          </div>
+        </Unfold>
       )}
     </li>
   );

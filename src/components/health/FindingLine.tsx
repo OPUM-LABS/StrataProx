@@ -23,6 +23,7 @@ import { FixPanel } from './FixPanel.tsx';
 import { useFixes } from './useFixes.ts';
 import { FindingItems } from './FindingItems.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 interface FindingLineProps {
   finding: Finding;
@@ -224,7 +225,9 @@ export function FindingLine({
               </button>
             )}
           </div>
-          {solving && fixes.length > 0 && <FixPanel id={panel} fixes={fixes} />}
+          <Unfold open={solving && fixes.length > 0}>
+            <FixPanel id={panel} fixes={fixes} />
+          </Unfold>
         </div>
       </details>
     </li>

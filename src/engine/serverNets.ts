@@ -131,6 +131,12 @@ const viewsOf = (c: Config): { at: PortsOf; plan: NetworkPlan; view: Config }[] 
 const linkOn = (plan: NetworkPlan, s: Seat): Link | undefined =>
   plan.links.find((l) => ('bridge' in s ? l.bridge === s.bridge : !l.bridge && l.name === s.link));
 
+/** On a cable to the router of the internet line the servers would not find each other. */
+const reaches = (plan: NetworkPlan, s: Seat): boolean => {
+  const link = linkOn(plan, s);
+  return link !== undefined && !link.to;
+};
+
 /**
  * Where a network can sit: a bridge that has a port on every server, as the others could not be
  * reached without one; a bond or a port that every server has by this name.
@@ -141,10 +147,10 @@ export function seats(c: Config): Seat[] {
   if (!first) return [];
   const bridges = first.plan.bridges
     .map((b): Seat => ({ bridge: b.name }))
-    .filter((s) => views.every((v) => linkOn(v.plan, s)));
+    .filter((s) => views.every((v) => reaches(v.plan, s)));
   const links = first.plan.links
     .flatMap((l): Seat[] => (l.bridge ? [] : [{ link: l.name }]))
-    .filter((s) => views.every((v) => linkOn(v.plan, s)));
+    .filter((s) => views.every((v) => reaches(v.plan, s)));
   return [...bridges, ...links];
 }
 
@@ -232,7 +238,7 @@ export function asVlan(
   on: string;
   vlan: number;
   seat: Seat | null;
-  no: 'unknown' | 'noPort' | 'taken' | null;
+  no: 'unknown' | 'noPort' | 'router' | 'taken' | null;
   /** The bond or port that was typed, when it is `on` that has it. */
   under: string | null;
 } | null {
@@ -246,7 +252,16 @@ export function asVlan(
   const on = under ? over[0]! : m[1]!;
   const seat = all.find((s) => seatName(s) === on) ?? null;
   const bridge = [mainBridge(c), ...moreBridges(c).map((b) => b.name)].includes(on);
-  const no = !seat ? (bridge ? 'noPort' : 'unknown') : takenVlans(c).has(vlan) ? 'taken' : null;
+  const toRouter = viewsOf(c).some((v) => v.plan.links.some((l) => l.to && (l.bridge ?? l.name) === on)); // prettier-ignore
+  const no = !seat
+    ? toRouter
+      ? 'router'
+      : bridge
+        ? 'noPort'
+        : 'unknown'
+    : takenVlans(c).has(vlan)
+      ? 'taken'
+      : null;
   return { on, vlan, seat, no, under };
 }
 

@@ -30,6 +30,7 @@ import { Info } from '../ui/Info.tsx';
 import { QuietContext } from '../ui/short.ts';
 import { Segmented } from '../ui/Segmented.tsx';
 import type { CustomerProject } from './useCustomerCards.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const muted = 'text-[13px] text-slate-600 dark:text-slate-400';
 /** Of a long list, so many are written out. */
@@ -160,7 +161,7 @@ export function ClustersTogether({
                 >
                   {f.accepted(done.length)}
                 </Button>
-                {showDone && (
+                <Unfold open={showDone}>
                   <ul className="flex flex-col divide-y divide-slate-200 rounded-sm border border-slate-300 dark:divide-slate-800 dark:border-slate-700">
                     {done.map((x) => (
                       <FindingRow
@@ -175,7 +176,7 @@ export function ClustersTogether({
                       />
                     ))}
                   </ul>
-                )}
+                </Unfold>
               </div>
             )}
             <SideBySide clusters={clusters} findings={open} customer={customer.id} />

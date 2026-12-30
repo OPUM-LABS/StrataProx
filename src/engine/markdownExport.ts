@@ -293,6 +293,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
                 : link?.kind === 'bond'
                   ? `${link.name} (${link.bondMode})`
                   : (link?.bridge ?? '—'),
+              link?.to && `→ ${M.engine.router.box.router}`,
               isWithoutCable(config, g.node, nic.ref) && M.engine.switchFaces.noCable,
             ]
               .filter(Boolean)

@@ -2,6 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { Button } from '../ui/Button.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 interface ListRowProps {
   /** Whom or what the row is about, for the names of its buttons. */
@@ -49,10 +50,13 @@ export function ListRow({ of, open, onOpen, onRemove, children, editor }: ListRo
           )}
         </span>
       </div>
-      {open && editor && (
-        <div className="divide-y divide-slate-200 border-t border-slate-200 bg-slate-50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950/40">
+      {editor && (
+        <Unfold
+          open={open === true}
+          className="divide-y divide-slate-200 border-t border-slate-200 bg-slate-50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950/40"
+        >
           {editor}
-        </div>
+        </Unfold>
       )}
     </li>
   );

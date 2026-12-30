@@ -12,6 +12,7 @@ import { DeviceAddresses } from './DeviceAddresses.tsx';
 import { OobAddresses } from './OobAddresses.tsx';
 import { ServerAddresses } from './ServerAddresses.tsx';
 import { TableGroup } from './TableGroup.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 /** “Addresses”: which one each server and device has in the networks above, in one table. */
 export function AddressesSection() {
@@ -41,7 +42,9 @@ export function AddressesSection() {
           </span>
         }
       >
-        {adding && <AddDevice onClose={() => setAdding(false)} />}
+        <Unfold open={adding}>
+          <AddDevice onClose={() => setAdding(false)} />
+        </Unfold>
         <div className="@container px-4 py-3.5">
           <div
             aria-hidden

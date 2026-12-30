@@ -74,6 +74,7 @@ import { storageTone } from './storageTone.ts';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useInactive } from './useInactive.ts';
 import { useOutcomes } from './useOutcomes.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const SCSI = ['iscsi', 'fc', 'sas'] as const satisfies readonly SanProtocol[];
 const NVME = ['nvme-tcp', 'nvme-roce', 'nvme-fc'] as const satisfies readonly SanProtocol[];
@@ -189,7 +190,7 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
         <StorageSpace p={p} />
       </div>
 
-      {picking && (
+      <Unfold open={picking}>
         <div className="border-t border-slate-200 px-4 py-3.5 dark:border-slate-800">
           <KindPicker
             p={p}
@@ -200,7 +201,7 @@ export function StorageCard({ p, at }: { p: PlanStorage; at: number }) {
             }}
           />
         </div>
-      )}
+      </Unfold>
 
       <div className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
         {(local || p.kind === 'ceph') && <StorageDisks p={p} />}

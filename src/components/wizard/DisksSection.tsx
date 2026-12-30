@@ -21,6 +21,7 @@ import { useReal } from './useReal.ts';
 import { ServerDisks } from './ServerDisks.tsx';
 import { SharedDevice } from './SharedDevice.tsx';
 import { storageTone } from './storageTone.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 interface InServer {
   p: PlanStorage;
@@ -164,7 +165,7 @@ function Alike({
       <div className="px-3 pb-3">
         <ServerDisks node={node} />
       </div>
-      {open && (
+      <Unfold open={open}>
         <ul className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {here.map(({ p, at }) => (
             <Row key={p.id} tone={storageTone(at)} name={p.id}>
@@ -187,7 +188,7 @@ function Alike({
             </Row>
           ))}
         </ul>
-      )}
+      </Unfold>
     </div>
   );
 }

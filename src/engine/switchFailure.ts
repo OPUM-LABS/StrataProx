@@ -46,9 +46,11 @@ import { switchWord } from './switchNames.ts';
  * the failure simulation in the topology diagram matches the real cabling.
  */
 
-/** The uplinks: every link that carries something (unused ports stay unplugged). */
+/** The uplinks to the switches: every link that carries something (unused ports stay unplugged). */
 export const uplinksOf = (plan: NetworkPlan): Link[] =>
-  plan.links.filter((l) => !l.purposes.includes('unused'));
+  plan.links.filter((l) => !l.purposes.includes('unused') && !l.to);
+/** Those whose cable goes straight to the router of the internet line. */
+export const routerLinks = (plan: NetworkPlan): Link[] => plan.links.filter((l) => l.to);
 
 /** One, or the two the servers are plugged into; further ones carry what somebody puts there. */
 export const switchCount = (config: ProjectConfig): number =>

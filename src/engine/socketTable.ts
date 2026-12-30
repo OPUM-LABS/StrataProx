@@ -35,7 +35,7 @@ export function socketTable(
         const socket = socketOf(config, index, nic.name);
         const link = links.find((l) => l.members.some((m) => m.name === nic.name));
         const used = link && link.name !== nic.name ? link.name : (link?.bridge ?? '–');
-        const far = farOf(index, nic.name);
+        const far = link?.to ? [MESSAGES[locale].engine.router.box.router, '–'] : farOf(index, nic.name); // prettier-ignore
         // One nobody has looked up yet is there as well: it needs its cable, too.
         if (!socket && far[0] === '–') return [];
         return [[hostname, socket || '?', nic.name, num(NIC_SPEED_LABEL[nic.speed]), used, ...far]];

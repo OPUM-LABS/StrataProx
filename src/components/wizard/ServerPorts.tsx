@@ -258,7 +258,11 @@ function useRuns(view: PortView, drawn: PortLanes): (card: PortCard) => Runs[] {
           key: String(v.vlan),
           color: plain?.color ?? 'currentColor',
           tag: v.vlan === 'native' ? '–' : String(v.vlan),
-          name: (names.length > 0 ? names : (plain?.names ?? [])).join(', '),
+          // Without a number and with nothing of the servers in it, it is what the VMs send.
+          name:
+            v.vlan === 'native' && names.length === 0 && card.link?.bridge
+              ? T.wizard.serverPorts.vmsOn(card.link.bridge)
+              : (names.length > 0 ? names : (plain?.names ?? [])).join(', '),
           untagged: v.as === 'untagged',
         };
       });
@@ -693,6 +697,7 @@ function OneCard({
         node={node}
         plan={plan}
         cabling={cabling}
+        servers={at.nodes.length}
         setLayout={setLayout}
         setCables={(list, patch) => setCables((c) => withServerCables(c, at, list, patch), true)}
       />
@@ -710,7 +715,7 @@ function OneCard({
             {s.splitBond}
           </Button>
         )}
-        {link && !unused && (
+        {link && !unused && !link.to && (
           <Button
             className={small}
             onClick={() => {

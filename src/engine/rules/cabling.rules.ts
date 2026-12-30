@@ -13,6 +13,7 @@ import { portVlans } from '../portVlans.ts';
 import { routedNetworks } from '../router.ts';
 import { switchFaces } from '../switchFaces.ts';
 import { peerCables, peerPairs, plainLinks, reach, tooLongCables } from '../cables.ts';
+import { routerLinks } from '../switchFailure.ts';
 import { switchLoop } from '../switchLoop.ts';
 import { cutOffServers, islandsOf, switchesApart } from '../switchNet.ts';
 import { allRows, switchPortPlan } from '../switchPortPlan.ts';
@@ -186,6 +187,36 @@ export const cablingRules: Rule[] = [
         title: r.title(names),
         detail: r.detail(names),
         inputs: { switches: used.join() },
+      };
+    },
+  },
+  {
+    // Over a cable to the internet router no server finds another one.
+    id: 'network.router-port',
+    ports: true,
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t, locale }) => {
+      const plan = planNetwork(config);
+      const label = MESSAGES[locale].common.labels.trafficRole;
+      const hits = routerLinks(plan).flatMap((l) => {
+        const names = [
+          ...plan.assignments
+            .filter((a) => a.link === l.name && a.role !== 'vm' && !a.sharesAddressWith)
+            .map((a) => label[a.role]),
+          ...plan.nets.filter((n) => n.link === l.name).map((n) => n.name || `VLAN ${n.vlan}`),
+        ];
+        return names.length > 0 ? [{ port: l.name, names: names.join(', ') }] : [];
+      });
+      if (hits.length === 0) return null;
+      const r = t.network['network.router-port'];
+      return {
+        severity: 'critical',
+        title: r.title(hits.map((h) => h.names).join(', ')),
+        detail: r.detail(hits.map((h) => h.port).join(', ')),
+        inputs: { hits: hits.map((h) => `${h.port}:${h.names}`).join('|') },
       };
     },
   },

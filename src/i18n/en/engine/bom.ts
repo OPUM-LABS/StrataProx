@@ -78,6 +78,7 @@ export const bom = {
   singlemode: 'Fibre patch cable LC, single-mode OS2',
   use: {
     server: 'server to switch',
+    direct: 'server to internet router',
     oob: 'remote maintenance (BMCs and management ports)',
     link: 'between two switches',
     own: 'other devices you plugged in',

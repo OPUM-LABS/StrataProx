@@ -1,6 +1,7 @@
 import { peerPairs } from '../cables.ts';
 import { isRouterDevice, routerOf } from '../../model/router.ts';
 import { upsForServers, upsRooms } from '../../model/ups.ts';
+import { planNetwork } from '../networkGenerator.ts';
 import { roomWatts } from '../power.ts';
 import { designDevices } from '../rackPlan.ts';
 import { storageTargets } from '../../model/backupTargets.ts';
@@ -82,6 +83,7 @@ const APPLIES: Record<string, Applies> = {
   'network.vlan-mixed': (c) => c.network.switch.own !== undefined,
   'network.bridge-port': (c) => (c.network.bridges ?? []).length > 0,
   'corosync.busy-link': cluster,
+  'network.router-port': (c) => planNetwork(c).links.some((l) => l.to),
   'network.slow-migration': cluster,
   'network.switch-alone': (c) => networkSwitches(c).length > 2,
   'network.dedicated-storage-ports': (c) => dedicatedStorageInEffect(c),

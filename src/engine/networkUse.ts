@@ -96,6 +96,7 @@ export function usesOf(c: ProjectConfig, plan: NetworkPlan, link: Link, locale: 
         .map((a) => label[a.role]),
     ),
     ...plan.nets.filter((n) => n.link === link.name).map((n) => n.name || `VLAN ${n.vlan}`),
+    ...(link.to ? [M.engine.router.box.router] : []),
   ];
 }
 

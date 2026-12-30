@@ -1,5 +1,5 @@
 import { ExternalLink, SlidersHorizontal } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { windowsGuests } from '../../engine/guestLoad.ts';
 import { subscriptionOpen } from '../../engine/openItems.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
@@ -24,6 +24,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Info, More } from '../ui/Info.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { WindowsDetails } from './WindowsDetails.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const CHOICES: readonly SubscriptionChoice[] = ['none', ...TIERS];
 const selectClass =
@@ -195,6 +196,7 @@ function WindowsRow() {
   const t = useT();
   const w = t.wizard.windows;
   const [open, setOpen] = useState(false);
+  const details = useId();
   const { windows } = config;
   const lic = windowsLicensing(config);
   const onList = windowsGuests(guests, config, servers, moves);
@@ -233,6 +235,7 @@ function WindowsRow() {
               variant="ghost"
               className="px-2! py-1!"
               icon={<SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />}
+              id={details}
               aria-expanded={open}
               onClick={() => setOpen(!open)}
             >
@@ -244,10 +247,9 @@ function WindowsRow() {
       {/* It stays in the page, so that the search and the findings get to it. */}
       {lic && (
         <li>
-          <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <summary className="hidden" />
+          <Unfold open={open} keep data-opened-by={details}>
             <WindowsDetails lic={lic} />
-          </details>
+          </Unfold>
         </li>
       )}
     </>

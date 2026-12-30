@@ -123,7 +123,7 @@ export function FloatingCard({
       tabIndex={-1}
       data-floating
       style={{ width }}
-      className="absolute z-20 flex max-w-[calc(100vw-1rem)] scroll-mt-32 scroll-mb-2 flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 text-left shadow-lg focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+      className="pointer-tip absolute z-20 flex max-w-[calc(100vw-1rem)] scroll-mt-32 scroll-mb-2 flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 text-left shadow-lg focus:outline-none dark:border-slate-700 dark:bg-slate-900"
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && onArrow && /^Arrow(?:Up|Down)$/.test(e.key)) {
           e.preventDefault();

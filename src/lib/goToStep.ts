@@ -1,5 +1,6 @@
 import { goToElement } from './focusField.ts';
 import { toHash, type OutputTab } from './routes.ts';
+import { atOnce } from './foldMotion.ts';
 import { setFolded } from './sections.ts';
 import { rememberTrip } from './wayBack.ts';
 
@@ -14,7 +15,7 @@ export function goToStep(tab: OutputTab, key: string): void {
   const hash = toHash({ view: 'output', tab });
   // From a list of what is open: there is a way back to it.
   if (window.location.hash !== hash) rememberTrip();
-  setFolded(GROUPS, false);
+  atOnce(() => setFolded(GROUPS, false));
   goToElement(
     hash,
     [`[data-section="plan-${key}"]`, `[data-plan-step="${key}"]`, `[data-guide="${key}"]`],

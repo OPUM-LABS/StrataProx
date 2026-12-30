@@ -12,6 +12,7 @@ import { Field } from '../ui/Field.tsx';
 import { More } from '../ui/Info.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const parseSchedule = zodParser(CalendarEventSchema);
 
@@ -86,7 +87,7 @@ export function BackupNight() {
           {n.verify(times.verify)}
         </p>
       )}
-      {!read && open && (
+      <Unfold open={!read && open}>
         <div className="border-t border-slate-200 dark:border-slate-800">
           <PanelRow>
             {shown.map((k) => (
@@ -105,7 +106,7 @@ export function BackupNight() {
             ))}
           </PanelRow>
         </div>
-      )}
+      </Unfold>
     </div>
   );
 }

@@ -179,6 +179,12 @@ export const network = {
       'The fixed address does not belong to the network the VM is in: it reaches neither its gateway nor the others there. Change the address, or put the VM into the network it is meant for.',
     note: (address: string, subnet: string) => `${address} is not in ${subnet}`,
   },
+  'network.router-port': {
+    label: 'No network of the servers is on a cable to the internet router',
+    title: (nets: string) => `On the cable to the internet router: ${nets}`,
+    detail: (port: string) =>
+      `${port} goes straight to the internet router, not to a switch: over it the servers do not find each other, and their network is open to the internet line. Put it on another port, or plug this one into a switch.`,
+  },
   'network.vms-moved': {
     label: 'The change leaves every VM its network',
     title: (n: number) =>

@@ -1177,6 +1177,8 @@ export const wizard = {
         `${text} would be a Linux VLAN, but there is no ${on} on every server.`,
       noPort: (text: string, on: string) =>
         `${text} would be a Linux VLAN, but ${on} has no port on every server. Choose its port first.`,
+      router: (text: string, on: string) =>
+        `${text} would be a Linux VLAN, but the cable of ${on} goes to the internet router: the servers would not reach each other there.`,
       taken: (text: string, _on: string, vlan: number) =>
         `${text} would be a Linux VLAN, but something else has VLAN ${vlan} already.`,
     },
@@ -1412,6 +1414,10 @@ export const wizard = {
       morePorts: 'More ports to the right',
       pair: (link: string, how: string, gbps: number) => `${link}: ${how}, ${gbps} Gbit/s`,
       goesTo: 'Cable goes to',
+      router: 'Internet router, not a switch',
+      routerNot: (nets: string) => `Internet router: first move ${nets} to another port`,
+      routerText: (n: number) =>
+        `${n === 1 ? 'The router needs one free port for it.' : `The router needs ${n} free ports, one for each server.`} A firewall VM has the internet only on servers with this cable.`,
       how: 'The ports work',
       cableLength: 'Length of the cable',
       pull: 'What if a cable is pulled?',

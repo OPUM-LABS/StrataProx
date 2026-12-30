@@ -1,4 +1,7 @@
 import { useMemo } from 'react';
+import { planForNode } from '../../engine/networkGenerator.ts';
+import { routerLinks } from '../../engine/switchFailure.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
 import { switchFaces } from '../../engine/switchFaces.ts';
 import { switchWord } from '../../engine/switchNames.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -22,8 +25,14 @@ export function useSwitchPorts(node: number): ReadonlyMap<string, SwitchPort> {
   const t = useT().wizard;
   return useMemo(() => {
     const mine = `server-${node}/`;
-    return new Map(
-      switchFaces(config, plan, servers, locale, true).flatMap((f) => {
+    const router = MESSAGES[locale].engine.router.box.router;
+    const direct = routerLinks(planForNode(config, node, plan)).flatMap(
+      (l) =>
+      l.members.map((m): [string, SwitchPort] => [m.ref, { long: `→ ${router}`, short: `→ ${router}` }]), // prettier-ignore
+    );
+    return new Map([
+      ...direct,
+      ...switchFaces(config, plan, servers, locale, true).flatMap((f) => {
         const word = switchWord(config, switchIndex(f.id));
         // One with a name of its own is known by that; the room is for the port.
         const name = /^[A-Z]$/.test(word) ? t.portLayout.switchTo(word, 1) : word;
@@ -35,6 +44,6 @@ export function useSwitchPorts(node: number): ReadonlyMap<string, SwitchPort> {
             return [c.key.slice(mine.length), { long: ending(name), short: ending(word) }];
           });
       }),
-    );
+    ]);
   }, [config, servers, plan, locale, node, t]);
 }

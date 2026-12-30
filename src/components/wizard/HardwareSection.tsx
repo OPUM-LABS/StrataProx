@@ -27,6 +27,7 @@ import { Info } from '../ui/Info.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const parseCores = integerParser(0, 1024, { emptyAs: 0 });
 const parseRam = integerParser(0, 65_536, { emptyAs: 0 });
@@ -289,7 +290,7 @@ function OneServer({
       <div className="px-3 pb-3">
         <RamBar node={node} />
       </div>
-      {open && (
+      <Unfold open={open}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-slate-200 px-3 py-3 dark:border-slate-800">
           <Cell after="CPU">
             <NumberStepper
@@ -360,7 +361,7 @@ function OneServer({
             </Button>
           )}
         </div>
-      )}
+      </Unfold>
     </div>
   );
 }

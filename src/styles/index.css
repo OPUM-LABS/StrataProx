@@ -662,6 +662,16 @@
   transform-origin: center;
   animation: lamp-down 1.8s ease-out infinite;
 }
+/* Menus and cards that open over the page come out of their button. */
+@keyframes comes-out {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.comes-out {
+  animation: comes-out 0.16s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
 @keyframes pointer-tip {
   from {
     opacity: 0;
@@ -677,6 +687,7 @@
   }
   .part-works,
   .fill-up,
+  .comes-out,
   .pointer-tip {
     animation: none;
   }

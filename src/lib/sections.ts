@@ -1,3 +1,4 @@
+import { atOnce } from './foldMotion.ts';
 import { scrollToElement } from './scroll.ts';
 import { useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from './appInfo.ts';
@@ -125,7 +126,8 @@ export function keepInView(el: HTMLElement, change: () => void): void {
   change();
   if (stuck)
     setTimeout(() => {
-      if (el.querySelector(':scope > [data-section-body][hidden]'))
+      // Folding closed it is still there for a moment, but not to be used any more.
+      if (el.querySelector(':scope > [data-section-body]:is([hidden], [inert])'))
         el.scrollIntoView({ block: 'start' });
     }, 0);
 }
@@ -149,7 +151,7 @@ export function updateSectionMarks(root: HTMLElement): void {
 export function openSectionOf(el: HTMLElement): boolean {
   const id = el.closest<HTMLElement>('[data-section]')?.dataset.section;
   if (!id || !isFolded(state, id, elements.get(id)?.startsFolded ?? false)) return false;
-  setFolded([id], false);
+  atOnce(() => setFolded([id], false));
   return true;
 }
 
@@ -189,7 +191,7 @@ const headerHeight = () => {
 export function goToSection(id: string): void {
   const el = elements.get(id)?.el;
   if (!el) return;
-  setFolded([id], false);
+  atOnce(() => setFolded([id], false));
   scrollToElement(el);
   flashHeader(el.firstElementChild!);
   el.querySelector('button')?.focus({ preventScroll: true });

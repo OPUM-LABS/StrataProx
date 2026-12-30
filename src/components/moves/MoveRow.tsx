@@ -17,6 +17,7 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { MoveWay } from './MoveWay.tsx';
 import { useSpan } from './useSpan.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const parseDisks = (text: string, error: string): ParseResult<number[]> => {
   const list = text
@@ -210,7 +211,7 @@ export function MoveRow({
           </Button>
         </form>
       )}
-      {open && (
+      <Unfold open={open}>
         <How
           move={v}
           hints={hints}
@@ -222,7 +223,7 @@ export function MoveRow({
             if (back) onChange({ state: 'back', day: today, who: '', done: [] });
           }}
         />
-      )}
+      </Unfold>
     </li>
   );
 }

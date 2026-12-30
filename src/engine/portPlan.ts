@@ -108,6 +108,7 @@ export function explicitLayout(
       ...(c.link.purposes.includes('bridge') ? { bridge: c.link.bridge! } : {}),
       ...(mine?.native !== undefined && { native: mine.native }),
       ...(mine?.plain && { plain: true }),
+      ...(c.link.to && { to: c.link.to }),
       ...(mine?.vlans && { vlans: mine.vlans }),
       ...(mine?.nets && { nets: mine.nets }),
     };
@@ -138,7 +139,7 @@ const outside = (p: NetworkPlan, l: Link): number | 'open' | null =>
 /** What two assignments come to on the servers: links, addresses and cables. */
 const outcome = (p: NetworkPlan) =>
   JSON.stringify([
-    p.links.map((l) => [l.name, l.members.map((m) => m.ref), l.bondMode, l.bridge, l.mtu, l.vlans, outside(p, l)]).sort(), // prettier-ignore
+    p.links.map((l) => [l.name, l.members.map((m) => m.ref), l.bondMode, l.bridge, l.mtu, l.vlans, outside(p, l), l.to]).sort(), // prettier-ignore
     p.assignments.map((a) => [a.role, a.iface, a.vlan, a.subnet, a.sharesAddressWith, a.vnet]),
     p.mesh?.ports,
     p.nets.map((n) => [n.id, n.iface]),

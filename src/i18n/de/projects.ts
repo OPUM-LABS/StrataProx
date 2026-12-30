@@ -247,6 +247,7 @@ export const projects: Translation<typeof en> = {
       ports: (name) => `${name}: Ports`,
       bridge: (name) => `Port von ${name}`,
       bridgeName: 'Name der Bridge',
+      cableOf: (port) => `Kabel von ${port}`,
       bonds: 'Bonds',
       vlansOf: (port) => `VLANs auf ${port}`,
       plain: 'ungetaggt',

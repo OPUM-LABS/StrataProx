@@ -10,6 +10,7 @@ import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.t
 import { allNodes } from './networkRenderer.ts';
 import { networkRows } from './networks.ts';
 import { mostlyBy } from './perServer.ts';
+import { routerLinks } from './switchFailure.ts';
 import { linkVlans } from './switchPortPlan.ts';
 import { designDevices, rackDevices, rackPlan } from './rackPlan.ts';
 import { cableName, portList, speedsOf, switchFaces, type SwitchFace } from './switchFaces.ts';
@@ -313,6 +314,13 @@ function networkChanges(a: Seen, b: Seen, w: Words): DeviceChange[] {
           text: by((p) => p.bridges.find((y) => y.name === x.name)?.port || t.wizard.bridges.noPort), // prettier-ignore
         },
       ]),
+      ...[...new Set([...plans.values()].flatMap((p) => routerLinks(p).map((l) => l.name)))].map(
+        (name): [string, Fact] => [
+          // prettier-ignore
+          `to ${name}`,
+          { label: w.cableOf(name), text: t.engine.router.box.router },
+        ],
+      ),
       [
         'bonds',
         {

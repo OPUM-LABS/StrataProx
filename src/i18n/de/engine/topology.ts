@@ -22,7 +22,7 @@ export const topology: Translation<typeof en> = {
     cephCluster: 'Ceph-Cluster',
     management: 'Mgmt',
     corosync: 'Corosync',
-    bridge: 'Gäste',
+    bridge: 'VMs',
     server: 'Server',
     unused: 'ungenutzt',
   },

@@ -1,6 +1,7 @@
 import { Settings2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Info } from '../ui/Info.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 /** Lines of a table that belong together: the servers, the VMs, the remote maintenance. */
 export function TableGroup({
@@ -46,15 +47,11 @@ export function TableGroup({
       </div>
       {settings && (
         // A link to one of these opens it: they are there, only not shown.
-        <div
-          data-opened-by={id}
-          hidden={!open}
-          className={
-            open ? 'my-3 ml-1 flex flex-col gap-5 border-l-2 border-accent-500 pl-3' : undefined
-          }
-        >
-          {settings.children}
-        </div>
+        <Unfold open={open} keep data-opened-by={id}>
+          <div className="my-3 ml-1 flex flex-col gap-5 border-l-2 border-accent-500 pl-3">
+            {settings.children}
+          </div>
+        </Unfold>
       )}
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">{children}</ul>
     </section>

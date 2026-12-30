@@ -592,6 +592,11 @@ export const PortLinkSchema = z.object({
    * untagged as before, in a VLAN nobody gave a number.
    */
   plain: z.literal(true).optional(),
+  /**
+   * Its cable goes straight to the router of the internet line, not to a switch: a bridge for a
+   * firewall that is a VM. Only of one port, and as long as there is a bridge on it.
+   */
+  to: z.literal('router').optional(),
   /** VLANs the switch lets through as well, beside those of the networks on these ports. */
   vlans: z.array(VlanIdSchema).max(MAX_PORT_VLANS).optional(),
   /** Of `network.serverNets`, by ID, those that are here and not on the main bridge. */

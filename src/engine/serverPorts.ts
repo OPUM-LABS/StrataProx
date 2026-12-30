@@ -257,6 +257,21 @@ export function bondModeFor(
 const joined = (a: readonly number[] = [], b: readonly number[] = []) =>
   [...new Set([...a, ...b])].sort((x, y) => x - y);
 
+/** The cable of this port goes to the router of the internet line, or to a switch again (null). */
+export const withPortTo = (
+  view: Config,
+  ref: string,
+  to: 'router' | null,
+): PortLink[] | undefined =>
+  settled(
+    view,
+    explicitLayout(view).map((l) => {
+      if (!l.ports.includes(ref)) return l;
+      const { to: was, ...rest } = l;
+      return to ? { ...rest, to } : was ? rest : l;
+    }),
+  );
+
 /** These ports work as one from now on; it carries what each of them carried. */
 export function createBond(view: Config, refs: readonly string[]): PortLink[] | undefined {
   const plan = planNetwork(view);

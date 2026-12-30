@@ -31,6 +31,7 @@ import { useShown } from '../backup/useShown.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import type { Files } from './useFiles.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 /** Larger pictures are not loaded only for their small one. */
 const SMALL = 8_000_000;
@@ -189,7 +190,7 @@ export function FileRow({
           )}
         </div>
       </div>
-      {editing && (
+      <Unfold open={editing}>
         <Edit
           file={f}
           projects={projects}
@@ -203,7 +204,7 @@ export function FileRow({
             )
           }
         />
-      )}
+      </Unfold>
     </li>
   );
 }

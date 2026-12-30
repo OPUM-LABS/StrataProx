@@ -2,6 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 import { portCable, serversApart } from '../../engine/cables.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { pairMode, type PortCard } from '../../engine/portPlan.ts';
+import { withPortTo } from '../../engine/serverPorts.ts';
 import { withServerPortOn } from '../../engine/serverCabling.ts';
 import { switchesOf } from '../../engine/switchFailure.ts';
 import { switchWord } from '../../engine/switchNames.ts';
@@ -16,6 +17,7 @@ import { CableField } from './CableField.tsx';
 
 /** The switches as StrataProx arranges them. */
 const AUTO = 'auto';
+const ROUTER = 'router';
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /** How the ports of a link work together, the switches they go to, and their cables. */
@@ -27,6 +29,7 @@ export function PortSettings({
   cabling,
   setLayout,
   setCables,
+  servers,
 }: {
   card: PortCard;
   config: ProjectConfig;
@@ -34,6 +37,8 @@ export function PortSettings({
   plan: NetworkPlan;
   cabling: Record<string, number[]>;
   setLayout: (layout: PortLink[] | undefined) => void;
+  /** So many have these ports, each with a cable of its own. */
+  servers: number;
   setCables: (refs: readonly string[], patch: CableChoice) => void;
 }) {
   const t = useT();
@@ -105,33 +110,52 @@ export function PortSettings({
       return withPortsOn(like, ports, way);
     }, true);
   const now = reached.toSorted((a, b) => a - b).join();
+  /** Only a bridge beside the main one can hang on the internet line, and nothing of the servers. */
+  const further = only && link.purposes.includes('bridge');
+  const mine = [
+    ...plan.assignments.filter((a) => a.link === link.name && a.role !== 'vm' && !a.sharesAddressWith).map((a) => t.common.labels.trafficRole[a.role]), // prettier-ignore
+    ...plan.nets.filter((n) => n.link === link.name).map((n) => n.name || `VLAN ${n.vlan}`),
+  ];
   const byHand = apart || ports.some((p) => config.network.portSwitch?.[p.ref]);
   return (
     <>
-      {inUse && there.length > 1 && (
+      {inUse && (there.length > 1 || further) && (
         <Field label={s.lanes.goesTo}>
           {(id) => (
-            <select
-              id={id}
-              value={ways.some((w) => w.join() === now) ? now : ''}
-              className={inputClass}
-              onChange={(e) =>
-                goTo(e.target.value === AUTO ? null : e.target.value.split(',').map(Number))
-              }
-            >
-              {!ways.some((w) => w.join() === now) && (
-                <option value="" disabled>
-                  {s.switchTo(letters(reached), reached.length)}
-                </option>
-              )}
-              {ways.map((way) => (
-                <option key={way.join()} value={way.join()}>
-                  {s.switchTo(letters(way), way.length)}
-                  {way.length === 1 && !only ? ` (${s.oneSwitch})` : ''}
-                </option>
-              ))}
-              {byHand && <option value={AUTO}>{apart ? s.switchLikeOthers : s.switchAuto}</option>}
-            </select>
+            <>
+              <select
+                id={id}
+                value={link.to ?? (ways.some((w) => w.join() === now) ? now : '')}
+                className={inputClass}
+                onChange={(e) => {
+                  const to = e.target.value;
+                  if (to === ROUTER) return setLayout(withPortTo(config, card.ref, ROUTER));
+                  if (link.to) setLayout(withPortTo(config, card.ref, null));
+                  goTo(to === AUTO ? null : to.split(',').map(Number));
+                }}
+              >
+                {!link.to && !ways.some((w) => w.join() === now) && (
+                  <option value="" disabled>
+                    {s.switchTo(letters(reached), reached.length)}
+                  </option>
+                )}
+                {ways.map((way) => (
+                  <option key={way.join()} value={way.join()}>
+                    {s.switchTo(letters(way), way.length)}
+                    {way.length === 1 && !only ? ` (${s.oneSwitch})` : ''}
+                  </option>
+                ))}
+                {further && (
+                  <option value={ROUTER} disabled={mine.length > 0}>
+                    {mine.length > 0 ? s.lanes.routerNot(mine.join(', ')) : s.lanes.router}
+                  </option>
+                )}
+                {byHand && (
+                  <option value={AUTO}>{apart ? s.switchLikeOthers : s.switchAuto}</option>
+                )}
+              </select>
+              {link.to && <p className={`mt-1 ${muted}`}>{s.lanes.routerText(servers)}</p>}
+            </>
           )}
         </Field>
       )}

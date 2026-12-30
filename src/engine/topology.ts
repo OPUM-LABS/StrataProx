@@ -58,6 +58,7 @@ import {
   switchCabling,
   switchedStorages,
   switchesOf,
+  routerLinks,
   uplinksOf,
 } from './switchFailure.ts';
 import { actsAsOneWith, allSwitches, bondSwitches, canLacp, canVlan, letterOf, networkSwitches, onlyForMaintenance, switchId, switchKey, THIRD_SWITCH } from '../model/switches.ts'; // prettier-ignore
@@ -404,7 +405,8 @@ interface LaneLink {
  * server has gets a lane of its own, so that a cable never ends on a network it is not in.
  */
 function lanesOf(config: ProjectConfig, plan: NetworkPlan) {
-  const lanes: LaneLink[] = uplinksOf(plan).map((link) => ({ key: link.name, link, plan }));
+  const all = (p: NetworkPlan) => [...uplinksOf(p), ...routerLinks(p)];
+  const lanes: LaneLink[] = all(plan).map((link) => ({ key: link.name, link, plan }));
   const common = lanes.length;
   const cables = new Map<number, { link: Link; li: number; plan: NetworkPlan }[]>();
   for (const node of nodesWithOwnNicNames(config)) {
@@ -418,12 +420,14 @@ function lanesOf(config: ProjectConfig, plan: NetworkPlan) {
         const li = lanes.slice(0, common).findIndex((l) => l.link.name === on);
         if (li >= 0) return li;
       }
-      if (link.bridge) return lanes.findIndex((l) => l.link.bridge === link.bridge);
+      // One to the internet router is another way than one over a switch.
+      if (link.bridge)
+        return lanes.findIndex((l) => l.link.bridge === link.bridge && l.link.to === link.to);
       return lanes.findIndex(
         (l) => !l.link.bridge && l.link.purposes.join() === link.purposes.join(),
       );
     };
-    const mine = uplinksOf(own).map((link) => {
+    const mine = all(own).map((link) => {
       let li = laneOf(link);
       if (li < 0) {
         li = lanes.length;
@@ -631,6 +635,17 @@ export function buildTopology(
         ...{ tone: 'muted', traffic: passes, dashed: !ownDevice, steps: ['network'] },
       }
     : null;
+  /** Cables straight to the router of the internet line: a box for it, unless it is there already. */
+  const direct = uplinks.filter((l) => l.link.to);
+  const isInternet = router?.kind === 'router';
+  const internetBox: TopoBox | null =
+    direct.length > 0 && !isInternet
+      ? {
+          ...{ id: 'internet', x: 0, y: 0, w: 0, h: 0, title: x.router, sub: x.line },
+          ...{ tone: 'muted', traffic: ['vm'], steps: ['network'] },
+        }
+      : null;
+  const internet = isInternet ? routerBox : internetBox;
   const backups: TopoBox[] = [];
   const side = (
     id: string,
@@ -726,10 +741,16 @@ export function buildTopology(
     if (b.id === 'other-backup') return productAway(config) ? 'offsite' : null;
     if (b.id === 'pdm') return managerRoom(config);
     if (b.id === 'veeam') return backupHostRoom;
+    if (b.id === 'internet') return config.rooms.router ?? 'a';
     if (b.id === 'router') return ownDevice ? (config.rooms.router ?? 'a') : null;
     return null;
   };
-  const hosts = [...(routerBox ? [routerBox] : []), ...(witness ? [witness] : []), ...backups];
+  const hosts = [
+    ...(internetBox ? [internetBox] : []),
+    ...(routerBox ? [routerBox] : []),
+    ...(witness ? [witness] : []),
+    ...backups,
+  ];
   // Wide: room C and the offsite places in a band on top; room A's hosts left, room B's
   // right (one room: the witness left, the backups right, as always).
   const inBand = (b: TopoBox) => wide && (placeOf(b) === 'c' || placeOf(b) === 'offsite');
@@ -737,7 +758,7 @@ export function buildTopology(
     ? hosts.filter((b) => {
         if (inBand(b)) return false;
         const room = placeOf(b);
-        const left = b === witness || b === routerBox;
+        const left = b === witness || b === routerBox || b === internetBox;
         return twoRooms ? room === 'a' || (room === null && left) : left;
       })
     : [];
@@ -1646,6 +1667,28 @@ export function buildTopology(
       laneXs[li]!.push(x);
     }),
   );
+  // From the router of the internet line past the switches to the servers.
+  uplinks.forEach(({ key, link, plan: own }, li) => {
+    if (!link.to || !internet) return;
+    const b = internet;
+    const y = laneY(li);
+    const under = switchY + SWITCH_H + 12;
+    const from = PAD + gutter + 4;
+    const left = leftHosts.includes(b);
+    const right = rightHosts.includes(b);
+    const margin = W - PAD + 6;
+    const [x, d] = left
+      ? [from, `M${b.x + b.w} ${b.y + b.h - 5} H${b.x + b.w + 9} V${under} H${from} V${y}`]
+      : right
+        ? [b.x - 9, `M${b.x} ${b.y + b.h - 5} H${b.x - 9} V${y}`]
+        : [margin, `M${b.x + b.w / 2} ${b.y + b.h} V${b.y + b.h + 4} H${margin} V${y}`];
+    const steps = linkSteps(link);
+    const carries = { traffic: linkTraffic(link, own, cephPublic), link: key };
+    const id = `internet-${key}`;
+    edges.push({ ...carries, id, d, tone: linkTone(link), width: 1.5, steps, joins: [b.id, `lane-${key}`] }); // prettier-ignore
+    junctions.push({ x, y, tone: linkTone(link), steps, edge: id, ...carries });
+    laneXs[li]!.push(x);
+  });
   uplinks.forEach(({ key, link, plan: own }, li) => {
     const x1 = PAD + gutter - 6;
     const labelEnd = channel ? x1 - channel : undefined;

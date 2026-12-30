@@ -1462,6 +1462,7 @@ function network({ config, plan, locale, project }: Context): Block[] {
                 : link?.kind === 'bond'
                   ? `${link.name} (${link.bondMode})`
                   : (link?.bridge ?? '—'),
+              link?.to && `→ ${M.engine.router.box.router}`,
               isWithoutCable(config, g.node, nic.ref) && M.engine.switchFaces.noCable,
             ]
               .filter(Boolean)

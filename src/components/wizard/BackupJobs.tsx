@@ -17,6 +17,7 @@ import { BackupNight } from './BackupNight.tsx';
 import { JobEditor } from './JobEditor.tsx';
 import { useBackupNeeds } from './useBackupNeeds.ts';
 import { useKeepWords } from './useKeepWords.ts';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const parseTb = decimalParser(0, 100_000, { unit: 'TB', emptyAs: 0 });
 const optional = (n: number) => (n === 0 ? '' : String(n));
@@ -55,7 +56,9 @@ export function BackupJobs() {
                     : null
                 }
               />
-              {open === i && <JobEditor job={job} at={i} onDone={() => setOpen(null)} />}
+              <Unfold open={open === i}>
+                <JobEditor job={job} at={i} onDone={() => setOpen(null)} />
+              </Unfold>
             </li>
           ))}
         </ul>

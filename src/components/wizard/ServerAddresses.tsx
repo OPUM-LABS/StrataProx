@@ -10,6 +10,7 @@ import { MAX_NODES, NetworkSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 import { AddressLine, EachButton } from './AddressLine.tsx';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
@@ -77,17 +78,19 @@ export function ServerAddresses() {
           </div>
         </AddressLine>
       </li>
-      {(open || clash) && servers.length > 1 && (
-        <li className="py-2 pl-3" data-field="network.addressing.own">
-          <ul className="flex flex-col gap-2 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
-            {servers.map((s) => (
-              <li key={s.index}>
-                <ServerLine server={s} servers={servers} />
-              </li>
-            ))}
-            <li className="text-xs text-slate-600 dark:text-slate-400">{x.ownNote}</li>
-          </ul>
-        </li>
+      {servers.length > 1 && (
+        <Unfold as="li" open={open || Boolean(clash)} data-field="network.addressing.own">
+          <div className="py-2 pl-3">
+            <ul className="flex flex-col gap-2 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
+              {servers.map((s) => (
+                <li key={s.index}>
+                  <ServerLine server={s} servers={servers} />
+                </li>
+              ))}
+              <li className="text-xs text-slate-600 dark:text-slate-400">{x.ownNote}</li>
+            </ul>
+          </div>
+        </Unfold>
       )}
     </>
   );

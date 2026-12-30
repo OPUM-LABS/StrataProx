@@ -1154,6 +1154,8 @@ export const wizard: Translation<typeof en> = {
         `${text} wäre ein Linux VLAN, aber ${on} gibt es nicht auf jedem Server.`,
       noPort: (text, on) =>
         `${text} wäre ein Linux VLAN, aber ${on} hat nicht auf jedem Server einen Port. Wähle zuerst ihren Port.`,
+      router: (text, on) =>
+        `${text} wäre ein Linux VLAN, aber das Kabel von ${on} geht zum Internet-Router: Dort würden sich die Server nicht erreichen.`,
       taken: (text, _on, vlan) =>
         `${text} wäre ein Linux VLAN, aber VLAN ${vlan} hat schon etwas anderes.`,
     },
@@ -1384,6 +1386,10 @@ export const wizard: Translation<typeof en> = {
       morePorts: 'Weitere Ports rechts',
       pair: (link, how, gbps) => `${link}: ${how}, ${gbps} Gbit/s`,
       goesTo: 'Kabel geht zu',
+      router: 'Internet-Router, kein Switch',
+      routerNot: (nets) => `Internet-Router: Leg zuerst ${nets} auf einen anderen Port`,
+      routerText: (n) =>
+        `${n === 1 ? 'Der Router braucht dafür einen freien Port.' : `Der Router braucht ${n} freie Ports, einen je Server.`} Eine Firewall-VM hat das Internet nur auf Servern mit diesem Kabel.`,
       how: 'So arbeiten die Ports',
       cableLength: 'Länge des Kabels',
       pull: 'Was, wenn ein Kabel gezogen wird?',

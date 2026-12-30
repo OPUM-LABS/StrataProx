@@ -250,6 +250,7 @@ export const projects = {
       ports: (name: string) => `${name}: ports`,
       bridge: (name: string) => `Port of ${name}`,
       bridgeName: 'Name of the bridge',
+      cableOf: (port: string) => `Cable of ${port}`,
       bonds: 'Bonds',
       vlansOf: (port: string) => `VLANs on ${port}`,
       plain: 'untagged',

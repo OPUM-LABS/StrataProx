@@ -83,6 +83,7 @@ export const bom: Translation<typeof en> = {
   singlemode: 'Glasfaser-Patchkabel LC, Singlemode OS2',
   use: {
     server: 'Server zum Switch',
+    direct: 'Server zum Internet-Router',
     oob: 'Fernwartung (BMCs und Management-Ports)',
     link: 'zwischen zwei Switches',
     own: 'andere Geräte, die du eingesteckt hast',

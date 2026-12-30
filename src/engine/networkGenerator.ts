@@ -85,6 +85,8 @@ export interface Link {
    * servers does, and nobody said that nothing is to.
    */
   open?: true;
+  /** Its cable goes to the router of the internet line: the switches know nothing of it. */
+  to?: 'router';
   vlans?: number[];
   /** Networks of `network.serverNets` that are here. */
   nets?: string[];
@@ -909,6 +911,7 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
       link.purposes.push('bridge');
       onPort.delete(def.bridge);
     }
+    if (def.to && members.length === 1 && link.bridge) link.to = def.to;
     links.push(link);
     for (const r of roles) placed[NETWORK_OF[r]] ??= link;
   }

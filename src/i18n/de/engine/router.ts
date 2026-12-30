@@ -12,6 +12,7 @@ export const router: Translation<typeof en> = {
     onCluster: 'läuft auf dem Cluster',
     networks: (n) => (n === 1 ? 'verbindet 1 Netz' : `verbindet ${n} Netze`),
     switch: 'routet',
+    line: 'die Internetleitung',
     failed: 'ausgefallen',
     oneLeft: '1 von 2 übrig',
   },

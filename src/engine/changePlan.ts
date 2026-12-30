@@ -8,6 +8,7 @@ import { renderAnswerFile } from './answerFile.ts';
 import { DEFAULT_SAFETY_MINUTES, NETBACK } from './netback.ts';
 import { renderSetupScript } from './setupScript.ts';
 import { guestVlanId, guestVlans } from './guestVlans.ts';
+import { routerLinks } from './switchFailure.ts';
 import { guestNetworks, networkCalled, type GuestNetwork } from './guestGuide.ts';
 import { guestsSwitched, movedGuests } from './guestReach.ts';
 import type { Guest } from '../model/guests.ts';
@@ -1719,19 +1720,27 @@ export function buildChangePlan(
       const says = row.node > 0 ? x.trunk(row.lag, row.untagged, row.tagged, row.mtu) : '';
       return says ? `${line(c)} · ${says}` : line(c);
     };
+    // Cables to the internet router are on no switch: no table has them.
+    const direct = (c: ProjectConfig) =>
+      new Set(allNodes(c).flatMap((n) => routerLinks(planForNode(c, n.index, planNetwork(c))).map((l) => `${n.hostname} ${l.name}`))); // prettier-ignore
+    const [toRouter, wasRouter] = [direct(target), direct(before)];
+    const router = MESSAGES[locale].engine.router.box.router;
+    const lines = (from: Set<string>, not: Set<string>) => [...from].filter((x) => !not.has(x)).map((x) => `# ${router}: ${x}`); // prettier-ignore
+    const [plugIn, pullOut] = [lines(toRouter, wasRouter), lines(wasRouter, toRouter)];
     const bundled = added.some(({ row }) => row.to !== undefined && row.lag);
     return {
-      add: added.length
-        ? [
-            step(
-              'change.cables.add',
-              'prep',
-              x.addTitle,
-              `${x.addDetail}${bundled ? ` ${x.lagFirst}` : ''}`,
-              added.map(lineNew),
-            ),
-          ]
-        : [],
+      add:
+        added.length + plugIn.length
+          ? [
+              step(
+                'change.cables.add',
+                'prep',
+                x.addTitle,
+                `${x.addDetail}${bundled ? ` ${x.lagFirst}` : ''}`,
+                [...added.map(lineNew), ...plugIn],
+              ),
+            ]
+          : [],
       move: all.moved.length
         ? [
             step(
@@ -1750,17 +1759,18 @@ export function buildChangePlan(
             ),
           ]
         : [],
-      remove: removed.length
-        ? [
-            step(
-              'change.cables.remove',
-              'prep',
-              x.removeTitle,
-              x.removeDetail,
-              removed.map((c) => line(c, true)),
-            ),
-          ]
-        : [],
+      remove:
+        removed.length + pullOut.length
+          ? [
+              step(
+                'change.cables.remove',
+                'prep',
+                x.removeTitle,
+                x.removeDetail,
+                removed.map((c) => line(c, true)),
+              ),
+            ]
+          : [],
     };
   }
 

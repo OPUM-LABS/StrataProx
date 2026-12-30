@@ -178,6 +178,7 @@ const GLYPHS: Record<string, string> = {
   qdevice: VOTE,
   'san-witness': VOTE,
   pdm: 'M1.5 1.5H6V6H1.5Z M8 1.5H12.5V6H8Z M1.5 8H6V12.5H1.5Z M8 8H12.5V12.5H8Z',
+  internet: 'M7 1A6 6 0 1 0 7 13A6 6 0 1 0 7 1Z M1 7H13 M7 1C4 4 4 10 7 13C10 10 10 4 7 1',
   router: 'M1 2H13V12H1Z M1 5.3H13 M1 8.7H13 M5 2V5.3 M9 5.3V8.7 M5 8.7V12',
   'shared-storage': DRUM,
   'san-a': DRUM,

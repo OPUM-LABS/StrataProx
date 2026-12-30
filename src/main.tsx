@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { PageGuard } from './components/layout/PageGuard.tsx';
 import { startPagesAtTop } from './lib/hashNav.ts';
+import { startFoldMotion } from './lib/foldMotion.ts';
 import { hasService } from './lib/service.ts';
 import { keepPreparing } from './store/preparing.ts';
 import { startLookOnly } from './store/lookOnly.ts';
@@ -30,6 +31,7 @@ if (import.meta.env.PROD && !hasService && 'serviceWorker' in navigator)
   });
 
 startLookOnly();
+startFoldMotion();
 startPagesAtTop();
 keepPreparing();
 if (hasService) noteOwnAddress(window.location.origin);

@@ -140,7 +140,7 @@ describe('servers with the same names', () => {
       'enp34s0f0 10G',
       'enp34s0f1 10G',
     ]);
-    expect(topo.lanes[2]!.detail).toBe('vmbr99 · guests');
+    expect(topo.lanes[2]!.detail).toBe('vmbr99 · VMs');
     expect(topo.nodes.map((n) => n.rows)).toEqual([[], [], []]);
   });
 });

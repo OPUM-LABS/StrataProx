@@ -8,6 +8,7 @@ import { NetworkSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 import { AddressLine, EachButton } from './AddressLine.tsx';
 
 const parseIp = zodParser(NetworkSchema.shape.addressing.shape.gateway);
@@ -41,8 +42,8 @@ export function OobAddresses() {
           />
         </AddressLine>
       </li>
-      {open && (
-        <li className="py-2 pl-3">
+      <Unfold as="li" open={open}>
+        <div className="py-2 pl-3">
           <ul className="flex flex-col gap-2 border-l-2 border-slate-300 pl-3 dark:border-slate-700">
             {ports.map((p) => (
               <li key={p.id}>
@@ -53,8 +54,8 @@ export function OobAddresses() {
               {t.network.oobSubnetHint}
             </li>
           </ul>
-        </li>
-      )}
+        </div>
+      </Unfold>
     </>
   );
 }

@@ -10,6 +10,7 @@ export const router = {
     onCluster: 'runs on this cluster',
     networks: (n: number) => (n === 1 ? 'connects 1 network' : `connects ${n} networks`),
     switch: 'routes',
+    line: 'the internet line',
     failed: 'failed',
     oneLeft: '1 of 2 left',
   },

@@ -15,6 +15,7 @@ import { ShortContext, useQuiet } from './short.ts';
 import { More } from './Info.tsx';
 import { FindingDot } from './FindingDot.tsx';
 import { Term, type GlossaryTerm } from './Term.tsx';
+import { Unfold } from './Unfold.tsx';
 
 interface FormSectionProps {
   /** Stable name, unique in its step: the rail's list and the folded state use it. */
@@ -161,22 +162,24 @@ export function FormSection({
           </span>
         )}
       </div>
-      <div id={bodyId} data-section-body hidden={!open} className="px-4 pt-3 pb-5">
-        {question && !short && (
-          <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>
-        )}
-        {description && !short && quiet && (
-          <div className="mb-3">
-            <More>{description}</More>
+      <Unfold open={open} keep id={bodyId} data-section-body>
+        <div className="px-4 pt-3 pb-5">
+          {question && !short && (
+            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>
+          )}
+          {description && !short && quiet && (
+            <div className="mb-3">
+              <More>{description}</More>
+            </div>
+          )}
+          {description && !short && !quiet && (
+            <div className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</div>
+          )}
+          <div className="flex flex-col gap-4">
+            <ShortContext value={short}>{children}</ShortContext>
           </div>
-        )}
-        {description && !short && !quiet && (
-          <div className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</div>
-        )}
-        <div className="flex flex-col gap-4">
-          <ShortContext value={short}>{children}</ShortContext>
         </div>
-      </div>
+      </Unfold>
     </section>
   );
 }

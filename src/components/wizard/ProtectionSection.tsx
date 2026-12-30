@@ -13,6 +13,7 @@ import { Info } from '../ui/Info.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const parseSyslog = zodParser(SecuritySchema.shape.syslogServer);
 const parseEmail = zodParser(AcmeSchema.shape.email.unwrap(), (s: string) => s.trim());
@@ -79,7 +80,7 @@ export function ProtectionSection() {
           }
           button={button('certificate', t.admin.change)}
         >
-          {open === 'certificate' && (
+          <Unfold open={open === 'certificate'}>
             <PanelRow cols={1}>
               <Segmented
                 label={b.certificate}
@@ -129,7 +130,7 @@ export function ProtectionSection() {
                 </div>
               )}
             </PanelRow>
-          )}
+          </Unfold>
         </Row>
         {ceph ? (
           <Row
@@ -166,7 +167,7 @@ export function ProtectionSection() {
           text={s.syslogServer ? a.logTo(s.syslogServer) : a.noLog}
           button={button('log', s.syslogServer ? t.admin.change : a.on)}
         >
-          {open === 'log' && (
+          <Unfold open={open === 'log'}>
             <PanelRow cols={1}>
               <Field label={a.logAddress} hint={b.syslogHint}>
                 {(id, hint) => (
@@ -182,7 +183,7 @@ export function ProtectionSection() {
                 )}
               </Field>
             </PanelRow>
-          )}
+          </Unfold>
         </Row>
       </ul>
     </FormSection>

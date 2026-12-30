@@ -5,6 +5,7 @@ import { customerRight, projectRight, tidy, type Given, type Rights } from '../.
 import { customerName } from '../../lib/rightsText.ts';
 import type { CustomerState } from '../../lib/serviceTypes.ts';
 import { Toggle } from '../ui/Toggle.tsx';
+import { Unfold } from '../ui/Unfold.tsx';
 
 const LEVELS = ['none', 'view', 'edit'] as const;
 
@@ -77,7 +78,7 @@ export function RightsPicker({
                     ) : null
                   }
                 />
-                {isOpen && (
+                <Unfold open={isOpen}>
                   <ul className="flex flex-col divide-y divide-slate-200 border-t border-slate-200 bg-slate-500/5 pl-8 dark:divide-slate-800 dark:border-slate-800">
                     {c.projects.map((p) => (
                       <li key={p.id}>
@@ -92,7 +93,7 @@ export function RightsPicker({
                       </li>
                     ))}
                   </ul>
-                )}
+                </Unfold>
               </li>
             );
           })}

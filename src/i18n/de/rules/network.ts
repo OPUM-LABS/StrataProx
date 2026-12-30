@@ -157,6 +157,12 @@ export const network: Translation<typeof en> = {
       'Die feste Adresse gehört nicht zum Netz, in dem die VM ist: Sie erreicht weder ihr Gateway noch die anderen dort. Ändere die Adresse, oder gib der VM das Netz, für das sie gedacht ist.',
     note: (address, subnet) => `${address} liegt nicht in ${subnet}`,
   },
+  'network.router-port': {
+    label: 'Kein Netz der Server liegt auf einem Kabel zum Internet-Router',
+    title: (nets) => `Auf dem Kabel zum Internet-Router: ${nets}`,
+    detail: (port) =>
+      `${port} geht direkt zum Internet-Router, nicht zu einem Switch: Darüber finden sich die Server nicht, und ihr Netz ist zur Internetleitung hin offen. Leg es auf einen anderen Port, oder steck diesen in einen Switch.`,
+  },
   'network.vms-moved': {
     label: 'Mit der Änderung behält jede VM ihr Netz',
     title: (n) => (n === 1 ? 'Eine VM landet in einem anderen Netz' : `${n} VMs landen in einem anderen Netz`), // prettier-ignore
