@@ -57,6 +57,7 @@ import {
   type Stays,
 } from '../../engine/plugIn.ts';
 import {
+  freePortKey,
   onlyVlans,
   planVlans,
   portVlans,
@@ -134,7 +135,9 @@ export function SwitchPortsSection() {
     return new Set([...picked].filter((k) => there.has(k)));
   }, [picked, config, plan]);
   const bright = faces
-    .flatMap((f) => f.ports.map((p) => p.cable && vlans.get(f.id)?.get(p.cable.key)))
+    .flatMap((f) =>
+      f.ports.map((p) => vlans.get(f.id)?.get(p.cable ? p.cable.key : freePortKey(f.id, p.number))),
+    ) // prettier-ignore
     .filter((v) => v && onlyVlans(v, only)).length;
   /** A cable on its way to another switch. */
   const [away, setAway] = useState<AwayTo | null>(null);
@@ -590,15 +593,13 @@ function Face({
           />
         </SideScroll>
         {many && ports.length > 0 ? (
-          <SwitchPortsCard face={face} ports={ports} onClose={close} />
+          <SwitchPortsCard face={face} faces={faces} ports={ports} onClose={close} />
         ) : (
           ports[0] && (
             <SwitchPortCard
               face={face}
               faces={faces}
               port={ports[0]}
-              vlans={vlans}
-              colorOf={colorOf}
               onMove={move}
               onAway={(cable, to) => onSend([cable.key], to)}
               onClose={close}

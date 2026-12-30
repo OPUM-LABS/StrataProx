@@ -78,7 +78,13 @@ import { pruneChange } from './pruneChange.ts';
 import { changedCommands } from './changeUpdate.ts';
 import { firewallChanges } from './firewallChange.ts';
 import { networkStages, type NetworkStages } from './networkStages.ts';
-import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
+import { switchFaces } from './switchFaces.ts';
+import {
+  diffNetwork,
+  portVlansChanged,
+  type ClassifiedChange,
+  type UnplannedNetwork,
+} from './networkChange.ts';
 import {
   diffStorage,
   type ClassifiedStorageChange,
@@ -1713,6 +1719,28 @@ export function buildChangePlan(
     };
   }
 
+  /** VLANs of cables that are not those of the servers, and of free ports. */
+  function portVlanLines(): string[] {
+    const tables = cableTables(target, plan, {}, locale);
+    const x = t.vlans;
+    const says = (v: { untagged: number | 'native' | null; tagged: number[] } | undefined) =>
+      (v && t.cables.trunk(null, v.untagged, v.tagged, 1500)) || x.portNone;
+    return portVlansChanged(before, target).flatMap((key) => {
+      const free = /^port\/(\w+)\/(\d+)$/.exec(key);
+      if (free) {
+        const face = switchFaces(target, plan, {}, locale, true).find((f) => f.id === free[1]);
+        const port = face?.ports[Number(free[2]) - 1];
+        return face && port ? [x.portLine(face.title, port.label, '', says(target.network.portVlans?.[key]))] : []; // prettier-ignore
+      }
+      return tables.flatMap(
+        (table) =>
+        table.rows
+          .filter((r) => r.key === key)
+          .map((r) => x.portLine(table.title, r.at, [r.host, r.port].filter(Boolean).join(' '), says(r))), // prettier-ignore
+      );
+    });
+  }
+
   function trunkSteps(): { add: PlanStep[]; remove: PlanStep[] } {
     const x = t.vlans;
     const was = switchPortPlan(before, planNetwork(before), locale);
@@ -1744,19 +1772,35 @@ export function buildChangePlan(
     };
     const old = tagged(was, before, planNetwork(before));
     const neu = tagged(now, target, plan);
+    /** One that is untagged on the other side only changes its tag: `switchSide` says it whole. */
+    const plain = (p: SwitchPortPlan) =>
+      new Set(
+        [...p.switches.map((sw) => ({ letter: sw.letter, rows: allRows(sw) })), { letter: 'M', rows: p.management }] // prettier-ignore
+          .flatMap(({ letter, rows }) => rows.map((r) => `${trunk(letter, r)}|${r.untagged}`)),
+      );
+    const [plainWas, plainNow] = [plain(was), plain(now)];
     const lines = (from: Map<string, Set<number>>, to: Map<string, Set<number>>) =>
       [...to].flatMap(([k, tags]) => {
-        const more = [...tags].filter((v) => !(from.get(k) ?? new Set()).has(v));
+        const other = to === neu ? plainWas : plainNow;
+        const more = [...tags].filter(
+          (v) => !(from.get(k) ?? new Set()).has(v) && !other.has(`${k}|${v}`),
+        );
         if (!more.length || !from.has(k)) return [];
         const [sw, host, port, bond] = k.split('|') as [string, string, string, string];
         return [x.trunkLine(sw, host, port, bond, more.join(', '))];
       });
     const adds = lines(old, neu);
     const removes = lines(neu, old);
+    const ports = portVlanLines();
     return {
-      add: adds.length
-        ? [step('change.vlans.switch-add', 'prep', x.switchAddTitle, x.switchAddDetail, adds)]
-        : [],
+      add: [
+        ...(adds.length
+          ? [step('change.vlans.switch-add', 'prep', x.switchAddTitle, x.switchAddDetail, adds)]
+          : []),
+        ...(ports.length
+          ? [step('change.vlans.ports', 'prep', x.portsTitle, x.portsDetail, ports)]
+          : []),
+      ],
       remove: removes.length
         ? [
             step(

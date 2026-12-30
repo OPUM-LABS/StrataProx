@@ -334,11 +334,24 @@ export function storageSwitch(
 export const switchedStorages = (config: ProjectConfig): PlanStorage[] =>
   planStorages(config).filter((p) => onEthernet(p) && !(p.main && isMetro(config.storage)));
 
+/**
+ * Whether the port a device is reached at works together with one on the other switch: its ports go
+ * to the two by turns. As long as nobody said something else, both of them do.
+ */
+export const reachesBoth = (config: ProjectConfig, key: string): boolean => {
+  const own = config.network.devicePorts?.[key];
+  const bond = own?.bonds.find((b) => b.ports.includes(1));
+  return !own || (bond?.ports.some((p) => p % 2 === 0 && p <= own.count) ?? false);
+};
+
 /** Whether such a storage has ports on two switches. */
 export const storageDualHomed = (
   config: ProjectConfig,
   p: PlanStorage = planStorages(config)[0]!,
-): boolean => storageDetails(config, p).uplink.dual && switchCount(config) > 1;
+): boolean =>
+  storageDetails(config, p).uplink.dual &&
+  switchCount(config) > 1 &&
+  reachesBoth(config, `nas-${p.id}`);
 
 /** Whether the QDevice also has a NIC on the last switch (`cluster.qdeviceDualUplink`). */
 export const qdeviceDualHomed = (config: ProjectConfig): boolean =>
@@ -362,6 +375,7 @@ export function backupHosts(config: ProjectConfig): ('pbs' | 'veeam')[] {
 export const dualHomed = (config: ProjectConfig, host: 'pbs' | 'veeam'): boolean =>
   config.backup.dualUplink &&
   switchCount(config) > 1 &&
+  reachesBoth(config, host) &&
   !(host === 'pbs' && config.backup.pbsPlacement === 'remote');
 
 export type LinkState = 'up' | 'degraded' | 'down';

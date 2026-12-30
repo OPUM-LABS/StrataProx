@@ -101,7 +101,7 @@ function withoutRefs(c: Config, node: number, stay: (ref: string) => boolean): C
 }
 
 /** The same with other references: a row that goes moves those after it. */
-function mapRefs(c: Config, node: number, map: (ref: string) => string | null): Config {
+export function mapRefs(c: Config, node: number, map: (ref: string) => string | null): Config {
   const key = String(node);
   const { noCable, nodeSwitches } = c.network;
   const refs = (noCable?.[key] ?? []).flatMap((r) => map(r) ?? []);
@@ -115,21 +115,31 @@ function mapRefs(c: Config, node: number, map: (ref: string) => string | null): 
     noCable: filled({ ...withoutKey(noCable, key), ...(refs.length > 0 && { [key]: refs }) }),
     nodeSwitches: filled({ ...withoutKey(nodeSwitches, key), ...(filled(switches) && { [key]: switches }) }), // prettier-ignore
   });
-  if (!c.switchFaces) return next;
   const start = `server-${node}/`;
+  const places = (place: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(place).flatMap(([k, port]) => {
+        if (!k.startsWith(start)) return [[k, port] as const];
+        const to = map(k.slice(start.length));
+        return to === null ? [] : [[start + to, port] as const];
+      }),
+    );
+  const { drawn } = next.network.switch;
+  if (drawn)
+    next.network.switch = {
+      ...next.network.switch,
+      drawn: Object.fromEntries(
+        Object.entries(drawn).map(([id, d]) => [id, { ...d, place: places(d.place) }]),
+      ),
+    };
+  if (!c.switchFaces) return next;
   const faces = Object.fromEntries(
     Object.entries(c.switchFaces.faces).map(([id, face]) => [
       id,
       face?.place
         ? {
             ...face,
-            place: Object.fromEntries(
-              Object.entries(face.place).flatMap(([k, port]) => {
-                if (!k.startsWith(start)) return [[k, port] as const];
-                const to = map(k.slice(start.length));
-                return to === null ? [] : [[start + to, port] as const];
-              }),
-            ),
+            place: places(face.place),
           }
         : face,
     ]),

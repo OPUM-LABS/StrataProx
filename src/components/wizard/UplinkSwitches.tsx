@@ -11,7 +11,7 @@ interface UplinkSwitchesProps {
   label: string;
   hint?: ReactNode;
   /** The field findings point at (the "both switches" setting). */
-  field: string;
+  field?: string;
   /** Cabled to both switches. */
   dual: boolean;
   /** The switch it hangs on now (0 = A), as the engine draws it. */
@@ -51,7 +51,7 @@ export function UplinkSwitches({
     const mine = dual ? pairFrom(config, pairStart ?? 0) : [current];
     const key = (way: readonly number[]) => way.toSorted().join();
     return (
-      <Field label={label} hint={hint} field={field}>
+      <Field label={label} hint={hint} {...(field && { field })}>
         {(id, describedBy) => (
           <select
             id={id}

@@ -70,6 +70,9 @@ export interface Link {
   purposes: LinkPurpose[];
   /** Name of the Linux bridge on top of this link, if any. */
   bridge?: string;
+  /** As in `PortLink`: the VLAN somebody wants untagged, and those let through as well. */
+  native?: number | null;
+  vlans?: number[];
   mtu: number;
 }
 
@@ -345,7 +348,8 @@ export function planNetwork(
       }
       const wantTag = vlans[role].id;
       let tag: number | null;
-      if (role === 'management') tag = vlanCapable ? wantTag : null;
+      if (link.native !== undefined && vlanCapable) tag = wantTag === link.native ? null : wantTag;
+      else if (role === 'management') tag = vlanCapable ? wantTag : null;
       else if (dedicated) tag = null;
       else tag = vlanCapable ? wantTag : null;
       if (role === 'management' && tag === null) mgmtUntaggedHere = true;
@@ -837,6 +841,8 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
       purposes: purposesOf(roles),
       mtu: 1500,
     };
+    if (def.native !== undefined) link.native = def.native;
+    if (def.vlans?.length) link.vlans = def.vlans;
     // Another bridge than the main one, which has its own place.
     if (def.bridge && !roles.includes('frontend') && onPort.has(def.bridge)) {
       link.bridge = def.bridge;

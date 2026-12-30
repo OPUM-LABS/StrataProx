@@ -1,17 +1,14 @@
 import { canDeploy } from '../../lib/service.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { useReadingState } from '../reading/useReadingState.ts';
-import { Plus } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { allNodes } from '../../engine/networkRenderer.ts';
-import { sharedPortNodes } from '../../engine/ownPorts.ts';
+import { portSets } from '../../engine/serverPorts.ts';
 import { storageNetwork } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { scrollBehavior } from '../../lib/scroll.ts';
 import { derive, isHomelab } from '../../model/derive.ts';
-import { MAX_NIC_GROUPS } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Fold } from '../ui/Fold.tsx';
@@ -19,13 +16,11 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ServerMark } from '../ui/ServerMark.tsx';
-import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Bridges } from './Bridges.tsx';
+import { DevicePorts } from './DevicePorts.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { NicNames } from './NicNames.tsx';
-import { OtherPorts, OwnPorts } from './OwnPorts.tsx';
-import { PortRows } from './PortRows.tsx';
-import { PortPicture } from './PortPicture.tsx';
+import { OtherPorts, ServerPorts } from './ServerPorts.tsx';
 import { PortsTable } from './PortsTable.tsx';
 import { useNetworkTable } from './useNetworkTable.ts';
 import { nicNamesGiven } from './sectionInfos.ts';
@@ -43,13 +38,9 @@ export function PortsSection() {
   const liveNow = (useReadingState(canDeploy ? activeId : null).state?.live.length ?? 0) > 0;
   const config = useProject((s) => s.config);
   const updateMeta = useProject((s) => s.updateMeta);
-  const addNicGroup = useProject((s) => s.addNicGroup);
-  const updateNicGroup = useProject((s) => s.updateNicGroup);
-  const removeNicGroup = useProject((s) => s.removeNicGroup);
   const { network } = config;
   const d = useMemo(() => derive(config), [config]);
   const t = useT();
-  const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
   const given = nicNamesGiven(network);
@@ -66,10 +57,7 @@ export function PortsSection() {
     ...(plan.assignments.some((a) => a.mtu >= 9000) ? [g.summary.jumbo] : []),
   ].join(' · ');
 
-  const shared = useMemo(() => sharedPortNodes(config), [config]);
-  const own = shared.length < d.nodeCount;
-  const hosts = allNodes(config);
-  const sharedHosts = shared.map((i) => hosts[i - 1]!.hostname).join(', ');
+  const sets = useMemo(() => portSets(config), [config]);
 
   const table = useNetworkTable();
   const [host, setHost] = useState<string | null>(null);
@@ -85,50 +73,28 @@ export function PortsSection() {
   };
   const settings = (
     <>
-      <SubPanel
-        title={n.portsTitle}
-        field="network.nicGroups"
-        meta={
-          <span className="flex flex-wrap items-center gap-2">
-            <ServerMark field="network.nicGroups" />
-            {/* With other ports on some, it says whom the rows below are about. */}
-            <span className="font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
-              {own ? sharedHosts : n.nicsPerNode(d.totalNics)}
-            </span>
-          </span>
-        }
-      >
-        <PanelRow cols={1} note={shared.length > 0 ? n.nicsDescription : n.nicsForNew}>
-          <PortRows groups={network.nicGroups} onRow={updateNicGroup} onRemove={removeNicGroup} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => addNicGroup()}
-              disabled={network.nicGroups.length >= MAX_NIC_GROUPS}
-            >
-              {n.addNicRow}
-            </Button>
-            <OtherPorts />
-            <div data-section="read-servers" className="scroll-mt-64">
-              <InventoryButton />
-            </div>
-          </div>
-        </PanelRow>
-        <OwnPorts />
-        {d.totalNics === 1 && !isHomelab(config) && (
-          <PanelRow cols={1}>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
-              {t.wizard.purpose.onePort}
-              <Button onClick={() => updateMeta({ purpose: 'homelab' })}>
-                {t.wizard.purpose.itIsHomelab}
-              </Button>
-            </p>
-          </PanelRow>
-        )}
-      </SubPanel>
-      <div ref={picture}>
-        <PortPicture host={host} onHost={setHost} />
+      <div className="flex flex-wrap items-center gap-2">
+        <OtherPorts />
+        <div data-section="read-servers" className="scroll-mt-64">
+          <InventoryButton />
+        </div>
+        <ServerMark field="network.nicGroups" />
       </div>
+      <div ref={picture} data-field="network.portLayout" className="flex flex-col gap-4">
+        {sets.map((at) => (
+          <ServerPorts key={`${at.own} ${at.nodes[0]}`} at={at} host={host} onHost={setHost} />
+        ))}
+      </div>
+      {d.totalNics === 1 && !isHomelab(config) && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
+          {t.wizard.purpose.onePort}
+          <Button onClick={() => updateMeta({ purpose: 'homelab' })}>
+            {t.wizard.purpose.itIsHomelab}
+          </Button>
+        </p>
+      )}
+      <Bridges />
+      <DevicePorts />
     </>
   );
   return (
@@ -174,7 +140,6 @@ export function PortsSection() {
           {settings}
         </div>
       )}
-      <Bridges />
       <Fold title={t.storage.step.networkTitle} text={storage}>
         <StorageTraffic />
       </Fold>

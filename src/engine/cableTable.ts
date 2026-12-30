@@ -8,6 +8,7 @@ import { switchIndex } from '../model/switches.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { portVlans } from './portVlans.ts';
 import { switchFaces, type Plugged, type SwitchFace } from './switchFaces.ts';
+import { lagOfDevice } from './devicePorts.ts';
 import { switchLags } from './switchLags.ts';
 import type { SwitchPortRow } from './switchPortPlan.ts';
 
@@ -65,7 +66,7 @@ export function cableTables(
         // A port over there that is only assumed is no port to plug something into.
         ...{ key: c.key, switch: index, node: 0, host: c.device, port: there?.guessed ? word.cable(nth(c)) : c.port, link: '' }, // prettier-ignore
         ...{
-          lag: lags.get(f.id)?.get(c.key) ?? null,
+          lag: lags.get(f.id)?.get(c.key) ?? lagOfDevice(config, c),
           speed: c.speed ?? port?.speed ?? '1G',
           untagged: null,
           tagged: [],

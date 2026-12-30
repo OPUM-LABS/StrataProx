@@ -33,6 +33,7 @@ import type { NetworkPlan } from './networkGenerator.ts';
 import { switchesInOrder } from './rackPlan.ts';
 import { networkOfDevice, planDevices } from './addressPlan.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
+import { deviceLink } from './devicePorts.ts';
 import { deviceSwitches } from './switchFailure.ts';
 import {
   goesInto,
@@ -278,7 +279,9 @@ function cablesOf(
       const index = homes[n % homes.length]!;
       const device = nameOf(`${run.key}${array}`);
       const port = run.count > 1 ? t.port(n + 1) : '';
-      const network = networkOf(run, n);
+      const { first, lag } = deviceLink(config, run.key!, run.count, n + 1);
+      // What it is reached at is on its first port, and on those that work with it.
+      const network = first ? networkOf(run, n) : null;
       add(at(index), {
         ...{ key: `${run.key}/${i + 1}`, of: 'device', device, port, speed: run.speed },
         ...ofRun(run),
@@ -292,7 +295,12 @@ function cablesOf(
               port,
               link: port,
             },
-            ...{ lag: null, speed: run.speed, untagged: deviceVlan(config, network), tagged: [] },
+            ...{
+              lag: lag && `${device}-${lag}`,
+              speed: run.speed,
+              untagged: deviceVlan(config, network),
+              tagged: [],
+            },
             ...{ mtu: network.mtu, description: [device, port].filter(Boolean).join(' ') },
           },
         }),

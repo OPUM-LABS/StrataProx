@@ -34,7 +34,7 @@ export interface PortCard {
   along: { role: TrafficRole; with: TrafficRole }[];
 }
 
-const ROLE_OF = Object.fromEntries(
+export const ROLE_OF = Object.fromEntries(
   Object.entries(NETWORK_OF).map(([port, network]) => [network, port]),
 ) as Partial<Record<TrafficRole, PortRole>>;
 
@@ -96,7 +96,8 @@ export function explicitLayout(
   return [...links, ...cards.filter((c) => c.link === null)].map((c): PortLink => {
     const ports = c.ports.map((p) => p.ref);
     if (c.link === null) return { ports, roles: [], mesh: true };
-    const mode = given.find((g) => !g.mesh && g.ports.some((p) => ports.includes(p)))?.bondMode;
+    const mine = given.find((g) => !g.mesh && g.ports.some((p) => ports.includes(p)));
+    const mode = mine?.bondMode;
     return {
       ports,
       roles: c.networks.flatMap(({ role }) =>
@@ -105,11 +106,13 @@ export function explicitLayout(
       ),
       ...(mode ? { bondMode: mode } : {}),
       ...(c.link.purposes.includes('bridge') ? { bridge: c.link.bridge! } : {}),
+      ...(mine?.native !== undefined && { native: mine.native }),
+      ...(mine?.vlans && { vlans: mine.vlans }),
     };
   });
 }
 
-const withLayout = (c: ProjectConfig, layout: PortLink[] | undefined): ProjectConfig => {
+export const withLayout = (c: ProjectConfig, layout: PortLink[] | undefined): ProjectConfig => {
   const network = { ...c.network };
   if (layout) network.portLayout = layout;
   else delete network.portLayout;
@@ -122,10 +125,16 @@ export function withAutoPorts(c: ProjectConfig): ProjectConfig {
   return { ...plain, network: { ...plain.network, storageFirst: true } };
 }
 
+/** The untagged VLAN of a link where it is none of the networks there. */
+const outside = (p: NetworkPlan, l: Link): number | null =>
+  p.assignments.some((a) => a.link === l.name && a.vlan === null && !a.vnet)
+    ? null
+    : (l.native ?? null);
+
 /** What two assignments come to on the servers: links, addresses and cables. */
 const outcome = (p: NetworkPlan) =>
   JSON.stringify([
-    p.links.map((l) => [l.name, l.members.map((m) => m.ref), l.bondMode, l.bridge, l.mtu]).sort(),
+    p.links.map((l) => [l.name, l.members.map((m) => m.ref), l.bondMode, l.bridge, l.mtu, l.vlans, outside(p, l)]).sort(), // prettier-ignore
     p.assignments.map((a) => [a.role, a.iface, a.vlan, a.subnet, a.sharesAddressWith, a.vnet]),
     p.mesh?.ports,
   ]);
@@ -142,7 +151,7 @@ export const sameOutcome = (a: ProjectConfig, b: ProjectConfig): boolean =>
   outcome(planNetwork(a)) === outcome(planNetwork(b));
 
 /** Nothing of the user's own when it is what StrataProx chooses anyway. */
-const settled = (c: ProjectConfig, layout: PortLink[]): PortLink[] | undefined =>
+export const settled = (c: ProjectConfig, layout: PortLink[]): PortLink[] | undefined =>
   samePorts(c, layout, undefined) ? undefined : layout;
 
 /** Puts a network on the ports with `to` in them, or on the cables between the servers. */
@@ -279,6 +288,16 @@ export const meshHasRoom = (c: ProjectConfig, plan: NetworkPlan): boolean =>
   (c.network.portLayout?.find((l) => l.mesh)?.ports.length ?? plan.mesh?.ports.length ?? 0) <
     plan.derived.nodeCount - 1;
 
+/** The same assignment after its ports got other references. */
+export const layoutWithRefs = (
+  layout: readonly PortLink[],
+  now: (ref: string) => string | null,
+): PortLink[] =>
+  layout.flatMap((l) => {
+    const ports = l.ports.flatMap((r) => now(r) ?? []);
+    return ports.length > 0 ? [{ ...l, ports }] : [];
+  });
+
 /** Networks that slow every guest down when they get less than the guests themselves. */
 const STORAGE: readonly TrafficRole[] = ['storage', 'storage2', 'cephPublic', 'cephCluster'];
 
@@ -287,7 +306,12 @@ const STORAGE: readonly TrafficRole[] = ['storage', 'storage2', 'cephPublic', 'c
  * storage would otherwise lose the faster ones to the guests. Whoever makes the ports of the
  * storage faster wants it to be faster.
  */
-export function withStorageKept(before: ProjectConfig, after: ProjectConfig): ProjectConfig {
+export function withStorageKept(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  /** What a port of before is called now, when rows were split; null = it is gone. */
+  now: (ref: string) => string | null = (ref) => ref,
+): ProjectConfig {
   if (before.network.portLayout || after.network.portLayout) return after;
   const [was, is] = [planNetwork(before), planNetwork(after)];
   const link = (p: NetworkPlan, role: TrafficRole) => {
@@ -296,11 +320,12 @@ export function withStorageKept(before: ProjectConfig, after: ProjectConfig): Pr
   };
   const refs = (l: Link | undefined) => l?.members.map((m) => m.ref).join() ?? '';
   const lost = STORAGE.some((role) => {
-    const [old, now, guests] = [link(was, role), link(is, role), link(is, 'vm')];
-    if (!old || !now || !guests) return false;
-    return refs(old) !== refs(now) && now.gbps < guests.gbps && refs(old) === refs(guests);
+    const [old, next, guests] = [link(was, role), link(is, role), link(is, 'vm')];
+    if (!old || !next || !guests) return false;
+    const there = old.members.map((m) => now(m.ref)).join();
+    return there !== refs(next) && next.gbps < guests.gbps && there === refs(guests);
   });
-  return lost ? withLayout(after, explicitLayout(before, was)) : after;
+  return lost ? withLayout(after, layoutWithRefs(explicitLayout(before, was), now)) : after;
 }
 
 /**

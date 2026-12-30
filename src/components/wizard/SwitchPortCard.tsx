@@ -11,7 +11,6 @@ import {
 } from '../../engine/switchFaces.ts';
 import { staysHere, withPairCables } from '../../engine/plugIn.ts';
 import { switchLags } from '../../engine/switchLags.ts';
-import type { PortVlans } from '../../engine/portVlans.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { cableKinds } from '../../engine/cables.ts';
 import { isBlocked, misfitOf, onlySlots, plugName, plugOf } from '../../engine/plugs.ts';
@@ -30,9 +29,9 @@ import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { CableVlans } from './CableVlans.tsx';
 import { PlugIn } from './PlugIn.tsx';
 import { PortSpeed } from './PortSpeed.tsx';
-import { vlanWord } from './vlanWords.ts';
 
 const parseName = zodParser(SwitchItemSchema.shape.name);
 const parseNote = zodParser(SwitchItemSchema.shape.note.unwrap());
@@ -43,8 +42,6 @@ export function SwitchPortCard({
   face,
   faces,
   port,
-  vlans,
-  colorOf,
   onMove,
   onAway,
   onClose,
@@ -53,9 +50,6 @@ export function SwitchPortCard({
   /** Every switch, as something can come from there or lead there. */
   faces: readonly SwitchFace[];
   port: FacePort;
-  /** By cable. */
-  vlans: ReadonlyMap<string, PortVlans>;
-  colorOf: (vlan: string) => string;
   onMove: (cable: Plugged, to: FacePort) => void;
   /** To another switch, into a port StrataProx finds. */
   onAway: (cable: Plugged, to: SwitchId) => void;
@@ -79,7 +73,6 @@ export function SwitchPortCard({
     set({ ...all, own: all.own!.map((o) => (o === own ? { ...o, ...patch } : o)) });
   const row = c?.row;
   const lag = c && switchLags(config, faces).get(face.id)?.get(c.key);
-  const v = c ? vlans.get(c.key) : undefined;
   const plan = useNetworkPlan();
   const elsewhere = c
     ? faces
@@ -93,7 +86,7 @@ export function SwitchPortCard({
       anchor={`[data-port="${port.number}"]`}
       spot={String(port.number)}
       within="[data-front]"
-      width={300}
+      width={360}
       onClose={onClose}
     >
       {c ? (
@@ -114,20 +107,7 @@ export function SwitchPortCard({
               {c.far && <p className={muted}>{s.otherEnd}</p>}
             </div>
           )}
-          {v && (
-            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {[...(v.untagged === null ? [] : [v.untagged]), ...v.tagged].map((x, i) => (
-                <li key={x} className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className={`shrink-0 ${i === 0 && v.untagged !== null ? 'h-1 w-3.5' : 'h-2 w-2 rounded-[1px]'}`}
-                    style={{ background: colorOf(String(x)) }}
-                  />
-                  {vlanWord(x, i === 0 && v.untagged !== null, T)}
-                </li>
-              ))}
-            </ul>
-          )}
+          <CableVlans face={face} faces={faces} ports={[port]} />
           {port.slow && (
             <p className="flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -287,6 +267,7 @@ export function SwitchPortCard({
         </>
       ) : (
         <>
+          <CableVlans face={face} faces={faces} ports={[port]} />
           <PortSpeed face={face} ports={[port]} />
           <PlugIn face={face} faces={faces} port={port} onMove={onMove} />
           <Button

@@ -16,7 +16,7 @@ import { powerPlan, SHUTDOWN_MIN, wattsOfVa, wellFilled } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
 import { backupDataTb, backupSize, retentionSpan, DATASTORE_FILL } from '../backupSize.ts';
 import { planNetwork } from '../networkGenerator.ts';
-import { backupHosts, switchCount } from '../switchFailure.ts';
+import { backupHosts, reachesBoth, switchCount } from '../switchFailure.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 
 /** What a line really carries of its speed. */
@@ -142,7 +142,9 @@ export const backupRules: Rule[] = [
     field: 'backup.dualUplink',
     docs: DOCS.bond,
     evaluate: ({ config, t }) => {
-      if (switchCount(config) < 2 || config.backup.dualUplink) return null;
+      const both =
+        config.backup.dualUplink && backupHosts(config).every((h) => reachesBoth(config, h));
+      if (switchCount(config) < 2 || both) return null;
       // A remote PBS is reached over one way in anyway; a PBS VM moves with the cluster.
       const onSite = backupHosts(config).some(
         (h) => h === 'veeam' || config.backup.pbsPlacement !== 'remote',

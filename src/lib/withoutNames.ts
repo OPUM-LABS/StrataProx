@@ -49,6 +49,8 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   delete storage.arrayDisks;
   delete storage.ceph.pool;
   delete network.bridge;
+  if (network.vlanNames)
+    network.vlanNames = Object.fromEntries(Object.keys(network.vlanNames).map((v) => [v, '']));
   if (network.guestVlans) network.guestVlans = network.guestVlans.map((v) => ({ ...v, name: '' }));
   if (network.devices)
     network.devices = network.devices.map(({ device, ...d }, i) => ({
@@ -146,6 +148,14 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   if (c.network.jackOn)
     c.network.jackOn = Object.fromEntries(
       Object.entries(c.network.jackOn).filter(([key]) => /^oob\/bmc-/.test(key)),
+    );
+  if (c.network.devicePorts)
+    c.network.devicePorts = Object.fromEntries(
+      Object.entries(c.network.devicePorts).filter(([key]) => !key.startsWith('nas-')),
+    );
+  if (c.network.portVlans)
+    c.network.portVlans = Object.fromEntries(
+      Object.entries(c.network.portVlans).filter(([key]) => !/^(?:nas|san|ups)/.test(key)),
     );
   if (c.network.jackKept)
     c.network.jackKept = c.network.jackKept.filter((key) => /^oob\/bmc-/.test(key));

@@ -39,6 +39,8 @@ export type NetworkChange =
   | { area: 'guestVlan'; op: 'add' | 'remove' | 'change'; vlan: number; name: string }
   /** Bridges beside the main one: added, removed or set in another way. */
   | { area: 'moreBridges' }
+  /** VLANs of a cable that is not one of the servers, or of a free port of a switch. */
+  | { area: 'portVlans' }
   /** The default gateway or the DNS server. */
   | { area: 'gateway' }
   /** The servers' management addresses or domain. */
@@ -61,6 +63,18 @@ export interface NetworkDiff {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The cables and free ports whose VLANs somebody chose otherwise than before. */
+export function portVlansChanged(before: ProjectConfig, after: ProjectConfig): string[] {
+  const [was, now] = [before, after].map((c) => c.network.portVlans ?? {}) as [
+    NonNullable<ProjectConfig['network']['portVlans']>,
+    NonNullable<ProjectConfig['network']['portVlans']>,
+  ];
+  const plain = (v: (typeof was)[string] | undefined) => v && [v.untagged, v.tagged];
+  return [...new Set([...Object.keys(was), ...Object.keys(now)])]
+    .filter((k) => !same(plain(was[k]), plain(now[k])))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
 /** Roles whose VLAN only guests use: a new or removed one interrupts nothing. */
 const GUEST_ROLES: readonly TrafficRole[] = ['vm'];
 const CEPH_ROLES: readonly TrafficRole[] = ['cephPublic', 'cephCluster'];
@@ -74,6 +88,7 @@ export function riskOf(change: NetworkChange): NetworkRisk {
       return GUEST_ROLES.includes(change.role) && change.op !== 'change' ? 'none' : 'server';
     case 'vnet':
     case 'guestVlan':
+    case 'portVlans':
       return 'none';
     case 'zone':
     case 'addresses':
@@ -210,6 +225,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   )
     changes.push({ area: 'bridges', vlanAware: vlanAware(after) });
   if (!same(others(before), others(after))) changes.push({ area: 'moreBridges' });
+  if (portVlansChanged(before, after).length > 0) changes.push({ area: 'portVlans' });
   const [oldVlans, newVlans] = [guestVlans(before), guestVlans(after)];
   for (const v of newVlans) {
     const was = oldVlans.find((w) => w.vlan === v.vlan);

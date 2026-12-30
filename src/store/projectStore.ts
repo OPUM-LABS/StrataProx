@@ -14,7 +14,7 @@ import {
   withSwitchesDrawn,
 } from '../engine/placesKept.ts';
 import { vmNetworkIds, withStack } from '../engine/vmStack.ts';
-import { withColorKept, withVlanColor } from '../model/vlanColors.ts';
+import { withColorKept, withPortVlansMoved, withVlanColor } from '../model/vlanColors.ts';
 import { withAddedDevice } from '../engine/ownDevices.ts';
 import { removeOwnDevice, renameOwnDevice, withBmcAddress, withServerAddress } from '../model/ownDevices.ts'; // prettier-ignore
 import { withAutoPorts, withStorageKept } from '../engine/portPlan.ts';
@@ -803,7 +803,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ),
               }));
           },
-          removeGuestVlan: (vlan) => setConfig((c) => removeGuestVlan(c, vlan)),
+          removeGuestVlan: (vlan) =>
+            setConfig((c) => withPortVlansMoved(removeGuestVlan(c, vlan), vlan, null)),
           changeBridge: (name, patch) => {
             setConfig((c) => changeBridge(c, name, patch));
             const to = patch.name;

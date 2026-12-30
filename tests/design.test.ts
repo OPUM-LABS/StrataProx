@@ -223,7 +223,7 @@ describe('the order of the steps', () => {
       'PortsSection',
       'NetworksSection',
       'StorageTraffic',
-      'PortPicture',
+      'ServerPorts',
       'VmNetworksSection',
       'SdnZone',
       'NetworkTable',

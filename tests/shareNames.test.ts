@@ -76,6 +76,7 @@ const STAYS = [
 /** Names, and texts of the user: gone or replaced. */
 const GOES = [
   'network.jackKept[]',
+  'network.vlanNames{}',
   'network.addressing.timeServers[]',
   'network.sockets{}{}',
   ...['meta.name', 'meta.kept.of', 'meta.guestKey', 'meta.hidden{}', 'cluster.clusterName'],

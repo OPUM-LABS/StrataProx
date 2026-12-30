@@ -31,6 +31,8 @@ export interface PlanVlan {
   color: string;
   /** Somebody chose the colour. */
   chosen: boolean;
+  /** Only on ports of the switches: no network of the design. */
+  further?: true;
 }
 
 /**
@@ -54,6 +56,17 @@ export const VLAN_COLOR: Record<TrafficRole | 'oob' | 'native', string> = {
 };
 /** Of the further networks for VMs, by turns. */
 const MORE = ['#c21628', '#0f766e', '#c9557e', '#6d8f00', '#a05fc4', '#1e5a8a'];
+
+/** VLANs somebody named or put on a port, ascending. */
+export function furtherVlans({ network }: ProjectConfig): number[] {
+  const links = [network, ...Object.values(network.nodePorts ?? {})].flatMap((x) => x.portLayout ?? []); // prettier-ignore
+  const found = [
+    ...Object.keys(network.vlanNames ?? {}).map(Number),
+    ...Object.values(network.portVlans ?? {}).flatMap((v) => [...v.tagged, v.untagged]),
+    ...links.flatMap((l) => [...(l.vlans ?? []), l.native]),
+  ];
+  return [...new Set(found.filter((v) => typeof v === 'number'))].sort((a, b) => a - b);
+}
 
 /** Every VLAN of the plan, those of the servers first, each once. */
 export function planVlans(
@@ -91,6 +104,13 @@ export function planVlans(
     );
   if (oob.placement !== 'none')
     add(onlyForMaintenance(config) ? null : oob.vlan, M.wizard.network.oobNetwork, VLAN_COLOR.oob);
+  // Those that are only on ports: nothing of the design runs in them.
+  for (const v of furtherVlans(config)) {
+    if (out.has(String(v))) continue;
+    const name = config.network.vlanNames?.[String(v)] ?? '';
+    const color = own?.[String(v)] ?? MORE[v % MORE.length]!;
+    out.set(String(v), { key: String(v), names: name ? [name] : [], color, chosen: own?.[String(v)] !== undefined, further: true }); // prettier-ignore
+  }
   return [...out.values()];
 }
 
@@ -103,7 +123,33 @@ export function vlanColorOf(config: ProjectConfig, plan: NetworkPlan): (key: str
     (key === 'native' ? VLAN_COLOR.native : MORE[Number(key) % MORE.length]!);
 }
 
-const listOf = (v: PortVlans): (number | 'native')[] => [
+/** A free port of a switch in `network.portVlans`. */
+export const freePortKey = (on: SwitchId, port: number): string => `port/${on}/${port}`;
+
+/**
+ * What somebody chose for a cable, with what has to be there: the network its device is in goes
+ * tagged where another one was made the untagged one.
+ */
+export function withChoice(
+  needs: PortVlans | null,
+  chosen: PortVlans | undefined,
+): PortVlans | null {
+  if (!chosen) return needs;
+  const tagged = new Set(chosen.tagged);
+  for (const v of needs?.tagged ?? []) tagged.add(v);
+  let { untagged } = chosen;
+  const must = needs?.untagged ?? null;
+  if (must === 'native') untagged = 'native';
+  else if (must !== null && untagged !== must) tagged.add(must);
+  if (typeof untagged === 'number') tagged.delete(untagged);
+  return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
+}
+
+/** All cables between two switches, in `network.portVlans`: they carry the same. */
+export const linkKey = (a: SwitchId, b: SwitchId): string =>
+  `link/${[switchIndex(a), switchIndex(b)].sort((x, y) => x - y).join('-')}`;
+
+export const listOf = (v: PortVlans): (number | 'native')[] => [
   ...(v.untagged === null ? [] : [v.untagged]),
   ...v.tagged,
 ];
@@ -113,8 +159,11 @@ export function portVlans(
   config: ProjectConfig,
   plan: NetworkPlan,
   faces: readonly SwitchFace[],
+  /** Only what has to be there, whatever somebody chose. */
+  needed = false,
 ): VlansAt {
   const { oob } = config.network;
+  const chosen = needed || !config.network.switch.vlan8021q ? {} : (config.network.portVlans ?? {});
   const devices = planDevices(config, plan);
   const storages = planStorages(config);
   const access = (vlan: number | 'native' | null): PortVlans => ({
@@ -142,8 +191,16 @@ export function portVlans(
   for (const f of faces) {
     const mine = new Map<string, PortVlans>();
     for (const c of f.cables) {
-      const v = direct(c, f);
-      if (v) mine.set(c.key, v);
+      const needs = direct(c, f);
+      const port = c.of === 'own' && !needs && f.ports.find((p) => p.cable?.key === c.key);
+      // Something without a network of its own is in those of the port.
+      const v = withChoice(needs, chosen[c.key] ?? (port ? chosen[freePortKey(f.id, port.number)] : undefined)); // prettier-ignore
+      if (v && !c.far && c.of !== 'server') mine.set(c.key, v);
+      else if (needs) mine.set(c.key, needs);
+    }
+    for (const p of f.ports) {
+      const key = freePortKey(f.id, p.number);
+      if (!p.cable && chosen[key]) mine.set(key, chosen[key]);
     }
     at.set(f.id, mine);
     on.set(f.id, new Set([...mine.values()].flatMap(listOf)));
@@ -163,10 +220,66 @@ export function portVlans(
       const pair = [switchIndex(f.id), switchIndex(c.far.on)] as const;
       const both = [...everywhere].filter((x) => runsBetween(pairs, pair, holders.get(x)!));
       const tagged = both.filter((x) => x !== 'native').sort((a, b) => a - b);
-      if (both.length > 0)
-        at.get(f.id)!.set(c.key, { untagged: both.includes('native') ? 'native' : null, tagged });
+      const needs = both.length > 0 ? { untagged: both.includes('native') ? ('native' as const) : null, tagged } : null; // prettier-ignore
+      // The same on both ends, and on every cable between the two.
+      const v = withChoice(needs, chosen[linkKey(f.id, c.far.on)]);
+      if (v) at.get(f.id)!.set(c.key, v);
     }
   return at;
+}
+
+/** Why a VLAN cannot be set like that on a cable that is not one of the servers. */
+export type NoCableVlan =
+  /** What is plugged in is in it. */
+  | 'needed'
+  /** It has no number, so it cannot be tagged. */
+  | 'noNumber';
+
+/** One VLAN of a port, untagged, tagged or not at all (null); what was untagged goes tagged. */
+export function changedVlans(
+  now: PortVlans | undefined,
+  needs: PortVlans | undefined,
+  vlan: number | 'native' | null,
+  as: 'untagged' | 'tagged' | null,
+): PortVlans | { no: NoCableVlan } {
+  const v = now ?? { untagged: null, tagged: [] };
+  const must = needs ? listOf(needs) : [];
+  /** `null` = nothing is untagged any more. */
+  if (vlan === null) {
+    if (v.untagged === 'native') return must.includes('native') ? { no: 'noNumber' } : { ...v, untagged: null }; // prettier-ignore
+    return v.untagged === null ? v : { untagged: null, tagged: sorted([...v.tagged, v.untagged]) };
+  }
+  if (as === null) {
+    if (must.includes(vlan)) return { no: 'needed' };
+    return { untagged: v.untagged === vlan ? null : v.untagged, tagged: v.tagged.filter((x) => x !== vlan) }; // prettier-ignore
+  }
+  if (as === 'untagged') {
+    if (vlan !== 'native' && must.includes('native')) return { no: 'noNumber' };
+    const before = typeof v.untagged === 'number' && v.untagged !== vlan ? [v.untagged] : [];
+    return { untagged: vlan, tagged: sorted([...v.tagged, ...before].filter((x) => x !== vlan)) };
+  }
+  if (vlan === 'native') return { no: 'noNumber' };
+  return { untagged: v.untagged === vlan ? null : v.untagged, tagged: sorted([...v.tagged, vlan]) };
+}
+const sorted = (list: readonly number[]) => [...new Set(list)].sort((a, b) => a - b);
+
+const same = (a: PortVlans | undefined, b: PortVlans | undefined) =>
+  (a?.untagged ?? null) === (b?.untagged ?? null) && (a?.tagged.join() ?? '') === (b?.tagged.join() ?? ''); // prettier-ignore
+
+/** What somebody chose for these cables or ports; nothing is kept of what is there anyway. */
+export function withPortVlans(
+  c: ProjectConfig,
+  keys: readonly string[],
+  to: PortVlans | null,
+  needs?: PortVlans,
+): ProjectConfig {
+  const portVlans = { ...c.network.portVlans };
+  for (const key of keys)
+    if (to && !same(to, needs)) portVlans[key] = to;
+    else delete portVlans[key];
+  const network = { ...c.network, portVlans };
+  if (Object.keys(portVlans).length === 0) Reflect.deleteProperty(network, 'portVlans');
+  return { ...c, network };
 }
 
 /** Of these VLANs those that run on the port; undefined = none of them does. */
@@ -216,7 +329,7 @@ export function vlanPicture(
     list: planVlans(config, plan, locale)
       .filter((v) => here.has(v.key))
       .map((v) => ({
-        text: `${v.key === 'native' ? t.native : `VLAN ${v.key}`}: ${v.names.join(', ')}`,
+        text: [v.key === 'native' ? t.native : `VLAN ${v.key}`, v.names.join(', ')].filter(Boolean).join(': '), // prettier-ignore
         color: v.color,
       })),
     words: { line: t.line, square: t.square },

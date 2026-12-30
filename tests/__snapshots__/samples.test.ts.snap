@@ -3348,7 +3348,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
-- **Bringing everything back would take about 22 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 8 TB: about 22 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
+- **Bringing everything back would take about 22 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 8 TB: about 22 hours. Put the management network on a faster port (Networking → Server ports), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
 
 ### Network
 
@@ -11803,7 +11803,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **The NAS is a single point of failure** (Warning) — HA protects against server failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.
   - Reason: _NAS with two controllers and redundant power, connected to both switches; backups are on a separate server._
   - Accepted: 2026-12-17T12:00:00.000Z
-- **Bringing everything back would take about 28 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 10 TB: about 28 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.
+- **Bringing everything back would take about 28 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 10 TB: about 28 hours. Put the management network on a faster port (Networking → Server ports), or accept that time.
   - Reason: _The nightly backup copies only what has changed. After a total loss, the most important VMs come back first._
   - Accepted: 2026-12-17T12:00:00.000Z
 
@@ -15673,7 +15673,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **Management only on one switch: nic1** — If that switch fails, the guests go on, but the web interface and SSH of every server are out of reach until it is back. A second port of the same speed, on the other switch, keeps the way in open. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_bond))
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
-- **Bringing everything back would take about 17 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 6 TB: about 17 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
+- **Bringing everything back would take about 17 hours** — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 6 TB: about 17 hours. Put the management network on a faster port (Networking → Server ports), or accept that time. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_migration_network))
 
 ### Network
 
@@ -24414,7 +24414,7 @@ Everything this design needs, with the reason. Prices are up to you.
 - **The SAN is a single point of failure** (Warning) — HA protects against server failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.
   - Reason: _Dual-controller SAN with redundant power, connected over two independent fabrics._
   - Accepted: 2026-12-17T12:00:00.000Z
-- **Bringing everything back would take about 33 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 12 TB: about 33 hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.
+- **Bringing everything back would take about 33 hours** (Warning) — Backups use the management network, and that hangs on a port with 1 GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all 12 TB: about 33 hours. Put the management network on a faster port (Networking → Server ports), or accept that time.
   - Reason: _The nightly backup copies only what has changed. After a total loss, the most important VMs come back first._
   - Accepted: 2026-12-17T12:00:00.000Z
 

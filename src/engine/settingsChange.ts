@@ -199,6 +199,8 @@ export function diffSettings(
       pbs: derive(c).usesPbs && ways(backupSwitches(c, 'pbs')),
       veeam: derive(c).usesVeeam && ways(backupSwitches(c, 'veeam')),
       storage: usesSharedStorage(c) && ways(storageSwitches(c)),
+      // How many ports they have, and which work together.
+      ports: JSON.stringify(c.network.devicePorts ?? {}),
     });
     const u = uplinks(before);
     const v = uplinks(after);
@@ -207,6 +209,7 @@ export function diffSettings(
       pbs: was.usesPbs && now.usesPbs && b.pbsPlacement === a.pbsPlacement,
       veeam: was.usesVeeam && now.usesVeeam,
       storage: before.storage.primary === after.storage.primary,
+      ports: true,
     };
     if ((Object.keys(kept) as (keyof typeof kept)[]).some((k) => kept[k] && u[k] !== v[k]))
       unplanned.push('hostUplinks');

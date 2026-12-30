@@ -40,13 +40,16 @@ describe('the Networking page', () => {
       expect(read('Bridges'), field).toContain(`field="${field}"`);
   });
 
-  it('has one line for each bridge, with a column for each server', () => {
-    const bridges = read('Bridges');
-    // Nothing but the line itself: no fields with a label of their own below it.
-    expect(bridges).not.toContain('<Field');
-    expect(bridges).toContain('portOn={(v) => <PortSelect');
-    for (const t of [MESSAGES.en, MESSAGES.de])
-      expect(t.wizard.bridges).not.toHaveProperty('portOn');
+  it('draws the servers like the switches, and says at the port what is on it', () => {
+    const ports = read('ServerPorts');
+    for (const part of ['<VlanPick', '<BridgePick', '<PortKind', 'createBond', 'splitBond'])
+      expect(ports, part).toContain(part);
+    // The same dialog at the other end of the cable, and what lights up there.
+    expect(read('SwitchPortCard')).toContain('<CableVlans');
+    expect(read('SwitchFront')).toContain('lights(');
+    // The boxes it took the place of.
+    for (const gone of ['PortPicture', 'PortRows', 'OwnPorts'])
+      expect(() => read(gone), gone).toThrow();
   });
 
   it('has no fold in a fold, and a link can show the view that is hidden', () => {
@@ -68,8 +71,8 @@ describe('the Networking page', () => {
       ['de', /(?<!→ )Netzwerk → ([^'`]{1,60})/g],
     ] as const) {
       // prettier-ignore
-      const { guide, nicNames, portLayout } = MESSAGES[locale].wizard;
-      const there = [...Object.values(guide.titles), nicNames.title, portLayout.title];
+      const { guide, nicNames } = MESSAGES[locale].wizard;
+      const there = [...Object.values(guide.titles), nicNames.title];
       const said = texts(`src/i18n/${locale}`).flatMap((x) => [...x.matchAll(page)].map((m) => m[1]!)); // prettier-ignore
       expect(said.length).toBeGreaterThan(4);
       // “Edit” is a button of Proxmox VE, in the hardware of a VM.

@@ -290,12 +290,14 @@ export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun
   const add = (
     device: NonNullable<CableRun['device']>,
     key: string,
-    count: number,
+    /** So many cables, as long as nobody said how many ports it has. */
+    usual: number,
     speed: NicSpeed,
     storage?: string,
   ) => {
     const choice = config.order?.cables?.[key];
     const s = choice?.speed ?? speed;
+    const count = config.network.devicePorts?.[key]?.count ?? usual;
     // The arrays of a mirrored pair stand one in each room, each at a switch there.
     const pair = device === 'san' && isMetro(config.storage) && planStorages(config).some((p) => p.main && p.id === storage); // prettier-ignore
     const at = device === 'router' ? [routerSwitch(config), ...(count > 1 ? [otherSwitch(routerSwitch(config))] : [])] : deviceSwitches(config, device, count, storage, key); // prettier-ignore

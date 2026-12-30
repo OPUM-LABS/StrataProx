@@ -9,11 +9,12 @@ import {
   type SwitchFace,
 } from '../../engine/switchFaces.ts';
 import { SPEED_COLOR } from '../../engine/speedColors.ts';
-import { onlyVlans, vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
+import { freePortKey, onlyVlans, vlanMarks, type PortVlans } from '../../engine/portVlans.ts';
 import { useT } from '../../i18n/index.ts';
 import { isBlocked, misfitOf, plugName } from '../../engine/plugs.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { PlugMark } from '../ui/PlugMark.tsx';
+import { lights, LIT } from './lightCables.ts';
 import { vlanWords } from './vlanWords.ts';
 
 /** Pixels before a press becomes a drag. */
@@ -286,7 +287,7 @@ export function SwitchFront({
               >
                 {column.map((p) => {
                   const c = p.cable;
-                  const all = c ? vlans.get(c.key) : undefined;
+                  const all = vlans.get(c ? c.key : freePortKey(face.id, p.number));
                   const v = only.size > 0 ? onlyVlans(all, only) : all;
                   const dim = only.size > 0 && !v;
                   const aimed = target?.port === p.number ? target : null;
@@ -302,6 +303,7 @@ export function SwitchFront({
                       key={p.number}
                       type="button"
                       data-port={p.number}
+                      {...lights(c ? [c.key] : [])}
                       aria-pressed={chosen.includes(p.number)}
                       aria-haspopup="dialog"
                       aria-label={s.portAria(p.label, c ? cableName(c) : s.free)}
@@ -333,7 +335,7 @@ export function SwitchFront({
                           '--speed-dark': SPEED_COLOR[p.speed].dark,
                         } as CSSProperties
                       }
-                      className={`@container flex h-16 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
+                      className={`@container flex h-16 w-full min-w-0 flex-col items-start overflow-hidden rounded-xs border text-left leading-tight hover:border-accent-500 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${LIT} ${
                         marked
                           ? 'border-accent-500 bg-accent-500/20'
                           : aimed

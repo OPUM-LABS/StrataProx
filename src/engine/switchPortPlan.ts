@@ -91,10 +91,13 @@ function linkVlans(
   // VNets without a VLAN (tunnels, routing) are not on the wire as a network of their own.
   const plain = here.find((a) => a.vlan === null && !a.vnet);
   const network = (role: TrafficRole) => (role === 'vm' ? guestNetwork(config) : vlans[role]);
-  const untagged = plain ? (network(plain.sharesAddressWith ?? plain.role).id ?? 'native') : null;
+  const own = plain ? (network(plain.sharesAddressWith ?? plain.role).id ?? 'native') : null;
+  // Nothing of the plan goes untagged: what somebody chose for a further network does.
+  const untagged = own ?? (config.network.switch.vlan8021q ? (link.native ?? null) : null);
   const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
   // The further networks of the guests go where the guests are.
   if (here.some((a) => a.role === 'vm')) for (const v of guestVlans(config)) tagged.add(v.vlan);
+  if (config.network.switch.vlan8021q) for (const v of link.vlans ?? []) tagged.add(v);
   if (typeof untagged === 'number') tagged.delete(untagged);
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
 }

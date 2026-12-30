@@ -59,7 +59,7 @@ export const backup = {
     label: 'Speed of the way to the backup server',
     title: (hours: number) => `Bringing everything back would take about ${hours} hours`,
     detail: (tb: number, gbps: number, hours: number) =>
-      `Backups use the management network, and that hangs on a port with ${gbps} GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all ${tb} TB: about ${hours} hours. Put the management network on a faster port (Networking → Which port carries what), or accept that time.`,
+      `Backups use the management network, and that hangs on a port with ${gbps} GbE. The nightly run copies only what has changed. But the first backup, and a restore after a loss, copy all ${tb} TB: about ${hours} hours. Put the management network on a faster port (Networking → Server ports), or accept that time.`,
   },
   'backup.veeam': {
     label: 'Veeam integration notes',

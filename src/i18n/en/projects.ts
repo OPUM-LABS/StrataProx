@@ -270,6 +270,9 @@ export const projects = {
     areas: {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches between the servers',
+      'network.portVlans': 'Default VLAN and tagged VLANs of ports',
+      'network.vlanNames': 'What VLANs are for',
+      'network.devicePorts': 'Ports of the backup server and the NAS',
       'network.portSwitch': 'Which switch a port goes to',
       'network.nodeSwitches': 'Which switch a port of a single server goes to',
       'network.cables': 'Cables',

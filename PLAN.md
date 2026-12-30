@@ -1126,6 +1126,18 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Networking, first step of the rework: ports, bonds and VLANs in the picture.** The servers are drawn like the
+  switches (`ServerPorts.tsx`, `LinkCell.tsx`), alike ones together (`portSets`). Number, speed and connector
+  are set there (`engine/serverPorts.ts`; what is said about a port follows it when rows are split), several
+  selected ports become a bond, which is one port from then on. Every port of a server, a device or a switch
+  has a dialog with one default VLAN, or none, and tagged ones (`VlanPick.tsx`): `native` and `vlans` of a
+  link for servers, `network.portVlans` for other cables and free ports, `vlanNames` for VLANs only the
+  switches know. A network of the servers runs in one place: ticked elsewhere, it moves. The setting is that of
+  the cable, so both ends show it, and the other end lights up (`lightCables.ts`). Backup server, NAS and SAN
+  have the same picture, with their number of ports and bonds (`network.devicePorts`, `engine/devicePorts.ts`).
+  Bridges are chosen at the port. On a cluster that runs, VLANs of other cables and free ports are a step of
+  their own (`change.vlans.ports`). Gone: “Ports of each server”, “Which port carries what”, the table of
+  bridges. More of the rework follows.
 - ✅ **Small points of the round.** What the ISO saw of a RAID controller stays when a later read says nothing
   of it (`keepKnown`), so the HBA step does not open again. An RJ45 cable that sits in a slot gets the jack
   that becomes free, and a device of the other room gives its jack away where it has a switch of its own room

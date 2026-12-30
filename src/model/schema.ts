@@ -551,6 +551,17 @@ export type PortRole = z.infer<typeof PortRoleSchema>;
 /** A physical port, as `group.position` in `nicGroups` (stable when names or order change). */
 export const PortRefSchema = z.string().regex(/^\d+\.\d+$/);
 
+const VlanIdSchema = z.number().int().min(1).max(4094);
+export const MAX_PORT_VLANS = 128;
+export const MAX_DEVICE_PORTS = 8;
+/** The VLANs of a cable that is not one of the servers, or of a free port of a switch. */
+export const PortVlansSchema = z.object({
+  /** 'native' = without a number; null = everything is tagged. */
+  untagged: z.union([VlanIdSchema, z.literal('native')]).nullable(),
+  tagged: z.array(VlanIdSchema).max(MAX_PORT_VLANS),
+});
+export type PortVlansChoice = z.infer<typeof PortVlansSchema>;
+
 /**
  * One manually defined link: a single port, or a bond when it has several ports.
  * `mesh` marks the ports as direct full-mesh ports instead (no bond, no roles).
@@ -562,6 +573,13 @@ export const PortLinkSchema = z.object({
   mesh: z.boolean().optional(),
   /** One of `network.bridges` on these ports. */
   bridge: BridgeNameSchema.optional(),
+  /**
+   * The VLAN that goes untagged, when somebody chose it; null = none does. Missing = a network that
+   * is alone on its port goes untagged, several are tagged.
+   */
+  native: VlanIdSchema.nullable().optional(),
+  /** VLANs the switch lets through as well, beside those of the networks on these ports. */
+  vlans: z.array(VlanIdSchema).max(MAX_PORT_VLANS).optional(),
 });
 export type PortLink = z.infer<typeof PortLinkSchema>;
 
@@ -821,6 +839,40 @@ export const NetworkSchema = z.object({
    * goes, when the switch it would go to has no RJ45 port free; missing = the usual one.
    */
   jackOn: z.record(z.string().max(100), SwitchIdSchema).optional(),
+  /**
+   * VLANs somebody chose: by the cable (`nas-main/1`, `oob/bmc-1`), or of a free port of a switch
+   * (`port/0/17`). Those of the servers are in `portLayout`.
+   */
+  portVlans: z.record(z.string().max(100), PortVlansSchema).optional(),
+  /**
+   * The ports of a backup server or a NAS (`pbs`, `nas-main`), where they are not as StrataProx
+   * plans them; those in no bond work on their own (engine/devicePorts.ts).
+   */
+  devicePorts: z
+    .record(
+      z.string().max(80),
+      z.object({
+        count: z.int().min(1).max(MAX_DEVICE_PORTS),
+        bonds: z
+          .array(
+            z.object({
+              /** Counted from 1. */
+              ports: z.array(z.int().min(1).max(MAX_DEVICE_PORTS)).min(2).max(MAX_DEVICE_PORTS),
+              /** Both at once; missing = one works, the others are spare. */
+              lacp: z.literal(true).optional(),
+            }),
+          )
+          .max(MAX_DEVICE_PORTS / 2),
+      }),
+    )
+    .optional(),
+  /** What VLANs are for that only the switches know, by number: `Printers`. */
+  vlanNames: z
+    .record(
+      z.string().regex(/^\d{1,4}$/),
+      z.string().trim().max(64, { error: 'At most 64 characters' }),
+    )
+    .optional(),
   /** Those of them somebody has put there: StrataProx leaves them where they are. */
   jackKept: z.array(z.string().max(100)).max(200).optional(),
   /** What stands at the back of a server beside a port, by its name (model/sockets.ts). */

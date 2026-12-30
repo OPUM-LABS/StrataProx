@@ -53,7 +53,7 @@ export interface PortGroup {
 const portsKey = (p: NetworkPlan): string =>
   JSON.stringify([
     p.nics.map((n) => [n.name, n.speed]),
-    p.links.map((l) => [l.name, l.members.map((m) => m.name), l.bridge, l.purposes, l.mtu]),
+    p.links.map((l) => [l.name, l.members.map((m) => m.name), l.bridge, l.purposes, l.mtu, l.native, l.vlans]), // prettier-ignore
     p.mesh?.ports,
   ]);
 

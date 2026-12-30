@@ -17,6 +17,7 @@ import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FloatingCard } from '../ui/FloatingCard.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { CableVlans } from './CableVlans.tsx';
 import { PortSpeed } from './PortSpeed.tsx';
 
 const parseName = zodParser(SwitchItemSchema.shape.name);
@@ -26,10 +27,12 @@ const muted = 'text-xs text-slate-600 dark:text-slate-400';
 /** What can be changed for several ports at once. */
 export function SwitchPortsCard({
   face,
+  faces,
   ports,
   onClose,
 }: {
   face: SwitchFace;
+  faces: readonly SwitchFace[];
   ports: readonly FacePort[];
   onClose: () => void;
 }) {
@@ -51,7 +54,7 @@ export function SwitchPortsCard({
       title={s.portsTitle(ports.length)}
       anchor="[data-front]"
       side="underRight"
-      width={300}
+      width={360}
       quiet
       onClose={onClose}
     >
@@ -65,6 +68,7 @@ export function SwitchPortsCard({
           {s.slowSome(slow)}
         </p>
       )}
+      <CableVlans face={face} faces={faces} ports={ports} />
       <PortSpeed face={face} ports={ports} />
       {own.length > 0 && (
         <>

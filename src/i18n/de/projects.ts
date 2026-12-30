@@ -267,6 +267,9 @@ export const projects: Translation<typeof en> = {
     areas: {
       manager: 'Proxmox Datacenter Manager',
       'network.switch': 'Switches zwischen den Servern',
+      'network.portVlans': 'Standard-VLAN und getaggte VLANs von Ports',
+      'network.vlanNames': 'Wofür VLANs sind',
+      'network.devicePorts': 'Ports von Backup-Server und NAS',
       'network.portSwitch': 'Welcher Port an welchen Switch geht',
       'network.nodeSwitches': 'Welcher Port eines einzelnen Servers an welchen Switch geht',
       'network.cables': 'Kabel',

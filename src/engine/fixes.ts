@@ -1,3 +1,5 @@
+import { withUsualPorts } from './devicePorts.ts';
+import { reachesBoth } from './switchFailure.ts';
 import { isTwoSites } from '../model/derive.ts';
 import { qdeviceVotesLost } from './switchNet.ts';
 import { leastRuntime, withRuntime } from '../model/ups.ts';
@@ -29,6 +31,13 @@ import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
  */
 
 type Config = ProjectConfig;
+
+/** Their ports as StrataProx plans them: a cable to each switch, working together. */
+const withUsualDevices = (c: ProjectConfig, of: string): ProjectConfig =>
+  Object.keys(c.network.devicePorts ?? {}).reduce(
+    (x, key) => (key.startsWith(of) && !reachesBoth(x, key) ? withUsualPorts(x, key) : x),
+    c,
+  );
 
 export const FIX_IDS = [
   ...(['pve9', 'haOff', 'threeServers', 'fourthServer', 'qdevice', 'noQdevice'] as const),
@@ -268,7 +277,7 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   witness: (c) => withStorage(c, { sanMirror: { ...c.storage.sanMirror, witness: true } }),
   frr: (c) => withStorage(c, { meshMode: 'frr-openfabric' }),
   storageBoth: (c) =>
-    withStorage(c, {
+    withStorage(withUsualDevices(c, 'nas-'), {
       sharedDualUplink: true,
       extra: c.storage.extra.map((e) =>
         e.uplink ? { ...e, uplink: { ...e.uplink, dual: true } } : e,
@@ -286,7 +295,8 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   offsiteOutside: (c) => withRooms(c, { offsite: 'external' }),
   fastManagement: managementOnFast,
   managementBoth: managementOnBoth,
-  backupBoth: (c) => withBackup(c, { dualUplink: true }),
+  backupBoth: (c) =>
+    withBackup(withUsualDevices(withUsualDevices(c, 'pbs'), 'veeam'), { dualUplink: true }),
   // At least as much as a new project keeps; what reaches further stays.
   retention: (c) => {
     const { retention: r } = c.backup;

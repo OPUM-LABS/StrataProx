@@ -14,6 +14,7 @@ export function CableField({
   cable,
   speeds,
   kinds = speeds.map((s) => cableKinds(s)).reduce((a, b) => a.filter((k) => b.includes(k))),
+  lengthOnly = false,
   onChange,
 }: {
   /** What is cabled, for screen readers. */
@@ -22,6 +23,8 @@ export function CableField({
   /** Of the ports it is for. */
   speeds: readonly NicSpeed[];
   kinds?: readonly CableKind[];
+  /** Its kind is chosen somewhere else. */
+  lengthOnly?: boolean;
   onChange: (patch: CableChoice) => void;
 }) {
   const t = useT();
@@ -30,18 +33,20 @@ export function CableField({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label={s.kindAria(name)}
-          value={cable.kind}
-          onChange={(e) => onChange({ kind: e.target.value as CableKind })}
-          className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
-        >
-          {kinds.map((k) => (
-            <option key={k} value={k}>
-              {s.kinds[k]}
-            </option>
-          ))}
-        </select>
+        {!lengthOnly && (
+          <select
+            aria-label={s.kindAria(name)}
+            value={cable.kind}
+            onChange={(e) => onChange({ kind: e.target.value as CableKind })}
+            className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+          >
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {s.kinds[k]}
+              </option>
+            ))}
+          </select>
+        )}
         <span className="flex items-center gap-1 text-xs">
           <ValidatedInput
             value={cable.lengthM}

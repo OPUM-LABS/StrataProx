@@ -1014,6 +1014,12 @@ export const change = {
     switchAddTitle: 'Add the new VLANs on the switch trunks',
     switchAddDetail:
       'Before any server or guest uses a new VLAN, allow it as tagged on every trunk to the servers and between the switches. For an LACP bond, on its port-channel, not on the member ports. The port plan of the target lists every port with its VLANs.',
+    portsTitle: 'Set the VLANs of these switch ports',
+    portsDetail:
+      'As the design has them now. Beside the servers, only what is plugged in there notices it.',
+    portLine: (sw: string, port: string, what: string, vlans: string) =>
+      `# ${sw}${port ? `, port ${port}` : ''}${what ? ` (${what})` : ''}: ${vlans}`,
+    portNone: 'no VLAN set any more',
     switchRemoveTitle: 'Remove the old VLANs from the switch trunks',
     switchRemoveDetail:
       'Last: once no server and no guest uses these VLANs any more, take them off the trunks to the servers.',
@@ -1113,6 +1119,8 @@ export const change = {
             : 'VM bridges are no longer VLAN-aware';
         case 'guestVlan':
           return `Network of the guests ${c.name ? `${c.name} (VLAN ${c.vlan})` : `VLAN ${c.vlan}`}: ${c.op === 'add' ? 'new' : c.op === 'remove' ? 'removed' : 'changed'}`;
+        case 'portVlans':
+          return 'VLANs of other cables or free switch ports';
         case 'moreBridges':
           return 'Further bridges for guests';
         case 'gateway':
