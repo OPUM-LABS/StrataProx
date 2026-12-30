@@ -92,11 +92,13 @@ describe('switch port plan', () => {
     const faces = switchFaces(c, planNetwork(c), {}, 'en', true);
     // As many as are drawn: the servers, what stands beside them, and the cables between the switches.
     expect(lines).toHaveLength(1 + faces.reduce((n, f) => n + f.cables.length, 0));
-    expect(lines).toContain('Switch A,,pve1,nic4,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic4 (bond1)'); // prettier-ignore
-    expect(lines).toContain('Switch B,,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1');
+    // The port in brackets: it is only suggested.
+    const said = lines.map((l) => l.replace(/,\(\d+\),/, ',(n),'));
+    expect(said).toContain('Switch A,(n),pve1,nic4,bond1,pve1-bond1,25 GbE,,30 40,9000,pve1 nic4 (bond1)'); // prettier-ignore
+    expect(said).toContain('Switch B,(n),pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1');
     // The link carries what both need, with room for the large packets of the storage.
-    expect(lines.filter((l) => /^Switch A,,Switch B,/.test(l))).toHaveLength(2);
-    expect(lines.find((l) => /^Switch A,,Switch B,/.test(l))).toMatch(/,native,(?:\d+ )*30 40(?: \d+)*,9000,/); // prettier-ignore
+    expect(lines.filter((l) => /^Switch A,\(\d+\),Switch B,/.test(l))).toHaveLength(2);
+    expect(lines.find((l) => /^Switch A,\(\d+\),Switch B,/.test(l))).toMatch(/,native,(?:\d+ )*30 40(?: \d+)*,9000,/); // prettier-ignore
     // Once somebody said how it is plugged in, the port of the switch stands in front.
     let all = c.switchFaces;
     for (const f of faces) all = asDrawn(withDrawn(all, f), f);

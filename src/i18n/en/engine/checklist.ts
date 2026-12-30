@@ -136,6 +136,8 @@ export const checklist = {
       'MTU',
       'description',
     ],
+    suggested:
+      'A port in brackets is what StrataProx suggests, as in its picture: nobody has entered yet which ports the switch really has. Do that under Networking → Switches & cables before you plug in the cables.',
     assumedAll:
       'Nobody has said yet which ports the switches have, so these tables name none: enter them under Networking → Switches & cables.',
     assumed:

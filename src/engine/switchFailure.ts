@@ -1,3 +1,4 @@
+import { maintenanceRoom } from './cables.ts';
 import { pathedSans } from '../model/inactive.ts';
 import { upsRooms } from '../model/ups.ts';
 import { cutOffServers, islandsOf, qdeviceReached, type CutOff } from './switchNet.ts';
@@ -289,7 +290,11 @@ export function jackSwitch(config: ProjectConfig, key: string, usual: number): n
   if (!id) return usual;
   const index = switchIndex(id);
   const there = networkSwitches(config).includes(index);
-  return there && switchRoom(config, index) === switchRoom(config, usual) ? index : usual;
+  if (!there) return usual;
+  // In the room of the usual one, or in that of the device itself.
+  const room = switchRoom(config, index);
+  const near = room === switchRoom(config, usual) || (key.startsWith('oob/') && room === maintenanceRoom(config, key.slice(4))); // prettier-ignore
+  return near ? index : usual;
 }
 
 /** The other one of the first two, for a second NIC. */

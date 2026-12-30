@@ -336,6 +336,8 @@ export const projects = {
       `${what}: ${who} removed ${mine || 'what you had open'}`,
     somebody: 'Somebody',
     theirs: (who: string) => `${who} has just changed this project:`,
+    wentBack: (who: string, at: string) =>
+      `${who} has gone back to the version of ${at}. That changed:`,
     atOnce: (who: string, name: string) => `${who} and you changed “${name}” at the same time`,
     merged: (who: string, name: string) =>
       `${who} and you changed “${name}” at the same time. Both count. ${who} changed:`,

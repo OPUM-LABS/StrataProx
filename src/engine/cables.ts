@@ -471,22 +471,25 @@ function ownCables(config: ProjectConfig): { speed: NicSpeed; cable: Cable }[] {
   });
 }
 
+/** The room of what a port for remote maintenance belongs to, by its ID (`bmc-1`, `san-vm-A`). */
+export function maintenanceRoom(config: ProjectConfig, id: string): Room | null {
+  const server = /^bmc-(\d+)$/.exec(id);
+  if (server) return roomOfServer(config, Number(server[1]));
+  const sw = indexOfKey(id);
+  if (sw !== null) return switchRoom(config, sw === 1 && switchCount(config) === 1 ? 0 : sw);
+  if (id.startsWith('bmc-')) return backupRoom(config);
+  // `san-tank-A` is the controller of `san-tank`, `san-tankB-A` that of the array in room B.
+  const key = id.replace(/^(san-.+)-[AB]$/, '$1');
+  return nameableDevices(config).find((d) => d.key === key)?.room ?? null;
+}
+
 /** How many cables of the remote maintenance go to the other room, by where their device stands. */
 export function maintenanceApart(config: ProjectConfig, oob: OobPlan): number {
   const count = switchCount(config);
   const roomOf = (sw: number): Room => switchRoom(config, sw === 1 && count === 1 ? 0 : sw);
-  const deviceRoom = (id: string): Room | null => {
-    const server = /^bmc-(\d+)$/.exec(id);
-    if (server) return roomOfServer(config, Number(server[1]));
-    const sw = indexOfKey(id);
-    if (sw !== null) return roomOf(sw);
-    if (id.startsWith('bmc-')) return backupRoom(config);
-    // `san-tank-A` is the controller of `san-tank`, `san-tankB-A` that of the array in room B.
-    const key = id.replace(/^(san-.+)-[AB]$/, '$1');
-    return nameableDevices(config).find((d) => d.key === key)?.room ?? null;
-  };
   return oob.ports.filter(
-    (p) => p.cabled && isBetweenRooms(deviceRoom(p.id), roomOf(p.switch ?? THIRD_SWITCH)),
+    (p) =>
+      p.cabled && isBetweenRooms(maintenanceRoom(config, p.id), roomOf(p.switch ?? THIRD_SWITCH)),
   ).length;
 }
 

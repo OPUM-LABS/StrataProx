@@ -334,6 +334,7 @@ export const projects: Translation<typeof en> = {
       `${what}: ${who} hat ${mine || 'das, was du offen hattest,'} entfernt`,
     somebody: 'Jemand',
     theirs: (who) => `${who} hat dieses Projekt gerade geändert:`,
+    wentBack: (who, at) => `${who} ist zur Version vom ${at} zurückgegangen. Das ändert sich:`,
     atOnce: (who, name) => `${who} und du habt „${name}“ gleichzeitig geändert`,
     merged: (who, name) =>
       `${who} und du habt „${name}“ gleichzeitig geändert. Beides zählt. ${who} hat geändert:`,

@@ -20,6 +20,8 @@ import type { SwitchPortRow } from './switchPortPlan.ts';
 export interface CableRow extends SwitchPortRow {
   /** The port on the switch; '' while nobody has said which ports it has. */
   at: string;
+  /** Where the picture has it while the ports are only assumed; missing on a cluster that runs. */
+  suggested?: string;
   /** The other switch, by its number, where it goes to one. */
   to?: number;
 }
@@ -45,6 +47,8 @@ export function cableTables(
   const faces = switchFaces(config, plan, servers, locale, true);
   const vlans = portVlans(config, plan, faces);
   const lags = switchLags(config, faces);
+  // The cables of a cluster that runs are somewhere: a number made up would only mislead.
+  const real = config.meta.running === true;
   const word = MESSAGES[locale].engine.switchFaces;
   const nth = (c: Plugged) => Number(/(\d+)$/.exec(c.key)?.[1] ?? 1);
   const largest = (tagged: readonly number[] = []) =>
@@ -74,9 +78,9 @@ export function cableTables(
           .join(' '),
       };
       return {
-        row: { ...(c.row ?? usual), ...(v ?? {}), at: f.guessed ? '' : (port?.label ?? ''), ...(there && { to: switchIndex(there.id) }) }, // prettier-ignore
+        row: { ...(c.row ?? usual), ...(v ?? {}), at: f.guessed ? '' : (port?.label ?? ''), ...(f.guessed && port && !real && { suggested: port.label }), ...(there && { to: switchIndex(there.id) }) }, // prettier-ignore
         // By port where that is known, else in the order of the plan.
-        rank: f.guessed ? ORDER[c.of] : (port?.number ?? 999),
+        rank: f.guessed && real ? ORDER[c.of] : (port?.number ?? 999),
       };
     });
     return {
@@ -114,9 +118,11 @@ export const cableHeading = (table: CableTable, t: CableTableTexts): string => {
 };
 
 const NONE = '–';
+/** `7`, or `(7)` as long as it is only suggested. */
+export const portCell = (r: CableRow): string => r.at || (r.suggested ? `(${r.suggested})` : '');
 /** One row in words: port, server, its port, link, LAG, speed, untagged, tagged, MTU, description. */
 export const cableCells = (r: CableRow, native: string, none = NONE): string[] => [
-  r.at || none,
+  portCell(r) || none,
   r.host,
   r.port || none,
   r.link || none,

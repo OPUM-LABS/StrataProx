@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { factsOf } from '../src/engine/collector.ts';
-import { keepPower, measuredPower, wattsToPlan } from '../src/engine/measuredPower.ts';
+import { keepKnown, measuredPower, wattsToPlan } from '../src/engine/measuredPower.ts';
 import { applyRead } from '../src/engine/readHistory.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -19,22 +19,22 @@ const read = (now: number | null, high = now, since = '2026-12-22', more = {}): 
 describe('the highest watts', () => {
   it('stay from read to read, with the day of the first', () => {
     const first = read(300, 410, '2026-11-01');
-    const next = keepPower(first, read(220, 250));
+    const next = keepKnown(first, read(220, 250));
     expect(next.power).toEqual({ now: 220, high: 410, since: '2026-11-01' });
-    expect(keepPower(next, read(520)).power).toEqual({ now: 520, high: 520, since: '2026-11-01' });
+    expect(keepKnown(next, read(520)).power).toEqual({ now: 520, high: 520, since: '2026-11-01' });
   });
 
   it('stay when one read does not tell them', () => {
     const silent = read(1);
     delete silent.power;
-    expect(keepPower(read(300), silent).power?.high).toBe(300);
-    expect(keepPower(read(300), read(null)).power?.high).toBe(300);
-    expect(keepPower(undefined, silent).power).toBeUndefined();
+    expect(keepKnown(read(300), silent).power?.high).toBe(300);
+    expect(keepKnown(read(300), read(null)).power?.high).toBe(300);
+    expect(keepKnown(undefined, silent).power).toBeUndefined();
   });
 
   it('are not those of another machine at the same place', () => {
     const other = read(200, 200, '2026-12-22', { hardware: { ...base.hardware, serial: 'NEW1' } });
-    expect(keepPower(read(500), other).power?.high).toBe(200);
+    expect(keepKnown(read(500), other).power?.high).toBe(200);
   });
 
   it('are kept by the page and by the nightly read alike', () => {

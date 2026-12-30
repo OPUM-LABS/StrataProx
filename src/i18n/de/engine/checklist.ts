@@ -131,6 +131,8 @@ export const checklist: Translation<typeof en> = {
       'MTU',
       'Beschreibung',
     ],
+    suggested:
+      'Ein Port in Klammern ist ein Vorschlag von StrataProx, wie im Bild: Noch niemand hat eingetragen, welche Ports der Switch wirklich hat. Hol das unter Netzwerk → Switches & Kabel nach, bevor du die Kabel einsteckst.',
     assumedAll:
       'Noch niemand hat gesagt, welche Ports die Switches haben, darum nennen diese Tabellen keine: Trag sie unter Netzwerk → Switches & Kabel ein.',
     assumed:

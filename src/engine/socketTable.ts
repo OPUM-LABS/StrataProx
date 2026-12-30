@@ -4,7 +4,7 @@ import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { namedNics } from '../model/nicNames.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { socketOf } from '../model/sockets.ts';
-import { cableTables } from './cableTable.ts';
+import { cableTables, portCell } from './cableTable.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -24,7 +24,7 @@ export function socketTable(
   const farOf = (node: number, nic: string): [string, string] => {
     for (const t of tables) {
       const row = t.rows.find((r) => r.node === node && r.port === nic);
-      if (row) return [t.title, row.at || '–'];
+      if (row) return [t.title, portCell(row) || '–'];
     }
     return ['–', '–'];
   };

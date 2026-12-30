@@ -70,6 +70,8 @@ interface Saved {
   byRead?: true;
   /** Who saved it, when several people can sign in. */
   by?: string;
+  /** It is an older version put back: when that one was saved. */
+  back?: string;
   /** The state before a reset, a restore, the end of a change or other servers: kept longer. */
   marked?: true;
   /** What somebody called this version, to find it again: it stays longest. */
@@ -227,7 +229,12 @@ export class Projects {
     id: string,
     base: number | null,
     text: string,
-    { byRead = false, tag = '', by = '' }: { byRead?: boolean; tag?: string; by?: string } = {},
+    {
+      byRead = false,
+      tag = '',
+      by = '',
+      back = '',
+    }: { byRead?: boolean; tag?: string; by?: string; back?: string } = {},
   ): { revision: number; tag: string } | { conflict: StoredProject } {
     if (!ID.test(id)) throw new ServiceError('input');
     const parsed = parseProjectFile(text);
@@ -254,6 +261,7 @@ export class Projects {
       text,
       ...(byRead && { byRead: true as const }),
       ...(by && { by }),
+      ...(back && { back }),
       tags: tagged(now?.tags),
     };
     writePrivate(this.file(id), JSON.stringify(saved));
@@ -454,7 +462,10 @@ export class Projects {
   ): { revision: number } | { conflict: StoredProject } {
     const old = this.revision(id, revision);
     const now = this.read(id);
-    const r = this.save(id, base, old.text, { by });
+    const r = this.save(id, base, old.text, {
+      by,
+      back: this.readKept(id, fileOf(revision))?.savedAt ?? '',
+    });
     // Whatever was restored over stays findable.
     if ('revision' in r && now && now.revision !== r.revision) this.keep(id, now, true);
     if ('revision' in r)
@@ -626,6 +637,7 @@ const stored = (id: string, saved: Saved): StoredProject => ({
   text: saved.text,
   ...(saved.tags && { tags: saved.tags }),
   ...(saved.by && !saved.byRead && { by: saved.by }),
+  ...(saved.back && { back: saved.back }),
 });
 
 /**

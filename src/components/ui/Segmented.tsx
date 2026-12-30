@@ -143,7 +143,8 @@ export function Segmented<T extends string>({
                       {/* A long label breaks beside its icon, not below it. */}
                       <span className="flex min-w-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:shrink-0">
                         {opt.icon}
-                        <span className="min-w-0">{opt.label}</span>
+                        {/* A long word breaks, too: it must not run into the sign beside it. */}
+                        <span className="min-w-0 wrap-break-word hyphens-auto">{opt.label}</span>
                         {opt.description && (quiet || opt.picture) && !short && (
                           <Info of={opt.label}>{opt.description}</Info>
                         )}

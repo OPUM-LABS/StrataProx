@@ -5,6 +5,7 @@ import { switchFaces, type FacePort, type Plugged, type SwitchFace } from './swi
 import { switchRoom } from '../model/derive.ts';
 import { letterOf, networkSwitches, switchId, switchIndex } from '../model/switches.ts';
 import { upsRooms } from '../model/ups.ts';
+import { maintenanceRoom } from './cables.ts';
 import { islandsOf } from './switchNet.ts';
 
 /**
@@ -133,8 +134,39 @@ export function withJacksFound(
   after: ProjectConfig,
   servers: Record<string, ServerFacts> = {},
 ): ProjectConfig {
-  const next = withJacksBack(after, servers);
+  const next = withJacksBack(withFreeJacks(before, after, servers), servers);
   return withJacksAway(before, next, servers);
+}
+
+/**
+ * RJ45 cables that sit in slots because no jack was free: one of them gets the jack that is free now.
+ * Where there was a jack all the time, somebody wanted it like that.
+ */
+function withFreeJacks(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): ProjectConfig {
+  if (after.meta.running || !after.switchFaces) return after;
+  const drawn = (c: ProjectConfig) => switchFaces(c, planNetwork(c), servers, 'en', true);
+  const jacks = (f: SwitchFace) => f.ports.filter((p) => p.plug === 'rj45' && !p.cable).length;
+  const inSlots = (f: SwitchFace) =>
+    f.ports.flatMap((p) => (p.cable?.plug === 'rj45' && p.misfit ? [p.cable.key] : []));
+  const was = new Map(drawn(before).map((f) => [f.id, f]));
+  let faces = after.switchFaces;
+  for (const f of drawn(after)) {
+    const old = was.get(f.id);
+    const place = faces.faces[f.id]?.place;
+    if (!old || !place || old.guessed || jacks(old) > 0) continue;
+    const stay = new Set(inSlots(old));
+    const goes = inSlots(f)
+      .filter((k) => stay.has(k) && place[k] !== undefined)
+      .slice(0, jacks(f));
+    if (goes.length === 0) continue;
+    const rest = Object.fromEntries(Object.entries(place).filter(([k]) => !goes.includes(k)));
+    faces = { ...faces, faces: { ...faces.faces, [f.id]: { ...faces.faces[f.id]!, place: rest } } };
+  }
+  return faces === after.switchFaces ? after : { ...after, switchFaces: faces };
 }
 
 /** Those that went elsewhere for want of a port, one after the other, as far as there is one now. */
@@ -208,6 +240,23 @@ function withJacksAway(
     // On a switch without a way to the others nobody would reach it.
     const near = islands.find((g) => g.includes(switchIndex(from.id))) ?? [];
     const to = there.find((i) => near.includes(i) && switchRoom(after, i) === room && (free.get(switchId(i)) ?? 0) > 0); // prettier-ignore
+    if (goes && to === undefined && !after.meta.running) {
+      // One whose device stands in the other room has a switch there, too: this one, or else one
+      // that has a jack here, which it leaves to this one.
+      const here = from.ports.flatMap((p) => (p.plug === 'rj45' && p.cable ? [p.cable] : []));
+      for (const other of [goes, ...here]) {
+        if (other.of !== 'mgmt' || found.has(other.key)) continue;
+        // Put here by hand: it stays.
+        if (after.network.jackKept?.includes(other.key)) continue;
+        const home = maintenanceRoom(after, other.key.replace(/^oob\//, ''));
+        if (home === null || home === room) continue;
+        const at = there.find((i) => near.includes(i) && switchRoom(after, i) === home && (free.get(switchId(i)) ?? 0) > 0); // prettier-ignore
+        if (at === undefined) continue;
+        free.set(switchId(at), free.get(switchId(at))! - 1);
+        found.set(other.key, switchId(at));
+        break;
+      }
+    }
     if (!goes || to === undefined) continue;
     free.set(switchId(to), free.get(switchId(to))! - 1);
     found.set(goes.key, switchId(to));

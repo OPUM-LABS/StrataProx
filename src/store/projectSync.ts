@@ -151,6 +151,8 @@ export interface SyncNotice {
   clashes?: Clash[];
   /** What the others did before that, each step by itself: what was edited here between is not theirs. */
   earlier?: { before: ProjectData; after: ProjectData }[];
+  /** They went back to an older version, saved then. */
+  back?: string;
   /** VMs of this browser that got another number. */
   renumbered?: Renumbered[];
   /** People changed here and removed by the other. */
@@ -354,6 +356,7 @@ export function createProjectSync({
     if (news || r.clashes.length > 0 || r.renumbered || r.lost)
       notice({
         ...{ kind: 'merged', name, variant: '', id: theirs.id, by: theirs.by ?? '' },
+        ...(theirs.back && { back: theirs.back }),
         ...{ before: base.project, after: other.project, clashes: r.clashes },
         ...{ ...(r.renumbered && { renumbered: r.renumbered }), ...(r.lost && { lost: r.lost }) },
       });
@@ -593,6 +596,7 @@ export function createProjectSync({
       else if (before && !onlyPrepared(before, library.read(p.id)!))
         notice({
           ...{ kind: 'theirs', name: p.name, variant: '', id: p.id, by: stored.by! },
+          ...(stored.back && { back: stored.back }),
           ...{ before, after: library.read(p.id)! },
         });
     }

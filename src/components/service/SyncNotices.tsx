@@ -8,6 +8,7 @@ import type { ProjectData } from '../../model/schema.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import type { SyncNotice } from '../../store/projectSync.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
+import { useShown } from '../backup/useShown.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 
@@ -96,6 +97,7 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
   const s = t.projects.sync;
   const w = t.projects.whatChanged;
   const who = n.by || s.somebody;
+  const shown = useShown();
   const [taken, setTaken] = useState<Clash[]>([]);
   const steps = [...(n.earlier ?? []), ...(n.before && n.after ? [n as Required<typeof n>] : [])];
   // Of one thing changed twice, only what it is now.
@@ -128,11 +130,13 @@ function Changes({ notice: n }: { notice: SyncNotice }) {
     <Banner
       tone={clashes.length + (n.lost?.length ?? 0) > 0 ? 'warning' : 'info'}
       title={
-        n.kind !== 'merged'
-          ? s.theirs(who)
-          : clashes.length + (n.lost?.length ?? 0) > 0
-            ? s.atOnce(who, n.name)
-            : s.merged(who, n.name)
+        n.back
+          ? s.wentBack(who, shown.at(n.back))
+          : n.kind !== 'merged'
+            ? s.theirs(who)
+            : clashes.length + (n.lost?.length ?? 0) > 0
+              ? s.atOnce(who, n.name)
+              : s.merged(who, n.name)
       }
       onDismiss={() => serviceProjects()?.dismissNotices((x) => x === n)}
     >

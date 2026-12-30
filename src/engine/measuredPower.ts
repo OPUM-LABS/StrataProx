@@ -11,8 +11,20 @@ const sameMachine = (a: ServerFacts, b: ServerFacts) =>
     ? a.hardware.serial === b.hardware.serial
     : a.host === b.host;
 
+/**
+ * A new read of a server, with what only the reads before it could tell: the highest power, and what
+ * the installer ISO saw of its RAID controller.
+ */
+export function keepKnown(before: ServerFacts | undefined, now: ServerFacts): ServerFacts {
+  const next = keepPower(before, now);
+  // Nothing about cards in it: that is no news about the controller.
+  const silent = !now.raid && !now.devices;
+  const told = before && (before.raid ?? (before.devices ? [] : undefined));
+  return silent && told && sameMachine(before, now) ? { ...next, raid: told } : next;
+}
+
 /** A new read of a server with the highest value of the reads before it. */
-export function keepPower(before: ServerFacts | undefined, now: ServerFacts): ServerFacts {
+function keepPower(before: ServerFacts | undefined, now: ServerFacts): ServerFacts {
   const old = before?.power;
   if (!before || !old || old.high === null || !sameMachine(before, now)) return now;
   return {

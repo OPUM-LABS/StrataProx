@@ -1126,6 +1126,12 @@ _Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the
   - _Other devices_ need not stay a guess where a UPS reports its load (NUT `ups.realpower` or `ups.load`): what it carries minus the servers on it is the rest.
   - _To decide:_ whether StrataProx installs `ipmitool` and `stress-ng` for it, and which servers of the lab have such a controller (a VM has none).
 - ✅ **Expert view** (asked 2026-12-26, a wish of the third test round): a switch in the menu behind the gear and in the search. Away are the score, the terms beside the titles, and in the design the questions, hints and descriptions; a button “Explain” per section brings them back (`ui/short.ts`). Hints that must be known stay (`always`): what cannot be undone, what is wrong, who may still get in. The commands to do a step by hand are open. Findings, warnings, locked steps and the documents are the same for everybody. It belongs to the person: with the service to the account (`expert` in the login, a mark in the page), otherwise to the browser (`lib/expert.ts`). Under Emergency and “Bring something back” the commands of the steps are blocks to copy (`lib/stepCommands.ts`, `CommandStep`), those of a guest with its number (`engine/guestTrouble.ts`): what only looks comes before the text, what changes something after it, as the text says what has to be done first; a test knows every command of the sheet. Not part of it: opening locked steps, Proxmox's own names beside the plain words.
+- ✅ **Small points of the round.** What the ISO saw of a RAID controller stays when a later read says nothing
+  of it (`keepKnown`), so the HBA step does not open again. An RJ45 cable that sits in a slot gets the jack
+  that becomes free, and a device of the other room gives its jack away where it has a switch of its own room
+  (`withFreeJacks`, `maintenanceRoom`). While nobody has entered the ports, the lists name the suggested one
+  in brackets (`suggested` in `engine/cableTable.ts`), on a cluster that runs none. Whoever has a project open
+  is told when somebody goes back to an older version, and to which (`back`). Long words in cards break.
 - ✅ **After the twelfth test round.** Links ask for the customer and carry a check sum (`"check"` in the
   data, so older versions still read them). The empty project that stands in is nobody's: it is not sent, not
   listed and goes by itself (`standsIn`, `isUntouched`). The votes of a QDevice count only when a server that

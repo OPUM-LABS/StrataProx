@@ -346,7 +346,7 @@ const STEPS: StepDef[] = [
       ].filter((i): i is string => typeof i === 'string');
       return {
         title: t.title,
-        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${t.assumed}` : ''}`,
+        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}${tables.some((s) => s.assumed && s.rows.length > 0) ? ` ${x.c.meta.running ? t.assumed : t.suggested}` : ''}`,
         commands: cableTablesText(tables, t.ports),
         listing: { title: t.listingTitle, download: 'strataprox-switch-ports.txt' },
       };

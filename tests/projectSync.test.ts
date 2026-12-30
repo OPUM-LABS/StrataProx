@@ -161,6 +161,42 @@ describe('projects kept by the service', () => {
     expect(b.lib.read(variant)!.config.cluster.nodeCount).toBe(6);
   });
 
+  it('says so when somebody went back to an older version', async () => {
+    const { projects } = service();
+    const of = (who: string): ProjectApi => {
+      const { api } = apiOf(projects);
+      return {
+        ...api,
+        save: async (id, base, text, tag) => {
+          const r = projects.save(id, base, text, { tag, by: who });
+          return 'conflict' in r ? { conflict: r.conflict } : r;
+        },
+        restore: async (id, base, revision) => projects.restore(id, base, revision, who),
+      };
+    };
+    const [a, b] = [browser(of('Nora')), browser(of('Kim'))];
+    await a.sync.pass();
+    a.store.getState().updateCluster({ nodeCount: 5 });
+    await a.sync.pass();
+    const id = a.lib.getIndex().activeId;
+    await b.sync.pass();
+    b.lib.switchTo(id);
+    a.store.getState().updateCluster({ nodeCount: 7 });
+    await a.sync.pass();
+    await b.sync.pass();
+    expect(b.sync.view().notices.at(-1)).toMatchObject({ kind: 'theirs', by: 'Nora' });
+    expect(b.sync.view().notices.at(-1)!.back).toBeUndefined();
+    await a.sync.restore(id, projects.revisions(id).at(-1)!.revision);
+    await b.sync.pass();
+    expect(b.store.getState().config.cluster.nodeCount).toBe(5);
+    expect(b.sync.view().notices.at(-1)!.back).toMatch(/^20\d\d-/);
+    // The next edit is one like any other again.
+    a.store.getState().updateCluster({ nodeCount: 6 });
+    await a.sync.pass();
+    await b.sync.pass();
+    expect(b.sync.view().notices.at(-1)!.back).toBeUndefined();
+  });
+
   it('keeps changes while the service is away, and sends them later', async () => {
     const { projects } = service();
     const { api, net } = apiOf(projects);

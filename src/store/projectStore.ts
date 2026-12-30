@@ -89,7 +89,7 @@ import { localDay } from '../lib/routines.ts';
 import { fitOf, mainOf, shownWith, type Preparing } from '../lib/prepared.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork, withVlan } from '../engine/networks.ts';
 import { withServersIn, type OtherNetwork } from '../engine/reportedNetwork.ts';
-import { keepPower } from '../engine/measuredPower.ts';
+import { keepKnown } from '../engine/measuredPower.ts';
 import { withSwitchesHeard } from '../engine/switchesHeard.ts';
 import {
   keptAs,
@@ -1348,7 +1348,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           storeServer: (node, facts) => {
             setServers((all) => ({
               ...all,
-              [String(node)]: keepPower(all[String(node)], facts),
+              [String(node)]: keepKnown(all[String(node)], facts),
             }));
             // Which Ceph runs is a fact, and new servers have to get the same. So is a link.
             set(({ servers, config, asRuns, change }) => {

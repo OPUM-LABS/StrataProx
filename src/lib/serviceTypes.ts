@@ -291,6 +291,8 @@ export interface StoredProject {
   tags?: string[];
   /** Who saved it, when several people can sign in. */
   by?: string;
+  /** They went back to an older version: when that one was saved. */
+  back?: string;
 }
 
 /** What the container was installed for: only to read, or also to set up new servers. */

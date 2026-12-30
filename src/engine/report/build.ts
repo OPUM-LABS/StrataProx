@@ -1624,7 +1624,9 @@ function switchPorts(context: Context): Block[] {
       ? [note(MESSAGES[locale].engine.report.running.switchPorts)]
       : []),
     ...ports,
-    ...(open.length > 0 && !context.imported ? [note(t.assumedAll)] : []),
+    ...(open.length > 0 && !context.imported
+      ? [note(config.meta.running ? t.assumedAll : t.suggested)]
+      : []),
   ];
 }
 
